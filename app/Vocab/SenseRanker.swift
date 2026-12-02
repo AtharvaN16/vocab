@@ -89,6 +89,23 @@ enum SenseRanker {
     private static let formOf = try! Regex(
         #"(?i)^(present participle|past participle|simple past|plural|third-person|comparative|superlative|alternative (form|spelling)|obsolete (form|spelling)|archaic (form|spelling)|misspelling|abbreviation|initialism)\b.*\bof\b"#)
 
+    /// When a word's main sense (Wiktionary's first) only points at another form ("plural of
+    /// mystery", "simple past and past participle of belie"), the word it points to; nil when
+    /// it leads with a meaning of its own. A rarer sense of the inflection itself ("mysteries:
+    /// secret cults") doesn't keep it.
+    static func baseForm(of senses: [Sense]) -> String? {
+        guard let first = senses.first, first.definition.contains(formOf) else { return nil }
+        for s in senses where s.definition.contains(formOf) {
+            guard let r = s.definition.range(of: " of ", options: [.backwards, .caseInsensitive]) else { continue }
+            // What follows the last "of", up to any note in brackets or after punctuation.
+            var target = String(s.definition[r.upperBound...])
+            if let cut = target.firstIndex(where: { "(;:,.".contains($0) }) { target = String(target[..<cut]) }
+            target = target.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !target.isEmpty, target.split(separator: " ").count <= 3 { return target }
+        }
+        return nil
+    }
+
     private static func isNoise(_ sense: Sense) -> Bool {
         noisePOS.contains(sense.partOfSpeech.lowercased()) || sense.definition.contains(formOf)
     }

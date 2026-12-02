@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Usage and Related Words</title>
+<style>
+.app {
+  --card: #eaeaea; --control: #e6e6e6;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --grain-op: .09;
+}
+.app[data-theme="dark"] {
+  --card: #1c1c1c; --control: #292929;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --grain-op: .06;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); color: var(--fg); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1000px; margin: 0 auto; }
+@media (max-width: 680px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+/* Panel */
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 18px; min-height: 42px; max-width: 380px; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 22px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.copy { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--fg); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+
+/* Phone: the word detail page as built */
+.stage { position: relative; width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: calc(54px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .78; }
+.screen { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--card); color: var(--ink); font-family: var(--sf); }
+.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain-op);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; }
+.clock { position: absolute; top: 20px; left: 48px; font-size: 17px; font-weight: 600; }
+.top { position: absolute; top: 67px; left: 32px; right: 32px; height: 36px; display: flex; align-items: center; justify-content: space-between; }
+.top .x { width: 36px; height: 36px; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.top .title { position: absolute; left: 0; right: 0; text-align: center; font-size: 17px; font-weight: 600; color: var(--ink3); pointer-events: none; }
+.top .edit { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--control); display: grid; place-items: center; font-size: 15px; font-weight: 600; }
+.body { position: absolute; left: 32px; right: 32px; top: 131px; bottom: 150px; overflow: hidden; }
+.head { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; }
+.word { font-size: 44px; font-weight: 700; line-height: 52px; letter-spacing: -.01em; margin: 0; }
+.speak { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink3); }
+.bar { position: absolute; left: 24px; right: 24px; bottom: 42px; }
+.segs { display: flex; gap: 5px; margin-bottom: 22px; }
+.segs i { flex: 1; height: 4px; border-radius: 2px; background: var(--ink4); opacity: .35; }
+.segs i.on { background: var(--ink); opacity: 1; }
+.row { display: flex; align-items: center; justify-content: space-between; }
+.back { width: 56px; height: 56px; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.next { height: 56px; border-radius: 28px; background: var(--control); display: flex; align-items: center; gap: 10px; padding: 0 22px; font-size: 18px; font-weight: 600; margin-left: auto; }
+
+/* Page type: 28 pt semibold, secondary ink */
+.big { font-size: 28px; font-weight: 600; line-height: 33px; color: var(--ink3); margin: 0; }
+.mark { font-size: 17px; font-weight: 400; color: var(--ink4); }
+.stack { display: grid; gap: 22px; }
+.ex { font-size: 20px; line-height: 26px; font-weight: 400; color: var(--ink3); margin: 8px 0 0; }
+.gloss { font-size: 15px; font-weight: 500; color: var(--ink4); margin: 0 0 6px; }
+.small-def { font-size: 22px; line-height: 27px; }
+.small-ex { font-size: 17px; line-height: 23px; margin-top: 6px; }
+.ghostq { position: relative; padding-left: 0; }
+.ghostq::before { content: "“"; position: absolute; left: -6px; top: -26px; font-size: 80px; font-weight: 700; color: var(--ink); opacity: .1; line-height: 1; }
+
+/* Pills: 56 pt, 18 pt semibold, like the bottom button */
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { height: 56px; border-radius: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 22px; font-size: 18px; font-weight: 600; white-space: nowrap; }
+.pill.saved { background: var(--control); color: var(--ink); }
+.pill.add { box-shadow: inset 0 0 0 1.5px var(--control); color: var(--ink3); padding-left: 18px; }
+.pill.add .plus { color: var(--ink4); font-weight: 700; }
+.lbl { font-size: 17px; font-weight: 600; color: var(--ink4); margin: 0 0 12px; }
+.gap { height: 30px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.cols .pills { flex-direction: column; align-items: flex-start; }
+.inline-lbl { height: 56px; display: inline-flex; align-items: center; font-size: 17px; font-weight: 600; color: var(--ink4); padding-right: 4px; }
+.plain { font-size: 22px; line-height: 30px; font-weight: 600; color: var(--ink3); margin: 0; }
+.plain b { color: var(--ink4); font-weight: 600; font-size: 17px; }
+.bottom-group { position: absolute; left: 0; right: 0; bottom: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage app" data-theme="light"><div class="screen" id="screen"></div></div>
+  <div class="panel">
+    <p class="round" id="round"></p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous option">←</button>
+      <span class="count" id="count"></span>
+      <button id="nextopt" aria-label="Next option">→</button>
+    </div>
+    <div class="verdict">
+      <button data-mark="hate" title="I hate it very much" aria-label="I hate it very much">😡</button>
+      <button data-mark="no" title="I don't like it" aria-label="I don't like it">👎</button>
+      <button data-mark="meh" title="Neutral" aria-label="Neutral">😐</button>
+      <button data-mark="yes" title="I like it" aria-label="I like it">👍</button>
+      <button data-mark="love" title="I like it very much" aria-label="I like it very much">😍</button>
+    </div>
+    <div class="tally" id="tally"></div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Word">
+        <button data-word="0" aria-pressed="true">3 definitions</button>
+        <button data-word="1" aria-pressed="false">1 definition</button>
+      </div>
+      <div class="seg" role="group" aria-label="Appearance">
+        <button data-theme-btn="light" aria-pressed="true">Light</button>
+        <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button class="copy" id="copy">Copy my response</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const WORDS = [
+  { w: 'lambent', defs: [
+      ['Of light or fire: glowing or flickering softly.', 'The lambent flame of the candles.', 'glowing softly'],
+      ['Of wit: lightly brilliant.', 'A lambent wit that never wounded.', 'lightly brilliant'],
+      ['Of eyes or the sky: softly bright.', 'Her lambent eyes caught the lamplight.', 'softly bright'],
+    ],
+    similar: [['luminous', 1], ['flickering', 0], ['glowing', 0], ['radiant', 1]],
+    opposite: [['dull', 0], ['leaden', 1], ['harsh', 0]] },
+  { w: 'aplomb', defs: [
+      ['Self-confidence or assurance, especially in a demanding situation.', 'She handled the questions with great aplomb.', 'self-confidence'],
+    ],
+    similar: [['poise', 1], ['composure', 0], ['assurance', 0], ['calm', 0]],
+    opposite: [['awkwardness', 0], ['panic', 0]] },
+];
+let wordIdx = 0, theme = 'light';
+const X = '<svg width="15" height="15" viewBox="0 0 15 15"><path d="M3 3l9 9M12 3l-9 9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const SPEAK = '<svg width="22" height="18" viewBox="0 0 22 18"><path d="M1 6h4l5-5v16l-5-5H1z" fill="currentColor"/><path d="M13.5 5.5a4.6 4.6 0 0 1 0 7M16.5 2.5a8.8 8.8 0 0 1 0 13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+const CHEV = '<svg width="9" height="15" viewBox="0 0 10 16"><path d="M2 2l6 6-6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const BACK = '<svg width="9" height="15" viewBox="0 0 10 16"><path d="M8 2L2 8l6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+const L = i => 'abcdefgh'[i];
+const many = e => e.defs.length > 1;
+const mark = (e, i) => many(e) ? ` <span class="mark">(${L(i)})</span>` : '';
+const pill = ([t, saved]) => saved ? `<span class="pill saved">${t}</span>` : `<span class="pill add"><span class="plus">+</span>${t}</span>`;
+const defsBlock = e => `<div class="stack">${e.defs.map((d, i) => `<p class="big">${d[0]}${mark(e, i)}</p>`).join('')}</div>`;
+
+/* Each option draws one page: the title in the top bar, the page body, the page number, and what the next button names. */
+/* Hierarchy from the ink scale (Theme.swift): .ink the word, .ink2 text you read (definitions),
+   .ink3 supporting text (examples), .ink4 hints (the letters, labels). One face, SF Pro. */
+const pair = (e, defSize, exSize, opts = {}) => `<div class="stack" style="gap:${opts.gap || 24}px">${e.defs.map((d, i) => `<div>
+  <p class="big" style="font-size:${defSize}px;line-height:${Math.round(defSize * 1.18)}px;color:var(--${opts.defInk || 'ink2'})">${d[0]}${mark(e, i)}</p>
+  <p class="ex" style="font-size:${exSize}px;line-height:${Math.round(exSize * 1.3)}px;font-weight:${opts.exWeight || 600};color:var(--${opts.exInk || 'ink3'});margin-top:${opts.exGap || 8}px;${opts.indent ? `padding-left:${opts.indent}px;` : ''}">“${d[1]}”</p>
+</div>`).join('')}</div>`;
+const DEF_PAGE = body => ({ title: 'Definitions', page: 1, next: 'Similar words', body });
+const ALL = [
+  ['Usage under each definition', 'Ink steps', 'Our guideline: the definition in .ink2 (text you read) and its example in .ink3 (supporting text). Same weight; the example is smaller (28 → 20 pt).',
+    e => DEF_PAGE(pair(e, 28, 20))],
+  ['Usage under each definition', 'Ink steps, lighter example', 'The same, with the example in regular weight so it recedes further behind the definition.',
+    e => DEF_PAGE(pair(e, 28, 20, { exWeight: 400 }))],
+  ['Usage under each definition', 'Ink steps, compact', 'Definitions at 22 pt and examples at 17 pt, so three definitions and their examples fit on one screen without shrinking.',
+    e => DEF_PAGE(pair(e, 22, 17, { gap: 20, exGap: 6 }))],
+  ['Usage under each definition', 'Ink steps, example indented', 'The example sits 16 pt in from the definition, so it reads as belonging to the line above it.',
+    e => DEF_PAGE(pair(e, 28, 20, { indent: 16 }))],
+  ['Usage under each definition', 'Card ink kept', 'Definitions stay in the card\'s secondary grey (.ink3, as now) and examples go one step lighter (.ink4).',
+    e => DEF_PAGE(pair(e, 28, 20, { defInk: 'ink3', exInk: 'ink4' }))],
+
+  ['Similar words', 'Opposites labelled below', 'Page named "Similar words". The similar words need no label; the opposites follow under a small "Opposite" label.',
+    e => ({ title: 'Similar words', page: 2, next: 'Mnemonic',
+      body: `<div class="pills">${e.similar.map(pill).join('')}</div><div class="gap"></div><p class="lbl">Opposite</p><div class="pills">${e.opposite.map(pill).join('')}</div>` })],
+  ['Similar words', 'Label leads the row', 'The "Opposite" label sits at the start of its row of pills, so it takes fewer lines.',
+    e => ({ title: 'Similar words', page: 2, next: 'Mnemonic',
+      body: `<div class="pills">${e.similar.map(pill).join('')}</div><div class="gap" style="height:18px"></div><div class="pills"><span class="inline-lbl">Opposite</span>${e.opposite.map(pill).join('')}</div>` })],
+  ['Similar words', 'Two columns', 'Similar on the left and opposite on the right, one pill per line.',
+    e => ({ title: 'Similar words', page: 2, next: 'Mnemonic',
+      body: `<div class="cols"><div><p class="lbl">Similar</p><div class="pills">${e.similar.map(pill).join('')}</div></div><div><p class="lbl">Opposite</p><div class="pills">${e.opposite.map(pill).join('')}</div></div></div>` })],
+  ['Similar words', 'Opposites at the bottom', 'Similar words at the top and opposites pushed to the bottom of the page.',
+    e => ({ title: 'Similar words', page: 2, next: 'Mnemonic',
+      body: `<div class="pills">${e.similar.map(pill).join('')}</div><div class="bottom-group"><p class="lbl">Opposite</p><div class="pills">${e.opposite.map(pill).join('')}</div></div>` })],
+  ['Similar words', 'Opposites as a line of text', 'Similar words as pills; opposites as one short line of text under them. Quieter, but opposites can\'t be held to save.',
+    e => ({ title: 'Similar words', page: 2, next: 'Mnemonic',
+      body: `<div class="pills">${e.similar.map(pill).join('')}</div><div class="gap"></div><p class="plain"><b>Opposite</b>&nbsp; ${e.opposite.map(o => o[0]).join(', ')}</p>` })],
+];
+const PAGES = 4;
+
+function render() {
+  const e = WORDS[wordIdx];
+  const o = ALL[pick][3](e);
+  document.querySelector('.stage').setAttribute('data-theme', theme);
+  document.getElementById('screen').innerHTML = `
+    <div class="island"></div><div class="clock">9:41</div>
+    <div class="top"><div class="x">${X}</div><div class="title">${o.title}</div><div class="edit">Edit</div></div>
+    <div class="body">
+      <div class="head"><p class="word">${e.w}</p><div class="speak">${SPEAK}</div></div>
+      <div style="position:relative;height:calc(100% - 72px)">${o.body}</div>
+    </div>
+    <div class="bar">
+      <div class="segs">${Array.from({ length: PAGES }, (_, i) => `<i class="${i < o.page ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="row">${o.page > 1 ? `<div class="back">${BACK}</div>` : ''}<div class="next">${o.next}${CHEV}</div></div>
+    </div>`;
+}
+
+/* Marks, kept in this browser */
+const KEY = 'vocab-usage-related-marks-v2';
+const GLYPH = { love: '😍', yes: '👍', meh: '😐', no: '👎', hate: '😡' };
+let marks = {};
+try { marks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { marks = {}; }
+const saveMarks = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (e) {} };
+const keyOf = o => `${o[0]}: ${o[1]}`;
+let pick = 0;
+function showMarks() {
+  const m = marks[keyOf(ALL[pick])];
+  document.querySelectorAll('[data-mark]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mark === m));
+  const n = v => ALL.filter(o => marks[keyOf(o)] === v).length;
+  const marked = ['love', 'yes', 'meh', 'no', 'hate'].reduce((a, v) => a + n(v), 0);
+  document.getElementById('tally').textContent =
+    `${n('love')} love · ${n('yes')} like · ${n('meh')} neutral · ${n('no')} don't like · ${n('hate')} hate · ${ALL.length - marked} unmarked`;
+  document.getElementById('count').innerHTML = `${pick + 1} / ${ALL.length}${m ? ` ${GLYPH[m]}` : ''}`;
+}
+function choose(i) {
+  pick = (i + ALL.length) % ALL.length;
+  const [round, name, desc] = ALL[pick];
+  document.getElementById('round').textContent = round;
+  document.getElementById('name').textContent = name;
+  document.getElementById('desc').textContent = desc;
+  render(); showMarks();
+}
+document.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => {
+  const k = keyOf(ALL[pick]);
+  if (marks[k] === b.dataset.mark) delete marks[k]; else marks[k] = b.dataset.mark;
+  saveMarks(); showMarks();
+}));
+document.querySelectorAll('[data-word]').forEach(b => b.addEventListener('click', () => {
+  wordIdx = +b.dataset.word;
+  document.querySelectorAll('[data-word]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  render();
+}));
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => {
+  theme = b.dataset.themeBtn;
+  document.querySelectorAll('[data-theme-btn]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  render();
+}));
+document.getElementById('copy').addEventListener('click', async () => {
+  const list = v => ALL.filter(o => marks[keyOf(o)] === v).map(o => `- ${keyOf(o)}`).join('\n') || '- (none)';
+  const text = `Usage and related words feedback\n\nI like it very much:\n${list('love')}\n\nI like it:\n${list('yes')}\n\nNeutral:\n${list('meh')}\n\nI don't like it:\n${list('no')}\n\nI hate it very much:\n${list('hate')}`;
+  const btn = document.getElementById('copy');
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); btn.textContent = 'Copied'; } catch (e2) { btn.textContent = 'Copy failed'; }
+    ta.remove();
+  }
+  setTimeout(() => { btn.textContent = 'Copy my response'; }, 1600);
+});
+document.getElementById('prev').addEventListener('click', () => choose(pick - 1));
+document.getElementById('nextopt').addEventListener('click', () => choose(pick + 1));
+addEventListener('keydown', ev => { if (ev.key === 'ArrowRight') choose(pick + 1); if (ev.key === 'ArrowLeft') choose(pick - 1); });
+function fit() {
+  const s = innerWidth > 680 ? 0.78 : Math.min(0.78, (innerWidth - 24) / 390);
+  document.querySelector('.stage').style.setProperty('--s', Math.max(0.5, s).toFixed(3));
+}
+addEventListener('resize', fit);
+fit(); choose(0);
+</script>
+</body>
+</html>

@@ -1,20 +1,52 @@
 import SwiftUI
 import AVFoundation
 
-/// Surface greys. Light mode needs more steps than dark: on a white sheet the
-/// control grey reads heavy, so large fills there take a paler step of their own.
-/// Light ramp, palest first: sheet 1.0 · page 0.957 · row 0.953 · card 0.918 · control 0.902.
+/// Surface greys. Light mode is matched to dark by lightness: each step between page,
+/// card and control is about as far apart (in L*) as its dark counterpart, so the
+/// card reads off the page and a control reads off the card in both modes.
+/// Light ramp, palest first: sheet 1.0 · page 0.965 · row 0.933 · card 0.894 · control 0.835.
 enum Theme {
-    static let page = dynamic(light: 0.957, dark: 0.0)
-    static let card = dynamic(light: 0.918, dark: 0.11)
+    nonisolated private static let pageLight: CGFloat = 0.965, pageDark: CGFloat = 0.0
+    /// The card's grey as a number, for code that works in luminance (the forming card's
+    /// haze) and for CardGrain, whose light tile is centred on it (Tools/import_portfolio_grain.py).
+    nonisolated static let cardLight: CGFloat = 0.894, cardDark: CGFloat = 0.11
+    static let page = dynamic(light: pageLight, dark: pageDark)
+    static let card = dynamic(light: cardLight, dark: cardDark)
     /// Small controls: circle buttons, capsules, a sheet's Cancel.
-    static let control = dynamic(light: 0.902, dark: 0.16)
+    static let control = dynamic(light: 0.835, dark: 0.16)
+    /// Outlined pills' edge (a word not yet in Vocab, an AI suggestion). A thin line needs a
+    /// bigger step than a fill to read, so in light mode it sits darker than `control`;
+    /// dark keeps the control grey, where the step already reads.
+    static let outline = dynamic(light: 0.76, dark: 0.16)
     /// Sheets sit above the page: white in light mode, raised grey in dark.
     static let sheet = dynamic(light: 1.0, dark: 0.11)
     /// Large filled surfaces on a sheet: list rows, tiles, a picker's track. Paler
     /// than `control` in light mode so a stack of them doesn't darken the sheet;
     /// the same as `control` in dark, where the step already reads.
-    static let row = dynamic(light: 0.953, dark: 0.16)
+    static let row = dynamic(light: 0.933, dark: 0.16)
+    /// The marker behind the word in its example sentences: a step darker than `control`,
+    /// so it reads on the card in both modes.
+    static let highlight = dynamic(light: 0.796, dark: 0.21)
+    /// The word page's sections in edit mode, each on a card: a soft white in light mode, a
+    /// step over the card grey in dark.
+    static let editCard = dynamic(light: 0.941, dark: 0.165)
+    /// Pills, buttons and plates on an edit card. In dark mode `control` would match the card,
+    /// so these step up again; light keeps `control` and `outline`.
+    static let cardControl = dynamic(light: 0.835, dark: 0.22)
+    static let cardOutline = dynamic(light: 0.76, dark: 0.251)
+
+    /// `tint` at `opacity` over the page, flattened to one opaque colour: the look of a
+    /// translucent tint without anything behind showing through. Resolved per appearance,
+    /// so the tint's own light and dark shades each sit over the matching page.
+    nonisolated static func solidTint(_ tint: UIColor, opacity: CGFloat) -> Color {
+        Color(uiColor: UIColor { traits in
+            let base = traits.userInterfaceStyle == .dark ? pageDark : pageLight
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            tint.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
+            func over(_ c: CGFloat) -> CGFloat { base + (c - base) * opacity * a }
+            return UIColor(red: over(r), green: over(g), blue: over(b), alpha: 1)
+        })
+    }
 
     /// Nonisolated: UIKit resolves the provider on whatever thread renders, including
     /// SwiftUI's async renderer during animations. A main-actor closure traps there.
@@ -25,21 +57,34 @@ enum Theme {
 
     /// One face and weight throughout; definitions are set apart by size and the ink scale (.ink … .ink4).
     static let wordFont = Font.system(size: 44, weight: .bold)
-    /// The simplified card's word (deck, study, Ask's forming card). Use `CardTitle`, which
-    /// shrinks a long word down to `cardWordMinScale` instead of breaking it.
-    static let cardWordFont = Font.system(size: 48, weight: .bold)
-    /// 24 pt: room for a 20-letter word on one line of a card.
-    static let cardWordMinScale: CGFloat = 0.5
-    /// The simplified card's single definition.
-    static let cardDefinitionFont = Font.system(size: 30, weight: .bold)
-    /// 18 pt: a long definition shrinks to fit the card before it would be cut off.
-    static let cardDefinitionMinScale: CGFloat = 0.6
-    /// The word detail page's word and its page text (definitions, examples, pills).
-    static let detailWordFont = Font.system(size: 44, weight: .bold)
-    static let detailDefinitionFont = Font.system(size: 28, weight: .semibold)
+    /// The simplified card's word (deck, study, Ask's forming card), bold. Use `CardTitle`,
+    /// which shrinks a long word down to `cardWordMinScale`, then wraps it.
+    static let cardWordSize: CGFloat = 44
+    /// The word, on the card and the detail page, set slightly tighter than SF Pro's default.
+    static let wordTracking: CGFloat = -0.6
+    /// 32 pt: the smallest a card's word gets. Longer words wrap at this size instead.
+    static let cardWordMinScale: CGFloat = 32.0 / 44.0
+    /// The simplified card's single definition, semibold, beside a word at full size. It
+    /// shrinks by the same factor as a long word (see `CardFace`).
+    static let cardDefinitionSize: CGFloat = 30
+    /// Definitions and page text, on the card and the detail page: a touch tighter than default.
+    static let definitionTracking: CGFloat = -0.3
+    /// 22 pt: the smallest a card's definition gets, in step with the word's 32 pt floor
+    /// (30 × 32/44). A long definition shrinks to fit the card down to here.
+    static let cardDefinitionMinScale: CGFloat = 22.0 / 30.0
+    /// The word detail page's word, the label naming each page, and its page text
+    /// (definitions, examples). The word is bold, the label semibold, the text medium; each a step
+    /// down in size (38, 26, 22 pt). Smaller than the card's 44 pt word.
+    static let detailWordSize: CGFloat = 38
+    static let detailWordFont = Font.system(size: detailWordSize, weight: .bold)
+    static let detailLabelFont = Font.system(size: 26, weight: .semibold)
+    /// 22 pt medium. Edit mode's lists use their own smaller 20 pt medium.
+    static let detailDefinitionFont = Font.system(size: 22, weight: .medium)
     /// Labels in the detail view ("1 · adjective", "synonyms"): same face and ink as the
     /// text they head, set apart only by being smaller and lighter.
     static let labelFont = Font.system(size: 13, weight: .medium)
+    /// Text on big pill buttons: the word detail pills and buttons, and the deck's Study button.
+    static let pillFont = Font.system(size: 18, weight: .semibold)
 
     static let cardShape = RoundedRectangle(cornerRadius: 28, style: .continuous)
     /// Full-width buttons (Delete all, sheet actions): pills, like every
@@ -66,16 +111,20 @@ struct CardSurface: View {
 }
 
 /// The ink scale, strongest to faintest. Hierarchy comes from these steps, not from weight.
+/// Light tones are set so each tier has about the contrast on the card that it has in dark
+/// mode (ink 15:1, ink2 10:1, ink3 5.5:1, ink4 3:1, ink5 1.8:1).
 extension ShapeStyle where Self == Color {
     /// Words, titles, the thing the screen is about.
     static var ink: Color { Theme.ink(light: 0.07, dark: 0.96) }
     /// Text you read: definitions and prose in the detail view, AI answers.
     /// Brighter than the card's definition ink.
-    static var ink2: Color { Theme.ink(light: 0.26, dark: 0.80) }
-    /// Supporting text: examples, labels, captions, counts. Matches the card's definition ink.
-    static var ink3: Color { Theme.ink(light: 0.50, dark: 0.60) }
+    static var ink2: Color { Theme.ink(light: 0.20, dark: 0.80) }
+    /// Supporting text: examples, labels, captions, counts, and the card's definition.
+    static var ink3: Color { Theme.ink(light: 0.35, dark: 0.60) }
     /// Hints, placeholders, attribution, disabled controls.
-    static var ink4: Color { Theme.ink(light: 0.64, dark: 0.42) }
+    static var ink4: Color { Theme.ink(light: 0.50, dark: 0.42) }
+    /// Fainter still: empty-state messages ("No examples added yet."), present but quiet.
+    static var ink5: Color { Theme.ink(light: 0.68, dark: 0.26) }
 }
 
 /// User-chosen appearance. `.system` follows the device's light/dark setting.
@@ -98,7 +147,7 @@ enum Appearance: String, CaseIterable, Identifiable {
     }
 }
 
-/// User-chosen accent for the deck's main action (the search button). A solid fill
+/// User-chosen accent for the deck's main action (the Search button, or Study inside a collection). A solid fill
 /// with its own tone per mode: dark tones are lifted so they read on black without glaring.
 enum Accent: String, CaseIterable, Identifiable {
     case ink, graphite, grey, ultramarine, forest, plum, teal, saffron, orange, chartreuse
@@ -148,6 +197,22 @@ enum Accent: String, CaseIterable, Identifiable {
 
     var fill: Color { dynamicHex(tones) }
     var glyph: Color { dynamicHex(glyphs) }
+
+    /// A progress gradient: warm cream at the start, deepening into the accent at the
+    /// leading edge. The cream carries a little of the accent so the two blend cleanly.
+    var gradient: LinearGradient {
+        let (light, dark) = tones
+        let start = (blend(light, 0xF4E9D4, 0.8), blend(dark, 0xF4E9D4, 0.8))
+        return LinearGradient(colors: [dynamicHex(start), dynamicHex(start), fill],
+                              startPoint: .leading, endPoint: .trailing)
+    }
+}
+
+/// Mixes `a` toward `b` by `t` (0 is all `a`), per channel.
+nonisolated private func blend(_ a: UInt32, _ b: UInt32, _ t: Double) -> UInt32 {
+    func ch(_ v: UInt32, _ s: UInt32) -> Double { Double(v >> s & 0xFF) }
+    func mix(_ s: UInt32) -> UInt32 { UInt32((ch(a, s) * (1 - t) + ch(b, s) * t).rounded()) << s }
+    return mix(16) | mix(8) | mix(0)
 }
 
 /// A (light, dark) pair of 0xRRGGBB values as one colour that follows the appearance.
@@ -230,6 +295,8 @@ struct CardFace: View {
     private let loading: Double
     /// 0…1 through the placeholder's shimmer sweep.
     private let shimmer: Double
+    /// The word's line width, which sets how far a long word (and so the definition) shrinks.
+    @State private var titleWidth: CGFloat = 0
 
     init(word: Word, heartHeld: Bool = false) {
         self.word = word
@@ -256,10 +323,17 @@ struct CardFace: View {
     var body: some View {
         // A saved word is read here, not in init, so only this view observes it.
         let text = word?.text ?? title
-        let meaning = word.map { SenseRanker.primary($0.senses, tags: $0.details?.senseTags)?.definition } ?? definition
+        let meaning = word.map { $0.primaryDefinition } ?? definition
         let favorite = word?.collections.contains { $0.isFavorites } ?? false
+        // A long word shrinks to fit (then wraps at its floor), and the definition shrinks by
+        // the same factor so it never reads larger than the word.
+        let wordScale = CardTitle.scale(for: text, width: titleWidth)
+        let definitionSize = max(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale, Theme.cardDefinitionSize * wordScale)
         VStack(alignment: .leading, spacing: 14) {
-            CardTitle(text: text)
+            CardTitle(text: text, scale: wordScale)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w in
+                    if abs(w - titleWidth) > 0.5 { titleWidth = w }
+                }
                 .padding(.bottom, 6)
             // The placeholder and the definition share the slot, so one crossfades into the other.
             if meaning != nil || loading > 0 {
@@ -270,10 +344,12 @@ struct CardFace: View {
                             .transition(.opacity)
                     }
                     if let meaning {
-                        Text(meaning)
-                            .font(Theme.cardDefinitionFont)
-                            .foregroundStyle(.secondary)
-                            .minimumScaleFactor(Theme.cardDefinitionMinScale)
+                        Text(meaning.capitalizedFirst)
+                            .font(.system(size: definitionSize, weight: .semibold))
+                            .tracking(Theme.definitionTracking)
+                            .foregroundStyle(.ink3)
+                            // Still shrinks to fit the card, never below 22 pt.
+                            .minimumScaleFactor(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale / definitionSize)
                             .opacity(definitionIn)
                             .blur(radius: 6 * (1 - definitionIn))
                             .offset(y: 8 * (1 - definitionIn))
@@ -346,15 +422,66 @@ private struct DefinitionSkeleton: View {
     }
 }
 
-/// A card's word: 48 pt, shrinking to fit down to 24 pt. A single word stays on one line,
-/// shrinking rather than breaking mid-word; a phrase may wrap onto a second line first.
+/// A card's word: 44 pt, shrinking to fit its line down to 32 pt (a phrase may take two
+/// lines first). A word still too long at 32 pt wraps. It measures its own width; pass
+/// `scale` (from `CardTitle.scale(for:width:)`) when other text on the card shrinks in step.
 struct CardTitle: View {
     let text: String
+    var scale: CGFloat? = nil
+    @State private var width: CGFloat = 0
+    @Environment(\.multilineTextAlignment) private var alignment
+
     var body: some View {
-        Text(text)
-            .font(Theme.cardWordFont)
-            .lineLimit(text.contains(" ") ? 2 : 1)
-            .minimumScaleFactor(Theme.cardWordMinScale)
+        let s = scale ?? Self.scale(for: text, width: width)
+        // A single word that fits above the floor is held to one line, with a little room to
+        // shrink further: if the measurement below is a point short of how it's drawn, it
+        // shrinks that point instead of breaking mid-word. At the floor it may wrap.
+        let oneLine = !text.contains(" ") && s > Theme.cardWordMinScale + 0.001
+        Text(text.capitalizedFirst)
+            .font(.system(size: Theme.cardWordSize * s, weight: .bold))
+            .tracking(Theme.wordTracking * s)
+            .lineLimit(oneLine ? 1 : nil)
+            .minimumScaleFactor(oneLine ? 0.94 : 1)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: alignment == .center ? .center : .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w in
+                if scale == nil, abs(w - width) > 0.5 { width = w }
+            }
+    }
+
+    /// How far the word must shrink to fit `width`: one line for a single word, two for a
+    /// phrase (wrapped at spaces), never below `Theme.cardWordMinScale` (where it wraps).
+    static func scale(for text: String, width: CGFloat) -> CGFloat {
+        guard width > 0 else { return 1 }
+        let font = UIFont.systemFont(ofSize: Theme.cardWordSize, weight: .bold)
+        func measure(_ s: String) -> CGFloat {
+            let attrs: [NSAttributedString.Key: Any] = [.font: font, .kern: Theme.wordTracking]
+            return ceil((s as NSString).size(withAttributes: attrs).width)
+        }
+        // Measured as shown: with its capital first letter.
+        let words = text.capitalizedFirst.split(separator: " ").map(String.init)
+        let space = measure(" ")
+        let widths = words.map(measure)
+        // Lines needed when every word is set at `s`, wrapping greedily like Text does.
+        func fits(_ s: CGFloat) -> Bool {
+            // 4 pt kept spare: SwiftUI can set a line a point or two wider than this measures.
+            let limit = max(0, width - 4) / s
+            var lines = 1, line: CGFloat = 0
+            for w in widths {
+                if w > limit { return false }
+                if line == 0 { line = w } else if line + space + w <= limit { line += space + w } else {
+                    lines += 1; line = w
+                }
+            }
+            return lines <= (words.count > 1 ? 2 : 1)
+        }
+        if fits(1) { return 1 }
+        var lo = Theme.cardWordMinScale, hi: CGFloat = 1
+        for _ in 0..<12 {
+            let mid = (lo + hi) / 2
+            if fits(mid) { lo = mid } else { hi = mid }
+        }
+        return lo
     }
 }
 
@@ -364,7 +491,7 @@ struct SenseView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(sense.partOfSpeech.lowercased())
                 .font(.subheadline.weight(.medium)).foregroundStyle(.ink3)
-            Text(sense.definition)
+            Text(sense.definition.capitalizedFirst)
                 .font(.title3)
                 .lineLimit(4)
             if let ex = sense.examples.first {
@@ -406,6 +533,16 @@ struct PressStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(.ink)
             .scaleEffect(configuration.isPressed || held ? pressedScale : 1)
-            .animation(.spring(duration: 0.2, bounce: 0), value: configuration.isPressed)
+            // In fast (0.12s) so the touch lands at once; out on 0.2s, so letting go eases.
+            .animation(configuration.isPressed ? .spring(duration: 0.12, bounce: 0)
+                                               : .spring(duration: 0.2, bounce: 0),
+                       value: configuration.isPressed)
     }
+}
+
+
+extension String {
+    /// The first letter in capitals, the rest as it is ("lambent" → "Lambent"). For showing a
+    /// word on cards and its page; the word is stored and spoken as saved.
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }

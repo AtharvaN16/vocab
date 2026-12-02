@@ -130,7 +130,8 @@ struct RaisedFace<S: InsettableShape>: View {
     private var highlight: Color { .white.opacity(dark ? 0.16 : 0.85) }
     private var lip: Color { .black.opacity(dark ? 0.35 : 0.06) }
     private var edge: Color { dark ? .white.opacity(0.07) : .black.opacity(0.14) }
-    private var drop: Color { .black.opacity(dark ? 0.6 : 0.14) }
+    /// Lighter than it was (0.6 / 0.14): the key should lift off the page, not cast a pool.
+    private var drop: Color { .black.opacity(dark ? 0.35 : 0.08) }
 }
 
 /// A button drawn as a raised key in the given shape: sinks 1pt and scales
@@ -142,7 +143,10 @@ struct RaisedButtonStyle<S: InsettableShape>: ButtonStyle {
             .background { RaisedFace(shape: shape, down: configuration.isPressed) }
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .offset(y: configuration.isPressed ? 1 : 0)
-            .animation(.spring(duration: 0.2, bounce: 0), value: configuration.isPressed)
+            // In fast, out gentler, as PressStyle.
+            .animation(configuration.isPressed ? .spring(duration: 0.12, bounce: 0)
+                                               : .spring(duration: 0.2, bounce: 0),
+                       value: configuration.isPressed)
     }
 }
 

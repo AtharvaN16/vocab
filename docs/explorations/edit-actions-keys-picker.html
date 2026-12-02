@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit Action Keys</title>
+<style>
+.app {
+  --card: #eaeaea; --control: #e6e6e6;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --grain-op: .09;
+  --rf1: #ffffff; --rf2: #f1f1f1; --rhi: rgba(255,255,255,.85); --rlip: rgba(0,0,0,.06);
+  --redge: rgba(0,0,0,.14); --rdrop: rgba(0,0,0,.08); --rdrop2: rgba(0,0,0,.064);
+  --inkTop: #3a3a3a; --inkBot: #121212; --onInk: #ffffff;
+  --or: #ff9500;
+    --violet: #8e44d6; --violetInk: #6a2bb8; --lav: #ece0fb; --lavPill: #efe5fb; --lavSpin: #d9c2f7;
+}
+.app[data-theme="dark"] {
+  --card: #1c1c1c; --control: #292929;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --grain-op: .06;
+  --rf1: #3b3b3b; --rf2: #2b2b2b; --rhi: rgba(255,255,255,.16); --rlip: rgba(0,0,0,.35);
+  --redge: rgba(255,255,255,.07); --rdrop: rgba(0,0,0,.35); --rdrop2: rgba(0,0,0,.28);
+  --inkTop: #ffffff; --inkBot: #dedede; --onInk: #121212;
+  --or: #ff9f0a;
+    --violet: #a65ee8; --violetInk: #d1aafa; --lav: #3a2657; --lavPill: #2e2042; --lavSpin: #e2ccff;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --chipInk: var(--background, #fff);
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #ececec); --muted-fg: var(--muted-foreground, #9a9a9a); --chipInk: var(--background, #111); } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); color: var(--fg); background: var(--background, transparent); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1000px; margin: 0 auto; }
+@media (max-width: 680px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+/* Panel */
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 8px; max-width: 420px; min-height: 84px; }
+.desc b { color: var(--fg); font-weight: 600; }
+.try { font-size: 13px; line-height: 1.45; color: var(--muted-fg); margin: 0 0 18px; max-width: 420px; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 22px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.copy, .reset { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--fg); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.reset { border-color: var(--line); font-weight: 500; }
+
+/* Close-up strip */
+.strip { border-radius: 20px; background: var(--card); color: var(--ink); font-family: var(--sf); padding: 16px 14px; display: flex; flex-wrap: wrap; gap: 12px 10px; align-items: center; max-width: 420px; margin: 0 0 18px; }
+.strip .cap { width: 100%; font-size: 12px; font-weight: 600; color: var(--ink3); margin: 0 0 -4px; }
+
+/* Phone */
+.stage { position: relative; width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: calc(54px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .78; flex: none; }
+.screen { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--card); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; }
+.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain-op);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; }
+.clock { position: absolute; top: 20px; left: 48px; font-size: 17px; font-weight: 600; }
+.top { position: absolute; top: 67px; left: 32px; right: 32px; height: 36px; display: flex; align-items: center; justify-content: flex-end; z-index: 3; }
+.top .done { width: 36px; height: 36px; border-radius: 50%; background: var(--ink); color: var(--card); display: grid; place-items: center; }
+.body { position: absolute; left: 32px; right: 32px; top: 131px; bottom: 60px; overflow-y: auto; scrollbar-width: none; }
+.body::-webkit-scrollbar { display: none; }
+.head { display: flex; align-items: center; gap: 8px; margin-bottom: 26px; }
+.word { font-size: 44px; font-weight: 700; line-height: 52px; letter-spacing: -.01em; margin: 0; }
+.speak { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink3); }
+.toast { position: absolute; left: 50%; top: 58px; transform: translate(-50%, -12px); opacity: 0; filter: blur(4px); z-index: 5; pointer-events: none;
+  background: var(--ink); color: var(--card); font-size: 15px; font-weight: 600; padding: 11px 18px; border-radius: 22px; white-space: nowrap;
+  transition: opacity 250ms, transform 300ms cubic-bezier(.2,.9,.3,1), filter 250ms; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); filter: blur(0); }
+.lbl { font-size: 28px; font-weight: 600; line-height: 33px; color: var(--ink2); margin: 0 0 20px; }
+.sec + .sec { margin-top: 48px; }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Edit-mode word pills (unchanged across options) */
+.pill { height: 44px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px 0 18px; font-size: 17px; font-weight: 600; white-space: nowrap; }
+.pill.in { background: var(--control); color: var(--ink); }
+.pill.out { box-shadow: inset 0 0 0 1.5px var(--control); color: var(--ink3); }
+.pill .xm { color: var(--ink3); display: inline-grid; place-items: center; }
+.pill.arriving { animation: arrive 300ms cubic-bezier(.2,.9,.3,1) both; }
+.pill.arriving:nth-child(odd) { animation-delay: 60ms; }
+@keyframes arrive { from { opacity: 0; filter: blur(4px); transform: scale(.92); } }
+.field { height: 44px; border-radius: 22px; display: inline-flex; align-items: center; padding: 0 18px; outline: 1.5px dashed var(--ink4); outline-offset: -1.5px; }
+.field input { font: inherit; font-size: 17px; font-weight: 600; color: var(--ink); background: none; border: 0; outline: 0; width: 110px; padding: 0; }
+.field input::placeholder { color: var(--ink4); }
+
+/* Combination rows */
+.combo { display: grid; gap: 6px; margin-bottom: 20px; max-width: 440px; }
+.crow { display: grid; grid-template-columns: 88px 1fr; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 14px; cursor: pointer; }
+.crow.focus { background: var(--line); }
+.crow .part { font-size: 13px; font-weight: 600; color: var(--muted-fg); }
+.crow.focus .part { color: var(--fg); }
+.chips { display: flex; gap: 2px; flex-wrap: nowrap; }
+.chip { font: inherit; font-size: 13px; font-weight: 600; width: 27px; height: 27px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--muted-fg); cursor: pointer; padding: 0; position: relative; }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--chipInk); border-color: var(--fg); }
+.chip .m { position: absolute; right: -5px; top: -7px; font-size: 11px; }
+
+/* ── The action buttons ── */
+.actions { display: flex; gap: 8px; margin-top: 24px; flex-wrap: wrap; align-items: center; }
+.act { height: 40px; border-radius: 20px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px 0 6px;
+  font-size: 16px; font-weight: 600; color: var(--ink); background: var(--control); cursor: pointer; user-select: none; -webkit-user-select: none;
+  transition: transform 200ms cubic-bezier(.2,.9,.3,1), opacity 200ms; position: relative; }
+.act:active { transform: scale(.97); transition-duration: 120ms; }
+.act.off { opacity: .4; pointer-events: none; }
+.act .tx { display: inline-grid; }
+.act .tx > span { grid-area: 1 / 1; transition: opacity 200ms, filter 200ms; }
+.act .tx .alt { opacity: 0; filter: blur(3px); }
+.act.working .tx .main { opacity: 0; filter: blur(3px); }
+.act.working .tx .alt { opacity: 1; filter: none; }
+.k { position: relative; width: 28px; height: 28px; flex: none; display: grid; place-items: center; color: var(--ink); border-radius: 50%;
+  background: linear-gradient(var(--rf1), var(--rf2));
+  box-shadow: inset 0 1px 0 var(--rhi), inset 0 -1px 0 var(--rlip), 0 0 0 .5px var(--redge), 0 1px 1px var(--rdrop), 0 2px 3px var(--rdrop2);
+  transition: transform 120ms; }
+.act:active .k { transform: translateY(1px); }
+.k svg.ic { width: 12px; height: 12px; }
+.act.working .k svg.ic { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.k .spin { position: absolute; inset: 0; width: 28px; height: 28px; overflow: visible; display: none; animation: spin 900ms linear infinite; }
+.act.working .k .spin { display: none; } /* No spinner: while writing, the sparkle pulses and the label reads Writing… */
+.k .spin circle { fill: none; stroke: var(--violet); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 22 100; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ═══ ADD (grey raised key in all) ═══ */
+/* add-a. Grey pill */
+/* add-b. Outlined pill */
+.add-b .act.add { background: none; box-shadow: inset 0 0 0 1.5px var(--control); }
+/* add-c. Key and label, no pill */
+.add-c .act.add { background: none; padding: 0 8px 0 0; }
+/* add-d. Key only */
+.add-d .act.add { background: none; padding: 0; width: 40px; }
+.add-d .act.add .k { width: 40px; height: 40px; }
+.add-d .act.add .k svg.ic { width: 15px; height: 15px; }
+.add-d .act.add .tx { display: none; }
+/* add-e. At the end of the word pills, word-pill size */
+.act.add.inline { height: 44px; border-radius: 22px; font-size: 17px; padding: 0 18px 0 8px; background: none; box-shadow: inset 0 0 0 1.5px var(--control); }
+
+/* ═══ WRITE WITH AI (purple) ═══ */
+/* ai-a. Lavender key, purple sparkle */
+.ai-a .act.ai .k { background: linear-gradient(color-mix(in srgb, var(--lav) 65%, white), var(--lav)); color: var(--violetInk);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(0,0,0,.08), 0 0 0 .5px rgba(80,40,160,.15), 0 1px 1px var(--rdrop), 0 2px 3px var(--rdrop2); }
+/* ai-b. Violet key, white sparkle */
+.ai-b .act.ai .k { background: linear-gradient(color-mix(in srgb, var(--violet) 75%, white), var(--violet)); color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(0,0,0,.22), 0 0 0 .5px rgba(0,0,0,.18), 0 1px 1px rgba(0,0,0,.16), 0 2px 3px rgba(0,0,0,.1); }
+.ai-b .act.ai .k .spin circle { stroke: var(--lavSpin); }
+/* ai-c. Gradient key */
+.ai-c .act.ai .k { background: radial-gradient(ellipse 70% 45% at 50% 15%, rgba(255,255,255,.45), transparent 70%), linear-gradient(135deg, #5b6cff, #8b5cf6 50%, #d946ef); color: #fff;
+  box-shadow: inset 0 -1px 0 rgba(0,0,0,.2), 0 0 0 .5px rgba(0,0,0,.15), 0 1px 1px rgba(0,0,0,.16), 0 2px 3px rgba(0,0,0,.1); }
+.ai-c .act.ai .k .spin circle { stroke: var(--lavSpin); }
+/* ai-d. Grey key, purple sparkle */
+.ai-d .act.ai .k { color: var(--violet); }
+/* ai-e. Lavender pill */
+.ai-e .act.ai { background: var(--lavPill); color: var(--violetInk); }
+.ai-e .act.ai .k { background: linear-gradient(color-mix(in srgb, var(--violet) 75%, white), var(--violet)); color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(0,0,0,.22), 0 0 0 .5px rgba(0,0,0,.18), 0 1px 1px rgba(0,0,0,.16), 0 2px 3px rgba(0,0,0,.1); }
+.ai-e .act.ai .k .spin circle { stroke: var(--lavSpin); }
+/* ai-f. Glow edge */
+@property --ang { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+.ai-f .act.ai { background: var(--control); }
+.ai-f .act.ai::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.75px;
+  background: conic-gradient(from var(--ang), #5b6cff, #a855f7, #ec4899, #8b5cf6, #5b6cff);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.ai-f .act.ai.working::before { animation: turn 1.6s linear infinite; }
+@keyframes turn { to { --ang: 360deg; } }
+.ai-f .act.ai .k { color: var(--violet); }
+.ai-f .act.ai .k .spin { display: none !important; }
+/* ai-g / ai-h. Grey key, gradient sparkle */
+.ai-g .act.ai .k svg.ic, .ai-h .act.ai .k svg.ic { width: 14px; height: 14px; }
+.ai-g .act.ai .k svg.ic path { fill: url(#sparkPurple); }
+.ai-h .act.ai .k svg.ic path { fill: url(#sparkAI); }
+.app[data-theme="dark"] .ai-g .act.ai .k svg.ic path, .app[data-theme="dark"].ai-g .act.ai .k svg.ic path { fill: url(#sparkPurpleDark); }
+.app[data-theme="dark"] .ai-h .act.ai .k svg.ic path, .app[data-theme="dark"].ai-h .act.ai .k svg.ic path { fill: url(#sparkAIDark); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="sparkPurple" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d8a8ff"/><stop offset=".5" stop-color="#a24bf0"/><stop offset="1" stop-color="#6a1fd0"/></linearGradient>
+  <linearGradient id="sparkPurpleDark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1e2ff"/><stop offset=".5" stop-color="#cf9bff"/><stop offset="1" stop-color="#a874ff"/></linearGradient>
+  <linearGradient id="sparkAIDark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fb0ff"/><stop offset=".5" stop-color="#c08cff"/><stop offset="1" stop-color="#ff86bf"/></linearGradient>
+  <linearGradient id="sparkAI" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f7bff"/><stop offset=".5" stop-color="#9b4dff"/><stop offset="1" stop-color="#f0479b"/></linearGradient>
+</defs></svg>
+<div class="wrap">
+  <div class="stage app" data-theme="light"><div class="screen" id="screen"></div></div>
+  <div class="panel">
+    <div class="combo" id="combo"></div>
+    <p class="round" id="round"></p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <p class="try">Tap Write with AI to see the writing state, then two words arrive. Tap Add to type a word.</p>
+    <div class="strip app" id="strip" data-theme="light"></div>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous option">←</button>
+      <span class="count" id="count"></span>
+      <button id="nextopt" aria-label="Next option">→</button>
+    </div>
+    <div class="verdict">
+      <button data-mark="hate" title="I hate it very much" aria-label="I hate it very much">😡</button>
+      <button data-mark="no" title="I don't like it" aria-label="I don't like it">👎</button>
+      <button data-mark="meh" title="Neutral" aria-label="Neutral">😐</button>
+      <button data-mark="yes" title="I like it" aria-label="I like it">👍</button>
+      <button data-mark="love" title="I like it very much" aria-label="I like it very much">😍</button>
+    </div>
+    <div class="tally" id="tally"></div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Appearance">
+        <button data-theme-btn="light" aria-pressed="true">Light</button>
+        <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button class="reset" id="reset">Reset words</button>
+      <button class="copy" id="copy">Copy my response</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const START = {
+  syn: [['luminous', 1], ['glowing', 0], ['radiant', 1], ['gleaming', 0]],
+  ant: [['dull', 0], ['leaden', 1], ['harsh', 0]],
+};
+const MORE = { syn: ['shimmering', 'lucent', 'aglow', 'beaming'], ant: ['murky', 'drab', 'lustreless'] };
+let lists, theme = 'light', entering = null, working = null, fresh = new Set();
+const resetLists = () => { lists = { syn: START.syn.map(x => [...x]), ant: START.ant.map(x => [...x]) }; entering = null; working = null; fresh = new Set(); };
+resetLists();
+
+const XS = '<svg width="11" height="11" viewBox="0 0 11 11"><path d="M2 2l7 7M9 2l-7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const CHECK = '<svg width="15" height="15" viewBox="0 0 15 15"><path d="M2.5 8l3.3 3.2L12.5 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SPEAK = '<svg width="22" height="18" viewBox="0 0 22 18"><path d="M1 6h4l5-5v16l-5-5H1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 5.5a4.6 4.6 0 0 1 0 7M16.5 2.5a8.8 8.8 0 0 1 0 13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+const PLUS = '<svg class="ic" viewBox="0 0 12 12"><path d="M6 1.2v9.6M1.2 6h9.6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>';
+const SPARK = '<svg class="ic" viewBox="0 0 14 14"><path d="M7 1c.5 3 1.9 4.5 5.5 5.5v1C8.9 8.5 7.5 10 7 13h-1c-.5-3-1.9-4.5-5.5-5.5v-1C4.1 5.5 5.5 4 6 1z" fill="currentColor"/></svg>';
+const SPIN = '<svg class="spin" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12.5" pathLength="100"/></svg>';
+const SAFE = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const PARTS = {
+  add: { title: 'Add', opts: [
+    ['a. Grey pill', 'A flat grey pill with the <b>grey raised + key</b> at its left, the same key as on a word not yet in Vocab.'],
+    ['b. Outlined pill', 'A <b>thin outline</b> around the raised key and label, matching the not-added word pills above it.'],
+    ['c. Key and label', 'Just the raised + key and the word Add, <b>no pill</b>.'],
+    ['d. Key only', 'A single <b>40 pt raised + button</b>, no label.'],
+    ['e. At the end of the words', 'Add moves <b>into the row of word pills</b>, at the end, at word-pill size: an outlined pill with the raised key, like one more word waiting to be written. Write with AI stays below.'],
+  ]},
+  ai: { title: 'Write with AI', opts: [
+    ['a. Lavender key', 'A <b>pale lavender raised key</b> with a purple sparkle, in a grey pill. Soft, like the mint tick.'],
+    ['b. Violet key', 'A <b>solid violet raised key</b> with a white sparkle. '],
+    ['c. Gradient key', 'A raised key in a <b>blue-violet-pink gradient</b> with a white sparkle, the usual "AI" colours.'],
+    ['d. Grey key, purple sparkle', 'The same grey raised key as Add, with only the <b>sparkle in purple</b>. The quietest.'],
+    ['e. Lavender pill', 'The whole pill is <b>pale lavender</b> with purple text, and a violet raised key inside it.'],
+    ['f. Glow edge', 'A grey pill with a thin <b>blue-violet-pink edge</b>, and a grey key with a purple sparkle. While writing, the colours run round the edge instead of a spinner.'],
+    ['g. Grey key, purple gradient sparkle', 'The <b>same grey raised key as Add</b>, with a slightly larger sparkle filled with a <b>purple gradient</b>, lilac at the top left to deep violet at the bottom right. The colour lives only in the sparkle.'],
+    ['h. Grey key, blue-pink sparkle', 'As g, but the sparkle runs <b>blue to violet to pink</b>, the usual "AI" colours, for comparison.'],
+  ]},
+};
+const ORDER = ['add', 'ai'];
+const LET = 'abcdefgh';
+let tab = 'ai', picks = { add: 0, ai: 6 }, toastTimer;
+const classes = () => ORDER.map(t => `${t}-${LET[picks[t]]}`).join(' ');
+
+function toast(msg) {
+  const t = document.getElementById('toast'); if (!t) return;
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1400);
+}
+const addBtn = (k, off, inline) => `<span class="act add${off ? ' off' : ''}${inline ? ' inline' : ''}" data-add="${k}" aria-label="Add"><span class="k">${PLUS}</span><span class="tx"><span class="main">Add</span></span></span>`;
+const aiBtn = (k, isWorking) => `<span class="act ai${isWorking ? ' working' : ''}" data-ai="${k}" aria-label="Write with AI"><span class="k">${SPARK}${SPIN}</span><span class="tx"><span class="main">Write with AI</span><span class="alt">Writing…</span></span></span>`;
+
+function section(k, title) {
+  const inline = picks.add === 4;
+  const pills = lists[k].map(([t, inApp]) => `<span class="pill ${inApp ? 'in' : 'out'}${fresh.has(k + t) ? ' arriving' : ''}">${SAFE(t)}<span class="xm">${XS}</span></span>`).join('');
+  const field = entering === k ? `<span class="field"><input data-field="${k}" placeholder="Add word" autocomplete="off" autocapitalize="off" spellcheck="false"></span>` : '';
+  return `<div class="sec"><p class="lbl">${title}</p><div class="pills">${pills}${field}${inline && entering !== k ? addBtn(k, false, true) : ''}</div>
+    <div class="actions">${inline ? '' : addBtn(k, entering === k)}${aiBtn(k, working === k)}</div></div>`;
+}
+
+function render() {
+  const cls = classes();
+  document.querySelector('.stage').setAttribute('data-theme', theme);
+  const scr = document.getElementById('screen');
+  scr.className = `screen ${cls}`;
+  scr.innerHTML = `
+    <div class="island"></div><div class="clock">9:41</div>
+    <div class="toast" id="toast"></div>
+    <div class="top"><div class="done">${CHECK}</div></div>
+    <div class="body">
+      <div class="head"><p class="word">lambent</p><div class="speak">${SPEAK}</div></div>
+      ${section('syn', 'Synonyms')}
+      ${section('ant', 'Antonyms')}
+      <div style="height:40px"></div>
+    </div>`;
+  if (entering) scr.querySelector(`[data-field="${entering}"]`)?.focus();
+  fresh = new Set();
+
+  const st = document.getElementById('strip');
+  st.setAttribute('data-theme', theme);
+  st.className = `strip app ${cls}`;
+  st.innerHTML = `<p class="cap">Close up: resting, and writing (sparkle pulses)</p><div class="actions" style="margin:0">${addBtn('x', false, picks.add === 4)}${aiBtn('x')}</div><div class="actions" style="margin:0">${aiBtn('x', true)}</div>`;
+}
+
+document.getElementById('screen').addEventListener('click', ev => {
+  const a = ev.target.closest('[data-add],[data-ai]'); if (!a) return;
+  if (a.dataset.add) { entering = a.dataset.add; render(); return; }
+  const k = a.dataset.ai; if (working) return;
+  working = k; render();
+  setTimeout(() => {
+    const have = new Set(lists[k].map(([t]) => t));
+    const add = MORE[k].filter(t => !have.has(t)).slice(0, 2);
+    add.forEach(t => { lists[k].push([t, 0]); fresh.add(k + t); });
+    working = null; render();
+    toast(add.length ? `Added ${add.length} words` : 'No new words');
+  }, 2200);
+});
+function commitField(input) {
+  const k = input.dataset.field, v = input.value.trim().toLowerCase();
+  entering = null;
+  if (v && !lists[k].some(([t]) => t === v)) { lists[k].push([v, 0]); fresh.add(k + v); }
+  render();
+}
+document.getElementById('screen').addEventListener('keydown', ev => {
+  if (ev.target.dataset?.field === undefined) return;
+  ev.stopPropagation();
+  if (ev.key === 'Enter') commitField(ev.target);
+  if (ev.key === 'Escape') { entering = null; render(); }
+});
+document.getElementById('screen').addEventListener('focusout', ev => {
+  const f = ev.target; if (f.dataset?.field === undefined) return;
+  setTimeout(() => { if (!document.body.contains(f)) return; if (f.value.trim()) commitField(f); else if (entering) { entering = null; render(); } }, 120);
+});
+
+/* Marks, kept in this browser */
+const KEY = 'vocab-edit-action-keys-v2';
+const GLYPH = { love: '😍', yes: '👍', meh: '😐', no: '👎', hate: '😡' };
+let marks = {};
+try { marks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { marks = {}; }
+const saveMarks = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (e) {} };
+const keyOf = (t, o) => `${PARTS[t].title}: ${o[0]}`;
+const cur = () => PARTS[tab].opts[picks[tab]];
+function drawCombo() {
+  document.getElementById('combo').innerHTML = ORDER.map(t => `<div class="crow${t === tab ? ' focus' : ''}" data-part="${t}">
+    <span class="part">${PARTS[t].title}</span>
+    <span class="chips">${PARTS[t].opts.map((o, i) => {
+      const m = marks[keyOf(t, o)];
+      return `<button class="chip" data-opt="${i}" aria-pressed="${picks[t] === i}" title="${o[0]}">${LET[i]}${m ? `<span class="m">${GLYPH[m]}</span>` : ''}</button>`;
+    }).join('')}</span></div>`).join('');
+}
+function showMarks() {
+  const opts = PARTS[tab].opts, m = marks[keyOf(tab, cur())];
+  document.querySelectorAll('[data-mark]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mark === m));
+  const n = v => opts.filter(o => marks[keyOf(tab, o)] === v).length;
+  const marked = ['love', 'yes', 'meh', 'no', 'hate'].reduce((a, v) => a + n(v), 0);
+  document.getElementById('tally').textContent =
+    `${PARTS[tab].title}: ${n('love')} love · ${n('yes')} like · ${n('meh')} neutral · ${n('no')} don't like · ${n('hate')} hate · ${opts.length - marked} unmarked`;
+  document.getElementById('count').innerHTML = `${picks[tab] + 1} / ${opts.length}${m ? ` ${GLYPH[m]}` : ''}`;
+}
+function choose(i) {
+  const opts = PARTS[tab].opts;
+  picks[tab] = (i + opts.length) % opts.length;
+  const [name, desc] = cur();
+  document.getElementById('round').textContent = PARTS[tab].title;
+  document.getElementById('name').textContent = name;
+  document.getElementById('desc').innerHTML = desc;
+  entering = null;
+  drawCombo(); render(); showMarks();
+}
+document.getElementById('combo').addEventListener('click', ev => {
+  const chip = ev.target.closest('.chip'), row = ev.target.closest('.crow');
+  if (!row) return;
+  tab = row.dataset.part;
+  choose(chip ? +chip.dataset.opt : picks[tab]);
+});
+document.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => {
+  const k = keyOf(tab, cur());
+  if (marks[k] === b.dataset.mark) delete marks[k]; else marks[k] = b.dataset.mark;
+  saveMarks(); showMarks(); drawCombo();
+}));
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => {
+  theme = b.dataset.themeBtn;
+  document.querySelectorAll('[data-theme-btn]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  render();
+}));
+document.getElementById('reset').addEventListener('click', () => { resetLists(); render(); });
+document.getElementById('copy').addEventListener('click', async () => {
+  const LBL = { love: 'I like it very much', yes: 'I like it', meh: 'Neutral', no: "I don't like it", hate: 'I hate it very much' };
+  const text = 'Edit mode Add / Write with AI feedback\n\nMy combination: ' + ORDER.map(t => `${PARTS[t].title} ${PARTS[t].opts[picks[t]][0]}`).join(' · ') + '\n\n' + ORDER.map(t => {
+    const rows = PARTS[t].opts.map(o => marks[keyOf(t, o)] ? `- ${o[0]}: ${LBL[marks[keyOf(t, o)]]}` : null).filter(Boolean);
+    return `${PARTS[t].title}:\n${rows.join('\n') || '- (none marked)'}`;
+  }).join('\n\n');
+  const btn = document.getElementById('copy');
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); btn.textContent = 'Copied'; } catch (e2) { btn.textContent = 'Copy failed'; }
+    ta.remove();
+  }
+  setTimeout(() => { btn.textContent = 'Copy my response'; }, 1600);
+});
+document.getElementById('prev').addEventListener('click', () => choose(picks[tab] - 1));
+document.getElementById('nextopt').addEventListener('click', () => choose(picks[tab] + 1));
+addEventListener('keydown', ev => {
+  if (ev.target.tagName === 'INPUT') return;
+  if (ev.key === 'ArrowRight') choose(picks[tab] + 1); if (ev.key === 'ArrowLeft') choose(picks[tab] - 1);
+});
+function fit() {
+  const s = innerWidth > 680 ? 0.78 : Math.min(0.78, (innerWidth - 32) / 390);
+  document.querySelector('.stage').style.setProperty('--s', Math.max(0.5, s).toFixed(3));
+}
+addEventListener('resize', fit);
+fit(); choose(picks[tab]);
+</script>
+</body>
+</html>

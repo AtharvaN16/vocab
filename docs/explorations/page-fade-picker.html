@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page Fade Options</title>
+<style>
+.app {
+  --card: #eaeaea; --control: #e6e6e6;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --grain-op: .09;
+}
+.app[data-theme="dark"] {
+  --card: #1c1c1c; --control: #292929;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --grain-op: .06;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  /* SwiftUI .spring(duration: 0.35, bounce: 0), approximated as a strong ease-out */
+  --slide: 350ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); color: var(--fg); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1000px; margin: 0 auto; }
+@media (max-width: 680px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 18px; min-height: 42px; max-width: 380px; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 22px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.copy { border-color: var(--fg); }
+.hint { font-size: 12.5px; color: var(--muted-fg); margin-top: 14px; line-height: 1.5; }
+
+/* Phone: the word detail page as built */
+.stage { position: relative; width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: calc(54px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .78; }
+.screen { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--card); color: var(--ink); font-family: var(--sf); }
+.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain-op);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; z-index: 3; }
+.clock { position: absolute; top: 20px; left: 48px; font-size: 17px; font-weight: 600; z-index: 3; }
+.top { position: absolute; top: 67px; left: 32px; right: 32px; height: 36px; display: flex; align-items: center; justify-content: space-between; z-index: 2; }
+.top .x { width: 36px; height: 36px; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.top .pill { position: absolute; left: 50%; margin-left: -28px; width: 56px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
+.top .pill b { display: block; height: 100%; background: color-mix(in srgb, var(--ink) 70%, transparent); transform-origin: 0 50%; transition: transform 300ms cubic-bezier(0.23, 1, 0.32, 1); }
+.top .edit { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--control); display: grid; place-items: center; font-size: 15px; font-weight: 600; }
+.head { position: absolute; top: 131px; left: 32px; right: 32px; display: flex; align-items: center; gap: 8px; }
+.word { font-size: 44px; font-weight: 700; line-height: 52px; letter-spacing: -.01em; margin: 0; }
+.speak { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink3); }
+/* The page column lives between the word (ends 183) + 40 pt gap and the bottom bar (top at 844-42-56-12) */
+.stack { position: absolute; left: 32px; right: 32px; overflow: hidden; cursor: pointer; }
+.col { position: absolute; left: 0; right: 0; top: 0; transition: transform var(--slide); }
+.pg { overflow: hidden; transform-origin: 0 0; transition: filter var(--slide), opacity var(--slide), transform var(--slide); }
+.pg .body { transition: opacity var(--slide); }
+.material { position: absolute; left: 0; right: 0; bottom: 0; height: 250px; z-index: 1; pointer-events: none;
+  background: color-mix(in srgb, var(--card) 62%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.1); backdrop-filter: blur(18px) saturate(1.1);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 36px); mask-image: linear-gradient(to bottom, transparent 0, #000 36px); }
+.lbl { font-size: 30px; font-weight: 600; line-height: 36px; color: var(--ink2); margin: 0 0 12px; }
+.big { font-size: 28px; font-weight: 500; line-height: 33px; color: var(--ink3); margin: 0; }
+.mark { font-size: 17px; font-weight: 400; color: var(--ink4); }
+.stackdefs { display: grid; gap: 22px; }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.p { height: 56px; border-radius: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 22px; font-size: 18px; font-weight: 600; white-space: nowrap; }
+.p.saved { background: var(--control); color: var(--ink); }
+.p.add { box-shadow: inset 0 0 0 1.5px var(--control); color: var(--ink3); padding-left: 18px; }
+.p.add i { font-style: normal; color: var(--ink4); font-weight: 700; }
+.bar { position: absolute; left: 24px; right: 24px; bottom: 42px; display: flex; align-items: center; z-index: 2; }
+.back { width: 56px; height: 56px; border-radius: 50%; background: var(--control); display: grid; place-items: center; transition: opacity 200ms; }
+.next { height: 56px; border-radius: 28px; background: var(--control); display: flex; align-items: center; gap: 10px; padding: 0 22px; font-size: 18px; font-weight: 600; margin-left: auto; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .col, .pg { transition-duration: 1ms; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage app" data-theme="light"><div class="screen" id="screen">
+    <div class="island"></div><div class="clock">9:41</div>
+    <div class="top"><div class="x"><svg width="15" height="15" viewBox="0 0 15 15"><path d="M3 3l9 9M12 3l-9 9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></div><div class="pill"><b id="prog"></b></div><div class="edit">Edit</div></div>
+    <div class="head"><p class="word">lambent</p><div class="speak"><svg width="22" height="18" viewBox="0 0 22 18"><path d="M1 6h4l5-5v16l-5-5H1z" fill="currentColor"/><path d="M13.5 5.5a4.6 4.6 0 0 1 0 7M16.5 2.5a8.8 8.8 0 0 1 0 13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div></div>
+    <div class="stack" id="stack"><div class="col" id="col"></div></div>
+    <div class="material" id="material" hidden></div>
+    <div class="bar"><div class="back" id="back"><svg width="15" height="9" viewBox="0 0 16 10"><path d="M2 8l6-6 6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="next" id="next"><span id="nextTitle"></span><svg width="15" height="9" viewBox="0 0 16 10"><path d="M2 2l6 6 6-6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+  </div></div>
+
+  <div class="panel">
+    <p class="round" id="round">Page fade</p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous option">←</button>
+      <span class="count" id="count"></span>
+      <button id="nextopt" aria-label="Next option">→</button>
+    </div>
+    <div class="verdict">
+      <button data-mark="hate" title="I hate it very much" aria-label="I hate it very much">😡</button>
+      <button data-mark="no" title="I don't like it" aria-label="I don't like it">👎</button>
+      <button data-mark="meh" title="Neutral" aria-label="Neutral">😐</button>
+      <button data-mark="yes" title="I like it" aria-label="I like it">👍</button>
+      <button data-mark="love" title="I like it very much" aria-label="I like it very much">😍</button>
+    </div>
+    <div class="tally" id="tally"></div>
+    <div class="tools">
+      <button class="btn" id="play" aria-pressed="false">Play pages</button>
+      <div class="seg" role="group" aria-label="Appearance">
+        <button data-theme-btn="light" aria-pressed="true">Light</button>
+        <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button class="btn copy" id="copy">Copy my response</button>
+    </div>
+    <p class="hint">Each option is a different way of showing the next page. Tap the phone's next button (or the peek) to slide forward and the up button to go back, or use "Play pages" to watch it in motion. The slide, blur and opacity match what's on your phone now.</p>
+  </div>
+</div>
+
+<script>
+const PAGES = [
+  ['Definitions', `<div class="stackdefs">
+    <p class="big">Of light or fire: glowing or flickering softly. <span class="mark">(a)</span></p>
+    <p class="big">Of wit: lightly brilliant. <span class="mark">(b)</span></p>
+    <p class="big">Of eyes or the sky: softly bright. <span class="mark">(c)</span></p></div>`],
+  ['Usage', `<div class="stackdefs">
+    <p class="big">“The lambent flame of the candles.” <span class="mark">(a)</span></p>
+    <p class="big">“A lambent wit that never wounded.” <span class="mark">(b)</span></p>
+    <p class="big">“Her lambent eyes caught the lamplight.” <span class="mark">(c)</span></p></div>`],
+  ['Similar words', `<div class="pills"><span class="p saved">luminous</span><span class="p add"><i>+</i>flickering</span><span class="p add"><i>+</i>glowing</span><span class="p saved">radiant</span></div>
+    <p class="lbl" style="margin-top:40px">Opposite words</p><div class="pills"><span class="p add"><i>+</i>dull</span><span class="p saved">leaden</span></div>`],
+  ['Notes', `<p class="big">Literary, and almost always kind: for light that plays rather than glares.</p>`],
+  ['Linked words', `<div class="pills"><span class="p saved">luminous</span><span class="p saved">radiant</span></div>`],
+];
+
+/* Each option is a different way to show the next page, not a different number.
+   mask: stops over gap + peek (opacity, 0…1), or null for a plain cut.
+   peek: how the waiting page is drawn. material: a frosted panel behind the bottom bar. */
+const ALL = [
+  ['Gradient fade', 'What\'s on your phone: the next page fades out toward the bottom bar.',
+    { top: 32, peek: 84, mask: [[1, 0], [.32, .22], [.16, .45], [.05, .72], [0, 1]], peekStyle: { blur: 3 } }],
+  ['Ghost text', 'The next page shows at one even, faint grey (25%), like ghosted type. Only its last few points fade, so there\'s no long gradient.',
+    { top: 32, peek: 84, mask: [[1, 0], [1, .2], [1, .78], [0, 1]], peekStyle: { opacity: .25 } }],
+  ['Out of focus', 'The next page is almost solid but heavily blurred, so it reads as out of focus rather than faded. It sharpens as it rises.',
+    { top: 32, peek: 96, mask: [[1, 0], [.75, .22], [.5, .6], [0, 1]], peekStyle: { blur: 9 } }],
+  ['Receding card', 'The next page sits slightly smaller and fainter, as if one step behind. It grows into place as it rises.',
+    { top: 32, peek: 84, mask: [[1, 0], [1, .2], [.6, .6], [0, 1]], peekStyle: { scale: .9, opacity: .35, blur: 1 } }],
+  ['Name only', 'Only the next page\'s name shows, in the faintest ink, with nothing fading. Its content appears as it rises.',
+    { top: 32, peek: 60, mask: [[1, 0], [1, .9], [0, 1]], peekStyle: { nameOnly: true, opacity: .45 } }],
+  ['Frosted bar', 'The bottom bar sits on a frosted panel, like an iOS toolbar. The next page shows through it, blurred by the glass rather than faded.',
+    { top: 32, peek: 110, mask: null, peekStyle: {}, material: true }],
+  ['No peek', 'For comparison: no next page at all, just a clean edge. The next button is the only signifier.',
+    { top: 32, peek: 0, mask: null, peekStyle: { hidden: true } }],
+];
+
+const GAP = 24;
+const STACK_TOP = 183 + 40;      // under the word, plus the 40 pt gap
+const STACK_BOTTOM = 844 - 42 - 56 - 12;  // above the bottom bar
+let pick = 0, index = 0, theme = 'light', timer = null;
+
+function build() {
+  const o = ALL[pick][2];
+  const stack = document.getElementById('stack'), col = document.getElementById('col');
+  // The column starts `top` above the page area, inside the gap under the word.
+  stack.style.top = (STACK_TOP - o.top) + 'px';
+  const h = STACK_BOTTOM - (STACK_TOP - o.top);
+  stack.style.height = h + 'px';
+  const area = h - o.top - GAP - o.peek;
+  col.style.paddingTop = o.top + 'px';
+  col.innerHTML = PAGES.map(([t, body]) =>
+    `<div class="pg" style="height:${area}px;margin-bottom:${GAP}px"><p class="lbl">${t}</p><div class="body">${body}</div></div>`).join('');
+  // Mask: clear → opaque over the top fade, opaque over the page area, then the stops over gap + peek.
+  const fadeStart = o.top + area, fadeLen = GAP + o.peek;
+  const stops = o.mask ? o.mask.map(([a, at]) => `rgba(0,0,0,${a}) ${(fadeStart + at * fadeLen).toFixed(1)}px`).join(', ')
+                       : `#000 ${fadeStart + fadeLen}px`;
+  const mask = `linear-gradient(to bottom, rgba(0,0,0,0) 0px, #000 ${o.top}px, #000 ${fadeStart}px, ${stops})`;
+  document.getElementById('material').hidden = !o.material;
+  // Under the frosted bar the column runs all the way down behind it.
+  if (o.material) { stack.style.height = (h + 110) + 'px'; }
+  stack.style.webkitMaskImage = mask; stack.style.maskImage = mask;
+  stack.dataset.step = area + GAP;
+  place(false);
+}
+
+function place(animate = true) {
+  const o = ALL[pick][2];
+  const col = document.getElementById('col');
+  if (!animate) { col.style.transition = 'none'; col.querySelectorAll('.pg').forEach(p => p.style.transition = 'none'); }
+  col.style.transform = `translateY(${-index * +document.getElementById('stack').dataset.step}px)`;
+  const ps = o.peekStyle || {};
+  col.querySelectorAll('.pg').forEach((p, i) => {
+    const d = i - index;
+    const peek = d === 1;
+    p.style.filter = `blur(${peek ? (ps.blur || 0) : d === -1 ? 8 : 0}px)`;
+    p.style.opacity = d === 0 ? 1 : peek ? (ps.hidden ? 0 : (ps.opacity ?? 1)) : 0;
+    p.style.transform = peek && ps.scale ? `scale(${ps.scale})` : 'none';
+    p.querySelector('.body').style.opacity = peek && ps.nameOnly ? 0 : 1;
+  });
+  if (!animate) { col.offsetHeight; col.style.transition = ''; col.querySelectorAll('.pg').forEach(p => p.style.transition = ''); }
+  document.getElementById('prog').style.transform = `scaleX(${(index + 1) / PAGES.length})`;
+  document.getElementById('back').style.opacity = index > 0 ? 1 : 0;
+  document.getElementById('nextTitle').textContent = index < PAGES.length - 1 ? PAGES[index + 1][0] : 'Back to the deck';
+}
+const step = d => { index = Math.max(0, Math.min(PAGES.length - 1, index + d)); place(); };
+document.getElementById('next').addEventListener('click', () => step(index === PAGES.length - 1 ? -index : 1));
+document.getElementById('back').addEventListener('click', () => step(-1));
+document.getElementById('stack').addEventListener('click', () => step(1));
+
+/* Marks, kept in this browser */
+const KEY = 'vocab-page-fade-marks-v2';
+const GLYPH = { love: '😍', yes: '👍', meh: '😐', no: '👎', hate: '😡' };
+let marks = {};
+try { marks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { marks = {}; }
+const saveMarks = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (e) {} };
+function showMarks() {
+  const m = marks[ALL[pick][0]];
+  document.querySelectorAll('[data-mark]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mark === m));
+  const n = v => ALL.filter(o => marks[o[0]] === v).length;
+  const marked = ['love', 'yes', 'meh', 'no', 'hate'].reduce((a, v) => a + n(v), 0);
+  document.getElementById('tally').textContent =
+    `${n('love')} love · ${n('yes')} like · ${n('meh')} neutral · ${n('no')} don't like · ${n('hate')} hate · ${ALL.length - marked} unmarked`;
+  document.getElementById('count').innerHTML = `${pick + 1} / ${ALL.length}${m ? ` ${GLYPH[m]}` : ''}`;
+}
+function choose(i) {
+  pick = (i + ALL.length) % ALL.length;
+  document.getElementById('name').textContent = ALL[pick][0];
+  document.getElementById('desc').textContent = ALL[pick][1];
+  build(); showMarks();
+}
+document.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => {
+  const k = ALL[pick][0];
+  if (marks[k] === b.dataset.mark) delete marks[k]; else marks[k] = b.dataset.mark;
+  saveMarks(); showMarks();
+}));
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => {
+  theme = b.dataset.themeBtn;
+  document.querySelectorAll('[data-theme-btn]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  document.querySelector('.stage').setAttribute('data-theme', theme);
+}));
+document.getElementById('play').addEventListener('click', ev => {
+  const b = ev.currentTarget;
+  if (timer) { clearInterval(timer); timer = null; b.textContent = 'Play pages'; return; }
+  b.textContent = 'Stop';
+  let dir = 1;
+  timer = setInterval(() => {
+    if (index === PAGES.length - 1) dir = -1; else if (index === 0) dir = 1;
+    step(dir);
+  }, 1300);
+});
+document.getElementById('copy').addEventListener('click', async () => {
+  const list = v => ALL.filter(o => marks[o[0]] === v).map(o => `- ${o[0]}`).join('\n') || '- (none)';
+  const text = `Page fade feedback\n\nI like it very much:\n${list('love')}\n\nI like it:\n${list('yes')}\n\nNeutral:\n${list('meh')}\n\nI don't like it:\n${list('no')}\n\nI hate it very much:\n${list('hate')}`;
+  const btn = document.getElementById('copy');
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); btn.textContent = 'Copied'; } catch (e2) { btn.textContent = 'Copy failed'; }
+    ta.remove();
+  }
+  setTimeout(() => { btn.textContent = 'Copy my response'; }, 1600);
+});
+document.getElementById('prev').addEventListener('click', () => choose(pick - 1));
+document.getElementById('nextopt').addEventListener('click', () => choose(pick + 1));
+addEventListener('keydown', ev => {
+  if (ev.key === 'ArrowRight') choose(pick + 1); if (ev.key === 'ArrowLeft') choose(pick - 1);
+  if (ev.key === 'ArrowDown') step(1); if (ev.key === 'ArrowUp') step(-1);
+});
+function fit() {
+  const s = innerWidth > 680 ? 0.78 : Math.min(0.78, (innerWidth - 24) / 390);
+  document.querySelector('.stage').style.setProperty('--s', Math.max(0.5, s).toFixed(3));
+}
+addEventListener('resize', fit);
+fit();
+/* ?opt=N shows one option alone (no panel), for side-by-side comparisons; &play starts it stepping. */
+const q = new URLSearchParams(location.search);
+if (q.has('opt')) {
+  document.querySelector('.panel').style.display = 'none';
+  document.querySelector('.wrap').style.gridTemplateColumns = '1fr';
+  document.querySelector('.wrap').style.justifyItems = 'center';
+  if (q.get('theme')) { theme = q.get('theme'); document.querySelector('.stage').setAttribute('data-theme', theme); }
+  choose(+q.get('opt'));
+  if (q.has('play')) document.getElementById('play').click();
+} else {
+  choose(0);
+}
+</script>
+</body>
+</html>

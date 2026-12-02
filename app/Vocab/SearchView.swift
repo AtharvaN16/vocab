@@ -107,7 +107,7 @@ struct SearchView: View {
             guard !Task.isCancelled else { return }
             let found = (try? await Wiktionary.suggestions(for: q)) ?? []
             guard !Task.isCancelled else { return }
-            suggestions = Array(found.prefix(4))
+            suggestions = Array(found.prefix(Self.maxSuggestions))
             suggestionsFor = q
         }
     }
@@ -223,15 +223,16 @@ struct SearchView: View {
         VStack(spacing: 0) {
             GeometryReader { geo in
                 ScrollView {
+                    // Empty, the field sits in the middle over the hint. The first letter
+                    // glides it up to make room for a full list, and it stays there while
+                    // you type: suggestions arriving late, changing count or clearing never
+                    // move it. Only your own typing (or emptying the box) does.
                     VStack(spacing: 26) {
                         field
                         list
                     }
-                    // The term leads: when the list under it changes height, the centred
-                    // stack glides to its new spot instead of jumping. Keyed by the list's
-                    // shape, so typing that only changes the words never moves anything.
                     .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.3, bounce: 0),
-                               value: listShape)
+                               value: trimmed.isEmpty)
                     .padding(.horizontal, 28)
                     .padding(.vertical, 24)
                     .frame(maxWidth: .infinity, minHeight: geo.size.height)
@@ -274,18 +275,28 @@ struct SearchView: View {
         !trimmed.isEmpty && !trimmed.contains(" ") && suggestionsFor == trimmed && suggestions.isEmpty
     }
 
-    /// What the list is showing, as one number: -1 the hint, -2 no match, else how
-    /// many rows. Only a change here animates; new words in the same rows swap in place.
-    private var listShape: Int {
-        if trimmed.isEmpty { return -1 }
-        if noMatch { return -2 }
-        return suggestions.count
-    }
+    /// The most suggestions shown, and so the rows of room the list always keeps.
+    private static let maxSuggestions = 4
 
     /// Updated on every keystroke, so the rows arrive together (no stagger) and
-    /// are keyed by position: a row whose word changes stays put.
-    @ViewBuilder
+    /// are keyed by position: a row whose word changes stays put. Once something is
+    /// typed it holds four rows' height (measured from hidden rows, so it follows
+    /// Dynamic Type), whatever has come back so far.
     private var list: some View {
+        ZStack(alignment: .top) {
+            if !trimmed.isEmpty {
+                VStack(spacing: 18) {
+                    ForEach(0..<Self.maxSuggestions, id: \.self) { _ in row("Placeholder") {} }
+                }
+                .hidden()
+                .accessibilityHidden(true)
+            }
+            shownList
+        }
+    }
+
+    @ViewBuilder
+    private var shownList: some View {
         VStack(spacing: 18) {
             if trimmed.isEmpty {
                 Text("Type a word. For anything else, ask AI.")

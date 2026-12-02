@@ -242,3 +242,129 @@ enum ExplainerError: LocalizedError {
         switch self { case .unavailable(let m): m }
     }
 }
+
+/// Short, plain definitions for the word page's "Write with AI", for when the dictionary's
+/// are too technical or too many.
+nonisolated enum DefinitionPrompt {
+    static let instructions = """
+    You write dictionary definitions for a fluent, native English speaker who wants short, \
+    plain meanings they can remember. Each definition is one line of under 14 words, in \
+    everyday English, with no part-of-speech label, no quotation marks, no numbering and \
+    no preamble. Never repeat or rephrase a definition you are told already exists.
+    """
+
+    static func user(word: String, existing: [String]) -> String {
+        var p = "Word: \(word)\n"
+        if !existing.isEmpty {
+            p += "Definitions it already has:\n" + existing.map { "- \($0)" }.joined(separator: "\n") + "\n"
+        }
+        p += "Write up to two new definitions of different meanings or a simpler wording, one per line."
+        return p
+    }
+
+    /// At most two clean lines, none repeating what's listed (ignoring case and end punctuation).
+    static func parse(_ text: String, existing: [String]) -> [String] {
+        func key(_ s: String) -> String {
+            s.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        }
+        var seen = Set(existing.map(key))
+        var out: [String] = []
+        for raw in text.components(separatedBy: .newlines) {
+            var line = raw.trimmingCharacters(in: .whitespaces)
+            // Bullets, numbering ("1.", "2)", "a."), and wrapping quotes.
+            line = line.replacingOccurrences(of: #"^([-•*]|\d+[.)]|[a-z][.)])\s*"#, with: "", options: .regularExpression)
+            line = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"“”'"))
+                .trimmingCharacters(in: .whitespaces)
+            guard line.count > 3, !line.hasSuffix(":"), seen.insert(key(line)).inserted else { continue }
+            if let first = line.first, first.isLowercase { line = first.uppercased() + line.dropFirst() }
+            out.append(line)
+            if out.count == 2 { break }
+        }
+        return out
+    }
+}
+
+/// Example sentences for the word page's Usage "Write with AI". Each starts with the letter
+/// of the definition it shows, so it can carry that letter on the page.
+nonisolated enum ExamplePrompt {
+    static let instructions = """
+    You write natural example sentences that show how a word is used, for a fluent, native \
+    English speaker. Each sentence is under 22 words, uses the word exactly once, and sounds \
+    like something a good writer would say. Start each sentence with the letter of the meaning \
+    it shows, in brackets, like (a). One sentence per line, no quotation marks, no preamble.
+    """
+
+    static func user(word: String, definitions: [String], existing: [String]) -> String {
+        var p = "Word: \(word)\n"
+        if !definitions.isEmpty {
+            p += "Meanings:\n" + definitions.enumerated().map { i, d in "(\(letter(i))) \(d)" }.joined(separator: "\n") + "\n"
+        }
+        if !existing.isEmpty {
+            p += "Examples it already has:\n" + existing.map { "- \($0)" }.joined(separator: "\n") + "\n"
+        }
+        p += "Write up to two new example sentences, one per line."
+        return p
+    }
+
+    /// At most two sentences, each with the index of the meaning it named (nil if none or
+    /// out of range), none repeating what's there.
+    static func parse(_ text: String, meanings: Int, existing: [String]) -> [(index: Int?, text: String)] {
+        var seen = Set(existing.map(key))
+        var out: [(index: Int?, text: String)] = []
+        for raw in text.components(separatedBy: .newlines) {
+            var line = raw.trimmingCharacters(in: .whitespaces)
+            line = line.replacingOccurrences(of: #"^([-•*]|\d+[.)])\s*"#, with: "", options: .regularExpression)
+            var index: Int?
+            if let m = line.firstMatch(of: /^\(([a-z])\)\s*/) {
+                let i = Int(m.1.unicodeScalars.first!.value) - 97
+                if i >= 0, i < meanings { index = i }
+                line = String(line[m.range.upperBound...])
+            }
+            line = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"“”'")).trimmingCharacters(in: .whitespaces)
+            guard line.count > 8, !line.hasSuffix(":"), seen.insert(key(line)).inserted else { continue }
+            out.append((index, line))
+            if out.count == 2 { break }
+        }
+        return out
+    }
+
+    static func letter(_ i: Int) -> String { String(Array("abcdefghijklmnopqrstuvwxyz")[i % 26]) }
+    private static func key(_ s: String) -> String {
+        s.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+    }
+}
+
+/// Similar or opposite words for the word page's "Write with AI".
+nonisolated enum RelatedPrompt {
+    static let instructions = """
+    You suggest English words for a fluent, native speaker building an expressive vocabulary. \
+    Give single words or very short set phrases only, one per line, lowercase unless a proper \
+    noun, with no definitions, numbering, punctuation or preamble.
+    """
+
+    static func user(word: String, opposite: Bool, existing: [String]) -> String {
+        var p = "Word: \(word)\n"
+        if !existing.isEmpty { p += "Already listed: " + existing.joined(separator: ", ") + "\n" }
+        p += opposite
+            ? "Give up to four words that mean the opposite of it."
+            : "Give up to four words that mean nearly the same, from everyday to literary."
+        return p
+    }
+
+    /// At most four words of up to three words each, none already listed or the word itself.
+    static func parse(_ text: String, word: String, existing: [String]) -> [String] {
+        var seen = Set((existing + [word]).map { $0.lowercased() })
+        var out: [String] = []
+        let pieces = text.components(separatedBy: CharacterSet(charactersIn: "\n,;"))
+        for raw in pieces {
+            var w = raw.trimmingCharacters(in: .whitespaces)
+            w = w.replacingOccurrences(of: #"^([-•*]|\d+[.)])\s*"#, with: "", options: .regularExpression)
+            w = w.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
+            guard !w.isEmpty, w.split(separator: " ").count <= 3, w.count <= 30,
+                  seen.insert(w.lowercased()).inserted else { continue }
+            out.append(w)
+            if out.count == 4 { break }
+        }
+        return out
+    }
+}

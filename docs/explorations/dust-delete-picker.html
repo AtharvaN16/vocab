@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dust Delete Options</title>
+<style>
+.app {
+  --page: #f4f4f4; --card: #eaeaea; --ink: #121212; --red: #ff3b30;
+}
+.app[data-theme="dark"] {
+  --page: #000000; --card: #1c1c1c; --ink: #f5f5f5; --red: #ff453a;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); color: var(--fg); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1000px; margin: 0 auto; }
+@media (max-width: 680px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 18px; min-height: 63px; max-width: 400px; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 22px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.copy { border-color: var(--fg); }
+.hint { font-size: 12.5px; color: var(--muted-fg); margin-top: 14px; line-height: 1.5; max-width: 440px; }
+
+/* Phone: the deck with the card lifted, Favorite | Delete uncovered under it */
+.stage { position: relative; width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: calc(54px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .78; }
+.screen { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); --k: 1; }
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; z-index: 6; }
+.clock { position: absolute; top: 20px; left: 48px; font-size: 17px; font-weight: 600; z-index: 6; }
+canvas { display: block; }
+.next { position: absolute; left: 24px; width: 342px; height: 479px; opacity: 0; z-index: 1; }
+.next.in { transition: transform calc(180ms * var(--k)) var(--ease), filter calc(180ms * var(--k)) var(--ease), opacity calc(180ms * var(--k)) var(--ease); }
+.rows { position: absolute; left: 24px; width: 342px; height: 56px; display: flex; gap: 12px; z-index: 2;
+  transition: opacity calc(300ms * var(--k)) var(--ease), filter calc(300ms * var(--k)) var(--ease), transform calc(300ms * var(--k)) var(--ease); }
+.rows.hidden { opacity: 0; filter: blur(6px); }
+.rows.gone { opacity: 0; filter: blur(8px); transform: scale(.94);
+  transition-duration: calc(220ms * var(--k)); }
+.rb { position: relative; flex: 1; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 17px; font-weight: 600; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.rb svg { flex: none; }
+.fav { color: var(--ink); background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.del { color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); cursor: pointer; transition: transform 200ms var(--ease); }
+.del.pressing { transform: scale(.97); }
+.del .fill { position: absolute; inset: 0; border-radius: 16px; background: var(--red); color: #fff; display: flex; align-items: center; justify-content: center; gap: 8px;
+  clip-path: inset(0 calc((1 - var(--p, 0)) * 100%) 0 0); pointer-events: none; }
+.cardwrap { position: absolute; left: 24px; width: 342px; height: 479px; z-index: 3; transition: transform calc(300ms * var(--k)) var(--ease); }
+.cardwrap.still { transition: none; }
+.fx { position: absolute; left: 0; top: 0; width: 390px; height: 844px; z-index: 5; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .cardwrap, .rows, .next.in { transition-duration: 1ms; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage app" data-theme="light"><div class="screen" id="screen">
+    <div class="island"></div><div class="clock">9:41</div>
+    <canvas class="next" id="nextCv"></canvas>
+    <div class="rows" id="rows">
+      <div class="rb fav"><svg width="20" height="18" viewBox="0 0 20 18"><path d="M10 16.5S1.5 11.6 1.5 5.9A4.2 4.2 0 0 1 10 3.6a4.2 4.2 0 0 1 8.5 2.3C18.5 11.6 10 16.5 10 16.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>Favorite</div>
+      <div class="rb del" id="del" role="button" aria-label="Delete. Hold to delete">
+        <span class="lbl" style="display:contents"><svg width="17" height="19" viewBox="0 0 17 19"><path d="M1.5 4.5h14M6 4.5V2.6c0-.6.4-1.1 1-1.1h3c.6 0 1 .5 1 1.1v1.9M3.2 4.5l.9 11.7c.1.9.8 1.6 1.7 1.6h5.4c.9 0 1.6-.7 1.7-1.6l.9-11.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Delete</span>
+        <div class="fill"><svg width="17" height="19" viewBox="0 0 17 19"><path d="M1.5 4.5h14M6 4.5V2.6c0-.6.4-1.1 1-1.1h3c.6 0 1 .5 1 1.1v1.9M3.2 4.5l.9 11.7c.1.9.8 1.6 1.7 1.6h5.4c.9 0 1.6-.7 1.7-1.6l.9-11.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Delete</div>
+      </div>
+    </div>
+    <div class="cardwrap" id="cardWrap"><canvas id="cardCv"></canvas></div>
+    <canvas class="fx" id="fx"></canvas>
+  </div></div>
+
+  <div class="panel">
+    <p class="round">Delete into dust</p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous option">←</button>
+      <span class="count" id="count"></span>
+      <button id="nextopt" aria-label="Next option">→</button>
+    </div>
+    <div class="verdict">
+      <button data-mark="hate" title="I hate it very much" aria-label="I hate it very much">😡</button>
+      <button data-mark="no" title="I don't like it" aria-label="I don't like it">👎</button>
+      <button data-mark="meh" title="Neutral" aria-label="Neutral">😐</button>
+      <button data-mark="yes" title="I like it" aria-label="I like it">👍</button>
+      <button data-mark="love" title="I like it very much" aria-label="I like it very much">😍</button>
+    </div>
+    <div class="tally" id="tally"></div>
+    <div class="tools">
+      <button class="btn" id="auto">Hold for me</button>
+      <div class="seg" role="group" aria-label="Grain">
+        <button data-grain="1.5" aria-pressed="false">Fine</button>
+        <button data-grain="2" aria-pressed="true">Medium</button>
+        <button data-grain="3.5" aria-pressed="false">Coarse</button>
+      </div>
+      <div class="seg" role="group" aria-label="Speed">
+        <button data-speed="1" aria-pressed="true">1×</button>
+        <button data-speed="0.25" aria-pressed="false">¼× slow</button>
+      </div>
+      <div class="seg" role="group" aria-label="Appearance">
+        <button data-theme-btn="light" aria-pressed="true">Light</button>
+        <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button class="btn copy" id="copy">Copy my response</button>
+    </div>
+    <p class="hint">Press and hold the red Delete button on the phone for 1 s, as in the app (let go early and it drains back). "Hold for me" does the hold for you. The next card comes into focus underneath as it does now, and the card lifts again afterwards so you can try the next one. Grain sets how fine the dust is; ¼× slows everything down to inspect it.</p>
+  </div>
+</div>
+
+<script>
+/* ---------- Layout, in points, matching DeckView ---------- */
+const W = 342, H = 479;                 // card: 342 wide, min(height, width × 1.4)
+const CARD_X = 24, CARD_TOP = 170;      // card frame at rest
+const LIFT = 72;                        // deleteHeight 56 + liftGap 16
+const ROW_H = 56, ROW_GAP = 12;
+const SW = 390, SH = 844;
+const HOLD = 1.0;                       // HoldToDelete.hold
+// The Delete button's centre, in the lifted card's coordinates.
+const BTN = { x: (W - ROW_GAP) / 2 + ROW_GAP + (W - ROW_GAP) / 4, y: H + LIFT - ROW_H / 2 };
+
+const WORDS = [
+  ['lambent', 'Glowing or flickering softly, like light on water.'],
+  ['sonorous', 'Deep and full in sound; rich and resonant.'],
+  ['quotidian', 'Of the everyday; ordinary to the point of dull.'],
+  ['limn', 'To depict or describe in painting or in words.'],
+  ['ineffable', 'Too great or extreme to be put into words.'],
+  ['susurrus', 'A soft whispering or rustling sound.'],
+];
+
+/* ---------- Helpers ---------- */
+const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash2(x, y) { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+function vnoise(x, y) { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy; }
+const fbm = (x, y) => 0.65 * vnoise(x / 70, y / 70) + 0.35 * vnoise(x / 24 + 17, y / 24 + 5);
+
+/* ---------- Particles (struct of arrays) ---------- */
+let N = 0, PX, PY, COL, CHAR, A0, R1, R2, R3, R4, S, END, Q, CH, DEP;
+let chunks = [];
+let D = 2, C = 4, grain = 2;            // device pixel ratio, cell size in device px, grain in pt
+let orig = null, work = null, workImg = null, cardDirty = false;
+let fxImg = null, fxBuf = null, FW = 0, FH = 0;
+let dur = 1;
+
+const $ = id => document.getElementById(id);
+const cardCv = $('cardCv'), nextCv = $('nextCv'), fx = $('fx'), screen = $('screen'), rows = $('rows'), del = $('del'), cardWrap = $('cardWrap');
+let theme = 'light', idx = 0, pick = 0, speed = 1;
+
+function colors() {
+  return theme === 'dark'
+    ? { card: '#1c1c1c', ink: '#f5f5f5', sec: '#98989e', inkRGB: [245, 245, 245] }
+    : { card: '#eaeaea', ink: '#121212', sec: '#86868b', inkRGB: [18, 18, 18] };
+}
+
+function wrapLines(ctx, text, max) {
+  const words = text.split(' '), out = []; let line = '';
+  for (const w of words) { const t = line ? line + ' ' + w : w;
+    if (ctx.measureText(t).width > max && line) { out.push(line); line = w; } else line = t; }
+  if (line) out.push(line); return out;
+}
+
+/* The card face, drawn the way CardFace lays it out: 32 pt padding, word 44 bold,
+   definition 30 semibold in the secondary ink, on the card colour with its grain. */
+function drawCard(cv, [word, def]) {
+  cv.width = W * D; cv.height = H * D; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const ctx = cv.getContext('2d', { willReadFrequently: true }), c = colors();
+  ctx.setTransform(D, 0, 0, D, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.beginPath(); ctx.roundRect(0, 0, W, H, 28); ctx.fillStyle = c.card; ctx.fill();
+  // Grain, fixed so every run is the same card.
+  const img = ctx.getImageData(0, 0, W * D, H * D), px = img.data, r = rng(11);
+  for (let i = 0; i < px.length; i += 4) { if (!px[i + 3]) continue; const n = (r() - .5) * (theme === 'dark' ? 7 : 9);
+    px[i] += n; px[i + 1] += n; px[i + 2] += n; }
+  ctx.putImageData(img, 0, 0);
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = '700 44px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif';
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '-0.6px';
+  ctx.fillStyle = c.ink; ctx.fillText(word, 32, 32 + 42);
+  ctx.font = '600 30px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif';
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '-0.3px';
+  ctx.fillStyle = c.sec;
+  wrapLines(ctx, def, W - 64).forEach((l, i) => ctx.fillText(l, 32, 32 + 52 + 20 + 29 + i * 36));
+}
+
+/* Cuts the card into grains: one per C×C device-pixel cell, coloured by the pixel at its centre. */
+function sample() {
+  const ctx = cardCv.getContext('2d', { willReadFrequently: true });
+  workImg = ctx.getImageData(0, 0, W * D, H * D);
+  work = new Uint32Array(workImg.data.buffer);
+  orig = work.slice();
+  const cw = W * D, ch = H * D, cols = Math.ceil(cw / C), rws = Math.ceil(ch / C), max = cols * rws;
+  PX = new Float32Array(max); PY = new Float32Array(max); COL = new Uint32Array(max); CHAR = new Uint32Array(max); A0 = new Float32Array(max);
+  R1 = new Float32Array(max); R2 = new Float32Array(max); R3 = new Float32Array(max); R4 = new Float32Array(max);
+  S = new Float32Array(max); END = new Float32Array(max); Q = new Float32Array(max); CH = new Int32Array(max); DEP = new Uint8Array(max);
+  const r = rng(7), ink = colors().inkRGB; N = 0;
+  for (let gy = 0; gy < rws; gy++) for (let gx = 0; gx < cols; gx++) {
+    const sx = Math.min(cw - 1, gx * C + (C >> 1)), sy = Math.min(ch - 1, gy * C + (C >> 1));
+    const p = orig[sy * cw + sx], a = p >>> 24; if (a < 8) continue;
+    PX[N] = gx * C / D; PY[N] = gy * C / D; COL[N] = p & 0xffffff; A0[N] = a / 255;
+    // A charred version of the grain (for Ash): most of the way to the ink.
+    const R = p & 255, G = (p >>> 8) & 255, B = (p >>> 16) & 255, m = .35;
+    CHAR[N] = (R + (ink[0] - R) * m | 0) | ((G + (ink[1] - G) * m | 0) << 8) | ((B + (ink[2] - B) * m | 0) << 16);
+    R1[N] = r(); R2[N] = r(); R3[N] = r(); R4[N] = r(); N++;
+  }
+  const opt = ALL[pick][2]; dur = 0;
+  if (opt.pre) opt.pre();
+  for (let i = 0; i < N; i++) { opt.setup(i); if (END[i] > dur) dur = END[i]; }
+}
+
+/* ---------- Drawing ---------- */
+function setupFx() {
+  FW = SW * D; FH = SH * D; fx.width = FW; fx.height = FH;
+  fxImg = fx.getContext('2d').createImageData(FW, FH); fxBuf = new Uint32Array(fxImg.data.buffer);
+}
+const OX = CARD_X, OY = CARD_TOP - LIFT;  // the lifted card's top-left on screen
+function plot(i, X, Y, A, Sz, col) {
+  const a = A * A0[i]; if (a <= 0.02) return;
+  const sz = Math.max(1, Math.round(C * Sz));
+  let x = Math.round((OX + PX[i] + X) * D), y = Math.round((OY + PY[i] + Y) * D);
+  if (x >= FW || y >= FH || x + sz <= 0 || y + sz <= 0) return;
+  const v = ((col === undefined ? COL[i] : col) | ((a * 255 | 0) << 24)) >>> 0;
+  const x1 = Math.min(FW, x + sz), y1 = Math.min(FH, y + sz); if (x < 0) x = 0; if (y < 0) y = 0;
+  for (let yy = y; yy < y1; yy++) { const row = yy * FW; for (let xx = x; xx < x1; xx++) fxBuf[row + xx] = v; }
+}
+function cell(i, on) {  // erase a grain from the still card, or put it back
+  const cw = W * D, x0 = Math.round(PX[i] * D), y0 = Math.round(PY[i] * D);
+  const x1 = Math.min(cw, x0 + C), y1 = Math.min(H * D, y0 + C);
+  for (let y = y0; y < y1; y++) { const row = y * cw; for (let x = x0; x < x1; x++) work[row + x] = on ? orig[row + x] : 0; }
+  DEP[i] = on ? 0 : 1; cardDirty = true;
+}
+function flush() {
+  fx.getContext('2d').putImageData(fxImg, 0, 0);
+  if (cardDirty) { cardCv.getContext('2d').putImageData(workImg, 0, 0); cardDirty = false; }
+}
+let G = { x: 0, y: 0, a: 1, s: 1, col: undefined };
+
+/* ---------- The options ----------
+   Each grain i has an original spot (PX, PY), four random numbers (R1–R4), a time S it
+   leaves the still card and a time END it is gone. f(i, t) sets where it is at time t. */
+const u = i => PX[i] / W, v = i => PY[i] / H;
+const CRUMBLE_AT = 0.32;  // how far into the card the hold erodes, in edge-score units
+const holdK = (i, h) => clamp01((h * CRUMBLE_AT - Q[i]) / 0.08);
+
+const ALL = [
+  ['Blown away', 'The card comes apart from the left, the same way the button filled, and the dust is carried up and off to the right as if by wind. About 1.3 s.', {
+    riseAt: 0.45,
+    setup(i) { S[i] = (u(i) * .75 + (1 - v(i)) * .25) * .45 + R1[i] * .12; END[i] = S[i] + .45 + R2[i] * .3; },
+    f(i, t) { const L = END[i] - S[i], k = (t - S[i]) / L, e = k * k;
+      G.x = e * (70 + R3[i] * 170) + Math.sin(k * 5 + R4[i] * 6.28) * 5 * k;
+      G.y = -e * (25 + R4[i] * 110) + Math.cos(k * 4 + R1[i] * 6.28) * 4 * k;
+      G.a = 1 - Math.pow(k, 1.3); G.s = 1 - .4 * k; } }],
+  ['Sand', 'The card gives way from the bottom up and pours down like sand, past the buttons, thinning out as it falls. About 1 s.', {
+    riseAt: 0.3,
+    setup(i) { S[i] = (1 - v(i)) * .32 + R1[i] * .1 + Math.abs(u(i) - .5) * .06; END[i] = S[i] + .6; },
+    f(i, t) { const tau = t - S[i];
+      G.y = .5 * 1700 * tau * tau + R2[i] * 10 * tau;
+      G.x = (R3[i] - .5) * 50 * tau + (u(i) - .5) * 30 * tau;
+      G.a = 1 - clamp01((tau - .15) / .45); G.s = 1; } }],
+  ['Burnt to ash', 'Holes open in soft patches, like paper burning through. Each flake darkens as it lets go, then floats up and fades. About 1.4 s.', {
+    riseAt: 0.5,
+    pre() { let lo = 1, hi = 0; for (let i = 0; i < N; i++) { Q[i] = fbm(PX[i], PY[i]); lo = Math.min(lo, Q[i]); hi = Math.max(hi, Q[i]); }
+      for (let i = 0; i < N; i++) Q[i] = (Q[i] - lo) / (hi - lo); },
+    setup(i) { S[i] = Q[i] * .55 + R1[i] * .06; END[i] = S[i] + .7 + R2[i] * .5; },
+    f(i, t) { const k = (t - S[i]) / (END[i] - S[i]);
+      G.x = Math.sin(k * 3.2 + R3[i] * 6.28) * 10 * k + (R4[i] - .5) * 26 * k;
+      G.y = -(24 + R3[i] * 80) * (k * (.6 + .4 * k));
+      G.a = Math.pow(1 - k, 1.6); G.s = 1 - .5 * k; G.col = k < .12 ? CHAR[i] : undefined; } }],
+  ['Into the button', 'The dust streams into the Delete button, nearest grains first, curling as it goes. The button swells once as it takes the last of it, then the buttons fade. About 1 s.', {
+    riseAt: 0.45,
+    drain: true,
+    pre() { this.dmax = 0; for (let i = 0; i < N; i++) this.dmax = Math.max(this.dmax, Math.hypot(PX[i] - BTN.x, PY[i] - BTN.y)); },
+    setup(i) { const d = Math.hypot(PX[i] - BTN.x, PY[i] - BTN.y) / this.dmax;
+      S[i] = d * .42 + R1[i] * .08; END[i] = S[i] + .38 + R2[i] * .12; },
+    f(i, t) { const k = (t - S[i]) / (END[i] - S[i]), e = Math.pow(k, 2.2);
+      const ox = PX[i], oy = PY[i], dx = BTN.x - ox, dy = BTN.y - oy, len = Math.hypot(dx, dy) || 1;
+      const bend = 40 + (R3[i] - .5) * 120;  // a common curl plus some spread
+      const cx = ox + dx * .5 - dy / len * bend, cy = oy + dy * .5 + dx / len * bend;
+      const m = 1 - e, bx = m * m * ox + 2 * m * e * cx + e * e * BTN.x, by = m * m * oy + 2 * m * e * cy + e * e * BTN.y;
+      G.x = bx - ox; G.y = by - oy; G.a = k < .85 ? 1 : (1 - k) / .15; G.s = 1 - .6 * e; } }],
+  ['Crumbles as you hold', 'The hold does the damage: the card trembles and its edges flake away while the button fills. Let go early and the grains fly back. At full, the rest blows apart from the edges in. The finish takes about 0.9 s.', {
+    riseAt: 0.3,
+    crumble: true,
+    pre() { for (let i = 0; i < N; i++) { const x = PX[i], y = PY[i];
+      const edge = Math.min(x, W - x, y, H - y) / (W / 2);
+      Q[i] = edge * .75 + fbm(x * 1.6, y * 1.6) * .35; } },
+    setup(i) { S[i] = Math.max(0, Q[i] - .2) * .5 + R1[i] * .06; END[i] = S[i] + .5 + R2[i] * .3; },
+    hold(i, kh) { G.x = (R2[i] - .5) * 6 * kh; G.y = kh * kh * 22 + kh * 4; G.a = 1 - .55 * kh; G.s = 1; },
+    f(i, t) { const kh = holdK(i, 1); this.hold(i, kh);
+      const k = clamp01((t - S[i]) / (END[i] - S[i])), e = k * k;
+      let dx = PX[i] - W / 2, dy = PY[i] - H / 2; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+      const sp = 40 + R3[i] * 110;
+      G.x += dx * e * sp + Math.sin(k * 5 + R4[i] * 6.28) * 4 * k;
+      G.y += dy * e * sp - e * 50;
+      G.a *= 1 - k; G.s = 1 - .3 * k; } }],
+  ['Blast', 'A shockwave from the button: the card bursts outward from under your finger, nearest grains first, and the dust slows and fades. About 0.8 s, the snappiest of the big ones.', {
+    riseAt: 0.2,
+    pre() { this.dmax = 0; for (let i = 0; i < N; i++) this.dmax = Math.max(this.dmax, Math.hypot(PX[i] - BTN.x, PY[i] - BTN.y)); },
+    setup(i) { const d = Math.hypot(PX[i] - BTN.x, PY[i] - BTN.y);
+      S[i] = d / 1400 + R1[i] * .03; END[i] = S[i] + .5 + R2[i] * .3; },
+    f(i, t) { const tau = t - S[i], k = tau / (END[i] - S[i]);
+      let dx = PX[i] - BTN.x, dy = PY[i] - BTN.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+      const rot = (R4[i] - .5) * .6, cs = Math.cos(rot), sn = Math.sin(rot), rx = dx * cs - dy * sn, ry = dx * sn + dy * cs;
+      const vel = (500 + R3[i] * 700) * (1.3 - .6 * d / this.dmax), drag = 5, dist = vel / drag * (1 - Math.exp(-drag * tau));
+      G.x = rx * dist; G.y = ry * dist + .5 * 400 * tau * tau;
+      G.a = 1 - k * k; G.s = 1 - .3 * k; } }],
+  ['Quick dissolve', 'The quietest take: the card falls into fine dust where it is, which puffs out slightly and is gone in about half a second.', {
+    riseAt: 0.06,
+    setup(i) { S[i] = R1[i] * .22; END[i] = S[i] + .32; },
+    f(i, t) { const k = (t - S[i]) / (END[i] - S[i]);
+      G.x = (R2[i] - .5) * 16 * k; G.y = -(4 + R3[i] * 14) * k; G.a = 1 - k; G.s = 1 + .5 * k; } }],
+  ['Shards, then dust', 'The card cracks into uneven pieces that drop and tumble, each crumbling to dust as it falls. About 1 s.', {
+    riseAt: 0.3,
+    pre() { const cs = 58, r = rng(23), cols = Math.ceil(W / cs) + 1, rws = Math.ceil(H / cs) + 1;
+      chunks = [];
+      for (let gy = 0; gy < rws; gy++) for (let gx = 0; gx < cols; gx++) {
+        const cx = (gx + .15 + .7 * r()) * cs, cy = (gy + .15 + .7 * r()) * cs;
+        chunks.push({ cx, cy, s: (cx / W) * .22 + (1 - cy / H) * .08 + r() * .08,
+          vx: (cx - W / 2) * .5 + (r() - .5) * 60, vy: -40 - r() * 90, w: (r() - .5) * 4 }); }
+      for (let i = 0; i < N; i++) { const gx = Math.floor(PX[i] / cs), gy = Math.floor(PY[i] / cs); let best = 1e9, bi = 0;
+        for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const x = gx + ox, y = gy + oy;
+          if (x < 0 || y < 0 || x >= cols || y >= rws) continue; const ci = y * cols + x, c = chunks[ci];
+          const d = (c.cx - PX[i]) ** 2 + (c.cy - PY[i]) ** 2; if (d < best) { best = d; bi = ci; } }
+        CH[i] = bi; } },
+    setup(i) { S[i] = chunks[CH[i]].s; END[i] = S[i] + .1 + .25 + .3; },
+    f(i, t) { const c = chunks[CH[i]], tau = t - S[i], th = c.w * tau, cs = Math.cos(th), sn = Math.sin(th);
+      const rx = PX[i] - c.cx, ry = PY[i] - c.cy;
+      G.x = c.cx + rx * cs - ry * sn + c.vx * tau - PX[i];
+      G.y = c.cy + rx * sn + ry * cs + c.vy * tau + .5 * 1400 * tau * tau - PY[i];
+      const k = clamp01((tau - .1 - R1[i] * .25) / .3);
+      G.x += (R2[i] - .5) * 50 * k; G.y += (R3[i] - .5) * 50 * k;
+      G.a = 1 - k; G.s = 1 - .3 * k; } }],
+];
+
+/* ---------- State machine ----------
+   ready → holding (button fills over 1 s) → releasing (drains in 0.2 s) or dust → settle → ready */
+let state = 'ready', h = 0, h0 = 0, rt = 0, t = 0, auto = false, last = 0, rowsOut = false, rose = false, settleAt = 0;
+
+function setFill(p) { del.style.setProperty('--p', p.toFixed(4)); }
+
+function renderHold() {
+  fxBuf.fill(0);
+  for (let i = 0; i < N; i++) {
+    const kh = holdK(i, h);
+    if (kh > 0) { if (!DEP[i]) cell(i, false); ALL[pick][2].hold(i, kh); plot(i, G.x, G.y, G.a, G.s); }
+    else if (DEP[i]) cell(i, true);
+  }
+  const j = h * 1.2;  // tremble
+  cardCv.style.transform = h > 0 ? `translate(${((Math.random() - .5) * 2 * j).toFixed(2)}px, ${((Math.random() - .5) * 2 * j).toFixed(2)}px)` : '';
+  flush();
+}
+
+function renderDust() {
+  const opt = ALL[pick][2];
+  fxBuf.fill(0);
+  for (let i = 0; i < N; i++) {
+    const loose = opt.crumble && holdK(i, 1) > 0;
+    if (t < S[i] && !loose) continue;
+    if (!DEP[i]) cell(i, false);
+    if (t >= END[i]) continue;
+    G.col = undefined;
+    opt.f(i, t);
+    plot(i, G.x, G.y, G.a, G.s, G.col);
+  }
+  flush();
+  if (opt.drain) del.style.transform = `scale(${(1 + .05 * Math.sin(Math.PI * clamp01((t - .2) / (dur - .2)))).toFixed(4)})`;
+}
+
+function startDust() {
+  state = 'dust'; t = 0; auto = false; rowsOut = false; rose = false;
+  del.classList.remove('pressing'); cardCv.style.transform = '';
+}
+
+function riseNext() {
+  // The next card comes in at rest under the dust: from 0.94, blurred 4, veiled, on a short ease-out.
+  nextCv.classList.remove('in');
+  nextCv.style.transform = 'scale(.94)'; nextCv.style.filter = 'blur(4px)'; nextCv.style.opacity = '.6';
+  nextCv.offsetHeight;
+  nextCv.classList.add('in');
+  nextCv.style.transform = 'none'; nextCv.style.filter = 'none'; nextCv.style.opacity = '1';
+}
+
+function frame(now) {
+  if (state === 'frozen') return;
+  const dt = Math.min(.05, (now - (last || now)) / 1000) * speed; last = now;
+  const opt = ALL[pick][2];
+  if (state === 'holding') {
+    h = Math.min(1, h + dt / HOLD);
+    if (h >= 1) startDust();
+  } else if (state === 'releasing') {
+    rt += dt; const k = clamp01(rt / .2); h = h0 * (1 - (1 - Math.pow(1 - k, 3)));
+    if (k >= 1) { h = 0; state = 'ready'; }
+  }
+  if (state === 'holding' || state === 'releasing' || (state === 'dust' && t === 0)) setFill(state === 'dust' ? 1 : h);
+  if (opt.crumble && (state === 'holding' || state === 'releasing')) renderHold();
+  if (state === 'dust') {
+    t += dt;
+    const rowsAt = opt.drain ? dur - .02 : 0, riseAt = opt.riseAt ?? .06;
+    if (!rowsOut && t >= rowsAt) { rowsOut = true; rows.classList.add('gone'); }
+    if (!rose && t >= riseAt) { rose = true; riseNext(); }
+    renderDust();
+    if (t >= dur) { fxBuf.fill(0); flush(); state = 'settle'; settleAt = now + 650; del.style.transform = ''; }
+  } else if (state === 'settle' && now >= settleAt) {
+    relift();
+  }
+  requestAnimationFrame(frame);
+}
+
+/* The next card becomes the top card and lifts again, uncovering Favorite | Delete. */
+function relift(advance = true) {
+  if (advance) idx = (idx + 1) % WORDS.length;
+  state = 'ready'; h = 0; t = 0; auto = false;
+  drawCard(cardCv, WORDS[idx]); cardCv.style.transform = '';
+  drawCard(nextCv, WORDS[(idx + 1) % WORDS.length]);
+  sample();
+  if (fxBuf) { fxBuf.fill(0); flush(); }
+  setFill(0); del.classList.remove('pressing'); del.style.transform = '';
+  cardWrap.classList.add('still'); cardWrap.style.transform = 'none';
+  nextCv.classList.remove('in'); nextCv.style.opacity = '0';
+  rows.classList.remove('gone'); rows.style.transition = 'none'; rows.classList.add('hidden');
+  cardWrap.offsetHeight; rows.offsetHeight;
+  rows.style.transition = '';
+  requestAnimationFrame(() => {
+    cardWrap.classList.remove('still');
+    cardWrap.style.transform = `translateY(${-LIFT}px)`;
+    rows.classList.remove('hidden');
+  });
+}
+
+/* ---------- Input ---------- */
+function press() { if (state !== 'ready' && state !== 'releasing') return; state = 'holding'; del.classList.add('pressing'); }
+function release() { if (state !== 'holding' || auto) return; state = 'releasing'; h0 = h; rt = 0; del.classList.remove('pressing'); }
+del.addEventListener('pointerdown', e => { e.preventDefault(); del.setPointerCapture(e.pointerId); press(); });
+del.addEventListener('pointerup', release);
+del.addEventListener('pointercancel', release);
+del.addEventListener('lostpointercapture', release);
+del.addEventListener('contextmenu', e => e.preventDefault());
+$('auto').addEventListener('click', () => { if (state === 'ready' || state === 'releasing') { auto = true; press(); } });
+
+/* ---------- Panel ---------- */
+const KEY = 'vocab-dust-delete-marks-v1';
+const GLYPH = { love: '😍', yes: '👍', meh: '😐', no: '👎', hate: '😡' };
+let marks = {};
+try { marks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { marks = {}; }
+const saveMarks = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (e) {} };
+function showMarks() {
+  const m = marks[ALL[pick][0]];
+  document.querySelectorAll('[data-mark]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mark === m));
+  const n = v => ALL.filter(o => marks[o[0]] === v).length;
+  const marked = ['love', 'yes', 'meh', 'no', 'hate'].reduce((a, v) => a + n(v), 0);
+  $('tally').textContent = `${n('love')} love · ${n('yes')} like · ${n('meh')} neutral · ${n('no')} don't like · ${n('hate')} hate · ${ALL.length - marked} unmarked`;
+  $('count').innerHTML = `${pick + 1} / ${ALL.length}${m ? ` ${GLYPH[m]}` : ''}`;
+}
+function choose(i) {
+  pick = (i + ALL.length) % ALL.length;
+  $('name').textContent = ALL[pick][0];
+  $('desc').textContent = ALL[pick][1];
+  relift(false); showMarks();
+}
+document.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => {
+  const k = ALL[pick][0];
+  if (marks[k] === b.dataset.mark) delete marks[k]; else marks[k] = b.dataset.mark;
+  saveMarks(); showMarks();
+}));
+function segment(attr, fn) {
+  document.querySelectorAll(`[${attr}]`).forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll(`[${attr}]`).forEach(x => x.setAttribute('aria-pressed', x === b)); fn(b);
+  }));
+}
+segment('data-theme-btn', b => { theme = b.dataset.themeBtn; document.querySelector('.stage').setAttribute('data-theme', theme); relift(false); });
+segment('data-grain', b => { grain = +b.dataset.grain; C = Math.max(1, Math.round(grain * D)); relift(false); });
+segment('data-speed', b => { speed = +b.dataset.speed; screen.style.setProperty('--k', (1 / speed).toString()); });
+$('copy').addEventListener('click', async () => {
+  const list = v => ALL.filter(o => marks[o[0]] === v).map(o => `- ${o[0]}`).join('\n') || '- (none)';
+  const text = `Dust delete feedback\n\nI like it very much:\n${list('love')}\n\nI like it:\n${list('yes')}\n\nNeutral:\n${list('meh')}\n\nI don't like it:\n${list('no')}\n\nI hate it very much:\n${list('hate')}`;
+  const btn = $('copy');
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); btn.textContent = 'Copied'; } catch (e2) { btn.textContent = 'Copy failed'; }
+    ta.remove();
+  }
+  setTimeout(() => { btn.textContent = 'Copy my response'; }, 1600);
+});
+$('prev').addEventListener('click', () => choose(pick - 1));
+$('nextopt').addEventListener('click', () => choose(pick + 1));
+addEventListener('keydown', ev => {
+  if (ev.key === 'ArrowRight') choose(pick + 1); if (ev.key === 'ArrowLeft') choose(pick - 1);
+  if (ev.key === ' ') { ev.preventDefault(); $('auto').click(); }
+});
+function fit() {
+  const s = innerWidth > 680 ? 0.78 : Math.min(0.78, (innerWidth - 24) / 390);
+  document.querySelector('.stage').style.setProperty('--s', Math.max(0.5, s).toFixed(3));
+}
+addEventListener('resize', fit);
+
+/* ---------- Start ---------- */
+D = Math.min(2, Math.max(1, Math.round(devicePixelRatio || 1)));
+C = Math.max(1, Math.round(grain * D));
+cardWrap.style.top = (CARD_TOP) + 'px';
+nextCv.style.top = CARD_TOP + 'px';
+rows.style.top = (CARD_TOP + H - ROW_H) + 'px';
+setupFx(); fit();
+/* ?opt=N shows one option alone (no panel); &theme=dark; &auto deletes on a loop. */
+const q = new URLSearchParams(location.search);
+if (q.has('opt')) {
+  document.querySelector('.panel').style.display = 'none';
+  document.querySelector('.wrap').style.gridTemplateColumns = '1fr';
+  document.querySelector('.wrap').style.justifyItems = 'center';
+  if (q.get('theme')) { theme = q.get('theme'); document.querySelector('.stage').setAttribute('data-theme', theme); }
+  choose(+q.get('opt'));
+  if (q.has('auto')) setInterval(() => { if (state === 'ready') { auto = true; press(); } }, 400);
+  // &at=T freezes the delete T seconds in (or, for Crumbles, &hold=H freezes the hold at H).
+  if (q.has('at') || q.has('hold')) {
+    cardWrap.classList.add('still'); cardWrap.style.transform = `translateY(${-LIFT}px)`;
+    rows.style.transition = 'none'; rows.classList.remove('hidden');
+    if (q.has('hold')) { h = +q.get('hold'); setFill(h); renderHold(); }
+    else { const at = +q.get('at'); startDust(); t = at; setFill(1);
+      const opt = ALL[pick][2];
+      if (at >= (opt.drain ? dur - .02 : 0)) rows.classList.add('gone');
+      if (at >= (opt.riseAt ?? .06)) { nextCv.style.opacity = '1'; }
+      renderDust(); }
+    state = 'frozen';
+  }
+} else {
+  choose(0);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

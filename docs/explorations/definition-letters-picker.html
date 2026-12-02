@@ -122,6 +122,13 @@ body { margin: 0; font-family: var(--font-sans, -apple-system, BlinkMacSystemFon
 .l-mid .n { font-size: 22px; }
 /* Small caps: a 17 pt capital on the baseline. */
 .l-cap .n { font-size: 17px; letter-spacing: .04em; }
+/* Small: a 17 pt label on the first line's baseline. */
+.l-small .n { font-size: 17px; }
+/* Trailing: the small number after the definition's last word. */
+.l-trail .defs, .l-trailraised .defs, .l-trailright .defs { grid-template-columns: 1fr; }
+.l-trail .n, .l-trailraised .n, .l-trailright .n { font-size: 17px; margin-left: 6px; }
+.l-trailraised .n { font-size: 14px; vertical-align: 10px; line-height: 0; margin-left: 4px; }
+.l-trailright .n { float: right; line-height: 33px; margin-left: 10px; }
 .l-raised .n { font-size: 15px; line-height: 1; align-self: start; padding-top: 7px; }
 .l-raised .defs { column-gap: 8px; }
 
@@ -171,6 +178,10 @@ body { margin: 0; font-family: var(--font-sans, -apple-system, BlinkMacSystemFon
     </div>
     <div class="tally" id="tally"></div>
     <div class="tools">
+      <div class="seg" role="group" aria-label="Letters or numbers">
+        <button data-mode-btn="letters" aria-pressed="false">a, b, c</button>
+        <button data-mode-btn="numbers" aria-pressed="true">1, 2, 3</button>
+      </div>
       <div class="seg" role="group" aria-label="Appearance">
         <button data-theme-btn="light" aria-pressed="true">Light</button>
         <button data-theme-btn="dark" aria-pressed="false">Dark</button>
@@ -183,18 +194,21 @@ body { margin: 0; font-family: var(--font-sans, -apple-system, BlinkMacSystemFon
 <script>
 /* Everything from the two earlier rounds, in their order. */
 const ALL = [
-  ['Round 3 · letters', 'Letters', 'Your pick from last round: "a." in the definitions\' own type and the faintest ink, hanging.', { layout: 'hang', format: 'letter', nfont: 'sf', ncolor: 'ink4' }],
-  ['Round 3 · letters', 'Letters, no dot', '"a" alone: one less mark on the page.', { layout: 'hang', format: 'lplain', nfont: 'sf', ncolor: 'ink4' }],
-  ['Round 3 · letters', 'Letters with a bracket', '"a)", the way a list in a note or an exam paper reads.', { layout: 'hang', format: 'lparen', nfont: 'sf', ncolor: 'ink4' }],
-  ['Round 3 · letters', 'Letters, a step darker', '"a." in the definitions\' own grey, so the letter is as easy to read as the text.', { layout: 'hang', format: 'letter', nfont: 'sf', ncolor: 'ink3' }],
-  ['Round 3 · letters', 'Letters, Light', '"a." in SF Pro Light: present but very quiet.', { layout: 'hang', format: 'letter', nfont: 'light', ncolor: 'ink4' }],
-  ['Round 3 · letters', 'Letters, Rounded', '"a" in SF Pro Rounded: a softer letter.', { layout: 'hang', format: 'lplain', nfont: 'rounded', ncolor: 'ink4' }],
-  ['Round 3 · letters', 'Letters, smaller', '"a." at 22 pt on the first line\'s baseline: between full size and a footnote.', { layout: 'mid', format: 'letter', nfont: 'sf', ncolor: 'ink4' }],
-  ['Round 3 · letters', 'Letters, small and raised', '"a" at 15 pt at the top of the first line, like a footnote.', { layout: 'raised', format: 'lplain', nfont: 'sf', ncolor: 'ink4' }],
-  ['Round 3 · letters', 'Small capitals', '"A" at 17 pt on the baseline, slightly spaced.', { layout: 'cap', format: 'upper', nfont: 'sf', ncolor: 'ink4' }],
-  ['Round 3 · letters', 'Letters, Mono', '"a" in SF Mono: neat and even.', { layout: 'hang', format: 'lplain', nfont: 'mono', ncolor: 'ink4' }],
-  ['Round 3 · letters', 'Letters in a badge', '"a" in a small grey circle, the app\'s control fill.', { layout: 'badge', format: 'lplain', nfont: 'rounded', ncolor: 'ink4' }],
-  ['Round 3 · letters', 'Big ghost letters', 'A 44 pt "a" at 12% ink behind the start of each definition.', { layout: 'ghost', format: 'lplain', nfont: 'sf', ncolor: 'ink4' }],
+  ['Round 3', 'Small "(01)" at the end', 'Your reference, moved to the end: a small regular "(01)" right after the last word.', { layout: 'trail', format: 'pletter', nfont: 'regular', ncolor: 'ink4' }],
+  ['Round 3', 'Small "(01)" at the end, raised', 'The same "(01)" after the last word, lifted like a footnote mark.', { layout: 'trailraised', format: 'pletter', nfont: 'regular', ncolor: 'ink4' }],
+  ['Round 3', 'Small "(01)" at the right edge', 'The same "(01)" pushed to the right edge, on the definition\'s last line.', { layout: 'trailright', format: 'pletter', nfont: 'regular', ncolor: 'ink4' }],
+  ['Round 3', 'Letters', 'Your pick from last round: "a." in the definitions\' own type and the faintest ink, hanging.', { layout: 'hang', format: 'letter', nfont: 'sf', ncolor: 'ink4' }],
+  ['Round 3', 'Letters, no dot', '"a" alone: one less mark on the page.', { layout: 'hang', format: 'lplain', nfont: 'sf', ncolor: 'ink4' }],
+  ['Round 3', 'Letters with a bracket', '"a)", the way a list in a note or an exam paper reads.', { layout: 'hang', format: 'lparen', nfont: 'sf', ncolor: 'ink4' }],
+  ['Round 3', 'Letters, a step darker', '"a." in the definitions\' own grey, so the letter is as easy to read as the text.', { layout: 'hang', format: 'letter', nfont: 'sf', ncolor: 'ink3' }],
+  ['Round 3', 'Letters, Light', '"a." in SF Pro Light: present but very quiet.', { layout: 'hang', format: 'letter', nfont: 'light', ncolor: 'ink4' }],
+  ['Round 3', 'Letters, Rounded', '"a" in SF Pro Rounded: a softer letter.', { layout: 'hang', format: 'lplain', nfont: 'rounded', ncolor: 'ink4' }],
+  ['Round 3', 'Letters, smaller', '"a." at 22 pt on the first line\'s baseline: between full size and a footnote.', { layout: 'mid', format: 'letter', nfont: 'sf', ncolor: 'ink4' }],
+  ['Round 3', 'Letters, small and raised', '"a" at 15 pt at the top of the first line, like a footnote.', { layout: 'raised', format: 'lplain', nfont: 'sf', ncolor: 'ink4' }],
+  ['Round 3', 'Small capitals', '"A" at 17 pt on the baseline, slightly spaced.', { layout: 'cap', format: 'upper', nfont: 'sf', ncolor: 'ink4' }],
+  ['Round 3', 'Letters, Mono', '"a" in SF Mono: neat and even.', { layout: 'hang', format: 'lplain', nfont: 'mono', ncolor: 'ink4' }],
+  ['Round 3', 'Letters in a badge', '"a" in a small grey circle, the app\'s control fill.', { layout: 'badge', format: 'lplain', nfont: 'rounded', ncolor: 'ink4' }],
+  ['Round 3', 'Big ghost letters', 'A 44 pt "a" at 12% ink behind the start of each definition.', { layout: 'ghost', format: 'lplain', nfont: 'sf', ncolor: 'ink4' }],
 ];
 const state = { layout: 'hang', format: 'letter', nfont: 'sf', dfont: 'sf', ncolor: 'ink4', word: '0', theme: 'light' };
 
@@ -206,6 +220,7 @@ const WORDS = [
 const NFONT = {
   sf:      { family: 'var(--sf)', weight: 600, style: 'normal', swift: 'weight: .semibold' },
   heavy:   { family: 'var(--sf)', weight: 800, style: 'normal', swift: 'weight: .heavy' },
+  regular: { family: 'var(--sf)', weight: 400, style: 'normal', swift: 'weight: .regular' },
   light:   { family: 'var(--sf)', weight: 300, style: 'normal', swift: 'weight: .light' },
   rounded: { family: 'var(--rounded)', weight: 700, style: 'normal', swift: 'weight: .bold, design: .rounded' },
   serif:   { family: 'var(--serif)', weight: 600, style: 'normal', swift: 'weight: .semibold, design: .serif' },
@@ -219,9 +234,12 @@ const DFONT = {
   book:    { family: 'var(--serif)', weight: 400, color: 'var(--ink2)', lh: '35px', swift: '.system(size: 28, design: .serif) · .ink2' },
 };
 const ROMAN = ['i', 'ii', 'iii', 'iv'];
-const fmt = i => ({ dot: `${i + 1}.`, plain: `${i + 1}`, roman: `${ROMAN[i]}.`, letter: `${'abcd'[i]}.`, zero: `0${i + 1}`,
-  lplain: 'abcd'[i], lparen: `${'abcd'[i]})`, upper: 'ABCD'[i], upperdot: `${'ABCD'[i]}.` })[state.format];
-const NUMBER_SIZE = { mid: 22, cap: 17, hang: 28, margin: 15, above: 17, inline: 28, rule: 15, lead: 28, ghost: 44, badge: 14, ring: 14, filled: 14, raised: 15 };
+/* The same style with numbers in place of letters. */
+const TO_NUMBERS = { pletter: 'pzero', letter: 'dot', lplain: 'plain', lparen: 'nparen', upper: 'plain', upperdot: 'dot' };
+let mode = 'numbers';
+const fmt = i => ({ pletter: `(${'abcd'[i]})`, pzero: `(0${i + 1})`, nparen: `${i + 1})`, dot: `${i + 1}.`, plain: `${i + 1}`, roman: `${ROMAN[i]}.`, letter: `${'abcd'[i]}.`, zero: `0${i + 1}`,
+  lplain: 'abcd'[i], lparen: `${'abcd'[i]})`, upper: 'ABCD'[i], upperdot: `${'ABCD'[i]}.` })[mode === 'numbers' ? (TO_NUMBERS[state.format] || state.format) : state.format];
+const NUMBER_SIZE = { trail: 17, trailraised: 14, trailright: 17, small: 17, mid: 22, cap: 17, hang: 28, margin: 15, above: 17, inline: 28, rule: 15, lead: 28, ghost: 44, badge: 14, ring: 14, filled: 14, raised: 15 };
 
 function render() {
   const screen = document.getElementById('screen');
@@ -242,6 +260,7 @@ function render() {
     const cls = `${i === 0 ? 'first' : 'rest'}`;
     if (!many) return `<p class="def ${cls}">${d}</p>`;
     const n = `<span class="n ${cls}">${fmt(i)}</span>`;
+    if (state.layout.startsWith('trail')) return `<p class="def ${cls}">${d}${n}</p>`;
     if (state.layout === 'inline') return `<p class="def ${cls}">${n}${d}</p>`;
     return `${n}<p class="def ${cls}">${d}</p>`;
   }).join('');
@@ -262,21 +281,26 @@ let pick = 0;
 const KEY = 'vocab-definition-letter-marks';
 let marks = {};
 try { marks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { marks = {}; }
+// Marks made before the toggle existed were on letters.
+for (const k of Object.keys(marks)) if (!/ \((letters|numbers)\)$/.test(k)) { marks[`${k} (letters)`] = marks[k]; delete marks[k]; }
+const keyOf = (o, md = mode) => `${o[1]} (${md})`;
+const shown = (o, md = mode) => md === 'letters' ? o[1].replace('(01)', '(a)')
+  : o[1].replace('Small capitals', 'Small numbers').replace(/Letters/g, 'Numbers').replace(/letters/g, 'numbers');
 const GLYPH = { love: '😍', yes: '👍', meh: '😐', no: '👎', hate: '😡' };
 const saveMarks = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (e) {} };
 function showMarks() {
-  const name = ALL[pick][1], m = marks[name];
+  const m = marks[keyOf(ALL[pick])];
   document.querySelectorAll('[data-mark]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mark === m));
-  const n = v => ALL.filter(o => marks[o[1]] === v).length;
+  const n = v => ALL.filter(o => marks[keyOf(o)] === v).length;
   const marked = n('love') + n('yes') + n('meh') + n('no') + n('hate');
   document.getElementById('tally').textContent =
-    `${n('love')} love · ${n('yes')} like · ${n('meh')} neutral · ${n('no')} don't like · ${n('hate')} hate · ${ALL.length - marked} unmarked`;
+    `${mode === 'letters' ? 'Letters' : 'Numbers'}: ${n('love')} love · ${n('yes')} like · ${n('meh')} neutral · ${n('no')} don't like · ${n('hate')} hate · ${ALL.length - marked} unmarked`;
   document.getElementById('count').innerHTML = `${pick + 1} / ${ALL.length}${m ? `<span class="mark">${GLYPH[m]}</span>` : ''}`;
 }
 document.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => {
-  const name = ALL[pick][1];
-  marks[name] = marks[name] === b.dataset.mark ? undefined : b.dataset.mark;   // tap again to clear
-  if (!marks[name]) delete marks[name];
+  const k = keyOf(ALL[pick]);
+  marks[k] = marks[k] === b.dataset.mark ? undefined : b.dataset.mark;   // tap again to clear
+  if (!marks[k]) delete marks[k];
   saveMarks(); showMarks();
 }));
 document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => {
@@ -285,8 +309,8 @@ document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('c
   render();
 }));
 document.getElementById('copy').addEventListener('click', async () => {
-  const list = v => ALL.filter(o => marks[o[1]] === v).map(o => `- ${o[1]}`).join('\n') || '- (none)';
-  const text = `Definition letters feedback (round 3)\n\nI like it very much:\n${list('love')}\n\nI like it:\n${list('yes')}\n\nNeutral:\n${list('meh')}\n\nI don't like it:\n${list('no')}\n\nI hate it very much:\n${list('hate')}`;
+  const list = v => ['letters', 'numbers'].flatMap(md => ALL.filter(o => marks[keyOf(o, md)] === v).map(o => `- ${shown(o, md)}${md === 'letters' ? ' (letters)' : ' (numbers)'}`)).join('\n') || '- (none)';
+  const text = `Definition letters and numbers feedback (round 3)\n\nI like it very much:\n${list('love')}\n\nI like it:\n${list('yes')}\n\nNeutral:\n${list('meh')}\n\nI don't like it:\n${list('no')}\n\nI hate it very much:\n${list('hate')}`;
   const btn = document.getElementById('copy');
   try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
   catch (e) {
@@ -301,11 +325,17 @@ function choose(i) {
   const [round, name, desc, combo] = ALL[pick];
   Object.assign(state, combo);
   document.getElementById('round').textContent = round;
-  document.getElementById('name').textContent = name;
-  document.getElementById('desc').textContent = desc;
+  document.getElementById('name').textContent = shown(ALL[pick]);
+  document.getElementById('desc').textContent = mode === 'letters' ? desc.replace('"(01)"', '"(a)"')
+    : desc.replace('"a."', '"1."').replace('"a)"', '"1)"').replace('"a"', '"1"').replace('"A"', '"1"').replace(/\bletter\b/g, 'number');
   render();
   showMarks();
 }
+document.querySelectorAll('[data-mode-btn]').forEach(b => b.addEventListener('click', () => {
+  mode = b.dataset.modeBtn;
+  document.querySelectorAll('[data-mode-btn]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  choose(pick);
+}));
 document.getElementById('prev').addEventListener('click', () => choose(pick - 1));
 document.getElementById('nextpick').addEventListener('click', () => choose(pick + 1));
 addEventListener('keydown', ev => { if (ev.key === 'ArrowRight') choose(pick + 1); if (ev.key === 'ArrowLeft') choose(pick - 1); });

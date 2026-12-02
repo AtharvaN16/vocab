@@ -1,3 +1,4 @@
+import CoreHaptics
 import SwiftUI
 import SwiftData
 
@@ -20,6 +21,8 @@ struct DeckView: View {
     /// A question the word sheet sends back to Search.
     @State private var searchAsk: String?
     @State private var collectWord: Word?
+    /// The scope whose words are open in the edit sheet (the header's pencil).
+    @State private var editScope: DeckScope?
     @State private var showCollections = false
     /// The Collections page is open in the menu (debug hook).
     @State private var menuOnCollections = false
@@ -60,6 +63,8 @@ struct DeckView: View {
     @State private var deleteShown = false
     /// A deleted card's copy, dissolving where it was lifted (see `.vanish`).
     @State private var vanishing: VanishingCard?
+    /// A deleted card bursting into dust from the Delete button (see `DustBurstView`).
+    @State private var dust: DustBurst?
     /// Bumped each time a word is favorited, to launch the heart (see `HeartBurst`).
     @State private var hearts = 0
     /// One heart per favorite, each with its own timeline, so a second favorite never
@@ -122,6 +127,8 @@ struct DeckView: View {
             }
         }
         .background(Theme.page.ignoresSafeArea())
+        // Across the whole page: the dust flies well past the card's edges.
+        .overlay { dustLayer }
         // Search uses the same medium sheet as Save to, and swipes up like a deck card
         // into the same Ask panel. The picked word's sheet is applied after it, so it
         // stacks over Search (parked or not) and pushes it back.
@@ -149,6 +156,11 @@ struct DeckView: View {
             if !shown { searchQuestion = nil; searchParked = false }
         }
         .bottomSheet(item: $collectWord, size: .tall) { AddToCollectionView(word: $0) }
+        .bottomSheet(item: $editScope, size: .large) { scope in
+            WordsEditor(scope: scope) { deleted in
+                if let held = panelHold, deleted.contains(held.persistentModelID) { panelHold = nil }
+            }
+        }
         .bottomSheet(isPresented: $showCollections, size: .tall) {
             MenuView(selected: $scope, startOnCollections: menuOnCollections)
         }
@@ -162,6 +174,7 @@ struct DeckView: View {
             WordCollection.ensureDefaults(in: context)
             await debugHooks()
         }
+        .task { await backfillDetails() }
         // Outermost, so hoisted overlays (forming cards, confirmations) sit above the
         // sheets and fog the whole page, sheets included.
         .pageOverlayHost()
@@ -330,6 +343,49 @@ struct DeckView: View {
         let title: String
         let definition: String?
         let y: CGFloat
+        /// Held still under the dust until the burst's first frame covers it.
+        var dust = false
+    }
+
+    /// The burst, across the page. Its frame is read in global points to place the card.
+    @ViewBuilder
+    private var dustLayer: some View {
+        if let burst = dust {
+            DustBurstView(burst: burst, onStarted: {
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { if vanishing?.dust == true { vanishing = nil } }
+            }, onFinished: {
+                if dust?.id == burst.id { dust = nil }
+            })
+            .id(burst.id)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    /// The lifted card in global points: centred in the card area, raised by `lift`.
+    private func liftedCardRect(lift: CGFloat) -> CGRect {
+        let h = cardHeight(cardArea.size)
+        return CGRect(x: cardArea.minX, y: cardArea.midY - h / 2 + lift, width: cardArea.width, height: h)
+    }
+
+    /// Captures the lifted card once it has settled, so the delete itself does no heavy work.
+    private func prepareDust() {
+        guard !reduceMotion, study == nil else { return }
+        DustEngine.shared.warmUp()
+        let ws = words
+        let i = min(index, max(ws.count - 1, 0))
+        guard ws.indices.contains(i) else { return }
+        let id = ws[i].persistentModelID
+        Task {
+            // The lift's spring (0.3 s) has finished; the hold takes 1 s, so this is in time.
+            try? await Task.sleep(for: .seconds(0.35))
+            guard deleteOpen, !rowsDone else { return }
+            DustEngine.shared.capture(word: id, rect: liftedCardRect(lift: offset.height),
+                                      cornerRadius: 28)  // Theme.cardShape's radius
+        }
     }
 
     /// Favorite and Delete side by side in one row under the card's bottom edge,
@@ -437,7 +493,8 @@ struct DeckView: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
                 .id(v.id)
-                .transition(.asymmetric(insertion: .vanish, removal: .identity))
+                // Under the dust it just holds still until the burst's first frame is up.
+                .transition(v.dust ? .identity : .asymmetric(insertion: .vanish, removal: .identity))
         }
     }
 
@@ -462,6 +519,7 @@ struct DeckView: View {
         deleteShown = true
         deleteOpen = true
         withAnimation(.spring(duration: 0.3, bounce: 0)) { offset = CGSize(width: 0, height: -deleteLift) }
+        prepareDust()
     }
 
     /// A plain dismiss is as quick as the lift. After a favorite (`gentle`) the card
@@ -474,12 +532,22 @@ struct DeckView: View {
         withAnimation(.spring(duration: gentle ? 0.45 : 0.3, bounce: 0)) { offset = .zero }
     }
 
-    /// The card dissolves where it was lifted while the next one comes into focus
-    /// under it, at rest. The button goes with the card.
-    private func delete(_ word: Word) {
-        let copy = VanishingCard(title: word.text,
-                                 definition: SenseRanker.primary(word.senses, tags: word.details?.senseTags)?.definition,
+    /// The card bursts into dust from the Delete button where it was lifted (or, with
+    /// Reduce Motion or no snapshot, dissolves in place) while the next one comes into
+    /// focus under it, at rest. The button goes with the card.
+    /// `keep` (debug demo only) plays the delete without removing the word.
+    private func delete(_ word: Word, keep: Bool = false) {
+        let rect = liftedCardRect(lift: offset.height)
+        // The Delete button's centre, in the lifted card's points: the right half of the
+        // row under the card's resting bottom edge.
+        let center = CGPoint(x: (rect.width - rowGap) / 2 + rowGap + (rect.width - rowGap) / 4,
+                             y: rect.height - deleteHeight / 2 - offset.height)
+        let burst = reduceMotion ? nil
+            : DustEngine.shared.burst(word: word.persistentModelID, rect: rect, center: center)
+        var copy = VanishingCard(title: word.text,
+                                 definition: word.primaryDefinition,
                                  y: offset.height)
+        copy.dust = burst != nil
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
@@ -489,16 +557,33 @@ struct DeckView: View {
             riseFrom = 0
             // The delete's own look, whatever the last swipe was.
             riseSimple = false
-            riseDelay = 0.06
+            // After a burst the next card waits until the word has mostly broken up,
+            // so its text never sits under the one still coming apart.
+            riseDelay = burst == nil ? 0.06 : 0.2
             if panelHold == word { panelHold = nil }
+            if let burst {
+                vanishing = copy
+                dust = burst
+            }
+        }
+        if let burst {
+            // If the burst never draws, nothing may stay stuck on screen.
+            Task {
+                try? await Task.sleep(for: .seconds(burst.duration + 0.5))
+                if vanishing?.id == copy.id { vanishing = nil }
+                if dust?.id == burst.id { dust = nil }
+            }
         }
         withAnimation(.strongEaseOut(0.22), completionCriteria: .logicallyComplete) {
-            vanishing = copy
+            if burst == nil { vanishing = copy }
             rowsGone = true
-            context.delete(word)
-            try? context.save()
+            if !keep {
+                context.delete(word)
+                try? context.save()
+            }
         } completion: {
-            if vanishing?.id == copy.id { vanishing = nil }
+            // The dust's still copy leaves on the burst's first frame, not here.
+            if !copy.dust, vanishing?.id == copy.id { vanishing = nil }
             var still = Transaction()
             still.disablesAnimations = true
             withTransaction(still) {
@@ -793,6 +878,19 @@ struct DeckView: View {
                 .buttonStyle(PressStyle())
                 .accessibilityLabel(scope == nil ? "Menu" : "Back")
                 Spacer()
+                // Inside All words or a collection: edit its words. Mirrors the back chevron.
+                if let scope {
+                    Button { editScope = scope } label: {
+                        EditIcon()
+                            .stroke(style: TrashIcon.style(2))
+                            .frame(width: 21, height: 21)
+                            .frame(width: 44, height: 44, alignment: .trailing)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressStyle())
+                    .accessibilityLabel("Edit words")
+                    .transition(.blurReplace)
+                }
             }
         }
         .animation(.smooth(duration: 0.3), value: scope)
@@ -811,11 +909,14 @@ struct DeckView: View {
             if let scope {
                 // Inside All words or a collection the main action is studying it.
                 Button { startStudy(scope) } label: {
+                    // Same accent as the Search button it replaces.
+                    let accent = Accent(rawValue: accentRaw) ?? .ink
                     Text("Study")
-                        .font(.headline)
+                        .font(Theme.pillFont)
+                        .foregroundStyle(accent.glyph)
                         .padding(.horizontal, 28)
                         .frame(height: 64)
-                        .background(Theme.control, in: Capsule())
+                        .background(accent.fill, in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(PressStyle())
@@ -902,10 +1003,11 @@ struct DeckView: View {
 
     /// A short, thick pill that fills as cards are graded. The fill scales from the
     /// leading edge (a transform, not a width), clipped to the track's capsule.
+    /// The accent gradient scales with it, so the full accent always sits at the tip.
     private func studyProgress(_ s: StudySession) -> some View {
         ZStack(alignment: .leading) {
             Capsule().fill(Color.ink.opacity(0.1))
-            Rectangle().fill(Color.ink.opacity(0.7))
+            Rectangle().fill((Accent(rawValue: accentRaw) ?? .ink).gradient)
                 .scaleEffect(x: s.progress, anchor: .leading)
         }
         .frame(width: 56, height: 6)
@@ -920,21 +1022,23 @@ struct DeckView: View {
     /// Again, Hard and Good.
     private var gradeBar: some View {
         HStack(spacing: 12) {
-            gradeButton("Forgot", .again, tint: .red)
-            gradeButton("Almost", .hard, tint: .orange)
-            gradeButton("Knew it", .good, tint: .green)
+            gradeButton("Forgot", .again, tint: .systemRed)
+            gradeButton("Almost", .hard, tint: .systemOrange)
+            gradeButton("Knew it", .good, tint: .systemGreen)
         }
         .padding(.bottom, 8)
     }
 
-    private func gradeButton(_ title: String, _ g: Grade, tint: Color) -> some View {
+    /// The tinted fill is opaque: the 14% tint flattened over the page, so it looks the same
+    /// but nothing (a card passing behind) shows through.
+    private func gradeButton(_ title: String, _ g: Grade, tint: UIColor) -> some View {
         Button { grade(g) } label: {
             Text(title)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(tint)
+                .foregroundStyle(Color(uiColor: tint))
                 .frame(maxWidth: .infinity)
                 .frame(height: 64)
-                .background(tint.opacity(0.14), in: Capsule())
+                .background(Theme.solidTint(tint, opacity: 0.14), in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(PressStyle(pressedScale: 0.97))
@@ -1067,12 +1171,48 @@ struct DeckView: View {
         }
     }
 
+    /// Words saved before their details were fetched at save time get them here, once, in the
+    /// background. The details' sense labels decide which definitions a card and its page lead
+    /// with, so a word that's on screen is skipped: its definition would change under the reader.
+    private func backfillDetails() async {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-noBackfill") { return }
+        #endif
+        try? await Task.sleep(for: .seconds(2))
+        for id in allWords.filter({ $0.details?.senseTags == nil }).map(\.persistentModelID) {
+            guard !Task.isCancelled else { return }
+            guard let word = allWords.first(where: { $0.persistentModelID == id }),
+                  word.details?.senseTags == nil, !onScreen(word),
+                  let fetched = try? await Wiktionary.details(for: word.text) else { continue }
+            // Checked again: the deck may have moved, or the page opened, while it was fetched.
+            guard word.details?.senseTags == nil, !onScreen(word) else { continue }
+            word.details = fetched
+            try? context.save()
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+    }
+
+    /// The word is showing: the top card or one beside it, its page, or the Ask panel's word.
+    private func onScreen(_ word: Word) -> Bool {
+        if detailWord === word || panelHold === word { return true }
+        let words = self.words
+        guard !words.isEmpty else { return false }
+        let i = min(index, words.count - 1)
+        return words[max(0, i - 1)...min(words.count - 1, i + 1)].contains { $0 === word }
+    }
+
     private func debugHooks() async {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-hitchLog") { HitchMonitor.shared.start() }
         if args.contains("-layerDump") { LayerCensus.start() }
         if args.contains("-seedDemo") { await DemoSeed.run(context) }
+        if args.contains("-seedStress") { StressSeed.run(context) }
+        // Drops every saved word's fetched details, so pages load them from the network again.
+        if args.contains("-forgetDetails") {
+            for w in (try? context.fetch(FetchDescriptor<Word>())) ?? [] { w.details = nil }
+            try? context.save()
+        }
         if let i = args.firstIndex(of: "-demo"), let screen = args[safe: i + 1] {
             try? await Task.sleep(for: .milliseconds(600))
             switch screen {
@@ -1086,7 +1226,18 @@ struct DeckView: View {
             case "menu": showCollections = true
             case "collections": menuOnCollections = true; showCollections = true
             case "collect": collectWord = words.first
-            case "detail": detailWord = words.first
+            case "detail":
+                // `-demoWord <text>` picks which word's page opens.
+                let named = args.firstIndex(of: "-demoWord").flatMap { args[safe: $0 + 1] }
+                detailWord = words.first { $0.text == named } ?? words.first
+            case "dust":
+                // Lifts the card and plays the delete three times, keeping the word.
+                for _ in 0..<3 {
+                    openDelete()
+                    try? await Task.sleep(for: .seconds(1.3))
+                    if let w = words.first { delete(w, keep: true) }
+                    try? await Task.sleep(for: .seconds(2.2))
+                }
             default: break
             }
         }
@@ -1112,6 +1263,48 @@ enum DemoSeed {
         }
         try? context.save()
     }
+}
+
+/// A worst-case word for the detail page: a long single word, three long definitions with
+/// long examples, more similar and opposite words than fit, a long usage note, and links to
+/// every other saved word. Run again to reset it.
+enum StressSeed {
+    static let text = "incomprehensibilities"
+
+    static func run(_ context: ModelContext) {
+        let all = (try? context.fetch(FetchDescriptor<Word>())) ?? []
+        let word = all.first { $0.text == text } ?? {
+            let w = Word(text: text, senses: [])
+            context.insert(w)
+            return w
+        }()
+        word.createdAt = .now
+        word.sensesData = (try? JSONEncoder().encode(senses)) ?? Data()
+        var details = WordDetails()
+        details.synonyms = ["unintelligibilities", "impenetrabilities", "inscrutabilities", "obscurities",
+                            "unfathomabilities", "abstrusenesses"]
+        details.antonyms = ["comprehensibilities", "intelligibilities", "lucidities", "clarities",
+                            "transparencies", "plainnesses"]
+        details.usage = """
+            Chiefly formal or literary, and almost always plural, where it names the particular things that resist understanding rather than the quality itself. Writers reach for it when listing the puzzles of a text, a law or a bureaucracy, often with a weary or ironic tone that the sheer length of the word helps to carry.
+            """
+        details.senseTags = []
+        word.details = details
+        word.linksOut = all.filter { $0.text != text }
+        try? context.save()
+    }
+
+    private static let senses = [
+        Sense(partOfSpeech: "Noun",
+              definition: "Things, statements or ideas that cannot be understood however carefully they are read or explained, especially when they pile up one after another in a long document.",
+              examples: ["The contract's incomprehensibilities, clause after clause of cross-references and exceptions to exceptions, kept three lawyers busy for a week and still left the tenants none the wiser."]),
+        Sense(partOfSpeech: "Noun",
+              definition: "Aspects of a person's behaviour or choices that others cannot account for or make sense of, even after knowing them for many years.",
+              examples: ["Her grandmother's incomprehensibilities, the locked drawer, the unanswered letters, the sudden trips to the coast, became the family's favourite subject at every gathering."]),
+        Sense(partOfSpeech: "Noun",
+              definition: "In philosophy and theology, the qualities of something so vast or so far beyond human experience that the mind cannot grasp them at all, rather than merely with difficulty.",
+              examples: ["The lecture moved from the incomprehensibilities of infinity to those of time, and by the end most of the room had quietly given up taking notes."]),
+    ]
 }
 #endif
 
@@ -1322,5 +1515,79 @@ private extension AnyTransition {
         return grow.animation(rise)
             .combined(with: focus.animation(rise))
             .combined(with: veil)
+    }
+}
+
+/// The feel of a hold filling under your finger: a soft rumble that swells, with ticks
+/// riding on it that come harder as it fills, so the hold can be felt as well as seen.
+/// It skips its first 80 ms, where a touch that is really the start of a scroll gets
+/// cancelled, so brushing past while scrolling stays silent. Does nothing on hardware
+/// without haptics.
+@MainActor
+final class FillHaptics {
+    static let shared = FillHaptics()
+    private let engine: CHHapticEngine?
+    private var player: CHHapticAdvancedPatternPlayer?
+    private var pending: Task<Void, Never>?
+    private static let lead = 0.08
+
+    private init() {
+        engine = CHHapticEngine.capabilitiesForHardware().supportsHaptics ? try? CHHapticEngine() : nil
+        engine?.isAutoShutdownEnabled = true
+    }
+
+    /// Starts the engine off the main thread, so the first fill doesn't wait on it. Called
+    /// as each press begins (the engine shuts down when idle).
+    func prewarm() {
+        engine?.start(completionHandler: nil)
+    }
+
+    func start(duration: Double) {
+        stop()
+        guard engine != nil else { return }
+        // Warm before the 80 ms lead runs out, rather than starting it synchronously then.
+        prewarm()
+        pending = Task {
+            try? await Task.sleep(for: .seconds(Self.lead))
+            guard !Task.isCancelled else { return }
+            play(duration - Self.lead)
+        }
+    }
+
+    func stop() {
+        pending?.cancel()
+        pending = nil
+        try? player?.stop(atTime: CHHapticTimeImmediate)
+        player = nil
+    }
+
+    private func play(_ d: Double) {
+        guard let engine, d > 0 else { return }
+        var events = [CHHapticEvent(eventType: .hapticContinuous, parameters: [
+            CHHapticEventParameter(parameterID: .hapticIntensity, value: 1),
+            CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.25),
+        ], relativeTime: 0, duration: d)]
+        // Ticks every 120 ms, climbing in strength and crispness.
+        let ticks = Int(d / 0.12)
+        for i in 0..<ticks {
+            let f = Float(i) / Float(max(ticks - 1, 1))
+            events.append(CHHapticEvent(eventType: .hapticTransient, parameters: [
+                CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.55 + 0.35 * f),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.35 + 0.4 * f),
+            ], relativeTime: Double(i) * 0.12))
+        }
+        // The rumble swells from clearly there to full.
+        let swell = CHHapticParameterCurve(parameterID: .hapticIntensityControl, controlPoints: [
+            .init(relativeTime: 0, value: 0.45),
+            .init(relativeTime: d, value: 1),
+        ], relativeTime: 0)
+        do {
+            try engine.start()
+            let p = try engine.makeAdvancedPlayer(with: CHHapticPattern(events: events, parameterCurves: [swell]))
+            try p.start(atTime: CHHapticTimeImmediate)
+            player = p
+        } catch {
+            player = nil
+        }
     }
 }

@@ -5,6 +5,12 @@ import SwiftData
 struct VocabApp: App {
     @AppStorage("appearance") private var appearanceRaw = Appearance.system.rawValue
 
+    init() {
+        #if DEBUG
+        SlowNetwork.installFromArguments()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             DeckView()

@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Light Greys</title>
+<style>
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 8px 0 24px; font-family: var(--font-sans, var(--sf)); color: var(--fg); }
+.top { max-width: 900px; margin: 0 auto 18px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.tabs button, .mode button { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 99px;
+  border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
+.tabs button[aria-pressed="true"], .mode button[aria-pressed="true"] { background: var(--fg); color: var(--background, #fff); border-color: var(--fg); }
+.row { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.name { font-size: 22px; margin: 0 0 4px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0; max-width: 560px; min-height: 63px; }
+.mode { display: flex; gap: 6px; }
+.phones { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 0 auto; }
+.cap { text-align: center; font-size: 12px; color: var(--muted-fg); margin-top: 8px; font-weight: 500; }
+
+/* ---------- the app ---------- */
+.app { font-family: var(--sf); }
+.screen { position: relative; width: 214px; height: 480px; border-radius: 38px; overflow: hidden; background: var(--page);
+  box-shadow: 0 0 0 1px var(--line); color: var(--ink); }
+.grain { position: absolute; inset: 0; opacity: var(--grain-op); pointer-events: none; mix-blend-mode: var(--grain-blend);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.status { height: 34px; }
+.bar { display: flex; justify-content: space-between; align-items: center; padding: 0 16px; position: relative; z-index: 2; }
+.circ { width: 40px; height: 40px; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.circ svg { width: 17px; height: 17px; stroke: var(--ink); fill: none; stroke-width: 2.2; stroke-linecap: round; }
+.card { position: relative; overflow: hidden; background: var(--card); border-radius: 20px; }
+.deck .card { margin: 14px 12px 0; height: 300px; padding: 22px 20px; }
+.word { font-weight: 700; font-size: 30px; letter-spacing: -.02em; color: var(--ink); position: relative; }
+.cdef { font-weight: 600; font-size: 20px; line-height: 1.2; color: var(--ink3); margin-top: 12px; letter-spacing: -.01em; position: relative; }
+.count { position: absolute; bottom: 16px; left: 20px; font-size: 12px; font-weight: 500; color: var(--ink4); }
+.deckfoot { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; gap: 10px; }
+.cta { flex: 1; height: 46px; border-radius: 99px; background: var(--ink); color: var(--page); display: grid; place-items: center; font-weight: 600; font-size: 15px; }
+.chip { height: 46px; padding: 0 16px; border-radius: 99px; background: var(--control); display: grid; place-items: center; font-weight: 600; font-size: 14px; }
+
+.detail { background: var(--card); }
+.detail .body { position: relative; padding: 14px 20px; }
+.dword { font-weight: 700; font-size: 30px; letter-spacing: -.02em; }
+.ipa { font-size: 13px; color: var(--ink3); margin-top: 2px; font-weight: 500; }
+.lbl { font-size: 11px; font-weight: 500; color: var(--ink3); margin: 12px 0 4px; }
+.ddef { font-size: 17px; font-weight: 500; color: var(--ink2); line-height: 1.3; letter-spacing: -.01em; }
+.ex { font-size: 14px; color: var(--ink3); line-height: 1.4; margin-top: 6px; }
+.hl { background: var(--highlight); color: var(--ink); border-radius: 5px; padding: 0 3px; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pill { font-size: 13px; font-weight: 600; padding: 6px 11px; border-radius: 99px; background: var(--control); }
+.pill.o { background: transparent; box-shadow: inset 0 0 0 2px var(--control); }
+.empty { font-size: 13px; color: var(--ink5); margin-top: 6px; font-weight: 500; }
+.attr { font-size: 11px; color: var(--ink4); margin-top: 16px; }
+
+.sheetwrap .fog { position: absolute; inset: 0; background: var(--page); opacity: .7; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 385px; background: var(--sheet); border-radius: 30px 30px 0 0; padding: 8px 14px; }
+.grab { width: 36px; height: 5px; border-radius: 3px; background: var(--ink5); margin: 0 auto 10px; }
+.sh { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.sh b { font-size: 19px; letter-spacing: -.01em; }
+.sh .chip { height: 32px; font-size: 13px; padding: 0 12px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.tile { background: var(--row); border-radius: 16px; padding: 10px 12px; height: 68px; display: flex; flex-direction: column; justify-content: space-between; }
+.tile svg, .lrow svg { width: 17px; height: 17px; stroke: var(--ink); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tile span { font-size: 14px; font-weight: 600; }
+.lrow { background: var(--row); border-radius: 16px; height: 48px; padding: 0 12px; display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.lrow em { margin-left: auto; font-style: normal; color: var(--ink3); font-weight: 500; font-size: 13px; }
+.dot { width: 14px; height: 14px; border-radius: 50%; }
+.hint { font-size: 12px; color: var(--ink4); text-align: center; margin-top: 10px; }
+
+/* ---------- numbers ---------- */
+.nums { max-width: 900px; margin: 26px auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+@media (max-width: 720px) { .nums { grid-template-columns: 1fr; } }
+.nums h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); margin: 0 0 8px; font-weight: 600; }
+table { border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; width: 100%; }
+th, td { padding: 5px 6px; text-align: right; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 600; color: var(--muted-fg); }
+td.low { color: var(--muted-fg); text-decoration: line-through; text-decoration-color: rgba(127,127,127,.5); }
+.sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; box-shadow: 0 0 0 1px var(--line); }
+.note { font-size: 12px; color: var(--muted-fg); margin-top: 8px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="tabs" id="tabs"></div>
+  <div class="row">
+    <div>
+      <h2 class="name" id="name"></h2>
+      <p class="desc" id="desc"></p>
+    </div>
+    <div class="mode" id="mode">
+      <button data-m="light" aria-pressed="true">Light</button>
+      <button data-m="dark" aria-pressed="false">Dark (unchanged)</button>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <div class="phones">
+    <div>
+      <div class="screen deck">
+        <div class="status"></div>
+        <div class="bar">
+          <div class="circ"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div>
+          <div class="circ"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+        </div>
+        <div class="card"><div class="grain"></div>
+          <div class="word">Lambent</div>
+          <div class="cdef">Softly bright or radiant; playing lightly over a surface</div>
+          <div class="count">12 of 148</div>
+        </div>
+        <div class="deckfoot"><div class="cta">Search</div><div class="chip">Study</div></div>
+      </div>
+      <div class="cap">Deck: page, card, controls</div>
+    </div>
+    <div>
+      <div class="screen detail">
+        <div class="grain"></div>
+        <div class="status"></div>
+        <div class="bar">
+          <div class="circ"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+          <div class="circ"><svg viewBox="0 0 24 24"><path d="M5 19l4-1 10-10-3-3L6 15z"/></svg></div>
+        </div>
+        <div class="body">
+          <div class="dword">Lambent</div>
+          <div class="ipa">/ˈlam.bənt/</div>
+          <div class="lbl">1 · adjective</div>
+          <div class="ddef">Softly bright or radiant, of light or fire</div>
+          <div class="ex">“A <span class="hl">lambent</span> glow on the water.”</div>
+          <div class="lbl">synonyms</div>
+          <div class="pills"><span class="pill">luminous</span><span class="pill">glowing</span><span class="pill o">flickering</span></div>
+          <div class="lbl">usage</div>
+          <div class="empty">No examples added yet.</div>
+          <div class="attr">From Wiktionary · CC BY-SA</div>
+        </div>
+      </div>
+      <div class="cap">Word detail: text tiers on the card</div>
+    </div>
+    <div>
+      <div class="screen sheetwrap">
+        <div class="status"></div>
+        <div class="bar">
+          <div class="circ"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div>
+          <div class="circ"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+        </div>
+        <div class="card" style="margin:14px 12px 0;height:300px"><div class="grain"></div></div>
+        <div class="fog"></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <div class="sh"><b>Collections</b><div class="chip">Edit</div></div>
+          <div class="tiles">
+            <div class="tile"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/></svg><span>All words</span></div>
+            <div class="tile"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>Favorites</span></div>
+          </div>
+          <div class="lrow"><span class="dot" style="background:#00C27A"></span>Ornate<em>24</em></div>
+          <div class="lrow"><span class="dot" style="background:#5B6BFF"></span>Reading list<em>61</em></div>
+          <div class="lrow"><span class="dot" style="background:#FFBB00"></span>Sounds<em>9</em></div>
+          <div class="hint">Hold a collection to reorder</div>
+        </div>
+      </div>
+      <div class="cap">Sheet: rows on white</div>
+    </div>
+  </div>
+</div>
+
+<div class="nums">
+  <div>
+    <h3>Text contrast on the card</h3>
+    <table id="t-ink"></table>
+    <div class="note">WCAG ratio. Struck-through: well under the dark mode's ratio for the same tier, which is the target.</div>
+  </div>
+  <div>
+    <h3>Surface steps (lightness gap, ΔL*)</h3>
+    <table id="t-surf"></table>
+    <div class="note">How far apart two adjacent greys sit. Dark mode's gaps are the reference.</div>
+  </div>
+</div>
+
+<script>
+const DARK = { page: .0, card: .11, control: .16, sheet: .11, row: .16, highlight: .21,
+  ink: .96, ink2: .80, ink3: .60, ink4: .42, ink5: .26, grainOp: .06 };
+const OPTIONS = [
+  { key: "now", name: "Current", desc: "Today's light ramp. The card is 3.5 L* off the page (dark: 10), a control on the card is 1.4 L* off (invisible), and ink3 is 3.3:1 on the card, under body-text minimum.",
+    v: { page: .957, card: .918, control: .902, sheet: 1, row: .953, highlight: .863, ink: .07, ink2: .26, ink3: .50, ink4: .64, ink5: .80 } },
+  { key: "a", name: "A · Same layout, deeper steps", desc: "Keeps the structure (grey page, darker grey card, white sheet) and opens every gap to roughly the dark mode's. Inks deepen one step so each tier matches its dark contrast. Least change to the app's look; recommended.",
+    v: { page: .965, card: .894, control: .835, sheet: 1, row: .933, highlight: .796, ink: .07, ink2: .20, ink3: .35, ink4: .50, ink5: .68 } },
+  { key: "b", name: "B · White cards on grey", desc: "Mirrors the dark mode's elevation: the page sinks to grey and cards rise to white, like iOS grouped lists. Most contrast between page and card, but the grain has no room to go lighter on white, and the detail page turns white.",
+    v: { page: .922, card: 1, control: .863, sheet: 1, row: .949, highlight: .865, ink: .07, ink2: .24, ink3: .40, ink4: .56, ink5: .77 } },
+  { key: "c", name: "C · White page, grey cards", desc: "The page goes white and the card carries the grey, so the card reads as an object on paper. Sheets are white like the page, set apart only by the fog and their shape.",
+    v: { page: 1, card: .921, control: .86, sheet: 1, row: .949, highlight: .816, ink: .07, ink2: .215, ink3: .36, ink4: .51, ink5: .70 } },
+];
+const lin = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+const cr = (a, b) => { const x = lin(a), y = lin(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+const Ls = v => { const y = lin(v); return y > .008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y; };
+const hex = v => "#" + Math.round(v * 255).toString(16).padStart(2, "0").repeat(3).toUpperCase();
+const sw = v => `<span class="sw" style="background:${hex(v)}"></span>`;
+
+let cur = 1, mode = "light";
+const app = document.getElementById("app");
+function apply() {
+  const o = OPTIONS[cur], v = mode === "dark" ? DARK : o.v;
+  for (const k of ["page","card","control","sheet","row","highlight","ink","ink2","ink3","ink4","ink5"]) app.style.setProperty("--" + k, hex(v[k]));
+  app.style.setProperty("--grain-op", mode === "dark" ? .25 : .45);
+  app.style.setProperty("--grain-blend", "soft-light");
+  document.getElementById("name").textContent = o.name;
+  document.getElementById("desc").textContent = o.desc;
+  document.querySelectorAll("#tabs button").forEach((b, i) => b.setAttribute("aria-pressed", i === cur));
+  document.querySelectorAll("#mode button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === mode));
+
+  const L = o.v;
+  let t = `<tr><th>Tier</th><th>Use</th><th>Value</th><th>On card</th><th>Dark</th></tr>`;
+  const use = { ink: "words", ink2: "definitions", ink3: "examples, labels", ink4: "hints", ink5: "empty states" };
+  for (const k of ["ink","ink2","ink3","ink4","ink5"]) {
+    const r = cr(L[k], L.card), d = cr(DARK[k], DARK.card);
+    t += `<tr><td>${k}</td><td style="text-align:left;color:var(--muted-fg)">${use[k]}</td><td>${sw(L[k])}${hex(L[k])}</td><td class="${r < d * .85 ? "low" : ""}">${r.toFixed(1)}</td><td>${d.toFixed(1)}</td></tr>`;
+  }
+  document.getElementById("t-ink").innerHTML = t;
+  const pairs = [["page","card"],["card","control"],["page","control"],["sheet","row"],["card","highlight"]];
+  let s = `<tr><th>Pair</th><th>Light</th><th>ΔL*</th><th>Dark ΔL*</th></tr>`;
+  for (const [a, b] of pairs) {
+    const g = Math.abs(Ls(L[a]) - Ls(L[b])), d = Math.abs(Ls(DARK[a]) - Ls(DARK[b]));
+    s += `<tr><td>${a} → ${b}</td><td>${sw(L[a])}${sw(L[b])}</td><td class="${g < d * .55 ? "low" : ""}">${g.toFixed(1)}</td><td>${d.toFixed(1)}</td></tr>`;
+  }
+  document.getElementById("t-surf").innerHTML = s;
+}
+const tabs = document.getElementById("tabs");
+OPTIONS.forEach((o, i) => { const b = document.createElement("button"); b.textContent = o.key === "now" ? "Current" : o.name.split(" · ")[0]; b.onclick = () => { cur = i; apply(); }; tabs.append(b); });
+document.querySelectorAll("#mode button").forEach(b => b.onclick = () => { mode = b.dataset.m; apply(); });
+addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") { cur = (cur + 1) % OPTIONS.length; apply(); }
+  if (e.key === "ArrowLeft") { cur = (cur + OPTIONS.length - 1) % OPTIONS.length; apply(); }
+});
+apply();
+</script>
+</body>
+</html>

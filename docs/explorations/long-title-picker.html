@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Word Titles</title>
+<style>
+.app {
+  --card: #eaeaea; --control: #e6e6e6;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --grain-op: .09;
+}
+.app[data-theme="dark"] {
+  --card: #1c1c1c; --control: #292929;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --grain-op: .06;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --sfd: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); color: var(--fg); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1000px; margin: 0 auto; }
+@media (max-width: 680px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+/* Panel */
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 8px; max-width: 420px; min-height: 84px; }
+.size { font-size: 13px; color: var(--muted-fg); margin: 0 0 18px; font-variant-numeric: tabular-nums; min-height: 18px; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 22px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 22px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.copy { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--fg); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+
+/* Phone: iPhone 11 Pro, 375 × 812 */
+.stage { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); border-radius: calc(50px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .8; flex: none; }
+.screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--card); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; }
+.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain-op);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.notch { position: absolute; top: 0; left: 50%; width: 210px; height: 30px; margin-left: -105px; background: #000; border-radius: 0 0 20px 20px; }
+.clock { position: absolute; top: 14px; left: 30px; font-size: 15px; font-weight: 600; }
+.top { position: absolute; top: 52px; left: 20px; right: 20px; height: 36px; display: flex; align-items: center; justify-content: space-between; }
+.circ { width: 36px; height: 36px; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.page { position: absolute; left: 32px; right: 32px; top: 120px; bottom: 120px; overflow: hidden; }
+.bar { position: absolute; right: 24px; bottom: 34px; }
+.next { height: 56px; border-radius: 28px; background: var(--control); display: flex; align-items: center; gap: 34px; padding: 0 22px 0 24px; font-size: 18px; font-weight: 600; }
+
+/* Header */
+.hd { width: 311px; margin-bottom: 48px; }
+.w { font-family: var(--sfd); font-weight: 700; letter-spacing: -0.6px; line-height: 1.12; color: var(--ink); margin: 0; }
+.nowrap { white-space: nowrap; }
+.anywhere { overflow-wrap: anywhere; }
+.hy { hyphens: manual; -webkit-hyphens: manual; }
+.spk { display: inline-block; color: var(--ink3); vertical-align: baseline; }
+.squeeze { display: inline-block; transform-origin: 0 50%; white-space: nowrap; }
+.sub { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.sub .circ { width: 40px; height: 40px; color: var(--ink3); flex: none; }
+.syl { font-size: 17px; font-weight: 500; color: var(--ink3); letter-spacing: .2px; }
+
+/* g. One line, faded under a pinned speaker: the letters fade out before they reach it. */
+.trunc { position: relative; width: 311px; }
+.trunc .tw { white-space: nowrap; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 120px), transparent calc(100% - 40px));
+          mask-image: linear-gradient(to right, #000 calc(100% - 120px), transparent calc(100% - 40px)); }
+/* h. Ticker: holds, glides to the end, holds, glides back. The fades follow it: a left
+   fade grows as the start slides away, and the right one tightens so the last letters sit
+   clear of the speaker. */
+@property --lf { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --rs { syntax: '<length>'; inherits: false; initial-value: 120px; }
+.tick .tw { --lf: 0px; --rs: 120px;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--lf), #000 calc(100% - var(--rs)), transparent calc(100% - 40px));
+          mask-image: linear-gradient(to right, transparent 0, #000 var(--lf), #000 calc(100% - var(--rs)), transparent calc(100% - 40px));
+  animation: tickmask var(--t) cubic-bezier(.45, 0, .55, 1) infinite; }
+.tick .mv { display: inline-block; animation: tick var(--t) cubic-bezier(.45, 0, .55, 1) infinite; }
+@keyframes tick { 0%, 36% { transform: translateX(0); } 58%, 82% { transform: translateX(var(--d)); } 100% { transform: translateX(0); } }
+@keyframes tickmask { 0%, 36% { --lf: 0px; --rs: 120px; } 58%, 82% { --lf: 36px; --rs: 48px; } 100% { --lf: 0px; --rs: 120px; } }
+@media (prefers-reduced-motion: reduce) { .tick .tw, .tick .mv { animation: none; } }
+.trunc .pin { position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; }
+.lbl { font-size: 28px; font-weight: 600; line-height: 33px; color: var(--ink2); margin: 0 0 20px; }
+.def { font-size: 24px; font-weight: 500; line-height: 29px; color: var(--ink3); margin: 0; letter-spacing: -.2px; }
+.mark { font-size: 15px; font-weight: 400; color: var(--ink4); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage app" data-theme="dark"><div class="screen" id="screen"></div></div>
+  <div class="panel">
+    <p class="round">Long word titles</p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <p class="size" id="size"></p>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous option">←</button>
+      <span class="count" id="count"></span>
+      <button id="nextopt" aria-label="Next option">→</button>
+    </div>
+    <div class="verdict">
+      <button data-mark="hate" title="I hate it very much" aria-label="I hate it very much">😡</button>
+      <button data-mark="no" title="I don't like it" aria-label="I don't like it">👎</button>
+      <button data-mark="meh" title="Neutral" aria-label="Neutral">😐</button>
+      <button data-mark="yes" title="I like it" aria-label="I like it">👍</button>
+      <button data-mark="love" title="I like it very much" aria-label="I like it very much">😍</button>
+    </div>
+    <div class="tally" id="tally"></div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Word" id="words"></div>
+      <div class="seg" role="group" aria-label="Appearance">
+        <button data-theme-btn="light" aria-pressed="false">Light</button>
+        <button data-theme-btn="dark" aria-pressed="true">Dark</button>
+      </div>
+      <button class="copy" id="copy">Copy my response</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const WORDS = [
+  { syl: ['lam', 'bent'], def: 'Of light or fire: glowing or flickering softly.' },
+  { syl: ['per', 'spi', 'ca', 'cious'], def: 'Having a ready insight into and understanding of things.' },
+  { syl: ['ses', 'qui', 'pe', 'da', 'li', 'an'], def: 'Characterised by long words; long-winded.' },
+  { syl: ['in', 'com', 'pre', 'hen', 'si', 'bil', 'i', 'ties'], def: 'Things, statements or ideas that cannot be understood however carefully they are read.' },
+  { syl: ['an', 'ti', 'dis', 'es', 'tab', 'lish', 'men', 'tar', 'i', 'an', 'ism'], def: 'Opposition to the withdrawal of state support from an established church.' },
+];
+const FULL = 38, WIDTH = 311;
+let wordIdx = 3, theme = 'dark', pick = 0;
+
+const X = '<svg width="15" height="15" viewBox="0 0 15 15"><path d="M3 3l9 9M12 3l-9 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const PEN = '<svg width="17" height="17" viewBox="0 0 18 18"><path d="M11.8 3.2l3 3L6.5 14.5 3 15l.5-3.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+const CHEV = '<svg width="16" height="10" viewBox="0 0 16 10"><path d="M2 2l6 6 6-6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+/* The speaker, sized from the word: 24 pt at 38 pt. */
+const spk = (size, gap = true) => {
+  const h = Math.round(24 * size / FULL);
+  return `${gap ? '&nbsp;&nbsp;' : ''}<span class="spk"><svg width="${Math.round(h * 1.25)}" height="${h}" viewBox="0 0 25 20"><path d="M1.5 6.5h4.5l6-5v17l-6-5H1.5z" fill="currentColor"/><path d="M16 6.5a5 5 0 0 1 0 7M19.5 3a9.6 9.6 0 0 1 0 14" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round"/></svg></span>`;
+};
+const SPK_SMALL = '<svg width="20" height="16" viewBox="0 0 25 20"><path d="M1.5 6.5h4.5l6-5v17l-6-5H1.5z" fill="currentColor"/><path d="M16 6.5a5 5 0 0 1 0 7M19.5 3a9.6 9.6 0 0 1 0 14" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round"/></svg>';
+
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const word = e => cap(e.syl.join(''));
+const sylCap = e => { const s = [...e.syl]; s[0] = cap(s[0]); return s; };
+
+/* Measuring: a hidden line of the word in the header type. */
+const meter = document.createElement('span');
+meter.className = 'w nowrap';
+meter.style.cssText = 'position:absolute;visibility:hidden;left:-9999px;top:0;';
+document.body.appendChild(meter);
+const width = (html, size, extra = '') => {
+  meter.style.fontSize = size + 'px';
+  meter.style.fontStretch = extra;
+  meter.innerHTML = html;
+  return meter.getBoundingClientRect().width;
+};
+/* Largest size from FULL down to floor (0.5 pt steps) where html fits WIDTH; floor if none does. */
+const fit = (html, floor, extra) => {
+  for (let s = FULL; s >= floor; s -= 0.5) if (width(html, s, extra) <= WIDTH) return { size: s, fits: true };
+  return { size: floor, fits: false };
+};
+/* Condensed: SF Pro's condensed width where the browser offers it; otherwise squeezed to match. */
+let stretchWorks = null;
+const condensedScale = () => {
+  if (stretchWorks === null) stretchWorks = width('Incomprehensibilities', 38, 'condensed') < width('Incomprehensibilities', 38) - 4;
+  return stretchWorks ? 1 : 0.84;
+};
+
+const OPTIONS = [
+  ['a. Now: shrink a little, then wrap', 'What the app does today. The word steps down from 38 pt to no less than 36 pt, then breaks wherever the line runs out, mid-word, with no hyphen.',
+    e => {
+      const w = word(e), f = fit(w + spk(FULL), 36);
+      return { html: `<p class="w anywhere" style="font-size:${f.size}px">${w}${spk(f.size)}</p>`, size: f.size, note: f.fits ? 'One line' : 'Wraps mid-word' };
+    }],
+  ['b. Shrink to fit, no floor', 'Always one line, however small that makes the word. Short words stay at 38 pt; the longest ones can drop below the 28 pt section labels.',
+    e => {
+      const w = word(e), f = fit(w + spk(FULL), 8);
+      return { html: `<p class="w nowrap" style="font-size:${f.size}px">${w}${spk(f.size)}</p>`, size: f.size, note: 'Always one line' };
+    }],
+  ['c. Shrink to 32, then hyphenate', 'Steps down to 32 pt, still above the labels. A word that still doesn\'t fit breaks at a syllable with a hyphen ("Incomprehensibil- / ities") instead of mid-letter.',
+    e => {
+      const w = word(e), f = fit(w + spk(FULL), 32);
+      const body = f.fits ? w : sylCap(e).join('&shy;');
+      return { html: `<p class="w hy" style="font-size:${f.size}px">${body}${spk(f.size)}</p>`, size: f.size, note: f.fits ? 'One line' : 'Breaks at a syllable' };
+    }],
+  ['d. Condensed letters first', 'A long word switches to SF Pro Condensed (Font.system(size:weight:width: .condensed)) at the full 38 pt, so it keeps its height and only gets narrower. If that still isn\'t enough, it shrinks to 32 pt, then breaks at a syllable.',
+    e => {
+      const w = word(e), plain = fit(w + spk(FULL), FULL);
+      if (plain.fits) return { html: `<p class="w nowrap" style="font-size:${FULL}px">${w}${spk(FULL)}</p>`, size: FULL, note: 'One line, regular width' };
+      const k = condensedScale();
+      const stretch = k === 1 ? 'condensed' : '';
+      // Fit the condensed word: real stretch, or the regular word squeezed by k.
+      let size = 32, fits = false;
+      for (let s = FULL; s >= 32; s -= 0.5) if (width(w + spk(s), s, stretch) * k <= WIDTH) { size = s; fits = true; break; }
+      const cond = html => k === 1
+        ? `<span style="font-stretch:condensed">${html}</span>`
+        : `<span class="squeeze" style="transform:scaleX(${k});margin-right:${-(1 - k) * width(html, size)}px">${html}</span>`;
+      if (fits) return { html: `<p class="w nowrap" style="font-size:${size}px">${cond(w)}${spk(size)}</p>`, size, note: 'One line, condensed' };
+      // Two condensed lines, split at the syllable nearest the middle.
+      const [a, b] = split(e, size, k, stretch);
+      return { html: `<p class="w" style="font-size:${size}px">${cond(a + '-')}<br>${cond(b)}${spk(size)}</p>`, size, note: 'Condensed, breaks at a syllable' };
+    }],
+  ['e. Two even lines at full size', 'The word keeps 38 pt. When it doesn\'t fit, it breaks at the syllable nearest its middle, with a hyphen, so the two lines are about the same length rather than a long line and a stub.',
+    e => {
+      const w = word(e), one = fit(w + spk(FULL), FULL);
+      if (one.fits) return { html: `<p class="w nowrap" style="font-size:${FULL}px">${w}${spk(FULL)}</p>`, size: FULL, note: 'One line' };
+      let size = FULL, a, b;
+      for (; size >= 26; size -= 0.5) {
+        [a, b] = split(e, size, 1, '');
+        if (width(a + '-', size) <= WIDTH && width(b + spk(size), size) <= WIDTH) break;
+      }
+      return { html: `<p class="w" style="font-size:${size}px">${a}-<br>${b}${spk(size)}</p>`, size, note: 'Two even lines' };
+    }],
+  ['f. Speaker on its own row', 'The speaker leaves the title line and sits under it beside the word split into syllables, so the word gets the whole width. The word shrinks to fit, down to 32 pt, then breaks at a syllable. The syllables help with saying long words, too.',
+    e => {
+      const w = word(e), f = fit(w, 32);
+      const body = f.fits ? w : sylCap(e).join('&shy;');
+      return { html: `<p class="w hy ${f.fits ? 'nowrap' : ''}" style="font-size:${f.size}px">${body}</p>
+        <div class="sub"><span class="circ">${SPK_SMALL}</span><span class="syl">${e.syl.join('·')}</span></div>`, size: f.size, note: f.fits ? 'One line' : 'Breaks at a syllable' };
+    }],
+  ['g. One line at 38 pt, faded at the end', 'The word always stays at 38 pt on one line. When it runs past the page, its end fades out, and the speaker stays pinned at the right edge on top of the fade, so the end of the word passes under it. The full word is still read out by the speaker.',
+    e => {
+      const w = word(e);
+      if (width(w + spk(FULL), FULL) <= WIDTH) return { html: `<p class="w nowrap" style="font-size:${FULL}px">${w}${spk(FULL)}</p>`, size: FULL, note: 'One line' };
+      return { html: `<div class="trunc w" style="font-size:${FULL}px"><div class="tw">${w}</div><div class="pin">${spk(FULL, false)}</div></div>`,
+        size: FULL, note: 'Cut off with a fade' };
+    }],
+  ['h. One line at 38 pt, sliding like a ticker', 'As g, but the word slowly slides to show its end. It rests for about 5 s, glides left over about 3 s until its last letter sits just before the speaker, rests there for about 3 s, then glides back. Both ends fade while it is moved, and it stays still with Reduce Motion.',
+    e => {
+      const w = word(e);
+      if (width(w + spk(FULL), FULL) <= WIDTH) return { html: `<p class="w nowrap" style="font-size:${FULL}px">${w}${spk(FULL)}</p>`, size: FULL, note: 'One line, no motion needed' };
+      const d = -Math.ceil(width(w, FULL) - (WIDTH - 50));
+      return { html: `<div class="trunc tick w" style="font-size:${FULL}px;--d:${d}px;--t:14s"><div class="tw"><span class="mv">${w}</span></div><div class="pin">${spk(FULL, false)}</div></div>`,
+        size: FULL, note: `Slides ${-d} pt to show the end` };
+    }],
+];
+
+/* The syllable break that makes the two halves closest in width. */
+function split(e, size, k, stretch) {
+  const s = sylCap(e);
+  let best = null;
+  for (let i = 1; i < s.length; i++) {
+    const a = s.slice(0, i).join(''), b = s.slice(i).join('');
+    const d = Math.abs(width(a + '-', size, stretch) - width(b + spk(size), size, stretch));
+    if (!best || d < best.d) best = { a, b, d };
+  }
+  return [best.a, best.b];
+}
+
+function render() {
+  const e = WORDS[wordIdx];
+  const o = OPTIONS[pick][2](e);
+  document.querySelector('.stage').setAttribute('data-theme', theme);
+  document.getElementById('screen').innerHTML = `
+    <div class="notch"></div><div class="clock">12:01</div>
+    <div class="top"><span class="circ">${X}</span><span class="circ">${PEN}</span></div>
+    <div class="page">
+      <div class="hd">${o.html}</div>
+      <p class="lbl">Definition</p>
+      <p class="def">${e.def}</p>
+    </div>
+    <div class="bar"><div class="next">Examples${CHEV}</div></div>`;
+  const s = Math.round(o.size * 2) / 2;
+  document.getElementById('size').textContent = `${word(e)}: ${s} pt · ${o.note}${s < 28 ? ' · smaller than the labels' : ''}`;
+}
+
+/* Marks, kept in this browser */
+const KEY = 'vocab-long-title-marks-v1';
+const GLYPH = { love: '😍', yes: '👍', meh: '😐', no: '👎', hate: '😡' };
+let marks = {};
+try { marks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (err) { marks = {}; }
+const saveMarks = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (err) {} };
+const keyOf = o => o[0];
+function showMarks() {
+  const m = marks[keyOf(OPTIONS[pick])];
+  document.querySelectorAll('[data-mark]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mark === m));
+  const n = v => OPTIONS.filter(o => marks[keyOf(o)] === v).length;
+  const marked = ['love', 'yes', 'meh', 'no', 'hate'].reduce((a, v) => a + n(v), 0);
+  document.getElementById('tally').textContent =
+    `${n('love')} love · ${n('yes')} like · ${n('meh')} neutral · ${n('no')} don't like · ${n('hate')} hate · ${OPTIONS.length - marked} unmarked`;
+  document.getElementById('count').innerHTML = `${pick + 1} / ${OPTIONS.length}${m ? ` ${GLYPH[m]}` : ''}`;
+}
+function choose(i) {
+  pick = (i + OPTIONS.length) % OPTIONS.length;
+  document.getElementById('name').textContent = OPTIONS[pick][0];
+  document.getElementById('desc').textContent = OPTIONS[pick][1];
+  render(); showMarks();
+}
+const wordsSeg = document.getElementById('words');
+wordsSeg.innerHTML = WORDS.map((e, i) => `<button data-word="${i}" aria-pressed="${i === wordIdx}">${e.syl.join('')}</button>`).join('');
+wordsSeg.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-word]'); if (!b) return;
+  wordIdx = +b.dataset.word;
+  wordsSeg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  render();
+});
+document.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => {
+  const k = keyOf(OPTIONS[pick]);
+  if (marks[k] === b.dataset.mark) delete marks[k]; else marks[k] = b.dataset.mark;
+  saveMarks(); showMarks();
+}));
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => {
+  theme = b.dataset.themeBtn;
+  document.querySelectorAll('[data-theme-btn]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  render();
+}));
+document.getElementById('copy').addEventListener('click', async () => {
+  const list = v => OPTIONS.filter(o => marks[keyOf(o)] === v).map(o => `- ${keyOf(o)}`).join('\n') || '- (none)';
+  const text = `Long word titles feedback\n\nI like it very much:\n${list('love')}\n\nI like it:\n${list('yes')}\n\nNeutral:\n${list('meh')}\n\nI don't like it:\n${list('no')}\n\nI hate it very much:\n${list('hate')}`;
+  const btn = document.getElementById('copy');
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+  catch (err) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); btn.textContent = 'Copied'; } catch (e2) { btn.textContent = 'Copy failed'; }
+    ta.remove();
+  }
+  setTimeout(() => { btn.textContent = 'Copy my response'; }, 1600);
+});
+document.getElementById('prev').addEventListener('click', () => choose(pick - 1));
+document.getElementById('nextopt').addEventListener('click', () => choose(pick + 1));
+addEventListener('keydown', ev => { if (ev.key === 'ArrowRight') choose(pick + 1); if (ev.key === 'ArrowLeft') choose(pick - 1); });
+function fitStage() {
+  const s = innerWidth > 680 ? 0.8 : Math.min(0.8, (innerWidth - 32) / 375);
+  document.querySelector('.stage').style.setProperty('--s', Math.max(0.5, s).toFixed(3));
+}
+addEventListener('resize', fitStage);
+fitStage();
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => choose(0));
+</script>
+</body>
+</html>

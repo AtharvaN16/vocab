@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section Cards</title>
+<style>
+/* App greys as built (Theme.swift). --on-control and --on-outline: pills and buttons inside a card. */
+.app {
+  --card: #e4e4e4; --control: #d5d5d5; --outline: #c2c2c2; --hl: #cbcbcb;
+  --on-control: var(--control); --on-outline: var(--outline);
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --ink5: #b5b5b5; --grain-op: .09;
+  --purple: #8e44d6; --done: #121212; --done-glyph: #e4e4e4;
+}
+/* Dark, locked: "white" cards (#2a2a2a), flat; inside them pills and buttons step up to #383838. */
+.app[data-theme="dark"] {
+  --card: #1c1c1c; --control: #292929; --outline: #292929; --hl: #363636;
+  --on-control: #383838; --on-outline: #404040;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --ink5: #4d4d4d; --grain-op: .06;
+  --purple: #c08cff; --done: #f5f5f5; --done-glyph: #1c1c1c;
+  --fill: #2a2a2a; --edge: none; --shadow: none;
+}
+/* Light mode's card, from the last round's options. */
+.app[data-theme="light"][data-light="a"] { --fill: transparent; }
+.app[data-theme="light"][data-light="b"] { --fill: #f0f0f0; }
+.app[data-theme="light"][data-light="c"] { --fill: #eaeaea; }
+.app[data-theme="light"][data-light="d"] { --fill: transparent; --edge: inset 0 0 0 1.5px #cdcdcd; }
+.app[data-theme="light"][data-light="e"] { --fill: #e6e6e6; --shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 10px 24px -12px rgba(0,0,0,.2), 0 2px 6px -2px rgba(0,0,0,.07); }
+/* Motif: colour, or one of the ink steps. */
+.app[data-mg="ink"]  { --mg: var(--ink); }
+.app[data-mg="ink2"] { --mg: var(--ink2); }
+.app[data-mg="ink3"] { --mg: var(--ink3); }
+.app[data-mg="ink4"] { --mg: var(--ink4); }
+.app[data-mg="ink5"] { --mg: var(--ink5); }
+.app[data-mc="off"] .lbl svg.mo path { fill: var(--mg); }
+.app[data-mc="on"][data-ms="muted"] .lbl svg.mo { filter: saturate(.45); opacity: .8; }
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); color: var(--fg); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1000px; margin: 0 auto; }
+@media (max-width: 680px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+/* Panel */
+.panel { min-width: 0; }
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 18px; max-width: 420px; min-height: 84px; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 22px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-direction: column; gap: 12px; margin-top: 22px; }
+.tool { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tool > span { font-size: 12px; font-weight: 600; color: var(--muted-fg); min-width: 84px; }
+.seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--line); border-radius: 20px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.seg button:disabled { opacity: .35; cursor: default; }
+.copy { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--fg); border-radius: 999px; padding: 8px 14px; cursor: pointer; align-self: flex-start; }
+.hint { font-size: 13px; line-height: 1.45; color: var(--muted-fg); margin: 14px 0 0; max-width: 420px; }
+
+/* Phone: iPhone 11 Pro, 375 × 812 */
+.stage { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); border-radius: calc(50px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .8; flex: none; }
+.screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--card); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; }
+.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain-op); z-index: 20;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.notch { position: absolute; top: 0; left: 50%; width: 210px; height: 30px; margin-left: -105px; background: #000; border-radius: 0 0 20px 20px; z-index: 12; }
+.clock { position: absolute; top: 14px; left: 30px; font-size: 15px; font-weight: 600; z-index: 12; }
+.top { position: absolute; top: 52px; left: 20px; right: 20px; height: 36px; display: flex; align-items: center; justify-content: space-between; z-index: 11; }
+.circ { width: 36px; height: 36px; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.circ.done { background: var(--done); color: var(--done-glyph); }
+.bartitle { position: absolute; left: 0; right: 0; text-align: center; font-size: 17px; font-weight: 700; pointer-events: none; }
+.bar { position: absolute; left: 24px; right: 24px; bottom: 42px; height: 56px; display: flex; align-items: center; z-index: 11; }
+.back { width: 56px; height: 56px; border-radius: 50%; background: var(--control); display: grid; place-items: center; cursor: pointer; transition: opacity 200ms; }
+.back.off { opacity: 0; pointer-events: none; }
+.next { height: 56px; border-radius: 28px; background: var(--control); display: flex; align-items: center; gap: 10px; padding: 0 22px; font-size: 18px; font-weight: 600; margin-left: auto; cursor: pointer; user-select: none; }
+.next span { display: inline-block; min-width: 118px; }
+
+.scroll { position: absolute; left: 0; right: 0; top: 76px; bottom: 34px; overflow-y: auto; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 32px, #000 calc(100% - 140px), rgba(0,0,0,.7) calc(100% - 105px), rgba(0,0,0,.35) calc(100% - 63px), rgba(0,0,0,.1) calc(100% - 28px), transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 32px, #000 calc(100% - 140px), rgba(0,0,0,.7) calc(100% - 105px), rgba(0,0,0,.35) calc(100% - 63px), rgba(0,0,0,.1) calc(100% - 28px), transparent 100%); }
+.scroll::-webkit-scrollbar { display: none; }
+
+/* Cards 48 pt apart, at least 200 pt tall, as locked. */
+.stack { padding: 32px 16px 140px; display: flex; flex-direction: column; gap: 48px; }
+.sec { display: flex; flex-direction: column; gap: 48px; }
+.sec:last-child { min-height: 530px; }
+.card { position: relative; display: flex; flex-direction: column; background: var(--fill); border-radius: 28px; padding: 22px 16px 16px; min-height: 200px; box-shadow: var(--edge, 0 0 transparent), var(--shadow, 0 0 transparent); }
+
+.lbl { display: flex; align-items: center; gap: 11px; font-size: 26px; font-weight: 600; line-height: 32px; color: var(--ink2); margin: 0 0 28px; }
+.lbl svg { flex: none; }
+.lbl .tail { margin-left: auto; display: flex; gap: 8px; }
+.empty { font-size: 20px; font-weight: 500; line-height: 24px; color: var(--ink5); margin: 0 0 8px; }
+
+.rows { display: flex; flex-direction: column; gap: 18px; }
+.row { display: flex; gap: 6px; align-items: flex-start; }
+.grip { width: 26px; height: 44px; display: flex; align-items: center; color: var(--ink4); flex: none; }
+.rtext { font-size: 20px; font-weight: 500; line-height: 24px; color: var(--ink3); padding-top: 9px; margin: 0; display: flex; gap: 6px; }
+.rtext .m { font-size: 15px; font-weight: 400; color: var(--ink4); flex: none; width: 22px; }
+.rtext b { font-weight: 500; color: var(--ink); background: var(--hl); border-radius: 6px; padding: 0 3px; margin: 0 -3px; }
+.icons { display: flex; margin-left: -16px; height: 48px; }
+.icons span { width: 48px; height: 48px; display: grid; place-items: center; color: var(--ink4); }
+
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { height: 44px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px 0 18px; font-size: 17px; font-weight: 600; white-space: nowrap; }
+.pill.in { background: var(--on-control); color: var(--ink); }
+.pill.out { box-shadow: inset 0 0 0 1.5px var(--on-outline); color: var(--ink3); }
+.pill svg { color: var(--ink3); }
+
+/* Add and Write with AI, now inside the card: 44 pt, 17 pt, a step over the card's fill. */
+.actions { display: flex; gap: 8px; margin-top: auto; padding-top: 28px; }
+.act { height: 44px; border-radius: 22px; background: var(--on-control); display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 18px 0 16px; font-size: 17px; font-weight: 600; color: var(--ink); }
+.act .spark, .ic .spark { color: var(--purple); }
+.rows + .actions, .empty + .actions { padding-top: 20px; }
+/* a. Footer, left. */
+/* b. Footer, halves. */
+.L-b .actions .act { flex: 1; }
+/* c. Footer, right. */
+.L-c .actions { justify-content: flex-end; }
+/* d. In the label row: two round buttons at its right end. */
+.ic { width: 40px; height: 40px; border-radius: 50%; background: var(--on-control); display: grid; place-items: center; color: var(--ink); flex: none; }
+/* e. In the list: a dashed Add slot ends the list; Write with AI is round, in the label row. */
+.slot { height: 44px; border-radius: 14px; border: 1.5px dashed var(--ink5); display: flex; align-items: center; gap: 8px; padding: 0 14px; margin-left: 32px; font-size: 17px; font-weight: 600; color: var(--ink3); }
+.pill.add { border: 1.5px dashed var(--ink5); color: var(--ink3); padding: 0 18px 0 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage app" data-theme="light" data-light="a" data-mc="off" data-mg="ink4" data-ms="full"><div class="screen" id="screen"></div></div>
+  <div class="panel">
+    <p class="round">Section cards · edit mode · buttons inside</p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous option">←</button>
+      <span class="count" id="count"></span>
+      <button id="nextopt" aria-label="Next option">→</button>
+    </div>
+    <div class="verdict">
+      <button data-mark="hate" title="I hate it very much" aria-label="I hate it very much">😡</button>
+      <button data-mark="no" title="I don't like it" aria-label="I don't like it">👎</button>
+      <button data-mark="meh" title="Neutral" aria-label="Neutral">😐</button>
+      <button data-mark="yes" title="I like it" aria-label="I like it">👍</button>
+      <button data-mark="love" title="I like it very much" aria-label="I like it very much">😍</button>
+    </div>
+    <div class="tally" id="tally"></div>
+    <div class="tools">
+      <div class="tool"><span>Motif colour</span>
+        <div class="seg" role="group" aria-label="Motif colour">
+          <button data-mc="off" aria-pressed="true">Off</button>
+          <button data-mc="on" aria-pressed="false">On</button>
+        </div>
+      </div>
+      <div class="tool"><span>Motif grey</span>
+        <div class="seg" role="group" aria-label="Motif grey">
+          <button data-mg="ink" aria-pressed="false">Darkest</button>
+          <button data-mg="ink2" aria-pressed="false">Dark</button>
+          <button data-mg="ink3" aria-pressed="false">Mid</button>
+          <button data-mg="ink4" aria-pressed="true">Light</button>
+          <button data-mg="ink5" aria-pressed="false">Faint</button>
+        </div>
+      </div>
+      <div class="tool"><span>Colour strength</span>
+        <div class="seg" role="group" aria-label="Colour strength">
+          <button data-ms="full" aria-pressed="true">Full</button>
+          <button data-ms="muted" aria-pressed="false">Muted</button>
+        </div>
+      </div>
+      <div class="tool"><span>Light card</span>
+        <div class="seg" role="group" aria-label="Light mode card">
+          <button data-light="a" aria-pressed="true">No card</button>
+          <button data-light="b" aria-pressed="false">Soft white</button>
+          <button data-light="c" aria-pressed="false">Faint grey</button>
+          <button data-light="d" aria-pressed="false">Outline</button>
+          <button data-light="e" aria-pressed="false">Lifted</button>
+        </div>
+      </div>
+      <div class="tool"><span>View</span>
+        <div class="seg" role="group" aria-label="Appearance">
+          <button data-theme-btn="light" aria-pressed="true">Light</button>
+          <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+        </div>
+        <div class="seg" role="group" aria-label="Content">
+          <button data-content="full" aria-pressed="true">Full</button>
+          <button data-content="empty" aria-pressed="false">Some empty</button>
+        </div>
+      </div>
+      <button class="copy" id="copy">Copy my response</button>
+    </div>
+    <p class="hint">Dark is locked as you chose it: "white" cards, flat, 48 pt apart, at least 200 pt tall. The options move Add and Write with AI into each card. Inside a card they step up a shade, like the pills, so in dark they stand out from it. The motif controls apply in edit mode only, and Copy includes your settings.</p>
+  </div>
+</div>
+
+<script>
+const X = '<svg width="15" height="15" viewBox="0 0 15 15"><path d="M3 3l9 9M12 3l-9 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const TICK = '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2.5 8.5l3.6 3.6L13.5 4" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SMALLX = '<svg width="11" height="11" viewBox="0 0 11 11"><path d="M2 2l7 7M9 2l-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const PEN = '<svg width="16" height="16" viewBox="0 0 18 18"><path d="M11.8 3.2l3 3L6.5 14.5 3 15l.5-3.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+const TRASH = '<svg width="16" height="16" viewBox="0 0 18 18"><path d="M3 4.5h12M7 4.5V3h4v1.5M4.5 4.5l.8 10.5h7.4l.8-10.5M7.5 7.5v5M10.5 7.5v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const GRIP = '<svg width="8" height="12" viewBox="0 0 8 12"><g fill="currentColor"><circle cx="1.5" cy="1.5" r="1.5"/><circle cx="6.5" cy="1.5" r="1.5"/><circle cx="1.5" cy="6" r="1.5"/><circle cx="6.5" cy="6" r="1.5"/><circle cx="1.5" cy="10.5" r="1.5"/><circle cx="6.5" cy="10.5" r="1.5"/></g></svg>';
+const PLUS = '<svg width="13" height="13" viewBox="0 0 12 12"><path d="M6 1.5v9M1.5 6h9" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>';
+const SPARK = '<svg class="spark" width="14" height="14" viewBox="0 0 12 12"><path d="M6 0c.5 3.2 2.8 5.5 6 6-3.2.5-5.5 2.8-6 6-.5-3.2-2.8-5.5-6-6 3.2-.5 5.5-2.8 6-6z" fill="currentColor"/></svg>';
+const DOWN = '<svg width="16" height="10" viewBox="0 0 16 10"><path d="M2 2l6 6 6-6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const UP = '<svg width="16" height="10" viewBox="0 0 16 10"><path d="M2 8l6-6 6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+/* The section motifs on their 48-unit grid with their gradients (SectionMotif.swift). With
+   colour off, CSS fills every path with the chosen grey. */
+const grad = (id, a, b) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`;
+const star = () => { let d = ''; for (let k = 0; k < 16; k++) { const a = Math.PI * k / 8 - Math.PI / 2, r = k % 2 ? 13.5 : 21; d += (k ? 'L' : 'M') + (24 + Math.cos(a) * r).toFixed(2) + ' ' + (24 + Math.sin(a) * r).toFixed(2); } return d + 'Z'; };
+const MOTIF = {
+  definitions: `<svg class="mo" width="32" height="32" viewBox="0 0 48 48">${grad('gd', '#a9c6ff', '#3a4ed2')}<path d="${star()}" fill="url(#gd)"/></svg>`,
+  examples: `<svg class="mo" width="32" height="32" viewBox="0 0 48 48">${grad('ge', '#ffdda0', '#d9801a')}<path d="M7 23A15 15 0 0 1 22 8V40H7Z M26 23A15 15 0 0 1 41 8V40H26Z" fill="url(#ge)"/></svg>`,
+  synonyms: `<svg class="mo" width="32" height="32" viewBox="0 0 48 48">${grad('gs', '#bdeed2', '#2a9068')}<path d="M4 24L16 9L28 24L16 39Z" fill="url(#gs)" opacity=".75"/><path d="M20 24L32 9L44 24L32 39Z" fill="url(#gs)"/></svg>`,
+  antonyms: `<svg class="mo" width="32" height="32" viewBox="0 0 48 48">${grad('ga', '#ffc2c6', '#b71c33')}<path d="M22.5 9A15 15 0 0 0 22.5 39Z M25.5 9A15 15 0 0 1 25.5 39Z" fill="url(#ga)"/></svg>`,
+};
+
+const row = (text, mark) => `<div class="row"><span class="grip">${GRIP}</span><div>
+  <p class="rtext">${mark ? `<span class="m">(${mark})</span>` : ''}<span>${text}</span></p>
+  <div class="icons"><span>${PEN}</span><span>${TRASH}</span></div></div></div>`;
+const pill = (w, saved) => `<span class="pill ${saved ? 'in' : 'out'}">${w}${SMALLX}</span>`;
+const footer = `<div class="actions"><span class="act">${PLUS}Add</span><span class="act">${SPARK}Write with AI</span></div>`;
+
+/* One card. `kind` is 'rows' or 'pills'; `noun` names what Add adds, for option e's slot. */
+function card(label, motif, kind, items, emptyText, noun) {
+  const opt = L();
+  const tail = opt === 'd' ? `<span class="tail"><span class="ic">${PLUS}</span><span class="ic">${SPARK}</span></span>`
+    : opt === 'e' ? `<span class="tail"><span class="ic">${SPARK}</span></span>` : '';
+  let body;
+  if (kind === 'rows') {
+    const slot = opt === 'e' ? `<div class="slot">${PLUS}Add ${noun}</div>` : '';
+    body = items.length ? `<div class="rows">${items.join('')}${slot}</div>` : `<p class="empty">${emptyText}</p>${slot ? `<div class="rows">${slot}</div>` : ''}`;
+  } else {
+    const slot = opt === 'e' ? `<span class="pill add">${PLUS}Add</span>` : '';
+    body = items.length || slot ? `${items.length ? '' : `<p class="empty">${emptyText}</p>`}<div class="pills">${items.join('')}${slot}</div>` : `<p class="empty">${emptyText}</p>`;
+  }
+  const foot = 'abc'.includes(opt) ? footer : '';
+  return `<div class="card"><p class="lbl">${motif}${label}${tail}</p>${body}${foot}</div>`;
+}
+
+function sections(empty) {
+  const defs = [row('Of light or fire: glowing or flickering softly.'), row('Of wit: lightly brilliant.'), row('Of eyes or the sky: softly bright.')];
+  const exs = empty ? [] : [row('“The <b>lambent</b> flame of the candles.”', 'a'), row('“A <b>lambent</b> wit that never wounded.”', 'b')];
+  const syn = [pill('luminous', 1), pill('glowing'), pill('radiant', 1), pill('flickering')];
+  const ant = empty ? [] : [pill('dull'), pill('leaden', 1), pill('harsh')];
+  return [
+    { title: 'Definitions', html: card('Definitions', MOTIF.definitions, 'rows', defs, 'No definitions added yet.', 'definition') },
+    { title: 'Examples', html: card('Examples', MOTIF.examples, 'rows', exs, 'No examples added yet.', 'example') },
+    { title: 'Similar words', html: card('Synonyms', MOTIF.synonyms, 'pills', syn, 'No synonyms added yet.') + card('Antonyms', MOTIF.antonyms, 'pills', ant, 'No antonyms added yet.') },
+  ];
+}
+
+const OPTIONS = [
+  ['a. Footer, left', 'Add and Write with AI close the card at its bottom left, 20 to 28 pt under the content. On a card stretched to its 200 pt minimum they sit at the card\'s foot, not right under a short list.'],
+  ['b. Footer, halves', 'The two buttons split the card\'s inner width equally along its foot, so every card ends on the same full-width row.'],
+  ['c. Footer, right', 'The buttons sit at the card\'s bottom right, on the thumb\'s side, leaving the left edge to the grips and text.'],
+  ['d. In the label row', 'Two 40 pt round buttons, + and the purple sparkle, at the right end of the label row. The card is only its content, and Add sits where the eye starts. The words go; each keeps its name for VoiceOver.'],
+  ['e. Add in the list', 'Add is a dashed slot at the end of the list: a dashed row for definitions and examples, a dashed pill among the words. Write with AI is a round sparkle at the right of the label.'],
+];
+
+let pick = 0, idx = 0, empty = false;
+const st = { theme: 'light', light: 'a', mc: 'off', mg: 'ink4', ms: 'full' };
+let SECTIONS = [];
+const L = () => 'abcde'[pick];
+
+function render() {
+  const scr = document.getElementById('screen');
+  const keep = document.getElementById('scroll')?.scrollTop || 0;
+  SECTIONS = sections(empty);
+  scr.className = `screen L-${L()}`;
+  scr.innerHTML = `
+    <div class="notch"></div><div class="clock">9:41</div>
+    <div class="top"><span class="circ">${X}</span><span class="bartitle">Edit</span><span class="circ done">${TICK}</span></div>
+    <div class="scroll" id="scroll"><div class="stack">${SECTIONS.map((s, i) => `<section class="sec" id="sec${i}">${s.html}</section>`).join('')}</div></div>
+    <div class="bar"><div class="back${idx === 0 ? ' off' : ''}" id="back">${UP}</div><div class="next" id="next"><span id="nextlbl"></span>${DOWN}</div></div>`;
+  const sc = document.getElementById('scroll');
+  sc.scrollTop = keep;
+  sc.addEventListener('scroll', track);
+  track();
+}
+
+function track() {
+  const sc = document.getElementById('scroll');
+  let at = 0;
+  SECTIONS.forEach((_, i) => { if (sc.scrollTop + 60 >= secTop(i)) at = i; });
+  idx = at;
+  document.getElementById('nextlbl').textContent = SECTIONS[(idx + 1) % SECTIONS.length].title;
+  document.getElementById('back').classList.toggle('off', idx === 0);
+}
+const secTop = i => document.getElementById('sec' + i).offsetTop - 32;
+
+/* Next and back: the 0.3 s spring, approximated with an ease-out glide. */
+function go(delta) {
+  let n = idx + delta;
+  if (n === SECTIONS.length) n = 0;
+  if (n < 0) return;
+  const sc = document.getElementById('scroll');
+  const from = sc.scrollTop, to = Math.min(secTop(n), sc.scrollHeight - sc.clientHeight), t0 = performance.now();
+  const step = now => {
+    const p = Math.min(1, (now - t0) / 380), e = 1 - Math.pow(1 - p, 4);
+    sc.scrollTop = from + (to - from) * e;
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+document.getElementById('screen').addEventListener('click', ev => {
+  if (ev.target.closest('#next')) go(1);
+  else if (ev.target.closest('#back')) go(-1);
+});
+
+/* Marks, kept in this browser */
+const KEY = 'vocab-section-cards-inside-marks-v1';
+const GLYPH = { love: '😍', yes: '👍', meh: '😐', no: '👎', hate: '😡' };
+let marks = {};
+try { marks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (err) { marks = {}; }
+const saveMarks = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (err) {} };
+const keyOf = o => o[0];
+function showMarks() {
+  const m = marks[keyOf(OPTIONS[pick])];
+  document.querySelectorAll('[data-mark]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mark === m));
+  const n = v => OPTIONS.filter(o => marks[keyOf(o)] === v).length;
+  const marked = ['love', 'yes', 'meh', 'no', 'hate'].reduce((a, v) => a + n(v), 0);
+  document.getElementById('tally').textContent =
+    `${n('love')} love · ${n('yes')} like · ${n('meh')} neutral · ${n('no')} don't like · ${n('hate')} hate · ${OPTIONS.length - marked} unmarked`;
+  document.getElementById('count').innerHTML = `${pick + 1} / ${OPTIONS.length}${m ? ` ${GLYPH[m]}` : ''}`;
+}
+function choose(i) {
+  pick = (i + OPTIONS.length) % OPTIONS.length;
+  document.getElementById('name').textContent = OPTIONS[pick][0];
+  document.getElementById('desc').textContent = OPTIONS[pick][1];
+  render(); showMarks();
+}
+document.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => {
+  const k = keyOf(OPTIONS[pick]);
+  if (marks[k] === b.dataset.mark) delete marks[k]; else marks[k] = b.dataset.mark;
+  saveMarks(); showMarks();
+}));
+/* Greys only matter with colour off; strength only with it on. */
+function syncMotifControls() {
+  document.querySelectorAll('button[data-mg]').forEach(b => { b.disabled = st.mc === 'on'; });
+  document.querySelectorAll('button[data-ms]').forEach(b => { b.disabled = st.mc === 'off'; });
+}
+const stage = document.querySelector('.stage');
+function seg(attr, key, after) {
+  document.querySelectorAll(`button[data-${attr}]`).forEach(b => b.addEventListener('click', () => {
+    if (b.disabled) return;
+    document.querySelectorAll(`button[data-${attr}]`).forEach(x => x.setAttribute('aria-pressed', x === b));
+    const v = b.getAttribute(`data-${attr}`);
+    if (key) { st[key] = v; stage.dataset[key === 'theme' ? 'theme' : key] = v; }
+    if (after) after(v);
+  }));
+}
+seg('mc', 'mc', syncMotifControls);
+seg('mg', 'mg');
+seg('ms', 'ms');
+seg('light', 'light');
+seg('theme-btn', 'theme');
+seg('content', null, v => { empty = v === 'empty'; render(); });
+syncMotifControls();
+
+const NAMES = { mg: { ink: 'darkest', ink2: 'dark', ink3: 'mid', ink4: 'light', ink5: 'faint' },
+  light: { a: 'no card', b: 'soft white', c: 'faint grey', d: 'outline', e: 'lifted' } };
+document.getElementById('copy').addEventListener('click', async () => {
+  const list = v => OPTIONS.filter(o => marks[keyOf(o)] === v).map(o => `- ${keyOf(o)}`).join('\n') || '- (none)';
+  const motif = st.mc === 'on' ? `colour, ${st.ms}` : `grey, ${NAMES.mg[st.mg]}`;
+  const text = `Section cards, buttons inside, feedback (motif ${motif}; light card ${NAMES.light[st.light]})\n\nI like it very much:\n${list('love')}\n\nI like it:\n${list('yes')}\n\nNeutral:\n${list('meh')}\n\nI don't like it:\n${list('no')}\n\nI hate it very much:\n${list('hate')}`;
+  const btn = document.getElementById('copy');
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+  catch (err) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); btn.textContent = 'Copied'; } catch (e2) { btn.textContent = 'Copy failed'; }
+    ta.remove();
+  }
+  setTimeout(() => { btn.textContent = 'Copy my response'; }, 1600);
+});
+document.getElementById('prev').addEventListener('click', () => choose(pick - 1));
+document.getElementById('nextopt').addEventListener('click', () => choose(pick + 1));
+addEventListener('keydown', ev => { if (ev.key === 'ArrowRight') choose(pick + 1); if (ev.key === 'ArrowLeft') choose(pick - 1); });
+function fitStage() {
+  const s = innerWidth > 680 ? 0.8 : Math.min(0.8, (innerWidth - 32) / 375);
+  stage.style.setProperty('--s', Math.max(0.5, s).toFixed(3));
+}
+addEventListener('resize', fitStage);
+fitStage(); choose(0);
+</script>
+</body>
+</html>

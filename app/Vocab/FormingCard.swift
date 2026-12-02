@@ -92,7 +92,7 @@ struct GenerateStage: View {
     private let rise: CGFloat = 120
     private var duration: Double { reduceMotion ? 0.4 : pace }
     /// The card's paper as a luminance (Theme.card); contrast turns about this.
-    private var paper: Double { scheme == .dark ? 0.11 : 0.918 }
+    private var paper: Double { scheme == .dark ? Theme.cardDark : Theme.cardLight }
     private var shown: Bool { phase == .forming || phase == .landed }
     private var stays: Bool { actions != nil }
     private let actionsGap: CGFloat = 20
@@ -440,7 +440,7 @@ struct FormingWarmup: View {
     var body: some View {
         if !done {
             GenerateStage.haze(CardFace(title: "Aa", definition: "Aa").frame(width: 60, height: 84),
-                               t: t, ripple: 0.5, paper: 0.918)
+                               t: t, ripple: 0.5, paper: Theme.cardLight)
                 .compositingGroup()
                 .blur(radius: 4)
                 .frame(width: 60, height: 84)

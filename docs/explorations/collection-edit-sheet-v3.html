@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collection Edit Sheet</title>
+<style>
+.app {
+  --page: #f4f4f4; --sheet: #ffffff; --row: #f3f3f3; --control: #e6e6e6; --hl: #dcdcdc;
+  --ink: #121212; --ink3: #808080; --ink4: #a3a3a3; --red: #ff3b30;
+}
+.app[data-theme="dark"] {
+  --page: #000000; --sheet: #1c1c1c; --row: #292929; --control: #292929; --hl: #363636;
+  --ink: #f5f5f5; --ink3: #999999; --ink4: #6b6b6b; --red: #ff453a;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); color: var(--fg); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1000px; margin: 0 auto; }
+@media (max-width: 680px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 18px; min-height: 84px; max-width: 420px; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 22px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.copy { border-color: var(--fg); }
+.hint { font-size: 12.5px; color: var(--muted-fg); margin-top: 14px; line-height: 1.5; max-width: 440px; }
+
+/* ---------- Phone ---------- */
+.stage { position: relative; width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: calc(54px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .8; }
+.screen { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); user-select: none; -webkit-user-select: none; }
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; z-index: 20; }
+.clock { position: absolute; top: 20px; left: 48px; font-size: 17px; font-weight: 600; z-index: 20; }
+/* The deck behind, under the fog */
+.deck { position: absolute; inset: 0; }
+.deck .bar { position: absolute; top: 58px; left: 24px; right: 24px; height: 44px; display: flex; align-items: center; justify-content: space-between; }
+.deck .bar b { font-size: 20px; }
+.deck .card { position: absolute; left: 24px; right: 24px; top: 120px; height: 479px; border-radius: 28px; background: var(--row); padding: 32px; }
+.deck .card .w { font-size: 44px; font-weight: 700; letter-spacing: -.6px; }
+.fog { position: absolute; inset: 0; background: var(--page); opacity: .7; backdrop-filter: blur(2px); }
+
+.sheet { position: absolute; left: 8px; right: 8px; top: 64px; bottom: 8px; border-radius: 44px; background: var(--sheet);
+  box-shadow: 0 -4px 30px rgba(0,0,0,.12); display: flex; flex-direction: column; overflow: hidden; }
+.head { position: relative; height: 76px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }
+.head .t { position: absolute; left: 64px; right: 64px; text-align: center; font-size: 17px; font-weight: 600; line-height: 1.2; pointer-events: none; }
+.head .t small { display: block; font-size: 15px; font-weight: 400; color: var(--ink3); }
+.circ { width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; }
+.circ span { width: 32px; height: 32px; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.txtbtn { height: 44px; display: grid; place-items: center; cursor: pointer; }
+.txtbtn span { padding: 0 14px; height: 32px; border-radius: 16px; background: var(--control); font-size: 15px; font-weight: 600; display: grid; place-items: center; }
+
+.body { flex: 1; overflow: hidden; position: relative; }
+.list { padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
+.r { position: relative; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 4px 0 16px; border-radius: 16px; background: var(--row);
+  transition: transform 200ms var(--ease), background 150ms; cursor: pointer; }
+.r.sel { background: var(--hl); }
+.r.lift { transition: none; z-index: 5; transform: scale(1.02); box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+.r .w { font-size: 17px; font-weight: 600; flex: 1; min-width: 0; }
+.r .w small { display: block; font-size: 15px; font-weight: 400; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.r.two { min-height: 72px; }
+.grip { width: 24px; align-self: stretch; display: grid; place-items: center; color: var(--ink3); cursor: grab; touch-action: none; }
+.ic { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink3); flex: none; }
+.ic.on { color: var(--ink); }
+.box { width: 24px; height: 24px; border-radius: 7px; background: var(--control); display: grid; place-items: center; flex: none; transition: background 150ms; }
+.box.on { background: var(--ink); color: var(--sheet); }
+
+/* Sort strip */
+.strip { display: flex; gap: 0; margin: 0 16px 12px; padding: 3px; border-radius: 999px; background: var(--row); }
+.strip b { flex: 1; text-align: center; font-size: 15px; font-weight: 600; color: var(--ink3); padding: 8px 0; border-radius: 999px; cursor: pointer; }
+.strip b.on { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.app[data-theme="dark"] .strip b.on { background: var(--hl); }
+
+/* Plain list (option C) */
+.plain { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 4px; }
+.plain .r { background: transparent; min-height: 64px; padding-left: 8px; }
+.plain .r .w { font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+.plain .r.sel { background: var(--row); }
+
+/* Tiles (option D) */
+.tiles { padding: 4px 16px 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+.tile { display: inline-flex; align-items: center; gap: 2px; height: 48px; padding: 0 6px 0 18px; border-radius: 24px; background: var(--row); font-size: 17px; font-weight: 600; cursor: pointer; transition: background 150ms, color 150ms; }
+.tile.sel { background: var(--ink); color: var(--sheet); }
+.tile .x { width: 32px; height: 32px; display: grid; place-items: center; color: var(--ink3); }
+.tile.sel .x { color: var(--sheet); opacity: .6; }
+
+/* Bottom bars */
+.foot { flex: none; padding: 8px 16px 26px; display: flex; gap: 10px; min-height: 90px; align-items: flex-start; }
+.pill { flex: 1; height: 56px; border-radius: 28px; display: grid; place-items: center; font-size: 17px; font-weight: 600; cursor: pointer; }
+.pill.grey { background: var(--control); color: var(--ink); }
+.pill.red { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); }
+.pill.off { opacity: .4; pointer-events: none; }
+.foot .note { flex: 1; text-align: center; color: var(--ink3); font-size: 15px; padding-top: 18px; }
+.chips { display: flex; gap: 8px; flex: 1; }
+.chips b { flex: 1; height: 56px; border-radius: 28px; background: var(--row); display: grid; place-items: center; font-size: 15px; font-weight: 600; color: var(--ink3); cursor: pointer; }
+.chips b.on { background: var(--ink); color: var(--sheet); }
+
+/* Sort menu (option B, D) */
+.menu { position: absolute; z-index: 8; width: 220px; background: var(--sheet); border-radius: 20px; box-shadow: 0 10px 40px rgba(0,0,0,.22); padding: 6px; }
+.menu div { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 14px; font-size: 17px; cursor: pointer; }
+.menu div:hover { background: var(--row); }
+.menu i { width: 18px; font-style: normal; display: grid; place-items: center; }
+
+/* v3: floating bottom bar over a fade */
+.body .list { padding-bottom: 150px; }
+.foot { position: absolute; left: 0; right: 0; bottom: 0; flex-direction: column; align-items: stretch; gap: 6px; padding: 40px 16px 22px; min-height: 0;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--sheet) 0%, transparent), var(--sheet) 38px); }
+.foot .rowb { display: flex; gap: 10px; }
+.pill.ink { background: var(--ink); color: var(--sheet); }
+.link { text-align: center; color: var(--red); font-size: 15px; font-weight: 600; height: 40px; display: grid; place-items: center; cursor: pointer; }
+.rcirc { width: 56px; height: 56px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); cursor: pointer; }
+.toolbar { align-self: center; display: flex; gap: 4px; padding: 6px; border-radius: 32px; background: var(--sheet); box-shadow: 0 6px 24px rgba(0,0,0,.14), 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent); }
+.toolbar div { width: 96px; height: 56px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.toolbar .rm { background: var(--control); color: var(--ink); }
+.toolbar .dl { color: var(--red); }
+.foot .note { padding-top: 10px; }
+/* Confirm card: rises over the whole page, fog behind */
+.cfog { position: absolute; inset: 0; background: var(--page); opacity: 0; pointer-events: none; transition: opacity 300ms var(--ease); z-index: 30; }
+.cfog.on { opacity: .7; pointer-events: auto; }
+.confirm { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 31; background: var(--sheet); border-radius: 44px; padding: 18px 16px 26px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.18); transform: translateY(110%); transition: transform 400ms var(--ease); }
+.confirm.on { transform: none; }
+.confirm h4 { margin: 10px 8px 6px; text-align: center; font-size: 17px; font-weight: 600; }
+.confirm p { margin: 0 8px; text-align: center; font-size: 15px; color: var(--ink3); line-height: 1.35; min-height: 40px; }
+.also { display: flex; align-items: center; gap: 12px; height: 56px; margin: 14px 0 0; padding: 0 16px; border-radius: 16px; background: var(--row); font-size: 17px; cursor: pointer; }
+.also .box { margin-left: auto; }
+.btns { display: flex; gap: 10px; margin-top: 18px; }
+.btns .pill { height: 52px; border-radius: 26px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage app" data-theme="light"><div class="screen" id="screen"></div></div>
+
+  <div class="panel">
+    <p class="round">Edit a collection's words</p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous option">←</button>
+      <span class="count" id="count"></span>
+      <button id="nextopt" aria-label="Next option">→</button>
+    </div>
+    <div class="verdict">
+      <button data-mark="hate" title="I hate it very much" aria-label="I hate it very much">😡</button>
+      <button data-mark="no" title="I don't like it" aria-label="I don't like it">👎</button>
+      <button data-mark="meh" title="Neutral" aria-label="Neutral">😐</button>
+      <button data-mark="yes" title="I like it" aria-label="I like it">👍</button>
+      <button data-mark="love" title="I like it very much" aria-label="I like it very much">😍</button>
+    </div>
+    <div class="tally" id="tally"></div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Opened from">
+        <button data-scope-btn="fav" aria-pressed="true">In Favorites</button>
+        <button data-scope-btn="all" aria-pressed="false">In All words</button>
+      </div>
+      <div class="seg" role="group" aria-label="Appearance">
+        <button data-theme-btn="light" aria-pressed="true">Light</button>
+        <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button class="btn" id="reset">Reset</button>
+      <button class="btn copy" id="copy">Copy my response</button>
+    </div>
+    <p class="hint">Tap a few words to see the bottom bar. Remove (and a row’s ×) takes words out at once, no question asked; Delete from the app asks first. In All words the rows keep a trash can and the bar is a single Delete. The sort button, drag handles, Select all and Reset work too.</p>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const SVG = {
+  x: '<svg width="13" height="13" viewBox="0 0 13 13"><path d="M2 2l9 9M11 2l-9 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  check: '<svg width="15" height="13" viewBox="0 0 15 13"><path d="M1.8 7l3.8 3.8L13.2 2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  tick: '<svg width="13" height="11" viewBox="0 0 15 13"><path d="M1.8 7l3.8 3.8L13.2 2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  trash: '<svg width="17" height="19" viewBox="0 0 17 19"><path d="M1.5 4.5h14M6 4.5V2.6c0-.6.4-1.1 1-1.1h3c.6 0 1 .5 1 1.1v1.9M3.2 4.5l.9 11.7c.1.9.8 1.6 1.7 1.6h5.4c.9 0 1.6-.7 1.7-1.6l.9-11.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  grip: '<svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="8" cy="2" r="1.6"/><circle cx="2" cy="8" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="2" cy="14" r="1.6"/><circle cx="8" cy="14" r="1.6"/></svg>',
+  sort: '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M4.5 2v12M1.5 11l3 3 3-3M11.5 14V2M8.5 5l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  chev: '<svg width="10" height="7" viewBox="0 0 10 7"><path d="M1 1.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+// [word, first definition, days since added]
+const WORDS0 = [
+  ['lambent', 'Glowing or flickering softly, like light on water.', 1],
+  ['sonorous', 'Deep and full in sound; rich and resonant.', 3],
+  ['penumbra', 'A partial shadow at the edge of a darker one.', 6],
+  ['limn', 'To depict or describe in painting or words.', 9],
+  ['susurrus', 'A whispering or rustling sound.', 12],
+  ['quotidian', 'Of or occurring every day; ordinary.', 17],
+  ['ineffable', 'Too great or extreme to be expressed in words.', 22],
+  ['vellichor', 'The wistfulness of used bookshops.', 30],
+];
+const WORDS = [];
+const SORTS = ['Custom', 'Newest', 'Oldest', 'A–Z'];
+
+const ALL = [
+  ['1. Remove, with Delete as a link', 'Remove is the one big ink pill; "Delete from the app" sits under it as red text, like Google Photos’ "Delete all" or Speechify’s "Delete forever". Clearly secondary but still one tap away.'],
+  ['2. Remove, with a small trash circle', 'Remove fills the row; Delete from the app shrinks to a red trash circle at the end, like Apple News’ select bar. Smallest footprint; the icon has to carry the meaning.'],
+  ['3. Two pills, two-thirds / one-third', 'Both are pills on one line, but Remove takes two-thirds and is ink; Delete is the narrow red-tinted one. Most familiar, least hierarchy of the four.'],
+  ['4. Floating toolbar', 'A compact floating capsule in the middle, like Cosmos and Doji: Remove (on a grey plate) and Delete (red, no plate), each an icon over a short label. The list shows around it.'],
+];
+
+let pick = 0, theme = 'light', scope = 'fav';
+let S;
+function reset() {
+  WORDS.splice(0, WORDS.length, ...WORDS0.map(w => [...w]));
+  S = { order: WORDS.map(w => w[0]), sort: 'Newest', sel: new Set(['sonorous', 'penumbra', 'susurrus']), selecting: false, menu: false, confirm: null, also: false };
+}
+reset();
+
+function sorted() {
+  const by = Object.fromEntries(WORDS.map(w => [w[0], w]));
+  const list = [...S.order];
+  if (S.sort === 'Newest') list.sort((a, b) => by[a][2] - by[b][2]);
+  if (S.sort === 'Oldest') list.sort((a, b) => by[b][2] - by[a][2]);
+  if (S.sort === 'A–Z') list.sort((a, b) => a.localeCompare(b));
+  return list.map(k => by[k]);
+}
+const title = () => scope === 'fav' ? 'Favorites' : 'All words';
+const n = () => S.sel.size;
+const removeLabel = c => scope === 'fav' ? (c ? `Remove ${c}` : 'Remove') : (c ? `Delete ${c}` : 'Delete');
+
+function deck() {
+  return `<div class="deck"><div class="bar"><svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><b>${title()}</b><span style="width:12px"></span></div>
+    <div class="card"><div class="w">lambent</div></div></div><div class="fog"></div>`;
+}
+function head(trailing, sub) {
+  return `<div class="head"><div class="circ" data-act="noop"><span>${SVG.x}</span></div>
+    <div class="t">Edit ${title()}${sub ? `<small>${sub}</small>` : ''}</div>${trailing}</div>`;
+}
+const done = `<div class="circ" data-act="noop"><span>${SVG.check}</span></div>`;
+
+function rows({ two = false, plain = false } = {}) {
+  return sorted().map(([w, d]) => {
+    const on = S.sel.has(w);
+    let lead = `<div class="grip" data-grip="${w}">${SVG.grip}</div>`;
+    let trail = on ? `<div class="ic on">${SVG.check}</div>` : (scope === 'fav' ? `<div class="ic" data-x="${w}">${SVG.x}</div>` : `<div class="ic" data-trash="${w}">${SVG.trash}</div>`);
+    if (S.selecting) { lead = `<div class="box ${on ? 'on' : ''}">${on ? SVG.tick : ''}</div>`; trail = ''; }
+    if (plain) trail = on ? `<div class="ic on">${SVG.check}</div>` : `<div class="ic" data-trash="${w}">${SVG.trash}</div>`;
+    return `<div class="r ${two ? 'two' : ''} ${on ? 'sel' : ''}" data-row="${w}">${lead}<div class="w">${w}${two ? `<small>${d}</small>` : ''}</div>${trail}</div>`;
+  }).join('');
+}
+
+function sortName(s) { return s === 'Custom' ? 'Custom order' : s === 'A–Z' ? 'A to Z' : s + ' first'; }
+const RM = `<svg width="11" height="11" viewBox="0 0 13 13"><path d="M2 2l9 9M11 2l-9 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+function bottom(v) {
+  const c = n();
+  if (!c) return `<div class="note">Tap to select</div>`;
+  if (scope === 'all') return `<div class="rowb"><div class="pill red" data-act="delete">Delete ${c}</div></div>`;
+  const rm = `Remove ${c} from Favorites`;
+  if (v === 0) return `<div class="rowb"><div class="pill ink" data-act="removeNow">${rm}</div></div><div class="link" data-act="delete">Delete from the app</div>`;
+  if (v === 1) return `<div class="rowb"><div class="pill ink" data-act="removeNow">${rm}</div><div class="rcirc" data-act="delete" aria-label="Delete from the app">${SVG.trash}</div></div>`;
+  if (v === 2) return `<div class="rowb"><div class="pill ink" style="flex:2" data-act="removeNow">Remove ${c}</div><div class="pill red" style="flex:1" data-act="delete">Delete</div></div>`;
+  return `<div class="toolbar"><div class="rm" data-act="removeNow">${RM}Remove</div><div class="dl" data-act="delete">${SVG.trash.replace('width="17" height="19"','width="14" height="16"')}Delete</div></div>`;
+}
+function optionA() {
+  const c = n();
+  const trailing = c
+    ? `<div class="txtbtn" data-act="all"><span>${c === WORDS.length ? 'Deselect all' : 'Select all'}</span></div>`
+    : `<div class="circ" data-act="menu"><span>${SVG.sort}</span></div>`;
+  const menu = S.menu && !c ? `<div class="menu" style="right:16px;top:4px">${SORTS.map(s => `<div data-sort="${s}"><i>${S.sort === s ? SVG.tick : ''}</i>${sortName(s)}</div>`).join('')}</div>` : '';
+  return head(trailing, c ? `${c} selected` : sortName(S.sort)) +
+    `<div class="body"><div class="list" id="list">${rows()}</div>${menu}</div><div class="foot">${bottom(pick)}</div>`;
+}
+function optionB() {
+  const trailing = `<div class="txtbtn" data-act="toggleSelect"><span>${S.selecting ? 'Done' : 'Select'}</span></div>`;
+  const sub = S.selecting ? `${n()} selected` : `<span data-act="menu" style="pointer-events:auto;cursor:pointer">${S.sort} ${SVG.chev}</span>`;
+  const menu = S.menu ? `<div class="menu" style="left:85px;top:70px">${SORTS.map(s => `<div data-sort="${s}"><i>${S.sort === s ? SVG.tick : ''}</i>${s === 'Custom' ? 'Custom order' : s === 'A–Z' ? 'A to Z' : s + ' first'}</div>`).join('')}</div>` : '';
+  const foot = S.selecting
+    ? `<div class="pill grey" data-act="all">${n() === WORDS.length ? 'Deselect all' : 'Select all'}</div><div class="pill red ${n() ? '' : 'off'}" data-act="remove">${removeLabel(n())}</div>`
+    : '';
+  return head(trailing, sub).replace('<div class="t">', '<div class="t" style="pointer-events:auto">') +
+    `<div class="body"><div class="list" id="list">${rows({ two: true })}</div>${menu}</div><div class="foot">${foot}</div>`;
+}
+function optionC() {
+  const foot = n()
+    ? `<div class="pill grey" data-act="clear">Cancel</div><div class="pill red" data-act="remove">${removeLabel(n())}</div>`
+    : `<div class="chips">${SORTS.map(s => `<b class="${S.sort === s ? 'on' : ''}" data-sort="${s}">${s}</b>`).join('')}</div>`;
+  return head(done, n() ? `${n()} selected` : `${WORDS.length} words`) +
+    `<div class="body"><div class="plain" id="list">${rows({ plain: true })}</div></div><div class="foot">${foot}</div>`;
+}
+function optionD() {
+  const trailing = `<div class="circ" data-act="menu"><span>${SVG.sort}</span></div>`;
+  const menu = S.menu ? `<div class="menu" style="right:16px;top:4px">${SORTS.map(s => `<div data-sort="${s}"><i>${S.sort === s ? SVG.tick : ''}</i>${s === 'Custom' ? 'Custom order' : s === 'A–Z' ? 'A to Z' : s + ' first'}</div>`).join('')}</div>` : '';
+  const tiles = sorted().map(([w]) => `<div class="tile ${S.sel.has(w) ? 'sel' : ''}" data-row="${w}">${w}<span class="x" data-trash="${w}">${SVG.x}</span></div>`).join('');
+  const foot = n()
+    ? `<div class="pill grey" data-act="clear">Cancel</div><div class="pill red" data-act="remove">${removeLabel(n())}</div>`
+    : `<div class="note">Tap words to select several</div>`;
+  return head(trailing, n() ? `${n()} selected` : `${S.sort === 'Custom' ? 'Custom order' : S.sort === 'A–Z' ? 'A to Z' : S.sort + ' first'}`) +
+    `<div class="body"><div class="tiles">${tiles}</div>${menu}</div><div class="foot">${foot}</div>`;
+}
+
+function confirmCard() {
+  const c = S.confirm;
+  const words = c ? c.words : [];
+  const k = words.length, label = k === 1 ? `\u201C${words[0]}\u201D` : `${k} words`;
+  const h = `Delete ${label} from the app?`;
+  const p = `${k === 1 ? 'It is' : 'They are'} removed from every collection, with ${k === 1 ? 'its' : 'their'} study history.`;
+  return `<div class="cfog ${c ? 'on' : ''}" data-act="cancel"></div>
+    <div class="confirm ${c ? 'on' : ''}"><h4>${h}</h4><p>${p}</p>
+    <div class="btns"><div class="pill grey" data-act="cancel">Cancel</div><div class="pill red" data-act="confirm">Delete</div></div></div>`;
+}
+
+function render() {
+  const body = optionA();
+  $('screen').innerHTML = `<div class="island"></div><div class="clock">9:41</div>${deck()}<div class="sheet">${body}</div>${confirmCard()}`;
+}
+
+/* ---------- Taps ---------- */
+$('screen').addEventListener('click', e => {
+  const t = e.target.closest('[data-act],[data-sort],[data-trash],[data-x],[data-row]');
+  if (!t) { if (S.menu) { S.menu = false; render(); } return; }
+  if (t.dataset.sort) { S.sort = t.dataset.sort; S.menu = false; return render(); }
+  if (t.dataset.trash) { S.confirm = { words: [t.dataset.trash] }; return render(); }
+  if (t.dataset.x) { const w = t.dataset.x; S.order = S.order.filter(o => o !== w); WORDS.splice(WORDS.findIndex(x => x[0] === w), 1); return render(); }
+  if (t.dataset.row) {
+    if (pick === 1 && !S.selecting) return;
+    const w = t.dataset.row; S.sel.has(w) ? S.sel.delete(w) : S.sel.add(w); return render();
+  }
+  switch (t.dataset.act) {
+    case 'menu': S.menu = !S.menu; break;
+    case 'toggleSelect': S.selecting = !S.selecting; S.sel.clear(); S.menu = false; break;
+    case 'all': if (n() === WORDS.length) S.sel.clear(); else WORDS.forEach(w => S.sel.add(w[0])); break;
+    case 'clear': S.sel.clear(); break;
+    case 'remove': S.confirm = { words: [...S.sel] }; break;
+    case 'delete': S.confirm = { words: [...S.sel] }; break;
+    case 'removeNow': [...S.sel].forEach(w => { S.order = S.order.filter(o => o !== w); WORDS.splice(WORDS.findIndex(x => x[0] === w), 1); }); S.sel.clear(); break;
+    case 'also': S.also = !S.also; break;
+    case 'cancel': S.confirm = null; S.also = false; break;
+    case 'confirm': S.confirm.words.forEach(w => { S.order = S.order.filter(o => o !== w); const i = WORDS.findIndex(x => x[0] === w); if (i >= 0) WORDS.splice(i, 1); }); S.confirm = null; S.sel.clear(); break;
+    default: return;
+  }
+  render();
+});
+
+/* ---------- Drag to reorder (grips, options A–C) ---------- */
+let drag = null;
+$('screen').addEventListener('pointerdown', e => {
+  const g = e.target.closest('[data-grip]');
+  if (!g) return;
+  e.preventDefault();
+  const rowsEl = [...document.querySelectorAll('#list .r')];
+  const el = g.closest('.r');
+  const from = rowsEl.indexOf(el);
+  const pitch = (rowsEl[1] ? rowsEl[1].offsetTop - rowsEl[0].offsetTop : el.offsetHeight + 8);
+  drag = { el, rowsEl, from, to: from, pitch, y0: e.clientY, scale: parseFloat(getComputedStyle(document.querySelector('.stage')).getPropertyValue('--s')) };
+  el.classList.add('lift');
+  g.setPointerCapture(e.pointerId);
+});
+$('screen').addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dy = (e.clientY - drag.y0) / drag.scale;
+  drag.el.style.transform = `translateY(${dy}px) scale(1.02)`;
+  const to = Math.max(0, Math.min(drag.rowsEl.length - 1, drag.from + Math.round(dy / drag.pitch)));
+  drag.to = to;
+  drag.rowsEl.forEach((r, i) => {
+    if (r === drag.el) return;
+    let s = 0;
+    if (drag.from < to && i > drag.from && i <= to) s = -drag.pitch;
+    if (to < drag.from && i >= to && i < drag.from) s = drag.pitch;
+    r.style.transform = s ? `translateY(${s}px)` : '';
+  });
+});
+function endDrag() {
+  if (!drag) return;
+  const list = sorted().map(w => w[0]);
+  const [m] = list.splice(drag.from, 1);
+  list.splice(drag.to, 0, m);
+  S.order = list; S.sort = 'Custom';
+  drag = null; render();
+}
+$('screen').addEventListener('pointerup', endDrag);
+$('screen').addEventListener('pointercancel', endDrag);
+
+/* ---------- Panel ---------- */
+const KEY = 'vocab-collection-edit-v3-marks';
+const GLYPH = { love: '😍', yes: '👍', meh: '😐', no: '👎', hate: '😡' };
+let marks = {};
+try { marks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { marks = {}; }
+const saveMarks = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (e) {} };
+function showMarks() {
+  const m = marks[ALL[pick][0]];
+  document.querySelectorAll('[data-mark]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mark === m));
+  const c = v => ALL.filter(o => marks[o[0]] === v).length;
+  const marked = ['love', 'yes', 'meh', 'no', 'hate'].reduce((a, v) => a + c(v), 0);
+  $('tally').textContent = `${c('love')} love · ${c('yes')} like · ${c('meh')} neutral · ${c('no')} don't like · ${c('hate')} hate · ${ALL.length - marked} unmarked`;
+  $('count').innerHTML = `${pick + 1} / ${ALL.length}${m ? ` ${GLYPH[m]}` : ''}`;
+}
+function choose(i) {
+  pick = (i + ALL.length) % ALL.length;
+  $('name').textContent = ALL[pick][0];
+  $('desc').textContent = ALL[pick][1];
+  reset(); render(); showMarks();
+}
+document.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => {
+  const k = ALL[pick][0];
+  if (marks[k] === b.dataset.mark) delete marks[k]; else marks[k] = b.dataset.mark;
+  saveMarks(); showMarks();
+}));
+function segment(attr, fn) {
+  document.querySelectorAll(`[${attr}]`).forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll(`[${attr}]`).forEach(x => x.setAttribute('aria-pressed', x === b)); fn(b);
+  }));
+}
+segment('data-theme-btn', b => { theme = b.dataset.themeBtn; document.querySelector('.stage').setAttribute('data-theme', theme); });
+segment('data-scope-btn', b => { scope = b.dataset.scopeBtn; reset(); render(); });
+$('reset').addEventListener('click', () => { reset(); render(); });
+$('copy').addEventListener('click', async () => {
+  const list = v => ALL.filter(o => marks[o[0]] === v).map(o => `- ${o[0]}`).join('\n') || '- (none)';
+  const text = `Collection edit sheet feedback\n\nI like it very much:\n${list('love')}\n\nI like it:\n${list('yes')}\n\nNeutral:\n${list('meh')}\n\nI don't like it:\n${list('no')}\n\nI hate it very much:\n${list('hate')}`;
+  const btn = $('copy');
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); btn.textContent = 'Copied'; } catch (e2) { btn.textContent = 'Copy failed'; }
+    ta.remove();
+  }
+  setTimeout(() => { btn.textContent = 'Copy my response'; }, 1600);
+});
+$('prev').addEventListener('click', () => choose(pick - 1));
+$('nextopt').addEventListener('click', () => choose(pick + 1));
+addEventListener('keydown', ev => {
+  if (ev.key === 'ArrowRight') choose(pick + 1); if (ev.key === 'ArrowLeft') choose(pick - 1);
+});
+choose(0);
+</script>
+</body>
+</html>

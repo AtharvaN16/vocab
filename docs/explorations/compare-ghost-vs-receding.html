@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost vs Receding</title>
+<style>
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: #161616; background: #fafafa; }
+  @media (prefers-color-scheme: dark) { body { background: #111; color: #eee; } }
+  .bar { display: flex; gap: 10px; justify-content: center; align-items: center; padding: 16px; }
+  .bar button { font: inherit; font-size: 13px; font-weight: 600; border: 1px solid rgba(127,127,127,.35); background: none; color: inherit; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+  .row { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; padding: 0 16px 24px; }
+  figure { margin: 0; text-align: center; }
+  figcaption { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+  figcaption span { display: block; font-size: 12.5px; font-weight: 400; opacity: .65; margin-top: 2px; }
+  iframe { width: 330px; height: 680px; border: 0; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <button id="restart">Restart both in sync</button>
+    <button id="theme">Dark</button>
+  </div>
+  <div class="row">
+    <figure><figcaption>Ghost text<span>full size, 25% grey, flat</span></figcaption><iframe id="a"></iframe></figure>
+    <figure><figcaption>Receding card<span>90% size, 35%, 1 pt blur, grows as it rises</span></figcaption><iframe id="b"></iframe></figure>
+  </div>
+<script>
+  let theme = 'light';
+  const load = () => {
+    const t = Date.now();
+    document.getElementById('a').src = `page-fade-picker.html?opt=1&play&theme=${theme}&t=${t}`;
+    document.getElementById('b').src = `page-fade-picker.html?opt=3&play&theme=${theme}&t=${t}`;
+  };
+  document.getElementById('restart').onclick = load;
+  document.getElementById('theme').onclick = e => { theme = theme === 'light' ? 'dark' : 'light'; e.target.textContent = theme === 'light' ? 'Dark' : 'Light'; load(); };
+  load();
+</script>
+</body>
+</html>

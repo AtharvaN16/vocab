@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hold-to-add Styles</title>
+<style>
+.app {
+  --card: #eaeaea; --control: #e6e6e6;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --grain-op: .09;
+  /* RaisedFace */
+  --rf1: #ffffff; --rf2: #f1f1f1; --rhi: rgba(255,255,255,.85); --rlip: rgba(0,0,0,.06);
+  --redge: rgba(0,0,0,.14); --rdrop: rgba(0,0,0,.08); --rdrop2: rgba(0,0,0,.064);
+  --groove: #d6d6d6; --well: #dedede; --wellsh: rgba(0,0,0,.13);
+  /* Ink key (the Ink accent) */
+  --inkTop: #3a3a3a; --inkBot: #121212; --onInk: #ffffff;
+  /* Pop colours */
+  --or: #ff9500;
+  --gBright: #34c759; --gDeep: #1f8a3d; --gText: #13762f;
+  --mint: #cff2d9; --mintTick: #12813a;
+}
+.app[data-theme="dark"] {
+  --card: #1c1c1c; --control: #292929;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --grain-op: .06;
+  --rf1: #3b3b3b; --rf2: #2b2b2b; --rhi: rgba(255,255,255,.16); --rlip: rgba(0,0,0,.35);
+  --redge: rgba(255,255,255,.07); --rdrop: rgba(0,0,0,.35); --rdrop2: rgba(0,0,0,.28);
+  --groove: #141414; --well: #161616; --wellsh: rgba(0,0,0,.5);
+  --inkTop: #ffffff; --inkBot: #dedede; --onInk: #121212;
+  --or: #ff9f0a;
+  --gBright: #30d158; --gDeep: #23933f; --gText: #5fe08a;
+  --mint: #1b4429; --mintTick: #5ee08a;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --chipInk: var(--background, #fff);
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #ececec); --muted-fg: var(--muted-foreground, #9a9a9a); --chipInk: var(--background, #111); } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); color: var(--fg); background: var(--background, transparent); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1000px; margin: 0 auto; }
+@media (max-width: 680px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+/* Panel */
+.combo { display: grid; gap: 6px; margin-bottom: 20px; max-width: 440px; }
+.crow { display: grid; grid-template-columns: 98px 1fr; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 14px; cursor: pointer; }
+.crow.focus { background: var(--line); }
+.crow .part { font-size: 13px; font-weight: 600; color: var(--muted-fg); }
+.crow.focus .part { color: var(--fg); }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.chip { font: inherit; font-size: 13px; font-weight: 600; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--muted-fg); cursor: pointer; padding: 0; position: relative; }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--chipInk); border-color: var(--fg); }
+.chip .m { position: absolute; right: -5px; top: -7px; font-size: 11px; }
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 8px; max-width: 420px; min-height: 63px; }
+.desc b { color: var(--fg); font-weight: 600; }
+.try { font-size: 13px; line-height: 1.45; color: var(--muted-fg); margin: 0 0 14px; max-width: 420px; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 22px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.tabs.seg button { font-size: 14px; font-weight: 600; padding: 8px 14px; }
+.copy, .reset { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--fg); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.reset { border-color: var(--line); font-weight: 500; }
+
+/* Frozen states strip */
+.states { border-radius: 20px; background: var(--card); color: var(--ink); font-family: var(--sf); padding: 16px 14px 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; max-width: 420px; margin: 4px 0 18px; }
+.states figure { margin: 0; display: grid; justify-items: start; gap: 6px; transition: opacity 200ms; }
+.states figure.dim { opacity: .35; }
+.states figcaption { font-size: 12px; font-weight: 600; color: var(--ink3); }
+.states * { transition: none !important; }
+
+/* Phone */
+.stage { position: relative; width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: calc(54px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .78; flex: none; }
+.screen { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--card); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; }
+.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain-op);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; }
+.clock { position: absolute; top: 20px; left: 48px; font-size: 17px; font-weight: 600; }
+.top { position: absolute; top: 67px; left: 32px; right: 32px; height: 36px; display: flex; align-items: center; justify-content: space-between; z-index: 3; }
+.top .x, .top .edit { width: 36px; height: 36px; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.body { position: absolute; left: 32px; right: 32px; top: 131px; bottom: 150px; overflow-y: auto; scrollbar-width: none; }
+.body::-webkit-scrollbar { display: none; }
+.head { display: flex; align-items: center; gap: 8px; margin-bottom: 26px; }
+.word { font-size: 44px; font-weight: 700; line-height: 52px; letter-spacing: -.01em; margin: 0; }
+.speak { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink3); }
+.bar { position: absolute; left: 24px; right: 24px; bottom: 42px; display: flex; align-items: center; z-index: 2; }
+.back { width: 56px; height: 56px; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.next { height: 56px; border-radius: 28px; background: var(--control); display: flex; align-items: center; gap: 10px; padding: 0 22px; font-size: 18px; font-weight: 600; margin-left: auto; }
+.toast { position: absolute; left: 50%; top: 58px; transform: translate(-50%, -12px); opacity: 0; filter: blur(4px); z-index: 5; pointer-events: none;
+  background: var(--ink); color: var(--card); font-size: 15px; font-weight: 600; padding: 11px 18px; border-radius: 22px; white-space: nowrap;
+  transition: opacity 250ms, transform 300ms cubic-bezier(.2,.9,.3,1), filter 250ms; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); filter: blur(0); }
+.lbl { font-size: 28px; font-weight: 600; line-height: 33px; color: var(--ink2); margin: 0 0 20px; }
+.sec + .sec { margin-top: 52px; }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ── The pill ─────────────────────────────────────────── */
+.hp { height: 44px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px 0 8px;
+  font-size: 17px; font-weight: 600; white-space: nowrap; color: var(--ink3); cursor: pointer; user-select: none; -webkit-user-select: none;
+  touch-action: manipulation; -webkit-touch-callout: none; position: relative;
+  box-shadow: inset 0 0 0 1.5px var(--control);
+  transition: transform 200ms cubic-bezier(.2,.9,.3,1), padding 300ms cubic-bezier(.2,.9,.3,1), gap 300ms cubic-bezier(.2,.9,.3,1),
+              background 300ms, color 300ms, box-shadow 300ms; }
+.hp.pressed { transform: scale(.97); transform-origin: left center; transition-duration: 120ms; }
+.hp[data-state="added"], .hp.saved { padding: 0 18px; gap: 0; color: var(--ink); background: var(--control); box-shadow: inset 0 0 0 0 transparent; }
+.kb { position: relative; width: 28px; height: 28px; flex: none;
+  transition: width 300ms cubic-bezier(.2,.9,.3,1), opacity 300ms, transform 300ms cubic-bezier(.2,.9,.3,1), filter 300ms; }
+.hp[data-state="added"] .kb, .hp.saved .kb { width: 0; opacity: 0; transform: scale(.4); filter: blur(2px); }
+.kb > * { position: absolute; inset: 0; }
+
+/* Waiting: raised grey key */
+.key { border-radius: 50%; background: linear-gradient(var(--rf1), var(--rf2));
+  box-shadow: inset 0 1px 0 var(--rhi), inset 0 -1px 0 var(--rlip), 0 0 0 .5px var(--redge), 0 1px 1px var(--rdrop), 0 2px 3px var(--rdrop2);
+  transition: opacity 200ms cubic-bezier(.23,1,.32,1), transform 200ms cubic-bezier(.23,1,.32,1); }
+.hp.pressed .key { box-shadow: inset 0 0 0 .5px var(--redge); background: var(--rf2); }
+.hp[data-state="hold"] .key, .hp[data-state="tick"] .key { opacity: 0; transform: scale(.9); }
+
+/* Holding: ring (svg) */
+.ring { overflow: visible; opacity: 0; transition: opacity 200ms cubic-bezier(.23,1,.32,1);
+  filter: drop-shadow(0 1px .5px var(--rdrop)) drop-shadow(0 2px 1.5px var(--rdrop2)); }
+.hp[data-state="hold"] .ring { opacity: 1; }
+.ring .trk { fill: none; stroke: var(--rf1); stroke-width: 4; }
+.ring .hl { fill: none; stroke: var(--rhi); stroke-width: 1; stroke-linecap: round; }
+.ring .lip { fill: none; stroke: var(--rlip); stroke-width: 1; stroke-linecap: round; }
+.ring .edge { fill: none; stroke: var(--redge); stroke-width: .5; }
+.ring .arc { fill: none; stroke: var(--or); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 100; }
+.ring .spec { fill: none; stroke: rgba(255,255,255,.5); stroke-width: 1; stroke-linecap: round; stroke-dasharray: 100; display: none; }
+.pie { display: none; border-radius: 50%; opacity: 0; transition: opacity 200ms cubic-bezier(.23,1,.32,1);
+  background: conic-gradient(var(--or) calc(var(--p) * 1turn), var(--rf2) 0);
+  box-shadow: inset 0 1px 0 var(--rhi), inset 0 -1px 0 var(--rlip), 0 0 0 .5px var(--redge), 0 1px 1px var(--rdrop), 0 2px 3px var(--rdrop2); }
+
+/* Added: a raised coloured key under the tick (colours set per option) */
+.done { border-radius: 50%; opacity: 0; transform: scale(.6);
+  background: linear-gradient(var(--doneTop), var(--doneFill));
+  box-shadow: inset 0 1px 0 var(--doneHi), inset 0 -1px 0 rgba(0,0,0,.2), 0 0 0 .5px rgba(0,0,0,.15), 0 1px 1px rgba(0,0,0,.14), 0 2px 3px rgba(0,0,0,.1);
+  transition: opacity 150ms, transform 350ms cubic-bezier(.34,1.45,.64,1); }
+.hp[data-state="tick"] .done { opacity: 1; transform: scale(1); }
+
+/* Glyphs */
+.glyph { margin: auto; width: 11px; height: 11px; overflow: visible; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.plus { stroke: var(--plusInk, var(--ink)); transition: transform 200ms cubic-bezier(.23,1,.32,1), opacity 150ms; }
+.hp:not([data-state="idle"]) .plus { transform: scale(0); opacity: 0; }
+.tick { width: 13px; height: 13px; stroke-width: 2.5; stroke: var(--tickInk); stroke-dasharray: 20; stroke-dashoffset: 20; opacity: 0;
+  transition: stroke-dashoffset 300ms cubic-bezier(.34,1.3,.64,1) 60ms, opacity 100ms; }
+.hp[data-state="tick"] .tick { stroke-dashoffset: 0; opacity: 1; }
+
+/* ═══ WAITING ═══ */
+/* w-b. Ink key */
+.w-b .key { background: linear-gradient(var(--inkTop), var(--inkBot));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 -1px 0 rgba(0,0,0,.35), 0 0 0 .5px rgba(0,0,0,.3), 0 1px 1px rgba(0,0,0,.18), 0 2px 3px rgba(0,0,0,.12); }
+.w-b { --plusInk: var(--onInk); }
+/* w-c. Gloss */
+.w-c .key { background: radial-gradient(ellipse 70% 45% at 50% 18%, rgba(255,255,255,.95), transparent 70%), linear-gradient(var(--rf1), var(--rf2)); }
+.app[data-theme="dark"] .w-c .key, .app[data-theme="dark"].w-c .key { background: radial-gradient(ellipse 70% 45% at 50% 18%, rgba(255,255,255,.22), transparent 70%), linear-gradient(var(--rf1), var(--rf2)); }
+/* w-d. Bigger key, bolder plus */
+.w-d .kb { width: 34px; height: 34px; }
+.w-d .hp:not(.saved):not([data-state="added"]) { padding-left: 5px; }
+.w-d .plus { width: 14px; height: 14px; stroke-width: 2.4; }
+/* w-e. Orange plus */
+.w-e { --plusInk: var(--or); }
+.w-e .plus { width: 12px; height: 12px; stroke-width: 2.6; }
+/* w-f. Key inside its track */
+.w-f .hp[data-state="idle"] .ring { opacity: 1; }
+.w-f .hp[data-state="idle"] .key { transform: scale(.66); }
+.w-f .plus { width: 8px; height: 8px; stroke-width: 2.6; }
+
+/* ═══ HOLDING ═══ */
+/* h-b. Pie */
+.h-b .ring { display: none; }
+.h-b .pie { display: block; }
+.h-b .hp[data-state="hold"] .pie { opacity: 1; }
+/* h-c. Halo */
+.h-c .hp[data-state="hold"] .key { opacity: 1; transform: scale(.36); }
+.h-c .ring .trk, .h-c .ring .arc { stroke-width: 5.5; }
+.h-c .ring circle.trk, .h-c .ring circle.arc { r: 13; }
+.h-c .ring .edge, .h-c .ring .hl, .h-c .ring .lip { display: none; }
+/* h-d. Sheen */
+.h-d .ring .spec { display: inline; }
+.h-d .ring .arc { stroke: url(#orangeSheen); }
+/* h-e. Groove */
+.h-e .ring { filter: none; }
+.h-e .ring .trk { stroke: var(--groove); }
+.h-e .ring .hl { stroke: var(--wellsh); }
+.h-e .ring .lip { stroke: var(--rhi); }
+.h-e .ring .arc { filter: drop-shadow(0 1px .6px rgba(0,0,0,.25)); }
+/* h-f. Thick, on the edge */
+.h-f .ring .trk, .h-f .ring .arc { stroke-width: 6; }
+.h-f .ring circle.trk, .h-f .ring circle.arc { r: 11; }
+.h-f .ring circle.edge:last-of-type { r: 8; }
+
+/* ═══ ADDED ═══ */
+/* a-a. Deep green, white tick */
+.a-a { --doneTop: color-mix(in srgb, var(--gDeep) 82%, white); --doneFill: var(--gDeep); --doneHi: rgba(255,255,255,.35); --tickInk: #fff; }
+/* a-b. Bright green, ink tick */
+.a-b { --doneTop: color-mix(in srgb, var(--gBright) 75%, white); --doneFill: var(--gBright); --doneHi: rgba(255,255,255,.5); --tickInk: #0c2913; }
+/* a-c. Ink key, green tick */
+.a-c { --doneTop: #3a3a3a; --doneFill: #121212; --doneHi: rgba(255,255,255,.2); --tickInk: var(--gBright); }
+.app[data-theme="dark"] .a-c, .app[data-theme="dark"].a-c { --doneTop: #4a4a4a; --doneFill: #262626; }
+/* a-d. Mint key, deep green tick */
+.a-d { --doneTop: color-mix(in srgb, var(--mint) 75%, white); --doneFill: var(--mint); --doneHi: rgba(255,255,255,.7); --tickInk: var(--mintTick); }
+.app[data-theme="dark"] .a-d, .app[data-theme="dark"].a-d { --doneTop: color-mix(in srgb, var(--mint) 85%, white); --doneHi: rgba(255,255,255,.18); }
+/* a-e. Bold: deep green, big heavy tick */
+.a-e { --doneTop: color-mix(in srgb, var(--gDeep) 82%, white); --doneFill: var(--gDeep); --doneHi: rgba(255,255,255,.35); --tickInk: #fff; }
+.a-e .tick { width: 15px; height: 15px; stroke-width: 2.7; }
+/* a-f. Whole pill goes green for a moment */
+.a-f { --doneTop: color-mix(in srgb, var(--gDeep) 82%, white); --doneFill: var(--gDeep); --doneHi: rgba(255,255,255,.35); --tickInk: #fff; }
+.a-f .hp[data-state="tick"] { background: color-mix(in srgb, var(--gBright) 18%, transparent); color: var(--gText);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--gBright) 45%, transparent); }
+
+/* ═══ IN VOCAB PILL (s-) ═══ */
+/* s-b. Raised */
+.s-b .hp.saved, .s-b .hp[data-state="added"] { background: linear-gradient(var(--rf1), var(--rf2));
+  box-shadow: inset 0 1px 0 var(--rhi), inset 0 -1px 0 var(--rlip), 0 0 0 .5px var(--redge), 0 1px 1px var(--rdrop), 0 2px 3px var(--rdrop2); }
+/* s-c. Raised with gloss */
+.s-c .hp.saved, .s-c .hp[data-state="added"] { background: radial-gradient(ellipse 60% 55% at 50% 0%, rgba(255,255,255,.95), transparent 75%), linear-gradient(var(--rf1), var(--rf2));
+  box-shadow: inset 0 1px 0 var(--rhi), inset 0 -1px 0 var(--rlip), 0 0 0 .5px var(--redge), 0 1px 1px var(--rdrop), 0 2px 3px var(--rdrop2); }
+.app[data-theme="dark"] .s-c .hp.saved, .app[data-theme="dark"] .s-c .hp[data-state="added"],
+.app[data-theme="dark"].s-c .hp.saved, .app[data-theme="dark"].s-c .hp[data-state="added"] { background: radial-gradient(ellipse 60% 55% at 50% 0%, rgba(255,255,255,.2), transparent 75%), linear-gradient(var(--rf1), var(--rf2)); }
+/* s-d. Ink */
+.s-d .hp.saved, .s-d .hp[data-state="added"] { background: linear-gradient(var(--inkTop), var(--inkBot)); color: var(--onInk);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(0,0,0,.35), 0 1px 1px rgba(0,0,0,.16), 0 2px 3px rgba(0,0,0,.1); }
+/* s-e. Pressed in */
+.s-e .hp.saved, .s-e .hp[data-state="added"] { background: var(--well); box-shadow: inset 0 1.5px 2.5px var(--wellsh), inset 0 0 0 .5px var(--redge), 0 1px 0 var(--rhi); }
+/* s-f. Light row fill */
+.s-f .hp.saved, .s-f .hp[data-state="added"] { background: color-mix(in srgb, var(--rf1) 70%, var(--control)); box-shadow: none; }
+/* Pressing a raised saved pill sinks it */
+.s-b .hp.saved.pressed, .s-c .hp.saved.pressed, .s-d .hp.saved.pressed { transform: scale(.97) translateY(1px); }
+.s-b .hp.saved.pressed, .s-c .hp.saved.pressed { background: var(--rf2); box-shadow: inset 0 0 0 .5px var(--redge); }
+
+/* ═══ NOT-ADDED PILL (u-) ═══ */
+/* u-b. Sunk into the page */
+.u-b .hp:not(.saved):not([data-state="added"]) { background: var(--well); box-shadow: inset 0 1.5px 2.5px var(--wellsh), inset 0 0 0 .5px var(--redge), 0 1px 0 var(--rhi); }
+/* u-c. Faint fill, no outline */
+.u-c .hp:not(.saved):not([data-state="added"]) { background: color-mix(in srgb, var(--control) 50%, transparent); box-shadow: none; }
+/* u-d. Dashed outline */
+.u-d .hp:not(.saved):not([data-state="added"]) { box-shadow: none; outline: 1.5px dashed var(--ink4); outline-offset: -1.5px; }
+/* u-e. Raised, with a sunken + well */
+.u-e .hp:not(.saved):not([data-state="added"]) { background: linear-gradient(var(--rf1), var(--rf2));
+  box-shadow: inset 0 1px 0 var(--rhi), inset 0 -1px 0 var(--rlip), 0 0 0 .5px var(--redge), 0 1px 1px var(--rdrop), 0 2px 3px var(--rdrop2); }
+.u-e .key { background: var(--control); box-shadow: inset 0 1px 1.5px var(--wellsh); }
+/* u-f. Bare: no pill, just the key and the word */
+.u-f .hp:not(.saved):not([data-state="added"]) { box-shadow: none; padding-right: 10px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+      <linearGradient id="orangeSheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc061"/><stop offset=".55" stop-color="#ff9500"/><stop offset="1" stop-color="#f07800"/></linearGradient>
+    </defs></svg>
+<div class="wrap">
+  <div class="stage app" data-theme="light"><div class="screen" id="screen"></div></div>
+  <div class="panel">
+    <div class="combo" id="combo"></div>
+    <p class="round" id="round"></p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <p class="try" id="try"></p>
+    <div class="states app" id="states" data-theme="light"></div>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous option">←</button>
+      <span class="count" id="count"></span>
+      <button id="nextopt" aria-label="Next option">→</button>
+    </div>
+    <div class="verdict">
+      <button data-mark="hate" title="I hate it very much" aria-label="I hate it very much">😡</button>
+      <button data-mark="no" title="I don't like it" aria-label="I don't like it">👎</button>
+      <button data-mark="meh" title="Neutral" aria-label="Neutral">😐</button>
+      <button data-mark="yes" title="I like it" aria-label="I like it">👍</button>
+      <button data-mark="love" title="I like it very much" aria-label="I like it very much">😍</button>
+    </div>
+    <div class="tally" id="tally"></div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Appearance">
+        <button data-theme-btn="light" aria-pressed="true">Light</button>
+        <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button class="reset" id="reset">Reset words</button>
+      <button class="copy" id="copy">Copy my response</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const START = {
+  syn: [['luminous', 1], ['glowing', 0], ['radiant', 1], ['flickering', 0], ['gleaming', 0], ['incandescent', 0]],
+  ant: [['dull', 0], ['leaden', 1], ['harsh', 0]],
+};
+let lists, theme = 'light';
+const resetLists = () => { lists = { syn: START.syn.map(x => [...x]), ant: START.ant.map(x => [...x]) }; };
+resetLists();
+
+const X = '<svg width="15" height="15" viewBox="0 0 15 15"><path d="M3 3l9 9M12 3l-9 9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const PEN = '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L5.5 13.5H2.5v-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+const SPEAK = '<svg width="22" height="18" viewBox="0 0 22 18"><path d="M1 6h4l5-5v16l-5-5H1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 5.5a4.6 4.6 0 0 1 0 7M16.5 2.5a8.8 8.8 0 0 1 0 13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+const CHEV = '<svg width="15" height="9" viewBox="0 0 16 10"><path d="M2 2l6 6 6-6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const UP = '<svg width="15" height="9" viewBox="0 0 16 10"><path d="M2 8l6-6 6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SAFE = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const KB = `<span class="kb">
+  <span class="key"></span>
+  <svg class="ring" viewBox="0 0 28 28">
+    <circle class="trk" cx="14" cy="14" r="12"/>
+    <path class="hl" d="M3.4 9.5 A11.6 11.6 0 0 1 24.6 9.5"/>
+    <path class="lip" d="M24.6 18.5 A11.6 11.6 0 0 1 3.4 18.5"/>
+    <circle class="edge" cx="14" cy="14" r="13.9"/><circle class="edge" cx="14" cy="14" r="10"/>
+    <circle class="arc" cx="14" cy="14" r="12" pathLength="100" transform="rotate(-90 14 14)"/>
+    <circle class="spec" cx="14" cy="14" r="13" pathLength="100" transform="rotate(-90 14 14)"/>
+  </svg>
+  <span class="pie"></span>
+  <span class="done"></span>
+  <svg class="glyph plus" viewBox="0 0 11 11"><path d="M5.5 .5v10M.5 5.5h10"/></svg>
+  <svg class="glyph tick" viewBox="0 0 11 11"><path pathLength="20" d="M.8 6 L4 9.1 L10.2 1.9"/></svg>
+</span>`;
+const pill = (t, inApp, k, i) => `<span class="hp${inApp ? ' saved' : ''}" data-state="idle" data-key="${k}:${i}" data-word="${SAFE(t)}">${KB}<span class="tx">${SAFE(t)}</span></span>`;
+const section = (k, title) => `<div class="sec"><p class="lbl">${title}</p><div class="pills">${lists[k].map(([t, inApp], i) => pill(t, inApp, k, i)).join('')}</div></div>`;
+
+/* Each tab varies one part; the other parts stay on their first option. */
+const TABS = {
+  w: { title: 'Waiting', frames: [0], try: 'Only the + key changes here. Compare it next to the filled pills on the phone.', opts: [
+    ['a. Grey raised key', 'Today\'s key: a white-grey raised button, lit along the top, with an ink plus.'],
+    ['b. Ink key', 'A <b>black raised key</b> with a white plus (white with a black plus in dark mode), like the Ink accent on the Search button.'],
+    ['c. Gloss', 'The grey key with a soft shine across its top, like a glass bead.'],
+    ['d. Bigger key', 'A <b>34 pt key</b> with a larger, bolder plus, so it fills more of the pill\'s height.'],
+    ['e. Orange plus', 'The grey raised key with a <b>bold orange plus</b>, hinting at the orange ring to come.'],
+    ['f. Key in its track', 'A smaller raised key sits <b>inside the raised ring</b> from the start, so you see where the progress will fill.'],
+  ]},
+  h: { title: 'Holding', frames: [1], try: 'Hold an outlined pill for one second. Let go early to see it drain.', opts: [
+    ['a. Raised ring', 'Today: the key fades into a raised grey ring, and bright orange fills it clockwise from the top.'],
+    ['b. Pie', 'The whole raised key fills like a pie, orange sweeping round until the key is solid orange.'],
+    ['c. Halo', 'The key shrinks to a small raised bead in the middle, with a <b>thicker 5.5 pt ring</b> just outside it.'],
+    ['d. Sheen', 'The raised ring, with a light-to-deep orange arc and a bright streak along its outer edge.'],
+    ['e. Groove', 'The ring is <b>cut into</b> the surface: a sunken groove, with the orange arc raised inside it.'],
+    ['f. Thick ring', 'A <b>6 pt ring</b> inside the key\'s footprint, chunkier without growing past the key.'],
+  ]},
+  a: { title: 'Added', frames: [2], try: 'Hold a pill until it fills to see the tick land.', opts: [
+    ['a. Deep green, white tick', 'A <b>darker green</b> raised key, so the white tick has proper contrast (about 4.6:1).'],
+    ['b. Bright green, dark tick', 'The bright system green with a <b>near-black green</b> tick.'],
+    ['c. Ink key, green tick', 'A <b>black raised key</b> with a bright green tick.'],
+    ['d. Mint key, green tick', 'Your pick, now on the phone: a <b>pale mint</b> raised key with a deep green tick, like the study grade tints.'],
+    ['e. Bold', 'Deep green key with an <b>extra large, extra heavy tick</b>.'],
+    ['f. Pill flashes green', 'Deep green key and white tick, and the <b>whole pill</b> tints green for that moment.'],
+  ]},
+  s: { title: 'In Vocab pill', frames: [3], try: 'The filled pills on the phone are words already in Vocab. Tap one to open it.', opts: [
+    ['a. Flat grey', 'Today: a flat grey pill with ink text.'],
+    ['b. Raised', 'A <b>raised pill</b>, lit along the top with a small shadow, like New collection. Sinks a point when pressed.'],
+    ['c. Raised, glossy', 'The raised pill with a soft shine across its top.'],
+    ['d. Ink', 'A <b>black pill with white text</b> (white with black text in dark mode). The strongest "this is yours".'],
+    ['e. Pressed in', 'Sunk into the page, as if already pressed: the word is saved, nothing left to do.'],
+    ['f. Light', 'A <b>lighter</b> flat fill, close to white, so it lifts off the grey page without a shadow.'],
+  ]},
+  u: { title: 'Not-added pill', frames: [0], try: 'The pills with a + are words not yet in Vocab. Hold one to add it.', opts: [
+    ['a. Outline', 'Today: a thin grey outline, grey text, and the + key on the left.'],
+    ['b. Sunken', 'Sunk into the page as a shallow well, with the raised + key inside it.'],
+    ['c. Faint fill', 'A <b>faint flat fill</b> with no outline, so the only raised part is the + key.'],
+    ['d. Dashed', 'A <b>dashed outline</b>, the usual "not here yet" mark.'],
+    ['e. Raised', 'The pill itself is raised (something to press), with a sunken + well in it.'],
+    ['f. Bare', 'No pill at all: just the + key and the grey word, so saved pills are the only pills.'],
+  ]},
+};
+const ORDER = ['w', 'h', 'a', 's', 'u'];
+const FRAMES = [['Waiting', 'idle', 0], ['Holding, 60%', 'hold', .6], ['Added', 'tick', 1], ['In Vocab', 'added', 1, true]];
+
+let tab = 'a', picks = { w: 0, h: 0, a: 3, s: 0, u: 0 }, toastTimer;
+const LET = 'abcdef';
+const classes = () => ORDER.map(t => `${t}-${LET[picks[t]]}`).join(' ');
+
+function toast(msg) {
+  const t = document.getElementById('toast'); if (!t) return;
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1400);
+}
+function setP(el, p) {
+  el._p = p;
+  el.style.setProperty('--p', p);
+  for (const c of el.querySelectorAll('.arc, .spec')) { c.style.strokeDashoffset = 100 - p * 100; c.style.opacity = p < 0.01 ? 0 : 1; }
+}
+
+function render() {
+  const cls = classes();
+  document.querySelector('.stage').setAttribute('data-theme', theme);
+  const scr = document.getElementById('screen');
+  scr.className = `screen ${cls}`;
+  scr.innerHTML = `
+    <div class="island"></div><div class="clock">9:41</div>
+    <div class="toast" id="toast"></div>
+    <div class="top"><div class="x">${X}</div><div class="edit">${PEN}</div></div>
+    <div class="body">
+      <div class="head"><p class="word">lambent</p><div class="speak">${SPEAK}</div></div>
+      ${section('syn', 'Synonyms')}
+      ${section('ant', 'Antonyms')}
+      <div style="height:40px"></div>
+    </div>
+    <div class="bar"><div class="back">${UP}</div><div class="next">Definitions${CHEV}</div></div>`;
+  scr.querySelectorAll('.hp').forEach(el => setP(el, 0));
+
+  const st = document.getElementById('states');
+  st.setAttribute('data-theme', theme);
+  st.className = `states app ${cls}`;
+  const on = TABS[tab].frames;
+  st.innerHTML = FRAMES.map(([label, state, p, saved], i) =>
+    `<figure class="${on.includes(i) ? '' : 'dim'}"><span class="hp${saved ? ' saved' : ''}" data-state="${state}" data-p="${p}">${KB}<span class="tx">glowing</span></span><figcaption>${i + 1}. ${label}</figcaption></figure>`).join('');
+  st.querySelectorAll('.hp').forEach(el => setP(el, +el.dataset.p));
+}
+
+/* Hold: 1 s linear fill. Early release drains in 0.2 s. Full: tick for 0.6 s, then the pill fills. */
+const HOLD = 1000, DRAIN = 200, TICK = 600;
+function run(el, to, ms, ease, done) {
+  cancelAnimationFrame(el._raf);
+  const from = el._p || 0, t0 = performance.now(), dur = ms * Math.abs(to - from);
+  const step = now => {
+    const k = Math.min(1, (now - t0) / Math.max(1, dur));
+    setP(el, from + (to - from) * ease(k));
+    if (k < 1) el._raf = requestAnimationFrame(step); else done && done();
+  };
+  el._raf = requestAnimationFrame(step);
+}
+const linear = k => k, easeOut = k => 1 - Math.pow(1 - k, 4);
+function press(el) {
+  if (el.dataset.state !== 'idle' || el.classList.contains('saved')) return;
+  el.classList.add('pressed');
+  el.dataset.state = 'hold';
+  run(el, 1, HOLD, linear, () => complete(el));
+}
+function release(el) {
+  el.classList.remove('pressed');
+  if (el.dataset.state !== 'hold') return;
+  el.dataset.state = 'idle';
+  run(el, 0, DRAIN, easeOut);
+}
+function complete(el) {
+  el.classList.remove('pressed');
+  el.dataset.state = 'tick';
+  toast('Word added');
+  setTimeout(() => {
+    if (!document.body.contains(el)) return;
+    el.dataset.state = 'added';
+    const [k, i] = el.dataset.key.split(':'); lists[k][+i][1] = 1;
+    setTimeout(() => { if (document.body.contains(el)) { el.classList.add('saved'); el.dataset.state = 'idle'; setP(el, 0); } }, 320);
+  }, TICK);
+}
+const scr = document.getElementById('screen');
+scr.addEventListener('pointerdown', ev => {
+  const el = ev.target.closest('.hp'); if (!el) return;
+  if (el.classList.contains('saved')) { el.classList.add('pressed'); return; }
+  ev.preventDefault(); press(el);
+});
+const up = ev => {
+  scr.querySelectorAll('.hp.pressed').forEach(el => {
+    if (el.classList.contains('saved')) { el.classList.remove('pressed'); if (ev.type === 'pointerup' && el.contains(ev.target)) toast(`Opens ${el.dataset.word}`); }
+    else release(el);
+  });
+};
+addEventListener('pointerup', up); addEventListener('pointercancel', up);
+scr.addEventListener('pointerout', ev => { const el = ev.target.closest('.hp'); if (el && !el.contains(ev.relatedTarget)) { if (el.classList.contains('saved')) el.classList.remove('pressed'); else release(el); } });
+scr.addEventListener('contextmenu', ev => { if (ev.target.closest('.hp')) ev.preventDefault(); });
+
+/* Marks, kept in this browser */
+const KEY = 'vocab-hold-to-add-styles-v3';
+const GLYPH = { love: '😍', yes: '👍', meh: '😐', no: '👎', hate: '😡' };
+let marks = {};
+try { marks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { marks = {}; }
+const saveMarks = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (e) {} };
+const keyOf = (t, o) => `${TABS[t].title}: ${o[0]}`;
+const cur = () => TABS[tab].opts[picks[tab]];
+function showMarks() {
+  const opts = TABS[tab].opts, m = marks[keyOf(tab, cur())];
+  document.querySelectorAll('[data-mark]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mark === m));
+  const n = v => opts.filter(o => marks[keyOf(tab, o)] === v).length;
+  const marked = ['love', 'yes', 'meh', 'no', 'hate'].reduce((a, v) => a + n(v), 0);
+  document.getElementById('tally').textContent =
+    `${TABS[tab].title}: ${n('love')} love · ${n('yes')} like · ${n('meh')} neutral · ${n('no')} don't like · ${n('hate')} hate · ${opts.length - marked} unmarked`;
+  document.getElementById('count').innerHTML = `${picks[tab] + 1} / ${opts.length}${m ? ` ${GLYPH[m]}` : ''}`;
+}
+function choose(i) {
+  const opts = TABS[tab].opts;
+  picks[tab] = (i + opts.length) % opts.length;
+  const [name, desc] = cur();
+  document.getElementById('round').textContent = TABS[tab].title;
+  document.getElementById('name').textContent = name;
+  document.getElementById('desc').innerHTML = desc;
+  document.getElementById('try').textContent = TABS[tab].try;
+  drawCombo();
+  render(); showMarks();
+}
+function drawCombo() {
+  document.getElementById('combo').innerHTML = ORDER.map(t => `<div class="crow${t === tab ? ' focus' : ''}" data-part="${t}">
+    <span class="part">${TABS[t].title}</span>
+    <span class="chips">${TABS[t].opts.map((o, i) => {
+      const m = marks[keyOf(t, o)];
+      return `<button class="chip" data-part="${t}" data-opt="${i}" aria-pressed="${picks[t] === i}" title="${o[0]}">${LET[i]}${m ? `<span class="m">${GLYPH[m]}</span>` : ''}</button>`;
+    }).join('')}</span></div>`).join('');
+}
+document.getElementById('combo').addEventListener('click', ev => {
+  const chip = ev.target.closest('.chip'), row = ev.target.closest('.crow');
+  if (!row) return;
+  tab = row.dataset.part;
+  choose(chip ? +chip.dataset.opt : picks[tab]);
+});
+document.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => {
+  const k = keyOf(tab, cur());
+  if (marks[k] === b.dataset.mark) delete marks[k]; else marks[k] = b.dataset.mark;
+  saveMarks(); showMarks(); drawCombo();
+}));
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => {
+  theme = b.dataset.themeBtn;
+  document.querySelectorAll('[data-theme-btn]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  render();
+}));
+document.getElementById('reset').addEventListener('click', () => { resetLists(); render(); });
+document.getElementById('copy').addEventListener('click', async () => {
+  const LBL = { love: 'I like it very much', yes: 'I like it', meh: 'Neutral', no: "I don't like it", hate: 'I hate it very much' };
+  const text = 'Hold-to-add button styles feedback\n\nMy combination: ' + ORDER.map(t => `${TABS[t].title} ${TABS[t].opts[picks[t]][0]}`).join(' · ') + '\n\n' + ORDER.map(t => {
+    const rows = TABS[t].opts.map(o => marks[keyOf(t, o)] ? `- ${o[0]}: ${LBL[marks[keyOf(t, o)]]}` : null).filter(Boolean);
+    return `${TABS[t].title}:\n${rows.join('\n') || '- (none marked)'}`;
+  }).join('\n\n');
+  const btn = document.getElementById('copy');
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); btn.textContent = 'Copied'; } catch (e2) { btn.textContent = 'Copy failed'; }
+    ta.remove();
+  }
+  setTimeout(() => { btn.textContent = 'Copy my response'; }, 1600);
+});
+document.getElementById('prev').addEventListener('click', () => choose(picks[tab] - 1));
+document.getElementById('nextopt').addEventListener('click', () => choose(picks[tab] + 1));
+addEventListener('keydown', ev => { if (ev.key === 'ArrowRight') choose(picks[tab] + 1); if (ev.key === 'ArrowLeft') choose(picks[tab] - 1); });
+function fit() {
+  const s = innerWidth > 680 ? 0.78 : Math.min(0.78, (innerWidth - 32) / 390);
+  document.querySelector('.stage').style.setProperty('--s', Math.max(0.5, s).toFixed(3));
+}
+addEventListener('resize', fit);
+fit(); choose(picks[tab]);
+</script>
+</body>
+</html>

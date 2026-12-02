@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synonym Pills</title>
+<style>
+.app {
+  --card: #eaeaea; --control: #e6e6e6; --row: #f3f3f3;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --grain-op: .09;
+  --accent: #121212; --on-accent: #f5f5f5;
+}
+.app[data-theme="dark"] {
+  --card: #1c1c1c; --control: #292929; --row: #292929;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --grain-op: .06;
+  --accent: #f5f5f5; --on-accent: #121212;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); color: var(--fg); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1000px; margin: 0 auto; }
+@media (max-width: 680px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+/* Panel */
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 8px; max-width: 400px; }
+.desc b { color: var(--fg); font-weight: 600; }
+.try { font-size: 13px; line-height: 1.45; color: var(--muted-fg); margin: 0 0 18px; max-width: 400px; min-height: 38px; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 22px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.copy, .reset { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--fg); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.reset { border-color: var(--line); font-weight: 500; }
+
+/* Phone */
+.stage { position: relative; width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: calc(54px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .78; flex: none; }
+.screen { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--card); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; }
+.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain-op);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; }
+.clock { position: absolute; top: 20px; left: 48px; font-size: 17px; font-weight: 600; }
+.top { position: absolute; top: 67px; left: 32px; right: 32px; height: 36px; display: flex; align-items: center; justify-content: space-between; z-index: 3; }
+.top .x { width: 36px; height: 36px; border-radius: 50%; background: var(--control); display: grid; place-items: center; transition: opacity 200ms; }
+.top .edit { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--control); display: grid; place-items: center; font-size: 15px; font-weight: 600; cursor: pointer; user-select: none; transition: background 200ms, color 200ms; }
+.top .edit.done { background: var(--accent); color: var(--on-accent); }
+.editing .top .x { opacity: 0; }
+.body { position: absolute; left: 32px; right: 32px; top: 131px; bottom: 150px; overflow-y: auto; scrollbar-width: none; }
+.body::-webkit-scrollbar { display: none; }
+.head { display: flex; align-items: center; gap: 8px; margin-bottom: 26px; }
+.word { font-size: 44px; font-weight: 700; line-height: 52px; letter-spacing: -.01em; margin: 0; }
+.speak { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink3); }
+.bar { position: absolute; left: 24px; right: 24px; bottom: 42px; display: flex; align-items: center; z-index: 2; transition: opacity 200ms, filter 200ms; }
+.editing .bar { opacity: 0; filter: blur(3px); pointer-events: none; }
+.back { width: 56px; height: 56px; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.next { height: 56px; border-radius: 28px; background: var(--control); display: flex; align-items: center; gap: 10px; padding: 0 22px; font-size: 18px; font-weight: 600; margin-left: auto; }
+.toast { position: absolute; left: 50%; top: 58px; transform: translate(-50%, -12px); opacity: 0; filter: blur(4px); z-index: 5; pointer-events: none;
+  background: var(--ink); color: var(--card); font-size: 15px; font-weight: 600; padding: 11px 18px; border-radius: 22px; white-space: nowrap;
+  transition: opacity 250ms, transform 300ms cubic-bezier(.2,.9,.3,1), filter 250ms; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); filter: blur(0); }
+
+/* Section label: page type, .ink2 */
+.lbl { font-size: 28px; font-weight: 600; line-height: 33px; color: var(--ink2); margin: 0 0 20px; }
+.sec + .sec { margin-top: 52px; }
+.note { font-size: 15px; line-height: 20px; color: var(--ink4); font-weight: 500; margin: 14px 0 0; }
+
+/* Pills: BigPill, 44 pt, 17 pt semibold */
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { height: 44px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; font-size: 17px; font-weight: 600; white-space: nowrap;
+  cursor: pointer; user-select: none; transition: transform 120ms, opacity 250ms, filter 250ms, background 200ms, color 200ms, box-shadow 200ms; position: relative; }
+.pill:active { transform: scale(.97); }
+.pill.in { background: var(--control); color: var(--ink); }
+.pill .xm { color: var(--ink3); display: inline-grid; place-items: center; margin-right: -4px; }
+.pill.leaving { opacity: 0; filter: blur(4px); transform: scale(.92); }
+.pill.arriving { animation: arrive 300ms cubic-bezier(.2,.9,.3,1); }
+@keyframes arrive { from { opacity: 0; filter: blur(4px); transform: scale(.92); } }
+.field { height: 44px; border-radius: 22px; display: inline-flex; align-items: center; padding: 0 18px; outline: 1.5px dashed var(--ink4); outline-offset: -1.5px; }
+.field input { font: inherit; font-size: 17px; font-weight: 600; color: var(--ink); background: none; border: 0; outline: 0; width: 110px; padding: 0; }
+.field input::placeholder { color: var(--ink4); }
+.actions { display: flex; gap: 8px; margin-top: 28px; }
+.small { height: 40px; border-radius: 20px; background: var(--control); display: inline-flex; align-items: center; gap: 6px; padding: 0 16px 0 14px; font-size: 16px; font-weight: 600; color: var(--ink); cursor: pointer; user-select: none; }
+.small.off { opacity: .4; pointer-events: none; }
+
+/* a. Outline */
+.o-a .pill.out { box-shadow: inset 0 0 0 1.5px var(--control); color: var(--ink3); }
+/* b. Bare text */
+.o-b .pill.out { color: var(--ink4); padding: 0 8px; }
+.o-b.editing .pill.out { box-shadow: inset 0 0 0 1.5px var(--control); color: var(--ink3); padding: 0 18px; }
+/* c. Faded fill */
+.o-c .pill.out { background: color-mix(in srgb, var(--control) 50%, transparent); color: var(--ink4); }
+/* d. Rows in edit */
+.rows { display: grid; gap: 8px; }
+.rowi { height: 56px; border-radius: 16px; background: var(--row); display: flex; align-items: center; padding: 0 8px 0 18px; font-size: 17px; font-weight: 600; transition: opacity 250ms, filter 250ms, transform 250ms; }
+.rowi.out { color: var(--ink3); }
+.rowi .tag { font-size: 13px; font-weight: 500; color: var(--ink4); margin-left: 10px; }
+.rowi .rm { margin-left: auto; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--ink3); cursor: pointer; }
+.rowi.leaving { opacity: 0; filter: blur(4px); transform: scale(.97); }
+.rowi.arriving { animation: arrive 300ms cubic-bezier(.2,.9,.3,1); }
+.rowi.addrow { background: none; box-shadow: inset 0 0 0 1.5px var(--control); color: var(--ink); cursor: pointer; gap: 8px; }
+.rowi.addrow input { font: inherit; color: var(--ink); background: none; border: 0; outline: 0; flex: 1; padding: 0; }
+.rowi.addrow input::placeholder { color: var(--ink4); }
+/* e. Tap to strike */
+.o-e .pill.out { box-shadow: inset 0 0 0 1.5px var(--control); color: var(--ink3); }
+.o-e .pill.struck { background: none; box-shadow: inset 0 0 0 1.5px var(--control); color: var(--ink4); text-decoration: line-through; text-decoration-thickness: 2px; }
+.o-e .pill.struck.in { box-shadow: inset 0 0 0 1.5px var(--control); }
+.o-e .pill.addp { box-shadow: inset 0 0 0 1.5px var(--control); color: var(--ink); padding-left: 14px; gap: 6px; }
+/* Minus badges (c in edit) */
+.badge { position: absolute; top: -6px; left: -6px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink3); color: var(--card); display: grid; place-items: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage app" data-theme="light"><div class="screen" id="screen"></div></div>
+  <div class="panel">
+    <p class="round" id="round"></p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <p class="try" id="try"></p>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous option">←</button>
+      <span class="count" id="count"></span>
+      <button id="nextopt" aria-label="Next option">→</button>
+    </div>
+    <div class="verdict">
+      <button data-mark="hate" title="I hate it very much" aria-label="I hate it very much">😡</button>
+      <button data-mark="no" title="I don't like it" aria-label="I don't like it">👎</button>
+      <button data-mark="meh" title="Neutral" aria-label="Neutral">😐</button>
+      <button data-mark="yes" title="I like it" aria-label="I like it">👍</button>
+      <button data-mark="love" title="I like it very much" aria-label="I like it very much">😍</button>
+    </div>
+    <div class="tally" id="tally"></div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Mode">
+        <button data-mode="view" aria-pressed="true">View</button>
+        <button data-mode="edit" aria-pressed="false">Edit</button>
+      </div>
+      <div class="seg" role="group" aria-label="Appearance">
+        <button data-theme-btn="light" aria-pressed="true">Light</button>
+        <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button class="reset" id="reset">Reset words</button>
+      <button class="copy" id="copy">Copy my response</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* in: the word is saved in Vocab (tap opens it). Otherwise it's only a word in this list. */
+const START = {
+  syn: [['luminous', 1], ['glowing', 0], ['radiant', 1], ['flickering', 0], ['gleaming', 0], ['incandescent', 0]],
+  ant: [['dull', 0], ['leaden', 1], ['harsh', 0]],
+};
+let lists, editing = false, theme = 'light', entering = null, struck = new Set();
+const resetLists = () => { lists = { syn: START.syn.map(x => [...x]), ant: START.ant.map(x => [...x]) }; struck = new Set(); entering = null; };
+resetLists();
+
+const X = '<svg width="15" height="15" viewBox="0 0 15 15"><path d="M3 3l9 9M12 3l-9 9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const XS = '<svg width="11" height="11" viewBox="0 0 11 11"><path d="M2 2l7 7M9 2l-7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const XR = '<svg width="13" height="13" viewBox="0 0 13 13"><path d="M2.5 2.5l8 8M10.5 2.5l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const MINUS = '<svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 5h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const PLUS = '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1.5v9M1.5 6h9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const SPARK = '<svg width="13" height="13" viewBox="0 0 14 14"><path d="M7 1.5c.5 2.8 1.7 4 4.5 4.5v1c-2.8.5-4 1.7-4.5 4.5h-1c-.5-2.8-1.7-4-4.5-4.5V6c2.8-.5 4-1.7 4.5-4.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+const SPEAK = '<svg width="22" height="18" viewBox="0 0 22 18"><path d="M1 6h4l5-5v16l-5-5H1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 5.5a4.6 4.6 0 0 1 0 7M16.5 2.5a8.8 8.8 0 0 1 0 13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+const CHEV = '<svg width="15" height="9" viewBox="0 0 16 10"><path d="M2 2l6 6 6-6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const UP = '<svg width="15" height="9" viewBox="0 0 16 10"><path d="M2 8l6-6 6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+const LABEL = { syn: 'Synonyms', ant: 'Antonyms' };
+const SAFE = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* Shared pieces */
+const viewPill = ([t, inApp]) => `<span class="pill ${inApp ? 'in' : 'out'}" data-tap="${SAFE(t)}" data-in="${inApp}">${SAFE(t)}</span>`;
+const xPill = (k, i, [t, inApp]) => `<span class="pill ${inApp ? 'in' : 'out'}" data-rm="${k}:${i}">${SAFE(t)}<span class="xm">${XS}</span></span>`;
+const fieldPill = k => entering === k ? `<span class="field"><input data-field="${k}" placeholder="Add word" autocomplete="off" autocapitalize="off" spellcheck="false"></span>` : '';
+const actionRow = k => entering ? '' : `<div class="actions"><span class="small" data-add="${k}">${PLUS}Add</span><span class="small">${SPARK}Write with AI</span></div>`;
+const section = (k, inner) => `<div class="sec"><p class="lbl">${LABEL[k]}</p>${inner}</div>`;
+
+const ALL = [
+  ['Dim pills', 'a. Outline', 'In <b>View</b>, words saved in Vocab are filled pills that open their page. The rest keep today\'s outlined pill, minus the plus: grey text in a thin ring. Nothing happens when you tap them. In <b>Edit</b>, every pill gets an × and taps remove it from this list. Add and Write with AI sit under each list, as now.',
+    k => editing
+      ? `<div class="pills">${lists[k].map((p, i) => xPill(k, i, p)).join('')}${fieldPill(k)}</div>${actionRow(k)}`
+      : `<div class="pills">${lists[k].map(viewPill).join('')}</div>`],
+  ['Dim pills', 'b. Bare text', 'In View, words not in Vocab lose the pill shape: plain light-grey words in the same flow, so only saved words look tappable. In Edit they become outlined pills with an ×, so all of them can be removed in the same way.',
+    k => editing
+      ? `<div class="pills">${lists[k].map((p, i) => xPill(k, i, p)).join('')}${fieldPill(k)}</div>${actionRow(k)}`
+      : `<div class="pills">${lists[k].map(viewPill).join('')}</div>`],
+  ['Dim pills', 'c. Faded fill, minus badges', 'All words are filled pills. The ones not in Vocab are filled at half strength with lighter text. In Edit, a small minus badge sits on each pill\'s corner (as on the iOS Home Screen) and tapping the pill removes it. The pills keep their own look, so you can still see which ones are saved.',
+    k => editing
+      ? `<div class="pills" style="padding:6px 0 0 6px">${lists[k].map(([t, inApp], i) => `<span class="pill ${inApp ? 'in' : 'out'}" data-rm="${k}:${i}"><span class="badge">${MINUS}</span>${SAFE(t)}</span>`).join('')}${fieldPill(k)}</div>${actionRow(k)}`
+      : `<div class="pills">${lists[k].map(viewPill).join('')}</div>`],
+  ['Dim pills', 'd. Pills in view, rows in edit', 'View is option a. In Edit the pills become a list of rows, one word per row, with an × at the end and "In Vocab" next to saved words. The last row is a field for adding a word. This takes more room, but the × is a larger target and the note answers "will this delete my card?"',
+    k => editing
+      ? `<div class="rows">${lists[k].map(([t, inApp], i) => `<div class="rowi ${inApp ? 'in' : 'out'}" data-row="${k}:${i}">${SAFE(t)}${inApp ? '<span class="tag">In Vocab</span>' : ''}<span class="rm" data-rm="${k}:${i}">${XR}</span></div>`).join('')}
+         <div class="rowi addrow">${PLUS}<input data-field="${k}" data-rowfield="1" placeholder="Add ${k === 'syn' ? 'synonym' : 'antonym'}" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>`
+      : `<div class="pills">${lists[k].map(viewPill).join('')}</div>`],
+  ['Dim pills', 'e. Tap to strike through', 'View is option a. In Edit, tapping a pill strikes it through instead of removing it at once. Tap it again to bring it back, and Done removes everything struck through. No × marks, so the pills look the same in both modes. An "Add" pill at the end of the row opens a field right there.',
+    k => editing
+      ? `<div class="pills">${lists[k].map(([t, inApp], i) => `<span class="pill ${inApp ? 'in' : 'out'}${struck.has(k + ':' + t) ? ' struck' : ''}" data-strike="${k}:${SAFE(t)}">${SAFE(t)}</span>`).join('')}${entering === k ? fieldPill(k) : `<span class="pill addp" data-add="${k}">${PLUS}Add</span>`}</div>`
+      : `<div class="pills">${lists[k].map(viewPill).join('')}</div>`],
+];
+const TRY = {
+  view: 'Tap a filled pill: it opens that word. Tap a dim one: nothing happens. Tap Edit on the phone to switch to edit mode.',
+  edit: 'Remove a few words and add one of your own. Removing only takes a word off this list; a saved word stays in your Vocab. Tap Done to finish.',
+};
+
+let pick = 0, toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast'); if (!t) return;
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1400);
+}
+
+function render(arrive) {
+  const draw = ALL[pick][3];
+  const stage = document.querySelector('.stage');
+  stage.setAttribute('data-theme', theme);
+  const scr = document.getElementById('screen');
+  const scroll = scr.querySelector('.body')?.scrollTop || 0;
+  scr.className = `screen o-${'abcde'[pick]}${editing ? ' editing' : ''}`;
+  scr.innerHTML = `
+    <div class="island"></div><div class="clock">9:41</div>
+    <div class="toast" id="toast"></div>
+    <div class="top"><div class="x">${X}</div><div class="edit${editing ? ' done' : ''}" id="editbtn">${editing ? 'Done' : 'Edit'}</div></div>
+    <div class="body">
+      <div class="head"><p class="word">lambent</p><div class="speak">${SPEAK}</div></div>
+      ${section('syn', draw('syn'))}
+      ${section('ant', draw('ant'))}
+      ${editing && pick !== 3 ? '<p class="note" style="margin-top:36px">Removing a word only takes it off this list.</p>' : ''}
+      <div style="height:40px"></div>
+    </div>
+    <div class="bar"><div class="back">${UP}</div><div class="next">Definitions${CHEV}</div></div>`;
+  scr.querySelector('.body').scrollTop = scroll;
+  if (arrive) scr.querySelectorAll(`[data-rm="${arrive}"], [data-strike="${arrive}"]`).forEach(el => (el.closest('.rowi') || el).classList.add('arriving'));
+  if (entering) scr.querySelector(`[data-field="${entering}"]`)?.focus();
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.mode === 'edit') === editing));
+  document.getElementById('try').textContent = editing ? TRY.edit : TRY.view;
+}
+
+function setEditing(on) {
+  if (!on) {
+    // Done: commit strikes (e), drop an open field.
+    if (struck.size) for (const k of ['syn', 'ant']) lists[k] = lists[k].filter(([t]) => !struck.has(k + ':' + t));
+    struck = new Set(); entering = null;
+  }
+  editing = on; render();
+}
+
+function commitField(input) {
+  const k = input.dataset.field, v = input.value.trim().toLowerCase();
+  entering = null;
+  if (v && !lists[k].some(([t]) => t === v)) { lists[k].push([v, 0]); render(`${k}:${lists[k].length - 1}`); return v; }
+  render(); return null;
+}
+
+document.getElementById('screen').addEventListener('click', ev => {
+  const el = ev.target.closest('[data-tap],[data-rm],[data-add],[data-strike],#editbtn,.addrow');
+  if (!el) return;
+  if (el.id === 'editbtn') return setEditing(!editing);
+  if (el.dataset.tap !== undefined) { if (el.dataset.in === '1') toast(`Opens ${el.dataset.tap}`); return; }
+  if (el.dataset.rm) {
+    const [k, i] = el.dataset.rm.split(':'); const [t, inApp] = lists[k][+i];
+    const node = el.closest('.rowi') || el;
+    node.classList.add('leaving');
+    setTimeout(() => { lists[k].splice(+i, 1); render(); toast(inApp ? `${t} removed · still in Vocab` : `${t} removed`); }, 220);
+    return;
+  }
+  if (el.dataset.strike) {
+    const key = el.dataset.strike;
+    struck.has(key) ? struck.delete(key) : struck.add(key);
+    el.classList.toggle('struck');
+    return;
+  }
+  if (el.dataset.add) { entering = el.dataset.add; render(); return; }
+  if (el.classList.contains('addrow')) el.querySelector('input').focus();
+});
+document.getElementById('screen').addEventListener('keydown', ev => {
+  if (ev.target.dataset?.field === undefined) return;
+  ev.stopPropagation();
+  if (ev.key === 'Enter') { const v = commitField(ev.target); if (v) toast(`${v} added`); if (pick === 3) setTimeout(() => document.querySelector(`[data-field="${ev.target.dataset.field}"]`)?.focus(), 0); }
+  if (ev.key === 'Escape') { entering = null; render(); }
+});
+document.getElementById('screen').addEventListener('focusout', ev => {
+  const f = ev.target; if (f.dataset?.field === undefined) return;
+  setTimeout(() => { if (!document.body.contains(f)) return; if (f.value.trim()) commitField(f); else if (entering) { entering = null; render(); } }, 120);
+});
+
+/* Marks, kept in this browser */
+const KEY = 'vocab-synonym-pills-marks-v1';
+const GLYPH = { love: '😍', yes: '👍', meh: '😐', no: '👎', hate: '😡' };
+let marks = {};
+try { marks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { marks = {}; }
+const saveMarks = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (e) {} };
+const keyOf = o => o[1];
+function showMarks() {
+  const m = marks[keyOf(ALL[pick])];
+  document.querySelectorAll('[data-mark]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mark === m));
+  const n = v => ALL.filter(o => marks[keyOf(o)] === v).length;
+  const marked = ['love', 'yes', 'meh', 'no', 'hate'].reduce((a, v) => a + n(v), 0);
+  document.getElementById('tally').textContent =
+    `${n('love')} love · ${n('yes')} like · ${n('meh')} neutral · ${n('no')} don't like · ${n('hate')} hate · ${ALL.length - marked} unmarked`;
+  document.getElementById('count').innerHTML = `${pick + 1} / ${ALL.length}${m ? ` ${GLYPH[m]}` : ''}`;
+}
+function choose(i) {
+  pick = (i + ALL.length) % ALL.length;
+  const [round, name, desc] = ALL[pick];
+  document.getElementById('round').textContent = round;
+  document.getElementById('name').textContent = name;
+  document.getElementById('desc').innerHTML = desc;
+  struck = new Set(); entering = null;
+  render(); showMarks();
+}
+document.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => {
+  const k = keyOf(ALL[pick]);
+  if (marks[k] === b.dataset.mark) delete marks[k]; else marks[k] = b.dataset.mark;
+  saveMarks(); showMarks();
+}));
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => setEditing(b.dataset.mode === 'edit')));
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => {
+  theme = b.dataset.themeBtn;
+  document.querySelectorAll('[data-theme-btn]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  render();
+}));
+document.getElementById('reset').addEventListener('click', () => { resetLists(); render(); });
+document.getElementById('copy').addEventListener('click', async () => {
+  const list = v => ALL.filter(o => marks[keyOf(o)] === v).map(o => `- ${keyOf(o)}`).join('\n') || '- (none)';
+  const text = `Synonym pills feedback\n\nI like it very much:\n${list('love')}\n\nI like it:\n${list('yes')}\n\nNeutral:\n${list('meh')}\n\nI don't like it:\n${list('no')}\n\nI hate it very much:\n${list('hate')}`;
+  const btn = document.getElementById('copy');
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); btn.textContent = 'Copied'; } catch (e2) { btn.textContent = 'Copy failed'; }
+    ta.remove();
+  }
+  setTimeout(() => { btn.textContent = 'Copy my response'; }, 1600);
+});
+document.getElementById('prev').addEventListener('click', () => choose(pick - 1));
+document.getElementById('nextopt').addEventListener('click', () => choose(pick + 1));
+addEventListener('keydown', ev => {
+  if (ev.target.tagName === 'INPUT') return;
+  if (ev.key === 'ArrowRight') choose(pick + 1); if (ev.key === 'ArrowLeft') choose(pick - 1);
+});
+function fit() {
+  const s = innerWidth > 680 ? 0.78 : Math.min(0.78, (innerWidth - 32) / 390);
+  document.querySelector('.stage').style.setProperty('--s', Math.max(0.5, s).toFixed(3));
+}
+addEventListener('resize', fit);
+fit(); choose(0);
+</script>
+</body>
+</html>

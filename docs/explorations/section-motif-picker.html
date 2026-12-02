@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section Motifs</title>
+<style>
+.app {
+  --card: #eaeaea; --control: #e6e6e6;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --ink5: #cccccc; --grain-op: .09;
+}
+.app[data-theme="dark"] {
+  --card: #1c1c1c; --control: #292929;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --ink5: #3a3a3a; --grain-op: .06;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 12px 0 24px; font-family: var(--font-sans, var(--sf)); color: var(--fg); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1040px; margin: 0 auto; }
+@media (max-width: 700px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+/* Panel */
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 14px; max-width: 460px; }
+.spec { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 460px; margin: 0 0 18px; }
+.spec .cell { background: var(--card); border-radius: 18px; padding: 14px 10px 12px; display: grid; justify-items: center; gap: 8px; text-align: center; font-family: var(--sf); }
+.spec .cell b { font-size: 12px; font-weight: 600; color: var(--ink); }
+.spec .cell span { font-size: 11px; line-height: 1.35; color: var(--ink3); }
+.spec .srow { grid-column: 1 / -1; margin: 6px 0 0; font-family: var(--sf); font-size: 12px; font-weight: 600; color: var(--muted-fg); }
+.spec .srow.on { color: var(--fg); }
+.spec .cell { border: 0; cursor: pointer; position: relative; transition: opacity .2s, box-shadow .2s; }
+.spec .motif.in { animation: none; }
+.spec .cell.sel { box-shadow: inset 0 0 0 2px var(--ink); }
+.spec .cell.sel::after { content: "✓"; position: absolute; top: 8px; right: 10px; font-size: 12px; font-weight: 700; color: var(--ink); }
+.chips { display: flex; gap: 8px; flex-basis: 100%; flex-wrap: wrap; }
+.chips button { width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; background: var(--c); box-shadow: 0 0 0 2px transparent; transition: box-shadow .2s; }
+.chips button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--background, #fff), 0 0 0 4px var(--fg); }
+.presets { display: flex; gap: 8px; margin: -6px 0 18px; flex-wrap: wrap; }
+.presets button { font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; cursor: pointer; }
+.phones { display: flex; gap: 16px; align-items: flex-start; }
+.phones figure { margin: 0; display: grid; gap: 8px; justify-items: center; }
+.phones figcaption { font-size: 13px; font-weight: 600; color: var(--muted-fg); }
+.phones.two .stage { --s: .62; }
+@media (max-width: 960px) { .wrap.cmp { grid-template-columns: 1fr; justify-items: center; } .wrap.cmp .panel { justify-self: stretch; } }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 20px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; max-width: 520px; }
+.tl { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; flex-basis: 100%; margin: 6px 0 -2px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 24px; padding: 2px; }
+.seg button { white-space: nowrap; font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.copy, .replay { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--fg); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.replay { border-color: var(--line); }
+
+/* Phone: iPhone 11 Pro, 375 × 812, the word page as built */
+.stage { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); border-radius: calc(50px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .82; flex: none; }
+@media (max-width: 420px) { .stage { --s: .8; } }
+.screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--card); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; }
+.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain-op); z-index: 20;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.notch { position: absolute; top: 0; left: 50%; width: 210px; height: 30px; margin-left: -105px; background: #000; border-radius: 0 0 20px 20px; z-index: 12; }
+.clock { position: absolute; top: 14px; left: 30px; font-size: 15px; font-weight: 600; z-index: 12; }
+.top { position: absolute; top: 52px; left: 20px; right: 20px; height: 36px; display: flex; align-items: center; justify-content: space-between; z-index: 11; }
+.circ { width: 36px; height: 36px; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.bar { position: absolute; left: 20px; right: 20px; bottom: 34px; height: 56px; display: flex; align-items: center; z-index: 11; }
+.back { width: 56px; height: 56px; border-radius: 50%; background: var(--control); display: grid; place-items: center; cursor: pointer; transition: opacity 200ms; }
+.back.off { opacity: 0; pointer-events: none; }
+.next { height: 56px; border-radius: 28px; background: var(--control); display: flex; align-items: center; gap: 30px; padding: 0 22px 0 24px; font-size: 18px; font-weight: 600; margin-left: auto; cursor: pointer; user-select: none; }
+.head { position: absolute; left: 32px; right: 32px; top: 112px; }
+.word { font-size: 38px; font-weight: 700; line-height: 45px; letter-spacing: -.6px; margin: 0; white-space: nowrap; }
+.spk { color: var(--ink3); margin-left: 12px; vertical-align: 2px; }
+.scroll { position: absolute; left: 0; right: 0; top: 173px; bottom: 102px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 32px, #000 calc(100% - 108px), #000 calc(100% - 86px), rgba(0,0,0,.5) calc(100% - 43px), transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 32px, #000 calc(100% - 108px), #000 calc(100% - 86px), rgba(0,0,0,.5) calc(100% - 43px), transparent 100%); }
+.scroll::-webkit-scrollbar { display: none; }
+.stack { padding: 32px 32px 108px; display: flex; flex-direction: column; gap: 88px; }
+.sec { position: relative; isolation: isolate; min-height: 333px; }
+.sec:last-child { min-height: 397px; }
+.lbl { position: relative; font-size: 28px; font-weight: 600; line-height: 33px; color: var(--ink2); margin: 0 0 20px; display: flex; align-items: center; }
+.lbl2 { margin-top: 56px; }
+.defs { display: grid; gap: 32px; }
+.def, .ex { font-size: 24px; font-weight: 500; line-height: 29px; color: var(--ink3); margin: 0; letter-spacing: -.2px; }
+.ex i { font-style: italic; color: var(--ink2); }
+.mark { font-size: 15px; font-weight: 400; color: var(--ink4); }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { height: 44px; border-radius: 22px; display: inline-flex; align-items: center; padding: 0 18px; font-size: 17px; font-weight: 600; white-space: nowrap; }
+.pill.in { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+.pill.out { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink3); }
+
+/* Placements */
+.mw { display: block; flex: none; }
+.mw svg { display: block; overflow: visible; }
+.mw.beside { margin-right: 12px; }
+.mw.after { margin-left: 12px; }
+.mw.above { margin-bottom: 14px; }
+.mw.corner { position: absolute; right: -12px; top: -30px; }
+.mw.right { margin-left: auto; }
+
+/* Motion: entrance when a section comes into view, then an optional slow idle loop */
+.motif .p, .motif .i, .motif .root, .motif .ri { transform-box: fill-box; transform-origin: center; }
+.motif .i, .motif .ri { --idle: none; --dur: 3.2s; --id: 0s; }
+.motif.pre .p, .motif.pre .root { opacity: 0; }
+.motif.in { animation: m-blur .5s cubic-bezier(.2,.8,.2,1) both; }
+.motif.in .p, .motif.in .root { animation-duration: .6s; animation-timing-function: cubic-bezier(.2,.9,.25,1); animation-fill-mode: both; animation-delay: var(--d, 0ms); animation-name: a-fade; }
+.motif.in .a-drop { animation-name: a-drop; }
+.motif.in .a-rise { animation-name: a-rise; }
+.motif.in .a-left { animation-name: a-left; }
+.motif.in .a-right { animation-name: a-right; }
+.motif.in .a-inl { animation-name: a-inl; }
+.motif.in .a-inr { animation-name: a-inr; }
+.motif.in .a-pop { animation-name: a-pop; }
+.motif.in .a-spin { animation-name: a-spin; animation-duration: .8s; }
+.motif.in .a-grow { animation-name: a-grow; }
+.motif.in .a-flip { animation-name: a-flip; animation-duration: .8s; }
+.motif.in .a-slide { animation-name: a-slide; }
+.o-b { transform-origin: 50% 100% !important; }
+.o-bl { transform-origin: 0% 100% !important; }
+@keyframes m-blur { from { filter: blur(4px); } to { filter: blur(0); } }
+@keyframes a-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes a-drop { from { opacity: 0; transform: translateY(-9px); } to { opacity: 1; transform: none; } }
+@keyframes a-rise { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
+@keyframes a-left { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@keyframes a-right { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+@keyframes a-inl { from { opacity: 0; transform: translateX(4px); } to { opacity: 1; transform: none; } }
+@keyframes a-inr { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
+@keyframes a-pop { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
+@keyframes a-spin { from { opacity: 0; transform: rotate(-120deg) scale(.4); } to { opacity: 1; transform: none; } }
+@keyframes a-grow { from { opacity: 0; transform: scaleY(0); } to { opacity: 1; transform: none; } }
+@keyframes a-flip { from { opacity: 0; transform: rotate(180deg); } to { opacity: 1; transform: none; } }
+@keyframes a-slide { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+.idle .motif.in .i, .idle .motif.in .ri { animation: var(--idle) var(--dur, 3.2s) ease-in-out calc(.9s + var(--id, 0s)) infinite alternate; }
+@keyframes i-bob { to { transform: translateY(-1.6px); } }
+@keyframes i-apl { to { transform: translateX(-1.6px); } }
+@keyframes i-apr { to { transform: translateX(1.6px); } }
+@keyframes i-apu { to { transform: translateY(-1.6px); } }
+@keyframes i-apd { to { transform: translateY(1.6px); } }
+@keyframes i-breathe { to { transform: scale(1.05); } }
+@keyframes i-rock { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+@keyframes i-turn { from { transform: rotate(0); } to { transform: rotate(90deg); } }
+@keyframes i-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+@keyframes i-wave { from { transform: translateX(0); } to { transform: translateX(-16px); } }
+@media (prefers-reduced-motion: reduce) { .motif, .motif * { animation: none !important; opacity: 1 !important; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <div class="phones" id="phones"></div>
+  <div class="panel">
+    <p class="round">Section motifs · mix and match</p>
+    <h2 class="name">Pick a motif for each section</h2>
+    <p class="desc" id="desc"></p>
+    <div class="spec app" id="spec" data-theme="light"></div>
+    <div class="presets">
+      <button data-preset="0">All from 1</button>
+      <button data-preset="1">All from 2</button>
+    </div>
+    <div class="tools">
+      <span class="tl">Texture</span>
+      <div class="seg" role="group" aria-label="Grain" id="grain"></div>
+      <span class="tl">Synonyms colour · <span id="c2name"></span></span>
+      <div class="chips" id="chips2"></div>
+      <span class="tl">Antonyms colour · <span id="c3name"></span></span>
+      <div class="chips" id="chips3"></div>
+      <span class="tl">Placement</span>
+      <div class="seg" role="group" aria-label="Placement" id="place"></div>
+      <div class="seg" role="group" aria-label="View" id="view"></div>
+      <span class="tl">Motion and preview</span>
+      <div class="seg" role="group" aria-label="Motion" id="motion"></div>
+      <button class="replay" id="replay">Replay</button>
+      <div class="seg" role="group" aria-label="Word" id="wordseg"></div>
+      <div class="seg" role="group" aria-label="Appearance" id="themeseg"></div>
+      <button class="copy" id="copy">Copy my picks</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const X = '<svg width="15" height="15" viewBox="0 0 15 15"><path d="M3 3l9 9M12 3l-9 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const PEN = '<svg width="17" height="17" viewBox="0 0 18 18"><path d="M11.8 3.2l3 3L6.5 14.5 3 15l.5-3.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+const SPK = '<svg class="spk" width="30" height="24" viewBox="0 0 25 20"><path d="M1.5 6.5h4.5l6-5v17l-6-5H1.5z" fill="currentColor"/><path d="M16 6.5a5 5 0 0 1 0 7M19.5 3a9.6 9.6 0 0 1 0 14" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round"/></svg>';
+const DOWN = '<svg width="16" height="10" viewBox="0 0 16 10"><path d="M2 2l6 6 6-6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const UP = '<svg width="16" height="10" viewBox="0 0 16 10"><path d="M2 8l6-6 6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+/* One colour family per section: a light tone (a), a middle (m) and a deep tone (b), as light-mode
+   values. Dark mode lifts each toward white (see col). Synonyms and Antonyms offer a choice of colour. */
+const PALETTES = [
+  [{ n: 'Ultramarine', a: '#A9C6FF', m: '#6F8DF5', b: '#3A4ED2' }],
+  [{ n: 'Amber', a: '#FFDDA0', m: '#F2B04F', b: '#D9801A' }],
+  [
+    { n: 'Mint', a: '#BDEED2', m: '#6CC99D', b: '#2A9068' },
+    { n: 'Emerald', a: '#9FE6C1', m: '#2FBF7F', b: '#0B7A4B' },
+    { n: 'Jade', a: '#A8E8DA', m: '#3FBFA0', b: '#0E7A66' },
+    { n: 'Sage', a: '#D3E2CC', m: '#93B389', b: '#55784D' },
+    { n: 'Forest', a: '#B4D6C0', m: '#4F9470', b: '#174F33' },
+    { n: 'Olive', a: '#E2E6B4', m: '#AAB462', b: '#667226' },
+    { n: 'Pistachio', a: '#E1F4B4', m: '#A3D45A', b: '#4F8F18' },
+  ],
+  [
+    { n: 'Crimson', a: '#FFC2C6', m: '#EE5A66', b: '#B71C33' },
+    { n: 'Brick', a: '#F5C8B8', m: '#D57455', b: '#9C351E' },
+    { n: 'Vermilion', a: '#FFCAA8', m: '#F2703C', b: '#C43810' },
+    { n: 'Coral', a: '#FFD2C2', m: '#FF8768', b: '#D4452A' },
+    { n: 'Raspberry', a: '#FFC4D6', m: '#E8638D', b: '#A81C4A' },
+    { n: 'Oxblood', a: '#E6BEC2', m: '#AA4E5A', b: '#661622' },
+    { n: 'Violet (before)', a: '#DCCBFF', m: '#A88AF0', b: '#6A47C4' },
+  ],
+];
+const hexMix = (h, w, t) => '#' + [1, 3, 5].map(k => {
+  const x = parseInt(h.substr(k, 2), 16), y = parseInt(w.substr(k, 2), 16);
+  return Math.round(x + (y - x) * t).toString(16).padStart(2, '0');
+}).join('');
+function col(i) {
+  const p = PALETTES[i][colorPick[i]];
+  return theme === 'dark' ? { a: hexMix(p.a, '#ffffff', .15), m: hexMix(p.m, '#ffffff', .12), b: hexMix(p.b, '#ffffff', .25) } : p;
+}
+
+/* ---------- Shapes on a 48 × 48 grid ---------- */
+const circ = (cx, cy, r) => `M${cx - r},${cy}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0Z`;
+const starburst = (n, R, r, c = 24) => {
+  let d = '';
+  for (let k = 0; k < n * 2; k++) {
+    const a = Math.PI * k / n - Math.PI / 2, rad = k % 2 ? r : R;
+    d += `${k ? 'L' : 'M'}${(c + Math.cos(a) * rad).toFixed(2)},${(c + Math.sin(a) * rad).toFixed(2)}`;
+  }
+  return d + 'Z';
+};
+const wave = y => { let d = `M-16,${y}`; for (let k = 0; k < 10; k++) d += ` q4,${k % 2 ? 5 : -5} 8,0`; return d; };
+
+/* A part: d, tone (0 deep, 1 middle, 2 light), entrance anim, delay ms, idle keyframes, idle delay s, origin class, stroke, blend. */
+const SETS = [
+  { key: 'layers', t: 'Layers and lenses',
+    d: 'Definitions stack one bowl per sense, so a word with three meanings gets three layers. Examples are a pair of quote marks. Synonyms are two circles overlapping where their meanings agree. Antonyms are two half discs turned back to back.',
+    meaning: ['One layer per sense', 'Words in quotes', 'Meanings overlap', 'Back to back'],
+    m: [
+      n => ({ parts: Array.from({ length: n }, (_, k) => k).reverse().map(k => {
+        const y = n === 1 ? 17 : 6 + k * 11;
+        return { d: `M6,${y} A18,14 0 0 0 42,${y} Z`, tone: k % 2, anim: 'a-drop', delay: k * 80, idle: 'i-bob', id: k * .25 };
+      }) }),
+      () => ({ parts: [7, 26].map((x, k) => ({ d: `M${x},23 A15,15 0 0 1 ${x + 15},8 V40 H${x} Z`, tone: k, anim: 'a-left', delay: k * 90, idle: 'i-bob', id: k * .3 })) }),
+      () => ({ parts: [
+        { d: circ(18, 24, 12.5), tone: 0, anim: 'a-left', idle: 'i-apl', blend: 1 },
+        { d: circ(30, 24, 12.5), tone: 1, anim: 'a-right', idle: 'i-apr', blend: 1 }] }),
+      () => ({ parts: [
+        { d: 'M22.5,9 A15,15 0 0 0 22.5,39 Z', tone: 0, anim: 'a-inl', idle: 'i-apl' },
+        { d: 'M25.5,9 A15,15 0 0 1 25.5,39 Z', tone: 2, anim: 'a-inr', idle: 'i-apr' }] }),
+    ] },
+  { key: 'light', t: 'Light and shade',
+    d: 'Definitions are a starburst, a light shone on the word. Examples are waves, words flowing through a sentence (they drift when motion loops). Synonyms are twin diamonds, one sliding out from behind the other. Antonyms are a circle split into dark and light halves.',
+    meaning: ['Light on the word', 'Flowing in a sentence', 'Twins', 'Dark and light'],
+    m: [
+      () => ({ rootAnim: 'a-spin', rootIdle: 'i-spin', dur: '30s', linear: 1, parts: [{ d: starburst(8, 21, 13.5), tone: 0 }] }),
+      () => ({ clip: 'M14,4 H34 Q44,4 44,14 V34 Q44,44 34,44 H14 Q4,44 4,34 V14 Q4,4 14,4 Z', parts: [13, 24, 35].map((y, k) => ({ d: wave(y), tone: k % 2 ? 1 : 0, stroke: 1, anim: 'a-left', delay: k * 70, idle: 'i-wave', id: 0, linear: 1 })) }),
+      () => ({ parts: [
+        { d: 'M4,24 L16,9 L28,24 L16,39 Z', tone: 0, anim: 'a-fade', idle: 'i-apl' },
+        { d: 'M20,24 L32,9 L44,24 L32,39 Z', tone: 1, anim: 'a-slide', delay: 120, idle: 'i-apr', blend: 1 }] }),
+      () => ({ rootAnim: 'a-flip', rootIdle: 'i-rock', dur: '4s', parts: [
+        { d: 'M24,5 A19,19 0 0 0 24,43 Z', tone: 0 },
+        { d: 'M24,5 A19,19 0 0 1 24,43 Z', tone: 2 }] }),
+    ] },
+];
+
+const TEXTURES = { none: 'No grain', original: 'Grain' };
+const PLACES = { beside: 'Before label', after: 'After label', right: 'Right edge', above: 'Above label', corner: 'Corner badge' };
+const MOTIONS = { loop: 'Entrance + loop', entrance: 'Entrance only', still: 'Still' };
+const WORDS = {
+  lambent: { t: '3 definitions', defs: ['Of light or fire: glowing or flickering softly.', 'Of wit: lightly brilliant.', 'Of eyes or the sky: softly bright.'],
+    ex: ['“The <i>lambent</i> flame of the candles.”', '“A <i>lambent</i> wit that never wounded.”'], syn: [['luminous', 1], ['glowing', 0], ['radiant', 1], ['flickering', 0]], ant: [['dull', 0], ['leaden', 1], ['harsh', 0]] },
+  aplomb: { t: '1 definition', defs: ['Self-confidence or assurance, especially in a demanding situation.'],
+    ex: ['“She handled the questions with great <i>aplomb</i>.”'], syn: [['poise', 1], ['composure', 0], ['assurance', 0]], ant: [['awkwardness', 0], ['panic', 0]] },
+};
+let choice = [0, 0, 1, 0], colorPick = [0, 0, 0, 0], texture = 'original', view = 'one', place = 'beside', motion = 'loop', word = 'lambent', theme = 'light', idx = 0, uid = 0;
+
+/* ---------- Texture ----------
+   The original grain: monochrome fractal noise, 1.1 cycles per unit of the 48-unit grid, overlaid
+   on the gradient at full contrast and kept inside the shape. */
+function textureFor(u, size, c, tex) {
+  if (tex === 'none') return { defs: '', filter: '', overlay: () => '' };
+  return { filter: `${u}n`, overlay: () => '', defs: `<filter id="${u}n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" stitchTiles="stitch" result="t"/><feColorMatrix in="t" type="saturate" values="0" result="g"/><feBlend in="SourceGraphic" in2="g" mode="overlay" result="b"/><feComposite in="b" in2="SourceGraphic" operator="in"/></filter>` };
+}
+
+/* ---------- Motif renderer ---------- */
+function motif(setIdx, i, size, animate, tex = texture) {
+  const c = col(i), u = 'm' + (uid++);
+  const nSenses = WORDS[word].defs.length;
+  const spec = SETS[setIdx].m[i](nSenses);
+  /* Each tone is a two-stop sweep: light into deep, light into middle, white-ish into light. */
+  const stops = [[c.a, c.b], [c.a, c.m], ['#ffffff', c.a]];
+  let defs = stops.map((s, t) => `<linearGradient id="${u}g${t}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${s[0]}"/><stop offset="1" stop-color="${s[1]}"/></linearGradient>`).join('');
+  const fill = t => `url(#${u}g${t})`;
+  const tx = textureFor(u, size, c, tex);
+  defs += tx.defs;
+  if (spec.clip) defs += `<clipPath id="${u}c"><path d="${spec.clip}"/></clipPath>`;
+  const blend = theme === 'dark' ? 'screen' : 'multiply';
+  const part = p => {
+    const f = fill(p.tone);
+    const paint = p.stroke
+      ? `fill="none" stroke="${f}" stroke-width="5.2" stroke-linecap="round"`
+      : `fill="${f}"`;
+    const idleStyle = p.idle ? `--idle:${p.idle};--id:${p.id || 0}s;${p.idle === 'i-wave' ? '--dur:2.4s;animation-timing-function:linear;animation-direction:normal' : ''}` : '';
+    return `<g class="p ${p.anim || 'a-fade'} ${p.origin || ''}" style="--d:${p.delay || 0}ms${p.blend ? `;mix-blend-mode:${blend}` : ''}"><g class="i ${p.origin || ''}" style="${idleStyle}"><path d="${p.d}" ${paint}/>${tx.overlay(p)}</g></g>`;
+  };
+  let body = spec.parts.map(part).join('');
+  if (spec.clip) body = `<g clip-path="url(#${u}c)">${body}</g>`;
+  const rootFilter = tx.filter ? ` filter="url(#${tx.filter})"` : '';
+  const riStyle = spec.rootIdle ? `--idle:${spec.rootIdle};--dur:${spec.dur || '3.2s'};${spec.linear ? 'animation-timing-function:linear !important;animation-direction:normal !important;' : ''}` : '';
+  const state = animate && motion !== 'still' ? 'pre' : '';
+  return `<svg class="motif ${state}" width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true"><defs>${defs}</defs>
+    <g${rootFilter}><g class="root ${spec.rootAnim || 'a-fade'}"><g class="ri" style="${riStyle}">${body}</g></g></g></svg>`;
+}
+
+/* ---------- The page ---------- */
+const SIZE = { beside: 34, after: 34, right: 40, above: 52, corner: 84 };
+const NAMES = ['Definitions', 'Examples', 'Synonyms', 'Antonyms'];
+function lbl(i, text, pl) {
+  const m = `<span class="mw ${pl}">${motif(choice[i], i, SIZE[pl], true)}</span>`;
+  if (pl === 'above') return `<div>${m}<p class="lbl">${text}</p></div>`;
+  return pl === 'after' || pl === 'right' ? `<p class="lbl">${text}${m}</p>` : `<p class="lbl">${m}${text}</p>`;
+}
+const pill = ([t, saved]) => `<span class="pill ${saved ? 'in' : 'out'}">${t}</span>`;
+function sections(pl) {
+  const w = WORDS[word], many = w.defs.length > 1, L = i => many ? ` <span class="mark">(${'abc'[i]})</span>` : '';
+  return [
+    { title: many ? 'Definitions' : 'Definition', body: `${lbl(0, many ? 'Definitions' : 'Definition', pl)}<div class="defs">${w.defs.map((d, i) => `<p class="def">${d}${L(i)}</p>`).join('')}</div>` },
+    { title: 'Examples', body: `${lbl(1, 'Examples', pl)}<div class="defs">${w.ex.map((e, i) => `<p class="ex">${e}${L(i)}</p>`).join('')}</div>` },
+    { title: 'Similar words', body: `${lbl(2, 'Synonyms', pl)}<div class="pills">${w.syn.map(pill).join('')}</div><div class="lbl2">${lbl(3, 'Antonyms', pl)}</div><div class="pills">${w.ant.map(pill).join('')}</div>` },
+  ];
+}
+const observers = [];
+
+/* One phone: the word page with the given placement. Scroll and next/back work as built. */
+function renderPhone(stage, pl) {
+  const scr = stage.querySelector('.screen');
+  const old = scr.querySelector('.scroll');
+  const keep = old ? old.scrollTop : 0;
+  stage.setAttribute('data-theme', theme);
+  stage.classList.toggle('idle', motion === 'loop');
+  const secs = sections(pl);
+  scr.innerHTML = `
+    <div class="notch"></div><div class="clock">9:41</div>
+    <div class="top"><span class="circ">${X}</span><span class="circ">${PEN}</span></div>
+    <div class="head"><p class="word">${word[0].toUpperCase() + word.slice(1)}${SPK}</p></div>
+    <div class="scroll"><div class="stack">${secs.map((x, i) => `<section class="sec" data-i="${i}">${x.body}</section>`).join('')}</div></div>
+    <div class="bar"><div class="back off">${UP}</div><div class="next"><span class="nextlbl"></span>${DOWN}</div></div>`;
+  const sc = scr.querySelector('.scroll');
+  const secTop = i => scr.querySelector(`.sec[data-i="${i}"]`).offsetTop - 32;
+  let idx = 0;
+  const track = () => {
+    let at = 0;
+    secs.forEach((_, i) => { if (sc.scrollTop + 60 >= secTop(i)) at = i; });
+    idx = at;
+    scr.querySelector('.nextlbl').textContent = secs[(idx + 1) % secs.length].title;
+    scr.querySelector('.back').classList.toggle('off', idx === 0);
+  };
+  const go = delta => {
+    let n = idx + delta;
+    if (n === secs.length) n = 0;
+    if (n < 0) return;
+    const from = sc.scrollTop, to = Math.min(secTop(n), sc.scrollHeight - sc.clientHeight), t0 = performance.now();
+    const step = now => {
+      const p = Math.min(1, (now - t0) / 380), e = 1 - Math.pow(1 - p, 4);
+      sc.scrollTop = from + (to - from) * e;
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  scr.querySelector('.next').onclick = () => go(1);
+  scr.querySelector('.back').onclick = () => go(-1);
+  sc.scrollTop = keep;
+  sc.addEventListener('scroll', track);
+  track();
+  /* Each motif plays as its section comes into view. */
+  const play = el => { el.classList.remove('pre'); void el.getBoundingClientRect(); el.classList.add('in'); };
+  if ('IntersectionObserver' in window) {
+    const ob = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { play(e.target); ob.unobserve(e.target); } }), { root: sc, threshold: .6 });
+    scr.querySelectorAll('.motif.pre').forEach(el => ob.observe(el));
+    observers.push(ob);
+  } else scr.querySelectorAll('.motif.pre').forEach(play);
+}
+
+function render(resetScroll) {
+  observers.splice(0).forEach(o => o.disconnect());
+  const phones = document.getElementById('phones');
+  const want = view === 'compare' ? [['beside', 'Before label'], ['above', 'Above label']] : [[place, '']];
+  if (resetScroll || phones.children.length !== want.length || phones.dataset.view !== view) {
+    phones.innerHTML = want.map(([, cap]) => `<figure>${cap ? `<figcaption>${cap}</figcaption>` : ''}<div class="stage app" data-theme="${theme}"><div class="screen"></div></div></figure>`).join('');
+    phones.dataset.view = view;
+  }
+  phones.classList.toggle('two', view === 'compare');
+  document.getElementById('wrap').classList.toggle('cmp', view === 'compare');
+  phones.querySelectorAll('.stage').forEach((st, k) => renderPhone(st, want[k][0]));
+  renderSpec();
+  document.getElementById('desc').textContent = 'Tap a motif to use it for that section. On the phone: ' +
+    NAMES.map((n, i) => `${n} from ${choice[i] + 1} (${SETS[choice[i]].meaning[i].toLowerCase()})`).join(', ') + '.';
+}
+
+/* Both sets, one column per section. The picked motif in each column is outlined and goes on the phone. */
+/* Colour chips for Synonyms and Antonyms. */
+function renderTools() {
+  [2, 3].forEach(i => {
+    const el = document.getElementById('chips' + i);
+    el.innerHTML = PALETTES[i].map((p, k) => `<button style="--c:linear-gradient(135deg, ${p.a}, ${p.b})" title="${p.n}" aria-label="${p.n}" aria-pressed="${k === colorPick[i]}" data-k="${k}"></button>`).join('');
+    el.querySelectorAll('button').forEach(b => b.onclick = () => { colorPick[i] = +b.dataset.k; save(); render(); });
+    document.getElementById(`c${i}name`).textContent = PALETTES[i][colorPick[i]].n;
+  });
+}
+function renderSpec() {
+  renderTools();
+  const spec = document.getElementById('spec');
+  spec.setAttribute('data-theme', theme);
+  spec.classList.toggle('idle', motion === 'loop');
+  spec.innerHTML = SETS.map((st, si) => `<p class="srow">${si + 1}. ${st.t}</p>` +
+    NAMES.map((n, i) => `<button class="cell${choice[i] === si ? ' sel' : ''}" data-set="${si}" data-sec="${i}" aria-pressed="${choice[i] === si}" aria-label="${n}: ${st.meaning[i]}">${motif(si, i, 56, true)}<b>${n}</b><span>${st.meaning[i]}</span></button>`).join('')).join('');
+  spec.querySelectorAll('.cell').forEach(b => b.onclick = () => {
+    choice[+b.dataset.sec] = +b.dataset.set;
+    save(); render();
+  });
+  requestAnimationFrame(() => spec.querySelectorAll('.motif.pre').forEach(el => { el.classList.remove('pre'); el.classList.add('in'); }));
+}
+
+/* ---------- Tools ---------- */
+function seg(id, map, get, set) {
+  const el = document.getElementById(id);
+  el.innerHTML = Object.entries(map).map(([k, v]) => `<button data-k="${k}" aria-pressed="${k === get()}">${typeof v === 'string' ? v : v.t}</button>`).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => {
+    el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    set(b.dataset.k); save(); render();
+  });
+}
+const KEY = 'vocab-section-motif-picks-v2';
+try { const st = JSON.parse(localStorage.getItem(KEY) || 'null'); if (st) ({ choice, colorPick, texture, place, view, motion } = Object.assign({ choice, colorPick, texture, place, view, motion }, st)); } catch (err) {}
+if (!TEXTURES[texture]) texture = 'original';
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ choice, colorPick, texture, place, view, motion })); } catch (err) {} }
+
+seg('grain', TEXTURES, () => texture, k => texture = k);
+seg('place', PLACES, () => place, k => { place = k; view = 'one'; seg('view', VIEWS, () => view, v => view = v); });
+const VIEWS = { one: 'One phone', compare: 'Before vs Above' };
+seg('view', VIEWS, () => view, k => view = k);
+seg('motion', MOTIONS, () => motion, k => motion = k);
+seg('wordseg', WORDS, () => word, k => word = k);
+seg('themeseg', { light: 'Light', dark: 'Dark' }, () => theme, k => theme = k);
+document.getElementById('replay').onclick = () => render(true);
+document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { choice = choice.map(() => +b.dataset.preset); save(); render(); });
+
+document.getElementById('copy').onclick = () => {
+  const lines = NAMES.map((n, i) => `${n}: ${choice[i] + 1}. ${SETS[choice[i]].t} (${SETS[choice[i]].meaning[i]})`);
+  const text = `Section motifs, my picks\n${lines.join('\n')}\nGradient, ${TEXTURES[texture].toLowerCase()} · Synonyms colour: ${PALETTES[2][colorPick[2]].n} · Antonyms colour: ${PALETTES[3][colorPick[3]].n} · Placement: ${PLACES[place]} · Motion: ${MOTIONS[motion]} · Viewed in ${theme}`;
+  const b = document.getElementById('copy');
+  const done = () => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy my picks', 1400); };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => prompt('Copy:', text)); else prompt('Copy:', text);
+};
+render(true);
+</script>
+</body>
+</html>

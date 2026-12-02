@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page Label</title>
+<style>
+.app {
+  --card: #eaeaea; --control: #e6e6e6;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --grain-op: .09;
+}
+.app[data-theme="dark"] {
+  --card: #1c1c1c; --control: #292929;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --grain-op: .06;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --fg: var(--foreground, #ececec); --muted-fg: var(--muted-foreground, #a0a0a0); }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); color: var(--fg); }
+
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1000px; margin: 0 auto; }
+@media (max-width: 680px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 18px; min-height: 42px; max-width: 380px; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.arrows button:hover { border-color: var(--fg); }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 52px; text-align: center; }
+.count .mark { margin-left: 4px; }
+.verdict { display: flex; flex-wrap: nowrap; gap: 8px; margin-top: 22px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; color: var(--fg); background: none; border: 1px solid var(--line);
+  border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 22px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.copy { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--fg); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.hint { font-size: 12.5px; color: var(--muted-fg); margin: 14px 0 0; }
+
+/* ---- Phone ---- */
+.stage { position: relative; width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: calc(54px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .78; flex: none; }
+.screen { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--card); color: var(--ink); font-family: var(--sf); }
+.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain-op);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; }
+.clock { position: absolute; top: 20px; left: 48px; font-size: 17px; font-weight: 600; }
+
+/* Top bar: ✕, the study's progress pill, Edit. */
+.top { position: absolute; top: 67px; left: 32px; right: 32px; height: 36px; display: flex; align-items: center; justify-content: space-between; }
+.dx { width: 36px; height: 36px; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.edit { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--control); display: grid; place-items: center; font-size: 15px; font-weight: 600; }
+.edit.off { color: var(--ink4); }
+.mid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.pill { width: 56px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
+.pill i { display: block; height: 100%; background: color-mix(in srgb, var(--ink) 70%, transparent); transform-origin: left; }
+
+.body { position: absolute; left: 32px; right: 32px; top: 131px; }
+.head { display: flex; align-items: center; gap: 8px; }
+.word { font-size: 44px; font-weight: 700; line-height: 52px; letter-spacing: -.01em; margin: 0; white-space: nowrap; }
+.speak { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink3); flex: none; }
+.content { margin-top: 24px; }
+
+/* Page text, as on the card. */
+.big { font-size: 28px; font-weight: 600; line-height: 33px; color: var(--ink3); margin: 0; }
+.big.sec { color: var(--ink2); }
+.defs p { margin: 0 0 22px; }
+.defs p:last-child { margin-bottom: 0; }
+.defs .m { font-size: 17px; font-weight: 400; color: var(--ink4); }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.bp { height: 56px; padding: 0 22px; border-radius: 28px; background: var(--control); display: inline-flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 600; white-space: nowrap; }
+.bp svg { color: var(--ink3); }
+.write { margin-top: 18px; display: inline-flex; height: 44px; padding: 0 18px; border-radius: 22px; background: var(--control); align-items: center; font-size: 16px; font-weight: 600; }
+
+.bar { position: absolute; left: 24px; right: 24px; bottom: 42px; display: flex; align-items: center; gap: 10px; }
+.back { width: 56px; height: 56px; border-radius: 50%; background: var(--control); display: grid; place-items: center; flex: none; }
+.next { margin-left: auto; height: 56px; border-radius: 28px; background: var(--control); display: flex; align-items: center; gap: 10px; padding: 0 22px; font-size: 18px; font-weight: 600; white-space: nowrap; }
+
+/* ---- The label, in each style ---- */
+.lab { display: none; margin: 0; }
+.lab.on { display: block; }
+/* Where it can sit. */
+#lab-above.on { margin-bottom: 12px; }
+#lab-under.on { margin-top: 2px; }
+#lab-side.on { margin-left: auto; align-self: center; }
+#lab-bottom.on { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.s-now     { font-size: 17px; font-weight: 600; color: var(--ink3); }
+.s-caps    { font-size: 13px; font-weight: 500; color: var(--ink3); text-transform: uppercase; letter-spacing: .07em; }
+#lab-above.s-caps { margin-bottom: 10px; }
+.s-under   { font-size: 17px; font-weight: 400; color: var(--ink3); }
+.s-side    { font-size: 15px; font-weight: 600; color: var(--ink3); }
+.s-heading { font-size: 28px; font-weight: 700; line-height: 33px; color: var(--ink); }
+#lab-above.s-heading { margin-bottom: 14px; }
+.s-prompt  { font-size: 28px; font-weight: 600; line-height: 33px; color: var(--ink4); }
+#lab-above.s-prompt { margin-bottom: 6px; }
+.s-tag     { display: none; }
+#lab-above.s-tag.on { display: inline-flex; height: 30px; padding: 0 12px; border-radius: 15px; background: var(--control); align-items: center;
+  font-size: 15px; font-weight: 600; color: var(--ink2); margin-bottom: 16px; }
+.s-ghost   { font-size: 44px; font-weight: 700; line-height: 44px; letter-spacing: -.02em; color: var(--ink); opacity: .13; }
+#lab-above.s-ghost { margin-bottom: 4px; }
+.s-top     { font-size: 13px; font-weight: 600; color: var(--ink3); white-space: nowrap; }
+.s-bottom  { font-size: 17px; font-weight: 600; color: var(--ink3); padding-left: 6px; }
+.s-dim     { font-size: 28px; font-weight: 600; line-height: 33px; color: var(--ink4); }
+#lab-above.s-dim { margin-bottom: 6px; }
+/* Under the word: a bigger gap before the content so the label reads with the word. */
+.screen.p-under .content { margin-top: 30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage app" data-theme="light">
+    <div class="screen" id="screen">
+      <div class="island"></div><div class="clock">9:41</div>
+      <div class="top">
+        <div class="dx"><svg width="15" height="15" viewBox="0 0 15 15"><path d="M3 3l9 9M12 3l-9 9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></div>
+        <div class="mid"><div class="pill"><i id="fill"></i></div><p class="lab" id="lab-top"></p></div>
+        <div class="edit" id="edit">Edit</div>
+      </div>
+      <div class="body">
+        <div class="head"><p class="word" id="word"></p>
+          <div class="speak"><svg width="22" height="18" viewBox="0 0 22 18"><path d="M1 6h4l5-5v16l-5-5H1z" fill="currentColor"/><path d="M13.5 5.5a4.6 4.6 0 0 1 0 7M16.5 2.5a8.8 8.8 0 0 1 0 13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
+          <p class="lab" id="lab-side"></p>
+        </div>
+        <p class="lab" id="lab-under"></p>
+        <div class="content">
+          <p class="lab" id="lab-above"></p>
+          <div id="page"></div>
+        </div>
+      </div>
+      <div class="bar" id="bar"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="round">Word detail · page label</p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous option">←</button>
+      <span class="count" id="count"></span>
+      <button id="nextpick" aria-label="Next option">→</button>
+    </div>
+    <div class="verdict">
+      <button data-mark="hate" title="I hate it very much" aria-label="I hate it very much">😡</button>
+      <button data-mark="no" title="I don't like it" aria-label="I don't like it">👎</button>
+      <button data-mark="meh" title="Neutral" aria-label="Neutral">😐</button>
+      <button data-mark="yes" title="I like it" aria-label="I like it">👍</button>
+      <button data-mark="love" title="I like it very much" aria-label="I like it very much">😍</button>
+    </div>
+    <div class="tally" id="tally"></div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Page" id="pages"></div>
+    </div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Word">
+        <button data-word-btn="0" aria-pressed="true">lambent</button>
+        <button data-word-btn="1" aria-pressed="false">perspicacious</button>
+      </div>
+      <div class="seg" role="group" aria-label="Appearance">
+        <button data-theme-btn="light" aria-pressed="true">Light</button>
+        <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button class="copy" id="copy">Copy my response</button>
+    </div>
+    <p class="hint">Tap the phone's back and next buttons, or use the page chips, to see the label on every page. ← → on the keyboard moves between options.</p>
+  </div>
+</div>
+
+<script>
+/* [name, description, where the label sits, its style] */
+const ALL = [
+  ['As it is now', 'The page name at 17 pt semibold grey, 12 pt above the content. A third size between the 44 pt word and the 28 pt text.', 'above', 's-now'],
+  ['Small capitals', 'Theme.labelFont: 13 pt medium, uppercase, spaced out. Reads as a section header, the way iOS settings lists label groups.', 'above', 's-caps'],
+  ['Under the word', 'A 17 pt regular subtitle tucked 2 pt under the word, with a wider gap before the content: "lambent, synonyms".', 'under', 's-under'],
+  ['On the word\'s line', 'A small label at the right end of the word\'s line. Leaves the content to start straight under the word. Try "perspicacious": a long word shrinks to make room.', 'side', 's-side'],
+  ['Heading at card size', 'The name at the content\'s own 28 pt, bold, in full ink; the content under it stays grey. One size for everything below the word.', 'above', 's-heading'],
+  ['Faint lead-in line', 'The name as the first 28 pt line of the page, in the faintest ink, so it reads as the start of the content rather than a label over it.', 'above', 's-prompt', true],
+  ['Grey tag', 'A small capsule in the control fill, like a filter chip, above the content.', 'above', 's-tag'],
+  ['Ghost heading', 'A 44 pt bold name at 13% ink, the size of the word, sitting faintly above the content.', 'above', 's-ghost'],
+  ['Under the progress pill', 'The name rides with the pill in the top bar, 13 pt, centred. The content starts straight under the word.', 'top', 's-top'],
+  ['Next to the buttons', 'The name sits in the bottom bar, after the back button: this page on the left, the next one on the button.', 'bottom', 's-bottom'],
+  ['Spoken lead-in', 'Plain phrases instead of names ("It means", "Words like it", "To remember it") in the faint 28 pt, flowing into the content.', 'above', 's-dim', true],
+];
+const PHRASE = { Definitions: 'It means', 'In a sentence': 'As in', Synonyms: 'Words like it', Antonyms: 'Its opposites', Usage: 'How it\'s used', Mnemonic: 'To remember it' };
+const PAGES = ['Definitions', 'In a sentence', 'Synonyms', 'Antonyms', 'Usage', 'Mnemonic'];
+const WORDS = [
+  { w: 'lambent',
+    d: ['Of light or fire: glowing or flickering softly.', 'Of wit: lightly brilliant.'],
+    ex: 'The lambent glow of the candles softened the room.',
+    syn: [['glowing', 0], ['radiant', 1], ['luminous', 0], ['flickering', 0]],
+    ant: [['dull', 0], ['harsh', 0], ['glaring', 0]],
+    use: 'Mostly literary. Said of light and flame, and figuratively of wit, eyes or the sky.',
+    mn: 'A lamb by candlelight, its wool glowing softly.' },
+  { w: 'perspicacious',
+    d: ['Having a ready insight into and understanding of things; shrewd.', 'Clear-sighted.'],
+    ex: 'A perspicacious editor spots the flaw before the author does.',
+    syn: [['shrewd', 1], ['astute', 0], ['discerning', 0], ['perceptive', 0]],
+    ant: [['obtuse', 0], ['dense', 0]],
+    use: 'Formal. Describes people and their judgements, rarely things.',
+    mn: 'Perspective plus "acious": someone with a sharp perspective.' },
+];
+const state = { word: 0, page: 2, theme: 'light' };
+const PLUS = '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 1.5v11M1.5 7h11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const CHEV_R = '<svg width="10" height="16" viewBox="0 0 10 16"><path d="M2 2l6 6-6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHEV_L = '<svg width="10" height="16" viewBox="0 0 10 16"><path d="M8 2L2 8l6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const XMARK = '<svg width="14" height="14" viewBox="0 0 15 15"><path d="M3 3l9 9M12 3l-9 9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+function pageHTML(e, title) {
+  const pills = list => `<div class="pills">${list.map(([w, saved]) => `<span class="bp">${w}${saved ? '' : PLUS}</span>`).join('')}</div>`;
+  switch (title) {
+    case 'Definitions': return `<div class="defs">${e.d.map((d, i) => `<p class="big sec">${esc(d)} <span class="m">(${'abc'[i]})</span></p>`).join('')}</div>`;
+    case 'In a sentence': return `<p class="big">“${esc(e.ex)}”</p>`;
+    case 'Synonyms': return pills(e.syn);
+    case 'Antonyms': return pills(e.ant);
+    case 'Usage': return `<p class="big">${esc(e.use)}</p>`;
+    case 'Mnemonic': return `<p class="big">${esc(e.mn)}</p><span class="write">Write another</span>`;
+  }
+}
+
+let pick = 0;
+function render() {
+  const [, , where, style, phrase] = ALL[pick];
+  const e = WORDS[state.word];
+  const title = PAGES[state.page];
+  const screen = document.getElementById('screen');
+  screen.className = `screen p-${style.slice(2)}`;
+  document.querySelector('.stage').setAttribute('data-theme', state.theme);
+  document.getElementById('word').textContent = e.w;
+  document.getElementById('fill').style.transform = `scaleX(${(state.page + 1) / PAGES.length})`;
+  document.getElementById('edit').classList.toggle('off', !['Synonyms', 'Antonyms', 'Mnemonic'].includes(title));
+  document.getElementById('page').innerHTML = pageHTML(e, title);
+
+  const text = style === 's-dim' ? PHRASE[title] : title;
+  for (const slot of ['top', 'side', 'under', 'above']) {
+    const el = document.getElementById(`lab-${slot}`);
+    const on = slot === where;
+    el.className = `lab ${on ? `on ${style}` : ''}`;
+    el.textContent = on && slot !== 'bottom' ? text : '';
+  }
+  // The faint lead-in and spoken lead-in run straight into the page text.
+  const above = document.getElementById('lab-above');
+  if (phrase && style === 's-prompt') above.style.marginBottom = '6px'; else above.style.marginBottom = '';
+
+  // Like the app's word (minimumScaleFactor 0.5): a long word shrinks to fit its line.
+  const w = document.getElementById('word'), head = w.parentElement;
+  let size = 44; w.style.fontSize = ''; w.style.lineHeight = '';
+  while (head.scrollWidth > head.clientWidth && size > 22) { size -= 1; w.style.fontSize = size + 'px'; }
+
+  const last = state.page === PAGES.length - 1;
+  const nextTitle = last ? 'Back to the deck' : PAGES[state.page + 1];
+  const bar = document.getElementById('bar');
+  bar.innerHTML = `${state.page > 0 ? `<span class="back" data-go="-1">${CHEV_L}</span>` : ''}`
+    + (where === 'bottom' ? `<p class="lab on ${style}" id="lab-bottom">${title}</p>` : '')
+    + `<span class="next" data-go="1"><span>${nextTitle}</span>${last ? XMARK : CHEV_R}</span>`;
+  bar.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
+    const d = +b.dataset.go;
+    if (d > 0 && last) { state.page = 0; } else { state.page = Math.max(0, Math.min(PAGES.length - 1, state.page + d)); }
+    syncPages(); render();
+  }));
+}
+
+const pagesEl = document.getElementById('pages');
+pagesEl.innerHTML = PAGES.map((p, i) => `<button data-page-btn="${i}" aria-pressed="false">${p}</button>`).join('');
+function syncPages() { pagesEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.pageBtn === state.page)); }
+pagesEl.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { state.page = +b.dataset.pageBtn; syncPages(); render(); }));
+
+/* Your marks, kept in this browser so a reload doesn't lose them. */
+const KEY = 'vocab-detail-label-marks';
+let marks = {};
+try { marks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { marks = {}; }
+const GLYPH = { love: '😍', yes: '👍', meh: '😐', no: '👎', hate: '😡' };
+const saveMarks = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (e) {} };
+function showMarks() {
+  const m = marks[ALL[pick][0]];
+  document.querySelectorAll('[data-mark]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mark === m));
+  const n = v => ALL.filter(o => marks[o[0]] === v).length;
+  const marked = n('love') + n('yes') + n('meh') + n('no') + n('hate');
+  document.getElementById('tally').textContent =
+    `${n('love')} love · ${n('yes')} like · ${n('meh')} neutral · ${n('no')} don't like · ${n('hate')} hate · ${ALL.length - marked} unmarked`;
+  document.getElementById('count').innerHTML = `${pick + 1} / ${ALL.length}${m ? `<span class="mark">${GLYPH[m]}</span>` : ''}`;
+}
+document.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => {
+  const k = ALL[pick][0];
+  if (marks[k] === b.dataset.mark) delete marks[k]; else marks[k] = b.dataset.mark;   // tap again to clear
+  saveMarks(); showMarks();
+}));
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => {
+  state.theme = b.dataset.themeBtn;
+  document.querySelectorAll('[data-theme-btn]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  render();
+}));
+document.querySelectorAll('[data-word-btn]').forEach(b => b.addEventListener('click', () => {
+  state.word = +b.dataset.wordBtn;
+  document.querySelectorAll('[data-word-btn]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  render();
+}));
+document.getElementById('copy').addEventListener('click', async () => {
+  const list = v => ALL.filter(o => marks[o[0]] === v).map(o => `- ${o[0]}`).join('\n') || '- (none)';
+  const text = `Word detail page label feedback\n\nI like it very much:\n${list('love')}\n\nI like it:\n${list('yes')}\n\nNeutral:\n${list('meh')}\n\nI don't like it:\n${list('no')}\n\nI hate it very much:\n${list('hate')}`;
+  const btn = document.getElementById('copy');
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); btn.textContent = 'Copied'; } catch (e2) { btn.textContent = 'Copy failed'; }
+    ta.remove();
+  }
+  setTimeout(() => { btn.textContent = 'Copy my response'; }, 1600);
+});
+function choose(i) {
+  pick = (i + ALL.length) % ALL.length;
+  document.getElementById('name').textContent = ALL[pick][0];
+  document.getElementById('desc').textContent = ALL[pick][1];
+  render(); showMarks();
+}
+document.getElementById('prev').addEventListener('click', () => choose(pick - 1));
+document.getElementById('nextpick').addEventListener('click', () => choose(pick + 1));
+addEventListener('keydown', ev => { if (ev.key === 'ArrowRight') choose(pick + 1); if (ev.key === 'ArrowLeft') choose(pick - 1); });
+function fit() {
+  const s = innerWidth > 680 ? 0.78 : Math.min(0.78, (innerWidth - 32) / 390);
+  document.querySelector('.stage').style.setProperty('--s', Math.max(0.5, s).toFixed(3));
+}
+addEventListener('resize', fit);
+fit(); syncPages(); choose(0);
+</script>
+</body>
+</html>

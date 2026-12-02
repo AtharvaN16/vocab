@@ -53,7 +53,7 @@ struct StudyCard: View {
     }
 
     private var backLabel: String {
-        let meaning = SenseRanker.primary(word.senses, tags: word.details?.senseTags)?.definition
+        let meaning = word.primaryDefinition
         return [word.text, meaning].compactMap { $0 }.joined(separator: ". ")
     }
 }

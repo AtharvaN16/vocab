@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accent Placements</title>
+<style>
+/* The app's greys (Theme.swift): page 0.957 · row 0.953 · card 0.918 · control 0.902 · sheet 1.0 */
+.app {
+  --page: #f4f4f4; --card: #eaeaea; --control: #e6e6e6; --sheet: #ffffff; --row: #f3f3f3;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --ink5: #cccccc; --grain-op: .09;
+}
+.app[data-theme="dark"] {
+  --page: #000000; --card: #1c1c1c; --control: #292929; --sheet: #1c1c1c; --row: #292929;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --ink5: #424242; --grain-op: .06;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 12px 0 24px; font-family: var(--font-sans, var(--sf)); color: var(--fg); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 32px; align-items: start; max-width: 1020px; margin: 0 auto; }
+@media (max-width: 700px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+/* Panel */
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 10px; max-width: 420px; }
+.meta { font-size: 13px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 18px; max-width: 420px; }
+.meta a { color: var(--fg); }
+.meta b { color: var(--fg); font-weight: 600; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 22px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.tones { display: flex; align-items: center; gap: 8px; flex-basis: 100%; }
+.tones button { width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; background: var(--c); box-shadow: 0 0 0 2px transparent; transition: box-shadow .2s; }
+.tones button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--background, #fff), 0 0 0 4px var(--c); }
+.tones .tname { font-size: 13px; font-weight: 600; margin-left: 6px; }
+.copy { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--fg); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.cover { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted-fg); margin-top: 16px; }
+.cover .track { width: 120px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; position: relative; }
+.cover .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--fg); border-radius: 3px; }
+.cover .limit { position: absolute; top: -2px; bottom: -2px; width: 1.5px; background: var(--muted-fg); }
+
+/* Phone */
+.stage { position: relative; width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: calc(54px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .82; }
+@media (max-width: 420px) { .stage { --s: .78; } }
+.screen { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); }
+.grain { position: relative; }
+.grain::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain-op); border-radius: inherit;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; z-index: 5; }
+.clock { position: absolute; top: 20px; left: 48px; font-size: 17px; font-weight: 600; z-index: 5; }
+
+/* Accent: each spot names its neutral (--n for text, --nb for fills) and turns accent only when on */
+.acc { color: var(--n, var(--ink)); transition: color .3s, opacity .3s; }
+.app.on .acc { color: var(--acc); }
+.accbg { background: var(--nb, var(--control)); transition: background .3s, color .3s; }
+.app.on .accbg { background: var(--acc); color: var(--accg); }
+
+/* Deck */
+.menu { position: absolute; top: 62px; left: 24px; width: 44px; height: 44px; display: flex; align-items: center; }
+.dcard { position: absolute; left: 16px; right: 16px; top: 116px; bottom: 132px; border-radius: 28px; background: var(--card); overflow: hidden; padding: 32px; }
+.dword { font-size: 44px; font-weight: 700; letter-spacing: -.6px; line-height: 52px; margin: 0 0 20px; display: flex; align-items: center; gap: 12px; }
+.ddef { font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 36px; color: var(--ink3); margin: 0; }
+.heart { position: absolute; right: -10px; bottom: -32px; width: 132px; height: 120px; opacity: .06; }
+.app.on .heart.acc { opacity: .22; }
+.newdot { width: 10px; height: 10px; border-radius: 50%; flex: none; margin-top: 4px; }
+.dbar { position: absolute; left: 24px; right: 24px; bottom: 40px; height: 64px; display: flex; align-items: center; justify-content: space-between; }
+.counter { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.circle { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--control); color: var(--ink); }
+.circle.ink { background: var(--ink); color: var(--page); }
+.toast { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); height: 44px; padding: 0 18px; border-radius: 16px; background: var(--ink); color: var(--page);
+  display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; white-space: nowrap; box-shadow: 0 6px 16px rgba(0,0,0,.12); z-index: 4; }
+.toast .acc { --n: var(--page); }
+.app.on .toast .acc { color: var(--acc-on-ink); }
+
+/* Word detail */
+.detail { background: var(--card); }
+.top { position: absolute; top: 67px; left: 32px; right: 32px; height: 36px; display: flex; align-items: center; justify-content: space-between; }
+.top .x { width: 36px; height: 36px; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.top .title { position: absolute; left: 0; right: 0; text-align: center; font-size: 17px; font-weight: 600; color: var(--ink3); pointer-events: none; }
+.top .edit { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--control); display: grid; place-items: center; font-size: 15px; font-weight: 600; }
+.body { position: absolute; left: 32px; right: 32px; top: 131px; bottom: 150px; overflow: hidden; }
+.head { display: flex; align-items: center; gap: 8px; margin-bottom: 22px; }
+.word { font-size: 38px; font-weight: 700; line-height: 46px; letter-spacing: -.6px; margin: 0; }
+.speak { width: 44px; height: 44px; display: grid; place-items: center; }
+.stack { display: grid; gap: 22px; }
+.big { font-size: 24px; font-weight: 500; line-height: 30px; letter-spacing: -.3px; color: var(--ink2); margin: 0; }
+.mark { font-size: 15px; font-weight: 400; }
+.bar { position: absolute; left: 24px; right: 24px; bottom: 42px; }
+.segs { display: flex; gap: 5px; margin-bottom: 22px; }
+.segs i { flex: 1; height: 4px; border-radius: 2px; background: var(--ink4); opacity: .35; }
+.segs i.on { opacity: 1; background: var(--ink); }
+.row { display: flex; align-items: center; justify-content: space-between; }
+.back { width: 56px; height: 56px; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.next { height: 56px; border-radius: 28px; background: var(--control); display: flex; align-items: center; gap: 10px; padding: 0 22px; font-size: 18px; font-weight: 600; margin-left: auto; }
+.hw { font-weight: 600; --n: inherit; }
+.app:not(.on) .hw { color: inherit; }
+
+/* Study done */
+.stop { position: absolute; top: 62px; left: 24px; right: 24px; height: 44px; display: flex; align-items: center; }
+.ptrack { position: absolute; left: 50%; top: 19px; width: 56px; height: 6px; margin-left: -28px; border-radius: 3px; background: var(--acc); }
+.app:not(.on) .ptrack { background: var(--ink); }
+.big-n { font-size: 44px; font-weight: 700; letter-spacing: -.6px; line-height: 52px; margin: 0 0 14px; }
+.tally-line { font-size: 22px; font-weight: 600; color: var(--ink3); line-height: 30px; margin: 0; }
+.week { display: flex; gap: 10px; margin-top: 34px; }
+.week span { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--ink3); background: var(--control); }
+.week span.d { background: var(--ink); color: var(--page); }
+.done { position: absolute; left: 24px; right: 24px; bottom: 40px; height: 64px; border-radius: 32px; background: var(--control); display: grid; place-items: center; font-size: 17px; font-weight: 600; }
+
+/* Search */
+.sheet { position: absolute; left: 0; right: 0; top: 54px; bottom: 0; background: var(--sheet); border-radius: 38px 38px 0 0; }
+.field { position: absolute; left: 20px; right: 20px; top: 20px; height: 52px; border-radius: 26px; background: var(--row); display: flex; align-items: center; gap: 10px; padding: 0 18px; font-size: 19px; font-weight: 500; }
+.caret { display: inline-block; width: 2.5px; height: 24px; border-radius: 2px; margin-left: 1px; --nb: var(--ink); vertical-align: middle; }
+.sugs { position: absolute; left: 28px; right: 28px; top: 96px; display: grid; gap: 20px; }
+.sug b { display: block; font-size: 24px; font-weight: 600; letter-spacing: -.3px; color: var(--ink4); }
+.sug b .acc { --n: var(--ink); }
+.sug > span { display: block; font-size: 15px; color: var(--ink3); margin-top: 2px; }
+.kb { position: absolute; left: 0; right: 0; bottom: 0; height: 300px; background: #d1d3d9; padding: 10px 4px 0; }
+.app[data-theme="dark"] .kb { background: #2b2b2b; }
+.kb .r { display: flex; justify-content: center; gap: 6px; margin-bottom: 11px; }
+.kb .k { width: 33px; height: 44px; border-radius: 6px; background: #fff; box-shadow: 0 1px 0 rgba(0,0,0,.3); display: grid; place-items: center; font-size: 22px; color: #000; }
+.app[data-theme="dark"] .kb .k { background: #6b6b6b; color: #fff; }
+.kb .k.w { width: 46px; background: #abb0bc; }
+.app[data-theme="dark"] .kb .k.w { background: #474747; }
+.kb .k.sp { width: 186px; }
+
+/* Ask */
+.askbody { position: absolute; left: 28px; right: 28px; top: 120px; }
+.q { font-size: 30px; font-weight: 700; letter-spacing: -.5px; line-height: 36px; margin: 0; }
+.alab { margin: 30px 0 10px; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--ink3); }
+.alab .acc { --n: var(--ink3); }
+.ans { font-size: 21px; line-height: 31px; font-weight: 500; color: var(--ink2); margin: 0; }
+.ans .w { font-weight: 700; --n: var(--ink); }
+.thinking { display: grid; gap: 12px; margin-top: 26px; }
+.thinking i { display: block; height: 14px; border-radius: 7px; opacity: .22; --nb: var(--ink); }
+.ask-field { position: absolute; left: 20px; right: 20px; bottom: 38px; height: 56px; border-radius: 28px; background: var(--control); display: flex; align-items: center; padding: 0 8px 0 20px; font-size: 18px; color: var(--ink4); }
+.ask-field .up { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; margin-left: auto; background: var(--ink); color: var(--page); }
+.ask-field .mic { width: 40px; height: 40px; display: grid; place-items: center; color: var(--ink3); }
+
+/* Menu */
+.mhead { position: absolute; left: 24px; right: 24px; top: 22px; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; }
+.mhead .x { position: absolute; left: 0; width: 36px; height: 36px; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.msec { position: absolute; left: 20px; right: 20px; }
+.mlab { font-size: 13px; font-weight: 500; color: var(--ink3); margin: 0 0 8px 16px; }
+.mgroup { background: var(--row); border-radius: 22px; overflow: hidden; }
+.mrow { height: 54px; display: flex; align-items: center; gap: 14px; padding: 0 16px; font-size: 17px; }
+.mrow + .mrow { box-shadow: inset 0 1px 0 rgba(127,127,127,.14); }
+.mrow .ic { width: 24px; display: grid; place-items: center; color: var(--ink); }
+.mrow .tr { margin-left: auto; }
+.tog { width: 51px; height: 31px; border-radius: 16px; position: relative; --nb: var(--ink); }
+.tog::after { content: ""; position: absolute; right: 2px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); }
+.tog.offt { background: var(--ink5) !important; }
+.tog.offt::after { right: auto; left: 2px; }
+.check { --n: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage app on" data-theme="light"><div class="screen" id="screen"></div></div>
+  <div class="panel">
+    <p class="round" id="round"></p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <p class="meta" id="meta"></p>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous option">←</button>
+      <span class="count" id="count"></span>
+      <button id="nextopt" aria-label="Next option">→</button>
+    </div>
+    <div class="cover" id="cover" title="Share of the screen the accent touches (bounding boxes, so a generous estimate). The line marks 10%.">
+      <span class="track"><span class="fill" id="coverFill"></span><span class="limit" style="left:100%"></span></span>
+      <span id="coverText"></span>
+    </div>
+    <div class="verdict">
+      <button data-mark="hate" title="I hate it very much" aria-label="I hate it very much">😡</button>
+      <button data-mark="no" title="I don't like it" aria-label="I don't like it">👎</button>
+      <button data-mark="meh" title="Neutral" aria-label="Neutral">😐</button>
+      <button data-mark="yes" title="I like it" aria-label="I like it">👍</button>
+      <button data-mark="love" title="I like it very much" aria-label="I like it very much">😍</button>
+    </div>
+    <div class="tally" id="tally"></div>
+    <div class="tools">
+      <div class="tones" role="group" aria-label="Accent tone" id="tones"></div>
+      <div class="seg" role="group" aria-label="Accent">
+        <button data-acc="on" aria-pressed="true">Accent on</button>
+        <button data-acc="off" aria-pressed="false">Off (today)</button>
+      </div>
+      <div class="seg" role="group" aria-label="Appearance">
+        <button data-theme-btn="light" aria-pressed="true">Light</button>
+        <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button class="copy" id="copy">Copy my response</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Tones are the app's own Accent cases (Theme.swift), light and dark. Orange is left out: too close to destructive red. */
+const TONES = {
+  ultramarine: { t: 'Ultramarine', l: '#2B44D6', d: '#6C82F2', gl: '#fff', gd: '#121212' },
+  forest:      { t: 'Forest',      l: '#1E6B47', d: '#5DBB8A', gl: '#fff', gd: '#121212' },
+  plum:        { t: 'Plum',        l: '#5E2B96', d: '#A47BDE', gl: '#fff', gd: '#121212' },
+  teal:        { t: 'Teal',        l: '#0B6E73', d: '#39B0B2', gl: '#fff', gd: '#121212' },
+  saffron:     { t: 'Saffron',     l: '#C98A12', d: '#D9A42E', gl: '#121212', gd: '#121212' },
+};
+let tone = 'ultramarine', theme = 'light', accOn = true, pick = 0;
+
+const X = '<svg width="15" height="15" viewBox="0 0 15 15"><path d="M3 3l9 9M12 3l-9 9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const SPEAK = '<svg width="22" height="18" viewBox="0 0 22 18"><path d="M1 6h4l5-5v16l-5-5H1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 5.5a4.6 4.6 0 0 1 0 7M16.5 2.5a8.8 8.8 0 0 1 0 13" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>';
+const CHEV = '<svg width="9" height="15" viewBox="0 0 10 16"><path d="M2 2l6 6-6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const BACK = '<svg width="9" height="15" viewBox="0 0 10 16"><path d="M8 2L2 8l6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const MENU = '<svg width="24" height="18" viewBox="0 0 24 18"><path d="M2 2h20M2 9h20M2 16h20" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
+const MAG = '<svg width="24" height="24" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M16 16l5.5 5.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
+const MAGS = '<svg width="18" height="18" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M16 16l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const HEART = '<svg viewBox="0 0 24 22" width="100%" height="100%"><path d="M12 21s-9-5.6-9-12.2C3 5.3 5.6 3 8.4 3c1.6 0 2.9.8 3.6 2 .7-1.2 2-2 3.6-2C18.4 3 21 5.3 21 8.8 21 15.4 12 21 12 21z" fill="currentColor"/></svg>';
+const SPARK = '<svg width="18" height="18" viewBox="0 0 24 24"><path d="M10 3l1.6 4.9L16.5 9.5l-4.9 1.6L10 16l-1.6-4.9L3.5 9.5l4.9-1.6zM18 13l.8 2.2 2.2.8-2.2.8L18 19l-.8-2.2-2.2-.8 2.2-.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+const MIC = '<svg width="16" height="22" viewBox="0 0 16 22"><rect x="4.5" y="1" width="7" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M1.5 10a6.5 6.5 0 0 0 13 0M8 16.5V21" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>';
+const UP = '<svg width="16" height="18" viewBox="0 0 16 18"><path d="M8 16V2M2 8l6-6 6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHECK = w => `<svg width="${w}" height="${w}" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const SUN = '<svg width="20" height="20" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const BELL = '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+const WAVE = '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+
+const chrome = '<div class="island"></div><div class="clock">9:41</div>';
+
+/* ---------- Screens ---------- */
+function deck(o = {}) {
+  return `<div class="screen-in" style="position:absolute;inset:0;background:var(--page)">${chrome}
+    ${o.toast ? `<div class="toast"><span class="acc" style="display:grid">${CHECK(15)}</span>Added to Favorites</div>` : ''}
+    <div class="menu">${MENU}</div>
+    <div class="dcard grain">
+      <p class="dword">Lambent${o.newDot ? '<span class="newdot accbg acc-dot" style="--nb:var(--ink4)"></span>' : ''}</p>
+      <p class="ddef">Glowing or flickering softly.</p>
+      ${o.heart ? `<div class="heart acc">${HEART}</div>` : ''}
+    </div>
+    <div class="dbar">
+      <span class="counter">${o.counter ? '<span class="acc">3</span>' : '<span>3</span>'}<span style="color:var(--ink3)">/12</span></span>
+      ${o.search ? `<span class="circle ink accbg">${MAG}</span>` : `<span class="circle ink">${MAG}</span>`}
+    </div></div>`;
+}
+
+const DEFS = ['Of light or fire: glowing or flickering softly.', 'Of wit: lightly brilliant.', 'Of eyes or the sky: softly bright.'];
+const EXS = [['The', 'lambent', 'flame of the candles lit her face.'], ['A', 'lambent', 'wit that never wounded.'], ['Her eyes were', 'lambent', 'in the lamplight.']];
+function detail(o = {}) {
+  const page = o.page || 0;
+  const titles = ['Definitions', 'Examples', 'Similar words', 'Mnemonic'];
+  const L = i => 'abc'[i];
+  const mark = i => `<span class="mark ${o.letters ? 'acc' : ''}" style="--n:var(--ink4);${o.letters ? '' : 'color:var(--ink4)'}">(${L(i)})</span>`;
+  const body = page === 0
+    ? `<div class="stack">${DEFS.map((d, i) => `<p class="big">${d} ${mark(i)}</p>`).join('')}</div>`
+    : `<div class="stack">${EXS.map((e, i) => `<p class="big">“${e[0]} ${o.headword ? `<span class="acc hw" style="--n:var(--ink2)">${e[1]}</span>` : e[1]} ${e[2]}” ${mark(i)}</p>`).join('')}</div>`;
+  return `<div class="detail grain" style="position:absolute;inset:0">${chrome}
+    <div class="top"><span class="x">${X}</span><span class="title">${titles[page]}</span><span class="edit">Edit</span></div>
+    <div class="body">
+      <div class="head"><h1 class="word">Lambent</h1><span class="speak ${o.speak ? 'acc' : ''}" style="--n:var(--ink3);${o.speak ? '' : 'color:var(--ink3)'}">${SPEAK}</span></div>
+      ${body}
+    </div>
+    <div class="bar">
+      <div class="segs">${[0, 1, 2, 3].map(i => `<i class="${i === page ? 'on' : ''} ${i === page && o.segment ? 'accbg' : ''}"></i>`).join('')}</div>
+      <div class="row"><span class="back">${BACK}</span><span class="next">${titles[page + 1]} ${CHEV}</span></div>
+    </div></div>`;
+}
+
+function studyDone(o = {}) {
+  const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  return `<div style="position:absolute;inset:0;background:var(--page)">${chrome}
+    <div class="stop"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M4 4l14 14M18 4L4 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span class="ptrack"></span></div>
+    <div class="dcard grain">
+      <p class="big-n"><span class="${o.number ? 'acc' : ''}">12</span> words reviewed</p>
+      <p class="tally-line">9 knew it · 2 almost · 1 forgot</p>
+      <div class="week">${days.map((d, i) => i < 4 ? `<span class="d ${o.week ? 'accbg' : ''}">${d}</span>` : `<span>${d}</span>`).join('')}</div>
+      <p class="tally-line" style="font-size:17px;margin-top:12px;color:var(--ink4)">4 days in a row</p>
+    </div>
+    <div class="done">Done</div></div>`;
+}
+
+function search() {
+  const rows = [['lam', 'bent', 'Glowing or flickering softly.'], ['lam', 'entable', 'Deplorably bad or unsatisfactory.'], ['lam', 'poon', 'To mock or ridicule publicly.']];
+  return `<div style="position:absolute;inset:0;background:var(--page)">${chrome}
+    <div class="sheet">
+      <div class="field"><span style="color:var(--ink3);display:grid">${MAGS}</span><span>lam<span class="caret accbg"></span></span></div>
+      <div class="sugs">${rows.map(r => `<div class="sug"><b><span class="acc">${r[0]}</span>${r[1]}</b><span>${r[2]}</span></div>`).join('')}</div>
+      <div class="kb">
+        <div class="r">${'qwertyuiop'.split('').map(k => `<span class="k">${k}</span>`).join('')}</div>
+        <div class="r">${'asdfghjkl'.split('').map(k => `<span class="k">${k}</span>`).join('')}</div>
+        <div class="r"><span class="k w">⇧</span>${'zxcvbnm'.split('').map(k => `<span class="k">${k}</span>`).join('')}<span class="k w">⌫</span></div>
+        <div class="r"><span class="k w">123</span><span class="k sp" style="font-size:15px">space</span><span class="k w" style="width:92px;font-size:15px">search</span></div>
+      </div>
+    </div></div>`;
+}
+
+function ask(o = {}) {
+  const w = t => `<span class="w ${o.words ? 'acc' : ''}" ${o.words ? '' : 'style="color:var(--ink)"'}>${t}</span>`;
+  return `<div style="position:absolute;inset:0;background:var(--page)">${chrome}
+    <div class="menu"><span style="display:grid">${BACK}</span></div>
+    <div class="askbody"><p class="q">What’s a word for calm confidence under pressure?</p>
+    <div class="alab"><span class="${o.spark ? 'acc' : ''}" style="display:grid">${SPARK}</span>Answer</div>
+    <p class="ans">Try ${w('aplomb')}: self-assurance in a demanding moment. ${w('Poise')} leans on grace, and ${w('sangfroid')} on keeping cool when things go wrong.
+      ${o.thinking ? `<span class="thinking"><i class="accbg" style="width:100%"></i><i class="accbg" style="width:82%"></i><i class="accbg" style="width:46%"></i></span>` : ''}</p></div>
+    <div class="ask-field">Follow up<span class="mic">${MIC}</span><span class="up">${UP}</span></div></div>`;
+}
+
+function menu() {
+  return `<div style="position:absolute;inset:0;background:var(--page)">${chrome}
+    <div class="sheet">
+      <div class="mhead"><span class="x">${X}</span>Settings</div>
+      <div class="msec" style="top:92px"><p class="mlab">Appearance</p><div class="mgroup">
+        <div class="mrow">System<span class="tr acc check" style="display:grid">${CHECK(18)}</span></div>
+        <div class="mrow">Light</div>
+        <div class="mrow">Dark</div></div></div>
+      <div class="msec" style="top:308px"><p class="mlab">Study</p><div class="mgroup">
+        <div class="mrow"><span class="ic">${BELL}</span>Daily reminder<span class="tr tog accbg"></span></div>
+        <div class="mrow"><span class="ic">${WAVE}</span>Haptics<span class="tr tog accbg"></span></div>
+        <div class="mrow"><span class="ic">${SUN}</span>Read definitions aloud<span class="tr tog offt"></span></div></div></div>
+      <div class="msec" style="top:524px"><p class="mlab">Library</p><div class="mgroup">
+        <div class="mrow">All words<span class="tr" style="color:var(--ink3)">148</span></div>
+        <div class="mrow">Favorites<span class="tr" style="color:var(--ink3)">23</span></div></div></div>
+    </div></div>`;
+}
+
+/* ---------- Options ---------- */
+const M = id => `https://mobbin.com/screens/${id}`;
+const OPTS = [
+  ['Home deck', 'The count', 'Only the card you are on (“3”) takes the accent; “/12” stays grey. A single glyph of colour where the eye already lands, like a page number printed in a second ink.',
+    'Things 3 Today: colour lives only in tiny time stamps and flags.', M('724087de-2e95-47ec-926c-efbdab249a23'), () => deck({ counter: 1 })],
+  ['Home deck', 'Favourite heart', 'The faint heart in a favorited card’s corner is drawn in the accent at 22% instead of ink at 6%. It reads as a watermark, not a badge.',
+    'Things 3 Anytime: one small coloured star marks the items that matter.', M('9f0d2a69-0445-4c6d-a4ab-94275b5be1b7'), () => deck({ heart: 1 })],
+  ['Home deck', 'New-word dot', 'A 10 pt accent dot beside a word you have saved but never studied. It disappears after the first review, so the colour means “something to do here”.',
+    'Things 3 project list: coloured marks only on items that carry a state.', M('f16197bf-3c84-4272-8f80-fa8c7c03a2aa'), () => deck({ newDot: 1 })],
+  ['Home deck', 'Toast check', 'The “Added to Favorites” toast keeps its ink fill; only its checkmark turns accent (a lighter tone on the dark toast). A confirmation, so it earns the colour.',
+    'No close match on Mobbin; follows how iOS tints the glyph, not the container.', '', () => deck({ toast: 1 })],
+  ['Word detail', 'Current page segment', 'Of the four page segments at the bottom, the one you are on fills with the accent instead of ink. Tells you where you are at a glance.',
+    'Deepstash story: segmented progress in one warm tone; Preply word card progress bar.', M('3daab469-5284-4e39-986a-03fe55e8b846'), () => detail({ segment: 1 })],
+  ['Word detail', 'Letters in colour', 'The (a) (b) (c) after each definition take the accent: the old printer’s trick of a second ink for markers. Body text stays grey.',
+    'Apple Translate dictionary: sense markers set apart from the definitions.', M('a0044f30-b900-4a9c-ad29-7beaefa408c3'), () => detail({ letters: 1 })],
+  ['Word detail', 'Word inside its examples', 'On the Examples page, “lambent” inside each sentence is set semibold in the accent, so you see the word working in context.',
+    'Headway word card: the saved word highlighted inside its sentence.', M('c391093e-bd2f-4f96-bf71-ffa1ad5d0e45'), () => detail({ page: 1, headword: 1 })],
+  ['Word detail', 'Speaker', 'The pronounce button next to the word is drawn in the accent. Optionally only while it is speaking, so the colour shows the sound is playing.',
+    'Vocabulary app: the pronunciation pill is the one interactive spot on the page.', M('935d4833-e999-4cb0-92df-033c996fc00d'), () => detail({ speak: 1 })],
+  ['Study', 'Session number', 'On the end card, only the number of words reviewed takes the accent. The rest of the sentence is ink.',
+    'Apple Books reading goal: one tinted ring and number, everything else black.', M('188306bc-ea9a-4787-a147-8eabc2ba2529'), () => studyDone({ number: 1 })],
+  ['Study', 'Days in a row', 'A row of seven days under the result; the days you studied fill with the accent. A quiet streak, with no flames or badges.',
+    'Fable reading streak and Yahoo News streak: filled squares in one colour.', M('231a81e2-6ffd-409c-a364-74bbdffd130b'), () => studyDone({ week: 1 })],
+  ['Search', 'Caret and match', 'The text cursor and the letters you have typed inside each suggestion take the accent. The rest of each suggestion stays pale, so your match stands out.',
+    'Moonlitt glossary search: a dark, quiet search where only the active parts light up.', M('c6fc4121-bf87-46d5-b712-7aed7a9919e2'), () => search()],
+  ['Ask AI', 'Sparkle on the answer', 'One small accent sparkle labels the AI’s answer, and the thinking lines shimmer in the accent while it writes. It shows what came from AI without colouring the text.',
+    'OpenPhone and Quo: a tinted sparkle as the only colour on the AI screen.', M('1e41fd40-4e6d-42ec-b9fb-7919dea608ff'), () => ask({ spark: 1, thinking: 1 })],
+  ['Ask AI', 'Suggested words', 'The words the AI suggests (aplomb, poise, sangfroid) take the accent because they can be tapped and saved. They work like links in a well-set book.',
+    'Comet answers: key terms set bold so they stand out of the prose.', M('0a584c18-4690-4661-9a0d-d7b33917bee8'), () => ask({ words: 1 })],
+  ['Settings', 'Ticks and switches', 'The selected tick and the switches that are on use the accent instead of iOS green. Your chosen accent then shows up consistently across the app.',
+    'Things 3 action menu: every glyph shares one tint.', M('c89b824c-7ad7-4fb4-9e0c-44f8af421629'), () => menu()],
+  ['All together', 'Deck set', 'The recommended set for the home screen: the accent Search button you already have, plus the count and the new-word dot. Still well under 10%.',
+    'Things 3 Today: three small colour cues on one screen, none louder than the text.', M('724087de-2e95-47ec-926c-efbdab249a23'), () => deck({ counter: 1, newDot: 1, search: 1 })],
+  ['All together', 'Word detail set', 'The recommended set for the word page: current segment, the word inside its examples, and the speaker.',
+    'Headway and Deepstash together: one tone for progress, the same tone for the word.', M('c391093e-bd2f-4f96-bf71-ffa1ad5d0e45'), () => detail({ page: 1, segment: 1, headword: 1, speak: 1 })],
+];
+
+/* ---------- State and render ---------- */
+const marks = {};
+try { Object.assign(marks, JSON.parse(localStorage.getItem('accent-picker-marks') || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem('accent-picker-marks', JSON.stringify(marks)); } catch (e) {} };
+
+function applyTone() {
+  const t = TONES[tone], stage = document.querySelector('.stage');
+  const dark = theme === 'dark';
+  stage.style.setProperty('--acc', dark ? t.d : t.l);
+  stage.style.setProperty('--accg', dark ? t.gd : t.gl);
+  /* On the inverted toast: the dark tone on a light toast in dark mode, the light-mode tone lifted on the black toast */
+  stage.style.setProperty('--acc-on-ink', dark ? t.l : t.d);
+  stage.setAttribute('data-theme', theme);
+  stage.classList.toggle('on', accOn);
+}
+
+function coverage() {
+  const screen = document.getElementById('screen');
+  if (!accOn) return 0;
+  const s = screen.getBoundingClientRect();
+  const scale = s.width / 390;
+  let area = 0;
+  screen.querySelectorAll('.acc, .accbg, .ptrack').forEach(el => {
+    if (el.parentElement.closest('.acc, .accbg')) return;
+    const r = el.getBoundingClientRect();
+    const op = el.classList.contains('heart') ? 0.22 : 1;
+    area += (r.width / scale) * (r.height / scale) * op;
+  });
+  return area / (390 * 844) * 100;
+}
+
+function render() {
+  const o = OPTS[pick];
+  applyTone();
+  document.getElementById('screen').innerHTML = o[5]();
+  document.getElementById('tname').textContent = TONES[tone].t;
+  document.getElementById('round').textContent = o[0];
+  document.getElementById('name').textContent = o[1];
+  document.getElementById('desc').textContent = o[2];
+  document.getElementById('meta').innerHTML = `<b>Reference.</b> ${o[3]}${o[4] ? ` <a href="${o[4]}" target="_blank" rel="noopener">Open on Mobbin ↗</a>` : ''}`;
+  document.getElementById('count').textContent = `${pick + 1} / ${OPTS.length}`;
+  document.querySelectorAll('.verdict button').forEach(b => b.setAttribute('aria-pressed', String(marks[pick] === b.dataset.mark)));
+  const rated = Object.keys(marks).length;
+  document.getElementById('tally').textContent = rated ? `${rated} of ${OPTS.length} rated` : '';
+  requestAnimationFrame(() => {
+    const c = coverage();
+    document.getElementById('coverFill').style.width = Math.min(100, c * 10) + '%';
+    document.getElementById('coverText').textContent = accOn ? `Accent ≈ ${c < 0.1 ? '<0.1' : c.toFixed(1)}% of the screen (line = 10%)` : 'Accent off: the app as it is today';
+  });
+}
+
+document.getElementById('tones').innerHTML = Object.entries(TONES).map(([k, t]) =>
+  `<button data-tone="${k}" aria-pressed="${k === tone}" style="--c:${t.l}" title="${t.t}" aria-label="${t.t}"></button>`).join('') + '<span class="tname" id="tname"></span>';
+document.querySelectorAll('[data-tone]').forEach(b => b.onclick = () => {
+  tone = b.dataset.tone;
+  document.querySelectorAll('[data-tone]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  render();
+});
+document.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => {
+  accOn = b.dataset.acc === 'on';
+  document.querySelectorAll('[data-acc]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  render();
+});
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.onclick = () => {
+  theme = b.dataset.themeBtn;
+  document.querySelectorAll('[data-theme-btn]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  render();
+});
+document.getElementById('prev').onclick = () => { pick = (pick - 1 + OPTS.length) % OPTS.length; render(); };
+document.getElementById('nextopt').onclick = () => { pick = (pick + 1) % OPTS.length; render(); };
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') document.getElementById('prev').click();
+  if (e.key === 'ArrowRight') document.getElementById('nextopt').click();
+});
+document.querySelectorAll('.verdict button').forEach(b => b.onclick = () => {
+  if (marks[pick] === b.dataset.mark) delete marks[pick]; else marks[pick] = b.dataset.mark;
+  save(); render();
+});
+const LABEL = { hate: '😡 hate', no: '👎 dislike', meh: '😐 neutral', yes: '👍 like', love: '😍 love' };
+document.getElementById('copy').onclick = () => {
+  const lines = OPTS.map((o, i) => `${i + 1}. ${o[0]} · ${o[1]}: ${marks[i] ? LABEL[marks[i]] : 'not rated'}`);
+  const text = `Accent placements (viewed in ${TONES[tone].t}, ${theme})\n` + lines.join('\n');
+  const done = () => { const b = document.getElementById('copy'); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy my response', 1400); };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => prompt('Copy:', text)); else prompt('Copy:', text);
+};
+render();
+</script>
+</body>
+</html>

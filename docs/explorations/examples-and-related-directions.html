@@ -1,0 +1,915 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Examples and Related Words</title>
+<style>
+.app {
+  --card: #eaeaea; --control: #e6e6e6; --row: #f3f3f3; --sheet: #f7f7f7;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --ink5: #c4c4c4; --grain-op: .09;
+  --accent: #121212; --on-accent: #f5f5f5; --danger: #d93a32; --danger-bg: rgba(217,58,50,.13); --mark: #dcdcdc;
+}
+.app[data-theme="dark"] {
+  --card: #1c1c1c; --control: #292929; --row: #292929; --sheet: #232323;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --ink5: #4a4a4a; --grain-op: .06;
+  --accent: #f5f5f5; --on-accent: #121212; --danger: #ff6159; --danger-bg: rgba(255,97,89,.16); --mark: #363636;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --out: cubic-bezier(.23, 1, .32, 1);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #ececec); --muted-fg: var(--muted-foreground, #a0a0a0); } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); color: var(--fg); background: var(--background, transparent); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1000px; margin: 0 auto; }
+@media (max-width: 680px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+/* Panel */
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 8px; max-width: 420px; }
+.desc b { color: var(--fg); font-weight: 600; }
+.ref { font-size: 12px; color: var(--muted-fg); margin: 0 0 8px; max-width: 420px; }
+.ref a { color: inherit; }
+.try { font-size: 13px; line-height: 1.45; color: var(--muted-fg); margin: 0 0 18px; max-width: 420px; min-height: 38px; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 22px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.copy, .reset { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--fg); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.reset { border-color: var(--line); font-weight: 500; }
+
+/* Phone */
+.stage { position: relative; width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: calc(54px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .78; flex: none; }
+.screen { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--card); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; }
+.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain-op); z-index: 9;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; z-index: 8; }
+.clock { position: absolute; top: 20px; left: 48px; font-size: 17px; font-weight: 600; }
+.top { position: absolute; top: 67px; left: 20px; right: 20px; height: 36px; display: flex; align-items: center; justify-content: space-between; z-index: 3; }
+.circ { width: 36px; height: 36px; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); cursor: pointer; transition: background 150ms var(--out), opacity 150ms var(--out); }
+.circ.done { background: var(--accent); color: var(--on-accent); }
+.bartitle { position: absolute; left: 50%; transform: translateX(-50%); font-size: 17px; font-weight: 700; }
+.editing .top .x { opacity: 0; pointer-events: none; }
+.body { position: absolute; left: 32px; right: 32px; top: 127px; bottom: 140px; overflow-y: auto; scrollbar-width: none; padding-bottom: 30px; }
+.editing .body { bottom: 0; padding-bottom: 80px; }
+.body::-webkit-scrollbar { display: none; }
+.head { display: flex; align-items: center; gap: 10px; margin-bottom: 40px; }
+.word { font-size: 38px; font-weight: 700; line-height: 44px; letter-spacing: -.6px; margin: 0; }
+.speak { color: var(--ink3); display: grid; place-items: center; }
+.editing .head { display: none; }
+.bar { position: absolute; left: 24px; right: 24px; bottom: 42px; display: flex; align-items: center; z-index: 2; transition: opacity 200ms var(--out), filter 200ms var(--out); }
+.editing .bar { opacity: 0; filter: blur(3px); pointer-events: none; }
+.back { width: 56px; height: 56px; border-radius: 50%; background: var(--control); display: grid; place-items: center; box-shadow: 0 2px 0 rgba(0,0,0,.08); }
+.next { height: 56px; border-radius: 28px; background: var(--control); display: flex; align-items: center; gap: 10px; padding: 0 22px; font-size: 18px; font-weight: 600; margin-left: auto; box-shadow: 0 2px 0 rgba(0,0,0,.08); }
+.toast { position: absolute; left: 50%; top: 58px; transform: translate(-50%, -12px); opacity: 0; filter: blur(4px); z-index: 7; pointer-events: none;
+  background: var(--ink); color: var(--card); font-size: 15px; font-weight: 600; padding: 11px 18px; border-radius: 22px; white-space: nowrap;
+  transition: opacity 250ms, transform 300ms cubic-bezier(.2,.9,.3,1), filter 250ms; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); filter: blur(0); }
+
+/* Shared type */
+.lbl { font-size: 28px; font-weight: 600; line-height: 33px; color: var(--ink2); margin: 0 0 20px; }
+.sec + .sec { margin-top: 56px; }
+.big { font-size: 24px; font-weight: 500; line-height: 30px; letter-spacing: -.3px; margin: 0; color: var(--ink3); }
+.big i { font-style: italic; }
+.mk { font-size: 15px; font-weight: 400; color: var(--ink4); letter-spacing: 0; font-style: normal; }
+.note { font-size: 15px; line-height: 20px; color: var(--ink4); font-weight: 500; margin: 14px 0 0; }
+.small { height: 40px; border-radius: 20px; background: var(--control); display: inline-flex; align-items: center; gap: 6px; padding: 0 16px 0 14px; font-size: 16px; font-weight: 600; color: var(--ink); cursor: pointer; user-select: none; white-space: nowrap; transition: transform 120ms var(--out); }
+.small:active, .pill:active, .circ:active { transform: scale(.96); }
+.small.danger { background: var(--danger-bg); color: var(--danger); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+.icon { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink4); cursor: pointer; flex: none; }
+.fieldbox { width: 100%; font: inherit; font-size: 20px; font-weight: 500; line-height: 26px; color: var(--ink); background: var(--row); border: 0; outline: 0; border-radius: 16px; padding: 12px 14px; resize: none; display: block; }
+.fieldbox::placeholder { color: var(--ink4); }
+.arriving { animation: arrive 300ms var(--out); }
+@keyframes arrive { from { opacity: 0; filter: blur(4px); transform: scale(.96); } }
+.leaving { opacity: 0 !important; filter: blur(4px); transform: scale(.96); transition: opacity 220ms var(--out), filter 220ms var(--out), transform 220ms var(--out); }
+
+/* Pills (BigPill) */
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { height: 44px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; font-size: 17px; font-weight: 600; white-space: nowrap;
+  cursor: pointer; user-select: none; position: relative; transition: transform 120ms var(--out), background 200ms var(--out), color 200ms var(--out), box-shadow 200ms var(--out); }
+.pill.in { background: var(--control); color: var(--ink); }
+.pill.out { box-shadow: inset 0 0 0 1.5px var(--control); color: var(--ink3); }
+.pill.on { background: var(--ink); color: var(--card); box-shadow: none; }
+.pill .xm { color: var(--ink3); display: inline-grid; place-items: center; margin-right: -4px; }
+.pill.addp { box-shadow: inset 0 0 0 1.5px var(--ink4); color: var(--ink); padding-left: 14px; gap: 6px; }
+.pill input { font: inherit; color: var(--ink); background: none; border: 0; outline: 0; width: 110px; padding: 0; }
+.pill input::placeholder { color: var(--ink4); }
+
+/* E-a Spotlight */
+.spot { display: grid; gap: 28px; }
+.spot .big { color: var(--ink5); cursor: pointer; transition: color 250ms var(--out), filter 250ms var(--out); filter: blur(.4px); }
+.spot .big.lit { color: var(--ink); filter: none; cursor: default; }
+.spot .big.lit i { font-weight: 700; }
+.spot .tools2 { display: flex; gap: 0; margin: -16px 0 0 -12px; }
+
+/* E-b One at a time */
+.solo { min-height: 250px; }
+.solo .big { font-size: 30px; line-height: 36px; font-weight: 600; color: var(--ink); letter-spacing: -.5px; }
+.solo .big mark { background: var(--mark); color: inherit; border-radius: 8px; padding: 0 5px; margin: 0 -2px; font-style: normal; }
+.letters { display: flex; align-items: center; gap: 22px; margin-top: 30px; }
+.letters span { font-size: 22px; font-weight: 600; color: var(--ink5); cursor: pointer; transition: color 200ms var(--out); }
+.letters span.on { color: var(--ink); }
+.letters .hint { font-size: 15px; font-weight: 500; color: var(--ink4); margin-left: auto; cursor: default; }
+
+/* E-c Under its meaning */
+.gl { display: grid; gap: 34px; }
+.gloss { font-size: 17px; font-weight: 600; color: var(--ink4); margin: 0 0 6px; display: inline-flex; align-items: center; gap: 6px; }
+.gloss.pick { height: 32px; padding: 0 12px; border-radius: 16px; background: var(--control); color: var(--ink2); cursor: pointer; margin-bottom: 10px; }
+.gl .rowline { display: flex; align-items: flex-start; gap: 4px; }
+.gl .rowline .big { flex: 1; }
+
+/* E-d Write your own */
+.mine { font-size: 13px; font-weight: 600; color: var(--ink4); margin: 0 0 4px; text-transform: none; }
+.compose { margin-top: 34px; display: flex; align-items: flex-end; gap: 10px; }
+.compose .fieldbox { flex: 1; }
+.send { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; cursor: pointer; flex: none; margin-bottom: 4px; }
+
+/* E-e Highlighted, swipe */
+.hl { display: grid; gap: 12px; }
+.hl .big { font-size: 20px; line-height: 27px; color: var(--ink2); }
+.hl .big mark { background: var(--mark); color: var(--ink); border-radius: 6px; padding: 0 4px; margin: 0 -2px; font-style: normal; }
+.swrap { position: relative; border-radius: 16px; overflow: hidden; }
+.swrap .del { position: absolute; right: 0; top: 0; bottom: 0; width: 88px; display: grid; place-items: center; background: var(--danger); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+.swrap .face { position: relative; background: var(--card); padding: 10px 0; touch-action: pan-y; transition: transform 250ms var(--out); cursor: grab; }
+.editing .swrap .face { padding: 10px 12px; background: var(--row); }
+.swrap .face.drag { transition: none; }
+
+/* S-a Glossed rows */
+.rows { display: grid; gap: 6px; }
+.srow { display: flex; align-items: center; min-height: 64px; gap: 8px; cursor: pointer; }
+.srow .w { font-size: 24px; font-weight: 600; letter-spacing: -.3px; color: var(--ink); line-height: 30px; }
+.srow .g { font-size: 16px; font-weight: 500; color: var(--ink3); line-height: 21px; }
+.srow .txt { flex: 1; }
+.srow .icon { color: var(--ink3); }
+.srow .icon.saved { color: var(--ink); }
+.srow.sug .w { color: var(--ink3); }
+.sublbl { font-size: 17px; font-weight: 600; color: var(--ink4); margin: 30px 0 4px; }
+
+/* S-b Ladder */
+.ladder { display: grid; gap: 2px; }
+.rung { display: flex; align-items: center; gap: 10px; min-height: 46px; cursor: pointer; }
+.rung .w { font-size: 24px; font-weight: 500; letter-spacing: -.3px; }
+.rung.saved .w { color: var(--ink); font-weight: 600; }
+.rung.unsaved .w { color: var(--ink3); }
+.rung .bmk { color: var(--ink); display: grid; place-items: center; }
+.rung .plus { color: var(--ink4); display: grid; place-items: center; width: 14px; }
+.rung .xr { margin-left: auto; }
+.anchor { font-size: 32px; font-weight: 700; letter-spacing: -.5px; margin: 18px 0; display: flex; align-items: center; gap: 12px; }
+.anchor::before, .anchor::after { content: ""; }
+.anchor .tick { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
+.ladlbl { font-size: 15px; font-weight: 600; color: var(--ink4); margin: 0 0 6px; }
+.ladlbl.below { margin: 6px 0 6px; }
+.rungacts { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 12px; }
+
+/* S-c Swap */
+.swap { font-size: 28px; font-weight: 600; line-height: 35px; letter-spacing: -.4px; color: var(--ink); margin: 0 0 16px; min-height: 105px; }
+.slot { background: var(--mark); border-radius: 8px; padding: 0 6px; margin: 0 -2px; display: inline-block; transition: filter 200ms var(--out), opacity 200ms var(--out); }
+.slot.anti { text-decoration: none; }
+.swapact { display: flex; gap: 8px; min-height: 40px; margin-bottom: 40px; align-items: center; }
+.swapact .note { margin: 0; }
+
+/* S-d Plain words + sheet */
+.flow { display: flex; flex-wrap: wrap; column-gap: 22px; row-gap: 6px; }
+.flow .w { font-size: 26px; font-weight: 600; letter-spacing: -.4px; line-height: 38px; cursor: pointer; }
+.flow .w.saved { color: var(--ink); }
+.flow .w.unsaved { color: var(--ink4); }
+.textlist { min-height: 120px; font-size: 22px; line-height: 30px; font-weight: 600; }
+.fogged .top, .fogged .body, .fogged .bar { opacity: .3; filter: blur(2px); transition: opacity 300ms var(--out), filter 300ms var(--out); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--sheet); border-radius: 38px 38px 0 0; padding: 14px 24px 44px; z-index: 6;
+  transform: translateY(105%); transition: transform 380ms cubic-bezier(.32,.72,0,1); }
+.sheet.on { transform: translateY(0); }
+.grab { width: 36px; height: 5px; border-radius: 3px; background: var(--ink5); margin: 0 auto 22px; }
+.sheet .sw { font-size: 38px; font-weight: 700; letter-spacing: -.6px; margin: 0 0 4px; }
+.sheet .sg { font-size: 20px; font-weight: 500; color: var(--ink3); margin: 0 0 26px; }
+.srows { display: grid; gap: 8px; }
+.sr { height: 56px; border-radius: 16px; background: var(--row); display: flex; align-items: center; gap: 12px; padding: 0 18px; font-size: 17px; font-weight: 600; cursor: pointer; }
+.sr.danger { background: var(--danger-bg); color: var(--danger); }
+.sr .sub { margin-left: auto; font-size: 14px; font-weight: 500; color: var(--ink4); }
+.sr.danger .sub { color: inherit; opacity: .7; }
+
+/* Tabs in the panel */
+.tabs { margin: 0 0 18px; }
+.tabs button { font-size: 14px; font-weight: 600; padding: 8px 16px; }
+
+/* Shared sentence edit rows */
+.elist { display: grid; gap: 16px; }
+.erow .big { font-size: 20px; line-height: 26px; }
+.erow-tools { display: flex; align-items: center; margin-left: -14px; }
+.erow .small { height: 34px; font-size: 14px; padding: 0 12px; margin: 8px 0 0; }
+
+/* S-f Lead quote */
+.pull { font-size: 30px; line-height: 37px; font-weight: 600; letter-spacing: -.5px; color: var(--ink); margin: 0; }
+.restlist { display: grid; gap: 18px; }
+.rest { font-size: 20px !important; line-height: 26px !important; cursor: pointer; }
+
+/* S-g Fill the gap */
+.blank { display: inline-block; min-width: 104px; height: 26px; vertical-align: -4px; background: var(--control); border-radius: 8px; cursor: pointer; }
+.blank.on { min-width: 0; height: auto; vertical-align: baseline; background: var(--mark); color: var(--ink); padding: 0 5px; font-weight: 700; animation: arrive 300ms var(--out); }
+
+/* S-h Where it came from */
+.srcl { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 500; color: var(--ink4); margin: 8px 0 0; }
+
+/* S-i Phrase first */
+.phr { display: grid; gap: 8px; }
+.ph { font-size: 30px; font-weight: 700; letter-spacing: -.5px; line-height: 38px; color: var(--ink5); margin: 0; cursor: pointer; transition: color 200ms var(--out); }
+.ph.on { color: var(--ink); }
+
+/* R-e Compare */
+.ctabs { display: flex; gap: 8px; overflow-x: auto; margin-right: -32px; padding-right: 32px; scrollbar-width: none; align-items: center; }
+.ctabs::-webkit-scrollbar { display: none; }
+.ctab { height: 40px; border-radius: 20px; padding: 0 16px; display: inline-flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 600; color: var(--ink3); white-space: nowrap; cursor: pointer; flex: none; transition: background 200ms var(--out), color 200ms var(--out); }
+.ctab.on { background: var(--control); color: var(--ink); }
+.ctl { font-size: 13px; font-weight: 600; color: var(--ink4); flex: none; padding-left: 4px; }
+.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 30px; }
+.cw { font-size: 24px; font-weight: 700; letter-spacing: -.4px; margin: 0 0 6px; }
+.cd { font-size: 17px; font-weight: 500; line-height: 22px; color: var(--ink3); margin: 0; }
+.diff { font-size: 22px; font-weight: 500; line-height: 28px; letter-spacing: -.2px; color: var(--ink2); margin: 26px 0 0; }
+
+/* R-f Tiles + menu */
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tw { position: relative; transition: opacity 200ms var(--out), filter 200ms var(--out); }
+.tw.dim { opacity: .3; filter: blur(2px); }
+.tw.lifted { z-index: 4; }
+.tile { height: 60px; border-radius: 18px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 16px; font-size: 19px; font-weight: 600; cursor: pointer; user-select: none; transition: transform 220ms var(--out); }
+.tile.in { background: var(--control); color: var(--ink); }
+.tile.out { box-shadow: inset 0 0 0 1.5px var(--control); color: var(--ink3); }
+.tile.add { box-shadow: inset 0 0 0 1.5px var(--ink4); justify-content: flex-start; gap: 8px; color: var(--ink); }
+.tile .xm { color: var(--ink3); display: inline-grid; }
+.lifted .tile { transform: scale(1.04); }
+.cmenu { position: absolute; top: 68px; left: 0; width: 250px; background: var(--sheet); border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.18); padding: 6px 0; z-index: 5; transform-origin: top left; animation: menuin 220ms var(--out); }
+.cmenu.right { left: auto; right: 0; transform-origin: top right; }
+@keyframes menuin { from { opacity: 0; transform: scale(.92); filter: blur(4px); } }
+.mi { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 16px; font-size: 17px; font-weight: 500; cursor: pointer; color: var(--ink); }
+.mi span { color: var(--ink2); display: grid; }
+.mi.danger, .mi.danger span { color: var(--danger); }
+
+/* R-g Switch between lists */
+.segc { display: flex; background: var(--control); border-radius: 14px; padding: 3px; margin-bottom: 22px; }
+.segc span { flex: 1; text-align: center; height: 38px; line-height: 38px; border-radius: 11px; font-size: 16px; font-weight: 600; color: var(--ink3); cursor: pointer; transition: background 200ms var(--out), color 200ms var(--out); }
+.segc span.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.segc b { font-weight: 600; color: var(--ink4); margin-left: 4px; }
+.biglist { display: grid; gap: 2px; }
+.bigrow { display: flex; align-items: center; min-height: 56px; gap: 10px; }
+.bigrow .w { font-size: 30px; font-weight: 700; letter-spacing: -.5px; flex: 1; cursor: pointer; }
+.bigrow .w.saved { color: var(--ink); }
+.bigrow .w.unsaved { color: var(--ink4); }
+.state { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; color: var(--ink3); cursor: pointer; }
+
+/* R-h Sized by closeness */
+.cloud { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 18px; row-gap: 2px; }
+.cloud > span[data-k] { cursor: pointer; font-weight: 700; letter-spacing: -.4px; border-radius: 10px; padding: 0 6px; margin: 0 -6px; transition: background 200ms var(--out), color 200ms var(--out); }
+.cw3 { font-size: 36px; line-height: 46px; }
+.cw2 { font-size: 27px; line-height: 38px; }
+.cw1 { font-size: 20px; line-height: 30px; }
+.cloud .saved { color: var(--ink); }
+.cloud .unsaved { color: var(--ink4); }
+.cloud .sel { background: var(--mark); }
+.cloud .xm { color: var(--ink3); margin-left: 6px; display: inline-grid; }
+.selbar { background: var(--sheet); border-radius: 26px; padding: 14px 14px 14px 20px; flex-direction: column; align-items: stretch; gap: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.14); }
+.selbar .selw { font-size: 20px; font-weight: 700; }
+.selbar .row { display: flex; gap: 8px; }
+.selbar .small { padding: 0 12px; font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage app" data-theme="light"><div class="screen" id="screen"></div></div>
+  <div class="panel">
+    <div class="seg tabs" role="group" aria-label="Section">
+      <button data-tab="sentences" aria-pressed="true">Sentences</button>
+      <button data-tab="similar" aria-pressed="false">Similar words</button>
+    </div>
+    <p class="round" id="round"></p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <p class="ref" id="ref"></p>
+    <p class="try" id="try"></p>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous option">←</button>
+      <span class="count" id="count"></span>
+      <button id="nextopt" aria-label="Next option">→</button>
+    </div>
+    <div class="verdict">
+      <button data-mark="hate" title="I hate it very much" aria-label="I hate it very much">😡</button>
+      <button data-mark="no" title="I don't like it" aria-label="I don't like it">👎</button>
+      <button data-mark="meh" title="Neutral" aria-label="Neutral">😐</button>
+      <button data-mark="yes" title="I like it" aria-label="I like it">👍</button>
+      <button data-mark="love" title="I like it very much" aria-label="I like it very much">😍</button>
+    </div>
+    <div class="tally" id="tally"></div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Mode">
+        <button data-mode="view" aria-pressed="true">View</button>
+        <button data-mode="edit" aria-pressed="false">Edit</button>
+      </div>
+      <div class="seg" role="group" aria-label="Appearance">
+        <button data-theme-btn="light" aria-pressed="true">Light</button>
+        <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button class="reset" id="reset">Reset</button>
+      <button class="copy" id="copy">Copy my response</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- Data ---------- */
+const WORD = 'lambent';
+const SENSES = ['glowing softly', 'lightly brilliant', 'softly bright'];
+const GLOSS = {
+  luminous: 'full of or giving off light', glowing: 'giving steady light without flame', radiant: 'sending out light; shining',
+  flickering: 'burning or shining unsteadily', gleaming: 'shining with reflected light', incandescent: 'glowing with heat',
+  lucent: 'softly bright, translucent', shimmering: 'shining with a wavering light', dull: 'lacking brightness or interest',
+  leaden: 'heavy, dull grey', harsh: 'unpleasantly bright or rough', murky: 'dark and gloomy', opaque: 'not letting light through',
+};
+const gloss = w => GLOSS[w] || 'a word you added';
+/* How close each word sits to lambent: 3 closest. */
+const CLOSE = { luminous: 3, glowing: 3, radiant: 2, flickering: 1, gleaming: 2, incandescent: 1, lucent: 3, shimmering: 2, dull: 3, leaden: 2, harsh: 1, murky: 2, opaque: 1 };
+const NUANCE = {
+  luminous: 'Luminous is steady and strong; lambent is soft and plays over a surface.',
+  glowing: 'Glowing is warm and even; lambent flickers lightly.',
+  radiant: 'Radiant shines outward with force; lambent is gentle.',
+  flickering: 'Flickering is unsteady, even nervous; lambent is graceful.',
+  gleaming: 'Gleaming is light bounced off a surface; lambent is the light itself.',
+  dull: 'Dull has no light in it at all.',
+  leaden: 'Leaden is heavy and grey, the opposite of lambent\'s lightness.',
+  harsh: 'Harsh light glares; lambent light is soft.',
+};
+const nuance = w => NUANCE[w] || `${w[0].toUpperCase() + w.slice(1)} is close, with its own shade of meaning.`;
+let S;
+function reset() {
+  S = {
+    syn: [['luminous', 1], ['glowing', 0], ['radiant', 1], ['flickering', 0], ['gleaming', 0]],
+    ant: [['dull', 0], ['leaden', 1], ['harsh', 0]],
+    sug: { syn: ['incandescent', 'lucent', 'shimmering'], ant: ['murky', 'opaque'] },
+    ex: [
+      { t: 'The lambent flame of the candles lit the hall.', s: 0, src: 'dict' },
+      { t: 'A lambent wit that never wounded anyone.', s: 1, src: 'dict' },
+      { t: 'Her lambent eyes caught the last of the lamplight.', s: 2, src: 'ai' },
+    ],
+    lit: 0, editEx: null, open: null, slot: null, sheet: null, entering: null,
+    lead: 0, revealed: new Set(), cmp: null, menu: null, segk: 'syn', sel: null, confirm: null,
+  };
+}
+reset();
+
+/* ---------- Icons (stroke) ---------- */
+const X = '<svg width="15" height="15" viewBox="0 0 15 15"><path d="M3 3l9 9M12 3l-9 9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const XS = '<svg width="11" height="11" viewBox="0 0 11 11"><path d="M2 2l7 7M9 2l-7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const CHECK = '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const PEN = '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3-8.5 8.5H2v-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+const TRASH = '<svg width="16" height="17" viewBox="0 0 16 17"><path d="M2 4h12M6 4V2.5h4V4M3.5 4l.8 10.5h7.4L12.5 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+const PLUS = '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1.5v9M1.5 6h9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const SPARK = '<svg width="13" height="13" viewBox="0 0 14 14"><path d="M7 1.5c.5 2.8 1.7 4 4.5 4.5v1c-2.8.5-4 1.7-4.5 4.5h-1c-.5-2.8-1.7-4-4.5-4.5V6c2.8-.5 4-1.7 4.5-4.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+const SPEAK = '<svg width="24" height="20" viewBox="0 0 22 18"><path d="M1 6h4l5-5v16l-5-5H1z" fill="currentColor"/><path d="M13.5 5.5a4.6 4.6 0 0 1 0 7M16.5 2.5a8.8 8.8 0 0 1 0 13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+const DOWN = '<svg width="15" height="9" viewBox="0 0 16 10"><path d="M2 2l6 6 6-6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const UP = '<svg width="15" height="9" viewBox="0 0 16 10"><path d="M2 8l6-6 6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const BM = '<svg width="17" height="20" viewBox="0 0 17 20"><path d="M3 2.5h11v15l-5.5-3.8L3 17.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+const BMF = '<svg width="17" height="20" viewBox="0 0 17 20"><path d="M3 2.5h11v15l-5.5-3.8L3 17.5z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+const BMS = '<svg width="12" height="14" viewBox="0 0 17 20"><path d="M3 2.5h11v15l-5.5-3.8L3 17.5z" fill="currentColor"/></svg>';
+const BOOK = '<svg width="15" height="14" viewBox="0 0 15 14"><path d="M1.5 2.5c2-1 4-1 6 .5 2-1.5 4-1.5 6-.5v9.5c-2-1-4-1-6 .5-2-1.5-4-1.5-6-.5z M7.5 3v9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+const PERSON = '<svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="4.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 13c.6-2.8 2.6-4.2 5-4.2s4.4 1.4 5 4.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+const ARROWR = '<svg width="9" height="14" viewBox="0 0 10 16"><path d="M2 2l6 6-6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ARROWUP = '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+const SAFE = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const L = i => 'abcdefgh'[i];
+const ital = t => SAFE(t).replace(/\blambent\b/gi, m => `<i>${m}</i>`);
+const marked = t => SAFE(t).replace(/\blambent\b/gi, m => `<mark>${m}</mark>`);
+const letterMark = e => e.s == null ? '' : ` <span class="mk">(${L(e.s)})</span>`;
+const LABEL = { syn: 'Synonyms', ant: 'Antonyms' };
+const exField = (i, val, ph) => `<textarea class="fieldbox" rows="2" data-field="ex:${i}" placeholder="${ph || 'Your example'}">${SAFE(val || '')}</textarea>`;
+const wordField = k => `<span class="pill addp"><input data-field="word:${k}" placeholder="Add word" autocomplete="off" autocapitalize="off" spellcheck="false"></span>`;
+
+/* ---------- Example layouts ---------- */
+function exSpotlight() {
+  const items = S.ex.map((e, i) => {
+    if (editing && S.editEx === i) return exField(i, e.t);
+    const lit = i === S.lit;
+    return `<p class="big${lit ? ' lit' : ''}" data-act="lit" data-i="${i}">“${ital(e.t)}”${letterMark(e)}</p>` +
+      (editing && lit && S.editEx == null ? `<div class="tools2"><span class="icon" data-act="exedit" data-i="${i}">${PEN}</span><span class="icon" data-act="exdel" data-i="${i}">${TRASH}</span></div>` : '');
+  }).join('');
+  const adding = editing && S.editEx === -1 ? exField(-1, '') : '';
+  const acts = editing && S.editEx == null ? `<div class="actions"><span class="small" data-act="exadd">${PLUS}Add</span><span class="small" data-act="ai">${SPARK}Write with AI</span></div>` : '';
+  return `<div class="sec"><p class="lbl">Examples</p><div class="spot">${items}${adding}</div>${acts}</div>`;
+}
+function exSolo() {
+  const n = S.ex.length;
+  if (!n && !editing) return `<div class="sec"><p class="lbl">Examples</p><p class="big" style="color:var(--ink5)">No examples added yet.</p></div>`;
+  const i = Math.min(S.lit, Math.max(n - 1, 0)), e = S.ex[i];
+  let main;
+  if (editing && S.editEx === -1) main = exField(-1, '', 'A new example');
+  else if (editing && S.editEx === i) main = exField(i, e.t);
+  else main = e ? `<p class="big" data-act="litnext">${marked(e.t)}</p>` : '';
+  const letters = S.ex.map((x, j) => `<span class="${j === i && S.editEx !== -1 ? 'on' : ''}" data-act="lit" data-i="${j}">${x.s == null ? j + 1 : L(x.s)}.</span>`).join('') +
+    (editing ? `<span data-act="exadd" style="color:var(--ink3)">${PLUS}</span>` : '') +
+    `<span class="hint">${editing ? '' : 'Tap the sentence for the next'}</span>`;
+  const tools = editing && S.editEx == null && e ? `<div style="display:flex;margin:10px 0 0 -12px"><span class="icon" data-act="exedit" data-i="${i}">${PEN}</span><span class="icon" data-act="exdel" data-i="${i}">${TRASH}</span><span class="small" data-act="ai" style="margin-left:auto">${SPARK}Write with AI</span></div>` : '';
+  return `<div class="sec"><p class="lbl">Examples</p><div class="solo">${main}${tools}</div><div class="letters">${letters}</div></div>`;
+}
+function exMeaning() {
+  const groups = S.ex.map((e, i) => {
+    const g = e.s == null ? 'your own' : `${L(e.s)}. ${SENSES[e.s]}`;
+    if (editing && S.editEx === i) return `<div><p class="gloss pick" data-act="sense" data-i="${i}">${g} ${DOWN}</p>${exField(i, e.t)}</div>`;
+    return editing
+      ? `<div><p class="gloss pick" data-act="sense" data-i="${i}">${g} ${DOWN}</p><div class="rowline"><p class="big" data-act="exedit" data-i="${i}">“${ital(e.t)}”</p><span class="icon" data-act="exdel" data-i="${i}">${TRASH}</span></div></div>`
+      : `<div><p class="gloss">${g}</p><p class="big">“${ital(e.t)}”</p></div>`;
+  }).join('');
+  const adding = editing && S.editEx === -1 ? exField(-1, '') : '';
+  const acts = editing && S.editEx == null ? `<div class="actions"><span class="small" data-act="exadd">${PLUS}Add</span><span class="small" data-act="ai">${SPARK}Write with AI</span></div>` : '';
+  return `<div class="sec"><p class="lbl">Examples</p><div class="gl">${groups}${adding}</div>${acts}</div>`;
+}
+function exOwn() {
+  const mine = S.ex.filter(e => e.mine), theirs = S.ex.filter(e => !e.mine);
+  const row = e => {
+    const i = S.ex.indexOf(e);
+    return `<div class="${e.fresh ? 'arriving' : ''}">${e.mine ? '<p class="mine">Yours</p>' : ''}<div class="rowline" style="display:flex;gap:4px;align-items:flex-start"><p class="big" style="flex:1;${e.mine ? 'color:var(--ink)' : ''}">“${ital(e.t)}”${letterMark(e)}</p>${editing ? `<span class="icon" data-act="exdel" data-i="${i}">${TRASH}</span>` : ''}</div></div>`;
+  };
+  S.ex.forEach(e => delete e.fresh);
+  return `<div class="sec"><p class="lbl">Examples</p><div style="display:grid;gap:28px">${[...mine, ...theirs].map(row).join('')}</div>
+    <div class="compose"><textarea class="fieldbox" rows="1" data-field="compose" placeholder="Use “lambent” in a sentence"></textarea><span class="send" data-act="send">${ARROWUP}</span></div>
+    ${editing ? `<div class="actions"><span class="small" data-act="ai">${SPARK}Write with AI</span></div>` : '<p class="note">Writing your own is the fastest way to keep a word.</p>'}</div>`;
+}
+function exSwipe() {
+  const rows = S.ex.map((e, i) => editing && S.editEx === i ? exField(i, e.t) :
+    `<div class="swrap">${editing ? `<span class="del" data-act="exdel" data-i="${i}">Delete</span>` : ''}<div class="face" ${editing ? `data-swipe="${i}"` : ''}><p class="big">${marked(e.t)}${letterMark(e)}</p></div></div>`).join('');
+  const adding = editing && S.editEx === -1 ? exField(-1, '') : '';
+  const acts = editing && S.editEx == null ? `<div class="actions"><span class="small" data-act="exadd">${PLUS}Add</span><span class="small" data-act="ai">${SPARK}Write with AI</span></div><p class="note">Swipe a sentence left to delete it. Tap it to rewrite.</p>` : '';
+  return `<div class="sec"><p class="lbl">Examples</p><div class="hl">${rows}${adding}</div>${acts}</div>`;
+}
+
+/* ---------- Synonym layouts ---------- */
+function relRows(k) {
+  const list = S[k].map(([w, saved], i) => `<div class="srow" data-act="${editing ? '' : 'open'}" data-k="${k}" data-i="${i}">
+      <div class="txt"><div class="w">${SAFE(w)}</div><div class="g">${SAFE(gloss(w))}</div></div>
+      ${editing ? `<span class="icon" data-act="rm" data-k="${k}" data-i="${i}" style="color:var(--ink3)">${X}</span>`
+                : `<span class="icon${saved ? ' saved' : ''}" data-act="vocab" data-k="${k}" data-i="${i}">${saved ? BMF : BM}</span>`}
+    </div>`).join('');
+  const sug = editing ? `<p class="sublbl">Suggestions</p>${S.sug[k].map((w, i) => `<div class="srow sug" data-act="sugadd" data-k="${k}" data-i="${i}">
+      <div class="txt"><div class="w">${SAFE(w)}</div><div class="g">${SAFE(gloss(w))}</div></div><span class="icon" style="color:var(--ink)">${PLUS}</span></div>`).join('')}
+      <div class="actions" style="margin-top:14px">${S.entering === k ? wordField(k) : `<span class="small" data-act="addword" data-k="${k}">${PLUS}Type a word</span><span class="small" data-act="ai">${SPARK}More with AI</span>`}</div>` : '';
+  return `<div class="sec"><p class="lbl">${LABEL[k]}</p><div class="rows">${list}</div>${sug}</div>`;
+}
+function relLadder() {
+  const rung = (k, i) => {
+    const [w, saved] = S[k][i], key = `${k}:${i}`, open = S.open === key && !editing;
+    return `<div class="rung ${saved ? 'saved' : 'unsaved'}" data-act="${editing ? '' : 'ladder'}" data-k="${k}" data-i="${i}">
+        ${saved ? `<span class="plus"></span>` : `<span class="plus">${PLUS}</span>`}<span class="w">${SAFE(w)}</span>${saved ? `<span class="bmk">${BMS}</span>` : ''}
+        ${editing ? `<span class="icon xr" data-act="rm" data-k="${k}" data-i="${i}" style="color:var(--ink3)">${XS}</span>` : ''}</div>
+      ${open ? `<div class="rungacts arriving" style="padding-left:24px">${saved ? `<span class="small" data-act="open" data-k="${k}" data-i="${i}">Open</span><span class="small" data-act="vocab" data-k="${k}" data-i="${i}">Remove from Vocab</span>`
+                       : `<span class="small" data-act="vocab" data-k="${k}" data-i="${i}">${PLUS}Add to Vocab</span>`}<span class="small" data-act="rm" data-k="${k}" data-i="${i}">${XS}Not a ${k === 'syn' ? 'synonym' : 'antonym'}</span></div>` : ''}`;
+  };
+  // Synonyms climb away from the word: closest sits right above it.
+  const syn = S.syn.map((_, i) => i).reverse().map(i => rung('syn', i)).join('');
+  const ant = S.ant.map((_, i) => rung('ant', i)).join('');
+  const add = k => editing ? (S.entering === k ? `<div style="margin:6px 0">${wordField(k)}</div>` : `<div style="margin:6px 0"><span class="small" data-act="addword" data-k="${k}">${PLUS}Add ${k === 'syn' ? 'synonym' : 'antonym'}</span></div>`) : '';
+  return `<div class="sec"><p class="ladlbl">Synonyms · closest at the bottom</p>${add('syn')}<div class="ladder">${syn}</div>
+    <div class="anchor"><span class="tick"></span>${WORD}</div>
+    <div class="ladder">${ant}</div>${add('ant')}<p class="ladlbl below">Antonyms · closest at the top</p>
+    ${editing ? '' : '<p class="note" style="margin-top:22px">Tap a word for its actions.</p>'}</div>`;
+}
+function relSwap() {
+  const base = S.ex[0] ? S.ex[0].t : 'The lambent flame of the candles lit the hall.';
+  const word = S.slot ? S.slot.w : WORD;
+  const sentence = SAFE(base).replace(/\blambent\b/i, `<span class="slot" id="slot">${SAFE(word)}</span>`);
+  let act = '';
+  if (S.slot && !editing) {
+    const [w, saved] = S[S.slot.k][S.slot.i] || [];
+    act = saved ? `<span class="small" data-act="open" data-k="${S.slot.k}" data-i="${S.slot.i}">Open ${SAFE(w)}</span><span class="small" data-act="vocab" data-k="${S.slot.k}" data-i="${S.slot.i}">Remove from Vocab</span>`
+                : `<span class="small" data-act="vocab" data-k="${S.slot.k}" data-i="${S.slot.i}">${PLUS}Add ${SAFE(w)} to Vocab</span>`;
+    act += `<span class="icon" data-act="slotreset" title="Back to lambent" style="color:var(--ink3)">${XS}</span>`;
+  } else if (!editing) act = `<p class="note">Tap a word below to try it in the sentence.</p>`;
+  const pills = k => `<div class="pills">${S[k].map(([w, saved], i) => editing
+      ? `<span class="pill ${saved ? 'in' : 'out'}" data-act="rm" data-k="${k}" data-i="${i}">${SAFE(w)}<span class="xm">${XS}</span></span>`
+      : `<span class="pill ${S.slot && S.slot.k === k && S.slot.i === i ? 'on' : saved ? 'in' : 'out'}" data-act="slot" data-k="${k}" data-i="${i}">${SAFE(w)}</span>`).join('')}
+      ${editing ? (S.entering === k ? wordField(k) : `<span class="pill addp" data-act="addword" data-k="${k}">${PLUS}Add</span>`) : ''}</div>`;
+  return `<p class="swap">${sentence}</p><div class="swapact">${act}</div>
+    <div class="sec"><p class="lbl">Synonyms</p>${pills('syn')}</div><div class="sec"><p class="lbl">Antonyms</p>${pills('ant')}</div>
+    ${editing ? `<div class="actions"><span class="small" data-act="ai">${SPARK}Write with AI</span></div><p class="note">Filled words are in your Vocab. Removing one here only takes it off this list.</p>` : ''}`;
+}
+function relPlain() {
+  const sec = k => editing
+    ? `<div class="sec"><p class="lbl">${LABEL[k]}</p><textarea class="fieldbox textlist" data-text="${k}" placeholder="Words, separated by commas">${S[k].map(x => x[0]).join(', ')}</textarea></div>`
+    : `<div class="sec"><p class="lbl">${LABEL[k]}</p><div class="flow">${S[k].map(([w, saved], i) => `<span class="w ${saved ? 'saved' : 'unsaved'}" data-act="sheet" data-k="${k}" data-i="${i}">${SAFE(w)}</span>`).join('')}</div></div>`;
+  return sec('syn') + sec('ant') + (editing ? '<p class="note">Type to add, delete a word to remove it. Saved cards stay in your Vocab.</p>'
+    : '<p class="note" style="margin-top:28px">Dark words are in your Vocab. Tap any word.</p>');
+}
+function sheetHTML() {
+  if (!S.sheet) return '<div class="sheet" id="sheet"></div>';
+  const { k, i } = S.sheet, [w, saved] = S[k][i] || ['', 0];
+  return `<div class="sheet on" id="sheet"><div class="grab"></div><p class="sw">${SAFE(w)}</p><p class="sg">${SAFE(gloss(w))}</p>
+    <div class="srows">${saved
+      ? `<div class="sr" data-act="open" data-k="${k}" data-i="${i}">Open ${SAFE(w)}</div><div class="sr" data-act="vocab" data-k="${k}" data-i="${i}">Remove from Vocab<span class="sub">deletes its card</span></div>`
+      : `<div class="sr" data-act="vocab" data-k="${k}" data-i="${i}">${PLUS}Add to Vocab<span class="sub">makes a card</span></div>`}
+      <div class="sr danger" data-act="rm" data-k="${k}" data-i="${i}">Remove from ${LABEL[k].toLowerCase()}<span class="sub">only this list</span></div></div></div>`;
+}
+
+/* ---------- More sentence layouts ---------- */
+/* The plain editor several layouts share: each sentence with its pencil and trash, then Add / AI. */
+function exEditList(extra) {
+  const rows = S.ex.map((e, i) => S.editEx === i ? exField(i, e.t) :
+    `<div class="erow"><p class="big">“${ital(e.t)}”${letterMark(e)}</p>${extra ? extra(e, i) : ''}<div class="erow-tools"><span class="icon" data-act="exedit" data-i="${i}">${PEN}</span><span class="icon" data-act="exdel" data-i="${i}">${TRASH}</span></div></div>`).join('');
+  const adding = S.editEx === -1 ? exField(-1, '') : '';
+  const acts = S.editEx == null ? `<div class="actions"><span class="small" data-act="exadd">${PLUS}Add</span><span class="small" data-act="ai">${SPARK}Write with AI</span></div>` : '';
+  return `<div class="sec"><p class="lbl">Examples</p><div class="elist">${rows}${adding}</div>${acts}</div>`;
+}
+function exLead() {
+  if (editing) return exEditList((e, i) => i === S.lead ? '<p class="srcl">Leads the page</p>' : `<span class="small" data-act="lead" data-i="${i}">Make it the lead</span>`);
+  if (!S.ex.length) return `<div class="sec"><p class="lbl">Examples</p><p class="big" style="color:var(--ink5)">No examples added yet.</p></div>`;
+  const i = Math.min(S.lead, S.ex.length - 1), lead = S.ex[i];
+  const rest = S.ex.map((e, j) => j === i ? '' : `<p class="big rest" data-act="lead" data-i="${j}">“${ital(e.t)}”${letterMark(e)}</p>`).join('');
+  return `<div class="sec"><p class="lbl">Examples</p><p class="pull arriving">“${ital(lead.t)}”${letterMark(lead)}</p>
+    ${rest ? `<p class="sublbl" style="margin-top:40px;margin-bottom:12px">More examples</p><div class="restlist">${rest}</div>` : ''}</div>`;
+}
+function exBlank() {
+  if (editing) return exEditList();
+  const items = S.ex.map((e, i) => {
+    const shown = S.revealed.has(i);
+    const t = SAFE(e.t).replace(/\blambent\b/i, m => shown ? `<span class="blank on">${m}</span>` : `<span class="blank" data-act="reveal" data-i="${i}"></span>`);
+    return `<p class="big" style="color:var(--ink2)">${t}${letterMark(e)}</p>`;
+  }).join('');
+  return `<div class="sec"><p class="lbl">Examples</p><div style="display:grid;gap:30px">${items}</div><p class="note" style="margin-top:28px">Say the word to yourself, then tap the gap to check.</p></div>`;
+}
+const SRC = { dict: ['Dictionary', BOOK], ai: ['Written with AI', SPARK], you: ['You', PERSON] };
+function exSource() {
+  const src = e => { const [n, g] = SRC[e.src || 'you']; return `<p class="srcl">${g}${n}${e.s != null ? ` · ${L(e.s)}. ${SENSES[e.s]}` : ''}</p>`; };
+  if (editing) return exEditList(src);
+  return `<div class="sec"><p class="lbl">Examples</p><div style="display:grid;gap:30px">${S.ex.map(e => `<div><p class="big">“${ital(e.t)}”</p>${src(e)}</div>`).join('')}</div></div>`;
+}
+const phraseOf = t => { const m = t.match(/\blambent\s+([A-Za-z’'-]+)/i); return m ? `lambent ${m[1].toLowerCase()}` : t.split(/\s+/).slice(0, 3).join(' ').toLowerCase(); };
+function exPhrase() {
+  if (editing) return exEditList();
+  const i = Math.min(S.lit, S.ex.length - 1);
+  return `<div class="sec"><p class="lbl">Examples</p><div class="phr">${S.ex.map((e, j) => `<div><p class="ph${j === i ? ' on' : ''}" data-act="lit" data-i="${j}">${SAFE(phraseOf(e.t))}</p>${j === i ? `<p class="big arriving" style="margin:6px 0 14px">“${ital(e.t)}”${letterMark(e)}</p>` : ''}</div>`).join('')}</div>
+    <p class="note" style="margin-top:24px">The phrases the word lives in. Tap one for its sentence.</p></div>`;
+}
+
+/* ---------- More similar-word layouts ---------- */
+function relPillsEdit() {
+  const pills = k => `<div class="pills">${S[k].map(([w, saved], i) => `<span class="pill ${saved ? 'in' : 'out'}" data-act="rm" data-k="${k}" data-i="${i}">${SAFE(w)}<span class="xm">${XS}</span></span>`).join('')}${S.entering === k ? wordField(k) : `<span class="pill addp" data-act="addword" data-k="${k}">${PLUS}Add</span>`}</div>`;
+  return `<div class="sec"><p class="lbl">Synonyms</p>${pills('syn')}</div><div class="sec"><p class="lbl">Antonyms</p>${pills('ant')}</div>
+    <div class="actions"><span class="small" data-act="ai">${SPARK}Write with AI</span></div><p class="note">Removing a word only takes it off this list; its card stays in your Vocab.</p>`;
+}
+function relCompare() {
+  if (editing) return relPillsEdit();
+  if (!S.cmp || !S[S.cmp.k][S.cmp.i]) S.cmp = S.syn.length ? { k: 'syn', i: 0 } : S.ant.length ? { k: 'ant', i: 0 } : null;
+  const tabs = k => S[k].map(([w, saved], i) => `<span class="ctab${S.cmp && S.cmp.k === k && S.cmp.i === i ? ' on' : ''}" data-act="cmp" data-k="${k}" data-i="${i}">${SAFE(w)}${saved ? BMS : ''}</span>`).join('');
+  let block = '';
+  if (S.cmp) {
+    const { k, i } = S.cmp, [w, saved] = S[k][i];
+    block = `<div class="arriving"><div class="cols2"><div><p class="cw">${WORD}</p><p class="cd">glowing or flickering softly</p></div><div><p class="cw">${SAFE(w)}</p><p class="cd">${SAFE(gloss(w))}</p></div></div>
+      <p class="diff">${SAFE(nuance(w))}</p>
+      <div class="actions" style="margin-top:22px">${saved
+        ? `<span class="small" data-act="open" data-k="${k}" data-i="${i}">Open ${SAFE(w)}</span><span class="small" data-act="vocab" data-k="${k}" data-i="${i}">Remove from Vocab</span>`
+        : `<span class="small" data-act="vocab" data-k="${k}" data-i="${i}">${PLUS}Add ${SAFE(w)} to Vocab</span>`}
+        <span class="small" data-act="rm" data-k="${k}" data-i="${i}">${XS}Not ${k === 'syn' ? 'a synonym' : 'an antonym'}</span></div></div>`;
+  }
+  return `<div class="sec"><p class="lbl">Compared</p><div class="ctabs"><span class="ctl">Similar</span>${tabs('syn')}<span class="ctl">Opposite</span>${tabs('ant')}</div>${block}</div>`;
+}
+function relGrid() {
+  const tiles = k => `<div class="grid">${S[k].map(([w, saved], i) => {
+      const m = S.menu && S.menu.k === k && S.menu.i === i;
+      return `<div class="tw${S.menu && !m ? ' dim' : ''}${m ? ' lifted' : ''}"><div class="tile ${saved ? 'in' : 'out'}" data-act="${editing ? 'rm' : 'menu'}" data-k="${k}" data-i="${i}"><span>${SAFE(w)}</span>${editing ? `<span class="xm">${XS}</span>` : saved ? `<span class="bmk">${BMS}</span>` : ''}</div>
+        ${m ? `<div class="cmenu${i % 2 ? ' right' : ''}">${saved
+          ? `<div class="mi" data-act="open" data-k="${k}" data-i="${i}">Open<span>${ARROWR}</span></div><div class="mi" data-act="vocab" data-k="${k}" data-i="${i}">Remove from Vocab<span>${BM}</span></div>`
+          : `<div class="mi" data-act="vocab" data-k="${k}" data-i="${i}">Add to Vocab<span>${BM}</span></div>`}
+          <div class="mi danger" data-act="rm" data-k="${k}" data-i="${i}">Remove from ${LABEL[k].toLowerCase()}<span>${TRASH}</span></div></div>` : ''}</div>`;
+    }).join('')}
+    ${editing ? (S.entering === k ? `<div class="tw">${wordField(k)}</div>` : `<div class="tw"><div class="tile add" data-act="addword" data-k="${k}">${PLUS}<span>Add</span></div></div>`) : ''}</div>`;
+  return `<div class="sec"><p class="lbl">Synonyms</p>${tiles('syn')}</div><div class="sec"><p class="lbl">Antonyms</p>${tiles('ant')}</div>
+    ${editing ? `<div class="actions"><span class="small" data-act="ai">${SPARK}Write with AI</span></div>` : '<p class="note" style="margin-top:24px">Touch and hold a word for its menu (here, click).</p>'}`;
+}
+function relSegment() {
+  const k = S.segk;
+  const seg = `<div class="segc">${['syn', 'ant'].map(x => `<span class="${x === k ? 'on' : ''}" data-act="seg" data-k="${x}">${LABEL[x]}<b>${S[x].length}</b></span>`).join('')}</div>`;
+  const list = S[k].map(([w, saved], i) => {
+    const key = `${k}:${i}`;
+    const end = editing ? `<span class="icon" data-act="rm" data-k="${k}" data-i="${i}" style="color:var(--ink3)">${X}</span>`
+      : !saved ? `<span class="small" data-act="vocab" data-k="${k}" data-i="${i}">${PLUS}Add</span>`
+      : S.confirm === key ? `<span class="small danger arriving" data-act="vocab" data-k="${k}" data-i="${i}">Delete card</span>`
+      : `<span class="state" data-act="confirm" data-k="${k}" data-i="${i}">${BMS}In Vocab</span>`;
+    return `<div class="bigrow"><span class="w ${saved ? 'saved' : 'unsaved'}" data-act="${editing ? '' : 'open'}" data-k="${k}" data-i="${i}">${SAFE(w)}</span>${end}</div>`;
+  }).join('');
+  const add = editing ? (S.entering === k ? `<div style="margin-top:12px">${wordField(k)}</div>`
+    : `<div class="actions"><span class="small" data-act="addword" data-k="${k}">${PLUS}Add ${k === 'syn' ? 'synonym' : 'antonym'}</span><span class="small" data-act="ai">${SPARK}Write with AI</span></div>`) : '';
+  return `<div class="sec"><p class="lbl">Similar words</p>${seg}<div class="biglist">${list}</div>${add}</div>`;
+}
+function relCloud() {
+  const cloud = k => `<div class="cloud">${S[k].map(([w, saved], i) => {
+      const sel = S.sel && S.sel.k === k && S.sel.i === i;
+      return `<span class="cw${CLOSE[w] || 2} ${saved ? 'saved' : 'unsaved'}${sel ? ' sel' : ''}" data-act="${editing ? 'rm' : 'sel'}" data-k="${k}" data-i="${i}">${SAFE(w)}${editing ? `<span class="xm">${XS}</span>` : ''}</span>`;
+    }).join('')}
+    ${editing ? (S.entering === k ? wordField(k) : `<span class="pill addp" data-act="addword" data-k="${k}" style="align-self:center">${PLUS}Add</span>`) : ''}</div>`;
+  return `<div class="sec"><p class="lbl">Synonyms</p>${cloud('syn')}</div><div class="sec"><p class="lbl">Antonyms</p>${cloud('ant')}</div>
+    ${editing ? `<div class="actions"><span class="small" data-act="ai">${SPARK}Write with AI</span></div>` : '<p class="note" style="margin-top:24px">Bigger is closer in meaning; dark words are in your Vocab. Tap one.</p>'}`;
+}
+function selBar() {
+  const { k, i } = S.sel, it = S[k][i];
+  if (!it) { S.sel = null; return null; }
+  const [w, saved] = it;
+  return `<div class="bar selbar arriving"><span class="selw">${SAFE(w)}</span><div class="row">${saved
+      ? `<span class="small" data-act="open" data-k="${k}" data-i="${i}">Open</span><span class="small danger" data-act="vocab" data-k="${k}" data-i="${i}">Delete card</span>`
+      : `<span class="small" data-act="vocab" data-k="${k}" data-i="${i}">${PLUS}Add to Vocab</span>`}
+      <span class="small" data-act="rm" data-k="${k}" data-i="${i}">${XS}Off the list</span></div></div>`;
+}
+
+/* ---------- Options ---------- */
+const MOB = id => `https://mobbin.com/screens/${id}`;
+const SENTENCES = [
+  ['Examples', 'a. Spotlight',
+   'Every example stays on the page, but only one is lit in full ink with the word in bold. The rest sit faint above and below it, so you can see there are more. Tap a faint one to light it. In <b>Edit</b>, the lit sentence gets a pencil and trash right under it, and Add / Write with AI come after the list.',
+   ['CapWords word page', '2aace411-2808-4ce8-9385-5cba88ae2a0c'], exSpotlight,
+   'Tap the faint sentences to move the light.', 'Light a sentence, then use its pencil or trash. Add opens a field at the end.'],
+  ['Examples', 'b. One at a time',
+   'One sentence fills the section, larger (30 pt) and in full ink, with the word on a grey highlight. Below it the letters <b>a. b. c.</b> show how many there are and which one you\'re on; each letter is its definition\'s letter. Tap the sentence for the next one. In <b>Edit</b>, the shown sentence gets a pencil and trash, and a + after the letters starts a new one.',
+   ['Headway word card', '425f5b39-a497-4676-b80c-5d253871c36f'], exSolo,
+   'Tap the sentence, or a letter.', 'Edit or delete the one showing; + after the letters adds one.'],
+  ['Examples', 'c. Under its meaning',
+   'Each example sits under a short name for the sense it shows ("a. glowing softly"), so you learn which meaning it\'s using without going back to Definitions. In <b>Edit</b>, that name becomes a button: tap it to move the example to another meaning. Tap a sentence to rewrite it; the trash removes it.',
+   ['Speak dictionary sheet', '6cda687c-0218-4908-9d4c-86fa22cfc242'], exMeaning,
+   'Read how each sentence uses a different meaning.', 'Tap a grey meaning button to switch it to the next meaning. Tap a sentence to rewrite it.'],
+  ['Examples', 'd. Write your own',
+   'The examples are followed by a field that\'s always there, even outside Edit: "Use lambent in a sentence". What you write goes to the top, marked <b>Yours</b>, in full ink. It\'s about using the word, not only reading it. <b>Edit</b> only adds a trash to each sentence and Write with AI.',
+   ['Speak phrasebook', '9c9a9634-7865-4466-b6c3-d1b7983c8db0'], exOwn,
+   'Write a sentence in the field and send it.', 'Delete any sentence; the field still adds new ones.'],
+  ['Examples', 'e. Highlighted, swipe to edit',
+   'A tighter list (20 pt) so every example fits at once, with the word on a grey highlight instead of italics. <b>Edit</b> shows no icons at all: rows sit on a light plate, swipe one left to show a red Delete, tap one to rewrite it. (The page\'s sideways swipe between sections would have to pause in Edit.)',
+   ['Apple Notes tags', '24b66d80-d704-44b3-9a48-3f9f53c2dd81'], exSwipe,
+   'All examples at once, word highlighted.', 'Drag a row left to reveal Delete. Tap a row to rewrite it.'],
+  ['Examples', 'f. One leads',
+   'The first example is set large, like a pull quote, in full ink. The others follow smaller under "More examples"; tap one and it takes the lead. In <b>Edit</b>, the list is plain rows with pencil and trash, and any row can be made the lead.',
+   ['The Outsiders word page', '37b767e5-9e3d-40f0-83c1-9526f913d96e'], exLead,
+   'Tap a smaller sentence to bring it up.', 'Use "Make it the lead" on any row.'],
+  ['Examples', 'g. Fill the gap',
+   'The word is left out of every sentence and replaced by a grey gap. You say it to yourself, then tap the gap to check. Reading the examples becomes a small recall drill. <b>Edit</b> shows the full sentences as rows with pencil and trash.',
+   ['Babbel complete the dialogue', '1bf88b41-50e7-488e-8416-b001ef90a80e'], exBlank,
+   'Tap a gap to reveal the word.', 'Full sentences here; edit or delete them.'],
+  ['Examples', 'h. Where it came from',
+   'Each sentence carries a quiet line under it: who wrote it (Dictionary, Written with AI, You) and which meaning it uses. You can tell your own from the dictionary\'s at a glance. <b>Edit</b> keeps the lines and adds pencil and trash.',
+   ['Vocabulary app favorites', '8bacc930-e564-4035-8881-23548ad283ce'], exSource,
+   'Every sentence says where it came from.', 'Add one: it is marked "You".'],
+  ['Examples', 'i. Phrase first',
+   'The page leads with the phrases the word lives in, set big: "lambent flame", "lambent wit", "lambent eyes". Tap a phrase to open its full sentence under it. Good for remembering how the word is used, not just what it means. <b>Edit</b> shows the full sentences as rows.',
+   ['Duolingo words list', 'a47d0400-435b-4be7-b1ba-16cc97ad36a9'], exPhrase,
+   'Tap a phrase to read its sentence.', 'Edit the sentences; the phrases come from them.'],
+];
+const SIMILAR = [
+  ['Synonyms & antonyms', 'a. Rows with a meaning and a bookmark',
+   'One word per row with a short meaning under it, so you can tell <b>luminous</b> from <b>gleaming</b>. The bookmark at the end is the Vocab switch: outlined = not in your Vocab, filled = in it. Tap it to add the word to your Vocab (or remove it). Tap a row to open the word. In <b>Edit</b>, rows get an × that takes the word off this list (its card stays in your Vocab), and a <b>Suggestions</b> group below has more words to add to the list with +.',
+   ['Speak "Similar words" + Apple Photos pinned/suggested', '6cda687c-0218-4908-9d4c-86fa22cfc242'], () => relRows('syn') + relRows('ant'),
+   'Tap a bookmark: the word goes into (or out of) your Vocab.', 'Tap × to take a word off the list; tap a suggestion to put it on.'],
+  ['Synonyms & antonyms', 'b. Meaning ladder',
+   'Synonyms are stacked above the word and antonyms below it, closest meaning nearest the word, so the page reads like a scale from "brighter" to "duller". Words in your Vocab are dark with a small bookmark; the rest are grey with a +. Tap a word to show its actions right under it: <b>Add to Vocab</b> or <b>Open</b>, and <b>Not a synonym</b> to take it off the list. In <b>Edit</b>, each word gets an × and you can add a word at either end.',
+   ['Vocabulary app word page', 'ef8e9a40-0a90-4843-af41-d5d6b9207f1d'], relLadder,
+   'Tap any word on the ladder.', 'Remove words with ×; add at the top (synonym) or bottom (antonym).'],
+  ['Synonyms & antonyms', 'c. Try it in the sentence',
+   'An example sentence sits on top with the word on a grey highlight. Tap a synonym and it drops into the sentence in place of lambent, so you can hear the difference; tap an antonym and the sentence flips. Under the sentence: <b>Add luminous to Vocab</b>, or <b>Open</b> if it\'s already there. Filled pills are in your Vocab. In <b>Edit</b>, pills get × and an Add pill.',
+   ['CapWords sentence focus', '2aace411-2808-4ce8-9385-5cba88ae2a0c'], relSwap,
+   'Tap words below to swap them into the sentence.', 'Tap a pill to remove it from the list; Add types a new one.'],
+  ['Synonyms & antonyms', 'd. Plain words, actions in a sheet',
+   'No pills: the words run as big plain text, dark if they\'re in your Vocab, light if not. Tap any word and a sheet rises over the fogged page with the word, its meaning, and the two separate actions spelled out: <b>Add to Vocab / Remove from Vocab</b> (its card) and <b>Remove from synonyms</b> (only this list). In <b>Edit</b>, each list turns into one text field you type into, commas between words.',
+   ['Apple Photos pinned edit', 'bf4a2efc-4d45-46b5-856d-5e4c1b229297'], relPlain,
+   'Tap a word to open its sheet.', 'Edit the lists as text, then tap Done.'],
+  ['Synonyms & antonyms', 'e. Compare one at a time',
+   'One word at a time, next to lambent: both short meanings side by side, then one sentence on how they differ ("Radiant shines outward with force; lambent is gentle."). Pick the word from a scrolling row, similar first, then opposite. Under the comparison: <b>Add to Vocab</b> (or Open and Remove from Vocab) and <b>Not a synonym</b>. <b>Edit</b> is the pill list with ×.',
+   ['Translate', 'e33c2615-b695-4be4-b07a-66fff823a9f5'], relCompare,
+   'Tap words in the row to compare each one.', 'Remove pills with ×; Add types a new word.'],
+  ['Synonyms & antonyms', 'f. Tiles with a menu',
+   'Words sit in a two-column grid of even tiles: filled if in your Vocab, outlined if not. Touch and hold a tile and it lifts while the rest fade, with a menu: <b>Open</b> or <b>Add to Vocab</b> / <b>Remove from Vocab</b>, and <b>Remove from synonyms</b> in red. <b>Edit</b> puts an × in each tile and an Add tile at the end.',
+   ['pillowtalk word grid', 'd8cd5ee9-ec17-40e0-b455-3b6bd1a81107'], relGrid,
+   'Click a tile to open its menu.', 'Click a tile to remove it; Add tile types a new one.'],
+  ['Synonyms & antonyms', 'g. One list at a time',
+   'A Synonyms / Antonyms switch, each with its count, and one list at a time in very big type (30 pt bold), so each word reads like a card title. Words not in your Vocab are light with an <b>Add</b> button; saved ones say <b>In Vocab</b>, and tapping that asks once more before deleting the card. <b>Edit</b> gives each row an ×.',
+   ['Quizlet terms', 'ca3b6042-3294-4b83-a1ab-725d0d158ce4'], relSegment,
+   'Switch lists; tap Add, or tap "In Vocab" to delete a card.', 'Remove rows with ×; add at the end.'],
+  ['Synonyms & antonyms', 'h. Sized by closeness',
+   'No pills or rows: the words are sized by how close they are to lambent, the closest biggest. Dark words are in your Vocab. Tap a word and the bottom bar turns into its actions: <b>Add to Vocab</b> (or Open and Delete card) and <b>Off the list</b>. <b>Edit</b> adds an × after each word.',
+   ['bless. shapes', '33656a14-370f-4d7a-9e20-c1abfdcb8dc3'], relCloud,
+   'Tap a word: its actions replace the bottom bar.', 'Tap a word to remove it; Add types a new one.'],
+];
+const TABS = { sentences: SENTENCES, similar: SIMILAR };
+let tab = 'sentences', ALL = SENTENCES;
+const picks = { sentences: 0, similar: 0 };
+
+/* ---------- Render ---------- */
+let pick = 0, editing = false, theme = 'light', toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast'); if (!t) return;
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1500);
+}
+function render() {
+  const o = ALL[pick];
+  document.querySelector('.stage').setAttribute('data-theme', theme);
+  const scr = document.getElementById('screen');
+  const keep = scr.querySelector('.body')?.scrollTop || 0;
+  const isRel = tab === 'similar';
+  const sb = S.sel && !editing && isRel ? selBar() : null;
+  scr.className = `screen${editing ? ' editing' : ''}${S.sheet ? ' fogged' : ''}`;
+  scr.innerHTML = `
+    <div class="island"></div><div class="clock">9:41</div><div class="toast" id="toast"></div>
+    <div class="top"><div class="circ x">${X}</div>${editing ? '<div class="bartitle">Edit</div>' : ''}
+      <div class="circ${editing ? ' done' : ''}" id="editbtn">${editing ? CHECK : PEN}</div></div>
+    <div class="body"><div class="head"><p class="word">Lambent</p><span class="speak">${SPEAK}</span></div>${o[4]()}</div>
+    ${sb || `<div class="bar"><div class="back">${UP}</div><div class="next">${isRel ? 'Definitions' : 'Similar words'}${DOWN}</div></div>`}
+    ${sheetHTML()}`;
+  scr.querySelector('.body').scrollTop = keep;
+  const f = scr.querySelector('[data-field]:not([data-field="compose"])');
+  if (f && (S.editEx != null || S.entering)) { f.focus(); if (f.setSelectionRange) f.setSelectionRange(f.value.length, f.value.length); }
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.mode === 'edit') === editing));
+  document.getElementById('try').textContent = editing ? o[7] : o[6];
+  bindSwipes();
+}
+function setEditing(on) {
+  if (!on) {
+    document.querySelectorAll('[data-text]').forEach(t => {
+      const k = t.dataset.text, old = Object.fromEntries(S[k]);
+      S[k] = [...new Set(t.value.split(',').map(x => x.trim().toLowerCase()).filter(Boolean))].map(w => [w, old[w] || 0]);
+    });
+    S.editEx = null; S.entering = null;
+  }
+  S.open = null; S.sheet = null; S.menu = null; S.sel = null; S.confirm = null;
+  editing = on; render();
+}
+function leave(el, then) { if (el) el.classList.add('leaving'); setTimeout(then, 200); }
+
+/* ---------- Actions ---------- */
+document.getElementById('screen').addEventListener('click', ev => {
+  if (ev.target.closest('#editbtn')) return setEditing(!editing);
+  if (S.sheet && !ev.target.closest('#sheet')) { S.sheet = null; return render(); }
+  if (S.menu && !ev.target.closest('.cmenu')) { S.menu = null; return render(); }
+  const el = ev.target.closest('[data-act]');
+  if (!el || !el.dataset.act) return;
+  ev.stopPropagation();
+  const a = el.dataset.act, k = el.dataset.k, i = +el.dataset.i;
+  const item = k ? S[k][i] : null;
+  switch (a) {
+    case 'lit': if (S.editEx == null) { S.lit = i; render(); } break;
+    case 'litnext': S.lit = (S.lit + 1) % S.ex.length; render(); break;
+    case 'exedit': S.editEx = i; render(); break;
+    case 'exadd': S.editEx = -1; render(); break;
+    case 'exdel': leave(el.closest('.swrap, .erow, .rowline') || el, () => { S.ex.splice(i, 1); S.lead = Math.max(0, Math.min(S.lead, S.ex.length - 1)); S.lit = Math.max(0, Math.min(S.lit, S.ex.length - 1)); render(); toast('Example deleted'); }); break;
+    case 'sense': { const e = S.ex[i]; e.s = e.s == null ? 0 : e.s + 1 >= SENSES.length ? null : e.s + 1; render(); break; }
+    case 'send': { const f = document.querySelector('[data-field="compose"]'); commitCompose(f); break; }
+    case 'ai': toast('Write with AI would add more here'); break;
+    case 'open': toast(item[1] ? `Opens ${item[0]}` : `${item[0]} isn't in your Vocab yet`); break;
+    case 'vocab': item[1] = item[1] ? 0 : 1; toast(item[1] ? `${item[0]} added to Vocab` : `${item[0]}'s card deleted`); S.open = null; S.menu = null; S.confirm = null; render(); break;
+    case 'rm': {
+      const [w, saved] = item;
+      leave(el.closest('.srow, .rung, .pill, .sr, .tw, .bigrow, .cloud > span') || el, () => {
+        S[k].splice(i, 1); S.open = null; S.sheet = null; S.menu = null; S.sel = null; S.cmp = null; S.confirm = null;
+        if (S.slot && S.slot.k === k) S.slot = null;
+        render(); toast(saved ? `${w} off the list · still in Vocab` : `${w} off the list`);
+      });
+      break;
+    }
+    case 'sugadd': { const w = S.sug[k].splice(i, 1)[0]; S[k].push([w, 0]); render(); toast(`${w} added to ${LABEL[k].toLowerCase()}`); break; }
+    case 'addword': S.entering = k; render(); break;
+    case 'ladder': S.open = S.open === `${k}:${i}` ? null : `${k}:${i}`; render(); break;
+    case 'slot': S.slot = S.slot && S.slot.k === k && S.slot.i === i ? null : { k, i, w: item[0] }; render(); pulseSlot(); break;
+    case 'slotreset': S.slot = null; render(); pulseSlot(); break;
+    case 'sheet': S.sheet = { k, i }; render(); break;
+    case 'lead': S.lead = i; render(); break;
+    case 'reveal': S.revealed.add(i); render(); break;
+    case 'cmp': S.cmp = { k, i }; render(); break;
+    case 'menu': S.menu = { k, i }; render(); break;
+    case 'seg': S.segk = k; S.confirm = null; render(); break;
+    case 'confirm': S.confirm = `${k}:${i}`; render(); break;
+    case 'sel': S.sel = S.sel && S.sel.k === k && S.sel.i === i ? null : { k, i }; render(); break;
+  }
+});
+function pulseSlot() { const s = document.getElementById('slot'); if (s) s.classList.add('arriving'); }
+function commitCompose(f) {
+  const v = (f?.value || '').trim(); if (!v) return;
+  S.ex.unshift({ t: v, s: null, mine: true, fresh: true, src: 'you' }); render(); toast('Added to your examples');
+}
+function commitField(f) {
+  const [kind, key] = f.dataset.field.split(':'), v = f.value.trim();
+  if (kind === 'ex') {
+    const i = +key;
+    if (v) { if (i === -1) { S.ex.push({ t: v, s: null, src: 'you' }); S.lit = S.ex.length - 1; } else S.ex[i].t = v; }
+    S.editEx = null; render(); return;
+  }
+  if (kind === 'word') {
+    const w = v.toLowerCase(); S.entering = null;
+    if (w && !S[key].some(([x]) => x === w)) { S[key].push([w, 0]); render(); toast(`${w} added to ${LABEL[key].toLowerCase()}`); } else render();
+  }
+}
+document.getElementById('screen').addEventListener('keydown', ev => {
+  const f = ev.target; if (!f.dataset || f.dataset.field === undefined) return;
+  ev.stopPropagation();
+  if (ev.key === 'Enter') { ev.preventDefault(); if (f.dataset.field === 'compose') commitCompose(f); else commitField(f); }
+  if (ev.key === 'Escape') { S.editEx = null; S.entering = null; render(); }
+});
+document.getElementById('screen').addEventListener('focusout', ev => {
+  const f = ev.target; if (!f.dataset || f.dataset.field === undefined || f.dataset.field === 'compose') return;
+  setTimeout(() => { if (!document.body.contains(f)) return; if (f.value.trim()) commitField(f); else { S.editEx = null; S.entering = null; render(); } }, 150);
+});
+
+/* Swipe-to-delete rows (e) */
+function bindSwipes() {
+  document.querySelectorAll('[data-swipe]').forEach(face => {
+    let x0 = null, dx = 0, moved = false;
+    face.addEventListener('pointerdown', e => { x0 = e.clientX; dx = 0; moved = false; face.classList.add('drag'); face.setPointerCapture(e.pointerId); });
+    face.addEventListener('pointermove', e => {
+      if (x0 == null) return;
+      const s = parseFloat(getComputedStyle(document.querySelector('.stage')).getPropertyValue('--s')) || 1;
+      dx = Math.min(0, (e.clientX - x0) / s); if (Math.abs(dx) > 4) moved = true;
+      face.style.transform = `translateX(${dx < -88 ? -88 + (dx + 88) * .3 : dx}px)`;
+    });
+    const end = () => {
+      if (x0 == null) return; x0 = null; face.classList.remove('drag');
+      face.style.transform = dx < -44 ? 'translateX(-88px)' : '';
+      if (!moved) { S.editEx = +face.dataset.swipe; render(); }
+    };
+    face.addEventListener('pointerup', end); face.addEventListener('pointercancel', end);
+  });
+}
+
+/* ---------- Marks ---------- */
+const KEY = 'vocab-examples-related-directions-v2';
+const GLYPH = { love: '😍', yes: '👍', meh: '😐', no: '👎', hate: '😡' };
+let marks = {};
+try { marks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { marks = {}; }
+const saveMarks = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (e) {} };
+const keyOf = o => `${o[0]}: ${o[1]}`;
+function showMarks() {
+  const m = marks[keyOf(ALL[pick])];
+  document.querySelectorAll('[data-mark]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mark === m));
+  const n = v => ALL.filter(o => marks[keyOf(o)] === v).length;
+  const done = ['love', 'yes', 'meh', 'no', 'hate'].reduce((a, v) => a + n(v), 0);
+  document.getElementById('tally').textContent =
+    `${n('love')} love · ${n('yes')} like · ${n('meh')} neutral · ${n('no')} don't like · ${n('hate')} hate · ${ALL.length - done} unmarked`;
+  document.getElementById('count').innerHTML = `${pick + 1} / ${ALL.length}${m ? ` ${GLYPH[m]}` : ''}`;
+}
+function choose(i) {
+  pick = (i + ALL.length) % ALL.length; picks[tab] = pick;
+  const o = ALL[pick];
+  document.getElementById('round').textContent = o[0];
+  document.getElementById('name').textContent = o[1];
+  document.getElementById('desc').innerHTML = o[2];
+  document.getElementById('ref').innerHTML = `Reference: <a href="${MOB(o[3][1])}" target="_blank" rel="noopener">${o[3][0]}</a> (Mobbin)`;
+  S.editEx = null; S.entering = null; S.open = null; S.sheet = null; S.slot = null;
+  S.menu = null; S.sel = null; S.confirm = null; S.cmp = null; S.revealed = new Set();
+  render(); showMarks();
+}
+document.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => {
+  const k = keyOf(ALL[pick]);
+  if (marks[k] === b.dataset.mark) delete marks[k]; else marks[k] = b.dataset.mark;
+  saveMarks(); showMarks();
+}));
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => setEditing(b.dataset.mode === 'edit')));
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => {
+  theme = b.dataset.themeBtn;
+  document.querySelectorAll('[data-theme-btn]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  render();
+}));
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
+  tab = b.dataset.tab; ALL = TABS[tab];
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  choose(picks[tab]);
+}));
+document.getElementById('reset').addEventListener('click', () => { reset(); render(); });
+document.getElementById('copy').addEventListener('click', async () => {
+  const both = [...SENTENCES, ...SIMILAR];
+  const list = v => both.filter(o => marks[keyOf(o)] === v).map(o => `- ${keyOf(o)}`).join('\n') || '- (none)';
+  const text = `Sentences and similar words feedback\n\nI like it very much:\n${list('love')}\n\nI like it:\n${list('yes')}\n\nNeutral:\n${list('meh')}\n\nI don't like it:\n${list('no')}\n\nI hate it very much:\n${list('hate')}`;
+  const btn = document.getElementById('copy');
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); btn.textContent = 'Copied'; } catch (e2) { btn.textContent = 'Copy failed'; }
+    ta.remove();
+  }
+  setTimeout(() => { btn.textContent = 'Copy my response'; }, 1600);
+});
+document.getElementById('prev').addEventListener('click', () => choose(pick - 1));
+document.getElementById('nextopt').addEventListener('click', () => choose(pick + 1));
+addEventListener('keydown', ev => {
+  if (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA') return;
+  if (ev.key === 'ArrowRight') choose(pick + 1); if (ev.key === 'ArrowLeft') choose(pick - 1);
+});
+function fit() {
+  const s = innerWidth > 680 ? 0.78 : Math.min(0.78, (innerWidth - 32) / 390);
+  document.querySelector('.stage').style.setProperty('--s', Math.max(0.5, s).toFixed(3));
+}
+addEventListener('resize', fit);
+fit(); choose(0);
+</script>
+</body>
+</html>

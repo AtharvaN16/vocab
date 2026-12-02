@@ -39,6 +39,8 @@ struct CollectionEditor: View {
     @State private var recoloring: WordCollection?
     /// Bumps on every colour pick: drives the haptic.
     @State private var recolors = 0
+    /// Bumps when a held row lifts: drives the haptic.
+    @State private var lifts = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -55,6 +57,7 @@ struct CollectionEditor: View {
         .animation(.smooth(duration: 0.3), value: step)
         .sensoryFeedback(.selection, trigger: creates)
         .sensoryFeedback(.selection, trigger: recolors)
+        .sensoryFeedback(.impact(weight: .light), trigger: lifts)
         .animation(.smooth(duration: 0.3), value: recoloring?.persistentModelID)
         // An unchanged name just closes when the field loses focus; a changed
         // one waits for Done or Cancel at the bottom.
@@ -296,21 +299,16 @@ struct CollectionEditor: View {
         .accessibilityHint(on ? "Closes the colours" : "Shows colours to choose from")
     }
 
-    /// Six-dot grip. Dragging it lifts the row and the others slide aside.
+    /// Six-dot grip. Holding it lifts the row; dragging moves it and the others slide aside.
     private func dragHandle(for c: WordCollection) -> some View {
+        // Dull, so the grip sits back behind the row's name.
         GripDots()
-            .foregroundStyle(.ink3)
+            .foregroundStyle(.ink4)
             .frame(width: 24, height: Self.rowHeight)
             .contentShape(Rectangle())
             .highPriorityGesture(
-                DragGesture(minimumDistance: 0, coordinateSpace: .global)
-                    .onChanged { value in
-                        if dragging == nil {
-                            commitRename()
-                            withAnimation(.smooth(duration: 0.15)) { dragging = c }
-                            dragStart = index(of: c)
-                            dragTarget = dragStart
-                        }
+                HoldToDrag.gesture(onLift: { lift(c) }, onChanged: { value in
+                        lift(c)
                         // 1:1 with the finger, never animated.
                         var t = Transaction()
                         t.disablesAnimations = true
@@ -320,8 +318,7 @@ struct CollectionEditor: View {
                         if target != dragTarget {
                             withAnimation(.smooth(duration: 0.2)) { dragTarget = target }
                         }
-                    }
-                    .onEnded { _ in drop() }
+                    }, onEnded: drop)
             )
             .accessibilityLabel("Reorder \(c.name)")
             .accessibilityAdjustableAction { direction in
@@ -331,6 +328,17 @@ struct CollectionEditor: View {
                 editOrder.move(fromOffsets: [i], toOffset: target > i ? target + 1 : target)
                 saveEditOrder()
             }
+    }
+
+    /// The hold completed: the row lifts in place, with a tap, before the finger moves.
+    private func lift(_ c: WordCollection) {
+        guard dragging == nil else { return }
+        commitRename()
+        withAnimation(.smooth(duration: 0.15)) { dragging = c }
+        dragStart = index(of: c)
+        dragTarget = dragStart
+        dragY = 0
+        lifts += 1
     }
 
     private func index(of c: WordCollection) -> Int {
@@ -459,7 +467,7 @@ private struct DashedUnderline: View {
 }
 
 /// Six dots in two columns: the drag grip.
-private struct GripDots: View {
+struct GripDots: View {
     var body: some View {
         VStack(spacing: 3) {
             ForEach(0..<3, id: \.self) { _ in

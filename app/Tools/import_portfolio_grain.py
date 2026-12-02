@@ -5,7 +5,7 @@ That page renders the portfolio site's grain (feTurbulence fractalNoise, baseFre
 left (light) 384 px square is used.
 
 The output (Assets: CardGrain) is the grain at GAIN times the site's strength,
-baked into the card grey (Theme.card: 234 light, 28 dark) as an opaque grayscale
+baked into the card grey (Theme.card: 228 light, 28 dark) as an opaque grayscale
 tile, centred on the card grey so the card keeps its tone. Nothing is blended at
 runtime: the card's fill is just this tile.
 
@@ -75,7 +75,7 @@ mean = sum(map(sum, light)) / N / N
 d = os.path.join(catalog, "CardGrain.imageset")
 os.makedirs(d, exist_ok=True)
 # The dark card is grey too, so its grain can go both ways: the same grain around it.
-for name, base in (("light.png", 234), ("dark.png", 28)):
+for name, base in (("light.png", 228), ("dark.png", 28)):
     tile = [[max(0, min(255, round(base + (v - mean) * GAIN))) for v in row] for row in light]
     data = png_gray(N, tile)
     open(os.path.join(d, name), "wb").write(data)

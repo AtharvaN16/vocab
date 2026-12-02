@@ -65,7 +65,7 @@ struct MenuView: View {
 
             section("Appearance") { appearancePicker }
 
-            section("Accent", footer: "Colours the search button on the home screen.") { accentPicker }
+            section("Accent", footer: "Colours the Search button on the home screen and the Study button in a collection.") { accentPicker }
 
             section("AI", footer: "Automatic uses Apple's on-device model when it's available, then Groq (debug builds with a key), then plain dictionary templates.") {
                 ForEach(Engine.allCases) { engineRow($0) }

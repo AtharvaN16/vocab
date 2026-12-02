@@ -15,6 +15,8 @@ struct WordSheet: View {
     @Query(sort: WordCollection.userOrder) private var collections: [WordCollection]
 
     @State private var senses: [Sense] = []
+    /// The rest of the entry, saved with the word so its card and page never re-rank later.
+    @State private var details: WordDetails?
     @State private var loading = true
     @State private var error: String?
     @State private var adds = 0
@@ -131,14 +133,17 @@ struct WordSheet: View {
     private func load() async {
         loading = true
         error = nil
+        async let pageDetails = try? Wiktionary.details(for: pick.text)
         do { senses = try await Wiktionary.lookup(pick.text) }
         catch { self.error = "“\(pick.text)” isn’t in Wiktionary, so it can’t be added yet." }
         loading = false
+        details = await pageDetails
     }
 
     private func add(to collection: WordCollection?) {
         guard !senses.isEmpty, !isSaved else { return }
         let word = Word(text: pick.text, senses: senses)
+        word.details = details
         context.insert(word)
         if let collection { word.collections.append(collection) }
         try? context.save()
@@ -166,6 +171,9 @@ struct SearchWordStage: View {
 
     @State private var job: GenerateJob
     @State private var senses: [Sense] = []
+    /// The rest of the entry, saved with the word: its sense labels pick the definition the
+    /// card leads with, so the card forms with the one it will keep.
+    @State private var details: WordDetails?
     @State private var exit: StageExit?
     /// Read once, so adding doesn't swap Add for Saved while the actions fade.
     @State private var wasSaved = false
@@ -248,8 +256,13 @@ struct SearchWordStage: View {
 
     private func load() async {
         do {
-            senses = try await Wiktionary.lookup(pick.text)
-            job.body = SenseRanker.primary(senses, tags: nil)?.definition ?? senses.first?.definition
+            // Both before the definition shows: without the labels an obsolete sense can lead
+            // ("quaint": "cunning, crafty"), and the card and its page would swap it out later.
+            async let pageDetails = try? Wiktionary.details(for: pick.text)
+            let found = try await Wiktionary.lookup(pick.text)
+            details = await pageDetails
+            senses = found
+            job.body = SenseRanker.primary(found, tags: details?.senseTags)?.definition ?? found.first?.definition
                 ?? "No definition found."
         } catch {
             // Said on the card, so it lands now instead of waiting out the definition.
@@ -260,6 +273,7 @@ struct SearchWordStage: View {
     private func add(to collection: WordCollection?) {
         guard !senses.isEmpty, exit == nil else { return }
         let word = Word(text: pick.text, senses: senses)
+        word.details = details
         context.insert(word)
         if let collection { word.collections.append(collection) }
         try? context.save()

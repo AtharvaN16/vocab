@@ -16,6 +16,9 @@ nonisolated struct WordDetails: Codable, Hashable {
     /// Labels for each definition line, in page order, so senses can be told current
     /// from obsolete. nil on details saved before this field existed: refetch those.
     var senseTags: [SenseTag]?
+    /// Similar and opposite words the user added (typed, or AI suggestions they kept),
+    /// lowercased. They always show; the dictionary's own are capped. nil means none.
+    var userAdded: [String]?
 }
 
 /// A definition line's plain words and its labels ("obsolete", "rare", "transitive").

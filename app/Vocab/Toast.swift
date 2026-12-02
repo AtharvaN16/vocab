@@ -6,6 +6,7 @@ import SwiftUI
 /// holds 1.8s, and goes back up the way it came, quicker and with no bounce. A tap or a
 /// flick up sends it off early. A second toast while one is showing swaps the text in
 /// place and restarts the hold, so two never stack. With Reduce Motion it only fades.
+
 @Observable @MainActor
 final class Toaster {
     struct Toast: Identifiable, Equatable {
