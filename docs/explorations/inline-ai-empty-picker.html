@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inline Write with AI</title>
+<style>
+.app {
+  --page: #f6f6f6; --card: #e4e4e4; --row: #eeeeee; --control: #d5d5d5; --hl: #cbcbcb; --plus: #e9e9e9;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --ink5: #cccccc;
+}
+.app[data-theme="dark"] {
+  --page: #000000; --card: #1c1c1c; --row: #141414; --control: #2c2c2c; --hl: #363636; --plus: #161616;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --ink5: #3a3a3a;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #f0f0f0); --muted-fg: var(--muted-foreground, #a0a0a0); } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 12px 16px 40px; font-family: var(--font-sans, var(--sf)); color: var(--fg); background: var(--background, transparent); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1040px; margin: 0 auto; }
+@media (max-width: 760px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 16px; max-width: 480px; min-height: 63px; }
+.strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-width: 480px; margin: 0 0 16px; }
+.strip button { background: none; border: 1px solid var(--line); border-radius: 14px; padding: 9px 6px 7px; cursor: pointer; display: grid; justify-items: center; gap: 3px; color: var(--muted-fg); font: inherit; font-size: 12px; font-weight: 600; text-align: center; line-height: 1.25; }
+.strip button[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); }
+.strip .v { height: 14px; font-size: 12px; }
+.arrows { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.arrows .btn { width: auto; height: 40px; font-size: 13px; border-radius: 999px; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 18px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; max-width: 520px; }
+.tl { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; flex-basis: 100%; margin: 6px 0 -2px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 24px; padding: 2px; }
+.seg button { white-space: nowrap; font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.btn.copy { border-color: var(--fg); }
+.hint { font-size: 13px; color: var(--muted-fg); margin: 14px 0 0; max-width: 480px; line-height: 1.45; }
+
+/* Phone: iPhone 11 Pro, 375 × 812 */
+.stage { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); border-radius: calc(50px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .82; flex: none; }
+@media (max-width: 420px) { .stage { --s: .78; } }
+.screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; }
+.notch { position: absolute; top: 0; left: 50%; width: 210px; height: 30px; margin-left: -105px; background: #000; border-radius: 0 0 20px 20px; z-index: 30; }
+.clock { position: absolute; top: 14px; left: 30px; font-size: 15px; font-weight: 600; z-index: 30; }
+.wtop { position: absolute; top: 52px; left: 16px; height: 44px; width: 44px; border-radius: 50%; background: var(--row); display: grid; place-items: center; z-index: 5; }
+.wtop svg, .bar .back svg { width: 18px; height: 18px; stroke: var(--ink); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.whead { position: absolute; left: 24px; right: 24px; top: 108px; font-size: 40px; font-weight: 700; letter-spacing: -.7px; z-index: 5; }
+.scroll { position: absolute; left: 0; right: 0; top: 172px; bottom: 76px; overflow-y: auto; padding: 24px 24px 160px; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 32px, #000 calc(100% - 108px), rgba(0,0,0,.15) 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 32px, #000 calc(100% - 108px), rgba(0,0,0,.15) 100%); }
+.scroll::-webkit-scrollbar { display: none; }
+.bar { position: absolute; left: 0; right: 0; bottom: 0; height: 76px; padding: 12px 24px 8px; display: flex; justify-content: space-between; align-items: center; }
+.bar .back { width: 56px; height: 56px; border-radius: 50%; background: var(--sheet, var(--page)); box-shadow: 0 2px 10px rgba(0,0,0,.12), 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent); display: grid; place-items: center; }
+.bar .next { height: 56px; padding: 0 22px; border-radius: 28px; display: flex; align-items: center; font-size: 18px; font-weight: 600; background: var(--page); box-shadow: 0 2px 10px rgba(0,0,0,.12), 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent); }
+.app[data-theme="dark"] .bar .back, .app[data-theme="dark"] .bar .next { background: #1c1c1c; }
+
+/* Sections */
+.sec + .sec { margin-top: 80px; }
+.lab { display: flex; align-items: center; gap: 11px; margin-bottom: 28px; font-size: 26px; font-weight: 600; color: var(--ink2); letter-spacing: -.2px; }
+.lab svg { width: 32px; height: 32px; flex: none; display: block; }
+.body22 { font-size: 22px; font-weight: 500; letter-spacing: -.3px; line-height: 1.32; }
+.lettered { display: grid; grid-template-columns: 24px 1fr; column-gap: 6px; align-items: baseline; }
+.lettered + .lettered { margin-top: 32px; }
+.lettered > b { font-size: 15px; font-weight: 400; color: var(--ink4); }
+.ink3 { color: var(--ink3); }
+.word-hl { background: var(--hl); border-radius: 6px; padding: 0 3px; margin: 0 -1px; color: var(--ink2); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.origin b { color: var(--ink); font-weight: 600; }
+.sub { font-size: 15px; color: var(--ink4); margin: 40px 0 16px; }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.wpill { height: 44px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px 0 5px; font-size: 18px; font-weight: 600; background: var(--row); color: var(--ink2); }
+.app[data-theme="dark"] .wpill { background: #141414; }
+.wpill i { width: 34px; height: 34px; border-radius: 50%; background: var(--control); display: grid; place-items: center; font-style: normal; font-size: 18px; font-weight: 500; color: var(--ink3); }
+.app[data-theme="light"] .wpill i { background: #fff; }
+
+/* The sparkle */
+.sk { display: inline-block; flex: none; }
+.sk svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pulse .sk svg { animation: pulse .7s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: .4; } }
+
+/* Placeholder sentence */
+.ph { margin: 0; }
+.ph .n { color: var(--ink5); }
+.app[data-theme="dark"] .ph .n { color: #4a4a4a; }
+.ph .act { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ph .act:active, .ph.tap:active { opacity: .6; }
+.tap { cursor: pointer; }
+.soft { display: inline-block; animation: soft .32s cubic-bezier(.2,.8,.2,1) both; }
+.soft.inl { display: inline; }
+@keyframes soft { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
+.ph .sk { width: 21px; height: 21px; vertical-align: -2px; margin-right: 5px; }
+
+/* a. Trailing sentence */
+.o-a .act { color: var(--ink); font-weight: 600; }
+.nw { white-space: nowrap; }
+/* b. Inline pill */
+.o-b .act { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 15px 0 11px; border-radius: 18px; background: var(--control); color: var(--ink);
+  font-size: 16px; font-weight: 600; letter-spacing: -.1px; vertical-align: 1px; margin-left: 2px; white-space: nowrap; }
+.o-b .act .sk { width: 16px; height: 16px; margin: 0; vertical-align: 0; }
+/* c. One sentence */
+.o-c .act { color: var(--ink2); }
+.o-c .act .w { text-decoration: underline; text-decoration-style: dotted; text-decoration-color: var(--ink4); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+/* d. On the highlight */
+.o-d .act .soft { color: var(--ink); background: var(--hl); border-radius: 7px; padding: 1px 7px 2px 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.o-d .act .sk { margin-right: 4px; }
+/* e. Sparkle leads */
+.o-e { display: grid; grid-template-columns: 24px 1fr; column-gap: 6px; align-items: baseline; }
+.o-e > .sk { width: 18px; height: 18px; margin: 0; vertical-align: 0; align-self: start; transform: translateY(5px); }
+.o-e .act { color: var(--ink3); }
+/* f. Sparkle as the full stop */
+.o-f .sk { width: 19px; height: 19px; margin: 0 0 0 7px; vertical-align: -1px; }
+.o-f .n { color: var(--ink4); }
+.app[data-theme="dark"] .o-f .n { color: var(--ink4); }
+.o-f .act { color: var(--ink3); }
+/* Today */
+.today-pill { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 18px 0 16px; border-radius: 22px; background: var(--control); color: var(--ink);
+  font-size: 17px; font-weight: 600; margin-top: 20px; cursor: pointer; }
+.today-pill .sk { width: 16px; height: 16px; }
+.today-err { font-size: 13px; color: var(--ink3); margin: 10px 0 0; }
+
+.fill-in > * { animation: soft .45s cubic-bezier(.2,.8,.2,1) both; }
+.fill-in > *:nth-child(2) { animation-delay: .08s; } .fill-in > *:nth-child(3) { animation-delay: .16s; }
+.pills.fill-in > * { animation: soft .4s cubic-bezier(.2,.8,.2,1) both; }
+.pills.fill-in > *:nth-child(n) { animation-delay: calc(var(--k) * 60ms); }
+.settled .fill-in > * { animation: none; }
+
+/* All at once */
+.all { max-width: 1040px; margin: 48px auto 0; }
+.all h3 { font-size: 18px; margin: 0 0 4px; letter-spacing: -.01em; }
+.all p.s { font-size: 14px; color: var(--muted-fg); margin: 0 0 16px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.tile { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; border-radius: 22px; overflow: hidden; cursor: pointer; box-shadow: 0 0 0 1px var(--line); background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; padding: 0; text-align: left; border: 0; font: inherit; }
+.tile[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--fg); }
+.tile .tn { display: block; font-size: 12px; font-weight: 600; color: var(--ink3); padding: 14px 18px 0; letter-spacing: .02em; }
+.tile .tin { zoom: .82; padding: 18px 22px 26px; }
+.tile .tin .sec + .sec { margin-top: 40px; }
+@media (prefers-reduced-motion: reduce) { .soft, .fill-in > *, .pulse .sk svg { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage"><div class="screen app" id="screen"></div></div>
+  <div class="panel">
+    <p class="round">Empty sections · Write with AI in the sentence</p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <div class="strip" id="strip"></div>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous">←</button>
+      <span class="count" id="count"></span>
+      <button id="next" aria-label="Next">→</button>
+      <button class="btn" id="reset">Empty again</button>
+    </div>
+    <div class="verdict">
+      <button data-v="up" aria-label="Like">👍</button>
+      <button data-v="down" aria-label="Dislike">👎</button>
+    </div>
+    <p class="tally" id="tally"></p>
+    <div class="tools">
+      <span class="tl">Wording</span>
+      <div class="seg" id="wording"><button data-k="same">“Write with AI” everywhere</button><button data-k="tailored">Per section</button></div>
+      <span class="tl">When tapped</span>
+      <div class="seg" id="outcome"><button data-k="ok">It writes</button><button data-k="fail">It fails</button></div>
+      <span class="tl">Look</span>
+      <div class="seg" id="theme"><button data-k="light">Light</button><button data-k="dark">Dark</button></div>
+      <span class="tl"></span>
+      <button class="btn copy" id="copy">Copy choices</button>
+    </div>
+    <p class="hint">Tap the AI part of any empty section in the phone to watch it go to Writing… and then fill in (or fail, then offer Try again in the same spot). Scroll the phone for Antonyms and Origin.</p>
+  </div>
+</div>
+
+<div class="all">
+  <h3>All at once</h3>
+  <p class="s">The Examples section, empty, in each style. Tap one to show it in the phone.</p>
+  <div class="tiles" id="tiles"></div>
+</div>
+
+<script>
+// ---------- marks ----------
+const mix = (a, b, k) => { const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16)); return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+// AISparkle "Classic": arcs of radius 1.2 × reach cut in from the corners.
+const SPARK_D = (() => { const R = 21, a = R * 1.2, c = 24; return `M${c} ${c - R}A${a} ${a} 0 0 0 ${c + R} ${c}A${a} ${a} 0 0 0 ${c} ${c + R}A${a} ${a} 0 0 0 ${c - R} ${c}A${a} ${a} 0 0 0 ${c} ${c - R}Z`; })();
+const SWEEP = { light: ['#B488F2', '#62259F'], dark: ['#E8D5FF', '#9D6EDD'] };
+let uid = 0;
+const spark = () => { const id = 'g' + (++uid), [a, b] = SWEEP[S.theme];
+  return `<span class="sk"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path d="${SPARK_D}" fill="url(#${id})"/></svg></span>`; };
+
+// SectionMotif, simplified: same shapes and colour families.
+const TONES = {
+  light: { def: ['#A9C6FF', '#3A4ED2'], ex: ['#FFDDA0', '#D9801A'], syn: ['#BDEED2', '#2A9068'], ant: ['#FFC2C6', '#B71C33'], ori: ['#FFD6C2', '#B0582F'] },
+  dark: { def: ['#7D98F6', '#2C3BC0'], ex: ['#F0A23A', '#A85A0C'], syn: ['#4FB888', '#16674A'], ant: ['#F07580', '#99142A'], ori: ['#E49A76', '#86401C'] },
+};
+const star = (() => { let d = ''; for (let i = 0; i < 16; i++) { const r = i % 2 ? 9 : 21, t = (i / 16) * Math.PI * 2 - Math.PI / 2; d += (i ? 'L' : 'M') + (24 + Math.cos(t) * r).toFixed(2) + ' ' + (24 + Math.sin(t) * r).toFixed(2); } return d + 'Z'; })();
+const MOTIF = {
+  def: `<path d="${star}"/>`,
+  ex: `<path d="M5 22a8.5 8.5 0 1 1 15 5.5L14 38h-6l4.5-8.5A8.5 8.5 0 0 1 5 22Z"/><path d="M24 22a8.5 8.5 0 1 1 15 5.5L33 38h-6l4.5-8.5A8.5 8.5 0 0 1 24 22Z"/>`,
+  syn: `<path d="M16 8l12 16-12 16L4 24Z" opacity=".75"/><path d="M32 8l12 16-12 16L20 24Z"/>`,
+  ant: `<path d="M22 6a18 18 0 0 0 0 36Z"/><path d="M26 6a18 18 0 0 1 0 36Z"/>`,
+  ori: `<circle cx="24" cy="12" r="8.5"/><circle cx="13" cy="35" r="8.5"/><circle cx="35" cy="35" r="8.5"/>`,
+};
+const motif = k => { const id = 'm' + (++uid), [a, b] = TONES[S.theme][k];
+  return `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><g fill="url(#${id})">${MOTIF[k]}</g></svg>`; };
+
+// ---------- content ----------
+const WORD = 'Lugubrious';
+const SECS = [
+  { id: 'def', label: 'Definitions', note: 'No definitions added yet.', short: 'No definitions yet', act: 'Write some with AI', woven: 'write a few with AI', lead: 'write some with AI', startFilled: true },
+  { id: 'ex', label: 'Examples', note: 'No examples added yet.', short: 'No examples yet', act: 'Write some with AI', woven: 'write a few with AI', lead: 'write some with AI' },
+  { id: 'syn', label: 'Synonyms', note: 'No synonyms added yet.', short: 'No synonyms yet', act: 'Find some with AI', woven: 'find a few with AI', lead: 'find some with AI' },
+  { id: 'ant', label: 'Antonyms', note: 'No antonyms added yet.', short: 'No antonyms yet', act: 'Find some with AI', woven: 'find a few with AI', lead: 'find some with AI' },
+  { id: 'ori', label: 'Origin', note: 'No word origin yet.', short: 'No word origin yet', act: 'Trace it with AI', woven: 'trace it with AI', lead: 'trace it with AI' },
+];
+const hlWord = s => s.replace(/lugubrious/i, m => `<span class="word-hl">${m}</span>`);
+const FILLED = {
+  def: () => `<div class="fill-in body22 ink3">
+      <div class="lettered"><b>(a)</b><span>Looking or sounding sad and dismal</span></div>
+      <div class="lettered"><b>(b)</b><span>Gloomy to an exaggerated, almost comic degree</span></div></div>`,
+  ex: () => `<div class="fill-in body22 ink3">
+      <div class="lettered"><b>(a)</b><span>“${hlWord('The lugubrious tolling of the bell carried across the valley.')}”</span></div>
+      <div class="lettered"><b>(b)</b><span>“${hlWord('He gave a lugubrious sigh worthy of a stage tragedy.')}”</span></div></div>`,
+  syn: () => pills(['mournful', 'doleful', 'sombre', 'melancholy', 'woeful']),
+  ant: () => pills(['cheerful', 'jovial', 'merry']),
+  ori: () => `<div class="fill-in"><p class="body22 ink3 origin" style="margin:0">From Latin <b>lugubris</b> ‘mournful’, from <b>lugere</b> ‘to mourn, lament’.</p></div>
+      <p class="sub">Same root</p>${pills(['lugubriously'])}`,
+};
+const pills = ws => `<div class="pills fill-in">${ws.map((w, k) => `<span class="wpill" style="--k:${k}"><i>+</i>${w}</span>`).join('')}</div>`;
+
+// ---------- styles ----------
+// Each returns the empty section's HTML for a status: idle | writing | failed.
+const T = (s, st) => st === 'writing' ? 'Writing…' : st === 'failed' ? 'Try again' : (S.wording === 'same' ? 'Write with AI' : s.act);
+const sw = (txt, key) => `<span class="soft inl" data-k="${key}">${txt}</span>`;
+// The sparkle stays with the label's first word; the rest wraps like any text.
+const glued = (txt, key) => { const i = txt.indexOf(' '), a = i < 0 ? txt : txt.slice(0, i), b = i < 0 ? '' : txt.slice(i);
+  return sw(`<span class="nw">${spark()}${a}</span>${b}`, key); };
+const OPTS = [
+  { n: 'Today', w: 'For reference: the note on its own line in the faintest ink, then a Write with AI pill 20 pt under it. A failure adds a footnote under the pill.',
+    r: (s, st) => `<p class="ph body22"><span class="n">${s.note}</span></p>
+      <span class="today-pill act ${st === 'writing' ? 'pulse' : ''}" data-sec="${s.id}">${spark()}${sw(st === 'writing' ? 'Writing…' : 'Write with AI', st)}</span>
+      ${st === 'failed' ? `<p class="today-err soft">Couldn’t write any. Tap Write with AI to try again.</p>` : ''}` },
+  { n: 'Trailing sentence', w: 'The note stays as it is; a second short sentence follows it on the same line, led by the sparkle and set in full ink, semibold. It reads as one thought, and the darker words are the button. Writing… and Try again take its place.',
+    r: (s, st) => `<p class="ph body22 o-a"><span class="n">${st === 'failed' ? 'Couldn’t write any.' : s.note}</span> <span class="act ${st === 'writing' ? 'pulse' : ''}" data-sec="${s.id}">${glued(T(s, st), st)}</span></p>` },
+  { n: 'Inline pill', w: 'A small Write with AI pill (36 pt, the control grey) rides in the text flow right after the full stop, like a word. When the line is full it drops to the next line whole. The clearest button, but it breaks the page type.',
+    r: (s, st) => `<p class="ph body22 o-b"><span class="n">${st === 'failed' ? 'Couldn’t write any.' : s.note}</span> <span class="act ${st === 'writing' ? 'pulse' : ''}" data-sec="${s.id}">${spark()}${sw(st === 'writing' ? 'Writing…' : st === 'failed' ? 'Try again' : 'Write with AI', st)}</span></p>` },
+  { n: 'One sentence', w: 'The note and the offer become a single sentence joined by a dash: “No examples yet — ✦ write a few with AI.” The offer is in darker ink with a dotted underline, the web’s link signal. Most like prose; the underline is the risky bit.',
+    r: (s, st) => { const lbl = st === 'writing' ? (S.wording === 'same' ? 'writing…' : s.woven.replace(/ with AI$/, '').replace(/^(\w+)/, m => m.replace(/e?$/, '') + 'ing') + '…') : st === 'failed' ? 'try again' : (S.wording === 'same' ? 'write with AI' : s.woven);
+      return `<p class="ph body22 o-c"><span class="n">${st === 'failed' ? 'Couldn’t write any' : s.short} — </span><span class="act ${st === 'writing' ? 'pulse' : ''}" data-sec="${s.id}"><span class="w">${glued(lbl, st)}</span></span><span class="n">.</span></p>`; } },
+  { n: 'On the highlight', w: 'The offer sits on the same grey highlight Examples puts under the headword, so it borrows a mark the page already uses. Reads as a pressable chip without leaving the page type.',
+    r: (s, st) => `<p class="ph body22 o-d"><span class="n">${st === 'failed' ? 'Couldn’t write any.' : s.note}</span> <span class="act ${st === 'writing' ? 'pulse' : ''}" data-sec="${s.id}">${glued(T(s, st), st)}</span></p>` },
+  { n: 'Sparkle leads', w: 'The sparkle hangs in the letter column, where (a) and (b) sit in Definitions, and the whole sentence is the button: “No examples yet. Tap to write some with AI.” Softer: no ink step, just the mark leading the line.',
+    r: (s, st) => `<p class="ph body22 o-e tap ${st === 'writing' ? 'pulse' : ''}" data-sec="${s.id}">${spark()}<span><span class="n">${st === 'writing' ? '' : st === 'failed' ? 'Couldn’t write any.' : s.short + '.'}</span> <span class="act">${sw(st === 'writing' ? 'Writing…' : st === 'failed' ? 'Tap to try again.' : `Tap to ${S.wording === 'same' ? 'write with AI' : s.lead}.`, st)}</span></span></p>` },
+  { n: 'Sparkle as full stop', w: 'The quietest: the note keeps its words, a step darker, and the sparkle takes the place of its full stop. The whole line is the button. Least to read, but it relies on people knowing the sparkle means AI.',
+    r: (s, st) => `<p class="ph body22 o-f tap ${st === 'writing' ? 'pulse' : ''}" data-sec="${s.id}">${sw(`<span class="${st === 'writing' ? 'act' : 'n'}">${st === 'writing' ? 'Writing' : st === 'failed' ? 'Couldn’t write any. Try again' : s.note.replace(/\.$/, '')}</span>`, st)}${spark()}</p>` },
+];
+
+// ---------- state ----------
+const KEY = 'inline-ai-empty-picker';
+const S = { i: 1, theme: 'light', wording: 'tailored', outcome: 'ok', votes: {} };
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ i: S.i, theme: S.theme, wording: S.wording, outcome: S.outcome, votes: S.votes })); } catch (e) {} };
+let status = {}; const timers = {}; const fresh = new Set();
+const resetStatus = () => { Object.values(timers).forEach(clearTimeout); fresh.clear(); status = Object.fromEntries(SECS.map(s => [s.id, s.startFilled ? 'filled' : 'idle'])); };
+resetStatus();
+
+const $ = id => document.getElementById(id);
+const secHTML = (s, opt, st) => `<section class="sec" data-id="${s.id}"><div class="lab">${motif(s.id)}${s.label}</div>
+  <div class="content ${fresh.has(s.id) ? '' : 'settled'}">${st === 'filled' ? FILLED[s.id]() : opt.r(s, st)}</div></section>`;
+
+function renderScreen() {
+  const el = $('screen'), sc = el.querySelector('.scroll'), top = sc ? sc.scrollTop : 0;
+  el.dataset.theme = S.theme;
+  el.innerHTML = `<div class="notch"></div><div class="clock">9:41</div>
+    <span class="wtop"><svg viewBox="0 0 18 18"><path d="M4 4l10 10M14 4L4 14"/></svg></span>
+    <div class="whead">${WORD}</div>
+    <div class="scroll">${SECS.map(s => secHTML(s, OPTS[S.i], status[s.id])).join('')}</div>
+    <div class="bar"><span class="back"><svg viewBox="0 0 18 18"><path d="M11 3L5 9l6 6"/></svg></span><span class="next">Next: Examples</span></div>`;
+  el.querySelector('.scroll').scrollTop = top;
+}
+function renderTiles() {
+  $('tiles').innerHTML = OPTS.map((o, k) => `<button class="tile app" data-theme="${S.theme}" data-k="${k}" aria-pressed="${k === S.i}">
+    <span class="tn">${letter(k)}${o.n}${k === 0 ? ' (now)' : ''}</span>
+    <div class="tin">${secHTML(SECS[1], o, 'idle')}${secHTML(SECS[2], o, 'idle')}</div></button>`).join('');
+}
+const letter = k => k === 0 ? '' : String.fromCharCode(96 + k) + '. ';
+function renderPanel() {
+  const o = OPTS[S.i];
+  $('name').textContent = letter(S.i) + o.n;
+  $('desc').textContent = o.w;
+  $('count').textContent = `${S.i + 1} / ${OPTS.length}`;
+  $('strip').innerHTML = OPTS.map((x, k) => `<button data-k="${k}" aria-pressed="${k === S.i}">${letter(k)}${x.n}<span class="v">${S.votes[k] === 'up' ? '👍' : S.votes[k] === 'down' ? '👎' : ''}</span></button>`).join('');
+  document.querySelectorAll('.verdict button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.votes[S.i]));
+  const liked = OPTS.map((x, k) => S.votes[k] === 'up' ? letter(k) + x.n : null).filter(Boolean);
+  $('tally').textContent = liked.length ? `Liked: ${liked.join(' · ')}` : 'Tap 👍 on the ones you like; arrows, ← →, the strip or a tile to move.';
+  for (const g of ['theme', 'wording', 'outcome']) $(g).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S[g]));
+}
+function render() { renderPanel(); renderScreen(); renderTiles(); save(); }
+
+// Tapping the AI part: Writing… for a beat, then it fills in or fails in place.
+$('screen').addEventListener('click', e => {
+  const a = e.target.closest('[data-sec]'); if (!a) return;
+  const id = a.dataset.sec; if (status[id] === 'writing') return;
+  status[id] = 'writing'; renderScreen();
+  timers[id] = setTimeout(() => { status[id] = S.outcome === 'fail' ? 'failed' : 'filled'; fresh.add(id); renderScreen(); fresh.delete(id); }, 1700);
+});
+const step = d => { S.i = (S.i + d + OPTS.length) % OPTS.length; resetStatus(); render(); };
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+$('reset').onclick = () => { resetStatus(); render(); };
+$('strip').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k == null) return; S.i = +k; resetStatus(); render(); };
+$('tiles').onclick = e => { const k = e.target.closest('.tile')?.dataset.k; if (k == null) return; S.i = +k; resetStatus(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+for (const g of ['theme', 'wording', 'outcome']) $(g).onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S[g] = k; render(); };
+document.querySelector('.verdict').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; S.votes[S.i] = S.votes[S.i] === v ? undefined : v; render(); };
+document.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+$('copy').onclick = () => {
+  const votes = OPTS.map((x, k) => S.votes[k] ? `${letter(k)}${x.n} ${S.votes[k] === 'up' ? '👍' : '👎'}` : null).filter(Boolean);
+  const text = `Inline Write with AI: showing ${letter(S.i)}${OPTS[S.i].n}, wording ${S.wording === 'same' ? '“Write with AI” everywhere' : 'per section'}${votes.length ? ` · votes: ${votes.join(', ')}` : ''}`;
+  const b = $('copy');
+  (navigator.clipboard?.writeText(text) || Promise.reject()).then(() => { b.textContent = 'Copied'; }, () => { prompt('Copy:', text); }).finally(() => setTimeout(() => b.textContent = 'Copy choices', 1400));
+};
+render();
+</script>
+</body>
+</html>

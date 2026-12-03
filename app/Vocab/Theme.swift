@@ -18,6 +18,9 @@ enum Theme {
     /// bigger step than a fill to read, so in light mode it sits darker than `control`;
     /// dark keeps the control grey, where the step already reads.
     static let outline = dynamic(light: 0.76, dark: 0.16)
+    /// A word not yet in Vocab on the word page: an opaque grey half a step under `control`,
+    /// so it reads as a pill without the card showing through, and duller than a saved word's.
+    static let quietControl = dynamic(light: 0.874, dark: 0.13)
     /// Sheets sit above the page: white in light mode, raised grey in dark.
     static let sheet = dynamic(light: 1.0, dark: 0.11)
     /// Large filled surfaces on a sheet: list rows, tiles, a picker's track. Paler
@@ -38,9 +41,12 @@ enum Theme {
     /// `tint` at `opacity` over the page, flattened to one opaque colour: the look of a
     /// translucent tint without anything behind showing through. Resolved per appearance,
     /// so the tint's own light and dark shades each sit over the matching page.
-    nonisolated static func solidTint(_ tint: UIColor, opacity: CGFloat) -> Color {
+    /// `darkOpacity`, when given, replaces `opacity` in dark mode.
+    nonisolated static func solidTint(_ tint: UIColor, opacity: CGFloat, darkOpacity: CGFloat? = nil) -> Color {
         Color(uiColor: UIColor { traits in
-            let base = traits.userInterfaceStyle == .dark ? pageDark : pageLight
+            let dark = traits.userInterfaceStyle == .dark
+            let opacity = dark ? (darkOpacity ?? opacity) : opacity
+            let base = dark ? pageDark : pageLight
             var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
             tint.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
             func over(_ c: CGFloat) -> CGFloat { base + (c - base) * opacity * a }
@@ -50,6 +56,16 @@ enum Theme {
 
     /// Nonisolated: UIKit resolves the provider on whatever thread renders, including
     /// SwiftUI's async renderer during animations. A main-actor closure traps there.
+    /// The deck's Delete key: red stepped about as far off the page as Favorite's grey
+    /// (ink at 16%), so the two read as keys of one weight (docs/explorations/delete-tint-picker.html, c).
+    static let deleteFill = solidTint(.systemRed, opacity: 0.34, darkOpacity: 0.27)
+    /// Delete's label on `deleteFill`: a deeper red, which keeps its contrast on the stronger fill.
+    static let deleteInk = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 1, green: 0.482, blue: 0.447, alpha: 1)      // #FF7B72
+            : UIColor(red: 0.769, green: 0.157, blue: 0.122, alpha: 1)  // #C4281F
+    })
+
     nonisolated private static func dynamic(light: CGFloat, dark: CGFloat) -> Color {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
             ? UIColor(white: dark, alpha: 1) : UIColor(white: light, alpha: 1) })
@@ -206,6 +222,18 @@ enum Accent: String, CaseIterable, Identifiable {
         return LinearGradient(colors: [dynamicHex(start), dynamicHex(start), fill],
                               startPoint: .leading, endPoint: .trailing)
     }
+
+    /// The pull-down bookmark's fill (`CollectMotif`): a pale tint at the top deepening into
+    /// the accent at the bottom, like the word page's motifs. Both ends start from the light
+    /// fill and are lifted toward white in dark mode, as the motifs are (Ink's dark fill is
+    /// near white, so the gradient would go flat). Grey's fill is a pale button colour that
+    /// vanishes on the page, so it takes a mid grey.
+    var motifGradient: LinearGradient {
+        let deep: UInt32 = self == .grey ? 0x8A8A8A : tones.0
+        let tint = blend(deep, 0xFFFFFF, 0.82)
+        let top = (tint, blend(tint, 0xFFFFFF, 0.15)), bottom = (deep, blend(deep, 0xFFFFFF, 0.25))
+        return LinearGradient(colors: [dynamicHex(top), dynamicHex(bottom)], startPoint: .top, endPoint: .bottom)
+    }
 }
 
 /// Mixes `a` toward `b` by `t` (0 is all `a`), per channel.
@@ -227,7 +255,7 @@ nonisolated private func hex(_ v: UInt32) -> UIColor {
             blue: CGFloat(v & 0xFF) / 255, alpha: 1)
 }
 
-/// A user collection's colour: bright, saturated hues, shown as a `CollectionDot`.
+/// A user collection's colour: bright, saturated hues, shown as a `CollectionMark`.
 /// No strong reds, so a collection never reads as destructive.
 /// Stored by raw value, so reordering the cases never changes saved colours.
 enum CollectionColor: String, CaseIterable, Identifiable {
@@ -253,28 +281,128 @@ enum CollectionColor: String, CaseIterable, Identifiable {
     var fill: Color { dynamicHex(tones) }
 }
 
-/// Two circles, one inside the other: a pale tint of the colour around a large
-/// solid dot. The tint is mixed with white, not faded: see-through goes muddy on grey.
-struct CollectionDot: View {
+/// A collection's mark: a diamond cut into four facets in its colour, lit from the top left
+/// like a gem (the pale facet top left, the deep one bottom right), each facet swept light to
+/// deep as the word page's motifs are (`SectionMotif`). Dark mode lifts the tones toward white.
+/// Shapes are on a 48-unit grid; the diamond is 28 wide and 40 tall within it.
+struct CollectionMark: View {
     let color: CollectionColor
-    var size: CGFloat = 20
+    var size: CGFloat = 24
+
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        ZStack {
-            Circle().fill(color.fill.mix(with: .white, by: 0.55))
-            Circle().fill(color.fill).padding(size * 0.16)
+        let dark = scheme == .dark, base = color.fill
+        let light = base.mix(with: .white, by: dark ? 0.66 : 0.35)
+        let middle = dark ? base.mix(with: .white, by: 0.12) : base
+        let deep = base.mix(with: dark ? .white : .black, by: dark ? 0.1 : 0.22)
+        let pale = light.mix(with: .white, by: dark ? 0.4 : 0.45)
+        func sweep(_ from: Color, _ to: Color) -> LinearGradient {
+            LinearGradient(colors: [from, to], startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
+        return ZStack {
+            Facet(corner: 0).fill(sweep(pale, light))
+            Facet(corner: 1).fill(sweep(light, middle))
+            Facet(corner: 2).fill(sweep(light, deep))
+            Facet(corner: 3).fill(sweep(light, middle))
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+
+    /// One quarter of the diamond, from its centre to two neighbouring points: 0 top left,
+    /// 1 top right, 2 bottom right, 3 bottom left.
+    nonisolated private struct Facet: Shape {
+        let corner: Int
+        func path(in rect: CGRect) -> Path {
+            let c = CGPoint(x: 24, y: 24)
+            let tips = [CGPoint(x: 10, y: 24), CGPoint(x: 24, y: 4), CGPoint(x: 38, y: 24), CGPoint(x: 24, y: 44)]
+            var p = Path()
+            p.move(to: c)
+            p.addLine(to: tips[corner])
+            p.addLine(to: tips[(corner + 1) % 4])
+            p.closeSubpath()
+            return p.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY)
+                .scaledBy(x: rect.width / 48, y: rect.height / 48))
+        }
+    }
+}
+
+/// Forwards the synthesizer's start and finish to the latest callbacks. Cancelling counts as finishing.
+@MainActor final class SpeakerDelegate: NSObject, AVSpeechSynthesizerDelegate {
+    var onStart: (() -> Void)?
+    var onFinish: (() -> Void)?
+    /// Only the latest utterance reports, so a cancelled one can't fire the new one's callbacks.
+    var current: AVSpeechUtterance?
+
+    // AVFoundation doesn't say which thread these come on: on the main thread they run in
+    // place (a cancel inside `stopSpeaking` must report before `say` takes the new callbacks);
+    // anywhere else they hop to it rather than trap on the main-actor check.
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didStart u: AVSpeechUtterance) {
+        deliver(ObjectIdentifier(u), finished: false)
+    }
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
+        deliver(ObjectIdentifier(u), finished: true)
+    }
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) {
+        deliver(ObjectIdentifier(u), finished: true)
+    }
+
+    private nonisolated func deliver(_ id: ObjectIdentifier, finished: Bool) {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { fire(id, finished: finished) }
+        } else {
+            Task { @MainActor in self.fire(id, finished: finished) }
+        }
+    }
+
+    private func fire(_ id: ObjectIdentifier, finished: Bool) {
+        guard let current, ObjectIdentifier(current) == id else { return }
+        if finished {
+            // Reported once: a later `say` won't finish it again.
+            self.current = nil
+            onFinish?()
+        } else {
+            onStart?()
+        }
     }
 }
 
 enum Speaker {
     static let synth = AVSpeechSynthesizer()
-    static func say(_ text: String) {
+    private static let delegate: SpeakerDelegate = {
+        let d = SpeakerDelegate()
+        synth.delegate = d
+        return d
+    }()
+
+    /// The best installed voice for the chosen accent: premium over enhanced, never a novelty
+    /// voice. With neither installed, the system's own pick for the language rather than
+    /// whichever default-quality voice happens to be listed first.
+    private static func voice(for accent: SpeechAccent) -> AVSpeechSynthesisVoice? {
+        let better = AVSpeechSynthesisVoice.speechVoices()
+            .filter {
+                $0.language == accent.language && !$0.voiceTraits.contains(.isNoveltyVoice)
+                    && $0.quality.rawValue > AVSpeechSynthesisVoiceQuality.default.rawValue
+            }
+            .max { $0.quality.rawValue < $1.quality.rawValue }
+        return better ?? AVSpeechSynthesisVoice(language: accent.language)
+    }
+
+    static func say(_ text: String, onStart: (() -> Void)? = nil, onFinish: (() -> Void)? = nil) {
         let u = AVSpeechUtterance(string: text)
-        u.voice = AVSpeechSynthesisVoice(language: "en-GB")
+        u.voice = voice(for: SpeechAccent.current)
+        // Stopping first fires the old utterance's finish; only then take the new callbacks.
         synth.stopSpeaking(at: .immediate)
+        // A cancel not reported by now (it may come later, off the main thread) is reported
+        // here, so the old caller's finish still runs once its callbacks are replaced.
+        if delegate.current != nil {
+            delegate.current = nil
+            delegate.onFinish?()
+        }
+        delegate.onStart = onStart
+        delegate.onFinish = onFinish
+        delegate.current = u
         synth.speak(u)
     }
 }
@@ -291,33 +419,54 @@ struct CardFace: View {
     /// Keeps a favorited word's heart off the card while the floating heart is still
     /// in flight; it settles in once that animation is over.
     private let heartHeld: Bool
+    /// The word was just favorited: its heart arrives instead of simply being there.
+    private let heartArriving: Bool
+    /// The light wash on the card (`CardLightPool`): following the phone, at rest, or none.
+    private let light: CardLight
+    enum CardLight { case live, resting, none }
+    /// false: the face alone (word, definition, heart), no paper or light under it, for a
+    /// stand-in that draws its own surface at another size (the word page closing onto its card).
+    private let surface: Bool
     /// 0…1: placeholder lines in the definition's place while it is still loading.
     private let loading: Double
-    /// 0…1 through the placeholder's shimmer sweep.
-    private let shimmer: Double
+    /// Search's forming card: the next definition after `definition`, lettered with it.
+    private let alsoMeans: [String]
+    /// Search's forming card: how many more definitions the entry has, said small at the foot.
+    private let moreCount: Int
     /// The word's line width, which sets how far a long word (and so the definition) shrinks.
     @State private var titleWidth: CGFloat = 0
 
-    init(word: Word, heartHeld: Bool = false) {
+    /// `lit: false` for a card that sits apart from the deck's light (a study card).
+    init(word: Word, heartHeld: Bool = false, heartArriving: Bool = false, lit: Bool = true, surface: Bool = true) {
         self.word = word
+        self.surface = surface
         title = ""
         definition = nil
         definitionIn = 1
         self.heartHeld = heartHeld
+        self.heartArriving = heartArriving
+        light = lit ? .live : .none
         loading = 0
-        shimmer = 0
+        alsoMeans = []
+        moreCount = 0
     }
 
-    /// The same card for a word that isn't saved yet (Ask's forming card).
+    /// The same card for a word that isn't saved yet (Ask's and Search's forming card).
+    /// `restingLight`: a stand-in for a deck card (the fade-delete copy) carries its light at
+    /// rest, so swapping it in changes nothing on screen.
     init(title: String, definition: String?, definitionIn: Double = 1,
-         loading: Double = 0, shimmer: Double = 0) {
+         loading: Double = 0, alsoMeans: [String] = [], moreCount: Int = 0, restingLight: Bool = false) {
         word = nil
+        surface = true
         self.title = title
         self.definition = definition
         self.definitionIn = definitionIn
         heartHeld = false
+        heartArriving = false
+        light = restingLight ? .resting : .none
         self.loading = loading
-        self.shimmer = shimmer
+        self.alsoMeans = alsoMeans
+        self.moreCount = moreCount
     }
 
     var body: some View {
@@ -339,51 +488,122 @@ struct CardFace: View {
             if meaning != nil || loading > 0 {
                 ZStack(alignment: .topLeading) {
                     if loading > 0 {
-                        DefinitionSkeleton(shimmer: shimmer)
+                        DefinitionSkeleton()
                             .opacity(loading)
                             .transition(.opacity)
                     }
                     if let meaning {
-                        Text(meaning.capitalizedFirst)
-                            .font(.system(size: definitionSize, weight: .semibold))
-                            .tracking(Theme.definitionTracking)
-                            .foregroundStyle(.ink3)
-                            // Still shrinks to fit the card, never below 22 pt.
-                            .minimumScaleFactor(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale / definitionSize)
-                            .opacity(definitionIn)
-                            .blur(radius: 6 * (1 - definitionIn))
-                            .offset(y: 8 * (1 - definitionIn))
-                            .transition(.opacity)
+                        Group {
+                            if alsoMeans.isEmpty {
+                                single(meaning, size: definitionSize)
+                            } else {
+                                // Two definitions, lettered, at the largest size where both fit;
+                                // when even 22 pt is too big, the card keeps just the first.
+                                ViewThatFits(in: .vertical) {
+                                    ForEach(Self.listSizes(wordScale: wordScale), id: \.self) { size in
+                                        lettered([meaning] + alsoMeans, size: size)
+                                    }
+                                    single(meaning, size: definitionSize)
+                                }
+                                .frame(maxHeight: .infinity, alignment: .topLeading)
+                            }
+                        }
+                        .opacity(definitionIn)
+                        .blur(radius: 6 * (1 - definitionIn))
+                        .offset(y: 8 * (1 - definitionIn))
+                        .transition(.opacity)
                     }
                 }
+                // Lettered definitions take the room above the foot, so they can measure it.
+                .layoutPriority(alsoMeans.isEmpty ? 0 : 1)
             }
             Spacer(minLength: 0)
+            if moreCount > 0, meaning != nil {
+                Text("+\(moreCount) more")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.ink4)
+                    .frame(maxWidth: .infinity)
+                    .opacity(definitionIn)
+                    .padding(.bottom, -4)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
-            // A large, faint heart in the bottom-right corner, cut off by the card's edge.
-            ZStack(alignment: .bottomTrailing) {
-                CardSurface()
-                if favorite && !heartHeld {
-                    Image(systemName: "heart.fill")
-                        .font(.system(size: 120))
-                        .foregroundStyle(Color.ink.opacity(0.06))
-                        .offset(x: 10, y: 32)
-                        .transition(.blurReplace)
-                        .accessibilityLabel("Favorited")
+            // A deck card catches a wash of light that follows the phone's tilt (Search's and
+            // Ask's forming cards, not yet saved, and study cards stay plain).
+            if surface {
+                ZStack(alignment: .bottomTrailing) {
+                    CardSurface()
+                    switch light {
+                    case .live: CardLightPool()
+                    case .resting: CardLightPool(live: false)
+                    case .none: EmptyView()
+                    }
+                }
+                .clipShape(Theme.cardShape)
+            }
+        }
+        // And carries the squares heart, small and whole, in its bottom-right corner.
+        .overlay(alignment: .bottomTrailing) {
+            if favorite && !heartHeld {
+                // It brings its own arrival in; leaving (unfavorite) it fades.
+                CardHeart(arriving: heartArriving)
+                    .padding(28)
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                    .accessibilityLabel("Favorited")
+            }
+        }
+    }
+
+    /// One definition, as the card has always shown it: 30 pt, shrinking to fit down to 22.
+    private func single(_ meaning: String, size: CGFloat) -> some View {
+        Text(meaning.capitalizedFirst)
+            .font(.system(size: size, weight: .semibold))
+            .tracking(Theme.definitionTracking)
+            .foregroundStyle(.ink3)
+            .minimumScaleFactor(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale / size)
+    }
+
+    /// Two definitions start a step smaller (28 pt, scaled with a long word) and give up a
+    /// point at a time, down to the card's 22 pt floor.
+    private static func listSizes(wordScale: CGFloat) -> [CGFloat] {
+        let floor = Theme.cardDefinitionSize * Theme.cardDefinitionMinScale
+        let top = max(floor, (28 * wordScale).rounded(.down))
+        return Array(stride(from: top, through: floor, by: -1))
+    }
+
+    /// Definitions lettered as on the word's page: a faint "(a)", "(b)" in a column of its own,
+    /// on the first line's baseline, so wrapped lines start under the first word. The gap
+    /// between them keeps 24 : 28 to the text.
+    private func lettered(_ defs: [String], size: CGFloat) -> some View {
+        let mark = Font.system(size: (size * 17 / 28).rounded(), weight: .regular)
+        return VStack(alignment: .leading, spacing: (size * 24 / 28).rounded()) {
+            ForEach(Array(defs.enumerated()), id: \.offset) { i, d in
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("(m)").font(mark).hidden()
+                        .overlay(alignment: .leading) {
+                            Text("(\(String(Array("abcdefghijklmnopqrstuvwxyz")[i % 26])))")
+                                .font(mark).foregroundStyle(.ink4).fixedSize()
+                        }
+                    Text(d.capitalizedFirst)
+                        .font(.system(size: size, weight: .semibold))
+                        .tracking(Theme.definitionTracking)
+                        .foregroundStyle(.ink3)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .clipShape(Theme.cardShape)
         }
     }
 }
 
 /// Three rounded bars where a definition is about to be, set to the definition's line
 /// pitch (32 pt bold: ~38 pt lines) so the text lands where the bars were. A soft band of
-/// light sweeps across them left to right; with Reduce Motion they hold still.
+/// light sweeps across them left to right (one sweep every 1.4 s, on the wall clock, so the
+/// forming card's two copies of it stay in step); with Reduce Motion they hold still. The
+/// sweep keeps its own timeline, so only the band redraws each frame, not the card around it.
 private struct DefinitionSkeleton: View {
-    let shimmer: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let widths: [CGFloat] = [1, 0.86, 0.58]
 
@@ -406,12 +626,15 @@ private struct DefinitionSkeleton: View {
                 .overlay {
                     if !reduceMotion {
                         let band = w * 0.5
-                        LinearGradient(colors: [.clear, Color.ink.opacity(0.07), .clear],
-                                       startPoint: .leading, endPoint: .trailing)
-                            .frame(width: band, height: geo.size.height)
-                            .offset(x: -band + (w + band) * shimmer)
-                            .frame(width: w, height: geo.size.height, alignment: .leading)
-                            .mask(bars)
+                        TimelineView(.animation) { ctx in
+                            let shimmer = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4
+                            LinearGradient(colors: [.clear, Color.ink.opacity(0.07), .clear],
+                                           startPoint: .leading, endPoint: .trailing)
+                                .frame(width: band, height: geo.size.height)
+                                .offset(x: -band + (w + band) * shimmer)
+                                .frame(width: w, height: geo.size.height, alignment: .leading)
+                        }
+                        .mask(bars)
                     }
                 }
         }
@@ -481,7 +704,11 @@ struct CardTitle: View {
             let mid = (lo + hi) / 2
             if fits(mid) { lo = mid } else { hi = mid }
         }
-        return lo
+        // Down to a hundredth, so nearby words share a font size: each new size makes
+        // CoreText instantiate the variable font again, ~11 ms when a delete brings in cards.
+        // Never rounded onto the floor, where a single word is allowed to wrap.
+        let stepped = (lo * 100).rounded(.down) / 100
+        return stepped > Theme.cardWordMinScale + 0.001 ? stepped : lo
     }
 }
 

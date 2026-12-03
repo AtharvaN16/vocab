@@ -19,6 +19,9 @@ struct AskView: View {
     var opening: String? = nil
     /// Opens a word the find-a-word answer suggested.
     var onPick: ((SearchPick) -> Void)? = nil
+    /// About to open: build the forming card's GPU pipelines now, while nothing is moving, rather
+    /// than on the frame the panel is revealed.
+    var warm = false
 
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
     @AppStorage("groqKey") private var groqKey = ""
@@ -41,6 +44,10 @@ struct AskView: View {
     @State private var followUpsLeaving = false
     /// The question has settled and the model still hasn't sent a word.
     @State private var waiting = false
+    /// From an ask until its follow-ups show (or it fails): the model or the reveal is running.
+    @State private var answering = false
+    /// Ask closed mid-answer; the half answer is cleared before the panel shows again.
+    @State private var interrupted = false
     /// Light tap on every ask, matching the deck's gestures.
     @State private var askCount = 0
     /// Pills tapped in the current answer (untapped ones are `.new`, or `.added` if in the deck).
@@ -226,6 +233,17 @@ struct AskView: View {
         .sensoryFeedback(.success, trigger: landedCount)
         .onDisappear { task?.cancel(); choreo?.cancel(); arrival?.cancel(); dictation.stop() }
         .onChange(of: revealed, initial: true) { _, open in
+            // Reopened before an abandoned answer was cleared away: start from empty now.
+            if open, interrupted { resetConversation() }
+            // Closing mid-answer stops the model: the panel stays mounted (hidden) under the
+            // deck, so nothing else would, and it would generate, shimmer and stream the
+            // whole answer out of sight. The half answer is cleared once the panel is gone.
+            if !open, answering {
+                task?.cancel()
+                choreo?.cancel()
+                answering = false
+                interrupted = true
+            }
             // An opening question skips the presets and goes straight to its answer.
             if open, let opening, opening != askedOpening {
                 askedOpening = opening
@@ -245,7 +263,7 @@ struct AskView: View {
             ask(new, fresh: true)
         }
         // Builds the forming card's GPU pipelines before the first pill can be tapped.
-        .overlay(alignment: .topLeading) { if revealed { FormingWarmup() } }
+        .overlay(alignment: .topLeading) { if revealed || warm { FormingWarmup() } }
         .task {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-cycleEngine") {
@@ -338,7 +356,34 @@ struct AskView: View {
                 var plain = Transaction()
                 plain.disablesAnimations = true
                 withTransaction(plain) { presetsIn = 0 }
+                if interrupted { resetConversation() }
             }
+        }
+    }
+
+    /// Back to the opening questions, without animating: used once an answer was abandoned
+    /// by closing Ask, while the panel is out of sight. Search's opening question is
+    /// forgotten too, so reopening asks it again.
+    private func resetConversation() {
+        interrupted = false
+        var plain = Transaction()
+        plain.disablesAnimations = true
+        withTransaction(plain) {
+            asked = nil
+            tokens = []
+            revealEnd = .distantPast
+            candidates = []
+            arrivalBase = 0
+            isFind = false
+            error = nil
+            waiting = false
+            contentOut = false
+            exiting = false
+            tapped = nil
+            followUpsLeaving = false
+            showSuggestions = false
+            answerText = ""
+            askedOpening = nil
         }
     }
 
@@ -653,6 +698,7 @@ struct AskView: View {
         let host = self.word
         let word = host?.text ?? "", facts = host?.facts ?? ""
         let senses = host?.senses ?? [], details = host?.details
+        answering = true
         task = Task {
             do {
                 #if DEBUG
@@ -709,11 +755,13 @@ struct AskView: View {
                 // 4. Once the last word lands, follow-ups rise in under the answer.
                 try await Task.sleep(for: .seconds(max(0, revealEnd.timeIntervalSinceNow) + 0.15))
                 showSuggestions = true
+                answering = false
             } catch is CancellationError {
             } catch {
                 await choreo?.value
                 self.error = error.localizedDescription
                 waiting = false
+                answering = false
             }
         }
     }
@@ -936,17 +984,13 @@ struct StreamingAnswer: View {
     var body: some View {
         let parsed = AnswerFormat.parse(tokens, highlight: highlight)
         TimelineView(.animation(paused: settledAt >= end)) { ctx in
-            let blocks = AnswerFormat.render(parsed, settledBefore: ctx.date.addingTimeInterval(-Self.duration))
-            VStack(alignment: .leading, spacing: 26) {
-                ForEach(blocks.indices, id: \.self) { i in
-                    let b = blocks[i]
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        if let marker = b.marker { marker.frame(minWidth: 14, alignment: .leading) }
-                        b.text
-                    }
-                    .padding(.top, b.isHeading && i > 0 ? 6 : 0)
-                }
-            }
+            // The lines are rebuilt only when another word has settled, not every frame: a
+            // new Text means laying out the whole answer again, and that grew with the answer.
+            // Between rebuilds only the renderer's clock moves, which redraws without layout.
+            let settled = Self.lastSettled(tokens, before: ctx.date.addingTimeInterval(-Self.duration))
+            AnswerLines(parsed: parsed,
+                        key: .init(count: tokens.count, last: tokens.last?.born, highlight: highlight, settled: settled))
+                .equatable()
             .font(.system(size: 22, weight: .medium))
             .lineSpacing(5)
             .foregroundStyle(.ink2)
@@ -963,6 +1007,45 @@ struct StreamingAnswer: View {
         .task(id: end) {
             try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
             settledAt = end
+        }
+    }
+
+    /// The latest entrance time at or before `cutoff`. Every glyph's time is one of the
+    /// tokens', so stripping times up to this one strips exactly those up to `cutoff`.
+    private static func lastSettled(_ tokens: [RevealToken], before cutoff: Date) -> Date {
+        var settled = Date.distantPast
+        for t in tokens where t.born <= cutoff && t.born > settled { settled = t.born }
+        return settled
+    }
+}
+
+/// The answer's lines with every word settled by `key.settled` merged into plain runs.
+/// Equatable on its key, so the per-frame timeline above leaves its Text (and the text's
+/// layout) alone until a word settles or the answer grows.
+private struct AnswerLines: View, Equatable {
+    struct Key: Equatable {
+        let count: Int
+        let last: Date?
+        let highlight: String
+        let settled: Date
+    }
+
+    let parsed: [AnswerFormat.Parsed]
+    let key: Key
+
+    static func == (a: Self, b: Self) -> Bool { a.key == b.key }
+
+    var body: some View {
+        let blocks = AnswerFormat.render(parsed, settledBefore: key.settled)
+        VStack(alignment: .leading, spacing: 26) {
+            ForEach(blocks.indices, id: \.self) { i in
+                let b = blocks[i]
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if let marker = b.marker { marker.frame(minWidth: 14, alignment: .leading) }
+                    b.text
+                }
+                .padding(.top, b.isHeading && i > 0 ? 6 : 0)
+            }
         }
     }
 }
@@ -1217,14 +1300,15 @@ struct AskPanel: View, Equatable {
     let onPullEnd: (CGFloat, CGFloat) -> Void
     let onClose: () -> Void
     var onPick: ((SearchPick) -> Void)? = nil
+    var warm = false
 
     static func == (a: Self, b: Self) -> Bool {
-        a.word == b.word && a.opening == b.opening && a.revealed == b.revealed
+        a.word == b.word && a.opening == b.opening && a.revealed == b.revealed && a.warm == b.warm
     }
 
     var body: some View {
         AskView(word: word, onPull: onPull, onPullEnd: onPullEnd, onClose: onClose,
-                revealed: revealed, opening: opening, onPick: onPick)
+                revealed: revealed, opening: opening, onPick: onPick, warm: warm)
             .id(word?.text ?? "")
     }
 }

@@ -16,6 +16,14 @@ import SwiftData
 /// gets a remove × (it leaves the list, never Vocab), and Add writes in a word of your own.
 struct WordDetailView: View {
     let word: Word
+    /// Ask AI, from the bar or a tapped word's card: hands the deck the word and the question
+    /// to open with (nil: Ask's opening questions). The deck closes the page into its card,
+    /// then lifts the card off Ask, as a swipe up does.
+    var onAsk: (Word, String?) -> Void = { _, _ in }
+    /// ✕: the deck closes the page into its card itself (as for Ask) rather than the system
+    /// zoom, which crossfaded the page and the card at two layouts. Nil (a page opened from
+    /// another page's pill): ✕ dismisses, zooming back to the pill.
+    var onClose: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -42,6 +50,14 @@ struct WordDetailView: View {
     /// The section at the top of the scroll, by id, so sections that arrive later never move it.
     /// Scrolling updates it; the next and back buttons set it, which scrolls.
     @State private var currentID = Chunk.meaningID
+    /// The section whose motifs are in colour: the current one, switching at the same moment
+    /// as the selection haptic, mid-scroll. The copy of the first section after the last
+    /// (`Chunk.loopID`) is a section like any other; landing from it on the real one doesn't
+    /// play the entrance again (`landedFromCopy`).
+    @State private var motifSection = Chunk.meaningID
+    /// Just landed on the first section from its copy after the last (`landLoop`): its motif
+    /// shows already in colour, as the copy's was.
+    @State private var landedFromCopy = false
     /// The scroll's height, which sets how tall a short section stands (see `pageStack`).
     @State private var viewport: CGFloat = 0
     /// The scroll's top on screen: how far edit mode's top fade reaches up to the edge.
@@ -71,6 +87,9 @@ struct WordDetailView: View {
     private var typingEntry: Bool { writingInto != nil || rewriting != nil || entering != nil }
     /// Each list's Write with AI: idle unless it is working or has just failed.
     @State private var ai: [AITarget: AIState] = [:]
+    /// Lists whose last Generate failed with nothing different left to try: Origin after its
+    /// retry from the dictionary history, or with no history to retry from.
+    @State private var aiSpent: Set<AITarget> = []
     /// Words Write with AI suggested for each relation list, waiting for Done to be added.
     /// They show marked with a sparkle and can be removed before then.
     @State private var suggested: [Relation: [String]] = [:]
@@ -81,6 +100,12 @@ struct WordDetailView: View {
     @State private var writtenWords: [UUID: [Int]] = [:]
     /// New rows whose pencil and trash haven't come in yet: they follow the sentence's words.
     @State private var toolsWaiting: Set<UUID> = []
+    // MARK: Origin and undo
+    /// The example group whose "+ Add" is a field right now (with `writingInto == .usage`):
+    /// its definition's id, or nil for examples added on their own.
+    @State private var entryGroup: UUID?
+    /// The origin's text, as an edit row: its id for `rewriting`.
+    private static let originRowID = UUID()
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
     /// The accent chosen in the menu, which fills the Done button.
     @AppStorage("accent") private var accentRaw = Accent.ink.rawValue
@@ -89,7 +114,7 @@ struct WordDetailView: View {
     @AppStorage("groqModel") private var groqModel = GroqExplainer.defaultModel
 
     enum AIState: Equatable { case idle, working, failed }
-    enum AITarget: Hashable { case definitions, usage, synonyms, antonyms }
+    enum AITarget: Hashable { case definitions, usage, synonyms, antonyms, origin }
     /// Bumped on each removal in edit mode, for its tap.
     @State private var removeCount = 0
     /// Saved words whose own lists name this word (see `namedBy`), worked out when the page
@@ -117,9 +142,34 @@ struct WordDetailView: View {
         .asymmetric(insertion: reduceMotion ? .opacity : AnyTransition(SoftFocus()), removal: swapOut)
     }
     private var swapOut: AnyTransition { .opacity.animation(.strongEaseOut(0.12)) }
-    /// Edit mode's `swapFade`: with Reduce Motion, Edit and Done dip the page out and back
-    /// instead of moving anything.
+    /// Edit mode's `swapFade`: Done (and, with Reduce Motion, Edit too) dips the page out and
+    /// back instead of moving anything (see `toggleEditing`).
     @State private var swapFade = false
+    /// Done's handover is under way (see `toggleEditing`); taps on the bar wait for it.
+    @State private var swapping = false
+    /// Done's handover: a still of the edit page that covers the change, then fades.
+    @State private var editStill: UIView?
+    @State private var editStillGone = false
+    // MARK: Stage, pronunciation
+    /// An unsaved related word that was tapped: its card forms over the page (`SearchWordStage`),
+    /// and the list it was tapped in, so Add links it the way a hold does.
+    @State private var stagePick: SearchPick?
+    @State private var stageKind: Relation?
+    /// Ask AI was tapped on that card: the question to ask once it has blurred out.
+    @State private var stageAsk: String?
+    /// The word has just been played: its respelling shows under it, for 5 s after the voice.
+    @State private var sayShown = false
+    /// The voice is speaking the word: the speaker's waves and the respelling's shimmer run.
+    @State private var playing = false
+    /// The word is being spoken: everything but the word, its speaker and its respelling dims.
+    @State private var spotlit = false
+    /// Each play's number, so a play cut off by the next can't end the new one's lighting.
+    @State private var sayRun = 0
+    /// Next was tapped on the last section: the page is travelling down into the copy of the
+    /// first section, and jumps to the real one once it lands.
+    @State private var looping = false
+    /// The scroll is at rest, so a jump from the copy to the first section can't be seen.
+    @State private var scrollIdle = true
     /// How far everything but the entry being typed fades back.
     static let dim: Double = 0.25
 
@@ -128,6 +178,7 @@ struct WordDetailView: View {
         if entering != nil { return "similar" }
         if let w = writingInto { return w == .usage ? "usage" : Chunk.meaningID }
         if let id = rewriting {
+            if id == Self.originRowID { return "origin" }
             return editList.senses.contains { $0.id == id } ? Chunk.meaningID : "usage"
         }
         return nil
@@ -140,12 +191,75 @@ struct WordDetailView: View {
     var body: some View {
         let list = chunks
         let index = list.firstIndex { $0.id == currentID } ?? 0
+        wordPage(list, index)
+        .overlay {
+            if let still = editStill {
+                EditStill(view: still)
+                    .ignoresSafeArea()
+                    .opacity(editStillGone ? 0 : 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .background(Theme.page.ignoresSafeArea())
+        // A tick as each section reaches the top while reading; editing, the scroll stays quiet.
+        // The jump from the copy of the first section to the real one is the same place: no tick.
+        .sensoryFeedback(.selection, trigger: currentID) { old, _ in !editing && old != Chunk.loopID }
+        .sensoryFeedback(.impact(weight: .light), trigger: removeCount)
+        .onChange(of: saved.map(\.persistentModelID), initial: true) {
+            namedByCache = namedBy
+            // Held words now saved hand over to their saved pill.
+            for w in Array(adding) { settle(w) }
+        }
+        // Resting on the copy of the first section after a scroll by hand: on to the real one.
+        .onChange(of: currentID) { _, id in
+            if id == Chunk.loopID { landLoop() }
+            // The motifs follow the section, with the haptic (see `motifSection`).
+            if id != Chunk.meaningID { landedFromCopy = false }
+            motifSection = id
+        }
+        .sensoryFeedback(.success, trigger: savedCount)
+        .sensoryFeedback(.error, trigger: failCount)
+        // A saved word's page grows out of the pill you tapped, as this page does from its card.
+        .fullScreenCover(item: $openWord) { w in
+            // Ask from a page opened off this one goes to the deck the same way.
+            WordDetailView(word: w, onAsk: onAsk)
+                .navigationTransition(.zoom(sourceID: w.text, in: pillZoom))
+        }
+        // A tapped word that isn't in Vocab forms over the page as the card it would become.
+        // Add links it as a hold does; Ask AI closes the page to the deck to compare the two.
+        .pageOverlay(item: stagePick) { pick in
+            let kind = stageKind
+            SearchWordStage(pick: pick,
+                            // The card blurs out first; the page closes once it's gone, so the
+                            // page that shrinks onto the deck card is the page alone.
+                            onAsk: { _ in stageAsk = "How is \(pick.text) different from \(word.text)?" },
+                            onDone: {
+                                stagePick = nil
+                                if let q = stageAsk { stageAsk = nil; askAI(q) }
+                            },
+                            onAdded: { added in
+                                withAnimation(Self.change) { link(added, kind: kind) }
+                                try? context.save()
+                            })
+        }
+        // Editing, the page stays put: a drag down never closes it (Done first).
+        .interactiveDismissDisabled(editing)
+        .task { await loadDetails() }
+        // A full-screen cover is its own page.
+        .pageOverlayHost()
+        .toastHost(toaster)
+    }
+
+    /// The page itself: the bars, the word and the sections, on the card's surface.
+    private func wordPage(_ list: [Chunk], _ index: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             topBar(list[index])
                 // 20 pt from the screen edges, 12 pt outside the page's 32 pt margin, so the
                 // round buttons sit a little wider than the text below them.
                 .padding(.horizontal, -12)
                 .padding(.bottom, editing ? 20 : 28)
+                .opacity(spotlit ? Self.spotDim : 1)
                 // Over the page: the sections' top fade reaches up under the bar (most of all
                 // in edit mode, with the word gone), and must pass behind the buttons, not over.
                 .zIndex(1)
@@ -155,14 +269,21 @@ struct WordDetailView: View {
             if !editing {
                 // Done hands the page's title back from the bar: "Edit" leaves the bar at once
                 // and the word comes down out of it (8 pt) into focus.
-                header
-                    .padding(.bottom, 48)
+                let respell = self.respell
+                header(respell)
+                    // The respelling, when there is one, takes a line of its own under the word,
+                    // then 30 pt to the sections.
+                    .padding(.bottom, respell == nil ? 48 : 30)
                     .transition(.asymmetric(insertion: reduceMotion ? .opacity : AnyTransition(SoftFocus(rise: -8)),
                                             removal: swapOut))
             }
             pageStack(list, index)
+                .opacity(spotlit ? Self.spotDim : 1)
                 .contentShape(Rectangle())
             .gesture(SidewaysSwipe { dx, vx in
+                // Typing, a sideways move is part of working in the field, never a jump that
+                // would drop what's typed.
+                guard !typingEntry else { return }
                 if dx < -40 || vx < -400 { go(1) } else if dx > 40 || vx > 400 { go(-1) }
             })
         }
@@ -179,7 +300,7 @@ struct WordDetailView: View {
         .overlay(alignment: .bottom) {
             let away = editing || typingEntry
             bottomBar(list, index)
-                .opacity(away ? 0 : 1)
+                .opacity(away ? 0 : spotlit ? Self.spotDim : 1)
                 .allowsHitTesting(!away)
                 .accessibilityHidden(away)
                 .animation(.strongEaseOut(0.2), value: away)
@@ -188,34 +309,29 @@ struct WordDetailView: View {
         // left up by the screen this opened from (Search) otherwise lifts it mid-page.
         .ignoresSafeArea(.keyboard, edges: fieldFocused ? [] : .bottom)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // Done's handover fades the reading page in. Not blurred: a whole-page blur dropped
+        // frames on the iPhone 11 Pro (GPU-bound) during the very fade it was dressing.
         .opacity(swapFade ? 0 : 1)
         .background(CardSurface().ignoresSafeArea())
-        // A tick as each section reaches the top while reading; editing, the scroll stays quiet.
-        .sensoryFeedback(.selection, trigger: currentID) { _, _ in !editing }
-        .sensoryFeedback(.impact(weight: .light), trigger: removeCount)
-        .onChange(of: saved.map(\.persistentModelID), initial: true) {
-            namedByCache = namedBy
-            // Held words now saved hand over to their saved pill.
-            for w in Array(adding) { settle(w) }
-        }
-        .sensoryFeedback(.success, trigger: savedCount)
-        .sensoryFeedback(.error, trigger: failCount)
-        // A saved word's page grows out of the pill you tapped, as this page does from its card.
-        .fullScreenCover(item: $openWord) { w in
-            WordDetailView(word: w)
-                .navigationTransition(.zoom(sourceID: w.text, in: pillZoom))
-        }
-        // Editing, the page stays put: a drag down never closes it (Done first).
-        .interactiveDismissDisabled(editing)
-        .task { await loadDetails() }
-        // A full-screen cover is its own page.
-        .pageOverlayHost()
-        .toastHost(toaster)
+    }
+
+    // MARK: Ask
+
+    /// Hands Ask to the deck, which closes the page and lifts the card off Ask.
+    private func askAI(_ question: String?) {
+        if typingEntry { cancelTyping() }
+        dismissKeyboard()
+        onAsk(word, question)
+    }
+
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     // MARK: Header
 
-    /// Reading: ✕ on the left, Edit (pencil) on the right, dimmed on pages with nothing to edit.
+    /// Reading: ✕ on the left; on the right Ask AI (a sparkle) then Edit (pencil), dimmed on
+    /// pages with nothing to edit.
     /// Editing: only Done, a word pill in the accent (as Save), with "Edit" centred. Changes
     /// save as they're made, so there's nothing for a ✕ to cancel, and closing the whole page
     /// from inside edit mode was too easy; ✕ comes back with Done.
@@ -226,7 +342,7 @@ struct WordDetailView: View {
             // Cancel and Save, so the entry itself carries no buttons. The faces swap by a
             // quick crossfade, as Edit and Done do.
             ZStack(alignment: .leading) {
-                Button { dismiss() } label: {
+                Button { if let onClose { onClose() } else { dismiss() } } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 15, weight: .bold))
                         .frame(width: 36, height: 36)
@@ -243,21 +359,32 @@ struct WordDetailView: View {
             }
             Spacer()
             ZStack(alignment: .trailing) {
-                // Edit is a pencil in the same grey circle as ✕, 36 pt, so the bar is symmetric.
-                Button { toggleEditing() } label: {
-                    // Hugeicons' pencil, sized to the ✕ beside it (15 pt bold).
-                    EditIcon()
-                        .stroke(style: TrashIcon.style(1.8))
-                        .frame(width: 16, height: 16)
-                        .foregroundStyle(canEdit ? Color.ink : Color.ink4)
-                        .frame(width: 36, height: 36)
-                        .background(Theme.control, in: Circle())
+                // Ask AI and Edit are a pair of 36 pt grey circles, the same as ✕, that leave
+                // together for Done (or Cancel and Save), so neither waits on the other's face.
+                HStack(spacing: 8) {
+                    Button { askAI(nil) } label: {
+                        AISparkle(size: 19)
+                            .frame(width: 36, height: 36)
+                            .background(Theme.control, in: Circle())
+                    }
+                    .buttonStyle(PressStyle())
+                    .accessibilityLabel("Ask AI")
+                    .accessibilityHint("Closes the page and opens Ask AI about \(word.text)")
+                    Button { toggleEditing() } label: {
+                        // Hugeicons' pencil, sized to the ✕ beside it (15 pt bold).
+                        EditIcon()
+                            .stroke(style: TrashIcon.style(1.8))
+                            .frame(width: 16, height: 16)
+                            .foregroundStyle(canEdit ? Color.ink : Color.ink4)
+                            .frame(width: 36, height: 36)
+                            .background(Theme.control, in: Circle())
+                    }
+                    .buttonStyle(PressStyle())
+                    .disabled(!canEdit)
+                    .accessibilityLabel("Edit")
+                    .accessibilityHint(canEdit ? "" : "Nothing to edit on this page")
                 }
-                .buttonStyle(PressStyle())
-                .disabled(!canEdit)
                 .modifier(BarFace(shown: !editing && !typingEntry))
-                .accessibilityLabel("Edit")
-                .accessibilityHint(canEdit ? "" : "Nothing to edit on this page")
                 Button { toggleEditing() } label: {
                     barPill("Done", ink: accent.glyph, fill: accent.fill)
                 }
@@ -273,7 +400,8 @@ struct WordDetailView: View {
         // The bar's faces on the same 0.2 s as the bottom bar's fade.
         .animation(.strongEaseOut(0.2), value: editing)
         .animation(.strongEaseOut(0.2), value: typingEntry)
-        // Centred between the two sides, clear of the word pills (Done, Cancel, Save).
+        // Editing, the page's "Edit" title sits centred, clear of the word pills (Done,
+        // Cancel, Save).
         .overlay {
             if editing {
                 BarTitle(text: "Edit")
@@ -317,12 +445,16 @@ struct WordDetailView: View {
 
     private static func editable(_ chunk: Chunk) -> Bool {
         switch chunk.kind {
-        case .related, .definitions, .usage: true
+        case .related, .definitions, .usage, .origin: true
         default: false
         }
     }
 
     private func toggleEditing() {
+        guard !swapping else { return }
+        // An Undo from before can't restore over what Done or Edit keeps.
+        toaster.clearUndo()
+        entryGroup = nil
         written = [:]
         writtenWords = [:]
         toolsWaiting = []
@@ -339,18 +471,44 @@ struct WordDetailView: View {
         } else {
             snapshot = word.curate(tags: pageTags)
         }
-        guard reduceMotion else {
+        // Edit animates in place: the cards grow out of the sections.
+        guard editing || reduceMotion else {
             withAnimation(Self.change) { editing.toggle() }
             return
         }
-        // Reduce Motion: nothing slides. The page dips out, changes while unseen, and comes back.
-        withAnimation(.easeOut(duration: 0.12)) { swapFade = true }
+        // Done (and both ways with Reduce Motion): the two layouts are too different to move one
+        // into the other. Animated, every section reflowed at once from a card to a screen-tall
+        // page, edit rows fading over reading text, and the change's first frame took 46 ms on
+        // the iPhone 11 Pro, two dropped frames as it all began. Dipping the page out instead
+        // left it blank for ~120 ms while that layout ran: a blink. So a still of the edit page
+        // covers the change: the page switches under it at once, and once the heavy layout has
+        // been drawn (two display frames, however long they take) the still fades out (0.12 s)
+        // as the reading page comes into focus from a blur (0.25 s, 40 ms behind). Nothing
+        // slides, nothing is dropped while anything moves, and the page is never blank.
+        swapping = true
+        let window = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        editStill = window?.snapshotView(afterScreenUpdates: false)
+        editStillGone = false
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            swapFade = true
+            editing.toggle()
+        }
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(0.12))
-            var still = Transaction()
-            still.disablesAnimations = true
-            withTransaction(still) { editing.toggle() }
-            withAnimation(.easeOut(duration: 0.18)) { swapFade = false }
+            // Four frames: the change itself, then the page's re-measure once the bottom bar's
+            // strip comes back.
+            await DisplayFrames.wait(4)
+            withAnimation(.strongEaseOut(0.12)) { editStillGone = true }
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .strongEaseOut(0.25).delay(0.04)) {
+                swapFade = false
+            }
+            // Cleared once the fade has finished: any state change re-renders the whole page
+            // (~28 ms), which mid-fade was a dropped frame.
+            try? await Task.sleep(for: .seconds(0.34))
+            editStill = nil
+            swapping = false
         }
     }
 
@@ -363,19 +521,31 @@ struct WordDetailView: View {
 
     /// The word, with its speaker after it, always at the full 38 pt on one line. A word too
     /// long for the line runs under the speaker, pinned at the right edge, and slides like a
-    /// ticker to show its end (`TickerWord`).
-    private var header: some View {
-        let speaker = Text(Image(systemName: "speaker.wave.2.fill"))
-            .font(.system(size: Self.speakerSize, weight: .semibold))
-            .foregroundStyle(.ink3)
-            .baselineOffset(Self.speakerLift)
+    /// ticker to show its end (`TickerWord`). Under it, once the word has played, its
+    /// respelling; a word with an IPA keeps that line's room from the start, so nothing below
+    /// moves when it arrives. None for a word with no IPA; the voice still plays.
+    private func header(_ respell: Respelling?) -> some View {
+        VStack(alignment: .leading, spacing: Self.respellGap) {
+            wordButton
+            if let respell {
+                PronunciationLine(respelling: respell, shown: sayShown, playing: playing)
+                    .allowsHitTesting(false)
+                    .transition(.identity)
+            }
+        }
+        .animation(Self.change, value: respell == nil)
+    }
+
+    private var wordButton: some View {
         let wordWidth = Self.width(of: displayWord)
         let fits = headerWidth == 0 || wordWidth + Self.speakerRoom <= headerWidth
-        return Button { Speaker.say(word.text) } label: {
+        return Button(action: pronounce) {
             Group {
                 if fits {
-                    Text("\(displayWord)\u{00A0}\u{00A0}\(speaker)")
-                        .lineLimit(1)
+                    HStack(alignment: .firstTextBaseline, spacing: Self.speakerGap) {
+                        Text(displayWord).lineLimit(1)
+                        speaker
+                    }
                 } else {
                     TickerWord(text: Text(displayWord), wordWidth: wordWidth, width: headerWidth)
                         .overlay(alignment: Alignment(horizontal: .trailing, vertical: .firstTextBaseline)) { speaker }
@@ -394,6 +564,66 @@ struct WordDetailView: View {
         .accessibilityAddTraits(.isHeader)
     }
 
+    /// The speaker, centred on the word's capitals. While the voice speaks its waves light in
+    /// turn, outward, the way the system shows audio playing.
+    private var speaker: some View {
+        Image(systemName: "speaker.wave.2.fill")
+            .font(.system(size: Self.speakerSize, weight: .semibold))
+            .foregroundStyle(.ink3)
+            .symbolEffect(.variableColor.iterative.dimInactiveLayers.nonReversing,
+                          options: .repeating, isActive: playing)
+            .offset(y: -Self.speakerLift)
+    }
+
+    /// The word's sounds as respelled syllables, in the accent chosen in the menu.
+    private var respell: Respelling? {
+        let accent = SpeechAccent.current
+        guard let ipa = (details ?? word.details)?.ipa(for: accent) else { return nil }
+        return Pronunciation.respell(ipa, accent: accent)
+    }
+
+    /// Between the word's line and its respelling.
+    private static let respellGap: CGFloat = 4
+
+    /// What the rest of the page dims to while the word is spoken.
+    private static let spotDim: Double = 0.18
+    /// How long the page stays dimmed once the voice has ended, so the word holds the stage.
+    private static let spotHold: Duration = .seconds(1.2)
+    /// How long the respelling stays once the voice has ended.
+    private static let respellHold: Duration = .seconds(5)
+
+    /// Plays the word. As the voice starts, everything but the word, its speaker and its
+    /// respelling dims (0.25 s), the respelling is written in under the word (unless it's still
+    /// there), and the speaker's waves and the respelling's shimmer run until the voice ends.
+    /// The page stays dimmed 1.2 s longer and then comes back (0.6 s); 5 s after the voice the
+    /// respelling leaves (it stays with VoiceOver on). A tap meanwhile starts it all again and
+    /// cancels both.
+    private func pronounce() {
+        sayRun += 1
+        let run = sayRun
+        Speaker.say(word.text, onStart: {
+            guard run == sayRun else { return }
+            sayShown = true
+            playing = true
+            withAnimation(.strongEaseOut(0.25)) { spotlit = true }
+        }, onFinish: {
+            guard run == sayRun else { return }
+            let after = run + 1
+            sayRun = after
+            playing = false
+            Task { @MainActor in
+                try? await Task.sleep(for: Self.spotHold)
+                guard after == sayRun else { return }
+                withAnimation(.easeInOut(duration: 0.6)) { spotlit = false }
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: Self.respellHold)
+                guard after == sayRun, !UIAccessibility.isVoiceOverRunning else { return }
+                sayShown = false
+            }
+        })
+    }
+
     private static let speakerSize: CGFloat = 24
     /// Lifts the speaker so its middle meets the middle of the word's capitals.
     private static let speakerLift: CGFloat = {
@@ -401,10 +631,14 @@ struct WordDetailView: View {
         let glyph = UIFont.systemFont(ofSize: speakerSize, weight: .semibold).capHeight
         return (word - glyph) / 2
     }()
-    /// What the speaker takes after the word: its two spaces and the glyph.
-    private static let speakerRoom: CGFloat = {
+    /// Between the word and the speaker: two spaces of the word's type.
+    private static let speakerGap: CGFloat = {
         let font = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: .bold)
-        let gap = ("\u{00A0}\u{00A0}" as NSString).size(withAttributes: [.font: font]).width
+        return ("\u{00A0}\u{00A0}" as NSString).size(withAttributes: [.font: font]).width
+    }()
+    /// What the speaker takes after the word: its gap and the glyph.
+    private static let speakerRoom: CGFloat = {
+        let gap = speakerGap
         let glyph = UIImage(systemName: "speaker.wave.2.fill",
                             withConfiguration: UIImage.SymbolConfiguration(pointSize: speakerSize, weight: .semibold))?
             .size.width ?? speakerSize
@@ -419,7 +653,9 @@ struct WordDetailView: View {
 
     // MARK: Pages
 
-    enum Relation { case synonyms, antonyms }
+    /// A list of word pills: synonyms and antonyms link both ways; same-root words (`roots`,
+    /// from the Origin) only one way.
+    enum Relation { case synonyms, antonyms, roots }
 
     struct Chunk: Identifiable {
         enum Kind {
@@ -427,6 +663,8 @@ struct WordDetailView: View {
             /// Each definition's first example, with its definition's index (for the letter).
             case usage([(index: Int?, text: String)], lettered: Bool)
             case related(similar: [String], opposite: [String])
+            /// Where the word comes from, and words that share its root; nil until written.
+            case origin(WordOrigin?)
         }
         static let meaningID = "meaning"
         let id: String
@@ -447,11 +685,12 @@ struct WordDetailView: View {
         out.append(Chunk(id: Chunk.meaningID, title: senses.count == 1 ? "Definition" : "Definitions",
                          kind: .definitions(senses.map(\.definition))))
         // Usage follows Definitions: each example keeps its definition's letter. Edited
-        // examples keep their own order, lettered by where their definition now stands.
-        // Examples added on their own carry no letter.
+        // examples sit grouped under their definition, in the definitions' order, so the
+        // letters always run (a), (b), (c); within a group they keep their own order.
+        // Examples added on their own carry no letter and come last.
         let examples: [(index: Int?, text: String)]
         if let c = word.curated {
-            examples = c.examples.map { ex in (index: c.senses.firstIndex { $0.id == ex.senseID }, text: ex.text) }
+            examples = c.examplesInSenseOrder.map { ex in (index: c.senses.firstIndex { $0.id == ex.senseID }, text: ex.text) }
         } else {
             examples = senses.enumerated().compactMap { i, s in s.examples.first.map { (index: i, text: $0) } }
         }
@@ -466,6 +705,8 @@ struct WordDetailView: View {
         // "Synonyms" over the pills; the next button keeps the plainer "Similar words".
         out.append(Chunk(id: "similar", title: "Similar words", kind: .related(similar: synonyms, opposite: antonyms),
                          heading: "Synonyms"))
+        // Always last: written by AI on request, from Wiktionary's etymology.
+        out.append(Chunk(id: "origin", title: "Origin", kind: .origin(word.origin)))
         return out
     }
 
@@ -480,9 +721,94 @@ struct WordDetailView: View {
                 if editing { usageEditor.transition(swap) } else { usage(examples, lettered: lettered).transition(swap) }
             case .related(let similar, let opposite):
                 related(similar: similar, opposite: opposite, heading: chunk.heading ?? chunk.title)
+            case .origin(let origin):
+                originView(origin)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The Origin: a sentence or two in the page type with its root words in full ink, then
+    /// "Same root" and those words as pills, which behave as synonym pills do (but link one
+    /// way). Empty, it says so, with Write with AI under it. In edit mode the text is a row
+    /// (tap to rewrite, trash to remove) and the pills are removable, with Write with AI
+    /// writing the whole origin again.
+    @ViewBuilder
+    private func originView(_ origin: WordOrigin?) -> some View {
+        if let origin {
+            VStack(alignment: .leading, spacing: editing ? 24 : 40) {
+                if editing {
+                    editRow(Self.originRowID, Self.originText(origin.text).foregroundStyle(.ink3), grip: false,
+                            current: origin.text, remove: "Remove origin",
+                            onRemove: { removeOrigin() })
+                        .transition(swap)
+                } else {
+                    Self.originText(origin.text)
+                        .font(Theme.detailDefinitionFont)
+                        .tracking(Theme.definitionTracking)
+                        .foregroundStyle(.ink3)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel(origin.text.replacingOccurrences(of: "*", with: ""))
+                        .transition(swap)
+                }
+                VStack(alignment: .leading, spacing: 16) {
+                    if !origin.relatives.isEmpty {
+                        Text("Same root")
+                            .font(.system(size: 15))
+                            .foregroundStyle(.ink4)
+                            .modifier(quiet(typingEntry))
+                    }
+                    pills(origin.relatives, kind: .roots, emptyNote: false)
+                }
+            }
+        } else if editing {
+            // Spaced as Definitions' and Examples' empty cards are: the note, then the buttons
+            // 50 pt under it (18 + 32), so the card ends 16 pt under them as theirs do.
+            VStack(alignment: .leading, spacing: 18) {
+                emptyEditNote("No word origin yet.")
+                VStack(alignment: .leading, spacing: 10) {
+                    if !typingEntry {
+                        aiButton(.origin, big: false)
+                    }
+                    aiError(.origin)
+                }
+                .padding(.top, 32)
+            }
+            .transition(swap)
+        } else {
+            emptyReadingSection("No origin added yet", target: .origin)
+                .transition(swap)
+        }
+    }
+
+    /// The origin's text with its `*root*` words in full ink, semibold; the rest takes the
+    /// caller's ink.
+    /// An unmatched `*` (one deleted while rewriting) doesn't turn the rest of the text bold.
+    private static func originText(_ text: String) -> Text {
+        var out = Text(verbatim: "")
+        let parts = text.components(separatedBy: "*")
+        // An odd number of asterisks leaves the last part unclosed: it stays plain.
+        let unclosed = parts.count % 2 == 0 ? parts.count - 1 : nil
+        for (i, part) in parts.enumerated() where !part.isEmpty {
+            var piece = Text(verbatim: part)
+            if i % 2 == 1, i != unclosed { piece = piece.foregroundStyle(.ink).fontWeight(.semibold) }
+            out = Text("\(out)\(piece)")
+        }
+        return out
+    }
+
+    /// An empty section while reading: one sentence, "No examples yet, generate ✦", that fills
+    /// the section in place with AI (docs/explorations/inline-ai-empty-v2.html).
+    private func emptyReadingSection(_ note: String, target: AITarget) -> some View {
+        // Sentences are generated; words and the origin are found, not made up.
+        let (verb, verbing) = switch target {
+        case .definitions, .usage: ("generate", "generating")
+        case .synonyms, .antonyms: ("find", "finding")
+        case .origin: ("look it up", "looking it up")
+        }
+        return InlineGenerate(note: note, state: ai[target] ?? .idle, failure: Self.failure(target),
+                              canRetry: !aiSpent.contains(target),
+                              verb: verb, verbing: verbing) { writeWithAI(target) }
     }
 
     /// One definition as on the card. Several each start with a small "(a)", "(b)", "(c)":
@@ -491,7 +817,7 @@ struct WordDetailView: View {
     @ViewBuilder
     private func definitions(_ defs: [String]) -> some View {
         if defs.isEmpty {
-            emptySectionNote("No definitions added yet.")
+            emptyReadingSection("No definitions yet", target: .definitions)
         } else if defs.count == 1 {
             big(defs[0].capitalizedFirst, ink: AnyShapeStyle(.ink3))
         } else {
@@ -556,7 +882,7 @@ struct WordDetailView: View {
     /// and column as on Definitions.
     private func usage(_ examples: [(index: Int?, text: String)], lettered: Bool) -> some View {
         VStack(alignment: .leading, spacing: 32) {
-            if examples.isEmpty { emptySectionNote("No examples added yet.") }
+            if examples.isEmpty { emptyReadingSection("No examples yet", target: .usage) }
             ForEach(Array(examples.enumerated()), id: \.offset) { _, ex in
                 let quote = Self.highlighting(word.text, in: "“\(ex.text.capitalizedFirst)”")
                 let line = quote
@@ -633,7 +959,7 @@ struct WordDetailView: View {
     }
 
     /// Word pills, the size of the bottom button. A word saved in Vocab is a filled pill that
-    /// opens its page; any other word is an outlined pill led by a plus button, held to add it. In
+    /// opens its page; any other word is a duller grey pill led by a plus button, held to add it. In
     /// edit mode every pill gets a remove ×, and a relation list ends with an Add pill for
     /// writing in your own word.
     private func pills(_ words: [String], kind: Relation?, emptyNote: Bool = true) -> some View {
@@ -647,8 +973,12 @@ struct WordDetailView: View {
             FlowLayout(spacing: 10, lineSpacing: 10) {
                 ForEach(words, id: \.self) { w in
                     if editing, let kind {
-                        removablePill(w, saved: byText[w.lowercased()] != nil) { remove(w, from: kind) }
-                            .modifier(quiet(typingEntry))
+                        // Same-root words link one way, so only synonyms and antonyms have a
+                        // word on the other end whose link back Undo restores.
+                        removablePill(w, saved: byText[w.lowercased()] != nil) {
+                            removing(w, other: kind == .roots ? nil : byText[w.lowercased()]) { remove(w, from: kind) }
+                        }
+                        .modifier(quiet(typingEntry))
                     } else if let target = byText[w.lowercased()], !adding.contains(w) {
                         Button { openWord = target } label: {
                             pillLabel(w)
@@ -671,6 +1001,10 @@ struct WordDetailView: View {
                         } onFolded: {
                             folded.insert(w)
                             settle(w)
+                        } onTap: {
+                            // A tap forms its card over the page, to read it before adding.
+                            stageKind = kind
+                            stagePick = SearchPick(text: w)
                         }
                         .transition(swap)
                     }
@@ -685,21 +1019,25 @@ struct WordDetailView: View {
                 }
             }
             }
-            if editing, let kind, words.isEmpty, (suggested[kind] ?? []).isEmpty, entering != kind {
+            // Same-root words say nothing when there are none: the origin above them stands.
+            if editing, let kind, kind != .roots, words.isEmpty, (suggested[kind] ?? []).isEmpty, entering != kind {
                 emptyEditNote(kind == .synonyms ? "No synonyms added yet." : "No antonyms added yet.")
             }
             // Add and Write with AI on their own row under the pills, at the foot of the
-            // card, 40 pt under the pills (24 here + the column's 16).
+            // card, 40 pt under the pills (24 here + the column's 16). Same-root words have
+            // no Add: Write with AI writes them with the origin.
             // Hidden while something is being typed: Save and Cancel are in the bar.
             if editing, let kind, !typingEntry {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
-                        addPill(kind)
+                        if kind != .roots { addPill(kind) }
                         aiPill(kind)
                     }
-                    aiError(kind == .synonyms ? .synonyms : .antonyms)
+                    aiError(Self.target(for: kind))
                 }
-                .padding(.top, 24)
+                // Under the origin text with no same-root words: 32 pt in all (8 + the origin's
+                // 24), as under a definition's last row.
+                .padding(.top, kind == .roots && words.isEmpty ? 8 : 24)
                 .transition(swap)
             }
             if words.isEmpty && !editing && emptyNote {
@@ -707,7 +1045,12 @@ struct WordDetailView: View {
                 if detailsLoading {
                     PillSkeleton().transition(.opacity)
                 } else {
-                    emptySectionNote(kind == .antonyms ? "No antonyms added yet." : "No synonyms added yet.")
+                    let note = kind == .antonyms ? "No antonyms yet" : "No synonyms yet"
+                    if let kind {
+                        emptyReadingSection(note, target: Self.target(for: kind))
+                    } else {
+                        emptySectionNote(note + ".")
+                    }
                 }
             }
         }
@@ -717,31 +1060,46 @@ struct WordDetailView: View {
         Text(text)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .font(BigPill.font)
+            .font(BigPill.wordFont)
             .padding(.horizontal, BigPill.padding)
             .frame(height: BigPill.height)
     }
 
-    /// A pill in edit mode: the word and a remove ×. Tapping it removes the word from the list.
+    /// A pill in edit mode: the word and a remove ×. Only the × removes it, through a 44 × 44 pt
+    /// touch area around the glyph; the rest of the pill does nothing, so a stray tap while
+    /// editing never takes a word away. The touch area overlaps the pill's padding rather than
+    /// widening it, so the pill looks as it did.
     private func removablePill(_ text: String, saved: Bool, onRemove: @escaping () -> Void) -> some View {
-        Button { withAnimation(Self.change) { onRemove() } } label: {
-            HStack(spacing: 8) {
-                Text(text).lineLimit(1).minimumScaleFactor(0.7)
+        HStack(spacing: 8) {
+            Text(text).lineLimit(1).minimumScaleFactor(0.7)
+                .accessibilityHidden(true)
+            Button { withAnimation(Self.change) { onRemove() } } label: {
                 Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.ink3)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
-            .font(BigPill.font)
-            .foregroundStyle(saved ? Color.ink : Color.ink3)
-            .padding(.leading, BigPill.padding)
-            .padding(.trailing, 14)
-            .frame(height: BigPill.height)
-            .background { if saved { Capsule().fill(Theme.cardControl) } }
-            .overlay { if !saved { Capsule().strokeBorder(Theme.cardOutline, lineWidth: BigPill.stroke) } }
-            .contentShape(Capsule())
+            .buttonStyle(PressStyle(pressedScale: 0.9))
+            // The glyph keeps its 8 pt from the word and 14 pt from the pill's edge.
+            .padding(.horizontal, -Self.removeSlack)
+            .accessibilityLabel("Remove \(text)")
         }
-        .buttonStyle(PressStyle(pressedScale: 0.97))
-        .accessibilityLabel("Remove \(text)")
+        .font(BigPill.wordFont)
+        .foregroundStyle(saved ? Color.ink : Color.ink3)
+        .padding(.leading, BigPill.padding)
+        .padding(.trailing, 14)
+        .frame(height: BigPill.height)
+        .background { if saved { Capsule().fill(Theme.cardControl) } }
+        .overlay { if !saved { Capsule().strokeBorder(Theme.cardOutline, lineWidth: BigPill.stroke) } }
         .transition(swap)
     }
+
+    /// How far the × button's 44 pt touch area reaches past its glyph on each side.
+    private static let removeSlack: CGFloat = {
+        let glyph = UIImage(systemName: "xmark",
+                            withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .bold))?
+            .size.width ?? 11
+        return (44 - glyph) / 2
+    }()
 
     /// An outlined pill that turns into a field: type a word, return adds it to this list.
     @ViewBuilder
@@ -767,7 +1125,7 @@ struct WordDetailView: View {
     private func newWordPill(_ kind: Relation) -> some View {
         HStack(spacing: 0) {
             TextField("Add word", text: $draft)
-                .font(BigPill.font)
+                .font(BigPill.wordFont)
                 .foregroundStyle(.ink)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -788,8 +1146,17 @@ struct WordDetailView: View {
     /// the list, so a hidden dictionary word never slides into the gap (which looked like the
     /// removal hadn't worked). A word that shows here because its own card names this one is
     /// unlinked on that card too, so it doesn't come back.
+    /// A same-root word only leaves this word's origin: the link is one way, so there's nothing
+    /// to undo on the other word.
     private func remove(_ text: String, from kind: Relation) {
         let key = text.lowercased(), me = word.text.lowercased()
+        if kind == .roots {
+            guard var o = word.origin else { return }
+            o.relatives.removeAll { $0.lowercased() == key }
+            withAnimation(Self.change) { word.origin = o }
+            try? context.save()
+            return
+        }
         var d = details ?? WordDetails()
         let (backSyn, backAnt) = namedByCache
         let byText = savedByText
@@ -800,6 +1167,7 @@ struct WordDetailView: View {
         switch kind {
         case .synonyms: d.synonyms = keep
         case .antonyms: d.antonyms = keep
+        case .roots: break
         }
         // All of what's left is yours now, so every word in it keeps showing.
         var mine = Set(d.userAdded ?? [])
@@ -810,10 +1178,10 @@ struct WordDetailView: View {
             switch kind {
             case .synonyms: od.synonyms.removeAll { $0.lowercased() == me }
             case .antonyms: od.antonyms.removeAll { $0.lowercased() == me }
+            case .roots: break
             }
             other.details = od
         }
-        removeCount += 1
         withAnimation(Self.change) {
             details = d
             namedByCache = namedBy
@@ -831,7 +1199,10 @@ struct WordDetailView: View {
 
     /// Applies a change to the word's own list and saves it. The first change turns the
     /// snapshot into the word's list; from then on it is the only source for this word.
-    private func mutate(animated: Bool = true, _ change: (inout Curated) -> Void) {
+    /// Any change drops a pending Undo, whose snapshot would wipe it; `keepUndo` is for the
+    /// removal that is about to offer its own (see `removing`).
+    private func mutate(animated: Bool = true, keepUndo: Bool = false, _ change: (inout Curated) -> Void) {
+        if !keepUndo { toaster.clearUndo() }
         var c = editList
         change(&c)
         if animated {
@@ -840,6 +1211,40 @@ struct WordDetailView: View {
             word.curated = c
         }
         try? context.save()
+    }
+
+    /// Runs a removal, then offers to undo it: the toast "Removed “‹label›”" with Undo, which
+    /// puts back this word's details, definitions and examples, and origin, and `other`'s
+    /// details (a synonym or antonym's link back to this word), as they stood before. Any later
+    /// change drops the Undo first (`toaster.clearUndo()`), so it can never wipe newer work.
+    private func removing(_ label: String, other: Word? = nil, _ change: () -> Void) {
+        let detailsData = word.detailsData, curatedData = word.curatedData, originData = word.originData
+        let otherData = other?.detailsData
+        let shown = details
+        change()
+        removeCount += 1
+        let name = label.replacingOccurrences(of: "*", with: "")
+        let short = name.count > 24 ? name.prefix(22).trimmingCharacters(in: .whitespaces) + "…" : name
+        toaster.show("Removed “\(short)”", undo: {
+            withAnimation(Self.change) {
+                word.detailsData = detailsData
+                word.curatedData = curatedData
+                word.originData = originData
+                if let other { other.detailsData = otherData }
+                details = shown
+                namedByCache = namedBy
+            }
+            try? context.save()
+        })
+    }
+
+    /// Removes the origin's text, and with it its same-root words.
+    private func removeOrigin() {
+        removing(word.origin?.text ?? "Origin") {
+            if rewriting == Self.originRowID { rewriting = nil }
+            withAnimation(Self.change) { word.origin = nil }
+            try? context.save()
+        }
     }
 
     /// What an empty list says in edit mode, above its Add and Write with AI: the row type in
@@ -853,8 +1258,9 @@ struct WordDetailView: View {
             .transition(swap)
     }
 
-    /// Edit-mode row type: smaller than the page type, so a list and its controls fit.
-    private static let editFont = Font.system(size: 20, weight: .medium)
+    /// Edit-mode row type: definitions, examples, the origin, their fields and the empty notes.
+    /// Smaller than the page type, so a list and its controls fit.
+    private static let editFont = Font.system(size: 18, weight: .medium)
 
     /// A row's pencil or trash: the bare Hugeicons glyph, 16 pt, in the drag grip's faint ink,
     /// with no circle. Its touch area is far bigger than the glyph (48 × 48 pt), so it's easy
@@ -873,21 +1279,33 @@ struct WordDetailView: View {
     }
 
     /// A row: the sentence across the full width, and under it its pencil (rewrite in place)
-    /// and trash (remove), lined up with the text. Rewriting swaps the row for a
-    /// field on the raised plate, like the one Add opens.
+    /// and trash (remove), lined up with the text. Rewriting swaps the row for a field on the
+    /// raised plate, like the one Add opens. `letter` leads the sentence with its "(a)";
+    /// `hangs` keeps that column empty, for a group's later rows. `grip`: the row sits in a
+    /// `ReorderList`, after its grip.
     @ViewBuilder
-    private func editRow(_ id: UUID, _ text: Text, letter: Int? = nil, current: String,
-                         remove label: String, onRemove: @escaping () -> Void) -> some View {
+    private func editRow(_ id: UUID, _ text: Text, letter: Int? = nil, hangs: Bool = false, grip: Bool = true,
+                         current: String, remove label: String, onRemove: @escaping () -> Void) -> some View {
         if rewriting == id {
             entryField($rewriteDraft, placeholder: "") { saveRewrite(id) }
-                // The plate reaches back over the grip to the page margin, as Add's does.
-                .background { RaisedPlate().padding(.leading, -32) }
+                // The plate reaches back over the grip to the page margin, as Add's does; with no
+                // grip, a little past the text so it doesn't sit on the plate's edge.
+                .background { RaisedPlate().padding(.leading, grip ? -32 : -12) }
                 .transition(soft)
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 let body = text.font(Self.editFont)
                 Group {
-                    if let letter { Self.lettered(letter) { body } } else { body }
+                    if let letter {
+                        Self.lettered(letter) { body }
+                    } else if hangs {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text("(m)").font(.system(size: 15, weight: .regular)).hidden()
+                            body
+                        }
+                    } else {
+                        body
+                    }
                 }
                 // The example's word on its highlight; other rows draw as usual. A sentence
                 // Write with AI just added writes itself in, its letter mark with it.
@@ -913,6 +1331,7 @@ struct WordDetailView: View {
 
     private func startRewrite(_ id: UUID, _ current: String) {
         writingInto = nil
+        entryGroup = nil
         entering = nil
         rewriteDraft = current
         withAnimation(Self.change) { rewriting = id }
@@ -922,9 +1341,16 @@ struct WordDetailView: View {
     /// Saves the rewritten text into the definition or example with this id; left empty, the
     /// entry keeps what it had.
     private func saveRewrite(_ id: UUID) {
+        toaster.clearUndo()
         let text = rewriteDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         fieldFocused = false
-        if !text.isEmpty {
+        if id == Self.originRowID {
+            if !text.isEmpty, var o = word.origin {
+                o.text = text
+                withAnimation(Self.change) { word.origin = o }
+                try? context.save()
+            }
+        } else if !text.isEmpty {
             mutate { c in
                 if let i = c.senses.firstIndex(where: { $0.id == id }) { c.senses[i].definition = text }
                 else if let i = c.examples.firstIndex(where: { $0.id == id }) { c.examples[i].text = text }
@@ -951,8 +1377,8 @@ struct WordDetailView: View {
                     onDone()
                 }
                 .onSubmit(onDone)
-                // 10 pt above and below a 24 pt line: a 44 pt row.
-                .padding(.vertical, 10)
+                // 11 pt above and below a 22 pt line: a 44 pt row.
+                .padding(.vertical, 11)
         }
         // Clear of the plate's trailing edge, as the rows' text is.
         .padding(.trailing, 12)
@@ -971,7 +1397,7 @@ struct WordDetailView: View {
                 editRow(sense.id, Text(sense.definition.capitalizedFirst).foregroundStyle(.ink3),
                         current: sense.definition,
                         remove: "Remove definition",
-                        onRemove: { mutate { $0.removeSense(sense.id) } })
+                        onRemove: { removing(sense.definition) { mutate(keepUndo: true) { $0.removeSense(sense.id) } } })
             }
             // 32 pt under the last row's pencil and trash (the column's 18 + 14).
             entryControls(.definitions, placeholder: "Your definition")
@@ -979,35 +1405,107 @@ struct WordDetailView: View {
         }
     }
 
-    /// Each example with a grip and a ×, lettered by where its definition stands, then Add
-    /// and Write with AI.
+    /// The examples in groups, one per definition in the definitions' order, each led once by
+    /// its definition's letter and ending in a faint "+ Add" that writes a new example for
+    /// that definition. Examples added on their own come last, with no letter. Rows reorder
+    /// only within their group. One Write with AI at the foot.
     private var usageEditor: some View {
         let c = editList
         let lettered = c.senses.count > 1
+        // The last group (examples on their own) only shows when it has some, or when there
+        // are no definitions to group under.
+        // With no examples at all there are no groups: the foot's normal Add and Write with AI.
+        let groups = c.examples.isEmpty ? []
+            : c.exampleGroups().filter { $0.senseID != nil || !$0.examples.isEmpty || c.senses.isEmpty }
         return VStack(alignment: .leading, spacing: 18) {
             if c.examples.isEmpty && writingInto != .usage {
                 emptyEditNote("No examples added yet.")
             }
-            ReorderList(items: c.examples, quiet: typingEntry, focus: rewriting, dragging: $reordering, onMove: { from, to in
-                mutate(animated: false) { $0.examples.move(fromOffsets: [from], toOffset: to > from ? to + 1 : to) }
-            }) { ex in
-                let quote = Self.highlighting(word.text, in: "“\(ex.text.capitalizedFirst)”")
-                let at = c.senses.firstIndex { $0.id == ex.senseID }
-                editRow(ex.id, quote.foregroundStyle(.ink3), letter: lettered ? at : nil,
-                        current: ex.text, remove: "Remove example",
-                        onRemove: { mutate { $0.examples.removeAll { $0.id == ex.id } } })
+            VStack(alignment: .leading, spacing: 24) {
+                ForEach(groups.map { $0.senseID }, id: \.self) { senseID in
+                    let group = groups.first { $0.senseID == senseID } ?? (senseID: senseID, examples: [])
+                    let at = senseID.flatMap { id in c.senses.firstIndex { $0.id == id } }
+                    let letter = lettered ? at : nil
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !group.examples.isEmpty {
+                        ReorderList(items: group.examples, quiet: typingEntry, focus: rewriting, dragging: $reordering,
+                                    onMove: { from, to in
+                            let id = group.examples[from].id
+                            mutate(animated: false) { $0.moveExample(id, toIndexInGroup: to) }
+                        }) { ex in
+                            let quote = Self.highlighting(word.text, in: "“\(ex.text.capitalizedFirst)”")
+                            let first = ex.id == group.examples.first?.id
+                            editRow(ex.id, quote.foregroundStyle(.ink3), letter: first ? letter : nil,
+                                    hangs: !first && letter != nil,
+                                    current: ex.text, remove: "Remove example",
+                                    onRemove: {
+                                        removing(ex.text) {
+                                            mutate(keepUndo: true) { $0.examples.removeAll { $0.id == ex.id } }
+                                        }
+                                    })
+                        }
+                        }
+                        groupAdd(group.senseID, letter: group.examples.isEmpty ? letter : nil)
+                    }
+                }
             }
             entryControls(.usage, placeholder: "Your example")
                 .padding(.top, 14)
         }
     }
 
-    /// Small Add and Write with AI buttons, sized to the 20 pt row text. Add turns into a
+    /// A group's faint "+ Add" (the pills' size, in the faintest ink), under its last row
+    /// where the rows' text starts, or its field while it's open. An empty group shows its
+    /// letter beside it.
+    @ViewBuilder
+    private func groupAdd(_ senseID: UUID?, letter: Int?) -> some View {
+        if writingInto == .usage && entryGroup == senseID {
+            entryField($entryDraft, placeholder: "Your example") { addEntry(.usage) }
+                // Looks like a raised row: its text where the rows' text starts (after the
+                // grip's column), on the lifted row's plate.
+                .padding(.leading, 32)
+                .background { RaisedPlate() }
+                .transition(soft)
+        } else if !typingEntry {
+            Button {
+                entering = nil
+                rewriting = nil
+                entryDraft = ""
+                entryGroup = senseID
+                withAnimation(Self.change) { writingInto = .usage }
+                fieldFocused = true
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if let letter {
+                        Text("(\(Self.letter(letter)))").font(.system(size: 15, weight: .regular))
+                    }
+                    Text(Image(systemName: "plus")).font(.system(size: 13, weight: .bold))
+                    Text("Add")
+                }
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.ink4)
+                .frame(height: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle(pressedScale: 0.97))
+            .padding(.leading, 32)
+            .accessibilityLabel(letter.map { "Add example for (\(Self.letter($0)))" } ?? "Add example")
+            .transition(soft)
+        }
+    }
+
+    /// Small Add and Write with AI buttons, sized to the 18 pt row text. Add turns into a
     /// field in its place; return adds what's typed at the end of the list.
+    /// Once there are examples, usage has its Adds in its groups (`groupAdd`), so its foot is
+    /// Write with AI alone; with none, it has the normal Add.
     @ViewBuilder
     private func entryControls(_ target: AITarget, placeholder: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            if writingInto == target {
+            if target == .usage && !editList.examples.isEmpty {
+                if !typingEntry {
+                    aiButton(target, big: false)
+                }
+            } else if writingInto == target {
                 entryField($entryDraft, placeholder: placeholder) { addEntry(target) }
                 // Looks like a raised row: its text where the rows' text starts (after the
                 // grip's column), on the lifted row's plate, peeking past the margin.
@@ -1035,48 +1533,54 @@ struct WordDetailView: View {
     }
 
     private func addEntry(_ target: AITarget) {
+        toaster.clearUndo()
         let text = entryDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let group = entryGroup
         entryDraft = ""
         fieldFocused = false
         withAnimation(Self.change) { writingInto = nil }
+        entryGroup = nil
         rewriting = nil
         guard !text.isEmpty else { return }
         switch target {
         case .definitions: mutate { $0.senses.append(CuratedSense(partOfSpeech: "", definition: text)) }
-        case .usage: mutate { $0.examples.append(CuratedExample(text: text, senseID: nil)) }
-        case .synonyms, .antonyms: break
+        case .usage: mutate { $0.addExample(text, to: group) }
+        case .synonyms, .antonyms, .origin: break
+        }
+    }
+
+    /// The Write with AI that fills a relation list: same-root words come with the origin.
+    private static func target(for kind: Relation) -> AITarget {
+        switch kind {
+        case .synonyms: .synonyms
+        case .antonyms: .antonyms
+        case .roots: .origin
         }
     }
 
     /// Write with AI beside a relation list's Add pill, at the pills' size.
     private func aiPill(_ kind: Relation) -> some View {
-        aiButton(kind == .synonyms ? .synonyms : .antonyms, big: false)
+        aiButton(Self.target(for: kind), big: false)
     }
 
-    /// Outlined like Add, with a sparkle that pulses while it writes.
+    /// Outlined like Add, the label alone: "Generate", then "Generating…" while it writes.
     private func aiButton(_ target: AITarget, big: Bool) -> some View {
         let working = ai[target] == .working
         return Button { writeWithAI(target) } label: {
             Group {
                 if big {
-                    HStack(spacing: 6) {
-                        Image(systemName: "sparkle").font(.system(size: BigPill.icon, weight: .bold))
-                            .foregroundStyle(SmallAction.aiPurple)
-                            .symbolEffect(.pulse, isActive: working)
-                        ZStack(alignment: .leading) {
-                            let label = working ? "Writing…" : "Write with AI"
-                            Text(label).id(label).transition(soft)
-                        }
+                    ZStack(alignment: .leading) {
+                        let label = working ? "Generating…" : "Generate"
+                        Text(label).id(label).transition(soft)
                     }
                     .font(BigPill.font)
                     .foregroundStyle(.ink)
-                    .padding(.leading, BigPill.iconLead)
-                    .padding(.trailing, BigPill.padding)
+                    .padding(.horizontal, BigPill.padding)
                     .frame(height: BigPill.height)
                     .background(Theme.control, in: Capsule())
                     .contentShape(Capsule())
                 } else {
-                    SmallAction(systemImage: "sparkle", title: working ? "Writing…" : "Write with AI", pulsing: working, tint: SmallAction.aiPurple)
+                    SmallAction(systemImage: nil, title: working ? "Generating…" : "Generate")
                 }
             }
         }
@@ -1089,18 +1593,43 @@ struct WordDetailView: View {
     @ViewBuilder
     private func aiError(_ target: AITarget) -> some View {
         if ai[target] == .failed {
-            Text("Couldn't write any. Tap Write with AI to try again.")
+            Text(aiSpent.contains(target) ? "\(Self.failure(target))." : "\(Self.failure(target)). Tap Generate to try again.")
                 .font(.footnote)
                 .foregroundStyle(.ink3)
                 .transition(soft)
         }
     }
 
-    /// Asks the AI selected for Ask to write more for one list, and adds what comes back.
+    /// What a failed Generate says, before "try again".
+    private static func failure(_ target: AITarget) -> String {
+        switch target {
+        case .definitions, .usage: "Couldn’t generate any"
+        case .synonyms, .antonyms: "Couldn’t find any"
+        case .origin: "Couldn’t find its origin"
+        }
+    }
+
+    /// Asks the AI for more for one list, and adds what comes back. The lists ask the AI
+    /// selected for Ask, and a retry after a failure asks the cloud model, which knows more.
+    /// Origin always asks the cloud model; its retry, when there's a dictionary history,
+    /// only retells that history (`OriginPrompt.retellInstructions`), which needs no memory
+    /// of the word. Without a cloud key everything stays with the selected AI.
     private func writeWithAI(_ target: AITarget) {
         guard ai[target] != .working else { return }
-        let explainer = Engine.resolve(Engine(rawValue: engineRaw) ?? .automatic, groqKey: groqKey, groqModel: groqModel)
-        func fail() { withAnimation(.strongEaseOut(0.2)) { ai[target] = .failed } }
+        let retry = ai[target] == .failed
+        let selected = Engine.resolve(Engine(rawValue: engineRaw) ?? .automatic, groqKey: groqKey, groqModel: groqModel)
+        let cloud = Engine.cloud(groqKey: groqKey, groqModel: groqModel)
+        let explainer: any Explainer = (target == .origin || retry) ? (cloud ?? selected) : selected
+        let history = details?.etymology?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let retell = target == .origin && retry && !history.isEmpty
+        func fail() {
+            // Origin has one different try left only when it can still retell the history.
+            let spent = target == .origin && (retell || history.isEmpty)
+            withAnimation(.strongEaseOut(0.2)) {
+                ai[target] = .failed
+                if spent { aiSpent.insert(target) }
+            }
+        }
         // Templates write canned answers, not words or definitions.
         guard !(explainer is TemplateExplainer) else { return fail() }
         let term = word.text
@@ -1113,6 +1642,9 @@ struct WordDetailView: View {
         case .usage: (ExamplePrompt.instructions, ExamplePrompt.user(word: term, definitions: definitions, existing: examples))
         case .synonyms: (RelatedPrompt.instructions, RelatedPrompt.user(word: term, opposite: false, existing: synonyms))
         case .antonyms: (RelatedPrompt.instructions, RelatedPrompt.user(word: term, opposite: true, existing: antonyms))
+        // The root comes from Wiktionary's etymology when there is one, never the model's memory.
+        case .origin: (retell ? OriginPrompt.retellInstructions : OriginPrompt.instructions,
+                       OriginPrompt.user(word: term, definitions: definitions, etymology: details?.etymology))
         }
         withAnimation(.strongEaseOut(0.2)) { ai[target] = .working }
         Task {
@@ -1146,11 +1678,25 @@ struct WordDetailView: View {
                                               existing: (kind == .antonyms ? antonyms : synonyms) + waiting)
                 if !new.isEmpty {
                     added = true
-                    // Suggestions until Done: marked, removable, and not yet in the list.
-                    dealIn(new, to: kind)
+                    // Editing, suggestions until Done: marked, removable, and not yet in the
+                    // list. Reading, there's no Done, so they go straight in.
+                    if editing { dealIn(new, to: kind) } else { keep(new, in: kind) }
+                }
+            case .origin:
+                // Written again whole: the text and its same-root words.
+                if let origin = OriginPrompt.parse(text, word: term) {
+                    added = true
+                    toaster.clearUndo()
+                    withAnimation(Self.change) { word.origin = origin }
+                    try? context.save()
                 }
             }
-            if added { withAnimation(.strongEaseOut(0.2)) { ai[target] = .idle } } else { fail() }
+            if added {
+                withAnimation(.strongEaseOut(0.2)) {
+                    ai[target] = .idle
+                    aiSpent.remove(target)
+                }
+            } else { fail() }
         }
     }
 
@@ -1217,9 +1763,10 @@ struct WordDetailView: View {
     }
 
     /// The back and next buttons. The next button names the page it leads to; on the last
-    /// page it closes the page.
+    /// page that's the first, still with the down chevron, as the page carries on down to it.
     private func bottomBar(_ list: [Chunk], _ index: Int) -> some View {
-        // The list loops: the last page's next is the first.
+        // The list loops: the last page's next is the first. On the copy of the first section
+        // (`Chunk.loopID`) `index` is 0, so the bar is already the first section's.
         let nextTitle = list[(index + 1) % list.count].title
         return HStack(spacing: 10) {
                 if index > 0 {
@@ -1274,22 +1821,33 @@ struct WordDetailView: View {
 
     /// A page: its name in the page type leads the content in .ink2, lighter than the word
     /// and darker than the grey content, so it ranks between them.
-    private func page(_ chunk: Chunk) -> some View {
-        Group {
-            // Similar words labels its two lists itself (one card each in edit mode).
-            if case .related = chunk.kind {
-                chunkView(chunk)
-            } else {
-                VStack(alignment: .leading, spacing: Self.labelGap) {
-                    sectionLabel(chunk.heading ?? chunk.title, motif: Self.motif(for: chunk))
-                        .modifier(quiet(typingEntry))
+    private func page(_ chunk: Chunk, copy: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                // Similar words labels its two lists itself (one card each in edit mode).
+                if case .related = chunk.kind {
                     chunkView(chunk)
+                } else {
+                    VStack(alignment: .leading, spacing: Self.labelGap) {
+                        sectionLabel(chunk.heading ?? chunk.title, motif: Self.motif(for: chunk))
+                            .modifier(quiet(typingEntry))
+                        chunkView(chunk)
+                    }
+                    .modifier(EditCard(on: editing))
                 }
-                .modifier(EditCard(on: editing))
             }
         }
         // While something is typed, every other section fades back whole.
         .modifier(quiet(typingEntry && typingSection != chunk.id))
+        // Its motifs are in colour only while it's the current section (`motifSection`). The
+        // first section's copy after the last is current as `Chunk.loopID`.
+        .environment(\.motifActive, motifSection == (copy ? Chunk.loopID : chunk.id))
+        .environment(\.motifSkipEntrance, !copy && chunk.id == Chunk.meaningID && landedFromCopy)
+        // The copy is the first section seen again: its motif fades in, never builds in or turns.
+        .environment(\.motifStandIn, copy)
+        // Reading, a section below the current one steps back, so the eye stays on the one at
+        // the top. Not while editing, where every card is there to be worked on.
+        .modifier(Recede(on: !editing, rest: Self.topFade))
     }
 
     /// A section's label in the page type, led by its motif (SectionMotif).
@@ -1310,6 +1868,7 @@ struct WordDetailView: View {
         case .definitions: .definitions
         case .usage: .examples
         case .related: .synonyms
+        case .origin: .origin
         }
     }
 
@@ -1331,7 +1890,7 @@ struct WordDetailView: View {
     private static let barHeight: CGFloat = 76
     private var bottomFadeHeight: CGFloat { editing ? Self.editBottomFade : Self.bottomFade }
     /// How much of the next section a short section leaves showing at the bottom.
-    private static let peek: CGFloat = 84
+    private static let peek: CGFloat = 54
 
     /// Every section on one page, in one scroll. You can read straight through by scrolling;
     /// the next and back buttons jump a section to the top. Each section stands at least a
@@ -1345,16 +1904,38 @@ struct WordDetailView: View {
         // enough to reach the top.
         let shortest = editing ? 0 : max(0, viewport - Self.topFade - Self.peek - Self.sectionGap)
         let last = max(0, viewport - Self.topFade - bottomFadeHeight)
+        // Reading, a copy of the first section follows the last, so Next on the last carries on
+        // down into it (see `go`). It stands tall in the last one's place.
+        let loops = !editing && list.count > 1
         return ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: editing ? Self.cardGap : Self.sectionGap) {
                 ForEach(list) { chunk in
+                    let isLast = chunk.id == list.last?.id
                     page(chunk)
-                        .frame(maxWidth: .infinity, minHeight: chunk.id == list.last?.id ? last : shortest,
+                        .frame(maxWidth: .infinity, minHeight: isLast && !loops ? last : shortest,
                                alignment: .topLeading)
                         .id(chunk.id)
                 }
+                if loops, let first = list.first {
+                    // Laid out exactly `last` tall, so the copy's top reaches the anchor only at
+                    // the very end of the scroll: a scroll by hand can't come to rest partway into
+                    // it, and every landing is from the same place the real first section rests.
+                    // A taller first section draws on past that height, through the bottom fade,
+                    // as the real one does.
+                    page(first, copy: true)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: last, maxHeight: last, alignment: .topLeading)
+                        .id(Chunk.loopID)
+                        // The same section again: VoiceOver reads it once, at the top.
+                        .accessibilityHidden(true)
+                }
             }
             .scrollTargetLayout()
+        }
+        // A copy reached by hand jumps to the real first section once the scroll comes to rest.
+        .onScrollPhaseChange { _, phase in
+            scrollIdle = phase == .idle
+            if scrollIdle { landLoop() }
         }
         // The scroll's own frame, which its content never changes.
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
@@ -1379,24 +1960,46 @@ struct WordDetailView: View {
             // run on to both edges rather than stopping at a blank band.
             PageFadeMask(editing: editing ? 1 : 0, topFade: Self.topFade, reachUp: max(0, scrollTop),
                          bottomFade: Self.bottomFade, editBottomFade: Self.editBottomFade,
-                         reachDown: homeIndicator)
+                         reachDown: homeIndicator, readingReachDown: Self.barHeight + homeIndicator)
         }
         // The top fade lives in the gap under the word, above where a section rests.
         .padding(.top, -Self.topFade)
     }
 
     /// The home indicator's strip at the foot of the screen, which edit mode's cards run into.
-    private var homeIndicator: CGFloat {
+    private var homeIndicator: CGFloat { keyWindow?.safeAreaInsets.bottom ?? 0 }
+
+    private var keyWindow: UIWindow? {
         UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
-            .first(where: \.isKeyWindow)?.safeAreaInsets.bottom ?? 0
+            .first(where: \.isKeyWindow)
     }
 
-    /// Scrolls `delta` sections. Next on the last section goes back to the first.
+    /// Scrolls `delta` sections. Next on the last section carries on down to the first:
+    /// reading, into the copy of it after the last, then a jump to the real one once it lands.
     private func go(_ delta: Int) {
+        // Taps while the page travels to the copy are dropped, so it always lands on the first.
+        guard !looping else { return }
         let list = chunks
         let index = list.firstIndex { $0.id == currentID } ?? 0
+        if delta == 1, index == list.count - 1, list.count > 1, !editing, let first = list.first {
+            if typingEntry { cancelTyping() }
+            guard !reduceMotion else {
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { currentID = first.id }
+                return
+            }
+            looping = true
+            withAnimation(Self.move) {
+                currentID = Chunk.loopID
+            } completion: {
+                looping = false
+                landLoop()
+            }
+            return
+        }
         var next = index + delta
         if next == list.count, list.count > 1 { next = 0 }
         guard list.indices.contains(next), next != index else { return }
@@ -1411,6 +2014,19 @@ struct WordDetailView: View {
             withTransaction(still) { currentID = id }
         } else {
             withAnimation(Self.move) { currentID = id }
+        }
+    }
+
+    /// Resting on the copy of the first section: on to the real one, with no motion. The two
+    /// look the same, so the jump can't be seen. Waits for the scroll to come to rest and for a
+    /// Next in flight to land.
+    private func landLoop() {
+        guard currentID == Chunk.loopID, !looping, scrollIdle, let first = chunks.first else { return }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            landedFromCopy = true
+            currentID = first.id
         }
     }
 
@@ -1467,25 +2083,39 @@ struct WordDetailView: View {
     /// as words you added. Called on Done.
     private func keepSuggestions() {
         guard suggested.values.contains(where: { !$0.isEmpty }) else { suggested = [:]; return }
-        var d = details ?? WordDetails()
-        var mine = d.userAdded ?? []
-        for (kind, words) in suggested {
-            for w in words {
-                let key = w.lowercased()
-                switch kind {
-                case .synonyms: if !d.synonyms.contains(where: { $0.lowercased() == key }) { d.synonyms.append(w) }
-                case .antonyms: if !d.antonyms.contains(where: { $0.lowercased() == key }) { d.antonyms.append(w) }
-                }
-                if !mine.contains(key) { mine.append(key) }
-            }
-        }
-        d.userAdded = mine
+        let waiting = suggested
         // In the same motion as Done itself, so the marked pills hand over to plain ones
         // rather than vanishing for a frame first.
-        withAnimation(Self.change) {
-            suggested = [:]
-            details = d
+        withAnimation(Self.change) { suggested = [:] }
+        for (kind, words) in waiting where !words.isEmpty { keep(words, in: kind) }
+    }
+
+    /// Adds words to the end of one of this word's lists, as words you added, so they always
+    /// show; same-root words go into its origin. Saves straight away.
+    private func keep(_ words: [String], in kind: Relation) {
+        toaster.clearUndo()
+        if kind == .roots {
+            guard var o = word.origin else { return }
+            for w in words where !o.relatives.contains(where: { $0.lowercased() == w.lowercased() }) {
+                o.relatives.append(w)
+            }
+            withAnimation(Self.change) { word.origin = o }
+            try? context.save()
+            return
         }
+        var d = details ?? WordDetails()
+        var mine = d.userAdded ?? []
+        for w in words {
+            let key = w.lowercased()
+            switch kind {
+            case .synonyms: if !d.synonyms.contains(where: { $0.lowercased() == key }) { d.synonyms.append(w) }
+            case .antonyms: if !d.antonyms.contains(where: { $0.lowercased() == key }) { d.antonyms.append(w) }
+            case .roots: break
+            }
+            if !mine.contains(key) { mine.append(key) }
+        }
+        d.userAdded = mine
+        withAnimation(Self.change) { details = d }
         word.details = d
         try? context.save()
     }
@@ -1497,11 +2127,11 @@ struct WordDetailView: View {
             withAnimation(Self.change) { suggested[kind]?.removeAll { $0 == text } }
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "sparkle").font(.system(size: BigPill.icon, weight: .bold)).foregroundStyle(.ink3)
+                AISparkle(size: 14, muted: true)
                 Text(text).lineLimit(1).minimumScaleFactor(0.7)
                 Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.ink3)
             }
-            .font(BigPill.font)
+            .font(BigPill.wordFont)
             .foregroundStyle(.ink)
             .padding(.leading, BigPill.iconLead)
             .padding(.trailing, 14)
@@ -1524,6 +2154,9 @@ struct WordDetailView: View {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         defer { draft = ""; fieldFocused = false; withAnimation(Self.change) { entering = nil } }
         guard !text.isEmpty, text.lowercased() != word.text.lowercased() else { return }
+        toaster.clearUndo()
+        // Same-root words have no Add; kept for completeness.
+        if kind == .roots { return keep([text], in: .roots) }
         var d = details ?? WordDetails()
         switch kind {
         case .synonyms:
@@ -1532,6 +2165,7 @@ struct WordDetailView: View {
         case .antonyms:
             d.antonyms.removeAll { $0.lowercased() == text.lowercased() }
             d.antonyms.append(text)
+        case .roots: break
         }
         var mine = d.userAdded ?? []
         if !mine.contains(text.lowercased()) { mine.append(text.lowercased()) }
@@ -1592,6 +2226,34 @@ struct WordDetailView: View {
         }
     }
 
+    /// Links a word just saved from this page (held, or added from its card) to this one. Both
+    /// ways for synonyms and antonyms: this word goes into the new one's own list (synonyms if
+    /// it was under Synonyms, antonyms under Antonyms), as a word you added, so it always shows
+    /// there. Any other list (same-root words) links only from this word.
+    private func link(_ added: Word, kind: Relation?) {
+        // Linking changes this word's lists, so a pending Undo can no longer restore safely.
+        toaster.clearUndo()
+        var back = added.details ?? WordDetails()
+        let me = word.text, key = word.text.lowercased()
+        var linksBack = false
+        switch kind {
+        case .synonyms:
+            if !back.synonyms.contains(where: { $0.lowercased() == key }) { back.synonyms.insert(me, at: 0) }
+            linksBack = true
+        case .antonyms:
+            if !back.antonyms.contains(where: { $0.lowercased() == key }) { back.antonyms.insert(me, at: 0) }
+            linksBack = true
+        default: break
+        }
+        if linksBack {
+            var mine = back.userAdded ?? []
+            if !mine.contains(key) { mine.append(key) }
+            back.userAdded = mine
+            added.details = back
+        }
+        if !word.linked.contains(where: { $0 === added }) { word.linksOut.append(added) }
+    }
+
     /// Saves the held word (as `target`, its base form when it was an inflection) with its
     /// details, and links it to this one both ways. When it was saved as its base form, the
     /// pill's word in this list becomes the base too.
@@ -1600,23 +2262,9 @@ struct WordDetailView: View {
         let existing = saved.first { $0.text.lowercased() == target.lowercased() }
         let added = existing ?? Word(text: target, senses: senses)
         if existing == nil, let new { added.details = new }
-        // Both ways: this word goes into the new one's own list (synonyms if it was held under
-        // Synonyms, antonyms under Antonyms), as a word you added, so it always shows there.
-        if let kind {
-            var back = added.details ?? WordDetails()
-            let me = word.text, key = word.text.lowercased()
-            switch kind {
-            case .synonyms: if !back.synonyms.contains(where: { $0.lowercased() == key }) { back.synonyms.insert(me, at: 0) }
-            case .antonyms: if !back.antonyms.contains(where: { $0.lowercased() == key }) { back.antonyms.insert(me, at: 0) }
-            }
-            var mine = back.userAdded ?? []
-            if !mine.contains(key) { mine.append(key) }
-            back.userAdded = mine
-            added.details = back
-        }
         withAnimation(Self.change) {
             if existing == nil { context.insert(added) }
-            if !word.linked.contains(where: { $0 === added }) { word.linksOut.append(added) }
+            link(added, kind: kind)
             if target.lowercased() != pill.lowercased(), var d = details {
                 func swap(_ list: [String]) -> [String] {
                     var out: [String] = []
@@ -1663,8 +2311,13 @@ struct WordDetailView: View {
         details = word.details
         detailsLoading = true
         defer { detailsLoading = false }
-        guard let fetched = try? await Wiktionary.details(for: word.text) else { return }
-        details = fetched
+        // The pills (or "none yet") fade in over the placeholders and the page eases
+        // to its new height, instead of swapping in one frame.
+        guard let fetched = try? await Wiktionary.details(for: word.text) else {
+            withAnimation(Self.change) { detailsLoading = false }
+            return
+        }
+        withAnimation(Self.change) { details = fetched }
         // Never swaps the definitions being read: the new labels are saved for the card and
         // the next visit, and used now only if they lead with the same definitions.
         if word.shownSenses(tags: fetched.senseTags).map(\.definition)
@@ -1689,6 +2342,7 @@ private struct TickerWord: View {
     let width: CGFloat
     @State private var atEnd = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pageObscured) private var obscured
 
     /// The clear space kept for the speaker at the right.
     private static let speakerSpace: CGFloat = 40
@@ -1703,30 +2357,62 @@ private struct TickerWord: View {
             .offset(x: atEnd ? -travel : 0)
             .frame(width: width, alignment: .leading)
             .clipped()
+            // The fades move by translation and scale only: animating their widths re-laid
+            // the mask out and redrew it every frame of each glide.
             .mask {
+                // Left fade: parked just off the left edge, slid in as the start goes away.
                 HStack(spacing: 0) {
                     LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: atEnd ? 36 : 0)
-                    Color.black
-                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: atEnd ? 8 : 80)
-                    Color.clear.frame(width: Self.speakerSpace)
+                        .frame(width: 36)
+                    Color.black.frame(width: fill)
                 }
+                .offset(x: atEnd ? 0 : -36)
+                .frame(width: width, alignment: .leading)
             }
-            .task(id: travel) {
-                atEnd = false
-                guard !reduceMotion, travel > 0 else { return }
+            .mask {
+                // Right fade: 80 pt at rest, squeezed to 8 at the end, always stopping short
+                // of the speaker. The black ahead of it is wide enough to cover the line even
+                // squeezed to a tenth.
+                HStack(spacing: 0) {
+                    Color.black.frame(width: fill)
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 80)
+                }
+                .scaleEffect(x: atEnd ? 0.1 : 1, anchor: .trailing)
+                .frame(width: max(0, width - Self.speakerSpace), alignment: .trailing)
+                .frame(width: width, alignment: .leading)
+            }
+            .onChange(of: travel) { atEnd = false }
+            // Under fog the loop stops where it is (a glide already under way finishes); it
+            // carries on from there once the page is uncovered.
+            .task(id: Run(travel: travel, paused: obscured)) {
+                guard !reduceMotion, travel > 0 else {
+                    atEnd = false
+                    return
+                }
+                guard !obscured else { return }
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(5))
-                    guard !Task.isCancelled else { return }
-                    withAnimation(Self.glide(3)) { atEnd = true }
-                    try? await Task.sleep(for: .seconds(3 + 3.4))
+                    if !atEnd {
+                        try? await Task.sleep(for: .seconds(5))
+                        guard !Task.isCancelled else { return }
+                        withAnimation(Self.glide(3)) { atEnd = true }
+                        try? await Task.sleep(for: .seconds(3))
+                    }
+                    try? await Task.sleep(for: .seconds(3.4))
                     guard !Task.isCancelled else { return }
                     withAnimation(Self.glide(2.6)) { atEnd = false }
                     try? await Task.sleep(for: .seconds(2.6))
                 }
             }
     }
+
+    private struct Run: Hashable {
+        let travel: CGFloat
+        let paused: Bool
+    }
+
+    /// Solid mask width: ten lines' worth, so the right fade still covers at a tenth.
+    private var fill: CGFloat { max(width, 1) * 10 }
 }
 
 /// Wraps chips onto as many lines as they need.
@@ -1902,7 +2588,7 @@ private struct WordHighlight: TextRenderer {
     }
 }
 
-/// A related word that isn't in Vocab: an outlined pill led by a round grey button with a
+/// A related word that isn't in Vocab: a dull grey pill led by a round grey button with a
 /// plus. Holding the pill for a second draws a ring around the button: the plus's strokes
 /// shrink to its centre as the ring fills, with `FillHaptics` building under the finger.
 /// Letting go early drains the ring and the plus grows back. Once full, the strokes grow out
@@ -1914,9 +2600,15 @@ private struct HoldToAdd: View {
     let added: Bool
     let onAdd: () -> Void
     let onFolded: () -> Void
+    /// A quick tap, not a hold: the word's card forms over the page.
+    let onTap: () -> Void
 
     @State private var progress: CGFloat = 0
     @State private var pressing = false
+    /// The press has outlasted a tap: the ring and the fill haptics are running.
+    @State private var holding = false
+    /// Starts `holding` once a press outlasts a tap; cancelled if it ends sooner.
+    @State private var holdStart: Task<Void, Never>?
     /// The hold ran its full length; set before the press reports ending, so the ring never drains.
     @State private var completed = false
     @State private var pressStart = Date.distantPast
@@ -1925,6 +2617,8 @@ private struct HoldToAdd: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let hold = 1.0
+    /// A press this short is a tap: no ring, no buzz.
+    private static let tapGrace = 0.15
     private static let tickFor = 0.6
     private static let fold = Animation.spring(duration: 0.3, bounce: 0)
     /// The tick is the one moment of delight here: a little give as it lands.
@@ -1932,7 +2626,7 @@ private struct HoldToAdd: View {
     private static let button: CGFloat = 28
 
     private var filled: Bool { added && !ticking }
-    private var mark: AddMark { completed ? .tick : pressing && !added ? .gone : .plus }
+    private var mark: AddMark { completed ? .tick : holding && !added ? .gone : .plus }
 
     var body: some View {
         let showButton = !filled
@@ -1944,18 +2638,23 @@ private struct HoldToAdd: View {
                 .blur(radius: showButton || reduceMotion ? 0 : 2)
             Text(text).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .font(BigPill.font)
+        .font(BigPill.wordFont)
         .foregroundStyle(filled ? Color.ink : Color.ink3)
         // The button sits as far in from the pill's edge as from its top and bottom.
         .padding(.leading, showButton ? (BigPill.height - Self.button) / 2 : BigPill.padding)
         .padding(.trailing, BigPill.padding)
         .frame(height: BigPill.height)
-        .background(Theme.control.opacity(filled ? 1 : 0), in: Capsule())
-        .overlay { Capsule().strokeBorder(Theme.outline, lineWidth: BigPill.stroke).opacity(filled ? 0 : 1) }
+        // A duller grey than a saved word's until it's added, then it fills like one.
+        .background(filled ? Theme.control : Theme.quietControl, in: Capsule())
         .contentShape(Capsule())
         // From the leading edge, where the row anchors it, so the fold and the press agree.
         .scaleEffect(pressing ? 0.97 : 1, anchor: .leading)
         .animation(pressing ? .spring(duration: 0.12, bounce: 0) : .spring(duration: 0.2, bounce: 0), value: pressing)
+        // A tap shows the word; only the full hold adds it.
+        .onTapGesture {
+            guard !added, !completed else { return }
+            onTap()
+        }
         .onLongPressGesture(minimumDuration: Self.hold, maximumDistance: 12) {
             guard !added, !completed else { return }
             complete()
@@ -1964,9 +2663,18 @@ private struct HoldToAdd: View {
             pressing = isDown
             if isDown {
                 pressStart = .now
-                withAnimation(.linear(duration: Self.hold)) { progress = 1 }
-                FillHaptics.shared.start(duration: Self.hold)
+                // The ring and the haptics wait out a tap, then fill in the time left.
+                holdStart?.cancel()
+                holdStart = Task {
+                    try? await Task.sleep(for: .seconds(Self.tapGrace))
+                    guard !Task.isCancelled, pressing, !completed else { return }
+                    holding = true
+                    withAnimation(.linear(duration: Self.hold - Self.tapGrace)) { progress = 1 }
+                    FillHaptics.shared.start(duration: Self.hold - Self.tapGrace)
+                }
             } else {
+                holdStart?.cancel()
+                holding = false
                 FillHaptics.shared.stop()
                 // Ended at (or a hair before) full: that's the completion, not a let-go.
                 if Date.now.timeIntervalSince(pressStart) >= Self.hold - 0.05 {
@@ -1986,7 +2694,10 @@ private struct HoldToAdd: View {
                 progress = 0
             }
         }
-        .onDisappear { if pressing { FillHaptics.shared.stop() } }
+        .onDisappear {
+            holdStart?.cancel()
+            if pressing { FillHaptics.shared.stop() }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(text), not in your Vocab")
         .accessibilityHint(added ? "" : "Hold to add to Vocab")
@@ -1999,6 +2710,8 @@ private struct HoldToAdd: View {
         completed = true
         ticking = true
         pressing = false
+        holding = false
+        holdStart?.cancel()
         progress = 1
         onAdd()
         Task {
@@ -2009,7 +2722,7 @@ private struct HoldToAdd: View {
     }
 
     /// Held (or done): the key gives way to the progress ring, so it no longer looks like a button.
-    private var morphed: Bool { (pressing && !added) || completed }
+    private var morphed: Bool { (holding && !added) || completed }
     /// Ink for the plus, deep green for the tick on its mint key.
     private var glyphInk: Color { completed ? Self.mintTick : Color.ink }
 
@@ -2062,6 +2775,12 @@ private struct HoldToAdd: View {
                 .animation(.strongEaseOut(0.15), value: mark)
         }
     }
+}
+
+extension WordDetailView.Chunk {
+    /// The copy of the first section drawn after the last while reading, so Next on the last
+    /// section keeps the page moving down (see `WordDetailView.go`).
+    static let loopID = "loop"
 }
 
 /// A raised ring: a 4 pt grey track lit from the top, with thin edges and the same tight
@@ -2192,27 +2911,108 @@ private struct Quieted: ViewModifier {
 }
 
 /// The small filled button under a definitions or usage list in edit mode, sized to the
-/// 20 pt row text: 40 pt tall, 16 pt semibold.
+/// 18 pt row text: 40 pt tall, 16 pt semibold.
+/// An empty section's note and its AI action as one sentence in the page type:
+/// "No examples yet, generate". The note is in the faintest ink, "generate" in .ink3 at the
+/// same weight; it wraps like any sentence. The whole sentence is the button. While the AI
+/// works it reads "generating", pulsing; if it fails, "Couldn't generate any, try again".
+private struct InlineGenerate: View {
+    let note: String
+    let state: WordDetailView.AIState
+    /// What a failure says before ", try again" ("Couldn't find its origin").
+    var failure = "Couldn’t generate any"
+    /// False when another try would do nothing different: a failure is then the note alone,
+    /// with no action.
+    var canRetry = true
+    /// The action's word, and what it says while the AI works.
+    var verb = "generate"
+    var verbing = "generating"
+    let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dim = false
+
+    var body: some View {
+        let working = state == .working
+        // Failed with nothing different to try: the failure alone, as a plain note.
+        let spent = state == .failed && !canRetry
+        let lead = spent ? failure : state == .failed ? "\(failure), " : "\(note), "
+        let verb = working ? verbing : state == .failed ? "try again" : self.verb
+        let verbRun = Text(verb).foregroundStyle(.ink3).customAttribute(PulsingRun())
+        Button(action: action) {
+            (spent ? Text(lead).foregroundStyle(.ink5)
+                 : Text("\(Text(lead).foregroundStyle(.ink5))\(verbRun)"))
+                .font(Theme.detailDefinitionFont)
+                .tracking(Theme.definitionTracking)
+                // Never shrinks, as the note didn't: it wraps instead.
+                .fixedSize(horizontal: false, vertical: true)
+                .textRenderer(RunPulse(opacity: dim ? 0.4 : 1))
+                .contentTransition(.opacity)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(pressedScale: 0.98))
+        .disabled(working || spent)
+        .task(id: working) {
+            guard working, !reduceMotion else {
+                if dim { withAnimation(.easeOut(duration: 0.2)) { dim = false } }
+                return
+            }
+            while !Task.isCancelled {
+                withAnimation(.easeInOut(duration: 0.7)) { dim.toggle() }
+                try? await Task.sleep(for: .seconds(0.7))
+            }
+        }
+        .accessibilityLabel(working ? "\(verbing.capitalizedFirst) with AI" : spent ? failure
+                            : state == .failed ? "\(failure). Try again with AI" : "\(note). \(self.verb.capitalizedFirst) with AI")
+    }
+}
+
+/// Marks the action word in `InlineGenerate`'s sentence, for `RunPulse`.
+private struct PulsingRun: TextAttribute {}
+
+/// Draws a sentence as is, with its `PulsingRun` run at `opacity`, animated.
+private struct RunPulse: TextRenderer {
+    var opacity: Double
+
+    var animatableData: Double {
+        get { opacity }
+        set { opacity = newValue }
+    }
+
+    func draw(layout: Text.Layout, in ctx: inout GraphicsContext) {
+        for line in layout {
+            for run in line {
+                if run[PulsingRun.self] != nil {
+                    var c = ctx
+                    c.opacity = opacity
+                    c.draw(run)
+                } else {
+                    ctx.draw(run)
+                }
+            }
+        }
+    }
+}
+
 private struct SmallAction: View {
-    let systemImage: String
+    /// The leading glyph; nil for a label alone (Generate).
+    let systemImage: String?
     let title: String
     var pulsing = false
-    /// Colours just the glyph (the sparkle on Write with AI); the label stays ink.
+    /// Colours just the glyph; the label stays ink.
     var tint: Color? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Write with AI's sparkle: a plain purple, lifted in dark mode so it isn't heavy on black.
-    static let aiPurple = Color(UIColor { $0.userInterfaceStyle == .dark
-        ? UIColor(red: 0xC0 / 255, green: 0x8C / 255, blue: 0xFF / 255, alpha: 1)
-        : UIColor(red: 0x8E / 255, green: 0x44 / 255, blue: 0xD6 / 255, alpha: 1) })
-
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: systemImage)
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(tint ?? .ink)
-                .symbolEffect(.pulse, isActive: pulsing)
-            // A new label blurs in over the old one ("Write with AI" to "Writing…").
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(tint ?? .ink)
+                    .symbolEffect(.pulse, isActive: pulsing)
+            }
+            // A new label blurs in over the old one ("Generate" to "Generating…").
             ZStack(alignment: .leading) {
                 Text(title).id(title)
                     .transition(reduceMotion ? AnyTransition.opacity : AnyTransition(.blurReplace))
@@ -2221,11 +3021,34 @@ private struct SmallAction: View {
         // 44 pt and 17 pt, the word pills' size; on the edit card, so a step over it.
         .font(.system(size: 17, weight: .semibold))
         .foregroundStyle(.ink)
-        .padding(.leading, 16)
+        .padding(.leading, systemImage == nil ? 18 : 16)
         .padding(.trailing, 18)
         .frame(height: 44)
         .background(Theme.cardControl, in: Capsule())
         .contentShape(Capsule())
+    }
+}
+
+/// A word-page section below the current one, dimmed by how far below the top it sits: full
+/// strength within 60 pt of where a section rests, easing down to 20% by 300 pt below it. The
+/// next section peeking up through the bottom fade sits well past that, so it reads as
+/// what's next, not as part of what you're reading; scrolled up by hand it brightens as it
+/// nears the top. Sections at or above the top keep full strength (a long current section
+/// runs on above it). Opacity only: a live blur over a whole section as it scrolls costs
+/// a full offscreen pass every frame.
+private struct Recede: ViewModifier {
+    let on: Bool
+    /// Where a current section's top rests in the scroll (its top content margin).
+    let rest: CGFloat
+
+    func body(content: Content) -> some View {
+        let on = on, rest = rest
+        return content.visualEffect { c, proxy in
+            let below = on ? proxy.frame(in: .scrollView).minY - rest - 60 : 0
+            let t = min(1, max(0, below / 240))
+            let e = t * t * (3 - 2 * t)
+            return c.opacity(1 - 0.8 * e)
+        }
     }
 }
 
@@ -2258,6 +3081,10 @@ private struct PageFadeMask: View, Animatable {
     let editBottomFade: CGFloat
     /// How far edit mode's bottom fade reaches down past the scroll (the home indicator strip).
     let reachDown: CGFloat
+    /// How far the reading fade reaches down past the scroll: through the bottom bar's strip and
+    /// the home indicator's, to the screen's foot. One fade runs all the way, so the page doesn't
+    /// stop at a line along the top of the bar.
+    let readingReachDown: CGFloat
 
     var animatableData: Double {
         get { editing }
@@ -2266,13 +3093,17 @@ private struct PageFadeMask: View, Animatable {
 
     var body: some View {
         let m = editing
-        let up = reachUp * m, down = reachDown * m
+        let up = reachUp * m, down = readingReachDown * (1 - m) + reachDown * m
+        let readingHeight = bottomFade + readingReachDown
+        // Where the reading fade starts to clear: the peek's top edge, 20% into the old 108 pt.
+        let solid = Double(0.2 * bottomFade / max(readingHeight, 1))
         VStack(spacing: 0) {
             LinearGradient(stops: Self.stops(m, Self.readingTop, Self.editingTop), startPoint: .top, endPoint: .bottom)
                 .frame(height: topFade + up)
             Rectangle()
-            LinearGradient(stops: Self.stops(m, Self.readingBottom, Self.editingBottom), startPoint: .top, endPoint: .bottom)
-                .frame(height: bottomFade + (editBottomFade - bottomFade) * m + down)
+            LinearGradient(stops: Self.stops(m, { Self.readingBottom($0, solid: solid) }, Self.editingBottom),
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: readingHeight * (1 - m) + (editBottomFade + reachDown) * m)
         }
         // Out into the page margins, for the lifted plate.
         .padding(.horizontal, -32)
@@ -2296,11 +3127,14 @@ private struct PageFadeMask: View, Animatable {
     /// Clear at the edge (the word sits above), most of the way in by the middle.
     private static func readingTop(_ t: Double) -> Double { edge(fromTop(t), peak: 1, curve: 2) }
     private static func editingTop(_ t: Double) -> Double { edge(fromTop(t), peak: 0.82, curve: 1.6) }
-    /// Solid to the peek's top edge (20%), half by 60%, clear at the bar.
-    private static func readingBottom(_ t: Double) -> Double {
-        if t <= 0.2 { return 1 }
-        if t <= 0.6 { return 1 - 0.5 * (t - 0.2) / 0.4 }
-        return 0.5 * (1 - t) / 0.4
+    /// Solid to the peek's top edge (`solid`), then one eased fade, through the bottom bar's
+    /// strip, to 5% at the screen's foot: about half by the top of the bar, faint behind its
+    /// buttons. Smoothstep, eased further (^0.7) so it thins early; never quite clear, as
+    /// t2s_reader's edge fades are.
+    private static func readingBottom(_ t: Double, solid: Double) -> Double {
+        if t <= solid { return 1 }
+        let s = (t - solid) / (1 - solid)
+        return 1 - pow(fromBottom(s), 0.7) * 0.95
     }
     private static func editingBottom(_ t: Double) -> Double { edge(fromBottom(t), peak: 0.6, curve: 2) }
 }
@@ -2353,6 +3187,9 @@ private struct PillSkeleton: View {
 private enum BigPill {
     static let height: CGFloat = 44
     static let font = Font.system(size: 17, weight: .semibold)
+    /// The words themselves (similar, opposite and same-root pills, saved or not, and the one
+    /// being typed): 15 pt.
+    static let wordFont = Font.system(size: 15, weight: .semibold)
     static let padding: CGFloat = 18
     /// Leading padding when a glyph (plus, sparkle) leads the label.
     static let iconLead: CGFloat = 14
@@ -2389,4 +3226,48 @@ private struct SidewaysSwipe: UIGestureRecognizerRepresentable {
         func gestureRecognizer(_ g: UIGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
+}
+
+/// Waits for the screen's next frames, so motion can start only once a heavy layout has been
+/// drawn (a timed sleep would start it mid-stall and skip its first part).
+@MainActor
+private final class DisplayFrames: NSObject {
+    private var left: Int
+    private var done: CheckedContinuation<Void, Never>?
+    private var link: CADisplayLink?
+
+    private init(_ n: Int) { left = n }
+
+    static func wait(_ n: Int) async {
+        let waiter = DisplayFrames(n)
+        await withCheckedContinuation { c in
+            waiter.done = c
+            let link = CADisplayLink(target: waiter, selector: #selector(tick))
+            link.add(to: .main, forMode: .common)
+            waiter.link = link
+        }
+    }
+
+    @objc private func tick() {
+        left -= 1
+        guard left <= 0 else { return }
+        link?.invalidate()
+        link = nil
+        done?.resume()
+        done = nil
+    }
+}
+
+/// Shows a UIKit snapshot view (the render server's copy: cheap, nothing redrawn).
+private struct EditStill: UIViewRepresentable {
+    let view: UIView
+    func makeUIView(context: Context) -> UIView {
+        let host = UIView()
+        host.isUserInteractionEnabled = false
+        view.frame = host.bounds
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        host.addSubview(view)
+        return host
+    }
+    func updateUIView(_ uiView: UIView, context: Context) {}
 }

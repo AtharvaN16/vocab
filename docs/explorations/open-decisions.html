@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Decisions</title>
+<style>
+.app {
+  --page: #f6f6f6; --card: #e4e4e4; --row: #eeeeee; --control: #d5d5d5; --sheet: #ffffff;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --ink5: #cccccc;
+}
+.app[data-theme="dark"] {
+  --page: #000000; --card: #1c1c1c; --row: #141414; --control: #2c2c2c; --sheet: #1c1c1c;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --ink5: #3a3a3a;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #f0f0f0); --muted-fg: var(--muted-foreground, #a0a0a0); } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 12px 16px 24px; font-family: var(--font-sans, var(--sf)); color: var(--fg); background: var(--background, transparent); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1020px; margin: 0 auto; }
+@media (max-width: 760px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 16px; max-width: 480px; min-height: 42px; }
+.strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 500px; margin: 0 0 16px; }
+@media (max-width: 460px) { .strip { grid-template-columns: repeat(4, 1fr); } }
+.strip button { background: none; border: 1px solid var(--line); border-radius: 12px; padding: 8px 0 5px; cursor: pointer; display: grid; justify-items: center; gap: 4px; color: var(--muted-fg); font: inherit; font-size: 10px; font-weight: 600; line-height: 1.15; text-align: center; }
+.strip button[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); }
+.strip .sw { width: 40px; height: 40px; display: block; }
+.strip .v { height: 11px; }
+.extra { display: flex; gap: 14px; align-items: center; margin: 0 0 18px; flex-wrap: wrap; }
+.big { width: 110px; height: 110px; border-radius: 22px; display: grid; place-items: center; flex: none; }
+.big span { width: 76px; height: 76px; display: block; }
+.tile { width: 150px; height: 112px; border-radius: 22px; padding: 14px 16px; display: flex; flex-direction: column; font-family: var(--sf); background: var(--row); color: var(--ink); flex: none; }
+.tile span.m { width: 32px; height: 32px; display: block; margin-left: -3px; }
+.tile b { margin-top: auto; font-size: 17px; font-weight: 600; }
+.tile small { font-size: 15px; color: var(--ink3); }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.arrows .btn { width: auto; height: 40px; font-size: 13px; border-radius: 999px; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 18px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; max-width: 480px; line-height: 1.5; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; max-width: 540px; }
+.tl { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; flex-basis: 100%; margin: 6px 0 -2px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 24px; padding: 2px; }
+.seg button { white-space: nowrap; font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.btn.copy { border-color: var(--fg); }
+
+/* Phone: iPhone 11 Pro, 375 × 812 */
+.stage { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); border-radius: calc(50px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .8; flex: none; }
+@media (max-width: 420px) { .stage { --s: .78; } }
+.screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.notch { position: absolute; top: 0; left: 50%; width: 210px; height: 30px; margin-left: -105px; background: #000; border-radius: 0 0 20px 20px; z-index: 30; }
+.clock { position: absolute; top: 14px; left: 30px; font-size: 15px; font-weight: 600; z-index: 30; }
+.chrome { position: absolute; top: 52px; left: 16px; height: 44px; display: flex; align-items: center; }
+.chrome svg { width: 24px; height: 24px; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; fill: none; }
+.bar { position: absolute; left: 16px; right: 16px; bottom: 44px; height: 64px; display: flex; align-items: center; justify-content: space-between; }
+.ctr { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ctr span { color: var(--ink3); }
+.fab { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); }
+.fab svg { width: 24px; height: 24px; stroke: var(--page); stroke-width: 2.6; stroke-linecap: round; fill: none; }
+.card { position: absolute; left: 16px; top: 110px; width: 343px; height: 560px; border-radius: 28px; background: var(--card); padding: 32px; overflow: hidden; isolation: isolate;
+  --lx: 0; --ly: 0; --td: 0deg; transform: perspective(900px) rotateY(calc(var(--lx) * var(--td))) rotateX(calc(var(--ly) * var(--td) * -1)); }
+.card.tilting { box-shadow: calc(var(--lx) * -12px) calc(var(--ly) * -12px + 16px) 32px -14px rgba(0,0,0,.3); }
+.cw { position: relative; z-index: 1; font-size: 52px; font-weight: 700; letter-spacing: -1px; line-height: 1.05; margin: 0 0 20px; }
+.cd { position: relative; z-index: 1; font-size: 30px; font-weight: 600; line-height: 1.15; color: var(--ink3); margin: 0; letter-spacing: -.3px; }
+.h { position: absolute; right: 28px; bottom: 28px; display: block; z-index: 1; }
+.h svg, .big svg, .sw svg, .m svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.lt { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.gloss { background: radial-gradient(circle at calc(50% - var(--lx) * 50%) calc(35% - var(--ly) * 50%), rgba(255,255,255,.6) 0%, rgba(255,255,255,0) 40%); mix-blend-mode: overlay; }
+.app[data-theme="dark"] .gloss { background: radial-gradient(circle at calc(50% - var(--lx) * 50%) calc(35% - var(--ly) * 50%), rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 40%); mix-blend-mode: normal; }
+.pool { background: radial-gradient(circle at calc(50% + var(--lx) * 55%) calc(50% + var(--ly) * 55%), rgba(255,255,255,.75) 0%, transparent 58%); }
+.app[data-theme="dark"] .pool { background: radial-gradient(circle at calc(50% + var(--lx) * 55%) calc(50% + var(--ly) * 55%), rgba(255,255,255,.12) 0%, transparent 58%); }
+.band { inset: -40% -60%; background: linear-gradient(115deg, transparent 44%, rgba(255,255,255,.65) 50%, transparent 56%); mix-blend-mode: overlay; transform: translateX(calc(var(--lx) * 55%)) translateY(calc(var(--ly) * 20%)); }
+.app[data-theme="dark"] .band { background: linear-gradient(115deg, transparent 44%, rgba(255,255,255,.13) 50%, transparent 56%); mix-blend-mode: normal; }
+
+/* ---- Motion ---- */
+.play svg.mo { animation: mblur .5s ease-out both; animation-delay: var(--wait, 0s); }
+@keyframes mblur { from { filter: blur(2px); } to { filter: none; } }
+.pe, .pi { transform-box: fill-box; transform-origin: center; }
+.play .pe { animation: enter var(--dur, .55s) cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--wait, 0s) + var(--d, 0s)); }
+@keyframes enter { from { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--sc, 1)); opacity: 0; } to { transform: none; opacity: 1; } }
+.play .pi { animation: itw 1.6s ease-in-out infinite alternate; animation-delay: calc(1.2s + var(--wait, 0s)); }
+@keyframes itw { to { transform: scale(.8); } }
+.play .drift { animation: idr 3.2s ease-in-out infinite alternate; animation-delay: calc(1.2s + var(--wait, 0s)); }
+@keyframes idr { to { transform: translateY(-2.5px); } }
+.still .pi, .still .drift { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { svg.mo, .pe, .pi, .drift { animation: none !important; } .card { transform: none !important; } }
+
+.tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 24px; padding: 2px; margin-bottom: 14px; }
+.tabs button { font: inherit; font-size: 14px; font-weight: 600; color: var(--muted-fg); background: none; border: 0; padding: 8px 16px; border-radius: 999px; cursor: pointer; }
+.tabs button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.strip.menu { grid-template-columns: repeat(5, 1fr); }
+.sizes { display: flex; align-items: end; gap: 14px; }
+.sizes span { display: block; }
+.hl { outline: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent); outline-offset: 5px; border-radius: 10px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chips button { width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; background: var(--c); box-shadow: 0 0 0 2px transparent; }
+.chips button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--background, #fff), 0 0 0 4px var(--fg); }
+.chrome .m { display: block; }
+/* Menu motifs: their own entrance (with a turn) and idle loops */
+.me, .mi { transform-box: fill-box; transform-origin: center; }
+.play .me { animation: menter .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0s); }
+@keyframes menter { from { transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--r, 0deg)) scale(var(--sc, 1)); opacity: 0; } to { transform: none; opacity: 1; } }
+.play .mi { animation-delay: calc(.9s + var(--id, 0s)); animation-iteration-count: infinite; animation-timing-function: ease-in-out; animation-fill-mode: both; }
+.play .i-dx { animation-name: idx; animation-duration: 3.2s; animation-direction: alternate; }
+@keyframes idx { to { transform: translateX(var(--a, 1.6px)); } }
+.play .i-dy { animation-name: idy; animation-duration: 3.2s; animation-direction: alternate; }
+@keyframes idy { to { transform: translateY(var(--a, -1.6px)); } }
+.play .i-rock { animation-name: irock; animation-duration: 2.8s; animation-direction: alternate; }
+@keyframes irock { to { transform: rotate(var(--a, 3deg)); } }
+.play .i-tw { animation-name: mitw; animation-duration: 1.6s; animation-direction: alternate; }
+@keyframes mitw { to { transform: scale(var(--a, .8)); } }
+.play .i-spin { animation-name: ispin; animation-duration: var(--dur, 30s); animation-timing-function: linear; }
+@keyframes ispin { to { transform: rotate(360deg); } }
+.play .i-spinr { animation-name: ispinr; animation-duration: var(--dur, 30s); animation-timing-function: linear; }
+@keyframes ispinr { to { transform: rotate(-360deg); } }
+.still .mi { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .me, .mi { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage"><div class="screen app" id="screen"></div></div>
+  <div class="panel">
+    <div class="tabs" id="tabs"><button data-k="heart">Heart</button><button data-k="menu">Menu</button></div>
+    <p class="round" id="round"></p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <div class="strip" id="strip"></div>
+    <div class="extra">
+      <div class="big app" id="big"><span></span></div>
+      <div class="tile app" id="tile"></div>
+      <div class="sizes" id="sizes"></div>
+    </div>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous">←</button>
+      <span class="count" id="count"></span>
+      <button id="next" aria-label="Next">→</button>
+      <button class="btn" id="replay">Replay</button>
+    </div>
+    <div class="verdict">
+      <button data-v="up" aria-label="Like">👍</button>
+      <button data-v="down" aria-label="Dislike">👎</button>
+    </div>
+    <p class="tally" id="tally"></p>
+    <div class="tools">
+      <span class="tl heartonly">Colour</span>
+      <div class="seg heartonly" id="colour"><button data-k="rose">Rose</button><button data-k="ink">Ink</button></div>
+      <div class="seg heartonly" id="inkRamp"></div>
+      <span class="tl heartonly">How it arrives when you favorite</span>
+      <div class="seg heartonly" id="arrive"><button data-k="corner">Corner outward</button><button data-k="rows">Row by row</button><button data-k="assemble">Assemble</button><button data-k="fade">Fade up</button></div>
+      <span class="tl heartonly">Size</span>
+      <div class="seg heartonly" id="size"><button data-k="36">36</button><button data-k="44">44</button><button data-k="54">54</button></div>
+      <span class="tl heartonly">Card tilts with the phone</span>
+      <div class="seg heartonly" id="tilt"><button data-k="0">Off</button><button data-k="7">7°</button><button data-k="10">10°</button><button data-k="14">14°</button></div>
+      <div class="seg heartonly" id="light"><button data-k="none">No light</button><button data-k="gloss">Gloss</button><button data-k="pool">Light pool</button><button data-k="band">Sheen band</button></div>
+      <span class="tl menuonly">Menu colour</span>
+      <div class="chips menuonly" id="menufam"></div>
+      <span class="tl">Look</span>
+      <div class="seg" id="theme"><button data-k="light">Light</button><button data-k="dark">Dark</button></div>
+      <div class="seg" id="idle"><button data-k="loop">Idle</button><button data-k="still">Still</button></div>
+      <span class="tl"></span>
+      <span class="tl">Copy my responses</span>
+      <button class="btn copy" data-c="heart">Copy Heart</button><button class="btn copy" data-c="menu">Copy Menu</button><button class="btn" data-c="both">Copy both</button>
+      <textarea id="copybox" hidden readonly style="flex-basis:100%;min-height:120px;font:12px/1.5 var(--font-mono, ui-monospace, monospace);padding:10px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--fg)"></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- Squares hearts on a 48-unit grid ----------
+const sqP = (x, y, w) => `M${x} ${y}H${x + w}V${y + w}H${x}Z`;
+const diaP = (cx, cy, h) => `M${cx} ${cy - h}L${cx + h} ${cy}L${cx} ${cy + h}L${cx - h} ${cy}Z`;
+const PIX = ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'];
+const PIX7 = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+const T3 = ['deep', 'middle', 'light'];
+// Every cell of a pattern (X = heart, . = empty), with its row and column.
+const grid = pat => pat.flatMap((row, r) => [...row].map((ch, c) => ({ r, c, on: ch === 'X' })));
+// A heart from a pattern. Each option decides each cell's tone, fill and shape; `ghost` keeps the
+// empty cells as faint squares; `shift` moves alternate rows half a cell (brick).
+function heartParts(pat, { tone = (r, c) => T3[(r + c) % 3], fill = .86, cell = 'square', keep = () => true, ghost = false, shift = false, extra = [] } = {}) {
+  const n = pat[0].length, step = 42 / n, w = step * fill;
+  return grid(pat).filter(q => (q.on && keep(q.r, q.c)) || (ghost && !q.on)).map(q => {
+    const x0 = 3 + q.c * step + (shift && q.r % 2 ? step / 2 - step / 4 : 0) - (shift && q.r % 2 === 0 ? step / 4 : 0), y0 = 3 + q.r * step;
+    const cx = x0 + step / 2, cy = y0 + step / 2;
+    return { d: cell === 'diamond' ? diaP(cx, cy, step / 2) : sqP(cx - w / 2, cy - w / 2, w), f: q.on ? tone(q.r, q.c) : 'ghost', r: q.r, c: q.c, cx, cy, rows: pat.length, last: q.on && q.r === pat.length - 1 };
+  }).concat(extra);
+}
+// A fixed scatter, so Mosaic and Assemble look the same every time.
+const rnd = (i, salt = 1) => { const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453; return x - Math.floor(x); };
+
+const OPTS = [
+  { n: 'Squares', w: 'The one you picked: a 5 × 5 heart, tones running in diagonals, like All words’ nine squares.', parts: () => heartParts(PIX) },
+  { n: 'Checker', w: 'Only two tones, alternating like a chessboard: crisper, more graphic.', parts: () => heartParts(PIX, { tone: (r, c) => (r + c) % 2 ? 'light' : 'deep' }) },
+  { n: 'Airy', w: 'The same 5 × 5 with wider gaps between squares: lighter, more like a pattern than a solid mark.', parts: () => heartParts(PIX, { fill: .68 }) },
+];
+
+// ---------- Colour: rose, swept like SectionMotif ----------
+const mix = (a, b, k) => { const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16)); return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+const ROSE = { dark: ['#FFC8D8', '#F47E9E', '#C83E69'], light: ['#F28AA8', '#DA4F78', '#A62653'] };
+// Ink: the app's greys, deepest toward the text colour (near black in light mode, near white in dark).
+// Ink in light mode: the palest squares need to hold against the #e4e4e4 card, so each ramp
+// starts well below it. [pale, light, middle, deep]; dark mode keeps one ramp.
+const INK_LIGHT = {
+  soft: { n: 'Soft (before)', t: ['#d0d0d0', '#b9b9b9', '#5a5a5a', '#121212'] },
+  strong: { n: 'Strong', t: ['#a3a3a3', '#858585', '#4a4a4a', '#121212'] },
+  graphite: { n: 'Graphite', t: ['#99a1ae', '#7b8596', '#454e5e', '#161c29'] },
+  warm: { n: 'Warm grey', t: ['#a8a097', '#898077', '#4e4741', '#1d1915'] },
+  deep: { n: 'Two deep tones', t: ['#6e6e6e', '#6e6e6e', '#383838', '#121212'] },
+};
+const INK_DARK = ['#5c5c5c', '#7a7a7a', '#b9b9b9', '#f5f5f5'];
+const INK = { get light() { return INK_LIGHT[S.inkRamp]?.t || INK_LIGHT.strong.t; }, dark: INK_DARK };
+function stops() {
+  const dark = S.theme === 'dark', [a, m, b] = ROSE[S.theme];
+  const [pale, light, middle, deep] = S.colour === 'ink' ? INK[S.theme]
+    : dark ? [mix(a, '#ffffff', .4), mix(a, '#ffffff', .15), mix(m, '#ffffff', .12), mix(b, '#ffffff', .25)] : [mix(a, '#ffffff', .45), a, m, b];
+  const ghost = dark ? '#2c2c2c' : '#d2d2d2';
+  return { deep: [light, deep], middle: [light, middle], light: [pale, light], ghost: [ghost, ghost] };
+}
+
+// ---------- Rendering ----------
+let uid = 0;
+function entrance(p) {
+  switch (S.arrive) {
+    case 'rows': return { dx: 0, dy: -8, sc: .9, d: Math.max(0, p.r) * .07 };
+    case 'assemble': { const i = p.r * 7 + p.c; return { dx: (rnd(i, 1) - .5) * 40, dy: (rnd(i, 2) - .5) * 40, sc: .5, d: rnd(i, 4) * .18, dur: .7 }; }
+    case 'fade': return { dx: 0, dy: 4, sc: 1, d: 0, dur: .45 };
+    default: return { dx: 0, dy: 0, sc: .2, d: Math.max(0, p.r + p.c) * .04 };
+  }
+}
+function heart(k, { play = true, wait = 0 } = {}) {
+  const id = 'h' + (++uid), st = stops();
+  let defs = '', body = '';
+  Object.entries(st).forEach(([t, [a, b]]) => { defs += `<linearGradient id="${id}${t}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`; });
+  OPTS[k].parts().forEach(p => {
+    const e = entrance(p);
+    let el = `<path d="${p.d}" fill="url(#${id}${p.f})"/>`;
+    if (p.last) el = `<g class="pi">${el}</g>`;
+    if (p.float) el = `<g class="drift">${el}</g>`;
+    body += play ? `<g class="pe" style="--dx:${e.dx.toFixed(1)}px;--dy:${e.dy.toFixed(1)}px;--sc:${e.sc};--d:${e.d.toFixed(2)}s;${e.dur ? `--dur:${e.dur}s` : ''}">${el}</g>` : el;
+  });
+  return `<svg class="mo" viewBox="0 0 48 48" style="--wait:${wait}s"><defs>${defs}</defs>${body}</svg>`;
+}
+
+
+// ---------- Menu motifs (the word page's motif language), in their own scope ----------
+const MENU = (() => {
+  const mix = (a, b, k) => { const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16)); return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+const rr = (x, y, w, h, r) => `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+const ci = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+
+// The word page's language (SectionMotif): flat, sharp primitives — polygons, discs, half discs,
+// quarter arcs — two or three pieces that overlap (multiply in light, screen in dark), each set in its
+// own colour family, every piece swept light → deep from top left to bottom right.
+const P = (...n) => { let s = ''; for (let i = 0; i < n.length; i += 2) s += (i ? 'L' : 'M') + n[i] + ' ' + n[i + 1]; return s + 'Z'; };
+const rect = (x, y, w, h) => P(x, y, x + w, y, x + w, y + h, x, y + h);
+const dia = (cx, cy, w, h = w) => P(cx, cy - h, cx + w, cy, cx, cy + h, cx - w, cy);
+const dome = (cx, cy, r) => `M${cx - r} ${cy}A${r} ${r} 0 0 1 ${cx + r} ${cy}Z`;
+const wedge = (cx, cy, r, a0, a1) => { const p = a => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)].map(v => +v.toFixed(2)); const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${cx} ${cy}L${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}Z`; };
+// Four points joined by inward arcs: a sparkle cut from a square by four circles.
+const spark = (cx, cy, R, f = 1.2) => { const r = R * f; return `M${cx} ${cy - R}A${r} ${r} 0 0 0 ${cx + R} ${cy}A${r} ${r} 0 0 0 ${cx} ${cy + R}A${r} ${r} 0 0 0 ${cx - R} ${cy}A${r} ${r} 0 0 0 ${cx} ${cy - R}Z`; };
+const ringArc = (cx, cy, ro, ri, a0, a1) => { const pt = (r, a) => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)].map(v => +v.toFixed(2)); const L = a1 - a0 > 180 ? 1 : 0, [x0, y0] = pt(ro, a0), [x1, y1] = pt(ro, a1), [x2, y2] = pt(ri, a1), [x3, y3] = pt(ri, a0);
+  return `M${x0} ${y0}A${ro} ${ro} 0 ${L} 1 ${x1} ${y1}L${x2} ${y2}A${ri} ${ri} 0 ${L} 0 ${x3} ${y3}Z`; };
+const gear = (cx, cy, ro, ri, n) => { const pts = [], st = 360 / n;
+  for (let i = 0; i < n; i++) { const b = i * st - 90; [[ri, b - st * .3], [ro, b - st * .17], [ro, b + st * .17], [ri, b + st * .3]].forEach(([r, a]) => pts.push(+(cx + r * Math.cos(a * Math.PI / 180)).toFixed(2), +(cy + r * Math.sin(a * Math.PI / 180)).toFixed(2))); }
+  return P(...pts); };
+const PIX = ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'];
+const pixHeart = () => PIX.flatMap((row, r) => [...row].map((ch, c) => ch === 'X' ? { d: rect(3.6 + c * 8.4, 3.6 + r * 8.4, 7.2, 7.2), f: ['deep', 'middle', 'light'][(r + c) % 3], e: { sc: .2, d: (r + c) * .04 }, ...(r === 4 ? { i: { k: 'tw', a: '.8' } } : {}) } : null).filter(Boolean));
+const hex = (cx, cy, r, rot = -90) => P(...[0, 1, 2, 3, 4, 5].flatMap(k => [+(cx + r * Math.cos((rot + k * 60) * Math.PI / 180)).toFixed(2), +(cy + r * Math.sin((rot + k * 60) * Math.PI / 180)).toFixed(2)]));
+const ell = (cx, cy, rx, ry) => `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
+const tomb = (x, y, w, h) => `M${x} ${y + h}V${y + w / 2}A${w / 2} ${w / 2} 0 0 1 ${x + w} ${y + w / 2}V${y + h}Z`;
+const chevron = y => P(7, y, 24, y + 10, 41, y, 41, y + 6, 24, y + 16, 7, y + 6);
+const FAM = {
+  ultramarine: [['#A9C6FF', '#6F8DF5', '#3A4ED2'], ['#7D98F6', '#4466E6', '#2C3BC0']],
+  amber: [['#FFDDA0', '#F2B04F', '#D9801A'], ['#F0A23A', '#D9801A', '#A85A0C']],
+  mint: [['#BDEED2', '#6CC99D', '#2A9068'], ['#4FB888', '#2A9068', '#16674A']],
+  crimson: [['#FFC2C6', '#EE5A66', '#B71C33'], ['#F07580', '#D3313F', '#99142A']],
+  slate: [['#CBD3EA', '#8D9AC2', '#56639A'], ['#8E9BC2', '#5D6B9A', '#38446F']],
+  teal: [['#B4F0EC', '#4CC9C1', '#12908A'], ['#48C0B8', '#15968F', '#0B6A66']],
+  violet: [['#E4CEFF', '#B47FF6', '#7C3DD2'], ['#B488F2', '#8E44D6', '#62259F']],
+  rose: [['#FFC8D8', '#F47E9E', '#C83E69'], ['#F28AA8', '#DA4F78', '#A62653']],
+  clay: [['#FFD6C2', '#E2906A', '#B0582F'], ['#E49A76', '#BC643A', '#86401C']],
+  gold: [['#FFE6A3', '#F1C449', '#C99312'], ['#EDC046', '#C99512', '#8F6500']],
+};
+
+  const T = {
+  menu: { label: 'Menu', where: 'Deck, top left · opens the menu (now ≡) · each in its own colour; recolour below', fam: 'slate', opts: [
+    { fam: 'slate', n: 'Diamond lattice', w: 'Four diamonds touching at their points, one deep: the menu’s tiles, turned on their corners like the synonyms’ diamonds.', parts: [
+      { d: dia(15, 15, 9), f: 'deep', e: { sc: .3 } },
+      { d: dia(33, 15, 9), f: 'light', e: { sc: .3, d: .06 } },
+      { d: dia(15, 33, 9), f: 'light', e: { sc: .3, d: .12 } },
+      { d: dia(33, 33, 9), f: 'middle', e: { sc: .3, d: .18 }, i: { k: 'tw', a: '.85' } }] },
+    { fam: 'gold', n: 'Shape set', w: 'A disc, a square, a triangle and a half disc in a two-by-two: the whole set of shapes, a cabinet of everything in the app.', parts: [
+      { d: ci(14.5, 14.5, 8.5), f: 'deep', e: { sc: .2 } },
+      { d: rect(26, 6, 17, 17), f: 'middle', e: { sc: .2, d: .06 }, i: { k: 'rock', a: '4deg' } },
+      { d: P(14.5, 26, 24, 42, 5, 42), f: 'middle', e: { sc: .2, d: .12 } },
+      { d: dome(34.5, 41, 9.5), f: 'light', o: [34.5, 41], e: { sc: .2, d: .18 } }] },
+    { fam: 'teal', n: 'Asterisk', w: 'Three bars crossing at the centre in three tones, overlapping into a deeper hub: “and more”. It turns slowly.', parts: [
+      { d: rect(21, 5, 6, 38), f: 'deep', o: [24, 24], e: { r: '-60deg', sc: .4 }, i: { k: 'spin', dur: '40s' } },
+      { d: rect(21, 5, 6, 38), t: 'rotate(60 24 24)', f: 'middle', blend: true, o: [24, 24], e: { r: '-60deg', sc: .4, d: .05 }, i: { k: 'spin', dur: '40s' } },
+      { d: rect(21, 5, 6, 38), t: 'rotate(120 24 24)', f: 'light', blend: true, o: [24, 24], e: { r: '-60deg', sc: .4, d: .1 }, i: { k: 'spin', dur: '40s' } }] },
+    { fam: 'violet', n: 'Pinwheel', w: 'Four triangles turning around one point, each in its own tone: a little windmill of places to go. It turns very slowly.', parts: [
+      { d: P(24, 24, 24, 6, 42, 6), f: 'deep', o: [24, 24], e: { r: '-90deg', sc: .3 }, i: { k: 'spin', dur: '36s' } },
+      { d: P(24, 24, 42, 24, 42, 42), f: 'middle', o: [24, 24], e: { r: '-90deg', sc: .3, d: .04 }, i: { k: 'spin', dur: '36s' } },
+      { d: P(24, 24, 24, 42, 6, 42), f: 'light', o: [24, 24], e: { r: '-90deg', sc: .3, d: .08 }, i: { k: 'spin', dur: '36s' } },
+      { d: P(24, 24, 6, 24, 6, 6), f: 'middle', o: [24, 24], e: { r: '-90deg', sc: .3, d: .12 }, i: { k: 'spin', dur: '36s' } }] },
+    { fam: 'rose', n: 'Quatrefoil', w: 'A square with a half disc on each side: the four-lobed window of old libraries. Literary, ornamental, still flat geometry. The lobes open out of the square.', parts: [
+      { d: rect(15, 15, 18, 18), f: 'deep', e: { sc: .3, r: '45deg' } },
+      { d: 'M15 15A9 9 0 0 1 33 15Z', f: 'light', o: [24, 15], e: { sc: .1, d: .1 } },
+      { d: 'M33 15A9 9 0 0 1 33 33Z', f: 'middle', o: [33, 24], e: { sc: .1, d: .14 } },
+      { d: 'M33 33A9 9 0 0 1 15 33Z', f: 'light', o: [24, 33], e: { sc: .1, d: .18 } },
+      { d: 'M15 33A9 9 0 0 1 15 15Z', f: 'middle', o: [15, 24], e: { sc: .1, d: .22 }, i: { k: 'tw', a: '.9' } }] },
+    { fam: 'ultramarine', n: 'Nested squares', w: 'A square, a diamond inside it, a square inside that: rooms within rooms. Each turns in after the one around it.', parts: [
+      { d: rect(6, 6, 36, 36), f: 'light', e: { sc: .6 } },
+      { d: dia(24, 24, 17), f: 'middle', o: [24, 24], e: { r: '-45deg', sc: .5, d: .08 } },
+      { d: rect(16.5, 16.5, 15, 15), f: 'deep', o: [24, 24], e: { r: '-45deg', sc: .4, d: .16 }, i: { k: 'rock', a: '8deg' } }] },
+    { fam: 'clay', n: 'Hub', w: 'A disc with three small discs around it: the menu as the centre everything else hangs off. The three circle it slowly.', parts: [
+      { d: ci(24, 24, 9.5), f: 'deep', e: { sc: .3 } },
+      { d: ci(24, 8, 5.5), f: 'middle', o: [24, 24], e: { r: '-120deg', d: .08 }, i: { k: 'spin', dur: '20s' } },
+      { d: ci(37.86, 32, 5.5), f: 'light', o: [24, 24], e: { r: '-120deg', d: .12 }, i: { k: 'spin', dur: '20s' } },
+      { d: ci(10.14, 32, 5.5), f: 'middle', o: [24, 24], e: { r: '-120deg', d: .16 }, i: { k: 'spin', dur: '20s' } }] },
+    { fam: 'mint', n: 'Hexagon', w: 'A hexagon with a smaller one inside, turned a sixth: a cell, a compartment. The inner one twists into place.', parts: [
+      { d: hex(24, 24, 20), f: 'deep', o: [24, 24], e: { r: '-60deg', sc: .4 } },
+      { d: hex(24, 24, 9, 0), f: 'light', o: [24, 24], e: { r: '-90deg', sc: .2, d: .14 }, i: { k: 'rock', a: '30deg' } }] },
+    { fam: 'amber', n: 'Honeycomb', w: 'Three hexagons fitted together, two over one, in three tones: cells you keep things in. They pop in one by one.', parts: [
+      { d: hex(14.65, 15.5, 10), f: 'deep', e: { sc: .2 } },
+      { d: hex(33.35, 15.5, 10), f: 'middle', e: { sc: .2, d: .07 } },
+      { d: hex(24, 31.7, 10), f: 'light', e: { sc: .2, d: .14 }, i: { k: 'tw', a: '.88' } }] },
+    { fam: 'slate', n: 'Faceted hexagon', w: 'A hexagon cut into six triangles from its centre, toned in turn so it reads like a cut stone or a box seen from above. It turns slowly.',
+      parts: [0, 1, 2, 3, 4, 5].map(k => { const v = a => [+(24 + 20 * Math.cos((a * 60 - 90) * Math.PI / 180)).toFixed(2), +(24 + 20 * Math.sin((a * 60 - 90) * Math.PI / 180)).toFixed(2)];
+        return { d: P(24, 24, ...v(k), ...v(k + 1)), f: ['deep', 'middle', 'light'][k % 3], o: [24, 24], e: { r: '-60deg', sc: .3, d: k * .03 }, i: { k: 'spin', dur: '48s' } }; }) },
+  ] },
+  };
+  // [pale, light, middle, deep] for a family: a deep piece sweeps light → deep, as SectionMotif.
+  function tones(fam) {
+    const dark = S.theme === 'dark', [a, m, b] = FAM[fam][dark ? 0 : 1];
+    return dark ? ['#ffffff', mix(a, '#ffffff', .15), mix(m, '#ffffff', .12), mix(b, '#ffffff', .25)] : [mix(a, '#ffffff', .45), a, m, b];
+  }
+  let uid = 0;
+  function motif(idx, { play = true, fam } = {}) {
+    const opt = T.menu.opts[idx], id = 'm' + (++uid);
+    const [pale, light, middle, deep] = tones(fam || (S.menuFam !== 'each' ? S.menuFam : opt.fam));
+    const stops = { deep: [light, deep], middle: [light, middle], light: [pale, light] };
+    const blend = S.theme === 'dark' ? 'screen' : 'multiply';
+    let defs = '', body = '';
+    opt.parts.forEach((p, i) => {
+      const gid = `${id}p${i}`, [a, b] = stops[p.f];
+      defs += `<linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+      const shape = `<path d="${p.d}" fill="url(#${gid})" fill-rule="evenodd"${p.t ? ` transform="${p.t}"` : ''}/>`;
+      const org = p.o ? `transform-box:view-box;transform-origin:${p.o[0]}px ${p.o[1]}px;` : '';
+      const e = p.e || {}, iv = p.i;
+      const inner = iv && play ? `<g class="mi i-${iv.k}" style="${org}${iv.a ? `--a:${iv.a};` : ''}--id:${iv.id || '0s'};--dur:${iv.dur || '30s'}">${shape}</g>` : shape;
+      const ev = play ? `--dx:${e.dx || 0}px;--dy:${e.dy || 0}px;--r:${e.r || '0deg'};--sc:${e.sc ?? 1};--d:${e.d || 0}s;` : '';
+      body += `<g class="${play ? 'me' : ''}" style="${org}${ev}${p.blend ? `mix-blend-mode:${blend};` : ''}">${inner}</g>`;
+    });
+    return `<svg viewBox="0 0 48 48" style="isolation:isolate"><defs>${defs}</defs>${body}</svg>`;
+  }
+  const famSwatch = f => `linear-gradient(135deg, ${FAM[f][1][0]}, ${FAM[f][1][2]})`;
+  return { opts: T.menu.opts, motif, FAM, famSwatch };
+})();
+
+// ---------- State ----------
+const S = { tab: 'heart', i: 0, mi: 0, colour: 'rose', inkRamp: 'strong', arrive: 'corner', size: 44, tilt: 0, light: 'none',
+  menuFam: 'each', theme: 'light', idle: 'loop', votes: {}, mvotes: {} };
+try { Object.assign(S, JSON.parse(localStorage.getItem('open-decisions') || '{}')); } catch (e) {}
+if (S.i >= OPTS.length) S.i = 0;
+if (S.mi >= MENU.opts.length) S.mi = 0;
+const save = () => { try { localStorage.setItem('open-decisions', JSON.stringify(S)); } catch (e) {} };
+const $ = id => document.getElementById(id);
+const VOTE = { up: '👍', down: '👎' };
+const letter = k => String.fromCharCode(97 + k);
+
+// The deck shows both open choices together; the one being decided is outlined.
+function renderScreen() {
+  const el = $('screen');
+  el.dataset.theme = S.theme;
+  el.classList.toggle('still', S.idle === 'still');
+  const hl = S.tab;
+  el.innerHTML = `<div class="notch"></div><div class="clock">9:41</div>
+    <div class="chrome play"><span class="m${hl === 'menu' ? ' hl' : ''}" style="width:30px;height:30px">${MENU.motif(S.mi)}</span></div>
+    <div class="card play${S.tilt ? ' tilting' : ''}" id="card" style="--td:${S.tilt}deg">
+      ${S.light !== 'none' ? `<span class="lt ${S.light}"></span>` : ''}
+      <p class="cw">Lambent</p><p class="cd">Softly bright or radiant; playing lightly over a surface</p>
+      <span class="h${hl === 'heart' ? ' hl' : ''}" style="width:${S.size}px;height:${S.size}px">${heart(S.i, { wait: .25 })}</span></div>
+    <div class="bar"><span class="ctr">3<span>/20</span></span><span class="fab"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></span></div>`;
+}
+function renderPanel() {
+  const heartTab = S.tab === 'heart';
+  $('tabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.tab));
+  document.querySelectorAll('.heartonly').forEach(e => e.hidden = !heartTab);
+  document.querySelectorAll('.menuonly').forEach(e => e.hidden = heartTab);
+  const list = heartTab ? OPTS : MENU.opts, k = heartTab ? S.i : S.mi, votes = heartTab ? S.votes : S.mvotes, o = list[k];
+  $('round').textContent = heartTab ? 'Heart · squares heart, bottom-right of a favorited card' : 'Menu · deck, top left (now ≡)';
+  $('name').textContent = `${letter(k)}. ${o.n}`;
+  $('desc').textContent = o.w;
+  $('count').textContent = `${k + 1} / ${list.length}`;
+  const strip = $('strip');
+  strip.className = 'strip' + (heartTab ? '' : ' menu');
+  strip.innerHTML = list.map((x, j) => `<button data-k="${j}" aria-pressed="${j === k}"><span class="sw">${heartTab ? heart(j, { play: false }) : MENU.motif(j, { play: false })}</span>${x.n}<span class="v">${votes[j] ? VOTE[votes[j]] : ''}</span></button>`).join('');
+  const big = $('big');
+  big.dataset.theme = S.theme; big.style.background = S.theme === 'dark' ? '#1c1c1c' : '#e4e4e4';
+  big.className = 'big app play' + (S.idle === 'still' ? ' still' : '');
+  big.innerHTML = `<span>${heartTab ? heart(S.i) : MENU.motif(S.mi)}</span>`;
+  const tile = $('tile'); tile.hidden = !heartTab;
+  tile.dataset.theme = S.theme; tile.className = 'tile app play' + (S.idle === 'still' ? ' still' : '');
+  if (heartTab) tile.innerHTML = `<span class="m">${heart(S.i)}</span><b>Favorites</b><small>38 words</small>`;
+  $('sizes').hidden = heartTab;
+  if (!heartTab) $('sizes').innerHTML = [44, 30, 22].map(s => `<span style="width:${s}px;height:${s}px">${MENU.motif(S.mi, { play: false })}</span>`).join('');
+  document.querySelectorAll('.verdict button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === votes[k]));
+  const liked = [...OPTS.map((x, j) => S.votes[j] === 'up' ? `Heart: ${x.n}` : null), ...MENU.opts.map((x, j) => S.mvotes[j] === 'up' ? `Menu: ${x.n}` : null)].filter(Boolean);
+  $('tally').textContent = liked.length ? `Liked: ${liked.join(' · ')}` : 'The deck shows your current heart and menu together; the one you are deciding is outlined.';
+  $('inkRamp').hidden = !heartTab || S.colour !== 'ink';
+  $('inkRamp').innerHTML = Object.entries(INK_LIGHT).map(([key, r]) => `<button data-k="${key}">${r.n}</button>`).join('');
+  const MF = ['slate', 'ultramarine', 'teal', 'mint', 'gold', 'amber', 'clay', 'rose', 'violet'];
+  $('menufam').innerHTML = `<button data-k="each" aria-pressed="${S.menuFam === 'each'}" title="Each its own" style="--c:conic-gradient(${MF.map(f => MENU.FAM[f][1][1]).join(',')})"></button>` + MF.map(f => `<button data-k="${f}" aria-pressed="${S.menuFam === f}" title="${f}" style="--c:${MENU.famSwatch(f)}"></button>`).join('');
+  for (const g of ['inkRamp', 'colour', 'arrive', 'size', 'tilt', 'light', 'theme', 'idle']) $(g).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k == S[g]));
+}
+function render() { renderPanel(); renderScreen(); save(); }
+const step = d => { if (S.tab === 'heart') S.i = (S.i + d + OPTS.length) % OPTS.length; else S.mi = (S.mi + d + MENU.opts.length) % MENU.opts.length; render(); };
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+$('replay').onclick = render;
+$('tabs').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S.tab = k; render(); };
+$('strip').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k == null) return; if (S.tab === 'heart') S.i = +k; else S.mi = +k; render(); };
+for (const g of ['inkRamp', 'colour', 'arrive', 'size', 'tilt', 'light', 'theme', 'idle']) $(g).onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k == null) return; S[g] = ['size', 'tilt'].includes(g) ? +k : k; render(); };
+$('menufam').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S.menuFam = k; render(); };
+document.querySelector('.verdict').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; const box = S.tab === 'heart' ? S.votes : S.mvotes, k = S.tab === 'heart' ? S.i : S.mi; box[k] = box[k] === v ? undefined : v; render(); };
+document.addEventListener('keydown', e => { if (e.target.tagName === 'TEXTAREA') return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+// Each subject's answers as their own block, so they can be pasted separately.
+function heartAnswers() {
+  const hv = OPTS.map((x, j) => S.votes[j] ? `${x.n} ${VOTE[S.votes[j]]}` : null).filter(Boolean);
+  return ['HEART (squares, bottom-right of a favorited card)',
+    `Votes: ${hv.length ? hv.join(', ') : 'none yet'}`,
+    `Showing: ${OPTS[S.i].n}`,
+    `Colour: ${S.colour === 'ink' ? `Ink, light-mode ramp ${INK_LIGHT[S.inkRamp].n}` : 'Rose'}`,
+    `Arrives: ${S.arrive} · Size: ${S.size} pt · Card tilt: ${S.tilt}° · Light: ${S.light}`,
+    `Theme: ${S.theme} · ${S.idle === 'loop' ? 'idle on' : 'still'}`].join('\n');
+}
+function menuAnswers() {
+  const mv = MENU.opts.map((x, j) => S.mvotes[j] ? `${x.n} ${VOTE[S.mvotes[j]]}` : null).filter(Boolean);
+  return ['MENU (deck, top left)',
+    `Votes: ${mv.length ? mv.join(', ') : 'none yet'}`,
+    `Showing: ${MENU.opts[S.mi].n}`,
+    `Colour: ${S.menuFam === 'each' ? 'each its own' : S.menuFam}`,
+    `Theme: ${S.theme} · ${S.idle === 'loop' ? 'idle on' : 'still'}`].join('\n');
+}
+document.querySelector('.tools').addEventListener('click', e => {
+  const b = e.target.closest('button[data-c]'); if (!b) return;
+  const text = b.dataset.c === 'heart' ? heartAnswers() : b.dataset.c === 'menu' ? menuAnswers() : `${heartAnswers()}\n\n${menuAnswers()}`;
+  const box = $('copybox'), label = b.textContent;
+  const done = () => { b.textContent = 'Copied'; setTimeout(() => b.textContent = label, 1400); };
+  // Shown too, selected, so it can be copied by hand if the browser blocks the clipboard.
+  box.hidden = false; box.value = text; box.select();
+  const fallback = () => { try { if (document.execCommand('copy')) done(); } catch (err) {} };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+});
+// The card's tilt: a slow drift standing in for the phone's motion.
+const stillMQ = matchMedia('(prefers-reduced-motion: reduce)');
+(function loop(t) {
+  const c = document.getElementById('card');
+  if (c && !stillMQ.matches) {
+    // The card's own transform and shadow, and the light layer's own variables: nothing set on a
+    // parent for its children to recalculate.
+    const lx = Math.sin(t / 1700) * .85, ly = Math.cos(t / 2300) * .6;
+    c.style.transform = S.tilt ? `perspective(900px) rotateY(${(lx * S.tilt).toFixed(2)}deg) rotateX(${(-ly * S.tilt).toFixed(2)}deg)` : 'none';
+    c.style.boxShadow = S.tilt ? `${(lx * -12).toFixed(1)}px ${(ly * -12 + 16).toFixed(1)}px 32px -14px rgba(0,0,0,.3)` : 'none';
+    const lt = c.querySelector('.lt');
+    if (lt) { lt.style.setProperty('--lx', lx.toFixed(3)); lt.style.setProperty('--ly', ly.toFixed(3)); }
+  }
+  requestAnimationFrame(loop);
+})(0);
+render();
+</script>
+</body>
+</html>

@@ -157,8 +157,8 @@ struct CollectionEditor: View {
 
     // MARK: Colour
 
-    /// The palette in a sideways scroll, each swatch the same two circles as the
-    /// row's dot; the collection's current colour is ringed in ink.
+    /// The palette in a sideways scroll, each swatch the same faceted diamond as the
+    /// row's mark; the collection's current colour is ringed in ink.
     private func swatchBar(for c: WordCollection) -> some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
@@ -170,7 +170,7 @@ struct CollectionEditor: View {
                             recolors += 1
                             withAnimation(.snappy(duration: 0.3)) { c.color = color }
                         } label: {
-                            CollectionDot(color: color, size: 44)
+                            CollectionMark(color: color, size: 44)
                                 .padding(4)
                                 .overlay {
                                     Circle()
@@ -206,7 +206,7 @@ struct CollectionEditor: View {
 
     // MARK: Editing
 
-    /// Full-width rows: dot drag handle on the left, the colour dot (tap to
+    /// Full-width rows: dot drag handle on the left, the colour mark (tap to
     /// recolour), the name (dashed underline: tap to edit in place), trash on
     /// the right. Reordering is a custom drag so the handle can sit inside the row.
     private var editList: some View {
@@ -260,7 +260,8 @@ struct CollectionEditor: View {
                         .padding(.bottom, 3)
                         .overlay(alignment: .bottom) { DashedUnderline() }
                 }
-                .buttonStyle(.plain)
+                // Wide text: 0.97 so it doesn't visibly narrow.
+                .buttonStyle(PressStyle(pressedScale: 0.97))
                 .accessibilityHint("Edits the name")
             }
             Spacer(minLength: 8)
@@ -271,7 +272,7 @@ struct CollectionEditor: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle())
             .accessibilityLabel("Delete \(c.name)")
         }
         .padding(.leading, 16)
@@ -280,11 +281,11 @@ struct CollectionEditor: View {
         .background(Theme.row, in: Self.rowShape)
     }
 
-    /// The row's colour dot; ringed in ink while its swatches are open.
+    /// The row's colour mark; ringed in ink while its swatches are open.
     private func colorButton(for c: WordCollection) -> some View {
         let on = isRecoloring(c)
         return Button { toggleRecolor(c) } label: {
-            CollectionDot(color: c.color)
+            CollectionMark(color: c.color, size: 22)
                 .padding(3)
                 .overlay {
                     Circle()

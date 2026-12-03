@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Favorite Heart Motion</title>
+<style>
+.app {
+  --page: #f6f6f6; --card: #e4e4e4; --ink: #121212; --ink2: #424242; --ink3: #808080;
+  --favFill: rgba(18,18,18,.16); --delFill: #f9b6b3; --delInk: #c4281f; --pool: rgba(255,255,255,.75);
+}
+.app[data-theme="dark"] {
+  --page: #000000; --card: #1c1c1c; --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999;
+  --favFill: rgba(245,245,245,.16); --delFill: #451310; --delInk: #ff7b72; --pool: rgba(255,255,255,.12);
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #f0f0f0); --muted-fg: var(--muted-foreground, #a0a0a0); } }
+:root[data-theme="dark"] { --fg: var(--foreground, #f0f0f0); --muted-fg: var(--muted-foreground, #a0a0a0); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 12px 16px 24px; font-family: var(--font-sans, var(--sf)); color: var(--fg); background: var(--background, transparent); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1000px; margin: 0 auto; }
+@media (max-width: 760px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.pick { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; vertical-align: 4px; margin-left: 6px; color: var(--muted-fg); }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 6px; max-width: 480px; }
+.time { font-size: 13px; color: var(--muted-fg); margin: 0 0 18px; font-variant-numeric: tabular-nums; }
+.arrows { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.arrows button.nav { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 48px; text-align: center; }
+.btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; cursor: pointer; }
+.btn.strong { border-color: var(--fg); }
+.verdict { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; max-width: 480px; line-height: 1.5; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; max-width: 520px; }
+.tl { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; flex-basis: 100%; margin: 6px 0 -2px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 24px; padding: 2px; }
+.seg button { white-space: nowrap; font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+textarea { flex-basis: 100%; min-height: 70px; font: 13px/1.5 var(--font-sans, var(--sf)); padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: none; color: var(--fg); resize: vertical; }
+#copybox { font: 12px/1.5 var(--font-mono, ui-monospace, monospace); min-height: 110px; }
+
+/* Phone: iPhone 11 Pro, 375 × 812 */
+.stage { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); border-radius: calc(50px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .8; flex: none; }
+@media (max-width: 420px) { .stage { --s: .76; } }
+.screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.notch { position: absolute; top: 0; left: 50%; width: 210px; height: 30px; margin-left: -105px; background: #000; border-radius: 0 0 20px 20px; z-index: 30; }
+.clock { position: absolute; top: 14px; left: 30px; font-size: 15px; font-weight: 600; z-index: 30; }
+.chrome { position: absolute; top: 52px; left: 16px; height: 44px; display: flex; align-items: center; }
+.chrome svg, .fab svg { width: 24px; height: 24px; stroke-width: 2.6; stroke-linecap: round; fill: none; }
+.chrome svg { stroke: var(--ink); }
+.bar { position: absolute; left: 16px; right: 16px; bottom: 44px; height: 64px; display: flex; align-items: center; justify-content: space-between; }
+.ctr { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ctr span { color: var(--ink3); }
+.fab { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); }
+.fab svg { stroke: var(--page); }
+
+.row { position: absolute; left: 16px; right: 16px; top: 564px; height: 56px; display: flex; gap: 12px; z-index: 1; }
+.act { flex: 1; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 600; border: 0; font-family: var(--sf); padding: 0; }
+.fav { background: var(--favFill); color: var(--ink); cursor: pointer; }
+.del { background: var(--delFill); color: var(--delInk); }
+.ic { width: 21px; height: 21px; display: block; }
+.ic svg, .del svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.del svg { width: 20px; height: 20px; }
+
+.card { position: absolute; left: 16px; top: 140px; width: 343px; height: 480px; border-radius: 28px; background: var(--card); padding: 32px; overflow: hidden; z-index: 2; cursor: pointer; }
+.cw { position: relative; z-index: 1; font-size: 52px; font-weight: 700; letter-spacing: -1px; line-height: 1.05; margin: 0 0 20px; }
+.cd { position: relative; z-index: 1; font-size: 30px; font-weight: 600; line-height: 1.15; color: var(--ink3); margin: 0; letter-spacing: -.3px; }
+.pool { position: absolute; inset: -20%; background: radial-gradient(circle at 35% 30%, var(--pool) 0%, transparent 55%); pointer-events: none; z-index: 0; }
+.ch { position: absolute; right: 28px; bottom: 28px; width: 44px; height: 44px; z-index: 1; }
+.sq { position: relative; }
+.sq i { position: absolute; width: 15%; height: 15%; display: block; }
+.fly { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+.fx { position: absolute; left: 0; top: 0; }
+.fy, .fs { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.fv { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); }
+.fv > * { display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage"><div class="screen app" id="screen">
+    <div class="notch"></div><div class="clock">9:41</div>
+    <div class="chrome"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></div>
+    <div class="row" id="row">
+      <button class="act fav" id="fav"><span class="ic" id="ic"></span><span id="favTx">Favorite</span></button>
+      <div class="act del"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10.3 11v5M13.7 11v5"/></svg>Delete</div>
+    </div>
+    <div class="card" id="card">
+      <span class="pool" id="pool"></span>
+      <p class="cw">Lambent</p>
+      <p class="cd">Softly bright or radiant; playing lightly over a surface</p>
+      <div class="ch" id="ch"></div>
+    </div>
+    <div class="fly" id="fly"></div>
+    <div class="bar"><span class="ctr">3<span>/20</span></span><span class="fab"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></span></div>
+  </div></div>
+
+  <div class="panel">
+    <p class="round">Favoriting a card · how the heart gets there</p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <p class="time" id="time"></p>
+    <div class="arrows">
+      <button class="nav" id="prev" aria-label="Previous">←</button>
+      <span class="count" id="count"></span>
+      <button class="nav" id="next" aria-label="Next">→</button>
+      <button class="btn strong" id="play">Play again</button>
+    </div>
+    <div class="verdict" id="verdict"></div>
+    <p class="tally" id="tally"></p>
+    <div class="tools">
+      <span class="tl">Speed</span>
+      <div class="seg" id="slow"><button data-k="1">1×</button><button data-k="2">½×</button><button data-k="4">¼×</button></div>
+      <span class="tl">Look</span>
+      <div class="seg" id="theme"><button data-k="light">Light</button><button data-k="dark">Dark</button></div>
+      <span class="tl">Note on this option (optional)</span>
+      <textarea id="note" placeholder="What works, what doesn’t…"></textarea>
+      <span class="tl"></span>
+      <button class="btn strong" id="copy">Copy my response</button>
+      <textarea id="copybox" hidden readonly></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- Geometry, measured from the app ----------
+// Card 343 × 480 (width × 1.4) at y 140; a long press lifts it 72 pt (56 pt row + 16 pt gap).
+// The squares heart: 44 pt, 28 pt in from the card's bottom-right corner.
+const LIFT = 72;
+const CORNER = { x: 16 + 343 - 28 - 22, y: 140 + 480 - 28 - 22 };
+const U = 44 / 48;
+const CELLS = [1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 22];   // HeartCell.cells
+const cen = i => 7.8 + i * 8.4;                                           // HeartCell.centre
+// SectionMotif.inkHeart: each tone swept top-left → bottom-right across the heart.
+const TONES = {
+  light: { deep: ['#858585', '#121212'], middle: ['#858585', '#4a4a4a'], light: ['#a3a3a3', '#858585'] },
+  dark: { deep: ['#7a7a7a', '#f5f5f5'], middle: ['#7a7a7a', '#b9b9b9'], light: ['#5c5c5c', '#7a7a7a'] },
+};
+const mix = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const pa = p(a), pb = p(b); return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+const cellColour = (r, c) => { const [a, b] = TONES[S.theme][['deep', 'middle', 'light'][(r + c) % 3]]; return mix(a, b, (cen(c) + cen(r)) / 96); };
+const rnd = (i, salt = 1) => { const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453; return x - Math.floor(x); };
+
+// Springs as curves: critically damped ≈ strong ease-out; a low bounce ≈ a small overshoot.
+const SPR = 'cubic-bezier(.22,1,.36,1)';
+const BOUNCE = 'cubic-bezier(.3,1.25,.5,1)';
+const INOUT = 'cubic-bezier(.45,0,.4,1)';
+
+const HP = 'M12 20.5C12 20.5 2.5 14.6 2.5 8.4 2.5 5.4 4.8 3.3 7.4 3.3c1.9 0 3.6 1 4.6 2.6 1-1.6 2.7-2.6 4.6-2.6 2.6 0 4.9 2.1 4.9 5.1 0 6.2-9.5 12.1-9.5 12.1z';
+const ICON = {
+  heart: `<svg viewBox="0 0 24 24"><path d="${HP}" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg>`,
+  fill: `<svg viewBox="0 0 24 24"><path d="${HP}" fill="currentColor" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg>`,
+  slash: `<svg viewBox="0 0 24 24"><path d="${HP}" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path d="M3.5 3.5l17 17" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>`,
+};
+
+// ---------- State ----------
+const S = { i: 0, slow: 1, theme: 'light', votes: {}, notes: {} };
+try { Object.assign(S, JSON.parse(localStorage.getItem('favorite-heart-motion') || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem('favorite-heart-motion', JSON.stringify(S)); } catch (e) {} };
+const $ = id => document.getElementById(id);
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+let fav = false, lifted = false, busy = false, timers = [];
+
+// ---------- Animation helpers (every time is scaled by the speed setting) ----------
+const anim = (el, frames, { dur, delay = 0, easing = 'linear' }) =>
+  el.animate(frames, { duration: Math.max(1, dur * S.slow), delay: delay * S.slow, easing, fill: 'both' });
+const later = (ms, fn) => timers.push(setTimeout(fn, ms * S.slow));
+// Sets the end state now and animates from the old one, so a cancel lands on the end state.
+function tween(el, to, dur, delay = 0, easing = SPR) {
+  const from = {}; for (const k in to) from[k] = el.style[k];
+  Object.assign(el.style, to);
+  el.animate([from, to], { duration: dur * S.slow, delay: delay * S.slow, easing, fill: 'backwards' });
+}
+// One property over a timeline: [ms, value, easing of the segment that starts here].
+function track(el, prop, fmt, pts, total, delay = 0) {
+  return anim(el, pts.map(([t, v, e]) => ({ offset: t / total, [prop]: fmt(v), easing: e || 'linear' })), { dur: total, delay });
+}
+const tx = v => `translate(${v}px, 0)`, ty = v => `translate(0, ${v}px)`, sc = v => `scale(${v})`, bl = v => `blur(${v}px)`;
+
+function heartEl(size) {
+  const d = document.createElement('div');
+  d.className = 'sq'; d.style.width = d.style.height = size + 'px';
+  d.innerHTML = CELLS.map(i => { const r = i / 5 | 0, c = i % 5;
+    return `<i data-r="${r}" data-c="${c}" style="left:${(cen(c) - 3.6) / 48 * 100}%;top:${(cen(r) - 3.6) / 48 * 100}%;background:${cellColour(r, c)}"></i>`; }).join('');
+  return d;
+}
+function sfHeart() {
+  const d = document.createElement('div');
+  d.style.cssText = 'width:64px;height:58px;color:var(--ink2)';
+  d.innerHTML = `<svg viewBox="2 3 20 18.2" width="64" height="58"><path d="${HP}" fill="currentColor"/></svg>`;
+  return d;
+}
+// Nested layers, so x, y, scale and opacity can each keep their own timeline.
+function mkFly(content) {
+  const fx = document.createElement('div'); fx.className = 'fx';
+  fx.innerHTML = '<div class="fy"><div class="fs"><div class="fv"></div></div></div>';
+  fx.querySelector('.fv').appendChild(content);
+  $('fly').appendChild(fx);
+  return { fx, fy: fx.querySelector('.fy'), fs: fx.querySelector('.fs'), fv: fx.querySelector('.fv') };
+}
+function iconCentre() {
+  const s = $('screen').getBoundingClientRect(), r = $('ic').getBoundingClientRect(), k = s.width / 375;
+  return { x: (r.left + r.width / 2 - s.left) / k, y: (r.top + r.height / 2 - s.top) / k };
+}
+
+// ---------- Shared pieces of the sequence ----------
+function setIcon(kind, label, pop = true) {
+  $('ic').innerHTML = ICON[kind]; $('favTx').textContent = label;
+  if (pop) anim($('ic'), [{ transform: 'scale(.6)', opacity: 0, filter: 'blur(2px)' }, { transform: 'scale(1)', opacity: 1, filter: 'blur(0px)' }], { dur: 220, easing: SPR });
+}
+function press() { anim($('fav'), [{ transform: 'scale(1)' }, { transform: 'scale(.97)', offset: .4 }, { transform: 'scale(1)' }], { dur: 180 }); }
+function descend(at, dur) {
+  tween($('card'), { transform: 'translateY(0px)' }, dur, at);
+  // The row's focus follows the card, as RowReveal does.
+  tween($('row'), { opacity: '0', filter: 'blur(4px)', transform: 'scale(.96)' }, dur, at);
+}
+function lightOn(at) { anim($('pool'), [{ opacity: 0 }, { opacity: 1 }], { dur: 500, delay: at, easing: 'ease-in-out' }); }
+// CardHeart's arrival: each square grows from half size, top-left corner outward, from a slight blur.
+function arriveCorner(at) {
+  const ch = $('ch'); ch.style.opacity = 1;
+  ch.querySelectorAll('i').forEach(i => {
+    const d = (+i.dataset.r + +i.dataset.c) * 40;
+    anim(i, [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { dur: 550, delay: at + d, easing: SPR });
+  });
+  anim(ch, [{ filter: 'blur(2px)' }, { filter: 'blur(0px)' }], { dur: 550, delay: at, easing: SPR });
+  lightOn(at);
+}
+// The flying heart hands over to the card's own, which sits exactly where it landed.
+function handOver(at) {
+  const ch = $('ch'); ch.style.opacity = 1;
+  anim(ch, [{ opacity: 0 }, { opacity: 1 }], { dur: 1, delay: at });
+  [...$('fly').children].forEach(f => anim(f, [{ opacity: 1 }, { opacity: 0 }], { dur: 1, delay: at }));
+  lightOn(at);
+}
+// Today's float: blooms out of the icon, then rises past the descending card and off the top.
+function float(content, ic) {
+  const T = 1450, liftOff = 300, dx = -(ic.x - 187.5) * .6, travel = ic.y + 90;
+  const { fx, fy, fs, fv } = mkFly(content);
+  track(fx, 'transform', tx, [[0, ic.x], [liftOff, ic.x, INOUT], [T, ic.x + dx]], T);
+  track(fy, 'transform', ty, [[0, ic.y], [liftOff, ic.y, 'cubic-bezier(.42,0,.7,.95)'], [T, ic.y - travel]], T);
+  track(fs, 'transform', sc, [[0, .3, BOUNCE], [liftOff, 1, 'ease-in-out'], [T, .85]], T);
+  track(fv, 'opacity', v => v, [[0, 0, 'ease-out'], [220, 1], [817, 1, 'ease-in'], [T, 0]], T);
+  track(fv, 'filter', bl, [[0, 4, 'ease-out'], [220, 0], [817, 0, 'ease-in'], [T, 3]], T);
+}
+
+// ---------- The options ----------
+const OPTS = [
+  { n: 'Today', w: 'A smooth heart blooms out of the button and floats off the top of the screen. Once it’s gone, the squares heart builds in the card’s corner. Two different hearts, going two different ways.',
+    t: 'Heart on the card at 1.45 s, settled by about 2 s',
+    end: 2400, play(ic) { descend(250, 450); float(sfHeart(), ic); arriveCorner(1450); } },
+  { n: 'Fly to the corner', pick: true, w: 'The squares heart grows out of the button and hops in an arc onto the card’s corner while the card comes down. One heart, one path from tap to result.',
+    t: 'Heart on the card at 0.75 s',
+    end: 1300, play(ic) {
+      descend(200, 450);
+      const T = 750, { fx, fy, fs, fv } = mkFly(heartEl(44)), peak = Math.min(ic.y, CORNER.y) - 70;
+      track(fx, 'transform', tx, [[0, ic.x], [200, ic.x, INOUT], [T, CORNER.x]], T);
+      track(fy, 'transform', ty, [[0, ic.y], [200, ic.y, 'cubic-bezier(.25,.6,.45,1)'], [470, peak, 'cubic-bezier(.55,0,.75,.45)'], [T, CORNER.y]], T);
+      track(fs, 'transform', sc, [[0, 17 / 44, BOUNCE], [200, 1.18, 'ease-in-out'], [T, 1]], T);
+      track(fv, 'opacity', v => v, [[0, 0, 'ease-out'], [180, 1], [T, 1]], T);
+      track(fv, 'filter', bl, [[0, 3, 'ease-out'], [180, 0], [T, 0]], T);
+      handOver(T);
+    } },
+  { n: 'Build in place', w: 'Nothing flies. The button’s heart fills with a small pulse, the card comes straight down, and the squares heart builds in the corner as the card settles. The quietest and quickest.',
+    t: 'Heart starts building at 0.42 s, whole by about 0.95 s',
+    end: 1400, play(ic) {
+      anim($('ic'), [{ transform: 'scale(1)' }, { transform: 'scale(1.3)', offset: .4 }, { transform: 'scale(1)' }], { dur: 340, easing: 'ease-out' });
+      descend(120, 450); arriveCorner(420);
+    } },
+  { n: 'Squares regroup', w: 'The button’s heart breaks into its 16 squares. They drift apart, then travel slightly out of step and snap back together in the corner. Matches the pixel style and is the most playful, but could feel busy.',
+    t: 'Heart whole on the card at about 0.9 s',
+    end: 1400, play(ic) {
+      descend(200, 450);
+      let last = 0;
+      CELLS.forEach((cell, k) => {
+        const r = cell / 5 | 0, c = cell % 5, ox = (cen(c) - 24) * U, oy = (cen(r) - 24) * U;
+        const d = Math.round(rnd(k, 3) * 120), T = 220 + d + 520; last = Math.max(last, T);
+        const jx = (rnd(k, 5) - .5) * 10, jy = (rnd(k, 7) - .5) * 10;
+        const bx = ic.x + ox * 1.35 + jx, by = ic.y + oy * 1.35 + jy - 8;
+        const sq = document.createElement('div');
+        sq.style.cssText = `width:${7.2 * U}px;height:${7.2 * U}px;background:${cellColour(r, c)}`;
+        const { fx, fy, fs, fv } = mkFly(sq);
+        track(fx, 'transform', tx, [[0, ic.x + ox * .39, SPR], [220, bx], [220 + d, bx, INOUT], [T, CORNER.x + ox]], T);
+        track(fy, 'transform', ty, [[0, ic.y + oy * .39, SPR], [220, by], [220 + d, by, 'cubic-bezier(.25,.6,.45,1)'], [220 + d + 240, Math.min(by, CORNER.y) - 55 - rnd(k, 9) * 25, 'cubic-bezier(.55,0,.75,.45)'], [T, CORNER.y + oy]], T);
+        track(fs, 'transform', sc, [[0, .39, BOUNCE], [220, 1.25], [220 + d, 1.25, 'ease-in-out'], [T, 1]], T);
+        track(fv, 'opacity', v => v, [[0, 0, 'ease-out'], [140, 1], [T, 1]], T);
+      });
+      handOver(last);
+    } },
+  { n: 'Float, but squares', w: 'Today’s float, with the squares heart in place of the smooth one. The cheapest change, but the heart still flies away from where it ends up.',
+    t: 'Heart on the card at 1.45 s, settled by about 2 s',
+    end: 2400, play(ic) { descend(250, 450); float(heartEl(56), ic); arriveCorner(1450); } },
+];
+
+// ---------- Deck ----------
+function settle() {
+  $('screen').getAnimations({ subtree: true }).forEach(a => a.cancel());
+  $('fly').innerHTML = '';
+  $('card').style.transform = `translateY(${lifted ? -LIFT : 0}px)`;
+  Object.assign($('row').style, lifted ? { opacity: '1', filter: 'blur(0px)', transform: 'scale(1)' } : { opacity: '0', filter: 'blur(4px)', transform: 'scale(.96)' });
+  $('ch').style.opacity = fav ? 1 : 0;
+  $('pool').style.opacity = fav ? 1 : 0;
+  setIcon(fav ? 'slash' : 'heart', fav ? 'Unfavorite' : 'Favorite', false);
+}
+function reset() { timers.forEach(clearTimeout); timers = []; fav = false; lifted = false; busy = false; $('ch').innerHTML = ''; $('ch').appendChild(heartEl(44)); settle(); }
+function lift() {
+  if (busy) return; busy = true; lifted = true;
+  setIcon(fav ? 'slash' : 'heart', fav ? 'Unfavorite' : 'Favorite', false);
+  tween($('card'), { transform: `translateY(${-LIFT}px)` }, 300);
+  tween($('row'), { opacity: '1', filter: 'blur(0px)', transform: 'scale(1)' }, 300);
+  later(320, () => busy = false);
+}
+function lower() {
+  if (busy) return; busy = true; lifted = false;
+  descend(0, 300); later(320, () => busy = false);
+}
+function tapFav() {
+  if (busy || !lifted) return; busy = true; press();
+  if (fav) {
+    // Unfavorite: the label holds; the corner heart fades and the card goes home at once.
+    anim($('ch'), [{ opacity: 1 }, { opacity: 0 }], { dur: 220, easing: 'ease-out' });
+    anim($('pool'), [{ opacity: 1 }, { opacity: 0 }], { dur: 300, easing: 'ease-out' });
+    lifted = false; descend(0, 300);
+    later(360, () => { fav = false; busy = false; settle(); });
+    return;
+  }
+  setIcon('fill', 'Favorited');
+  const ic = iconCentre(), o = OPTS[S.i];
+  lifted = false;
+  if (RM.matches) { descend(150, 450); anim($('ch'), [{ opacity: 0 }, { opacity: 1 }], { dur: 300, delay: 300 }); lightOn(300); }
+  else o.play(ic);
+  later(RM.matches ? 800 : o.end, () => { fav = true; busy = false; settle(); });
+}
+function play() {
+  reset();
+  later(350, lift);
+  later(350 + 300 + 550, tapFav);
+}
+$('card').onclick = () => lifted ? lower() : lift();
+$('fav').onclick = tapFav;
+
+// ---------- Panel ----------
+const RATE = [['hate', '😡'], ['down', '👎'], ['meh', '😐'], ['up', '👍'], ['love', '😍']];
+const EMO = Object.fromEntries(RATE);
+$('verdict').innerHTML = RATE.map(([k, e]) => `<button data-v="${k}" aria-label="${k}">${e}</button>`).join('');
+function renderPanel() {
+  const o = OPTS[S.i];
+  $('name').innerHTML = `${String.fromCharCode(97 + S.i)}. ${o.n}${o.pick ? '<span class="pick">My pick</span>' : ''}`;
+  $('desc').textContent = o.w;
+  $('time').textContent = o.t + (RM.matches ? ' · Reduce Motion is on: every option fades in place' : '');
+  $('count').textContent = `${S.i + 1} / ${OPTS.length}`;
+  $('verdict').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.votes[S.i]));
+  $('note').value = S.notes[S.i] || '';
+  const rated = OPTS.map((x, k) => S.votes[k] ? `${String.fromCharCode(97 + k)}. ${x.n} ${EMO[S.votes[k]]}` : null).filter(Boolean);
+  $('tally').textContent = rated.length ? rated.join(' · ') : 'Each option plays on its own. Tap the card to lift it, then tap Favorite (or Unfavorite) yourself.';
+  for (const g of ['slow', 'theme']) $(g).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k == S[g]));
+  $('screen').dataset.theme = S.theme;
+  save();
+}
+const show = () => { renderPanel(); play(); };
+const step = d => { S.i = (S.i + d + OPTS.length) % OPTS.length; show(); };
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+$('play').onclick = play;
+document.addEventListener('keydown', e => { if (e.target.tagName === 'TEXTAREA') return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+$('verdict').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; S.votes[S.i] = S.votes[S.i] === v ? undefined : v; renderPanel(); };
+$('note').oninput = e => { S.notes[S.i] = e.target.value; save(); };
+$('slow').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S.slow = +k; renderPanel(); play(); };
+$('theme').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S.theme = k; renderPanel(); play(); };
+$('copy').onclick = () => {
+  const lines = OPTS.map((x, k) => {
+    const v = S.votes[k] ? EMO[S.votes[k]] : '–', n = (S.notes[k] || '').trim();
+    return `${String.fromCharCode(97 + k)}. ${x.n}: ${v}${n ? ` · ${n}` : ''}`;
+  });
+  const text = ['Favorite heart motion', ...lines].join('\n');
+  const b = $('copy'), box = $('copybox');
+  const done = () => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy my response', 1400); };
+  box.hidden = false; box.value = text; box.select();
+  const fallback = () => { try { if (document.execCommand('copy')) done(); } catch (e) {} };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+};
+show();
+</script>
+</body>
+</html>

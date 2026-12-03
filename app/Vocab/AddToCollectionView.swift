@@ -135,7 +135,7 @@ struct AddToCollectionView: View {
     private var isSaved: Bool { collections.contains(where: contains) }
 }
 
-/// One collection: heart or colour dot, name in semibold with its word count beside it
+/// One collection: heart or colour mark, name in semibold with its word count beside it
 /// in faded ink, then a trailing control.
 private struct CollectionRow<Trailing: View>: View {
     let collection: WordCollection
@@ -148,7 +148,7 @@ private struct CollectionRow<Trailing: View>: View {
                 if collection.isFavorites {
                     Image(systemName: "heart").font(.body).foregroundStyle(.ink3)
                 } else {
-                    CollectionDot(color: collection.color)
+                    CollectionMark(color: collection.color)
                 }
             }
             .frame(width: 24)

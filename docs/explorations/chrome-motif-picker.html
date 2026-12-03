@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chrome Motifs</title>
+<style>
+.app {
+  --page: #f6f6f6; --card: #e4e4e4; --row: #eeeeee; --control: #d5d5d5; --sheet: #ffffff;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --ink5: #cccccc;
+}
+.app[data-theme="dark"] {
+  --page: #000000; --card: #1c1c1c; --row: #141414; --control: #2c2c2c; --sheet: #1c1c1c;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --ink5: #3a3a3a;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #f0f0f0); --muted-fg: var(--muted-foreground, #a0a0a0); } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 12px 16px 24px; font-family: var(--font-sans, var(--sf)); color: var(--fg); background: var(--background, transparent); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1020px; margin: 0 auto; }
+@media (max-width: 760px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+.tabs { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 24px; padding: 2px; margin-bottom: 14px; }
+.tabs button, .seg button { white-space: nowrap; font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.tabs button[aria-pressed="true"], .seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.where { font-size: 13px; font-weight: 600; color: var(--muted-fg); margin: 0 0 8px; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 16px; max-width: 470px; min-height: 63px; }
+.strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-width: 470px; margin: 0 0 16px; }
+.strip button { background: none; border: 1px solid var(--line); border-radius: 14px; padding: 10px 0 7px; cursor: pointer; display: grid; justify-items: center; gap: 5px; color: var(--muted-fg); font: inherit; font-size: 11px; font-weight: 600; }
+.strip button[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); }
+.strip .sw { width: 40px; height: 40px; display: block; }
+.strip.ref button { cursor: default; padding-bottom: 9px; }
+.strip .v { font-size: 11px; height: 12px; }
+.spec { display: flex; align-items: center; gap: 18px; max-width: 470px; margin: 0 0 18px; }
+.spec .big { width: 120px; height: 120px; border-radius: 22px; display: grid; place-items: center; flex: none; }
+.spec .big span { width: 84px; height: 84px; display: block; }
+.spec .sizes { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; max-width: 330px; }
+.spec .sizes span { display: block; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.arrows .btn { width: auto; height: 40px; font-size: 13px; border-radius: 999px; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 18px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; max-width: 470px; line-height: 1.5; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; max-width: 520px; }
+.tl { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; flex-basis: 100%; margin: 6px 0 -2px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 24px; padding: 2px; }
+.chips { display: flex; gap: 8px; flex-basis: 100%; flex-wrap: wrap; }
+.chips button { width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; background: var(--c); box-shadow: 0 0 0 2px transparent; transition: box-shadow .2s; }
+.chips button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--background, #fff), 0 0 0 4px var(--fg); }
+.btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.btn.copy { border-color: var(--fg); }
+
+/* Phone: iPhone 11 Pro, 375 × 812 */
+.stage { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); border-radius: calc(50px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .8; flex: none; }
+@media (max-width: 420px) { .stage { --s: .78; } }
+.screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.notch { position: absolute; top: 0; left: 50%; width: 210px; height: 30px; margin-left: -105px; background: #000; border-radius: 0 0 20px 20px; z-index: 30; }
+.clock { position: absolute; top: 14px; left: 30px; font-size: 15px; font-weight: 600; z-index: 30; }
+.m { display: block; flex: none; }
+.m svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hl { outline: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent); outline-offset: 5px; border-radius: 10px; }
+
+/* Deck */
+.chrome { position: absolute; top: 52px; left: 16px; right: 16px; height: 44px; display: flex; align-items: center; z-index: 5; }
+.card { position: absolute; left: 16px; right: 16px; top: 110px; height: 560px; border-radius: 28px; background: var(--card); padding: 32px; overflow: hidden; }
+.cw { font-size: 52px; font-weight: 700; letter-spacing: -1px; line-height: 1.05; margin: 0 0 20px; }
+.cd { font-size: 30px; font-weight: 600; line-height: 1.15; color: var(--ink3); margin: 0; letter-spacing: -.3px; }
+.wm { position: absolute; right: -10px; bottom: -32px; width: 150px; height: 150px; }
+.bar { position: absolute; left: 16px; right: 16px; bottom: 44px; height: 64px; display: flex; align-items: center; justify-content: space-between; }
+.ctr { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ctr span { color: var(--ink3); }
+.fab { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; }
+/* Collections sheet */
+.dim { position: absolute; inset: 0; background: color-mix(in srgb, var(--page) 70%, transparent); backdrop-filter: blur(2px); z-index: 7; }
+.sheet { position: absolute; left: 0; right: 0; top: 56px; bottom: 0; border-radius: 34px 34px 0 0; background: var(--sheet); padding: 18px 16px; z-index: 8; box-shadow: 0 -10px 30px rgba(0,0,0,.08); }
+.app[data-theme="dark"] .sheet { background: #0c0c0c; }
+.shead { height: 44px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+.shead b { font-size: 17px; font-weight: 700; }
+.sbtn { width: 44px; height: 44px; border-radius: 50%; background: var(--row); display: grid; place-items: center; }
+.sbtn svg { width: 18px; height: 18px; stroke: var(--ink); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.tiles { display: flex; gap: 8px; margin-bottom: 20px; }
+.tile { flex: 1; height: 112px; border-radius: 22px; background: var(--row); padding: 14px 16px 14px; display: flex; flex-direction: column; }
+.tile .m { margin-left: -3px; }
+.tile b { margin-top: auto; font-size: 17px; font-weight: 600; }
+.tile small, .row small { font-size: 15px; color: var(--ink3); }
+.row { height: 58px; border-radius: 18px; background: var(--row); display: flex; align-items: center; gap: 12px; padding: 0 14px; margin-bottom: 8px; font-size: 17px; font-weight: 500; }
+.row small { margin-left: auto; }
+.row .chev { width: 12px; height: 12px; stroke: var(--ink4); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Word page */
+.wtop { position: absolute; top: 52px; left: 16px; right: 16px; height: 44px; display: flex; }
+.whead { position: absolute; left: 24px; right: 24px; top: 108px; font-size: 40px; font-weight: 700; letter-spacing: -.7px; }
+.wbody { position: absolute; left: 24px; right: 24px; top: 176px; }
+.wl { display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 600; color: var(--ink2); margin: 0 0 14px; }
+.wdef { font-size: 20px; font-weight: 500; line-height: 1.3; color: var(--ink3); margin: 0 0 30px; }
+.wdef b { font-weight: 500; color: var(--ink4); font-size: 15px; margin-right: 7px; }
+/* Search / Ask */
+.field { position: absolute; left: 16px; right: 16px; top: 112px; font-size: 30px; font-weight: 700; letter-spacing: -.4px; line-height: 1.15; }
+.field i { display: inline-block; width: 3px; height: 32px; background: var(--ink); vertical-align: -5px; margin-left: 2px; border-radius: 2px; animation: caret 1s steps(1) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+.sugg { position: absolute; left: 16px; right: 16px; top: 220px; }
+.sugg div { height: 54px; display: flex; align-items: center; font-size: 20px; font-weight: 600; color: var(--ink2); border-bottom: 1px solid color-mix(in srgb, var(--ink) 7%, transparent); }
+.sugg div span { margin-left: auto; font-size: 15px; font-weight: 500; color: var(--ink4); }
+.askrow { position: absolute; left: 16px; right: 16px; top: 420px; display: flex; justify-content: flex-end; }
+.pill { height: 44px; border-radius: 22px; background: var(--control); display: inline-flex; align-items: center; gap: 7px; padding: 0 18px 0 13px; font-size: 15px; font-weight: 600; }
+.wsheet { position: absolute; left: 0; right: 0; bottom: 0; height: 250px; border-radius: 34px 34px 0 0; background: var(--sheet); padding: 26px 20px; box-shadow: 0 -10px 30px rgba(0,0,0,.08); }
+.app[data-theme="dark"] .wsheet { background: #1c1c1c; }
+.wsheet h3 { margin: 0 0 4px; font-size: 28px; font-weight: 700; letter-spacing: -.4px; }
+.wsheet p { margin: 0 0 22px; font-size: 18px; color: var(--ink3); font-weight: 500; }
+.wacts { display: flex; gap: 10px; }
+.wacts div { flex: 1; height: 52px; border-radius: 26px; background: var(--control); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 600; }
+.wacts div.add { background: var(--ink); color: var(--page); }
+
+/* ---- Motif motion ---- */
+svg.mo { animation: mblur .6s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes mblur { from { filter: blur(2.5px); } to { filter: blur(0); } }
+.pe, .pi { transform-box: fill-box; transform-origin: center; }
+.pe { animation: enter .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0s); }
+@keyframes enter { from { transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--r, 0deg)) scale(var(--sc, 1)); opacity: 0; } to { transform: none; opacity: 1; } }
+.pi { animation-delay: calc(.9s + var(--id, 0s)); animation-iteration-count: infinite; animation-timing-function: ease-in-out; animation-fill-mode: both; }
+.i-dx { animation-name: idx; animation-duration: 3.2s; animation-direction: alternate; }
+@keyframes idx { to { transform: translateX(var(--a, 1.6px)); } }
+.i-dy { animation-name: idy; animation-duration: 3.2s; animation-direction: alternate; }
+@keyframes idy { to { transform: translateY(var(--a, -1.6px)); } }
+.i-rock { animation-name: irock; animation-duration: 2.8s; animation-direction: alternate; }
+@keyframes irock { to { transform: rotate(var(--a, 3deg)); } }
+.i-tw { animation-name: itw; animation-duration: 1.6s; animation-direction: alternate; }
+@keyframes itw { to { transform: scale(var(--a, .8)); } }
+.i-shine { animation-name: ishine; animation-duration: 1.8s; animation-direction: alternate; }
+@keyframes ishine { to { opacity: var(--a, .35); } }
+.i-spinr { animation-name: ispinr; animation-duration: var(--dur, 30s); animation-timing-function: linear; }
+@keyframes ispinr { to { transform: rotate(-360deg); } }
+.i-spin { animation-name: ispin; animation-duration: var(--dur, 30s); animation-timing-function: linear; }
+@keyframes ispin { to { transform: rotate(360deg); } }
+.i-beat { animation-name: ibeat; animation-duration: 2.6s; }
+@keyframes ibeat { 0%, 36%, 100% { transform: none; } 9% { transform: scale(var(--a, 1.07)); } 18% { transform: none; } 27% { transform: scale(calc((var(--a, 1.07) - 1) * .6 + 1)); } }
+.still .pi { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { svg.mo, .pe, .pi { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage"><div class="screen app" id="screen"></div></div>
+  <div class="panel">
+    <div class="tabs" id="tabs"></div>
+    <p class="round" id="round"></p>
+    <h2 class="name" id="name"></h2>
+    <p class="where" id="where"></p>
+    <p class="desc" id="desc"></p>
+    <div class="strip" id="strip"></div>
+    <p class="tl" style="margin:0 0 8px">Word page, for comparison</p>
+    <div class="strip ref" id="ref"></div>
+    <div class="spec">
+      <div class="big" id="big"><span></span></div>
+      <div class="sizes" id="sizes"></div>
+    </div>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous">←</button>
+      <span class="count" id="count"></span>
+      <button id="next" aria-label="Next">→</button>
+      <button class="btn" id="replay">Replay</button>
+    </div>
+    <div class="verdict">
+      <button data-v="up" aria-label="Like">👍</button>
+      <button data-v="down" aria-label="Dislike">👎</button>
+    </div>
+    <p class="tally" id="tally"></p>
+    <div class="tools">
+      <span class="tl">Look</span>
+      <div class="seg" id="theme"><button data-k="light">Light</button><button data-k="dark">Dark</button></div>
+      <div class="seg" id="idle"><button data-k="loop">Idle loop</button><button data-k="still">Still</button></div>
+      <span class="tl">Menu colour</span>
+      <div class="chips" id="menufam"></div>
+      <span class="tl">Colour (menu, heart, all words)</span>
+      <div class="seg" id="colour"><button data-k="own">Own colour each</button><button data-k="accent">Accent</button></div>
+      <div class="chips" id="accents"></div>
+      <span class="tl">Card heart</span>
+      <div class="seg" id="wm"><button data-k="faint">Faint (as today)</button><button data-k="soft">Soft colour</button></div>
+      <span class="tl">Screen</span>
+      <div class="seg" id="scene"><button data-k="deck">Deck</button><button data-k="coll">Collections</button><button data-k="word">Word page</button></div>
+      <span class="tl"></span>
+      <button class="btn copy" id="copy">Copy choices</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- Geometry on a 48-unit grid ----------
+const rr = (x, y, w, h, r) => `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+const ci = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+
+// The word page's language (SectionMotif): flat, sharp primitives — polygons, discs, half discs,
+// quarter arcs — two or three pieces that overlap (multiply in light, screen in dark), each set in its
+// own colour family, every piece swept light → deep from top left to bottom right.
+const P = (...n) => { let s = ''; for (let i = 0; i < n.length; i += 2) s += (i ? 'L' : 'M') + n[i] + ' ' + n[i + 1]; return s + 'Z'; };
+const rect = (x, y, w, h) => P(x, y, x + w, y, x + w, y + h, x, y + h);
+const dia = (cx, cy, w, h = w) => P(cx, cy - h, cx + w, cy, cx, cy + h, cx - w, cy);
+const dome = (cx, cy, r) => `M${cx - r} ${cy}A${r} ${r} 0 0 1 ${cx + r} ${cy}Z`;
+const wedge = (cx, cy, r, a0, a1) => { const p = a => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)].map(v => +v.toFixed(2)); const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${cx} ${cy}L${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}Z`; };
+// Four points joined by inward arcs: a sparkle cut from a square by four circles.
+const spark = (cx, cy, R, f = 1.2) => { const r = R * f; return `M${cx} ${cy - R}A${r} ${r} 0 0 0 ${cx + R} ${cy}A${r} ${r} 0 0 0 ${cx} ${cy + R}A${r} ${r} 0 0 0 ${cx - R} ${cy}A${r} ${r} 0 0 0 ${cx} ${cy - R}Z`; };
+const ringArc = (cx, cy, ro, ri, a0, a1) => { const pt = (r, a) => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)].map(v => +v.toFixed(2)); const L = a1 - a0 > 180 ? 1 : 0, [x0, y0] = pt(ro, a0), [x1, y1] = pt(ro, a1), [x2, y2] = pt(ri, a1), [x3, y3] = pt(ri, a0);
+  return `M${x0} ${y0}A${ro} ${ro} 0 ${L} 1 ${x1} ${y1}L${x2} ${y2}A${ri} ${ri} 0 ${L} 0 ${x3} ${y3}Z`; };
+const gear = (cx, cy, ro, ri, n) => { const pts = [], st = 360 / n;
+  for (let i = 0; i < n; i++) { const b = i * st - 90; [[ri, b - st * .3], [ro, b - st * .17], [ro, b + st * .17], [ri, b + st * .3]].forEach(([r, a]) => pts.push(+(cx + r * Math.cos(a * Math.PI / 180)).toFixed(2), +(cy + r * Math.sin(a * Math.PI / 180)).toFixed(2))); }
+  return P(...pts); };
+const PIX = ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'];
+const pixHeart = () => PIX.flatMap((row, r) => [...row].map((ch, c) => ch === 'X' ? { d: rect(3.6 + c * 8.4, 3.6 + r * 8.4, 7.2, 7.2), f: ['deep', 'middle', 'light'][(r + c) % 3], e: { sc: .2, d: (r + c) * .04 }, ...(r === 4 ? { i: { k: 'tw', a: '.8' } } : {}) } : null).filter(Boolean));
+const hex = (cx, cy, r, rot = -90) => P(...[0, 1, 2, 3, 4, 5].flatMap(k => [+(cx + r * Math.cos((rot + k * 60) * Math.PI / 180)).toFixed(2), +(cy + r * Math.sin((rot + k * 60) * Math.PI / 180)).toFixed(2)]));
+const ell = (cx, cy, rx, ry) => `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
+const tomb = (x, y, w, h) => `M${x} ${y + h}V${y + w / 2}A${w / 2} ${w / 2} 0 0 1 ${x + w} ${y + w / 2}V${y + h}Z`;
+const chevron = y => P(7, y, 24, y + 10, 41, y, 41, y + 6, 24, y + 16, 7, y + 6);
+const STARBURST = P(...Array.from({ length: 16 }, (_, k) => { const a = Math.PI * k / 8 - Math.PI / 2, r = k % 2 ? 13.5 : 21; return [+(24 + Math.cos(a) * r).toFixed(2), +(24 + Math.sin(a) * r).toFixed(2)]; }).flat());
+const QUOTE = x => `M${x} 23A15 15 0 0 1 ${x + 15} 8L${x + 15} 40L${x} 40Z`;
+const HALF_L = 'M24 41C20 37.6 6 29.4 6 18.6C6 12.6 10.4 8.5 15.6 8.5C19.4 8.5 22.4 10.8 24 14Z';
+const HALF_R = 'M24 14C25.6 10.8 28.6 8.5 32.4 8.5C37.6 8.5 42 12.6 42 18.6C42 29.4 28 37.6 24 41Z';
+const ARCH = 'M-9.9 0V-19.8A9.9 9.9 0 0 1 9.9 -19.8V0Z';
+
+// Each option: n name, w what it says, parts. A part: d path, f tone (deep|middle|light), t static
+// transform, blend, e entrance {dx,dy,r,sc,d}, i idle {k,a,id,dur}, o origin in grid units.
+const T = {
+  menu: { label: 'Menu', where: 'Deck, top left · opens the menu (now ≡) · each in its own colour; recolour below', fam: 'slate', opts: [
+    { fam: 'slate', n: 'Diamond lattice', w: 'Four diamonds touching at their points, one deep: the menu’s tiles, turned on their corners like the synonyms’ diamonds.', parts: [
+      { d: dia(15, 15, 9), f: 'deep', e: { sc: .3 } },
+      { d: dia(33, 15, 9), f: 'light', e: { sc: .3, d: .06 } },
+      { d: dia(15, 33, 9), f: 'light', e: { sc: .3, d: .12 } },
+      { d: dia(33, 33, 9), f: 'middle', e: { sc: .3, d: .18 }, i: { k: 'tw', a: '.85' } }] },
+    { fam: 'gold', n: 'Shape set', w: 'A disc, a square, a triangle and a half disc in a two-by-two: the whole set of shapes, a cabinet of everything in the app.', parts: [
+      { d: ci(14.5, 14.5, 8.5), f: 'deep', e: { sc: .2 } },
+      { d: rect(26, 6, 17, 17), f: 'middle', e: { sc: .2, d: .06 }, i: { k: 'rock', a: '4deg' } },
+      { d: P(14.5, 26, 24, 42, 5, 42), f: 'middle', e: { sc: .2, d: .12 } },
+      { d: dome(34.5, 41, 9.5), f: 'light', o: [34.5, 41], e: { sc: .2, d: .18 } }] },
+    { fam: 'teal', n: 'Asterisk', w: 'Three bars crossing at the centre in three tones, overlapping into a deeper hub: “and more”. It turns slowly.', parts: [
+      { d: rect(21, 5, 6, 38), f: 'deep', o: [24, 24], e: { r: '-60deg', sc: .4 }, i: { k: 'spin', dur: '40s' } },
+      { d: rect(21, 5, 6, 38), t: 'rotate(60 24 24)', f: 'middle', blend: true, o: [24, 24], e: { r: '-60deg', sc: .4, d: .05 }, i: { k: 'spin', dur: '40s' } },
+      { d: rect(21, 5, 6, 38), t: 'rotate(120 24 24)', f: 'light', blend: true, o: [24, 24], e: { r: '-60deg', sc: .4, d: .1 }, i: { k: 'spin', dur: '40s' } }] },
+    { fam: 'violet', n: 'Pinwheel', w: 'Four triangles turning around one point, each in its own tone: a little windmill of places to go. It turns very slowly.', parts: [
+      { d: P(24, 24, 24, 6, 42, 6), f: 'deep', o: [24, 24], e: { r: '-90deg', sc: .3 }, i: { k: 'spin', dur: '36s' } },
+      { d: P(24, 24, 42, 24, 42, 42), f: 'middle', o: [24, 24], e: { r: '-90deg', sc: .3, d: .04 }, i: { k: 'spin', dur: '36s' } },
+      { d: P(24, 24, 24, 42, 6, 42), f: 'light', o: [24, 24], e: { r: '-90deg', sc: .3, d: .08 }, i: { k: 'spin', dur: '36s' } },
+      { d: P(24, 24, 6, 24, 6, 6), f: 'middle', o: [24, 24], e: { r: '-90deg', sc: .3, d: .12 }, i: { k: 'spin', dur: '36s' } }] },
+    { fam: 'rose', n: 'Quatrefoil', w: 'A square with a half disc on each side: the four-lobed window of old libraries. Literary, ornamental, still flat geometry. The lobes open out of the square.', parts: [
+      { d: rect(15, 15, 18, 18), f: 'deep', e: { sc: .3, r: '45deg' } },
+      { d: 'M15 15A9 9 0 0 1 33 15Z', f: 'light', o: [24, 15], e: { sc: .1, d: .1 } },
+      { d: 'M33 15A9 9 0 0 1 33 33Z', f: 'middle', o: [33, 24], e: { sc: .1, d: .14 } },
+      { d: 'M33 33A9 9 0 0 1 15 33Z', f: 'light', o: [24, 33], e: { sc: .1, d: .18 } },
+      { d: 'M15 33A9 9 0 0 1 15 15Z', f: 'middle', o: [15, 24], e: { sc: .1, d: .22 }, i: { k: 'tw', a: '.9' } }] },
+    { fam: 'ultramarine', n: 'Nested squares', w: 'A square, a diamond inside it, a square inside that: rooms within rooms. Each turns in after the one around it.', parts: [
+      { d: rect(6, 6, 36, 36), f: 'light', e: { sc: .6 } },
+      { d: dia(24, 24, 17), f: 'middle', o: [24, 24], e: { r: '-45deg', sc: .5, d: .08 } },
+      { d: rect(16.5, 16.5, 15, 15), f: 'deep', o: [24, 24], e: { r: '-45deg', sc: .4, d: .16 }, i: { k: 'rock', a: '8deg' } }] },
+    { fam: 'clay', n: 'Hub', w: 'A disc with three small discs around it: the menu as the centre everything else hangs off. The three circle it slowly.', parts: [
+      { d: ci(24, 24, 9.5), f: 'deep', e: { sc: .3 } },
+      { d: ci(24, 8, 5.5), f: 'middle', o: [24, 24], e: { r: '-120deg', d: .08 }, i: { k: 'spin', dur: '20s' } },
+      { d: ci(37.86, 32, 5.5), f: 'light', o: [24, 24], e: { r: '-120deg', d: .12 }, i: { k: 'spin', dur: '20s' } },
+      { d: ci(10.14, 32, 5.5), f: 'middle', o: [24, 24], e: { r: '-120deg', d: .16 }, i: { k: 'spin', dur: '20s' } }] },
+    { fam: 'mint', n: 'Hexagon', w: 'A hexagon with a smaller one inside, turned a sixth: a cell, a compartment. The inner one twists into place.', parts: [
+      { d: hex(24, 24, 20), f: 'deep', o: [24, 24], e: { r: '-60deg', sc: .4 } },
+      { d: hex(24, 24, 9, 0), f: 'light', o: [24, 24], e: { r: '-90deg', sc: .2, d: .14 }, i: { k: 'rock', a: '30deg' } }] },
+    { fam: 'amber', n: 'Honeycomb', w: 'Three hexagons fitted together, two over one, in three tones: cells you keep things in. They pop in one by one.', parts: [
+      { d: hex(14.65, 15.5, 10), f: 'deep', e: { sc: .2 } },
+      { d: hex(33.35, 15.5, 10), f: 'middle', e: { sc: .2, d: .07 } },
+      { d: hex(24, 31.7, 10), f: 'light', e: { sc: .2, d: .14 }, i: { k: 'tw', a: '.88' } }] },
+    { fam: 'slate', n: 'Faceted hexagon', w: 'A hexagon cut into six triangles from its centre, toned in turn so it reads like a cut stone or a box seen from above. It turns slowly.',
+      parts: [0, 1, 2, 3, 4, 5].map(k => { const v = a => [+(24 + 20 * Math.cos((a * 60 - 90) * Math.PI / 180)).toFixed(2), +(24 + 20 * Math.sin((a * 60 - 90) * Math.PI / 180)).toFixed(2)];
+        return { d: P(24, 24, ...v(k), ...v(k + 1)), f: ['deep', 'middle', 'light'][k % 3], o: [24, 24], e: { r: '-60deg', sc: .3, d: k * .03 }, i: { k: 'spin', dur: '48s' } }; }) },
+  ] },
+  heart: { label: 'Heart', where: 'Favorites tile · card heart (more squares hearts and positions: card-heart-picker.html)', fam: 'rose', opts: [
+    { n: 'Two arches', w: 'Two arches leaning into each other from one point; where they cross makes the heart’s middle, deeper, like the synonyms’ overlapping diamonds. They lean in from upright.', parts: [
+      { d: ARCH, t: 'translate(17 34) rotate(45)', f: 'middle', o: [24, 41], e: { r: '-30deg' }, i: { k: 'rock', a: '-2deg' } },
+      { d: ARCH, t: 'translate(31 34) rotate(-45)', f: 'deep', blend: true, o: [24, 41], e: { r: '30deg', d: .06 }, i: { k: 'rock', a: '2deg' } }] },
+    { n: 'Squares', w: 'A heart drawn in sharp squares, tones running in diagonals: kin to All words’ nine squares. The squares pop in from the top-left.', parts: pixHeart() },
+  ] },
+  all: { label: 'All words', where: 'Collections, first tile (now rectangle.stack)', fam: 'gold', opts: [
+    { n: 'Stacked slabs', w: 'Three flat cards stepping up to the right, overlapping: the whole deck. The back ones slide out from behind.', parts: [
+      { d: rect(17, 5, 25, 29), f: 'light', e: { dx: -10, dy: 10, d: .12 }, i: { k: 'dx', a: '1.2px' } },
+      { d: rect(11.5, 9.5, 25, 29), f: 'middle', blend: true, e: { dx: -6, dy: 6, d: .06 } },
+      { d: rect(6, 14, 25, 29), f: 'deep', blend: true, e: { dy: 6 } }] },
+    { n: 'Fan', w: 'Three wedges of one quarter disc, fanned from a corner like a hand of cards. They open out from closed.', parts: [
+      { d: wedge(8, 42, 34, -90, -63), f: 'light', o: [8, 42], e: { r: '58deg', d: .1 }, i: { k: 'rock', a: '-2deg' } },
+      { d: wedge(8, 42, 34, -60, -33), f: 'middle', o: [8, 42], e: { r: '30deg', d: .05 } },
+      { d: wedge(8, 42, 34, -30, -3), f: 'deep', o: [8, 42], e: { sc: .4 } }] },
+    { n: 'Nine squares', w: 'A three by three grid, tones running in diagonals: everything, in order. The squares pop in from the top-left corner outward.',
+      parts: [0, 1, 2].flatMap(r => [0, 1, 2].map(c => ({ d: rect(5.5 + c * 13, 5.5 + r * 13, 11, 11), f: ['deep', 'middle', 'light'][(r + c) % 3], e: { sc: .2, d: (r + c) * .05 }, ...((r + c) === 4 ? { i: { k: 'tw', a: '.8' } } : {}) }))) },
+    { n: 'Whole disc', w: 'A disc split into four quarters with a hair between them: all of it, in parts. The quarters fly in and close up.', parts: [
+      { d: wedge(23, 23, 19, 180, 270), f: 'deep', e: { dx: -6, dy: -6 } },
+      { d: wedge(25, 23, 19, 270, 360), f: 'middle', e: { dx: 6, dy: -6, d: .05 } },
+      { d: wedge(25, 25, 19, 0, 90), f: 'light', e: { dx: 6, dy: 6, d: .1 }, i: { k: 'dx', a: '1px' } },
+      { d: wedge(23, 25, 19, 90, 180), f: 'middle', e: { dx: -6, dy: 6, d: .15 } }] },
+  ] },
+  coll: { label: 'Collections', where: 'Each collection’s row (now the two-ring dot) · in that collection’s own colour', fam: 'collection', opts: [
+    { n: 'Diamond', w: 'Every collection is a tall diamond in its own colour: one shape, told apart by colour alone. Kin to the synonyms’ diamonds.', parts: [
+      { d: dia(24, 24, 13, 19), f: 'deep', e: { sc: .3, r: '-45deg' }, i: { k: 'tw', a: '.92' } }] },
+    { n: 'Twin diamonds', w: 'Two diamonds overlapping, the second sliding out from behind the first: the synonyms motif, in each collection’s colour.', parts: [
+      { d: P(4, 24, 16, 9, 28, 24, 16, 39), f: 'deep', i: { k: 'dx', a: '-1.4px' } },
+      { d: P(20, 24, 32, 9, 44, 24, 32, 39), f: 'middle', blend: true, e: { dx: -12, d: .12 }, i: { k: 'dx', a: '1.4px' } }] },
+    { n: 'Diamond in tint', w: 'Today’s two-ring dot with a diamond for its core: the pale disc stays, the centre becomes the diamond.', parts: [
+      { d: ci(24, 24, 18), f: 'light', e: { sc: .6 } },
+      { d: dia(24, 24, 9, 12.5), f: 'deep', e: { sc: .2, r: '-45deg', d: .12 }, i: { k: 'tw', a: '.88' } }] },
+    { n: 'Faceted diamond', w: 'A diamond cut into four facets in three tones, like a gem catching light from the top left. The facets close in.', parts: [
+      { d: P(24, 4, 24, 24, 10, 24), f: 'light', e: { dx: -5, dy: -5 } },
+      { d: P(24, 4, 38, 24, 24, 24), f: 'middle', e: { dx: 5, dy: -5, d: .05 } },
+      { d: P(24, 24, 38, 24, 24, 44), f: 'deep', e: { dx: 5, dy: 5, d: .1 } },
+      { d: P(10, 24, 24, 24, 24, 44), f: 'middle', e: { dx: -5, dy: 5, d: .15 }, i: { k: 'tw', a: '.9' } }] },
+    { n: 'Motif set: shapes', w: 'Each collection gets its own single shape from a set of eight, chosen when you make it, in its own colour: diamond, disc, half disc, square, triangle, quarter, ring, crescent. The row tells you which collection by shape and colour.',
+      setNames: ['Diamond', 'Disc', 'Half disc', 'Square', 'Triangle', 'Quarter', 'Ring', 'Crescent'], set: [
+      [{ d: dia(24, 24, 13, 19), f: 'deep', e: { sc: .3 } }],
+      [{ d: ci(24, 24, 17), f: 'deep', e: { sc: .3 } }],
+      [{ d: dome(24, 33, 19), f: 'deep', o: [24, 33], e: { sc: .3 } }],
+      [{ d: rect(9, 9, 30, 30), f: 'deep', e: { sc: .3, r: '-45deg' } }],
+      [{ d: P(24, 6, 43, 40, 5, 40), f: 'deep', e: { sc: .3 } }],
+      [{ d: wedge(8, 40, 32, -90, 0), f: 'deep', o: [8, 40], e: { sc: .2 } }],
+      [{ d: ci(24, 24, 18) + ci(24, 24, 10), f: 'deep', e: { sc: .3 } }],
+      [{ d: ci(22, 25, 17), f: 'deep', e: { sc: .3 }, hole: { d: ci(31, 18, 13.5) } }]] },
+    { n: 'Motif set: pairs', w: 'Each collection gets its own two-piece motif, overlapping like the word page’s: twin diamonds, twin discs, half discs, stacked squares, peaks, quarters, bowl and pebble, diamond and disc.',
+      setNames: ['Twin diamonds', 'Twin discs', 'Half discs', 'Stacked squares', 'Peaks', 'Quarters', 'Bowl and pebble', 'Diamond and disc'], set: [
+      [{ d: P(4, 24, 16, 9, 28, 24, 16, 39), f: 'deep' }, { d: P(20, 24, 32, 9, 44, 24, 32, 39), f: 'middle', blend: true, e: { dx: -12, d: .1 } }],
+      [{ d: ci(17, 24, 12), f: 'deep' }, { d: ci(31, 24, 12), f: 'middle', blend: true, e: { dx: -12, d: .1 } }],
+      [{ d: 'M22.5 9A15 15 0 0 0 22.5 39Z', f: 'deep', e: { dx: 4 } }, { d: 'M25.5 9A15 15 0 0 1 25.5 39Z', f: 'light', e: { dx: -4 } }],
+      [{ d: rect(6, 6, 24, 24), f: 'deep' }, { d: rect(18, 18, 24, 24), f: 'middle', blend: true, e: { dx: -10, dy: -10, d: .1 } }],
+      [{ d: P(3, 40, 19, 10, 35, 40), f: 'deep', e: { dy: 8 } }, { d: P(15, 40, 30, 16, 45, 40), f: 'middle', blend: true, e: { dy: 8, d: .1 } }],
+      [{ d: wedge(6, 42, 28, -90, 0), f: 'deep', o: [6, 42], e: { sc: .2 } }, { d: wedge(42, 6, 28, 90, 180), f: 'middle', blend: true, o: [42, 6], e: { sc: .2, d: .1 } }],
+      [{ d: 'M5 22A19 19 0 0 0 43 22Z', f: 'deep', e: { dy: 6 } }, { d: ci(24, 16, 9), f: 'middle', blend: true, e: { dy: -12, d: .1 } }],
+      [{ d: dia(19, 24, 13, 18), f: 'deep' }, { d: ci(31, 28, 11), f: 'middle', blend: true, e: { dx: 8, d: .1 } }]] },
+    { n: 'Grown dot', w: 'Today’s two-ring dot as a motif: the pale disc arrives, then the deep core pops into it and breathes. Closest to today.', parts: [
+      { d: ci(24, 24, 18), f: 'light', e: { sc: .6 } },
+      { d: ci(24, 24, 12), f: 'deep', e: { sc: .2, d: .12 }, i: { k: 'tw', a: '.9' } }] },
+    { n: 'Bookmark', w: 'A sharp-cornered bookmark with a V notch: the thing you pull a card into. It drops in from above.', parts: [
+      { d: P(11, 5, 37, 5, 37, 43, 24, 33, 11, 43), f: 'deep', e: { dy: -10 }, i: { k: 'dy', a: '-1.2px' } }] },
+    { n: 'Pebbles', w: 'Three discs gathered and overlapping in three tones: a small gathering of words. They roll in from apart.', parts: [
+      { d: ci(17, 29, 12), f: 'deep', e: { dx: -6, dy: 4 } },
+      { d: ci(31, 30, 10), f: 'middle', blend: true, e: { dx: 6, dy: 4, d: .06 }, i: { k: 'dx', a: '1px' } },
+      { d: ci(25, 15, 8), f: 'light', blend: true, e: { dy: -6, d: .12 }, i: { k: 'dy', a: '-1px', id: '.5s' } }] },
+    { n: 'Arch', w: 'A half disc set on a block, the dome pale and the base deep: a vessel, somewhere things are kept. The dome settles onto the base.', parts: [
+      { d: rect(8, 24, 32, 18), f: 'deep', e: { dy: 8 } },
+      { d: dome(24, 24, 16), f: 'light', o: [24, 24], e: { sc: .2, d: .1 }, i: { k: 'dy', a: '-1.2px' } }] },
+    { n: 'Bowl', w: 'A half disc turned up like a bowl, with a pebble resting in it: something held. The pebble drops in.', parts: [
+      { d: 'M6 22A18 18 0 0 0 42 22Z', f: 'deep', e: { dy: 6 } },
+      { d: ci(24, 15, 8.5), f: 'light', blend: true, e: { dy: -14, d: .12 }, i: { k: 'dy', a: '-1.4px' } }] },
+    { n: 'Two tags', w: 'Two label tags, one behind the other, each with its eyelet: a named set. The back one swings out.', parts: [
+      { d: P(5, 20, 15, 8, 37, 8, 37, 32, 15, 32) + ci(15, 20, 3), f: 'light', o: [37, 20], e: { r: '14deg', d: .08 }, i: { k: 'rock', a: '-2deg' } },
+      { d: P(11, 28, 21, 16, 43, 16, 43, 40, 21, 40) + ci(21, 28, 3), f: 'deep', blend: true, e: { dx: 8 } }] },
+    { n: 'Pennant', w: 'A pole and a triangular flag: a place you have marked as yours. The flag unfurls, then flutters a degree.', parts: [
+      { d: rect(9, 6, 5, 37), f: 'deep', o: [11.5, 43], e: { sc: .2 } },
+      { d: P(14, 8, 41, 17.5, 14, 27), f: 'middle', o: [14, 17.5], e: { sc: .1, d: .12 }, i: { k: 'rock', a: '3deg' } }] },
+    { n: 'Clover', w: 'Four discs around one point, overlapping into a deeper centre: a small cluster that belongs together.', parts: [
+      { d: ci(24, 14, 9.5), f: 'deep', e: { dy: -6 } },
+      { d: ci(34, 24, 9.5), f: 'middle', blend: true, e: { dx: 6, d: .05 } },
+      { d: ci(24, 34, 9.5), f: 'light', blend: true, e: { dy: 6, d: .1 } },
+      { d: ci(14, 24, 9.5), f: 'middle', blend: true, e: { dx: -6, d: .15 }, i: { k: 'dx', a: '-1px' } }] },
+    { n: 'Crescent', w: 'A crescent with a small disc in its curve: a moon and its star. Evening-reading in mood. The disc rises into place.', parts: [
+      { d: ci(22, 25, 17), f: 'deep', e: { sc: .5 }, hole: { d: ci(31, 18, 13.5), t: '' } },
+      { d: ci(35, 33, 5.5), f: 'light', e: { sc: .2, d: .15 }, i: { k: 'tw', a: '.8' } }] },
+    { n: 'Dog-ear', w: 'A sheet with its corner folded over: a page you marked to come back to. The corner folds down last.', parts: [
+      { d: P(7, 5, 30, 5, 41, 16, 41, 43, 7, 43), f: 'deep', e: { dy: 8 } },
+      { d: P(30, 5, 30, 16, 41, 16), f: 'light', o: [30, 16], e: { sc: .1, d: .2 } }] },
+    { n: 'Cube', w: 'Three rhombi making a box in three tones: a container, flat and geometric. The faces assemble from the centre.', parts: [
+      { d: P(24, 5, 40.45, 14.5, 24, 24, 7.55, 14.5), f: 'light', e: { dy: -8, d: .1 } },
+      { d: P(7.55, 14.5, 24, 24, 24, 43, 7.55, 33.5), f: 'deep', e: { dx: -7, dy: 4 } },
+      { d: P(24, 24, 40.45, 14.5, 40.45, 33.5, 24, 43), f: 'middle', e: { dx: 7, dy: 4, d: .05 } }] },
+    { n: 'Linked rings', w: 'Two rings overlapping like links of a chain: words joined together. They slide in from either side and interlock.', parts: [
+      { d: ci(17, 24, 12.5) + ci(17, 24, 7.5), f: 'deep', e: { dx: -8 }, i: { k: 'dx', a: '-1px' } },
+      { d: ci(31, 24, 12.5) + ci(31, 24, 7.5), f: 'middle', blend: true, e: { dx: 8, d: .06 }, i: { k: 'dx', a: '1px' } }] },
+  ] },
+  origin: { label: 'Origin', where: 'Word page · the Origin section’s label (etymology) · lineage and time first', fam: 'clay', opts: [
+    { n: 'Lineage: one to two', w: 'One disc above two, joined by a pale triangle: a word and the words it passed into, or came from. A small family tree.', parts: [
+      { d: P(24, 11, 12, 37, 36, 37), f: 'light', e: { sc: .4, d: .14 } },
+      { d: ci(24, 11, 7), f: 'deep', e: { dy: -8 } },
+      { d: ci(12, 37, 7), f: 'middle', e: { sc: .2, d: .08 } },
+      { d: ci(36, 37, 7), f: 'middle', e: { sc: .2, d: .12 }, i: { k: 'dy', a: '-1px' } }] },
+    { n: 'One to two · dots only', w: 'Three large discs packed close, one above and two below, nothing joining them: the arrangement alone says one gave rise to two.', parts: [
+      { d: ci(24, 15.75, 8.5), f: 'deep', e: { dy: -8 } },
+      { d: ci(14.75, 32.25, 8.5), f: 'middle', e: { sc: .2, d: .1 } },
+      { d: ci(33.25, 32.25, 8.5), f: 'middle', e: { sc: .2, d: .14 }, i: { k: 'dy', a: '-1px' } }] },
+    { n: 'One to two · bars', w: 'The same three discs, joined by two thin bars instead of a filled triangle: lighter, more like a diagram of descent.', parts: [
+      { d: rect(22.75, 11, 2.5, 28.6), t: 'rotate(24.8 24 11)', f: 'light', o: [24, 11], e: { sc: .1, d: .1 } },
+      { d: rect(22.75, 11, 2.5, 28.6), t: 'rotate(-24.8 24 11)', f: 'light', o: [24, 11], e: { sc: .1, d: .1 } },
+      { d: ci(24, 11, 7), f: 'deep', e: { dy: -8 } },
+      { d: ci(12, 37, 7), f: 'middle', e: { sc: .2, d: .18 } },
+      { d: ci(36, 37, 7), f: 'middle', e: { sc: .2, d: .22 }, i: { k: 'dy', a: '-1px' } }] },
+    { n: 'One to two · outline', w: 'The connecting triangle drawn as a frame, open in the middle, with the discs on its corners.', parts: [
+      { d: P(24, 11, 12, 37, 36, 37) + P(24, 18.8, 30.6, 33.1, 17.4, 33.1), f: 'light', e: { sc: .4, d: .1 } },
+      { d: ci(24, 11, 7), f: 'deep', e: { dy: -8 } },
+      { d: ci(12, 37, 7), f: 'middle', e: { sc: .2, d: .18 } },
+      { d: ci(36, 37, 7), f: 'middle', e: { sc: .2, d: .22 }, i: { k: 'dy', a: '-1px' } }] },
+    { n: 'One to two · cut-outs', w: 'One solid triangle with a round hole at each corner: the same lineage in negative, a single shape instead of four.', parts: [
+      { d: P(24, 3, 44, 43, 4, 43), f: 'deep', e: { sc: .4 }, hole: { d: ci(24, 16, 5) + ci(13.5, 36, 5) + ci(34.5, 36, 5) } }] },
+    { n: 'One to two · cluster', w: 'No connector: the three discs pressed together, the parent overlapping both children, deeper where they meet.', parts: [
+      { d: ci(24, 15, 10.5), f: 'deep', e: { dy: -8 } },
+      { d: ci(14.5, 32, 9.5), f: 'middle', blend: true, e: { dx: -6, dy: 6, d: .08 } },
+      { d: ci(33.5, 32, 9.5), f: 'light', blend: true, e: { dx: 6, dy: 6, d: .12 }, i: { k: 'tw', a: '.9' } }] },
+    { n: 'One to two · big parent', w: 'The parent large and the two children small: the old word looming over its descendants.', parts: [
+      { d: P(24, 14, 11, 39, 37, 39), f: 'light', e: { sc: .4, d: .12 } },
+      { d: ci(24, 14, 10.5), f: 'deep', e: { sc: .3 } },
+      { d: ci(11, 39, 5), f: 'middle', e: { sc: .2, d: .18 } },
+      { d: ci(37, 39, 5), f: 'middle', e: { sc: .2, d: .22 }, i: { k: 'tw', a: '.8' } }] },
+    { n: 'One to two · wide', w: 'A small parent at the top and the children spread to the corners: the word travelling far from where it started.', parts: [
+      { d: P(24, 8, 7, 39, 41, 39), f: 'light', e: { sc: .4, d: .1 } },
+      { d: ci(24, 8, 5), f: 'deep', e: { dy: -6 } },
+      { d: ci(7, 39, 6), f: 'middle', e: { dx: 8, d: .16 } },
+      { d: ci(41, 39, 6), f: 'middle', e: { dx: -8, d: .16 }, i: { k: 'dy', a: '-1px' } }] },
+    { n: 'One to two · squares', w: 'Squares instead of discs, like the heart and All words: the lineage in the squares family.', parts: [
+      { d: P(24, 11, 12, 37, 36, 37), f: 'light', e: { sc: .4, d: .12 } },
+      { d: rect(18, 5, 12, 12), f: 'deep', e: { dy: -8 } },
+      { d: rect(6, 31, 12, 12), f: 'middle', e: { sc: .2, d: .18 } },
+      { d: rect(30, 31, 12, 12), f: 'middle', e: { sc: .2, d: .22 }, i: { k: 'tw', a: '.85' } }] },
+    { n: 'One to two · domes', w: 'The children as half discs sitting on a baseline, the parent a full disc above: descendants rooted on the ground.', parts: [
+      { d: P(24, 11, 12, 42, 36, 42), f: 'light', e: { sc: .4, d: .12 } },
+      { d: ci(24, 11, 7), f: 'deep', e: { dy: -8 } },
+      { d: dome(12, 42, 8.5), f: 'middle', o: [12, 42], e: { sc: .2, d: .18 } },
+      { d: dome(36, 42, 8.5), f: 'middle', o: [36, 42], e: { sc: .2, d: .22 } }] },
+    { n: 'One to two · arch', w: 'The parent sits on top of an arch whose two feet are the children: one word spanning to two.', parts: [
+      { d: ringArc(24, 40, 15, 9.5, 180, 360), f: 'light', o: [24, 40], e: { sc: .3, d: .08 } },
+      { d: ci(24, 19, 7.5), f: 'deep', blend: true, e: { dy: -8 } },
+      { d: ci(11.75, 40, 5), f: 'middle', e: { sc: .2, d: .18 } },
+      { d: ci(36.25, 40, 5), f: 'middle', e: { sc: .2, d: .22 }, i: { k: 'dy', a: '-1px' } }] },
+    { n: 'One to two · sideways', w: 'Turned on its side, reading left to right: one word on the left giving rise to two on the right, like time running forward.', parts: [
+      { d: P(11, 24, 37, 12, 37, 36), f: 'light', e: { sc: .4, d: .12 } },
+      { d: ci(11, 24, 7), f: 'deep', e: { dx: -8 } },
+      { d: ci(37, 12, 7), f: 'middle', e: { sc: .2, d: .18 } },
+      { d: ci(37, 36, 7), f: 'middle', e: { sc: .2, d: .22 }, i: { k: 'dx', a: '1px' } }] },
+    { n: 'Lineage: three generations', w: 'One disc, then two, then four, each row smaller and paler: a family tree read top to bottom. The rows arrive in turn.', parts: [
+      { d: ci(24, 9, 6.5), f: 'deep', e: { sc: .2 } },
+      { d: ci(14.5, 24, 5) + ci(33.5, 24, 5), f: 'middle', e: { sc: .2, d: .1 } },
+      { d: ci(8, 38.5, 3.8) + ci(19, 38.5, 3.8) + ci(29, 38.5, 3.8) + ci(40, 38.5, 3.8), f: 'light', e: { sc: .2, d: .2 }, i: { k: 'tw', a: '.88' } }] },
+    { n: 'Lineage: two into one', w: 'Two discs above joining into one below: a word made from two parents, like a compound or a blend. The parents slide in and meet.', parts: [
+      { d: P(11, 11, 37, 11, 24, 37), f: 'light', e: { sc: .4, d: .14 } },
+      { d: ci(11, 11, 6.5), f: 'middle', e: { dx: -8 } },
+      { d: ci(37, 11, 6.5), f: 'middle', e: { dx: 8 } },
+      { d: ci(24, 37, 8), f: 'deep', e: { sc: .2, d: .22 }, i: { k: 'dy', a: '1px' } }] },
+    { n: 'Lineage: branch', w: 'A stem with two limbs angling off it, each ending in a disc: the word branching, drawn with bars and circles rather than as a tree.', parts: [
+      { d: rect(21.75, 24, 4.5, 20), f: 'deep', o: [24, 44], e: { sc: .2 } },
+      { d: rect(21.75, 10, 4.5, 16), t: 'rotate(-42 24 26)', f: 'middle', o: [24, 26], e: { sc: .2, d: .1 } },
+      { d: rect(21.75, 10, 4.5, 16), t: 'rotate(42 24 26)', f: 'light', o: [24, 26], e: { sc: .2, d: .14 } },
+      { d: ci(13.3, 14.1, 5.5), f: 'middle', e: { sc: .2, d: .22 } },
+      { d: ci(34.7, 14.1, 5.5), f: 'light', e: { sc: .2, d: .26 }, i: { k: 'tw', a: '.85' } }] },
+    { n: 'Lineage: descent', w: 'Three discs stepping down a diagonal, joined by a thin bar, each smaller: generations handing the word down. They drop in one after another.', parts: [
+      { d: rect(22.5, 4, 3, 40), t: 'rotate(-45 24 24)', f: 'light', o: [24, 24], e: { sc: .1 } },
+      { d: ci(10, 10, 7), f: 'deep', e: { sc: .2, d: .06 } },
+      { d: ci(24, 24, 5.5), f: 'middle', e: { sc: .2, d: .12 } },
+      { d: ci(37, 37, 4), f: 'light', e: { sc: .2, d: .18 }, i: { k: 'tw', a: '.8' } }] },
+    { n: 'Lineage: offspring', w: 'A large disc with a smaller one budding off it, and a smaller one off that, overlapping where they meet: each form grew out of the last.', parts: [
+      { d: ci(17, 17, 12), f: 'deep', e: { sc: .4 } },
+      { d: ci(30.5, 30.5, 8), f: 'middle', blend: true, e: { dx: -8, dy: -8, d: .1 } },
+      { d: ci(39.5, 39.5, 4.5), f: 'light', blend: true, e: { dx: -6, dy: -6, d: .18 }, i: { k: 'tw', a: '.8' } }] },
+    { n: 'Lineage: diamonds', w: 'One diamond above two, joined by a pale triangle: the lineage in the synonyms’ diamond shape instead of discs.', parts: [
+      { d: P(24, 13, 14, 34, 34, 34), f: 'light', e: { sc: .4, d: .14 } },
+      { d: dia(24, 12, 7, 9.5), f: 'deep', e: { dy: -8 } },
+      { d: dia(13, 34, 6, 8.5), f: 'middle', e: { sc: .2, d: .08 } },
+      { d: dia(35, 34, 6, 8.5), f: 'middle', e: { sc: .2, d: .12 }, i: { k: 'dy', a: '-1px' } }] },
+    { n: 'Time: hourglass', w: 'Two triangles meeting at a point, with a small pile at the bottom: time passing, the history of the word. It turns over as it arrives.', parts: [
+      { d: P(9, 5, 39, 5, 24, 24), f: 'deep', o: [24, 24], e: { r: '180deg' } },
+      { d: P(24, 24, 39, 43, 9, 43), f: 'light', o: [24, 24], e: { r: '180deg' } },
+      { d: P(16, 43, 32, 43, 24, 35), f: 'middle', e: { sc: .2, d: .3 }, i: { k: 'tw', a: '1.12' } }] },
+    { n: 'Time: emptying', w: 'The hourglass with its sand shown: a small deep triangle still in the top, a pile building at the bottom. The top sand slowly shrinks.', parts: [
+      { d: P(9, 5, 39, 5, 24, 24) + P(24, 24, 39, 43, 9, 43), f: 'light', e: { sc: .6 } },
+      { d: P(16.5, 12.5, 31.5, 12.5, 24, 24), f: 'deep', o: [24, 24], e: { sc: .2, d: .12 }, i: { k: 'tw', a: '.75' } },
+      { d: P(13, 43, 35, 43, 24, 33), f: 'middle', o: [24, 43], e: { sc: .2, d: .2 }, i: { k: 'tw', a: '1.1' } }] },
+    { n: 'Time: diamond glass', w: 'Two diamonds stacked point to point, deep above and pale below: an hourglass in the synonyms’ diamond. It turns over as it arrives.', parts: [
+      { d: dia(24, 13.5, 11, 10.5), f: 'deep', o: [24, 24], e: { r: '180deg' } },
+      { d: dia(24, 34.5, 11, 10.5), f: 'light', o: [24, 24], e: { r: '180deg' } }] },
+    { n: 'Time: clock', w: 'A pale face with two deep hands: plain time. The long hand goes round slowly; the short one barely moves.', parts: [
+      { d: ci(24, 24, 19), f: 'light', e: { sc: .6 } },
+      { d: rect(22.5, 12, 3, 13.5), f: 'deep', o: [24, 24], e: { r: '-90deg', d: .1 }, i: { k: 'spin', dur: '120s' } },
+      { d: rect(23, 7, 2, 18.5), t: 'rotate(120 24 24)', f: 'middle', o: [24, 24], e: { r: '-180deg', d: .1 }, i: { k: 'spin', dur: '12s' } },
+      { d: ci(24, 24, 2.8), f: 'deep', e: { sc: .2, d: .2 } }] },
+    { n: 'Time: pendulum', w: 'A rod hanging from a pivot with a heavy disc at its end, swinging: time ticking away. It swings gently while on screen.', parts: [
+      { d: rect(23, 6, 2, 27) + ci(24, 35, 8.5), f: 'deep', o: [24, 6], e: { r: '30deg' }, i: { k: 'rock', a: '14deg' } },
+      { d: ci(24, 6, 3.5), f: 'middle', e: { sc: .2 } }] },
+    { n: 'Time: phases', w: 'Three moons in a row, crescent, half and full, each deeper: time passing by the oldest calendar there is. They fill in left to right.', parts: [
+      { d: ci(8, 24, 7.5), f: 'light', e: { sc: .2 }, hole: { d: ci(12, 20.5, 7) } },
+      { d: 'M24 16.5A7.5 7.5 0 0 1 24 31.5Z', f: 'middle', e: { sc: .2, d: .1 } },
+      { d: ci(40, 24, 7.5), f: 'deep', e: { sc: .2, d: .2 }, i: { k: 'tw', a: '.88' } }] },
+    { n: 'Nautilus', w: 'Six quarter discs spiralling inward, each smaller by the golden ratio: a shell that grew chamber by chamber, as a word grows through its history. They pop in from the largest.', parts: [
+      { d: wedge(29.2, 37.65, 27.3, 180, 270), f: 'deep', o: [29.2, 37.65], e: { sc: .3 } },
+      { d: wedge(29.2, 27.25, 16.9, 270, 360), f: 'middle', o: [29.2, 27.25], e: { sc: .3, d: .06 } },
+      { d: wedge(35.7, 27.25, 10.4, 0, 90), f: 'light', o: [35.7, 27.25], e: { sc: .3, d: .12 } },
+      { d: wedge(35.7, 31.15, 6.5, 90, 180), f: 'deep', o: [35.7, 31.15], e: { sc: .3, d: .18 } },
+      { d: wedge(33.1, 31.15, 3.9, 180, 270), f: 'middle', o: [33.1, 31.15], e: { sc: .3, d: .24 } },
+      { d: wedge(33.1, 29.85, 2.6, 270, 360), f: 'light', o: [33.1, 29.85], e: { sc: .3, d: .3 }, i: { k: 'tw', a: '.7' } }] },
+    { n: 'Ripple', w: 'A drop above two rings spreading on water: one small beginning, and everything it set moving. The rings widen out under the drop.', parts: [
+      { d: ell(24, 34, 19, 7) + ell(24, 34, 14.5, 4.6), f: 'light', e: { sc: .4, d: .14 }, i: { k: 'tw', a: '1.06' } },
+      { d: ell(24, 34, 10, 3.6) + ell(24, 34, 6, 1.8), f: 'middle', e: { sc: .3, d: .08 } },
+      { d: ci(24, 12, 6.5), f: 'deep', e: { dy: -10 }, i: { k: 'dy', a: '-1.4px' } }] },
+    { n: 'Delta', w: 'One point at the top fanning out into three widening streams, like a river delta: a single root spreading into many languages.', parts: [
+      { d: P(23, 8, 4, 40, 12, 43), f: 'light', o: [24, 8], e: { r: '24deg', d: .1 } },
+      { d: P(25, 8, 36, 43, 44, 40), f: 'middle', o: [24, 8], e: { r: '-24deg', d: .1 } },
+      { d: P(24, 8, 19.5, 44, 28.5, 44), f: 'deep', o: [24, 8], e: { sc: .2, d: .04 } },
+      { d: ci(24, 8, 4.5), f: 'deep', e: { sc: .2 } }] },
+    { n: 'Sundial', w: 'A dial face with its upright fin and a shadow cast across it: telling the time a word was born. The shadow swings slowly.', parts: [
+      { d: dome(24, 41, 19), f: 'light', e: { sc: .6 } },
+      { d: P(24, 41, 9, 32, 10, 36.5), f: 'middle', o: [24, 41], e: { r: '30deg', d: .2 }, i: { k: 'rock', a: '-10deg' } },
+      { d: P(24, 14, 24, 41, 34, 41), f: 'deep', e: { dy: 10, d: .08 } }] },
+    { n: 'Echoes', w: 'One disc with fainter, smaller copies trailing behind it to the left: the word, and the older forms it echoes. The echoes fall back one by one.', parts: [
+      { d: ci(7, 24, 4.5), f: 'light', e: { dx: 14, d: .16 } },
+      { d: ci(17.5, 24, 8), f: 'middle', e: { dx: 10, d: .08 }, i: { k: 'dx', a: '-1px' } },
+      { d: ci(32, 24, 12.5), f: 'deep', e: { sc: .4 } }] },
+    { n: 'First light', w: 'A half sun on the horizon with three short rays: the moment a word first appeared. The sun rises, then the rays.', parts: [
+      { d: rect(22.5, 4, 3, 10), f: 'middle', e: { sc: .2, d: .2 }, i: { k: 'tw', a: '.8' } },
+      { d: rect(22.5, 4, 3, 10), t: 'rotate(-42 24 34)', f: 'middle', e: { sc: .2, d: .24 } },
+      { d: rect(22.5, 4, 3, 10), t: 'rotate(42 24 34)', f: 'middle', e: { sc: .2, d: .28 } },
+      { d: dome(24, 37, 14), f: 'deep', e: { dy: 10 } },
+      { d: rect(4, 37, 40, 3.5), f: 'light', e: { sc: .3, d: .05 } }] },
+    { n: 'Doorways', w: 'Three arched doorways one inside another, each smaller and deeper: walking back through time to the oldest room. They recede inward.', parts: [
+      { d: tomb(6, 4, 36, 40), f: 'light', e: { sc: .6 } },
+      { d: tomb(13, 15, 22, 29), f: 'middle', o: [24, 44], e: { sc: .4, d: .08 } },
+      { d: tomb(19, 25, 10, 19), f: 'deep', o: [24, 44], e: { sc: .4, d: .16 }, i: { k: 'tw', a: '.9' } }] },
+    { n: 'Cairn', w: 'Stones balanced in a stack, largest at the bottom: a marker left where something began. The stones land one on another.', parts: [
+      { d: ell(24, 38.5, 17, 5.5), f: 'deep', e: { dy: -6 } },
+      { d: ell(24, 27.5, 12.5, 5), f: 'middle', e: { dy: -8, d: .08 } },
+      { d: ell(24, 18, 8.5, 4.3), f: 'light', e: { dy: -10, d: .16 } },
+      { d: ell(24, 10, 4.5, 3), f: 'middle', e: { dy: -12, d: .24 }, i: { k: 'dy', a: '-1.2px' } }] },
+  ] },
+  // The word page's four, unchanged, for comparison.
+  ref: { label: 'Word page', fam: 'ultramarine', opts: [
+    { n: 'Definitions', fam: 'ultramarine', parts: [{ d: STARBURST, f: 'deep', e: { sc: .4, r: '-120deg' }, i: { k: 'spin' } }] },
+    { n: 'Examples', fam: 'amber', parts: [
+      { d: QUOTE(7), f: 'deep', e: { dx: -10 }, i: { k: 'dy', a: '-1.6px' } },
+      { d: QUOTE(26), f: 'middle', e: { dx: -10, d: .09 }, i: { k: 'dy', a: '-1.6px', id: '.3s' } }] },
+    { n: 'Synonyms', fam: 'mint', parts: [
+      { d: P(4, 24, 16, 9, 28, 24, 16, 39), f: 'deep', i: { k: 'dx', a: '-1.6px' } },
+      { d: P(20, 24, 32, 9, 44, 24, 32, 39), f: 'middle', blend: true, e: { dx: -12, d: .12 }, i: { k: 'dx', a: '1.6px' } }] },
+    { n: 'Antonyms', fam: 'crimson', parts: [
+      { d: 'M22.5 9A15 15 0 0 0 22.5 39Z', f: 'deep', e: { dx: 4 }, i: { k: 'dx', a: '-1.6px' } },
+      { d: 'M25.5 9A15 15 0 0 1 25.5 39Z', f: 'light', e: { dx: -4 }, i: { k: 'dx', a: '1.6px' } }] },
+  ] },
+};
+const ORDER = ['menu', 'heart', 'all', 'coll', 'origin'];
+
+// ---------- Colour ----------
+const full = h => h.length === 4 ? '#' + [...h.slice(1)].map(c => c + c).join('') : h;
+const mix = (a, b, k) => { a = full(a); b = full(b); const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16)); return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+const ACCENTS = { // name, light fill, dark fill, light glyph, dark glyph (Theme.swift Accent)
+  ink: ['Ink', '#121212', '#F5F5F5', '#FFFFFF', '#000000'], graphite: ['Graphite', '#3A3A3C', '#B8B8BE', '#FFFFFF', '#000000'],
+  ultramarine: ['Ultramarine', '#2B44D6', '#6C82F2', '#FFFFFF', '#121212'], forest: ['Forest', '#1E6B47', '#5DBB8A', '#FFFFFF', '#121212'],
+  plum: ['Plum', '#5E2B96', '#A47BDE', '#FFFFFF', '#121212'], teal: ['Teal', '#0B6E73', '#39B0B2', '#FFFFFF', '#121212'],
+  saffron: ['Saffron', '#C98A12', '#D9A42E', '#121212', '#121212'], orange: ['Orange', '#C44C23', '#E66D37', '#FFFFFF', '#121212'],
+};
+const COLLS = { peach: ['#FF7A33', '#FF8A4A'], butter: ['#FFBB00', '#FFC61A'], lime: ['#7FCC00', '#93DB1A'], mint: ['#00C27A', '#1FD18E'],
+  aqua: ['#00B8C2', '#1AC8D1'], sky: ['#1F8FFF', '#3DA0FF'], periwinkle: ['#5B6BFF', '#7381FF'], lavender: ['#9F55F2', '#B06FF5'] };
+// (light, middle, deep) per family, dark set then light set, as SectionMotif. The first four are the word page's.
+const FAM = {
+  ultramarine: [['#A9C6FF', '#6F8DF5', '#3A4ED2'], ['#7D98F6', '#4466E6', '#2C3BC0']],
+  amber: [['#FFDDA0', '#F2B04F', '#D9801A'], ['#F0A23A', '#D9801A', '#A85A0C']],
+  mint: [['#BDEED2', '#6CC99D', '#2A9068'], ['#4FB888', '#2A9068', '#16674A']],
+  crimson: [['#FFC2C6', '#EE5A66', '#B71C33'], ['#F07580', '#D3313F', '#99142A']],
+  slate: [['#CBD3EA', '#8D9AC2', '#56639A'], ['#8E9BC2', '#5D6B9A', '#38446F']],
+  teal: [['#B4F0EC', '#4CC9C1', '#12908A'], ['#48C0B8', '#15968F', '#0B6A66']],
+  violet: [['#E4CEFF', '#B47FF6', '#7C3DD2'], ['#B488F2', '#8E44D6', '#62259F']],
+  rose: [['#FFC8D8', '#F47E9E', '#C83E69'], ['#F28AA8', '#DA4F78', '#A62653']],
+  clay: [['#FFD6C2', '#E2906A', '#B0582F'], ['#E49A76', '#BC643A', '#86401C']],
+  gold: [['#FFE6A3', '#F1C449', '#C99312'], ['#EDC046', '#C99512', '#8F6500']],
+};
+const FAM_NAME = { slate: 'Slate', teal: 'Teal', violet: 'Violet', rose: 'Rose', gold: 'Gold' };
+
+// [pale, light, middle, deep]: a deep piece sweeps light → deep, middle light → middle, light pale → light.
+function tonesFor(fam, coll) {
+  const dark = S.theme === 'dark';
+  if (fam === 'glyph') { // inside the accent circle, in its glyph colour
+    const a = ACCENTS[S.accent], fill = dark ? a[2] : a[1], g = dark ? a[4] : a[3];
+    return [mix(g, fill, .35), mix(g, fill, .3), mix(g, fill, .12), g];
+  }
+  let set;
+  if (fam === 'accent') {
+    if (S.accent === 'ink' || S.accent === 'graphite') {
+      const base = dark ? ACCENTS[S.accent][2] : ACCENTS[S.accent][1];
+      return dark ? ['#7a7a7a', '#8f8f8f', mix(base, '#000', .25), base] : ['#d0d0d0', '#b9b9b9', mix(base, '#fff', .3), base];
+    }
+    const b = dark ? ACCENTS[S.accent][2] : ACCENTS[S.accent][1];
+    set = dark ? [mix(b, '#fff', .55), b, mix(b, '#000', .15)] : [mix(b, '#fff', .4), b, mix(b, '#000', .2)];
+  } else if (fam === 'collection') {
+    const b = COLLS[coll || 'peach'][dark ? 1 : 0];
+    set = dark ? [mix(b, '#fff', .6), b, mix(b, '#000', .12)] : [mix(b, '#fff', .35), b, mix(b, '#000', .22)];
+  } else set = FAM[fam][dark ? 0 : 1];
+  const [a, m, b] = set;
+  if (dark) return ['#ffffff', mix(a, '#fff', .15), mix(m, '#fff', .12), mix(b, '#fff', .25)];
+  return [mix(a, '#fff', .45), a, m, b];
+}
+
+// ---------- Rendering ----------
+let uid = 0;
+function motif(key, idx, { fam, coll, op = 1, play = true, row = 0 } = {}) {
+  const opt = T[key].opts[idx], id = 'g' + (++uid);
+  const parts = opt.set ? opt.set[row % opt.set.length] : opt.parts;
+  const famKey = fam || (S.colour === 'accent' && !['ref', 'ai', 'coll', 'origin'].includes(key) ? 'accent'
+    : key === 'menu' && S.menuFam !== 'each' ? S.menuFam : opt.fam || T[key].fam);
+  const [pale, light, middle, deep] = tonesFor(famKey, coll);
+  const stops = { deep: [light, deep], middle: [light, middle], light: [pale, light] };
+  const blend = S.theme === 'dark' ? 'screen' : 'multiply';
+  let defs = '', body = '';
+  parts.forEach((p, i) => {
+    const gid = `${id}p${i}`, [a, b] = stops[p.f];
+    const units = p.sw ? 'gradientUnits="userSpaceOnUse" x1="8" y1="8" x2="40" y2="40"' : 'x1="0" y1="0" x2="1" y2="1"';
+    defs += `<linearGradient id="${gid}" ${units}><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+    let mask = '';
+    if (p.hole) { defs += `<mask id="${gid}m" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><rect width="48" height="48" fill="#fff"/><path d="${p.hole.d}"${p.hole.t ? ` transform="${p.hole.t}"` : ''} fill="#000"/></mask>`; mask = ` mask="url(#${gid}m)"`; }
+    const look = p.sw ? `fill="none" stroke="url(#${gid})" stroke-width="${p.sw}" stroke-linecap="round"` : `fill="url(#${gid})" fill-rule="evenodd"`;
+    const shape = `<path d="${p.d}" ${look}${p.t ? ` transform="${p.t}"` : ''}${mask}/>`;
+    const org = p.o ? `transform-box:view-box;transform-origin:${p.o[0]}px ${p.o[1]}px;` : '';
+    const e = p.e || {}, iv = p.i;
+    const ev = play ? `--dx:${e.dx || 0}px;--dy:${e.dy || 0}px;--r:${e.r || '0deg'};--sc:${e.sc ?? 1};--d:${e.d || 0}s;` : '';
+    const inner = iv ? `<g class="pi i-${iv.k}" style="${org}--a:${iv.a ?? ''};--id:${iv.id || '0s'};--dur:${iv.dur || '30s'}">${shape}</g>` : shape;
+    body += `<g class="${play ? 'pe' : ''}" style="${org}${ev}${p.blend ? `mix-blend-mode:${blend};` : ''}">${inner}</g>`;
+  });
+  return `<svg class="${play ? 'mo' : ''}" viewBox="0 0 48 48" style="opacity:${op};isolation:isolate"><defs>${defs}</defs>${body}</svg>`;
+}
+const slot = (key, size, o = {}) => `<span class="m${o.hl ? ' hl' : ''}" style="width:${size}px;height:${size}px">${motif(key, S.pick[key], o)}</span>`;
+
+// ---------- State ----------
+const S = { tab: 'menu', pick: { menu: 0, heart: 0, all: 0, coll: 0, origin: 0 }, theme: 'light', idle: 'loop',
+  accent: 'ink', colour: 'own', menuFam: 'each', house: 'accent', wm: 'faint', scene: 'deck', votes: {} };
+try { Object.assign(S, JSON.parse(localStorage.getItem('chrome-motif-picker-v3') || '{}')); } catch (e) {}
+if (!S.searchV2) { for (const k in S.votes) if (k.startsWith('search:')) delete S.votes[k]; S.searchV2 = true; }
+if (S.pick.origin == null) S.pick.origin = 0;
+if (!S.menuV4) { S.pick.menu = 0; for (const k in S.votes) if (k.startsWith('menu:')) delete S.votes[k]; S.menuV4 = true; }
+if (!S.menuFam) S.menuFam = 'each';
+if (!S.originDots) { S.pick.origin = 1; S.tab = 'origin'; S.scene = 'word'; S.originDots = true; }
+if (!S.originV3) { S.pick.origin = 0; for (const k in S.votes) if (k.startsWith('origin:')) delete S.votes[k]; S.originV3 = true; }
+if (!S.originV2) { S.pick.origin = 0; for (const k in S.votes) if (k.startsWith('origin:')) delete S.votes[k]; S.originV2 = true; }
+for (const k in S.pick) if (!T[k] || S.pick[k] >= T[k].opts.length) S.pick[k] = 0;
+const save = () => { try { localStorage.setItem('chrome-motif-picker-v3', JSON.stringify(S)); } catch (e) {} };
+const SCENE_OF = { menu: 'deck', heart: 'deck', all: 'coll', coll: 'coll', origin: 'word' };
+if (!ORDER.includes(S.tab)) S.tab = 'menu';
+if (!SCENE_OF[S.tab] || S.scene === 'ask') S.scene = SCENE_OF[S.tab];
+
+// ---------- Scenes ----------
+const chev = '<svg class="chev" viewBox="0 0 12 12"><path d="M4 2l4 4-4 4"/></svg>';
+function deck() {
+  const a = ACCENTS[S.accent], dark = S.theme === 'dark', hl = S.tab;
+  const wmOp = S.wm === 'faint' ? .07 : (dark ? .26 : .2);
+  return `<div class="chrome">${slot('menu', 30, { hl: hl === 'menu' })}</div>
+    <div class="card"><p class="cw">Lambent</p><p class="cd">Softly bright or radiant; playing lightly over a surface</p>
+      <span class="wm${hl === 'heart' ? ' hl' : ''}">${motif('heart', S.pick.heart, { op: wmOp })}</span></div>
+    <div class="bar"><span class="ctr">3<span>/20</span></span>
+      <span class="fab" style="background:${dark ? a[2] : a[1]}"><svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:none;stroke:${dark ? a[4] : a[3]};stroke-width:2.6;stroke-linecap:round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></span></div>`;
+}
+function coll() {
+  const hl = S.tab, rows = [['Evening reading', 'peach', 24], ['Latin roots', 'sky', 17], ['For the essay', 'lavender', 9], ['Kind words', 'mint', 31], ['Rare finds', 'butter', 6], ['Sounds', 'aqua', 12]];
+  return `<div class="chrome">${slot('menu', 30)}</div><div class="card"></div><div class="dim"></div>
+    <div class="sheet"><div class="shead"><span class="sbtn"><svg viewBox="0 0 18 18"><path d="M11 3L5 9l6 6"/></svg></span><b>Collections</b>
+      <span class="sbtn"><svg viewBox="0 0 18 18"><path d="M3 15l1-4 8-8 3 3-8 8z"/></svg></span></div>
+      <div class="tiles"><div class="tile">${slot('all', 32, { hl: hl === 'all' })}<b>All words</b><small>214 words</small></div>
+        <div class="tile">${slot('heart', 32, { hl: hl === 'heart' })}<b>Favorites</b><small>38 words</small></div></div>
+      ${rows.map(([n, c, k], i) => `<div class="row">${slot('coll', 28, { coll: c, row: i, hl: hl === 'coll' && i === 0 })}${n}<small>${k}</small>${chev}</div>`).join('')}
+    </div>`;
+}
+function word() {
+  const lbl = (m, t, hl) => `<div class="wl">${m}<span${hl ? ' class="hlt"' : ''}>${t}</span></div>`;
+  const ref = k => `<span class="m" style="width:32px;height:32px">${motif('ref', k)}</span>`;
+  return `<div class="wtop"><span class="sbtn"><svg viewBox="0 0 18 18"><path d="M11 3L5 9l6 6"/></svg></span></div>
+    <div class="whead">Lambent</div>
+    <div class="wbody">
+      ${lbl(ref(0), 'Definitions')}
+      <p class="wdef"><b>a.</b>Softly bright or radiant</p>
+      ${lbl(ref(1), 'Examples')}
+      <p class="wdef">“The lambent glow of the candles.”</p>
+      ${lbl(slot('origin', 32, { hl: S.tab === 'origin' }), 'Origin', true)}
+      <p class="wdef">From Latin <i>lambere</i>, “to lick”: a flame that licks lightly over a surface. English, mid 17th century.</p>
+    </div>`;
+}
+function renderScreen() {
+  const el = document.getElementById('screen');
+  el.dataset.theme = S.theme;
+  el.classList.toggle('still', S.idle === 'still');
+  el.innerHTML = `<div class="notch"></div><div class="clock">9:41</div>` + ({ deck, coll, word })[S.scene]();
+}
+
+// ---------- Panel ----------
+const $ = id => document.getElementById(id);
+const VOTE = { up: '👍', down: '👎' };
+function renderPanel() {
+  const t = T[S.tab], i = S.pick[S.tab], o = t.opts[i];
+  $('tabs').innerHTML = ORDER.map(k => `<button data-k="${k}" aria-pressed="${k === S.tab}">${T[k].label}</button>`).join('');
+  $('round').textContent = t.label;
+  $('name').textContent = `${String.fromCharCode(97 + i)}. ${o.n}`;
+  $('where').textContent = t.where;
+  $('desc').textContent = o.w;
+  $('count').textContent = `${i + 1} / ${t.opts.length}`;
+  const fam = t.fam === 'collection' ? { coll: 'peach' } : {};
+  $('strip').innerHTML = t.opts.map((x, j) => { const v = S.votes[`${S.tab}:${j}`];
+    return `<button data-j="${j}" aria-pressed="${j === i}"><span class="sw">${motif(S.tab, j, { ...fam, play: false })}</span>${String.fromCharCode(97 + j)}. ${x.n}<span class="v">${v ? VOTE[v] : ''}</span></button>`; }).join('');
+  $('ref').innerHTML = T.ref.opts.map((x, j) => `<button tabindex="-1"><span class="sw">${motif('ref', j, { play: false })}</span>${x.n}</button>`).join('');
+  const big = $('big');
+  big.style.background = S.theme === 'dark' ? '#1c1c1c' : '#e4e4e4';
+  big.className = 'big app' + (S.idle === 'still' ? ' still' : ''); big.dataset.theme = S.theme;
+  big.innerHTML = `<span>${motif(S.tab, i, fam)}</span>`;
+  const cols = Object.keys(COLLS);
+  $('sizes').innerHTML = o.set ? o.set.map((_, r) => `<span title="${o.setNames[r]}" style="width:30px;height:30px">${motif(S.tab, i, { coll: cols[r % cols.length], row: r, play: false })}</span>`).join('')
+    : [44, 30, 22].map(s => `<span style="width:${s}px;height:${s}px">${motif(S.tab, i, { ...fam, play: false })}</span>`).join('');
+  const v = S.votes[`${S.tab}:${i}`];
+  document.querySelectorAll('.verdict button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+  const liked = ORDER.flatMap(k => T[k].opts.map((x, j) => S.votes[`${k}:${j}`] === 'up' ? `${T[k].label}: ${x.n}` : null)).filter(Boolean);
+  $('tally').textContent = liked.length ? `Liked: ${liked.join(' · ')}` : 'Tap 👍 on the ones you like; arrows or the strip to move.';
+  for (const [g, k] of [['colour', 'colour'], ['theme', 'theme'], ['idle', 'idle'], ['wm', 'wm'], ['scene', 'scene']])
+    $(g).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S[k]));
+  const MF = ['slate', 'ultramarine', 'teal', 'mint', 'gold', 'amber', 'clay', 'rose', 'violet'];
+  $('menufam').innerHTML = `<button data-k="each" aria-pressed="${S.menuFam === 'each'}" title="Each its own" style="--c:conic-gradient(${MF.map(f => FAM[f][1][1]).join(',')})"></button>` + MF.map(f => `<button data-k="${f}" aria-pressed="${S.menuFam === f}" title="${f}" style="--c:linear-gradient(135deg, ${FAM[f][1][0]}, ${FAM[f][1][2]})"></button>`).join('');
+  $('accents').innerHTML = Object.entries(ACCENTS).map(([k, a]) => `<button data-k="${k}" aria-pressed="${k === S.accent}" title="${a[0]}" style="--c:${S.theme === 'dark' ? a[2] : a[1]}"></button>`).join('');
+}
+function render() { renderPanel(); renderScreen(); save(); }
+
+$('tabs').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S.tab = k; S.scene = SCENE_OF[k]; render(); };
+$('strip').onclick = e => { const j = e.target.closest('button')?.dataset.j; if (j == null) return; S.pick[S.tab] = +j; render(); };
+const step = d => { const n = T[S.tab].opts.length; S.pick[S.tab] = (S.pick[S.tab] + d + n) % n; render(); };
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+$('replay').onclick = render;
+document.querySelector('.verdict').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; const k = `${S.tab}:${S.pick[S.tab]}`; S.votes[k] = S.votes[k] === v ? undefined : v; render(); };
+for (const g of ['colour', 'theme', 'idle', 'wm', 'scene']) $(g).onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S[g] = k; render(); };
+$('menufam').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S.menuFam = k; render(); };
+$('accents').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S.accent = k; render(); };
+document.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+$('copy').onclick = () => {
+  const lines = ORDER.map(k => { const j = S.pick[k], votes = T[k].opts.map((x, n) => S.votes[`${k}:${n}`] ? `${x.n} ${VOTE[S.votes[`${k}:${n}`]]}` : null).filter(Boolean);
+    return `${T[k].label}: showing ${String.fromCharCode(97 + j)}. ${T[k].opts[j].n}${votes.length ? ` (votes: ${votes.join(', ')})` : ''}`; });
+  lines.push(`Colour ${S.colour === 'own' ? 'own family each' : 'accent ' + ACCENTS[S.accent][0]} · card heart ${S.wm} · ${S.idle}`);
+  const text = lines.join('\n'); const b = $('copy');
+  (navigator.clipboard?.writeText(text) || Promise.reject()).then(() => { b.textContent = 'Copied'; }, () => { prompt('Copy:', text); }).finally(() => setTimeout(() => b.textContent = 'Copy choices', 1400));
+};
+render();
+</script>
+</body>
+</html>

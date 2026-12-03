@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forming Card Definitions</title>
+<style>
+:root {
+  --fg: var(--foreground, #161616); --muted-fg: var(--muted-foreground, #6b6b6b); --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 8px 0; font-family: var(--font-sans, var(--sf)); color: var(--fg); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: start; max-width: 1000px; margin: 0 auto; }
+@media (max-width: 660px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+/* ---------- Panel ---------- */
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 24px; margin: 0 0 8px; letter-spacing: -.01em; }
+.desc { font-size: 15px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 18px; max-width: 440px; }
+.desc b { color: var(--fg); font-weight: 600; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.ghost { font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+
+/* ---------- Phone ---------- */
+.stage { position: relative; width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: calc(54px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .8; flex: none; }
+@media (max-width: 420px) { .stage { --s: .76; } }
+.screen { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none;
+  --page: #f6f6f6; --card: #e4e4e4; --control: #d5d5d5; --ink: #121212; --ink3: #595959; --ink4: #808080;
+}
+.screen[data-theme="dark"] { --page: #000000; --card: #1c1c1c; --control: #292929; --ink: #f5f5f5; --ink3: #999999; --ink4: #6b6b6b; }
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; z-index: 20; }
+.screen[data-theme="dark"] .island { box-shadow: 0 0 0 1px #1a1a1a; }
+.clock { position: absolute; top: 20px; left: 48px; font-size: 17px; font-weight: 600; z-index: 20; }
+
+/* Search, fogged behind the card (Backdrop: fog 70% + 2 pt blur) */
+.behind { position: absolute; inset: 0; opacity: .3; filter: blur(2px); }
+.sfield { position: absolute; top: 64px; left: 20px; right: 20px; height: 48px; border-radius: 24px; background: var(--control); display: flex; align-items: center; padding: 0 18px; font-size: 19px; font-weight: 600; }
+.results { position: absolute; top: 132px; left: 28px; right: 28px; }
+.results div { font-size: 26px; font-weight: 700; padding: 13px 0; }
+.results div:nth-child(n+2) { color: var(--ink3); }
+
+/* ---------- Card: CardFace as it is today (pre-scale 342 × 479, shown at 0.8) ---------- */
+.card { position: absolute; left: 50%; top: 384px; width: 342px; height: 479px; border-radius: 28px; background: var(--card); z-index: 5; overflow: hidden;
+  transform: translate(-50%, -50%) scale(.8); padding: 32px 32px 28px; display: flex; flex-direction: column;
+  transition: opacity 280ms cubic-bezier(.23,1,.32,1), filter 380ms cubic-bezier(.23,1,.32,1), top 400ms cubic-bezier(.34,1.3,.64,1); }
+.w { font-size: 44px; font-weight: 700; letter-spacing: -.6px; line-height: 1.05; margin: 0 0 20px; }
+.defs { display: grid; gap: 24px; }
+/* The rest of the entry: tiny and faint, pinned to the card's foot */
+.more { margin-top: auto; padding-top: 16px; font-size: 15px; font-weight: 500; color: var(--ink4); text-align: center; }
+/* The word page's lettering: a small faint (a) in its own column, on the first line's baseline */
+.ent { display: grid; grid-template-columns: 28px 1fr; align-items: baseline; }
+.mk { font-size: 17px; font-weight: 400; color: var(--ink4); }
+.d { font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 1.2; color: var(--ink3); margin: 0; }
+
+/* Forming replay: the word first, then the definitions rising 8 pt into focus */
+.fx { transition: opacity 300ms cubic-bezier(.23,1,.32,1), filter 300ms cubic-bezier(.23,1,.32,1), transform 300ms cubic-bezier(.23,1,.32,1); }
+.forming .card { filter: blur(14px); opacity: 0; top: 504px; }
+.forming .fx { opacity: 0; filter: blur(6px); transform: translateY(8px); }
+.forming .acts, .forming .back { opacity: 0; filter: blur(4px); }
+
+/* Actions (WordSheet: Ask AI + Add, 56 pt, under the card) */
+.acts { position: absolute; left: 50%; top: 595.6px; transform: translateX(-50%); width: 273.6px; height: 56px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; z-index: 6;
+  transition: opacity 250ms cubic-bezier(.23,1,.32,1) 900ms, filter 250ms cubic-bezier(.23,1,.32,1) 900ms; }
+.act { border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 600; }
+.ask { background: var(--control); color: var(--ink); }
+.add { background: var(--ink); color: var(--page); }
+.back { position: absolute; bottom: 50px; left: 0; right: 0; text-align: center; font-size: 17px; font-weight: 600; z-index: 6;
+  transition: opacity 250ms cubic-bezier(.23,1,.32,1) 900ms, filter 250ms cubic-bezier(.23,1,.32,1) 900ms; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage"><div class="screen" id="screen" data-theme="light">
+    <div class="island"></div><div class="clock">9:41</div>
+    <div class="behind"><div class="sfield" id="sfield"></div><div class="results" id="results"></div></div>
+    <div id="layer">
+      <div class="card"><p class="w fx" id="w"></p><div class="defs" id="defs"></div><div class="more fx" id="more" style="transition-delay:600ms"></div></div>
+      <div class="acts">
+        <div class="act ask"><svg width="17" height="17" viewBox="0 0 24 24"><path d="M12 2.5c.6 4.9 2.6 6.9 7.5 7.5-4.9.6-6.9 2.6-7.5 7.5-.6-4.9-2.6-6.9-7.5-7.5 4.9-.6 6.9-2.6 7.5-7.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" transform="translate(0 2)"/></svg>Ask AI</div>
+        <div class="act add"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Add</div>
+      </div>
+      <div class="back">Back</div>
+    </div>
+  </div></div>
+
+  <div class="panel">
+    <p class="round">Search's forming card</p>
+    <h2 class="name">Top two definitions, today's look</h2>
+    <p class="desc">The same card as today, with <b>the top two definitions</b> instead of one, lettered <b>(a) (b)</b> like the word's page. Two definitions are 28 pt with a 24 pt gap; a long pair shrinks together, never below 22 pt. A word with <b>one definition</b> keeps today's 30 pt and no letter, exactly like the Today view. At the foot of the card, small and faint: <b>+N more</b>, the rest of the entry, which the word's page already holds.</p>
+    <div class="tools"><div class="seg" role="group" aria-label="Version" id="ver"></div></div>
+    <div class="tools"><div class="seg" role="group" aria-label="Word" id="words"></div></div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Appearance">
+        <button data-theme-btn="light" aria-pressed="true">Light</button>
+        <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button class="ghost" id="replay">Replay forming</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Real Wiktionary senses: the ones the app's ranker puts first.
+const WORDS = [
+  { w: 'sanguine', total: 13, shown: ['Having the colour of blood; blood red.', 'Anticipating the best; optimistic; confident; full of hope.', 'Blood colour; red.'] },
+  { w: 'lambent', total: 3, shown: ['Brushing or flickering gently over a surface.', 'Glowing or luminous, but lacking heat.', 'Exhibiting lightness or brilliance of wit; clever or witty without unkindness.'] },
+  { w: 'temper', total: 22, shown: ['A general tendency or orientation towards a certain type of mood; a habitual way of thinking, behaving or reacting.', 'A tendency to become angry.', 'To moderate or control.'] },
+  { w: 'transfer', total: 20, shown: ['To move or pass from one place, person or thing to another.', 'To arrange for something to belong to or be officially controlled by somebody else.', 'The act of conveying or removing something from one place, person or thing to another.'] },
+];
+const VERSIONS = ['Today (and one-definition words)', 'Top two'];
+const $ = id => document.getElementById(id);
+const screen = $('screen'), layer = $('layer');
+let wi = 0, vi = 1;
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+function render() {
+  const W = WORDS[wi], defs = W.shown.slice(0, vi === 0 ? 1 : 2);
+  const rest = W.total - defs.length;
+  $('sfield').textContent = W.w.slice(0, 4);
+  $('results').innerHTML = [W.w, W.w + 's', W.w.slice(0, 4) + 'ness', W.w.slice(0, 3) + 'ity'].map(x => `<div>${x}</div>`).join('');
+  $('w').textContent = W.w;
+  const lettered = defs.length > 1;
+  $('defs').innerHTML = defs.map((d, i) => lettered
+    ? `<div class="ent fx" style="transition-delay:${380 + i * 100}ms"><span class="mk">(${'abc'[i]})</span><p class="d">${cap(d)}</p></div>`
+    : `<p class="d fx" style="transition-delay:380ms">${cap(d)}</p>`).join('');
+  $('more').textContent = vi === 1 && rest > 0 ? `+${rest} more` : '';
+  // One definition: today's 30 pt. Two: 28 pt. Shrinks together to fit, never below 22 pt.
+  const card = layer.querySelector('.card');
+  let size = defs.length > 1 ? 28 : 30;
+  const fit = () => card.querySelectorAll('.d').forEach(d => d.style.fontSize = size + 'px');
+  fit();
+  while (card.scrollHeight > card.clientHeight && size > 22) { size -= 1; fit(); }
+  $('ver').innerHTML = VERSIONS.map((v, i) => `<button data-v="${i}" aria-pressed="${i === vi}">${v}</button>`).join('');
+  $('words').innerHTML = WORDS.map((x, i) => `<button data-w="${i}" aria-pressed="${i === wi}">${cap(x.w)}</button>`).join('');
+  document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { wi = +b.dataset.w; render(); replay(); });
+  document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { vi = +b.dataset.v; render(); });
+}
+
+function replay() {
+  layer.classList.add('forming');
+  void layer.offsetHeight;
+  requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.remove('forming')));
+}
+
+$('replay').onclick = replay;
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.onclick = () => {
+  screen.dataset.theme = b.dataset.themeBtn;
+  document.querySelectorAll('[data-theme-btn]').forEach(x => x.setAttribute('aria-pressed', x === b));
+});
+render();
+</script>
+</body>
+</html>

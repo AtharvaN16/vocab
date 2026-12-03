@@ -45,6 +45,13 @@ enum Engine: String, CaseIterable, Identifiable {
             return TemplateExplainer()
         }
     }
+
+    /// The cloud model, when there's a key for it: one typed in Settings, or in Debug builds
+    /// the one from app/.env. For asks that need more than the on-device model knows.
+    static func cloud(groqKey: String, groqModel: String) -> GroqExplainer? {
+        let key = GroqExplainer.effectiveKey(groqKey)
+        return key.isEmpty ? nil : GroqExplainer(key: key, model: groqModel)
+    }
 }
 
 enum TutorPrompt {

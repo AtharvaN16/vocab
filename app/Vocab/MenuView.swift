@@ -24,6 +24,7 @@ struct MenuView: View {
 
     private enum Page { case menu, collections, editCollections }
     @State private var page = Page.menu
+    @AppStorage("speechAccent") private var speechAccentRaw = SpeechAccent.american.rawValue
     /// Bumps on every choice: drives the haptic.
     @State private var picks = 0
     /// Bumps when holding a row opens the editor: drives its heavier haptic.
@@ -65,7 +66,9 @@ struct MenuView: View {
 
             section("Appearance") { appearancePicker }
 
-            section("Accent", footer: "Colours the Search button on the home screen and the Study button in a collection.") { accentPicker }
+            section("Accent", footer: "Colours the Search button on the home screen, the Study button in a collection and the bookmark when you pull a card down.") { accentPicker }
+
+            section("Pronunciation") { speechAccentPicker }
 
             section("AI", footer: "Automatic uses Apple's on-device model when it's available, then Groq (debug builds with a key), then plain dictionary templates.") {
                 ForEach(Engine.allCases) { engineRow($0) }
@@ -105,16 +108,16 @@ struct MenuView: View {
     // MARK: Collections
 
     /// The built-in two as tiles side by side (All words, Favorites), then the
-    /// user's collections as rows with their colour dots. Tap any to open it on
+    /// user's collections as rows with their colour marks. Tap any to open it on
     /// the deck. Edit (top right), or holding a row, opens the same editor as Save to's.
     private var collectionsPage: some View {
         sheetPage(spacing: 8) {
             HStack(spacing: 8) {
-                tile(systemImage: "rectangle.stack", title: "All words", count: allWords.count) {
+                tile(motif: .allWords, title: "All words", count: allWords.count) {
                     show(.all)
                 }
                 if let favorites = collections.first(where: \.isFavorites) {
-                    tile(systemImage: "heart", title: favorites.name, count: favorites.words.count) {
+                    tile(motif: .favorites, title: favorites.name, count: favorites.words.count) {
                         show(.collection(favorites))
                     }
                 }
@@ -122,10 +125,13 @@ struct MenuView: View {
             // A little more air between the built-in tiles and the user's own.
             .padding(.bottom, 12)
             ForEach(collections.filter { !$0.isFavorites }) { c in
-                HoldButton(onTap: { show(.collection(c)) }, onHold: editFromHold) {
+                let empty = c.words.isEmpty
+                // An empty collection has nothing to open, but holding still edits.
+                HoldButton(onTap: { if !empty { show(.collection(c)) } }, onHold: editFromHold) {
                     MenuRow(title: c.name, count: c.words.count) {
-                        CollectionDot(color: c.color)
-                    } trailing: { chevron }
+                        CollectionMark(color: c.color)
+                    } trailing: { chevron.opacity(empty ? 0 : 1) }
+                    .opacity(empty ? Self.emptyOpacity : 1)
                     .background(Theme.row, in: Self.rowShape)
                 }
                 .accessibilityLabel("\(c.name), \(c.words.count) words")
@@ -150,18 +156,22 @@ struct MenuView: View {
             .font(.subheadline.weight(.semibold)).foregroundStyle(.ink4)
     }
 
-    /// A squarish built-in tile: icon on top, name and count at the bottom.
-    private func tile(systemImage: String, title: String, count: Int,
+    /// Contents of an empty collection's tile or row: there is nothing to open.
+    private static let emptyOpacity = 0.4
+
+    /// A squarish built-in tile: its motif on top, name and count at the bottom.
+    /// With no words it is disabled and its contents dim.
+    private func tile(motif: SectionMotif.Kind, title: String, count: Int,
                       action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
-                Image(systemName: systemImage)
-                    .font(.title3).foregroundStyle(.ink3)
+                SectionMotif(kind: motif, size: 32)
                 Spacer(minLength: 12)
                 Text(title).font(.headline).foregroundStyle(.ink).lineLimit(1)
                 Text("\(count) \(count == 1 ? "word" : "words")")
                     .font(.subheadline).foregroundStyle(.ink3)
             }
+            .opacity(count == 0 ? Self.emptyOpacity : 1)
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 112)
@@ -170,6 +180,7 @@ struct MenuView: View {
             .accessibilityElement(children: .combine)
         }
         .buttonStyle(PressStyle(pressedScale: 0.97))
+        .disabled(count == 0)
     }
 
     private func editFromHold() {
@@ -244,6 +255,43 @@ struct MenuView: View {
                                     .fill(Theme.sheet)
                                     .shadow(color: .black.opacity(0.08), radius: 4, y: 1)
                                     .matchedGeometryEffect(id: "thumb", in: segment)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(PressStyle(pressedScale: 0.97))
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(Theme.row, in: Capsule())
+    }
+
+    // MARK: Pronunciation
+
+    /// Two pills on the same grey track as Appearance. Picking a side says "pronunciation"
+    /// in that voice, so the change can be heard.
+    private var speechAccentPicker: some View {
+        HStack(spacing: 0) {
+            ForEach(SpeechAccent.allCases, id: \.self) { a in
+                let on = speechAccentRaw == a.rawValue
+                Button {
+                    guard !on else { return }
+                    picks += 1
+                    withAnimation(.snappy(duration: 0.3)) { speechAccentRaw = a.rawValue }
+                    Speaker.say("pronunciation")
+                } label: {
+                    Text(a.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(on ? .ink : .ink3)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
+                        .background {
+                            if on {
+                                Capsule()
+                                    .fill(Theme.sheet)
+                                    .shadow(color: .black.opacity(0.08), radius: 4, y: 1)
+                                    .matchedGeometryEffect(id: "accentThumb", in: segment)
                             }
                         }
                         .contentShape(Capsule())

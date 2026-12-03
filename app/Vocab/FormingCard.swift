@@ -7,6 +7,10 @@ struct GenerateJob: Identifiable, Equatable {
     var title: String
     /// The definition slot. A word's arrives from Wiktionary while the card is still soft.
     var body: String?
+    /// Search: the next definition after `body`, shown lettered under it. Set before `body`.
+    var alsoMeans: [String] = []
+    /// Search: how many more definitions the entry has, said small at the card's foot.
+    var moreCount = 0
 
     init(tag: PillTag, hostWord: String) {
         self.tag = tag
@@ -162,7 +166,8 @@ struct GenerateStage: View {
             // A staying card (Search) is all there is to look at: the page goes deep.
             withAnimation(.strongEaseOut(on ? 0.3 : 0.25)) { pageCover?(on ? (stays ? .deep : .standard) : nil) }
         }
-        .modifier(StageAccessibility(stays: stays, title: job.title, detail: job.body,
+        .modifier(StageAccessibility(stays: stays, title: job.title,
+                                     detail: job.body.map { ([$0] + job.alsoMeans).joined(separator: ". ") },
                                      onActivate: skip, onEscape: { onDismiss?() }))
     }
 
@@ -291,7 +296,10 @@ struct GenerateStage: View {
     /// shimmer, then crossfade into the text as it arrives (0.3 s). A card that stays
     /// (Search) keeps them after landing and takes a late definition the same way.
     private var card: some View {
-        TimelineView(.animation(paused: phase != .forming && !awaitingDefinition)) { ctx in
+        // Only forming runs on this clock. A landed card still waiting on its definition
+        // shimmers on the placeholder's own timeline (`DefinitionSkeleton`), so the card
+        // around it isn't rebuilt every frame for as long as the lookup takes.
+        TimelineView(.animation(paused: phase != .forming)) { ctx in
             // Before the run starts the card is unformed (t = 0), never the finished face,
             // or the sharp text shows through while the card fades in.
             let forming = phase == .hidden || phase == .forming
@@ -312,16 +320,17 @@ struct GenerateStage: View {
             let loading = job.tag.kind != .word ? 0
                 : forming ? (1 - arrived) * (reduceMotion ? 1 : smooth(0.35, 0.85, t))
                 : job.body == nil ? 1 : 0
-            let shimmer = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4
             ZStack {
                 Theme.card.clipShape(Theme.cardShape)
                 if forming && !reduceMotion {
                     Self.haze(CardFace(title: job.title, definition: definition, definitionIn: follow,
-                                       loading: loading, shimmer: shimmer),
+                                       loading: loading,
+                                       alsoMeans: job.alsoMeans, moreCount: job.moreCount),
                               t: t, ripple: ripple, paper: paper)
                 }
                 CardFace(title: job.title, definition: definition, definitionIn: follow,
-                         loading: loading, shimmer: shimmer)
+                         loading: loading,
+                         alsoMeans: job.alsoMeans, moreCount: job.moreCount)
                     .opacity(forming ? (reduceMotion ? t : grain) : 1)
                     .blur(radius: forming && !reduceMotion ? mix(1.6, 0, grain) : 0)
             }
@@ -334,11 +343,6 @@ struct GenerateStage: View {
             }
         }
         .compositingGroup()
-    }
-
-    /// Formed with its definition still on the way: the shimmer keeps running.
-    private var awaitingDefinition: Bool {
-        job.tag.kind == .word && job.body == nil && (phase == .landed || phase == .leaving)
     }
 
     /// Longest the card holds for a word's definition before landing without it.

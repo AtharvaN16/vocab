@@ -49,3 +49,19 @@ The cause to avoid is CPU work per frame. About 70k grains drawn with SwiftUI `C
 - Delete twice quickly, as soon as the next card lifts: the second burst must not reuse the first card's snapshot.
 - Hitches: `xctrace` Hitches template on the phone during three deletes. There should be no hitch at the moment of release.
 - Reduce Motion on: today's fade.
+
+## Revision 2026-12-02: the delay between the hold and the blast
+
+Measured on the iPhone 11 Pro (presented-time handlers on each drawable, main-thread CPU per display-link tick):
+
+- Before: the first dust frame reached the screen 147–215 ms after the hold completed (one delete took 365 ms). The MTKView was created at the moment of delete, drew from the main thread, and the main thread was busy for 85–365 ms: the deck re-layout for the next card (text sizing, font instancing, the "n/count" counter's localized `Text`, the Ask panel rebuilding for the next word) plus the SwiftData delete and save.
+- Also found: on some screens `UIGraphicsImageRenderer` returned an extended-range image that `MTKTextureLoader` rejected ("Image decoding failed"), so the delete silently fell back to the fade. Fixed with `preferredRange = .standard`.
+
+What changed:
+
+1. `DustLayerView` (a CAMetalLayer) is mounted while the card is lifted. Each burst is drawn by `DustPlayer` on its own thread, paced by a display link there. Frames depend only on the time since the hold, so a late frame lands in the right place.
+2. `delete` hands the burst straight to the mounted layer (no SwiftUI update before the first frame). `dustStarted`, on the first presented frame, hides the card and starts the row fade. 20 ms later the deck swaps to the next card, with `riseDelay` measured from the hold so it still arrives at about 0.2 s.
+3. The word leaves the deck through an in-memory `deleting` set. The SwiftData delete and save run once the dust has finished (`commitDeletes`), or immediately if the app leaves the foreground.
+4. The Ask panel keeps the deleted word until the dust has settled.
+
+After: first dust frame drawn 5–7 ms after the hold and on screen at 63–68 ms. At most one frame is dropped while the deck re-lays out underneath. The commit costs 15–27 ms, 1.25 s later.

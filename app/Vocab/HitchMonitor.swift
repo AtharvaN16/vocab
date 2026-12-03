@@ -17,6 +17,16 @@ final class HitchMonitor: NSObject {
     private var markStart: CFTimeInterval?
     private var markWorst: Double = 0
     private var markTotal: Double = 0
+    private var traceUntil: CFTimeInterval = 0
+    private var traceStart: CFTimeInterval = 0
+    private var lastStamp: CFTimeInterval = 0
+
+    /// Prints every frame's main-thread CPU and its interval for the next `seconds`.
+    func trace(_ seconds: Double) {
+        guard link != nil else { return }
+        traceStart = CACurrentMediaTime()
+        traceUntil = traceStart + seconds
+    }
 
     func start() {
         guard link == nil else { return }
@@ -40,6 +50,11 @@ final class HitchMonitor: NSObject {
         let frame = (cpu - lastCPU) * 1000
         lastCPU = cpu
         let now = link.timestamp
+        if now < traceUntil {
+            print(String(format: "FRAME t=%4.0fms cpu=%5.2fms gap=%5.2fms", (now - traceStart) * 1000, frame,
+                         (now - lastStamp) * 1000))
+        }
+        lastStamp = now
         if windowStart == 0 { windowStart = now }
         windowWorst = max(windowWorst, frame)
         if let start = markStart {

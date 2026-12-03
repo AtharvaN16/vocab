@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Page Review</title>
+<style>
+  :root {
+    --page: var(--background, #f3f3f1);
+    --text: var(--foreground, #1c1c1e);
+    --faint: var(--muted-foreground, #8a8a8e);
+    --line: var(--border, #dcdcd8);
+    /* The phone: the app's own monochrome ramp, light. */
+    --surface: #ffffff;
+    --ink: #111113;
+    --ink2: #48484c;
+    --ink3: #6e6e73;
+    --ink4: #a9a9ae;
+    --ink5: #c9c9cd;
+    --control: #ececee;
+    --outline: #d6d6da;
+    --plate: #f6f6f7;
+    --hl: #e9e9eb;
+    --ai: #8a63d2;
+    --note: #f0efe9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --page: var(--background, #121214);
+      --text: var(--foreground, #ececee);
+      --faint: var(--muted-foreground, #8d8d93);
+      --line: var(--border, #2c2c30);
+      --surface: #1b1b1e; --ink: #f2f2f4; --ink2: #c4c4c8; --ink3: #9a9aa0; --ink4: #67676d; --ink5: #4a4a50;
+      --control: #2c2c30; --outline: #3a3a3f; --plate: #232327; --hl: #333338; --note: #222226;
+    }
+  }
+  :root[data-theme="dark"] {
+    --page: #121214; --text: #ececee; --faint: #8d8d93; --line: #2c2c30;
+    --surface: #1b1b1e; --ink: #f2f2f4; --ink2: #c4c4c8; --ink3: #9a9aa0; --ink4: #67676d; --ink5: #4a4a50;
+    --control: #2c2c30; --outline: #3a3a3f; --plate: #232327; --hl: #333338; --note: #222226;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  }
+  .doc { max-width: 720px; margin: 0 auto; padding: 8px 0 40px; }
+  h1 { font-size: 26px; letter-spacing: -0.02em; margin: 8px 0 4px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin: 48px 0 4px; font-weight: 600; }
+  h3 { font-size: 18px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .lede { color: var(--faint); margin: 0 0 8px; }
+  .item { border-top: 1px solid var(--line); padding: 28px 0 8px; }
+  .why { margin: 0 0 18px; color: var(--faint); }
+  .pair { display: flex; gap: 20px; flex-wrap: wrap; }
+  .col { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+  .tag { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin-bottom: 8px; align-self: flex-start; }
+  .cap { font-size: 13px; color: var(--faint); margin-top: 10px; align-self: stretch; }
+  .themebtn { font: inherit; font-size: 13px; border: 1px solid var(--line); background: none; color: var(--text); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+  /* ---------- the phone ---------- */
+  .phone {
+    width: 230px; height: 470px; border-radius: 34px; background: var(--surface);
+    border: 1px solid var(--line); position: relative; overflow: hidden;
+    padding: 14px 18px 0; color: var(--ink);
+  }
+  .phone.short { height: 340px; }
+  .bar { display: flex; justify-content: space-between; align-items: center; height: 26px; margin: 0 -6px 16px; position: relative; }
+  .circ { width: 26px; height: 26px; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+  .circ svg { width: 11px; height: 11px; }
+  .barpill { height: 26px; border-radius: 13px; padding: 0 12px; font-size: 11px; font-weight: 600; display: grid; place-items: center; background: var(--ink); color: var(--surface); }
+  .barpill.grey { background: var(--control); color: var(--ink); }
+  .bartitle { position: absolute; left: 50%; transform: translateX(-50%); font-size: 12px; font-weight: 600; }
+  .word { font-size: 25px; font-weight: 700; letter-spacing: -0.02em; display: flex; align-items: center; gap: 7px; line-height: 1.1; }
+  .word svg { width: 15px; height: 15px; color: var(--ink3); }
+  .say { font-size: 13px; color: var(--ink3); margin-top: 4px; letter-spacing: .01em; }
+  .say b { color: var(--ink2); font-weight: 700; }
+  .gap { height: 26px; }
+  .label { display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 600; color: var(--ink2); margin-bottom: 12px; }
+  .motif { width: 19px; height: 19px; border-radius: 5px; background: linear-gradient(160deg, var(--ink5), var(--ink4)); flex: none; }
+  .motif.new { background: repeating-linear-gradient(45deg, var(--ink5) 0 3px, transparent 3px 6px); border: 1px dashed var(--ink4); }
+  .txt { font-size: 13.5px; font-weight: 500; color: var(--ink3); line-height: 1.35; }
+  .txt + .txt { margin-top: 12px; }
+  .txt i { font-style: normal; color: var(--ink); background: var(--hl); border-radius: 4px; padding: 0 2px; }
+  .lt { display: flex; gap: 5px; }
+  .lt > span:first-child { font-size: 9.5px; color: var(--ink4); padding-top: 3px; flex: none; width: 15px; }
+  .empty { font-size: 13.5px; font-weight: 500; color: var(--ink5); }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { height: 26px; border-radius: 13px; padding: 0 11px; font-size: 11.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; background: var(--control); color: var(--ink); white-space: nowrap; }
+  .pill.out { background: none; box-shadow: inset 0 0 0 1.5px var(--outline); color: var(--ink3); padding-left: 3px; }
+  .pill.out .key { width: 20px; height: 20px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.18), 0 0 0 1px var(--outline); display: grid; place-items: center; color: var(--ink2); }
+  .pill.out .key svg { width: 9px; height: 9px; }
+  .pill.small { height: 24px; font-size: 11px; background: none; box-shadow: inset 0 0 0 1.5px var(--outline); color: var(--ink2); }
+  .pill svg { width: 10px; height: 10px; }
+  .pill .x { color: var(--ink4); }
+  .pill.ai svg.sp { color: var(--ai); }
+  .pill.sugg { background: color-mix(in srgb, var(--ink) 5%, transparent); box-shadow: inset 0 0 0 1.5px var(--outline); }
+  .sp { color: var(--ai); }
+  .nav { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 14px 14px; display: flex; justify-content: space-between; align-items: center;
+         background: linear-gradient(to bottom, transparent, var(--surface) 40%); }
+  .raised { height: 34px; border-radius: 17px; padding: 0 14px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;
+            background: var(--surface); box-shadow: 0 1px 0 var(--outline), 0 2px 6px rgba(0,0,0,.10), 0 0 0 1px var(--outline); color: var(--ink); }
+  .raised.round { width: 34px; padding: 0; justify-content: center; }
+  .raised svg { width: 11px; height: 11px; }
+  .spacer { flex: 1; }
+  .peek { position: absolute; left: 18px; right: 18px; bottom: 74px; opacity: .35; }
+  .whitespace { position: absolute; left: 18px; right: 18px; top: 150px; bottom: 120px; border: 1.5px dashed var(--ink5); border-radius: 12px;
+                display: grid; place-items: center; font-size: 11px; color: var(--ink4); }
+  .card { background: var(--plate); border-radius: 18px; padding: 12px 12px 10px; margin: 0 -8px 14px; }
+  .row { display: flex; gap: 6px; align-items: flex-start; }
+  .grip { width: 6px; flex: none; padding-top: 4px; display: grid; grid-template-columns: 2px 2px; gap: 2px; }
+  .grip i { width: 2px; height: 2px; border-radius: 1px; background: var(--ink4); display: block; }
+  .tools { display: flex; gap: 14px; color: var(--ink4); margin: 5px 0 10px; }
+  .tools svg { width: 11px; height: 11px; }
+  .rowtrash { margin-left: auto; color: var(--ink4); padding-top: 2px; }
+  .rowtrash svg { width: 11px; height: 11px; }
+  .acts { display: flex; gap: 6px; margin-top: 8px; }
+  .toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 18px; background: var(--ink); color: var(--surface); border-radius: 15px;
+           font-size: 11px; font-weight: 600; padding: 7px 12px; white-space: nowrap; display: flex; gap: 10px; }
+  .toast u { text-decoration: none; opacity: .7; }
+  .fog { position: absolute; inset: 0; background: color-mix(in srgb, var(--surface) 70%, transparent); backdrop-filter: blur(1.5px); }
+  .sheet { position: absolute; left: 8px; right: 8px; bottom: 8px; background: var(--surface); border-radius: 26px; padding: 18px 16px 16px;
+           box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgba(0,0,0,.18); }
+  .sheet .word { font-size: 20px; }
+  .ask { margin-top: 22px; padding-top: 16px; border-top: 0; }
+  .ask .q { font-size: 13.5px; font-weight: 500; color: var(--ink3); margin-bottom: 10px; }
+  .ask .q b { color: var(--ink); font-weight: 600; }
+  .opts { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .opts .pill { white-space: normal; height: auto; min-height: 24px; padding-top: 4px; padding-bottom: 4px; text-align: left; }
+  .callout { font-size: 10.5px; color: var(--ink3); background: var(--note); border-radius: 8px; padding: 5px 8px; margin-top: 8px; }
+  .dim { opacity: .3; }
+  .dashedfield { border-radius: 12px; background: var(--plate); padding: 8px 10px; font-size: 13px; color: var(--ink); margin: 0 -8px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .behaviour { background: var(--note); border-radius: 14px; padding: 14px 16px; font-size: 14px; }
+  .behaviour p { margin: 0 0 6px; }
+  .behaviour p:last-child { margin: 0; }
+  .behaviour b { font-weight: 600; }
+  @media (max-width: 520px) { .phone { width: 100%; max-width: 260px; } }
+  .trio { display: flex; gap: 14px; flex-wrap: wrap; }
+  .trio .col { flex: 1 1 180px; }
+  .trio .phone { width: 100%; max-width: 220px; height: 250px; }
+  .status { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; border-radius: 999px; padding: 2px 8px; margin-left: 8px; vertical-align: 3px; }
+  .status.ok { background: var(--note); color: var(--faint); }
+  .status.open { box-shadow: inset 0 0 0 1px var(--faint); color: var(--text); }
+  .list { margin: 0; padding-left: 18px; }
+  .list li { margin: 4px 0; }
+  .say.hidden { visibility: hidden; }
+  .say .s { transition: color .2s; }
+  .say .s.lit { color: var(--ink); }
+  .speaking svg { color: var(--ink) !important; animation: wave .3s ease-in-out infinite alternate; }
+  @keyframes wave { from { opacity: .25 } to { opacity: 1 } }
+  .word.tappable { cursor: pointer; user-select: none; }
+  .saywrap { height: 22px; }
+  .say.live { opacity: 0; filter: blur(5px); transform: translateY(4px); transition: opacity .35s cubic-bezier(.2,.8,.2,1), filter .35s cubic-bezier(.2,.8,.2,1), transform .35s cubic-bezier(.2,.8,.2,1); }
+  .say.live.on { opacity: 1; filter: blur(0); transform: none; }
+  .seg { display: inline-flex; gap: 2px; background: var(--control); border-radius: 999px; padding: 2px; margin-top: 10px; }
+  .seg button { font: inherit; font-size: 12px; border: 0; background: none; color: var(--faint); padding: 3px 10px; border-radius: 999px; cursor: pointer; }
+  .seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .hint { font-size: 12px; color: var(--faint); margin-top: 8px; text-align: center; }
+  .vp { position: absolute; left: 18px; right: 18px; top: 120px; bottom: 64px; overflow: hidden;
+        -webkit-mask: linear-gradient(to bottom, transparent, #000 10px, #000 80%, transparent); mask: linear-gradient(to bottom, transparent, #000 10px, #000 80%, transparent); }
+  .track { transition: transform .45s cubic-bezier(.3,.9,.3,1); }
+  .panel { height: 286px; padding-top: 8px; }
+  .nav .raised { cursor: pointer; user-select: none; }
+  .nav .raised.ghost { visibility: hidden; }
+  .rowplate { background: var(--surface); border-radius: 10px; padding: 7px 9px; box-shadow: 0 0 0 1px var(--outline); flex: 1; }
+  .grp { margin-bottom: 12px; }
+  .grp .lt { margin-bottom: 6px; }
+  .addline { font-size: 11px; color: var(--ink4); display: inline-flex; align-items: center; gap: 4px; margin-left: 20px; }
+  .addline svg { width: 9px; height: 9px; }
+  .fcard { position: absolute; left: 22px; right: 22px; top: 70px; height: 190px; background: var(--surface); border-radius: 22px;
+           box-shadow: 0 0 0 1px var(--line), 0 12px 30px rgba(0,0,0,.16); padding: 22px 16px; display: flex; flex-direction: column; justify-content: center; text-align: center; gap: 10px; }
+  .fcard .fw { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
+  .fcard .fd { font-size: 12.5px; font-weight: 500; color: var(--ink3); }
+  .fcard.soft > * { filter: blur(6px) contrast(2.4); opacity: .8; }
+  .facts { position: absolute; left: 22px; right: 22px; top: 272px; display: flex; gap: 8px; }
+  .fbtn { flex: 1; height: 36px; border-radius: 12px; background: var(--control); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 5px; color: var(--ink); }
+  .fbtn.dark { background: var(--ink); color: var(--surface); }
+  .fbtn svg { width: 11px; height: 11px; }
+  .fback { position: absolute; left: 0; right: 0; bottom: 22px; text-align: center; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+  .trio .phone .fcard { top: 40px; height: 150px; }
+  .trio .phone .facts { top: 200px; }
+  .trio .phone { height: 290px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="spk" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="pen" viewBox="0 0 24 24"><path d="M4 20l1-5L15.5 4.5a2.1 2.1 0 0 1 3 3L8 18z M13.5 6.5l3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="dn" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="M12 2c.6 5.2 2.8 7.4 8 8-5.2.6-7.4 2.8-8 8-.6-5.2-2.8-7.4-8-8 5.2-.6 7.4-2.8 8-8z" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+<div class="doc">
+  <div class="top">
+    <h1>Word page: revised concept</h1>
+    <button class="themebtn" onclick="toggleTheme()">Light / Dark</button>
+  </div>
+  <p class="lede">Rough wireframes updated with your answers. Items marked <span class="status ok" style="margin:0">Decided</span> are settled; <span class="status open" style="margin:0">Open</span> ones are my pick, waiting on you. Items 1 and 5 are live: tap the word to hear it, tap Next to loop.</p>
+
+  <!-- ====================== NEW ====================== -->
+  <h2>New on the page</h2>
+
+  <section class="item">
+    <h3>1 · Pronunciation, only when you tap the speaker <span class="status open">Open: stays or fades</span></h3>
+    <p class="why">The page stays clean until you ask. When the voice plays, the spelling blurs in under the word and each syllable lights up as it's said, with the stressed one in bold. The spelling comes from Wiktionary's pronunciation, converted in code.</p>
+    <div class="trio">
+      <div class="col"><div class="tag">Resting</div>
+        <div class="phone">
+          <div class="bar"><span class="circ"><svg><use href="#x"/></svg></span><span class="circ"><svg><use href="#pen"/></svg></span></div>
+          <div class="word">Loquacious <svg><use href="#spk"/></svg></div>
+          <div class="saywrap"></div>
+          <div class="label"><span class="motif"></span>Definition</div>
+          <div class="txt">Talkative; chatty.</div>
+        </div>
+      </div>
+      <div class="col"><div class="tag">Playing</div>
+        <div class="phone">
+          <div class="bar"><span class="circ"><svg><use href="#x"/></svg></span><span class="circ"><svg><use href="#pen"/></svg></span></div>
+          <div class="word">Loquacious <svg style="color:var(--ink)"><use href="#spk"/></svg></div>
+          <div class="saywrap"><div class="say"><span class="s lit">loh</span>-<b class="s lit">KWAY</b>-<span class="s">shuhs</span></div></div>
+          <div class="label"><span class="motif"></span>Definition</div>
+          <div class="txt">Talkative; chatty.</div>
+        </div>
+      </div>
+      <div class="col"><div class="tag">Live: tap the word</div>
+        <div class="phone" id="sayPhone">
+          <div class="bar"><span class="circ"><svg><use href="#x"/></svg></span><span class="circ"><svg><use href="#pen"/></svg></span></div>
+          <div class="word tappable" id="sayWord">Loquacious <svg><use href="#spk"/></svg></div>
+          <div class="saywrap"><div class="say live" id="say"><span class="s">loh</span>-<b class="s">KWAY</b>-<span class="s">shuhs</span></div></div>
+          <div class="label"><span class="motif"></span>Definition</div>
+          <div class="txt">Talkative; chatty.</div>
+        </div>
+        <div class="seg" id="afterSeg"><button class="on" data-v="stay">Stays</button><button data-v="fade">Fades after</button></div>
+        <div class="hint">After it plays: does the spelling stay?</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="item">
+    <h3>2 · Origin page, written by AI <span class="status ok">Decided</span></h3>
+    <p class="why">A new last section. Write with AI starts from Wiktionary's word history, so the root is real, and adds other words that share the root. Those are hold-to-add pills, like synonyms.</p>
+    <div class="pair">
+      <div class="col"><div class="tag">Before AI writes it</div>
+        <div class="phone">
+          <div class="bar"><span class="circ"><svg><use href="#x"/></svg></span><span class="circ"><svg><use href="#pen"/></svg></span></div>
+          <div class="word">Loquacious <svg><use href="#spk"/></svg></div>
+          <div class="gap"></div>
+          <div class="label"><span class="motif new"></span>Origin</div>
+          <div class="empty">No word origin yet.</div>
+          <div class="acts"><span class="pill small"><svg class="sp"><use href="#spark"/></svg>Write with AI</span></div>
+          <div class="nav"><span class="raised round"><svg><use href="#up"/></svg></span><span class="raised">Definition <svg><use href="#dn"/></svg></span></div>
+        </div>
+      </div>
+      <div class="col"><div class="tag">After</div>
+        <div class="phone">
+          <div class="bar"><span class="circ"><svg><use href="#x"/></svg></span><span class="circ"><svg><use href="#pen"/></svg></span></div>
+          <div class="word">Loquacious <svg><use href="#spk"/></svg></div>
+          <div class="gap"></div>
+          <div class="label"><span class="motif new"></span>Origin</div>
+          <div class="txt">From Latin <b style="color:var(--ink);font-weight:600">loquī</b>, “to speak,” through <b style="color:var(--ink);font-weight:600">loquāx</b>, “talkative.”</div>
+          <div class="gap" style="height:16px"></div>
+          <div class="txt" style="font-size:12px;color:var(--ink4);margin-bottom:8px">Same root</div>
+          <div class="pills">
+            <span class="pill">eloquent</span>
+            <span class="pill out"><span class="key"><svg><use href="#plus"/></svg></span>colloquial</span>
+            <span class="pill out"><span class="key"><svg><use href="#plus"/></svg></span>soliloquy</span>
+            <span class="pill out"><span class="key"><svg><use href="#plus"/></svg></span>circumlocution</span>
+          </div>
+          <div class="nav"><span class="raised round"><svg><use href="#up"/></svg></span><span class="raised">Definition <svg><use href="#dn"/></svg></span></div>
+        </div>
+        <div class="cap">The Origin motif is a placeholder, to design alongside the other four.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="item">
+    <h3>3 · Write with AI on every empty page <span class="status ok">Decided</span></h3>
+    <p class="why">If Origin gets it while reading, every empty section does, so it behaves the same everywhere. It's still in edit mode too.</p>
+    <div class="pair">
+      <div class="col"><div class="tag">Now</div>
+        <div class="phone short">
+          <div class="bar"><span class="circ"><svg><use href="#x"/></svg></span><span class="circ"><svg><use href="#pen"/></svg></span></div>
+          <div class="label"><span class="motif"></span>Examples</div>
+          <div class="empty">No examples added yet.</div>
+          <div class="callout">To add one: Edit → Write with AI.</div>
+        </div>
+      </div>
+      <div class="col"><div class="tag">Proposed</div>
+        <div class="phone short">
+          <div class="bar"><span class="circ"><svg><use href="#x"/></svg></span><span class="circ"><svg><use href="#pen"/></svg></span></div>
+          <div class="label"><span class="motif"></span>Examples</div>
+          <div class="empty">No examples added yet.</div>
+          <div class="acts"><span class="pill small"><svg class="sp"><use href="#spark"/></svg>Write with AI</span></div>
+        </div>
+        <div class="cap">Same for Definitions, Synonyms, Antonyms and Origin when they're empty.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="item">
+    <h3>4 · End the page with Ask AI <span class="status ok">Decided</span></h3>
+    <p class="why">One line and one button at the foot of the last section. It opens the Ask AI panel for this word, the one the deck card pulls up.</p>
+    <div class="pair">
+      <div class="col"><div class="tag">Now: the page just stops</div>
+        <div class="phone">
+          <div class="bar"><span class="circ"><svg><use href="#x"/></svg></span><span class="circ"><svg><use href="#pen"/></svg></span></div>
+          <div class="label"><span class="motif"></span>Antonyms</div>
+          <div class="pills">
+            <span class="pill out"><span class="key"><svg><use href="#plus"/></svg></span>laconic</span>
+            <span class="pill out"><span class="key"><svg><use href="#plus"/></svg></span>taciturn</span>
+            <span class="pill out"><span class="key"><svg><use href="#plus"/></svg></span>reserved</span>
+          </div>
+          <div class="nav"><span class="raised round"><svg><use href="#up"/></svg></span><span class="raised">Definition <svg><use href="#dn"/></svg></span></div>
+        </div>
+      </div>
+      <div class="col"><div class="tag">Proposed</div>
+        <div class="phone">
+          <div class="bar"><span class="circ"><svg><use href="#x"/></svg></span><span class="circ"><svg><use href="#pen"/></svg></span></div>
+          <div class="pills">
+            <span class="pill">eloquent</span>
+            <span class="pill out"><span class="key"><svg><use href="#plus"/></svg></span>colloquial</span>
+            <span class="pill out"><span class="key"><svg><use href="#plus"/></svg></span>soliloquy</span>
+          </div>
+          <div class="ask">
+            <div class="q">If you are looking to use this word in a specific way,</div>
+            <span class="pill small"><svg class="sp"><use href="#spark"/></svg>Ask AI</span>
+          </div>
+          <div class="nav"><span class="raised round"><svg><use href="#up"/></svg></span><span class="raised">Definition <svg><use href="#dn"/></svg></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="item">
+    <h3>5 · The page loops downward <span class="status ok">Decided</span></h3>
+    <p class="why">On the last section, Next still points down, and Definition comes up from below instead of the page jumping back to the top. It's an endless loop that always moves the same way.</p>
+    <div class="pair">
+      <div class="col"><div class="tag">Live: tap Next</div>
+        <div class="phone">
+          <div class="bar"><span class="circ"><svg><use href="#x"/></svg></span><span class="circ"><svg><use href="#pen"/></svg></span></div>
+          <div class="word">Loquacious <svg><use href="#spk"/></svg></div>
+          <div class="vp"><div class="track" id="track">
+            <div class="panel"><div class="label"><span class="motif"></span>Definition</div><div class="txt">Talkative; chatty.</div></div>
+            <div class="panel"><div class="label"><span class="motif"></span>Examples</div><div class="txt">“She was never <i>loquacious</i>, or if she occasionally became communicative…”</div></div>
+            <div class="panel"><div class="label"><span class="motif"></span>Synonyms</div><div class="pills"><span class="pill">talkative</span><span class="pill out"><span class="key"><svg><use href="#plus"/></svg></span>garrulous</span><span class="pill out"><span class="key"><svg><use href="#plus"/></svg></span>voluble</span></div></div>
+            <div class="panel"><div class="label"><span class="motif new"></span>Origin</div><div class="txt">From Latin <b style="color:var(--ink);font-weight:600">loquī</b>, “to speak.”</div></div>
+            <div class="panel"><div class="label"><span class="motif"></span>Definition</div><div class="txt">Talkative; chatty.</div></div>
+          </div></div>
+          <div class="nav"><span class="raised round ghost" id="backBtn"><svg><use href="#up"/></svg></span><span class="raised" id="nextBtn"><span id="nextLbl">Examples</span> <svg><use href="#dn"/></svg></span></div>
+        </div>
+      </div>
+      <div class="col"><div class="tag">Now: last section</div>
+        <div class="phone short">
+          <div class="label"><span class="motif"></span>Antonyms</div>
+          <div class="pills"><span class="pill out"><span class="key"><svg><use href="#plus"/></svg></span>laconic</span></div>
+          <div class="callout">“Definition ↓” scrolls the whole page back up to the top.</div>
+          <div class="nav"><span class="raised round"><svg><use href="#up"/></svg></span><span class="raised">Definition <svg><use href="#dn"/></svg></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== READING ====================== -->
+  <h2>Reading</h2>
+
+  <section class="item">
+    <h3>6 · Tap a word you haven't saved: its card forms <span class="status ok">Decided</span></h3>
+    <p class="why">The same forming card Search uses. The word's deck card forms over the fog with its top definitions, then Ask AI and Add under it and Back at the bottom. It works for synonyms, antonyms and Origin's same-root words. Holding the pill still adds the word directly.</p>
+    <div class="trio">
+      <div class="col"><div class="tag">Tap</div>
+        <div class="phone">
+          <div class="label"><span class="motif"></span>Synonyms</div>
+          <div class="pills">
+            <span class="pill">talkative</span>
+            <span class="pill out" style="box-shadow: inset 0 0 0 1.5px var(--ink3)"><span class="key"><svg><use href="#plus"/></svg></span>garrulous</span>
+            <span class="pill out"><span class="key"><svg><use href="#plus"/></svg></span>voluble</span>
+          </div>
+        </div>
+      </div>
+      <div class="col"><div class="tag">Forming</div>
+        <div class="phone">
+          <div class="label"><span class="motif"></span>Synonyms</div>
+          <div class="fog"></div>
+          <div class="fcard soft"><div class="fw">Garrulous</div><div class="fd">Excessively talkative, especially on trivial matters.</div></div>
+        </div>
+      </div>
+      <div class="col"><div class="tag">Formed</div>
+        <div class="phone">
+          <div class="label"><span class="motif"></span>Synonyms</div>
+          <div class="fog"></div>
+          <div class="fcard"><div class="fw">Garrulous</div><div class="fd">Excessively talkative, especially on trivial matters.</div></div>
+          <div class="facts"><span class="fbtn"><svg class="sp" style="color:var(--ink)"><use href="#spark"/></svg>Ask AI</span><span class="fbtn dark"><svg><use href="#plus"/></svg>Add</span></div>
+          <div class="fback">Back</div>
+        </div>
+      </div>
+    </div>
+    <div class="cap" style="margin-top:14px">
+      <b>Add</b> sends the card up to the deck, as in Search, and also links the two words both ways, as the hold does today. The pill then turns into a filled saved pill.<br>
+      <b>Ask AI</b> blurs the card out and opens Ask for <i>loquacious</i> with “How is garrulous different from loquacious?” already asked. That's my call: it answers the comparison you'd tap a synonym for.<br>
+      <b>Back</b>, or a tap on the fog, drops the card back down.
+    </div>
+  </section>
+
+  <!-- ====================== EDITING ====================== -->
+  <h2>Editing</h2>
+
+  <section class="item">
+    <h3>7 · Remove with the ×, undo from the toast <span class="status ok">Decided</span></h3>
+    <p class="why">Only the × removes a word, with a generous touch area. Every removal (pills, definitions, examples) shows a toast with Undo.</p>
+    <div class="pair">
+      <div class="col"><div class="tag">Now</div>
+        <div class="phone short">
+          <div class="bar"><span></span><span class="bartitle">Edit</span><span class="barpill">Done</span></div>
+          <div class="card">
+            <div class="label"><span class="motif"></span>Synonyms</div>
+            <div class="pills">
+              <span class="pill">talkative <svg class="x"><use href="#x"/></svg></span>
+              <span class="pill out" style="padding-left:11px">garrulous <svg class="x"><use href="#x"/></svg></span>
+            </div>
+          </div>
+          <div class="callout">Tap anywhere on a pill: gone, no undo.</div>
+        </div>
+      </div>
+      <div class="col"><div class="tag">Proposed</div>
+        <div class="phone short">
+          <div class="bar"><span></span><span class="bartitle">Edit</span><span class="barpill">Done</span></div>
+          <div class="card">
+            <div class="label"><span class="motif"></span>Synonyms</div>
+            <div class="pills">
+              <span class="pill out" style="padding-left:11px">garrulous <svg class="x"><use href="#x"/></svg></span>
+            </div>
+          </div>
+          <div class="toast">Removed “talkative” <u>Undo</u></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="item">
+    <h3>8 · Tap a sentence to edit it <span class="status ok">Decided</span></h3>
+    <p class="why">The pencil goes. Each sentence sits on a faint plate so it reads as a field. Tapping it lifts the plate into the same raised field typing uses today. AI-written sentences look like the rest, with no sparkle.</p>
+    <div class="pair">
+      <div class="col"><div class="tag">Now</div>
+        <div class="phone">
+          <div class="bar"><span></span><span class="bartitle">Edit</span><span class="barpill">Done</span></div>
+          <div class="card">
+            <div class="label"><span class="motif"></span>Definitions</div>
+            <div class="row"><span class="grip"><i></i><i></i><i></i><i></i><i></i><i></i></span><div style="flex:1">
+              <div class="txt">Talkative; chatty.</div>
+              <div class="tools"><svg><use href="#pen"/></svg><svg><use href="#trash"/></svg></div></div></div>
+            <div class="row"><span class="grip"><i></i><i></i><i></i><i></i><i></i><i></i></span><div style="flex:1">
+              <div class="txt">Given to fluent, effortless speech.</div>
+              <div class="tools"><svg><use href="#pen"/></svg><svg><use href="#trash"/></svg></div></div></div>
+            <div class="acts"><span class="pill small"><svg><use href="#plus"/></svg>Add</span><span class="pill small"><svg class="sp"><use href="#spark"/></svg>Write with AI</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="col"><div class="tag">Proposed</div>
+        <div class="phone">
+          <div class="bar"><span></span><span class="bartitle">Edit</span><span class="barpill">Done</span></div>
+          <div class="card">
+            <div class="label"><span class="motif"></span>Definitions</div>
+            <div class="row" style="margin-bottom:8px;align-items:center"><span class="grip" style="padding:0"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <div class="rowplate txt">Talkative; chatty.</div><span class="rowtrash" style="padding:0 0 0 4px"><svg><use href="#trash"/></svg></span></div>
+            <div class="row" style="margin-bottom:8px;align-items:center"><span class="grip" style="padding:0"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <div class="rowplate txt">Given to fluent, effortless speech.</div><span class="rowtrash" style="padding:0 0 0 4px"><svg><use href="#trash"/></svg></span></div>
+            <div class="acts"><span class="pill small"><svg><use href="#plus"/></svg>Add</span><span class="pill small"><svg class="sp"><use href="#spark"/></svg>Write with AI</span></div>
+          </div>
+        </div>
+        <div class="cap">Grip, plate and trash on one line: drag it, tap it, delete it.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="item">
+    <h3>9 · Examples grouped under their definition <span class="status ok">Decided</span></h3>
+    <p class="why">In edit mode each definition's examples sit under its letter, shown once. Each group has one faint Add, so a sentence you write is tied to the right definition. Write with AI stays once at the foot, and it already writes one example per definition. Reorder the definitions and their groups move with them.</p>
+    <div class="pair">
+      <div class="col"><div class="tag">Now</div>
+        <div class="phone">
+          <div class="bar"><span></span><span class="bartitle">Edit</span><span class="barpill">Done</span></div>
+          <div class="card">
+            <div class="label"><span class="motif"></span>Examples</div>
+            <div class="txt lt"><span>(c)</span><span>“A <i>loquacious</i> guide…”</span></div>
+            <div class="txt lt"><span>(a)</span><span>“Never <i>loquacious</i>…”</span></div>
+            <div class="txt lt"><span></span><span>“My own <i>loquacious</i> uncle…”</span></div>
+            <div class="acts"><span class="pill small"><svg><use href="#plus"/></svg>Add</span><span class="pill small"><svg class="sp"><use href="#spark"/></svg>Write with AI</span></div>
+          </div>
+          <div class="callout">Letters drift after a reorder; your own sentence gets no letter.</div>
+        </div>
+      </div>
+      <div class="col"><div class="tag">Proposed</div>
+        <div class="phone">
+          <div class="bar"><span></span><span class="bartitle">Edit</span><span class="barpill">Done</span></div>
+          <div class="card">
+            <div class="label"><span class="motif"></span>Examples</div>
+            <div class="grp">
+              <div class="txt lt"><span>(a)</span><span>“Never <i>loquacious</i>…”</span></div>
+              <div class="txt lt"><span></span><span>“My own <i>loquacious</i> uncle…”</span></div>
+              <span class="addline"><svg><use href="#plus"/></svg>Add</span>
+            </div>
+            <div class="grp">
+              <div class="txt lt"><span>(b)</span><span>“A <i>loquacious</i> guide…”</span></div>
+              <span class="addline"><svg><use href="#plus"/></svg>Add</span>
+            </div>
+            <div class="acts"><span class="pill small"><svg class="sp"><use href="#spark"/></svg>Write with AI</span></div>
+          </div>
+        </div>
+        <div class="cap">The rows keep their plate, grip and trash from item 8; they're left out here to show the grouping.</div>
+      </div>
+    </div>
+  </section>
+
+  <h2>Behaviour, settled and open</h2>
+  <section class="item" style="border:0;padding-top:12px">
+    <div class="behaviour">
+      <p><b>Decided.</b> A sideways swipe while a field is open no longer throws away what you're typing.</p>
+      <p><b>Open.</b> A sideways swipe moves the page up and down. Drop it, or keep it?</p>
+      <p><b>Open.</b> The bar title in edit mode: keep “Edit”, or show the word?</p>
+      <p><b>Dropped.</b> The quick-look sheet and the tap-to-add fallback (replaced by the forming card); word forms; Ask AI's option list; sparkle on AI rows; short sections sharing a screen; “Back to top”.</p>
+    </div>
+  </section>
+</div>
+<script>
+  function toggleTheme() {
+    const r = document.documentElement;
+    const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    r.dataset.theme = dark ? 'light' : 'dark';
+  }
+
+  // 1 · Pronunciation on tap
+  (() => {
+    const word = document.getElementById('sayWord'), say = document.getElementById('say');
+    const segs = [...say.querySelectorAll('.s')];
+    let after = 'stay', timers = [];
+    document.querySelectorAll('#afterSeg button').forEach(b => b.onclick = () => {
+      document.querySelectorAll('#afterSeg button').forEach(x => x.classList.toggle('on', x === b));
+      after = b.dataset.v;
+    });
+    word.onclick = () => {
+      timers.forEach(clearTimeout); timers = [];
+      try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance('loquacious'); u.rate = 0.85; speechSynthesis.speak(u); } catch (e) {}
+      segs.forEach(s => s.classList.remove('lit'));
+      word.classList.add('speaking');
+      say.classList.add('on');
+      segs.forEach((s, i) => timers.push(setTimeout(() => s.classList.add('lit'), 200 + i * 230)));
+      timers.push(setTimeout(() => {
+        word.classList.remove('speaking');
+        segs.forEach(s => s.classList.remove('lit'));
+      }, 1200));
+      if (after === 'fade') timers.push(setTimeout(() => say.classList.remove('on'), 3200));
+    };
+  })();
+
+  // 5 · Looping Next
+  (() => {
+    const names = ['Definition', 'Examples', 'Synonyms', 'Origin'];
+    const track = document.getElementById('track'), lbl = document.getElementById('nextLbl');
+    const back = document.getElementById('backBtn'), next = document.getElementById('nextBtn');
+    const H = 286; let i = 0;
+    const paint = () => {
+      track.style.transform = `translateY(${-i * H}px)`;
+      lbl.textContent = names[(i + 1) % names.length];
+      back.classList.toggle('ghost', i % names.length === 0);
+    };
+    next.onclick = () => {
+      track.style.transition = '';
+      i += 1; paint();
+      if (i === names.length) {
+        // Landed on the copy of Definition below Origin: swap to the real one, unseen.
+        setTimeout(() => { track.style.transition = 'none'; i = 0; paint(); }, 470);
+      }
+    };
+    back.onclick = () => { if (i > 0) { track.style.transition = ''; i -= 1; paint(); } };
+    paint();
+  })();
+</script>
+</body>
+</html>

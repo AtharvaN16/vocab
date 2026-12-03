@@ -34,10 +34,10 @@ struct StudyCard: View {
             if reduceMotion {
                 ZStack {
                     front.opacity(flipped ? 0 : 1)
-                    CardFace(word: word).opacity(flipped ? 1 : 0)
+                    CardFace(word: word, lit: false).opacity(flipped ? 1 : 0)
                 }
             } else {
-                Flip(angle: flipped ? -180 : 0, front: front, back: CardFace(word: word))
+                Flip(angle: flipped ? -180 : 0, front: front, back: CardFace(word: word, lit: false))
             }
         }
         .accessibilityElement(children: .ignore)

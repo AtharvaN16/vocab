@@ -45,7 +45,8 @@ struct WordSheet: View {
 
                     if let note = pick.note {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Image(systemName: "sparkle").font(.footnote.weight(.semibold))
+                            AISparkle(size: 15, muted: true)
+                                .alignmentGuide(.firstTextBaseline) { $0.height * 0.88 }
                             Text(note)
                         }
                         .font(.callout)
@@ -90,7 +91,7 @@ struct WordSheet: View {
                     dismiss()
                     onAsk("How do I use “\(pick.text)” well, and what are its closest alternatives?")
                 } label: {
-                    Label("Ask about it", systemImage: "sparkle")
+                    Label { Text("Ask about it") } icon: { AISparkle(size: 20) }
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .frame(height: 52)
@@ -164,6 +165,8 @@ struct SearchWordStage: View {
     let onDone: () -> Void
     /// The word was saved and its card is on its way up.
     var onSaved: () -> Void = {}
+    /// The word was inserted, before the card exits.
+    var onAdded: (Word) -> Void = { _ in }
 
     @Environment(\.modelContext) private var context
     @Query private var saved: [Word]
@@ -180,7 +183,8 @@ struct SearchWordStage: View {
     @State private var adds = 0
 
     init(pick: SearchPick, onAsk: @escaping (String) -> Void, onDone: @escaping () -> Void,
-         onSaved: @escaping () -> Void = {}) {
+         onSaved: @escaping () -> Void = {}, onAdded: @escaping (Word) -> Void = { _ in }) {
+        self.onAdded = onAdded
         self.pick = pick
         self.onAsk = onAsk
         self.onDone = onDone
@@ -219,12 +223,12 @@ struct SearchWordStage: View {
                 onAsk("How do I use “\(pick.text)” well, and what are its closest alternatives?")
             } label: {
                 // The app's solid button grey: no see-through tint over the fog.
-                row("Ask AI", systemImage: "sparkle", ink: .ink, fill: Theme.control)
+                row("Ask AI", ink: .ink, fill: Theme.control) { AISparkle(size: 20) }
             }
             .buttonStyle(PressStyle(pressedScale: 0.97))
 
             if wasSaved {
-                row("Saved", systemImage: "checkmark", ink: .ink3, fill: Color.ink.opacity(0.16))
+                row("Saved", ink: .ink3, fill: Color.ink.opacity(0.16)) { Image(systemName: "checkmark") }
             } else {
                 Menu {
                     Button("Just add") { add(to: nil) }
@@ -232,7 +236,7 @@ struct SearchWordStage: View {
                         Button("Add to \(c.name)") { add(to: c) }
                     }
                 } label: {
-                    row("Add", systemImage: "plus", ink: Theme.page, fill: .ink)
+                    row("Add", ink: Theme.page, fill: .ink) { Image(systemName: "plus") }
                 } primaryAction: {
                     add(to: nil)
                 }
@@ -242,9 +246,9 @@ struct SearchWordStage: View {
         }
     }
 
-    private func row(_ title: String, systemImage: String, ink: Color, fill: Color) -> some View {
+    private func row(_ title: String, ink: Color, fill: Color, @ViewBuilder icon: () -> some View) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: systemImage)
+            icon()
             Text(title)
         }
         .font(.body.weight(.semibold))
@@ -262,8 +266,13 @@ struct SearchWordStage: View {
             let found = try await Wiktionary.lookup(pick.text)
             details = await pageDetails
             senses = found
-            job.body = SenseRanker.primary(found, tags: details?.senseTags)?.definition ?? found.first?.definition
-                ?? "No definition found."
+            // The ranker's top two (current, not near-copies), so a word searched for its second
+            // meaning ("sanguine": optimistic, not blood red) shows it; the rest are counted.
+            let shown = SenseRanker.rank(found, tags: details?.senseTags).shown
+            let top = Array((shown.isEmpty ? Array(found.prefix(1)) : shown).prefix(2))
+            job.alsoMeans = top.dropFirst().map(\.definition)
+            job.moreCount = max(0, Set(found.map(\.definition)).count - top.count)
+            job.body = top.first?.definition ?? "No definition found."
         } catch {
             // Said on the card, so it lands now instead of waiting out the definition.
             job.body = "Not in Wiktionary, so it can’t be added yet."
@@ -278,6 +287,7 @@ struct SearchWordStage: View {
         if let collection { word.collections.append(collection) }
         try? context.save()
         adds += 1
+        onAdded(word)
         exit = .toDeck
         onSaved()
     }

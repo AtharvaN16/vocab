@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Squares Heart</title>
+<style>
+.app {
+  --page: #f6f6f6; --card: #e4e4e4; --row: #eeeeee; --control: #d5d5d5; --sheet: #ffffff;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --ink5: #cccccc;
+}
+.app[data-theme="dark"] {
+  --page: #000000; --card: #1c1c1c; --row: #141414; --control: #2c2c2c; --sheet: #1c1c1c;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --ink5: #3a3a3a;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #f0f0f0); --muted-fg: var(--muted-foreground, #a0a0a0); } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 12px 16px 24px; font-family: var(--font-sans, var(--sf)); color: var(--fg); background: var(--background, transparent); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1020px; margin: 0 auto; }
+@media (max-width: 760px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 16px; max-width: 480px; min-height: 42px; }
+.strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 500px; margin: 0 0 16px; }
+@media (max-width: 460px) { .strip { grid-template-columns: repeat(4, 1fr); } }
+.strip button { background: none; border: 1px solid var(--line); border-radius: 12px; padding: 8px 0 5px; cursor: pointer; display: grid; justify-items: center; gap: 4px; color: var(--muted-fg); font: inherit; font-size: 10px; font-weight: 600; line-height: 1.15; text-align: center; }
+.strip button[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); }
+.strip .sw { width: 40px; height: 40px; display: block; }
+.strip .v { height: 11px; }
+.extra { display: flex; gap: 14px; align-items: center; margin: 0 0 18px; flex-wrap: wrap; }
+.big { width: 110px; height: 110px; border-radius: 22px; display: grid; place-items: center; flex: none; }
+.big span { width: 76px; height: 76px; display: block; }
+.tile { width: 150px; height: 112px; border-radius: 22px; padding: 14px 16px; display: flex; flex-direction: column; font-family: var(--sf); background: var(--row); color: var(--ink); flex: none; }
+.tile span.m { width: 32px; height: 32px; display: block; margin-left: -3px; }
+.tile b { margin-top: auto; font-size: 17px; font-weight: 600; }
+.tile small { font-size: 15px; color: var(--ink3); }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.arrows .btn { width: auto; height: 40px; font-size: 13px; border-radius: 999px; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 18px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; max-width: 480px; line-height: 1.5; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; max-width: 540px; }
+.tl { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; flex-basis: 100%; margin: 6px 0 -2px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 24px; padding: 2px; }
+.seg button { white-space: nowrap; font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.btn.copy { border-color: var(--fg); }
+
+/* Phone: iPhone 11 Pro, 375 × 812 */
+.stage { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); border-radius: calc(50px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .8; flex: none; }
+@media (max-width: 420px) { .stage { --s: .78; } }
+.screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.notch { position: absolute; top: 0; left: 50%; width: 210px; height: 30px; margin-left: -105px; background: #000; border-radius: 0 0 20px 20px; z-index: 30; }
+.clock { position: absolute; top: 14px; left: 30px; font-size: 15px; font-weight: 600; z-index: 30; }
+.chrome { position: absolute; top: 52px; left: 16px; height: 44px; display: flex; align-items: center; }
+.chrome svg { width: 24px; height: 24px; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; fill: none; }
+.bar { position: absolute; left: 16px; right: 16px; bottom: 44px; height: 64px; display: flex; align-items: center; justify-content: space-between; }
+.ctr { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ctr span { color: var(--ink3); }
+.fab { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); }
+.fab svg { width: 24px; height: 24px; stroke: var(--page); stroke-width: 2.6; stroke-linecap: round; fill: none; }
+.card { position: absolute; left: 16px; top: 110px; width: 343px; height: 560px; border-radius: 28px; background: var(--card); padding: 32px; overflow: hidden; isolation: isolate;
+  --lx: 0; --ly: 0; --td: 0deg; transform: perspective(900px) rotateY(calc(var(--lx) * var(--td))) rotateX(calc(var(--ly) * var(--td) * -1)); }
+.card.tilting { box-shadow: calc(var(--lx) * -12px) calc(var(--ly) * -12px + 16px) 32px -14px rgba(0,0,0,.3); }
+.cw { position: relative; z-index: 1; font-size: 52px; font-weight: 700; letter-spacing: -1px; line-height: 1.05; margin: 0 0 20px; }
+.cd { position: relative; z-index: 1; font-size: 30px; font-weight: 600; line-height: 1.15; color: var(--ink3); margin: 0; letter-spacing: -.3px; }
+.h { position: absolute; right: 28px; bottom: 28px; display: block; z-index: 1; }
+.h svg, .big svg, .sw svg, .m svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.lt { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.gloss { background: radial-gradient(circle at calc(50% - var(--lx) * 50%) calc(35% - var(--ly) * 50%), rgba(255,255,255,.6) 0%, rgba(255,255,255,0) 40%); mix-blend-mode: overlay; }
+.app[data-theme="dark"] .gloss { background: radial-gradient(circle at calc(50% - var(--lx) * 50%) calc(35% - var(--ly) * 50%), rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 40%); mix-blend-mode: normal; }
+.pool { background: radial-gradient(circle at calc(50% + var(--lx) * 55%) calc(50% + var(--ly) * 55%), rgba(255,255,255,.75) 0%, transparent 58%); }
+.app[data-theme="dark"] .pool { background: radial-gradient(circle at calc(50% + var(--lx) * 55%) calc(50% + var(--ly) * 55%), rgba(255,255,255,.12) 0%, transparent 58%); }
+.band { inset: -40% -60%; background: linear-gradient(115deg, transparent 44%, rgba(255,255,255,.65) 50%, transparent 56%); mix-blend-mode: overlay; transform: translateX(calc(var(--lx) * 55%)) translateY(calc(var(--ly) * 20%)); }
+.app[data-theme="dark"] .band { background: linear-gradient(115deg, transparent 44%, rgba(255,255,255,.13) 50%, transparent 56%); mix-blend-mode: normal; }
+
+/* ---- Motion ---- */
+.play svg.mo { animation: mblur .5s ease-out both; animation-delay: var(--wait, 0s); }
+@keyframes mblur { from { filter: blur(2px); } to { filter: none; } }
+.pe, .pi { transform-box: fill-box; transform-origin: center; }
+.play .pe { animation: enter var(--dur, .55s) cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--wait, 0s) + var(--d, 0s)); }
+@keyframes enter { from { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--sc, 1)); opacity: 0; } to { transform: none; opacity: 1; } }
+.play .pi { animation: itw 1.6s ease-in-out infinite alternate; animation-delay: calc(1.2s + var(--wait, 0s)); }
+@keyframes itw { to { transform: scale(.8); } }
+.play .drift { animation: idr 3.2s ease-in-out infinite alternate; animation-delay: calc(1.2s + var(--wait, 0s)); }
+@keyframes idr { to { transform: translateY(-2.5px); } }
+.still .pi, .still .drift { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { svg.mo, .pe, .pi, .drift { animation: none !important; } .card { transform: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage"><div class="screen app" id="screen"></div></div>
+  <div class="panel">
+    <p class="round">Squares heart · bottom-right of a favorited card</p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <div class="strip" id="strip"></div>
+    <div class="extra">
+      <div class="big app" id="big"><span></span></div>
+      <div class="tile app" id="tile"></div>
+    </div>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous">←</button>
+      <span class="count" id="count"></span>
+      <button id="next" aria-label="Next">→</button>
+      <button class="btn" id="replay">Favorite again</button>
+    </div>
+    <div class="verdict">
+      <button data-v="up" aria-label="Like">👍</button>
+      <button data-v="down" aria-label="Dislike">👎</button>
+    </div>
+    <p class="tally" id="tally"></p>
+    <div class="tools">
+      <span class="tl">Colour</span>
+      <div class="seg" id="colour"><button data-k="rose">Rose</button><button data-k="ink">Ink</button></div>
+      <div class="seg" id="inkRamp"></div>
+      <span class="tl">How it arrives when you favorite</span>
+      <div class="seg" id="arrive"><button data-k="corner">Corner outward</button><button data-k="rows">Row by row</button><button data-k="assemble">Assemble</button><button data-k="fade">Fade up</button></div>
+      <span class="tl">Size</span>
+      <div class="seg" id="size"><button data-k="36">36</button><button data-k="44">44</button><button data-k="54">54</button></div>
+      <span class="tl">Card tilts with the phone</span>
+      <div class="seg" id="tilt"><button data-k="0">Off</button><button data-k="4">4°</button><button data-k="7">7°</button></div>
+      <div class="seg" id="light"><button data-k="none">No light</button><button data-k="gloss">Gloss</button><button data-k="pool">Light pool</button><button data-k="band">Sheen band</button></div>
+      <span class="tl">Look</span>
+      <div class="seg" id="theme"><button data-k="light">Light</button><button data-k="dark">Dark</button></div>
+      <div class="seg" id="idle"><button data-k="loop">Idle</button><button data-k="still">Still</button></div>
+      <span class="tl"></span>
+      <button class="btn copy" id="copy">Copy my responses</button>
+      <textarea id="copybox" hidden readonly style="flex-basis:100%;min-height:90px;font:12px/1.5 var(--font-mono, ui-monospace, monospace);padding:10px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--fg)"></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- Squares hearts on a 48-unit grid ----------
+const sqP = (x, y, w) => `M${x} ${y}H${x + w}V${y + w}H${x}Z`;
+const diaP = (cx, cy, h) => `M${cx} ${cy - h}L${cx + h} ${cy}L${cx} ${cy + h}L${cx - h} ${cy}Z`;
+const PIX = ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'];
+const PIX7 = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+const T3 = ['deep', 'middle', 'light'];
+// Every cell of a pattern (X = heart, . = empty), with its row and column.
+const grid = pat => pat.flatMap((row, r) => [...row].map((ch, c) => ({ r, c, on: ch === 'X' })));
+// A heart from a pattern. Each option decides each cell's tone, fill and shape; `ghost` keeps the
+// empty cells as faint squares; `shift` moves alternate rows half a cell (brick).
+function heartParts(pat, { tone = (r, c) => T3[(r + c) % 3], fill = .86, cell = 'square', keep = () => true, ghost = false, shift = false, extra = [] } = {}) {
+  const n = pat[0].length, step = 42 / n, w = step * fill;
+  return grid(pat).filter(q => (q.on && keep(q.r, q.c)) || (ghost && !q.on)).map(q => {
+    const x0 = 3 + q.c * step + (shift && q.r % 2 ? step / 2 - step / 4 : 0) - (shift && q.r % 2 === 0 ? step / 4 : 0), y0 = 3 + q.r * step;
+    const cx = x0 + step / 2, cy = y0 + step / 2;
+    return { d: cell === 'diamond' ? diaP(cx, cy, step / 2) : sqP(cx - w / 2, cy - w / 2, w), f: q.on ? tone(q.r, q.c) : 'ghost', r: q.r, c: q.c, cx, cy, rows: pat.length, last: q.on && q.r === pat.length - 1 };
+  }).concat(extra);
+}
+// A fixed scatter, so Mosaic and Assemble look the same every time.
+const rnd = (i, salt = 1) => { const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453; return x - Math.floor(x); };
+
+const OPTS = [
+  { n: 'Squares', w: 'The one you picked: a 5 × 5 heart, tones running in diagonals, like All words’ nine squares.', parts: () => heartParts(PIX) },
+  { n: 'Checker', w: 'Only two tones, alternating like a chessboard: crisper, more graphic.', parts: () => heartParts(PIX, { tone: (r, c) => (r + c) % 2 ? 'light' : 'deep' }) },
+  { n: 'Airy', w: 'The same 5 × 5 with wider gaps between squares: lighter, more like a pattern than a solid mark.', parts: () => heartParts(PIX, { fill: .68 }) },
+];
+
+// ---------- Colour: rose, swept like SectionMotif ----------
+const mix = (a, b, k) => { const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16)); return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+const ROSE = { dark: ['#FFC8D8', '#F47E9E', '#C83E69'], light: ['#F28AA8', '#DA4F78', '#A62653'] };
+// Ink: the app's greys, deepest toward the text colour (near black in light mode, near white in dark).
+// Ink in light mode: the palest squares need to hold against the #e4e4e4 card, so each ramp
+// starts well below it. [pale, light, middle, deep]; dark mode keeps one ramp.
+const INK_LIGHT = {
+  soft: { n: 'Soft (before)', t: ['#d0d0d0', '#b9b9b9', '#5a5a5a', '#121212'] },
+  strong: { n: 'Strong', t: ['#a3a3a3', '#858585', '#4a4a4a', '#121212'] },
+  graphite: { n: 'Graphite', t: ['#99a1ae', '#7b8596', '#454e5e', '#161c29'] },
+  warm: { n: 'Warm grey', t: ['#a8a097', '#898077', '#4e4741', '#1d1915'] },
+  deep: { n: 'Two deep tones', t: ['#6e6e6e', '#6e6e6e', '#383838', '#121212'] },
+};
+const INK_DARK = ['#5c5c5c', '#7a7a7a', '#b9b9b9', '#f5f5f5'];
+const INK = { get light() { return INK_LIGHT[S.inkRamp]?.t || INK_LIGHT.strong.t; }, dark: INK_DARK };
+function stops() {
+  const dark = S.theme === 'dark', [a, m, b] = ROSE[S.theme];
+  const [pale, light, middle, deep] = S.colour === 'ink' ? INK[S.theme]
+    : dark ? [mix(a, '#ffffff', .4), mix(a, '#ffffff', .15), mix(m, '#ffffff', .12), mix(b, '#ffffff', .25)] : [mix(a, '#ffffff', .45), a, m, b];
+  const ghost = dark ? '#2c2c2c' : '#d2d2d2';
+  return { deep: [light, deep], middle: [light, middle], light: [pale, light], ghost: [ghost, ghost] };
+}
+
+// ---------- Rendering ----------
+let uid = 0;
+function entrance(p) {
+  switch (S.arrive) {
+    case 'rows': return { dx: 0, dy: -8, sc: .9, d: Math.max(0, p.r) * .07 };
+    case 'assemble': { const i = p.r * 7 + p.c; return { dx: (rnd(i, 1) - .5) * 40, dy: (rnd(i, 2) - .5) * 40, sc: .5, d: rnd(i, 4) * .18, dur: .7 }; }
+    case 'fade': return { dx: 0, dy: 4, sc: 1, d: 0, dur: .45 };
+    default: return { dx: 0, dy: 0, sc: .2, d: Math.max(0, p.r + p.c) * .04 };
+  }
+}
+function heart(k, { play = true, wait = 0 } = {}) {
+  const id = 'h' + (++uid), st = stops();
+  let defs = '', body = '';
+  Object.entries(st).forEach(([t, [a, b]]) => { defs += `<linearGradient id="${id}${t}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`; });
+  OPTS[k].parts().forEach(p => {
+    const e = entrance(p);
+    let el = `<path d="${p.d}" fill="url(#${id}${p.f})"/>`;
+    if (p.last) el = `<g class="pi">${el}</g>`;
+    if (p.float) el = `<g class="drift">${el}</g>`;
+    body += play ? `<g class="pe" style="--dx:${e.dx.toFixed(1)}px;--dy:${e.dy.toFixed(1)}px;--sc:${e.sc};--d:${e.d.toFixed(2)}s;${e.dur ? `--dur:${e.dur}s` : ''}">${el}</g>` : el;
+  });
+  return `<svg class="mo" viewBox="0 0 48 48" style="--wait:${wait}s"><defs>${defs}</defs>${body}</svg>`;
+}
+
+// ---------- State ----------
+const S = { i: 0, colour: 'rose', inkRamp: 'strong', arrive: 'corner', size: 44, tilt: 0, light: 'none', theme: 'light', idle: 'loop', votes: {} };
+try { Object.assign(S, JSON.parse(localStorage.getItem('card-heart-v2') || '{}')); } catch (e) {}
+if (!S.trimmed) { S.votes = {}; S.i = 0; S.trimmed = true; }
+if (S.i >= OPTS.length) S.i = 0;
+const save = () => { try { localStorage.setItem('card-heart-v2', JSON.stringify(S)); } catch (e) {} };
+const $ = id => document.getElementById(id);
+const VOTE = { up: '👍', down: '👎' };
+
+function renderScreen() {
+  const el = $('screen');
+  el.dataset.theme = S.theme;
+  el.classList.toggle('still', S.idle === 'still');
+  el.innerHTML = `<div class="notch"></div><div class="clock">9:41</div>
+    <div class="chrome"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></div>
+    <div class="card play${S.tilt ? ' tilting' : ''}" id="card" style="--td:${S.tilt}deg">
+      ${S.light !== 'none' ? `<span class="lt ${S.light}"></span>` : ''}
+      <p class="cw">Lambent</p><p class="cd">Softly bright or radiant; playing lightly over a surface</p>
+      <span class="h" style="width:${S.size}px;height:${S.size}px">${heart(S.i, { wait: .25 })}</span></div>
+    <div class="bar"><span class="ctr">3<span>/20</span></span><span class="fab"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></span></div>`;
+}
+function renderPanel() {
+  const o = OPTS[S.i];
+  $('name').textContent = `${String.fromCharCode(97 + S.i)}. ${o.n}`;
+  $('desc').textContent = o.w;
+  $('count').textContent = `${S.i + 1} / ${OPTS.length}`;
+  $('strip').innerHTML = OPTS.map((x, k) => `<button data-k="${k}" aria-pressed="${k === S.i}"><span class="sw">${heart(k, { play: false })}</span>${x.n}<span class="v">${S.votes[k] ? VOTE[S.votes[k]] : ''}</span></button>`).join('');
+  const big = $('big'); big.dataset.theme = S.theme; big.style.background = S.theme === 'dark' ? '#1c1c1c' : '#e4e4e4';
+  big.classList.toggle('still', S.idle === 'still'); big.classList.add('play');
+  big.innerHTML = `<span>${heart(S.i)}</span>`;
+  const tile = $('tile'); tile.dataset.theme = S.theme; tile.classList.add('play'); tile.classList.toggle('still', S.idle === 'still');
+  tile.innerHTML = `<span class="m">${heart(S.i)}</span><b>Favorites</b><small>38 words</small>`;
+  document.querySelectorAll('.verdict button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.votes[S.i]));
+  const liked = OPTS.map((x, k) => S.votes[k] === 'up' ? x.n : null).filter(Boolean);
+  $('tally').textContent = liked.length ? `Liked: ${liked.join(' · ')}` : '“Favorite again” replays the arrival. The strip shows every option; the tile shows it in Favorites.';
+  $('inkRamp').hidden = S.colour !== 'ink';
+  $('inkRamp').innerHTML = Object.entries(INK_LIGHT).map(([k, r]) => `<button data-k="${k}">${r.n}</button>`).join('');
+  for (const g of ['inkRamp', 'colour', 'arrive', 'size', 'tilt', 'light', 'theme', 'idle']) $(g).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k == S[g]));
+}
+function render() { renderPanel(); renderScreen(); save(); }
+const step = d => { S.i = (S.i + d + OPTS.length) % OPTS.length; render(); };
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+$('replay').onclick = render;
+$('strip').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k == null) return; S.i = +k; render(); };
+for (const g of ['inkRamp', 'colour', 'arrive', 'size', 'tilt', 'light', 'theme', 'idle']) $(g).onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k == null) return; S[g] = ['size', 'tilt'].includes(g) ? +k : k; render(); };
+document.querySelector('.verdict').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; S.votes[S.i] = S.votes[S.i] === v ? undefined : v; render(); };
+document.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+$('copy').onclick = () => {
+  const votes = OPTS.map((x, k) => S.votes[k] ? `${x.n} ${VOTE[S.votes[k]]}` : null).filter(Boolean);
+  const text = [
+    'Squares heart, bottom-right of a favorited card',
+    `Votes: ${votes.length ? votes.join(', ') : 'none yet'}`,
+    `Showing: ${OPTS[S.i].n}`,
+    `Colour: ${S.colour === 'ink' ? `Ink, light-mode ramp ${INK_LIGHT[S.inkRamp].n}` : 'Rose'}`,
+    `Arrives: ${S.arrive} · Size: ${S.size} pt · Card tilt: ${S.tilt}° · Light: ${S.light} · Theme: ${S.theme} · ${S.idle === 'loop' ? 'idle on' : 'still'}`,
+  ].join('\n');
+  const b = $('copy'), box = $('copybox');
+  const done = () => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy my responses', 1400); };
+  // Show the text too, selected, so it can be copied by hand if the browser blocks the clipboard.
+  box.hidden = false; box.value = text; box.select();
+  const fallback = () => { try { if (document.execCommand('copy')) done(); } catch (e) {} };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+};
+// The card's tilt: a slow drift standing in for the phone's motion.
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+(function loop(t) {
+  const c = document.getElementById('card');
+  if (c && !still.matches) { c.style.setProperty('--lx', (Math.sin(t / 1700) * .85).toFixed(3)); c.style.setProperty('--ly', (Math.cos(t / 2300) * .6).toFixed(3)); }
+  requestAnimationFrame(loop);
+})(0);
+render();
+</script>
+</body>
+</html>

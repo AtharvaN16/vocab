@@ -4,6 +4,11 @@ import Foundation
 /// the prose sections. Fetched lazily the first time a word's detail page opens.
 nonisolated struct WordDetails: Codable, Hashable {
     var ipa: String?
+    /// The American and British IPA from the page's pronunciation section.
+    var ipaUS: String?
+    var ipaUK: String?
+    /// True once the per-accent fields above have been read from a fetch. nil on older saves.
+    var pronunciationsChecked: Bool?
     var syllables: [String] = []
     /// Register labels found on the senses, e.g. "literary", "archaic".
     var register: [String] = []
@@ -19,6 +24,16 @@ nonisolated struct WordDetails: Codable, Hashable {
     /// Similar and opposite words the user added (typed, or AI suggestions they kept),
     /// lowercased. They always show; the dictionary's own are capped. nil means none.
     var userAdded: [String]?
+}
+
+extension WordDetails {
+    /// The accent's own IPA, else the other accent's, else the legacy single one.
+    func ipa(for accent: SpeechAccent) -> String? {
+        switch accent {
+        case .american: return ipaUS ?? ipaUK ?? ipa
+        case .british: return ipaUK ?? ipaUS ?? ipa
+        }
+    }
 }
 
 /// A definition line's plain words and its labels ("obsolete", "rare", "transitive").
@@ -161,6 +176,12 @@ struct WikitextEntry {
         let ipa = Self.templates(in: full, named: ["IPA"]).first?.positional.dropFirst()
             .first { $0.hasPrefix("/") || $0.hasPrefix("[") }
         d.ipa = ipa
+        if let body = bodies("Pronunciation").first {
+            let found = Pronunciation.ipas(inSection: body)
+            d.ipaUS = found.us
+            d.ipaUK = found.uk
+        }
+        d.pronunciationsChecked = true
         if let hyph = Self.templates(in: full, named: ["hyphenation", "hyph"]).first {
             // Alternative hyphenations are separated by an empty argument; keep the first.
             d.syllables = Array(hyph.positional.dropFirst().prefix { !$0.isEmpty })

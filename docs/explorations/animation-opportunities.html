@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animation Opportunities</title>
+<style>
+.app {
+  --page: #f6f6f6; --card: #e4e4e4; --control: #d5d5d5; --row: #eeeeee; --sheet: #ffffff; --fill: #f0f0f0; --on-control: #d5d5d5;
+  --ink: #121212; --ink2: #333333; --ink3: #595959; --ink4: #808080; --ink5: #adadad;
+  --skel: rgba(0,0,0,.07); --skel-hi: rgba(255,255,255,.6);
+  --red: #FF3B30; --orange: #FF9500; --green: #34C759;
+}
+.app[data-theme="dark"] {
+  --page: #000000; --card: #1c1c1c; --control: #292929; --row: #292929; --sheet: #1c1c1c; --fill: #2a2a2a; --on-control: #383838;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --ink5: #424242;
+  --skel: rgba(255,255,255,.07); --skel-hi: rgba(255,255,255,.09);
+  --red: #FF453A; --orange: #FF9F0A; --green: #30D158;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --bg: var(--background, #ffffff);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --k: 1;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted-fg: var(--muted-foreground, #9a9a9a); }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 8px 0 40px; color: var(--fg);
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); }
+main { max-width: 1040px; margin: 0 auto; }
+header h1 { font-size: 28px; letter-spacing: -.015em; margin: 0 0 8px; }
+header p { font-size: 15px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 18px; max-width: 620px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.tool { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted-fg); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+
+section.demo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px; align-items: start;
+  padding: 36px 0; border-top: 1px solid var(--line); margin-top: 32px; }
+@media (max-width: 900px) { section.demo { grid-template-columns: 1fr; gap: 18px; } }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 0 0 6px; }
+.demo h2 { font-size: 22px; letter-spacing: -.01em; margin: 0 0 8px; }
+.desc { font-size: 14px; line-height: 1.55; color: var(--muted-fg); margin: 0 0 10px; max-width: 460px; }
+.spec { font-size: 12px; line-height: 1.6; color: var(--muted-fg); font-family: var(--font-mono, ui-monospace, monospace); margin: 0 0 16px; max-width: 460px; }
+.replay { font: inherit; font-size: 14px; font-weight: 600; color: var(--bg); background: var(--fg); border: 0; border-radius: 999px; padding: 10px 18px; cursor: pointer; }
+.try { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; }
+
+.pair { display: flex; gap: 20px; }
+@media (max-width: 520px) { .pair { gap: 10px; justify-content: center; } }
+figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+figcaption { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.hap { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--muted-fg);
+  border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; transition: background .5s, color .5s; }
+.hap i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .5; }
+.hap.on { background: var(--fg); color: var(--bg); transition: none; }
+.hap.on i { opacity: 1; }
+
+/* Phone */
+.stage { --s: .56; position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); border-radius: calc(50px * var(--s));
+  overflow: hidden; flex: none; box-shadow: 0 0 0 1px var(--line), 0 18px 40px -22px rgba(0,0,0,.45); }
+@media (max-width: 520px) { .stage { --s: .43; } }
+.screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0;
+  overflow: hidden; background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.screen.detail { background: var(--card); }
+.screen.sheet { background: var(--sheet); }
+.island { position: absolute; top: 11px; left: 50%; width: 120px; height: 34px; margin-left: -60px; border-radius: 17px; background: #000; z-index: 30; }
+.top { position: absolute; top: 58px; left: 20px; right: 20px; height: 44px; display: flex; align-items: center; justify-content: space-between; z-index: 5; }
+.icon { width: 44px; height: 44px; display: grid; align-items: center; justify-items: start; color: var(--ink); }
+.prog { position: absolute; left: 50%; top: 19px; width: 56px; height: 6px; margin-left: -28px; border-radius: 3px; overflow: hidden;
+  background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.prog i { position: absolute; inset: 0; background: var(--ink); transform-origin: left center; }
+.counter { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.counter .of { color: var(--ink3); }
+.counter .n { display: inline-block; }
+.area { position: absolute; top: 120px; left: 16px; right: 16px; bottom: 118px; }
+.card { position: absolute; inset: 0; border-radius: 28px; background: var(--card); overflow: hidden; }
+.veil { position: absolute; inset: 0; background: var(--page); opacity: 0; pointer-events: none; }
+.card.front { display: grid; place-items: center; }
+.card.front h1 { font-size: 40px; font-weight: 700; margin: 0; letter-spacing: -.015em; }
+.card.text { padding: 32px; }
+.card .t { font-size: 40px; line-height: 1.1; font-weight: 700; margin: 0 0 12px; letter-spacing: -.015em; }
+.card .s { font-size: 20px; line-height: 1.3; color: var(--ink3); margin: 0; }
+.defs { display: flex; flex-direction: column; gap: 14px; font-size: 20px; line-height: 1.35; color: var(--ink2); }
+.defs b { color: var(--ink4); font-weight: 600; margin-right: 4px; }
+.anyway { position: absolute; left: 32px; right: 32px; bottom: 32px; height: 56px; border-radius: 28px; background: var(--control);
+  display: grid; place-items: center; font-size: 17px; font-weight: 600; }
+.bottom { position: absolute; left: 16px; right: 16px; bottom: 36px; height: 64px; }
+.grades { position: absolute; inset: 0; display: flex; gap: 12px; }
+.g { flex: 1; height: 64px; border-radius: 32px; display: grid; place-items: center; font-size: 17px; font-weight: 600;
+  color: var(--t); background: color-mix(in srgb, var(--t) 14%, var(--page)); }
+.donebar { position: absolute; inset: 0; border-radius: 32px; background: var(--control); display: grid; place-items: center;
+  font-size: 17px; font-weight: 600; opacity: 0; }
+.deckbar { display: flex; align-items: center; justify-content: space-between; }
+.circle { width: 64px; height: 64px; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.delrow { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; display: flex; justify-content: center; }
+.delbtn { height: 56px; padding: 0 30px; border-radius: 28px; background: var(--control); color: var(--red);
+  display: flex; align-items: center; font-size: 17px; font-weight: 600; }
+.card.lifted { transform: translateY(-76px); }
+.dust { position: absolute; left: 0; top: 0; width: 375px; height: 812px; pointer-events: none; z-index: 15; }
+.finger { position: absolute; width: 46px; height: 46px; border-radius: 50%; pointer-events: none; z-index: 40; transform: translate(-50%, -50%);
+  background: color-mix(in srgb, var(--ink) 16%, transparent); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 35%, transparent); }
+
+/* Word page */
+.dhead { position: absolute; top: 112px; left: 20px; right: 20px; display: flex; align-items: center; justify-content: space-between; }
+.dhead h1 { font-size: 44px; font-weight: 700; letter-spacing: -.02em; margin: 0; }
+.dsub { position: absolute; top: 170px; left: 20px; font-size: 17px; color: var(--ink3); }
+.dcard { position: absolute; top: 214px; left: 16px; right: 16px; background: var(--fill); border-radius: 28px; padding: 22px 16px 24px; }
+.sec { position: relative; }
+.sec + .sec { margin-top: 36px; }
+.lbl { font-size: 26px; font-weight: 600; line-height: 32px; color: var(--ink2); margin: 0 0 20px; }
+.pills, .skel { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { height: 44px; border-radius: 22px; background: var(--on-control); padding: 0 18px; display: inline-flex; align-items: center; font-size: 17px; font-weight: 600; }
+.skel i { height: 44px; border-radius: 22px; background-color: var(--skel);
+  background-image: linear-gradient(90deg, transparent 0%, var(--skel-hi) 50%, transparent 100%); background-size: 200% 100%; background-repeat: no-repeat;
+  animation: shimmer calc(1.4s * var(--k)) linear infinite; }
+@keyframes shimmer { from { background-position: 180% 0; } to { background-position: -80% 0; } }
+[hidden] { display: none !important; }
+
+/* Collections sheet */
+.shead { position: absolute; top: 66px; left: 20px; right: 20px; display: flex; justify-content: space-between; align-items: center; }
+.stitle { font-size: 22px; font-weight: 700; }
+.sdone { font-size: 17px; font-weight: 600; color: var(--ink3); }
+.rows { position: absolute; top: 124px; left: 16px; right: 16px; display: flex; flex-direction: column; gap: 8px; }
+.crow { height: 64px; border-radius: 18px; background: var(--row); display: flex; align-items: center; gap: 12px; padding: 0 4px 0 14px; }
+.grip { color: var(--ink4); display: grid; }
+.dot { width: 26px; height: 26px; border-radius: 50%; flex: none; }
+.cname { font-size: 17px; font-weight: 600; padding-bottom: 3px; border-bottom: 1.5px dashed var(--ink4); cursor: pointer; touch-action: none; }
+.spacer { flex: 1; }
+.trash { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink3); cursor: pointer; touch-action: none; }
+</style>
+</head>
+<body>
+<main id="root" class="app" data-theme="light">
+  <header>
+    <h1>Animation opportunities</h1>
+    <p>Lofi prototypes of the five suggestions. Each pair plays the same moment twice: the left phone shows the app as it is today, the right phone shows the change. Greys, type and timing follow the app's tokens; the delete dust is a simplified stand-in, and haptics show as a label under the phone plus a small phone shake.</p>
+    <div class="tools">
+      <span class="tool">Theme <span class="seg" data-ctl="theme"><button data-v="light" aria-pressed="true">Light</button><button data-v="dark" aria-pressed="false">Dark</button></span></span>
+      <span class="tool">Speed <span class="seg" data-ctl="speed"><button data-v="1" aria-pressed="true">1×</button><button data-v="4" aria-pressed="false">¼×</button></span></span>
+      <span class="tool">Reduce Motion <span class="seg" data-ctl="reduce"><button data-v="off" aria-pressed="true">Off</button><button data-v="on" aria-pressed="false">On</button></span></span>
+    </div>
+  </header>
+
+  <section class="demo" data-demo="0">
+    <div>
+      <p class="num">1 · Delight · once per session</p>
+      <h2>Finishing a study session</h2>
+      <p class="desc">The last grade. Today the "Done for now" card rises in the same 0.18 s way as every card you swipe past. Proposed: the card rises the same way, then its three lines arrive one after another, and a success haptic plays.</p>
+      <p class="spec">Arrive · spring(duration: 0.6, bounce: 0)<br>blur 8 → 0 · y +10 → 0 · opacity 0 → 1<br>delays 0.08 / 0.14 / 0.20 s<br>.sensoryFeedback(.success) when reviewed &gt; 0<br>Reduce Motion: fade only, no delay</p>
+      <button class="replay">Replay</button>
+    </div>
+    <div class="pair"></div>
+  </section>
+
+  <section class="demo" data-demo="1">
+    <div>
+      <p class="num">2 · Feedback · tens per day</p>
+      <h2>Grading a card</h2>
+      <p class="desc">Both phones animate the same way; the only difference is the haptic. A swipe already gives a light tap when it commits, but a grade throws the card off the same way and gives nothing. Watch the label under each phone.</p>
+      <p class="spec">.sensoryFeedback(.impact(weight: .light),<br>&nbsp;&nbsp;trigger: study?.reviewed) on gradeBar<br>press stays PressStyle(pressedScale: 0.97)</p>
+      <button class="replay">Replay</button>
+    </div>
+    <div class="pair"></div>
+  </section>
+
+  <section class="demo" data-demo="2">
+    <div>
+      <p class="num">3 · Preventing a jarring change · first visit</p>
+      <h2>Similar words arriving</h2>
+      <p class="desc">A word's page on its first visit, before Wiktionary answers (like <code>-slowNet -forgetDetails</code>). Today the pills replace the placeholders in one frame and Antonyms jumps down. Proposed: the placeholders fade out, the pills fade in, and the section below glides to its new place.</p>
+      <p class="spec">withAnimation(Self.change) { details = fetched }<br>strongEaseOut(0.25) = cubic-bezier(0.23, 1, 0.32, 1)<br>pageTags stays outside the animation</p>
+      <button class="replay">Replay</button>
+    </div>
+    <div class="pair"></div>
+  </section>
+
+  <section class="demo" data-demo="3">
+    <div>
+      <p class="num">4 · Preventing a jarring change · rare</p>
+      <h2>Deleting your last word</h2>
+      <p class="desc">The last card bursts into dust from Delete. Today "No words yet" is there in one frame. You see it through the dust, but it never arrives. Proposed: it rises in after the same short delay the next card would get, the way the study-done card already does.</p>
+      <p class="spec">.transition(.rise(from: 0, delay: riseDelay, reduce: reduceMotion))<br>scale 0.94 → 1 · blur 4 → 0 · veil 0.4 → 0<br>strongEaseOut(0.18) after ~0.2 s<br>Reduce Motion: veil only</p>
+      <button class="replay">Replay</button>
+    </div>
+    <div class="pair"></div>
+  </section>
+
+  <section class="demo" data-demo="4">
+    <div>
+      <p class="num">5 · Feedback · occasional</p>
+      <h2>Pressing the name or trash in a collection row</h2>
+      <p class="desc">These are the only two buttons in the app on <code>.plain</code>, so pressing them shows little or no response. Proposed: the same PressStyle every other button uses. Check the real <code>.plain</code> behaviour on the phone; the left side assumes no response.</p>
+      <p class="spec">trash: PressStyle() → 0.94<br>name: PressStyle(pressedScale: 0.97)<br>spring 0.12 s in, 0.2 s out, bounce 0</p>
+      <button class="replay">Replay</button>
+      <p class="try">Press and hold the names or trash icons yourself.</p>
+    </div>
+    <div class="pair"></div>
+  </section>
+</main>
+
+<script>
+const ABORT = Symbol('abort');
+const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
+const state = { slow: 1, reduce: false };
+const K = () => state.slow;
+const root = document.getElementById('root');
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const el = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+
+/* SwiftUI spring(duration:bounce:) sampled into a CSS linear() curve. */
+const springCache = {};
+function spring(d, b = 0) {
+  const key = d + '|' + b;
+  if (springCache[key]) return springCache[key];
+  const z = 1 - b, w = 2 * Math.PI / d;
+  const x = t => {
+    if (z >= 1) return 1 - Math.exp(-w * t) * (1 + w * t);
+    const wd = w * Math.sqrt(1 - z * z);
+    return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
+  };
+  let T = d * .5;
+  for (let t = 0; t < d * 4; t += d / 400) if (Math.abs(1 - x(t)) > 0.002) T = t;
+  const n = 64, pts = [];
+  for (let i = 0; i <= n; i++) pts.push((i === n ? 1 : x(T * i / n)).toFixed(4));
+  return springCache[key] = { easing: `linear(${pts.join(',')})`, dur: T };
+}
+function A(node, frames, o = {}) {
+  let easing = o.easing || EASE_OUT, dur = o.dur ?? .25;
+  if (o.spring) { const s = spring(...o.spring); easing = s.easing; dur = s.dur; }
+  return node.animate(frames, { duration: dur * 1000 * K(), delay: (o.delay || 0) * 1000 * K(), easing, fill: 'both' });
+}
+const quiet = a => a.finished.catch(() => {});
+
+class Run {
+  dead = false;
+  wait(s) { return new Promise((res, rej) => setTimeout(() => this.dead ? rej(ABORT) : res(), s * 1000 * K())); }
+}
+
+/* Icons (stroke) */
+const I = {
+  x: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  menu: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>',
+  chev: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l-8 8 8 8"/></svg>',
+  search: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>',
+  speaker: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
+  grip: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 8h16M4 12h16M4 16h16"/></svg>',
+  trash: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg>',
+};
+
+/* Shared pieces */
+function finger(scr, target, hold) {
+  const s = scr.getBoundingClientRect(), r = target.getBoundingClientRect(), k = s.width / 375;
+  const f = el('<div class="finger"></div>');
+  f.style.left = (r.left - s.left + r.width / 2) / k + 'px';
+  f.style.top = (r.top - s.top + r.height / 2) / k + 'px';
+  scr.appendChild(f);
+  A(f, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }], { dur: .12 });
+  setTimeout(() => quiet(A(f, [{ opacity: 1 }, { opacity: 0 }], { dur: .25 })).then(() => f.remove()), hold * 1000 * K());
+}
+async function press(scr, target, run, { scale = .94, styled = true, hold = .14 } = {}) {
+  finger(scr, target, hold);
+  let down = styled && A(target, [{ transform: 'scale(1)' }, { transform: `scale(${scale})` }], { spring: [.12, 0] });
+  await run.wait(hold);
+  if (styled) { A(target, [{ transform: `scale(${scale})` }, { transform: 'scale(1)' }], { spring: [.2, 0] }); down.cancel(); }
+}
+function haptic(scr, label, pulses = 1) {
+  const fig = scr.closest('figure'), badge = $('.hap', fig), stage = $('.stage', fig);
+  $('span', badge).textContent = label;
+  badge.classList.add('on');
+  clearTimeout(badge._t);
+  badge._t = setTimeout(() => badge.classList.remove('on'), 650);
+  const amp = pulses > 1 ? 2 : 1.4;
+  const shake = [0, -amp, amp, -amp / 2, 0].map(x => ({ transform: `translateX(${x}px)` }));
+  stage.animate(shake, { duration: 110 });
+  if (pulses > 1) setTimeout(() => stage.animate(shake, { duration: 110 }), 150);
+}
+/* The deck's rise: the new top card grows from 0.94 out of a 4 pt blur while a veil
+   of the page colour lifts. Reduce Motion keeps only the veil. */
+function rise(card, { delay = 0 } = {}) {
+  const veil = $('.veil', card);
+  if (!state.reduce)
+    A(card, [{ transform: 'scale(.94)', filter: 'blur(4px)' }, { transform: 'scale(1)', filter: 'blur(0px)' }], { dur: .18, delay });
+  // Rides the throw's spring; a delete has no throw, so it takes the rise's own delayed curve.
+  A(veil, [{ opacity: .4 }, { opacity: 0 }], delay > 0 ? { dur: .18, delay } : { spring: [.3, 0] });
+}
+
+/* ---------- Study (1, 2) ---------- */
+const frontCard = w => `<div class="card front"><h1>${w}</h1><div class="veil"></div></div>`;
+const doneCard = (n, stagger) => `<div class="card text done">
+  <h1 class="t ar">Done for now</h1>
+  <p class="s ar">${n} reviews. Words come back when you're about to forget them.</p>
+  <div class="anyway ar">Study everything anyway</div><div class="veil"></div></div>`;
+function studyScreen({ word, count, prog }) {
+  return `<div class="island"></div>
+  <div class="top"><span class="icon">${I.x}</span><div class="prog"><i data-p="${prog}" style="transform:scaleX(${prog})"></i></div>
+    <span class="counter"><b>1</b><span class="of">/<span class="n">${count}</span></span></span></div>
+  <div class="area">${frontCard(word).replace('card front', 'card front cur')}</div>
+  <div class="bottom">
+    <div class="grades"><div class="g again" style="--t:var(--red)">Forgot</div><div class="g hard" style="--t:var(--orange)">Almost</div><div class="g good" style="--t:var(--green)">Knew it</div></div>
+    <div class="donebar">Done</div>
+  </div>`;
+}
+function gradeTo(scr, { next, count, prog, reviewed, celebrate }) {
+  const area = $('.area', scr), cur = $('.card.cur', area);
+  const neu = el(next ? frontCard(next) : doneCard(reviewed));
+  area.insertBefore(neu, cur);              // the thrown card stays on top until it's gone
+  cur.classList.remove('cur'); neu.classList.add('cur');
+  quiet(A(cur, [{ transform: 'translateX(0)' }, { transform: 'translateX(-440px)' }], { spring: [.3, 0] })).then(() => cur.remove());
+  rise(neu);
+
+  const bar = $('.prog i', scr), from = +bar.dataset.p;
+  bar.dataset.p = prog;
+  A(bar, [{ transform: `scaleX(${from})` }, { transform: `scaleX(${prog})` }], { spring: [.3, .15] });
+
+  const counter = $('.counter', scr);
+  if (count > 0) {
+    const n = $('.n', counter); n.textContent = count;
+    A(n, [{ opacity: 0, transform: 'translateY(10px)', filter: 'blur(2px)' }, { opacity: 1, transform: 'translateY(0)', filter: 'blur(0px)' }], { spring: [.3, .15] });
+  } else {
+    A(counter, [{ opacity: 1 }, { opacity: 0 }], { spring: [.3, 0] });
+  }
+
+  if (!next) {
+    // blurReplace: the grade buttons give way to Done
+    const out = [{ opacity: 1, filter: 'blur(0px)', transform: 'scale(1)' }, { opacity: 0, filter: 'blur(8px)', transform: 'scale(.9)' }];
+    A($('.grades', scr), out, { spring: [.3, 0] });
+    A($('.donebar', scr), [...out].reverse(), { spring: [.3, 0] });
+    if (celebrate) {
+      $$('.ar', neu).forEach((n, i) => {
+        if (state.reduce) A(n, [{ opacity: 0 }, { opacity: 1 }], { spring: [.6, 0] });
+        else A(n, [{ opacity: 0, filter: 'blur(8px)', transform: 'translateY(10px)' }, { opacity: 1, filter: 'blur(0px)', transform: 'translateY(0)' }],
+               { spring: [.6, 0], delay: [.08, .14, .2][i] });
+      });
+      haptic(scr, 'success haptic', 2);
+    }
+  }
+}
+
+/* ---------- Word page (3) ---------- */
+const SYN = ['luminous', 'radiant', 'glowing', 'flickering', 'gleaming', 'shimmering'];
+const ANT = ['dull', 'murky'];
+const skel = ws => `<div class="skel">${ws.map(w => `<i style="width:${w}px"></i>`).join('')}</div>`;
+const pills = ws => `<div class="pills" hidden>${ws.map(w => `<span class="pill">${w}</span>`).join('')}</div>`;
+function detailScreen() {
+  return `<div class="island"></div>
+  <div class="top"><span class="icon">${I.chev}</span></div>
+  <div class="dhead"><h1>Lambent</h1><span class="icon" style="justify-items:end">${I.speaker}</span></div>
+  <div class="dsub">adjective</div>
+  <div class="dcard">
+    <div class="sec syn"><div class="lbl">Synonyms</div>${skel([96, 124, 78])}${pills(SYN)}</div>
+    <div class="sec ant"><div class="lbl">Antonyms</div>${skel([70, 104])}${pills(ANT)}</div>
+  </div>`;
+}
+function arrive(scr, animated) {
+  const box = $('.dcard', scr), ant = $('.sec.ant', scr);
+  const before = { top: ant.offsetTop, h: box.offsetHeight };
+  const ghosts = animated ? $$('.skel', scr).map(sk => {
+    const g = sk.cloneNode(true);
+    Object.assign(g.style, { position: 'absolute', left: sk.offsetLeft + 'px', top: sk.offsetTop + 'px', width: sk.offsetWidth + 'px' });
+    sk.parentNode.appendChild(g);
+    return g;
+  }) : [];
+  $$('.skel:not([style])', scr).forEach(s => s.hidden = true);
+  $$('.pills', scr).forEach(p => p.hidden = false);
+  if (!animated) return;
+  const dy = before.top - ant.offsetTop, h = box.offsetHeight;
+  box.style.overflow = 'hidden';
+  A(ant, [{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { dur: .25 });
+  quiet(A(box, [{ height: before.h + 'px' }, { height: h + 'px' }], { dur: .25 })).then(() => box.style.overflow = '');
+  $$('.pills', scr).forEach(p => A(p, [{ opacity: 0 }, { opacity: 1 }], { dur: .25 }));
+  ghosts.forEach(g => quiet(A(g, [{ opacity: 1 }, { opacity: 0 }], { dur: .25 })).then(() => g.remove()));
+}
+
+/* ---------- Deck delete (4) ---------- */
+const wordCard = `<div class="card text word cur lifted"><h1 class="t">Lambent</h1>
+  <div class="defs"><div><b>a.</b>Softly bright or radiant.</div><div><b>b.</b>Flickering lightly over a surface, like a flame.</div></div><div class="veil"></div></div>`;
+const emptyCard = `<div class="card text empty"><h1 class="t">No words yet</h1><p class="s">Tap search to find a word worth keeping.</p><div class="veil"></div></div>`;
+function deckScreen() {
+  return `<div class="island"></div>
+  <div class="top" style="opacity:.15"><span class="icon">${I.menu}</span></div>
+  <div class="area"><div class="delrow"><div class="delbtn">Delete</div></div>${wordCard}</div>
+  <div class="bottom deckbar"><span class="counter"><b>1</b><span class="of">/1</span></span><span class="circle">${I.search}</span></div>`;
+}
+/* Simplified blast: the card is cut away in a circle growing from Delete at 1400 pt/s,
+   and each departed 6 pt grain drifts outward and fades over 0.8 s. */
+function dust(scr, card, origin, run) {
+  const cv = el('<canvas class="dust"></canvas>'), dpr = 2;
+  cv.width = 375 * dpr; cv.height = 812 * dpr; scr.appendChild(cv);
+  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+  const s = scr.getBoundingClientRect(), r = card.getBoundingClientRect(), k = s.width / 375;
+  const cx = (r.left - s.left) / k, cy = (r.top - s.top) / k, cw = r.width / k, ch = r.height / k;
+  const cs = getComputedStyle(scr), cardCol = cs.getPropertyValue('--card').trim(), inkCol = cs.getPropertyValue('--ink4').trim();
+  const g = 6, cells = []; let far = 0;
+  for (let y = 0; y < ch; y += g) for (let x = 0; x < cw; x += g) {
+    const px = cx + x, py = cy + y, dx = px - origin.x, dy = py - origin.y, d = Math.hypot(dx, dy);
+    far = Math.max(far, d);
+    const a = Math.atan2(dy, dx) + (Math.random() - .5) * .9, sp = 50 + Math.random() * 230;
+    cells.push({ px, py, d, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 50, ink: Math.random() < .07 });
+  }
+  const speed = 1400, life = .8, total = far / speed + .03 + life, t0 = performance.now();
+  const lx = origin.x - cx, ly = origin.y - cy;
+  (function frame(now) {
+    if (run.dead) return;
+    const t = (now - t0) / 1000 / K(), R = t * speed;
+    card.style.webkitMaskImage = card.style.maskImage = `radial-gradient(circle at ${lx}px ${ly}px, transparent ${R}px, #000 ${R + 1}px)`;
+    ctx.clearRect(0, 0, 375, 812);
+    for (const c of cells) {
+      const tt = t - c.d / speed;
+      if (tt <= 0 || tt > life) continue;
+      const p = tt / life, sz = g * (1 - p * .5);
+      ctx.globalAlpha = (1 - p) * (1 - p);
+      ctx.fillStyle = c.ink ? inkCol : cardCol;
+      ctx.fillRect(c.px + c.vx * tt, c.py + c.vy * tt, sz, sz);
+    }
+    if (t < total) requestAnimationFrame(frame); else { cv.remove(); card.remove(); }
+  })(t0);
+}
+
+/* ---------- Collections (5) ---------- */
+const COLS = [['Literary', '#b48a3c'], ['Sea words', '#4f7fc4'], ['Wit and sound', '#8a63c2']];
+function sheetScreen() {
+  return `<div class="island"></div>
+  <div class="shead"><span class="stitle">Collections</span><span class="sdone">Done</span></div>
+  <div class="rows">${COLS.map(([n, c]) => `<div class="crow"><span class="grip">${I.grip}</span><span class="dot" style="background:${c}"></span>
+    <span class="cname" data-press=".97">${n}</span><span class="spacer"></span><span class="trash" data-press=".94">${I.trash}</span></div>`).join('')}</div>`;
+}
+function bindPresses(scr, v) {
+  $$('[data-press]', scr).forEach(node => {
+    const s = +node.dataset.press; let a;
+    node.addEventListener('pointerdown', e => {
+      if (v !== 'proposed') return;
+      a?.cancel(); a = A(node, [{ transform: 'scale(1)' }, { transform: `scale(${s})` }], { spring: [.12, 0] });
+      node.setPointerCapture?.(e.pointerId);
+    });
+    const up = () => {
+      if (v !== 'proposed' || !a) return;
+      const b = A(node, [{ transform: `scale(${s})` }, { transform: 'scale(1)' }], { spring: [.2, 0] });
+      a.cancel(); a = null; b;
+    };
+    node.addEventListener('pointerup', up); node.addEventListener('pointercancel', up);
+  });
+}
+
+/* ---------- Demos ---------- */
+const demos = [
+  { // 1 Study complete
+    screen: 'study', haptics: true,
+    render: () => studyScreen({ word: 'Lambent', count: 1, prog: 2 / 3 }),
+    async flow(scr, v, run) {
+      await run.wait(.8);
+      await press(scr, $('.g.good', scr), run, { scale: .97 });
+      gradeTo(scr, { next: null, count: 0, prog: 1, reviewed: 3, celebrate: v === 'proposed' });
+    },
+  },
+  { // 2 Grade haptic
+    screen: 'study', haptics: true,
+    render: () => studyScreen({ word: 'Lambent', count: 4, prog: 0 }),
+    async flow(scr, v, run) {
+      const seq = [['good', 'Susurrus'], ['hard', 'Petrichor'], ['good', 'Apricity']];
+      await run.wait(.8);
+      for (let i = 0; i < seq.length; i++) {
+        const [btn, next] = seq[i];
+        await press(scr, $(`.g.${btn}`, scr), run, { scale: .97 });
+        if (v === 'proposed') haptic(scr, 'light impact');
+        gradeTo(scr, { next, count: 3 - i, prog: (i + 1) / 4 });
+        await run.wait(1.1);
+      }
+    },
+  },
+  { // 3 Similar words
+    screen: 'detail',
+    render: detailScreen,
+    async flow(scr, v, run) {
+      await run.wait(1.6);
+      arrive(scr, v === 'proposed');
+    },
+  },
+  { // 4 Last word deleted
+    screen: 'deck',
+    render: deckScreen,
+    async flow(scr, v, run) {
+      await run.wait(1);
+      const area = $('.area', scr), cur = $('.card.cur', scr), del = $('.delbtn', scr);
+      const s = scr.getBoundingClientRect(), r = del.getBoundingClientRect(), k = s.width / 375;
+      const origin = { x: (r.left - s.left + r.width / 2) / k, y: (r.top - s.top + r.height / 2) / k };
+      A($('.delrow', scr), [{ opacity: 1 }, { opacity: 0 }], { dur: .15 });
+      $('.counter', scr).style.visibility = 'hidden';
+      const empty = el(emptyCard);
+      area.insertBefore(empty, cur);
+      if (v === 'proposed') rise(empty, { delay: .2 });
+      dust(scr, cur, origin, run);
+      A($('.top', scr), [{ opacity: .15 }, { opacity: 1 }], { dur: .3, delay: .2 });
+    },
+  },
+  { // 5 Collection row presses
+    screen: 'sheet',
+    render: sheetScreen,
+    bind: bindPresses,
+    async flow(scr, v, run) {
+      const styled = v === 'proposed';
+      await run.wait(.8);
+      await press(scr, $$('.cname', scr)[0], run, { scale: .97, styled, hold: .22 });
+      await run.wait(.6);
+      await press(scr, $$('.trash', scr)[0], run, { scale: .94, styled, hold: .22 });
+      await run.wait(.6);
+      await press(scr, $$('.cname', scr)[1], run, { scale: .97, styled, hold: .22 });
+    },
+  },
+];
+
+$$('section.demo').forEach(sec => {
+  const d = demos[+sec.dataset.demo];
+  d.sec = sec;
+  $('.pair', sec).innerHTML = ['today', 'proposed'].map(v => `
+    <figure>
+      <div class="stage"><div class="screen ${d.screen}" data-variant="${v}"></div></div>
+      <figcaption>${v === 'today' ? 'Today' : 'Proposed'}${d.haptics ? '<span class="hap"><i></i><span>no haptic</span></span>' : ''}</figcaption>
+    </figure>`).join('');
+  $('.replay', sec).addEventListener('click', () => play(d));
+});
+
+function play(d) {
+  if (d.run) d.run.dead = true;
+  const run = d.run = new Run();
+  d.played = true;
+  Promise.all($$('.screen', d.sec).map(scr => {
+    const v = scr.dataset.variant;
+    scr.innerHTML = d.render(v);
+    const badge = $('.hap span', scr.closest('figure'));
+    if (badge) badge.textContent = 'no haptic';
+    d.bind?.(scr, v);
+    return d.flow(scr, v, run);
+  })).catch(e => { if (e !== ABORT) console.error(e); });
+}
+
+/* Each demo plays the first time it scrolls into view; render the start frame before that. */
+demos.forEach(d => $$('.screen', d.sec).forEach(scr => { scr.innerHTML = d.render(scr.dataset.variant); d.bind?.(scr, scr.dataset.variant); }));
+const io = new IntersectionObserver(entries => entries.forEach(e => {
+  const d = demos[+e.target.dataset.demo];
+  if (e.isIntersecting && !d.played) play(d);
+}), { threshold: .45 });
+demos.forEach(d => io.observe(d.sec));
+
+/* Controls */
+function setSeg(seg, v) { $$('button', seg).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v))); }
+const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
+if (prefersDark) { root.dataset.theme = 'dark'; setSeg($('[data-ctl="theme"]'), 'dark'); }
+$$('.seg').forEach(seg => seg.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  setSeg(seg, b.dataset.v);
+  const ctl = seg.dataset.ctl;
+  if (ctl === 'theme') { root.dataset.theme = b.dataset.v; return; }
+  if (ctl === 'speed') { state.slow = +b.dataset.v; document.documentElement.style.setProperty('--k', state.slow); }
+  if (ctl === 'reduce') state.reduce = b.dataset.v === 'on';
+  demos.filter(d => d.played).forEach(play);
+}));
+</script>
+</body>
+</html>

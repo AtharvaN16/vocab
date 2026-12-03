@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card Heart</title>
+<style>
+.app {
+  --page: #f6f6f6; --card: #e4e4e4; --row: #eeeeee; --control: #d5d5d5; --sheet: #ffffff;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3; --ink5: #cccccc;
+}
+.app[data-theme="dark"] {
+  --page: #000000; --card: #1c1c1c; --row: #141414; --control: #2c2c2c; --sheet: #1c1c1c;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --ink5: #3a3a3a;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #f0f0f0); --muted-fg: var(--muted-foreground, #a0a0a0); } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 12px 16px 24px; font-family: var(--font-sans, var(--sf)); color: var(--fg); background: var(--background, transparent); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1040px; margin: 0 auto; }
+@media (max-width: 760px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 16px; max-width: 480px; min-height: 63px; }
+.grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; max-width: 520px; margin: 0 0 18px; }
+@media (max-width: 460px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+.grid button { background: none; border: 1px solid var(--line); border-radius: 12px; padding: 6px 6px 5px; cursor: pointer; display: grid; justify-items: center; gap: 4px; color: var(--muted-fg); font: inherit; font-size: 10.5px; font-weight: 600; }
+.grid button[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); }
+.mini { width: 100%; aspect-ratio: 343 / 560; border-radius: 9px; overflow: hidden; position: relative; background: var(--page); }
+.mini > .card { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.grid .v { height: 12px; font-size: 11px; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.arrows .btn { width: auto; height: 40px; font-size: 13px; border-radius: 999px; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 18px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; max-width: 480px; line-height: 1.5; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; max-width: 540px; }
+.tl { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; flex-basis: 100%; margin: 6px 0 -2px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 24px; padding: 2px; }
+.seg button { white-space: nowrap; font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.shapes { display: flex; gap: 6px; flex-wrap: wrap; flex-basis: 100%; }
+.shapes button { background: none; border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px 5px; cursor: pointer; display: grid; justify-items: center; gap: 3px; color: var(--muted-fg); font: inherit; font-size: 11px; font-weight: 600; }
+.shapes button[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); }
+.shapes span { width: 30px; height: 30px; display: block; }
+.btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.btn.copy { border-color: var(--fg); }
+
+/* Phone: iPhone 11 Pro, 375 × 812 */
+.stage { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); border-radius: calc(50px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .8; flex: none; }
+@media (max-width: 420px) { .stage { --s: .78; } }
+.screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.notch { position: absolute; top: 0; left: 50%; width: 210px; height: 30px; margin-left: -105px; background: #000; border-radius: 0 0 20px 20px; z-index: 30; }
+.clock { position: absolute; top: 14px; left: 30px; font-size: 15px; font-weight: 600; z-index: 30; }
+.chrome { position: absolute; top: 52px; left: 16px; right: 16px; height: 44px; display: flex; align-items: center; z-index: 5; }
+.chrome svg { width: 24px; height: 24px; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; fill: none; }
+.screen > .card { position: absolute; left: 16px; top: 110px; }
+.bar { position: absolute; left: 16px; right: 16px; bottom: 44px; height: 64px; display: flex; align-items: center; justify-content: space-between; }
+.ctr { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ctr span { color: var(--ink3); }
+.fab { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); }
+.fab svg { width: 24px; height: 24px; stroke: var(--page); stroke-width: 2.6; stroke-linecap: round; fill: none; }
+
+/* The card: 343 × 560, as on the deck */
+.card { width: 343px; height: 560px; border-radius: 28px; background: var(--card); padding: 32px; overflow: hidden; color: var(--ink); font-family: var(--sf); isolation: isolate; }
+.card .cw { position: relative; z-index: 1; font-size: 52px; font-weight: 700; letter-spacing: -1px; line-height: 1.05; margin: 0 0 20px; display: flex; align-items: center; gap: 12px; }
+.card .cd { position: relative; z-index: 1; font-size: 30px; font-weight: 600; line-height: 1.15; color: var(--ink3); margin: 0; letter-spacing: -.3px; }
+.h { position: absolute; display: block; z-index: 0; }
+.h.inline { position: relative; display: inline-block; vertical-align: -2px; margin-left: 6px; }
+.h.front { z-index: 2; }
+.h svg, .hm svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hm { display: block; flex: none; }
+
+/* ---- Light ---- */
+.mode { margin-bottom: 14px; }
+.card.lit { --lx: 0; --ly: 0; }
+.lt { position: absolute; display: block; pointer-events: none; }
+.lt.fill { inset: 0; border-radius: inherit; z-index: 0; }
+.gloss { z-index: 0; background: radial-gradient(circle at calc(50% - var(--lx) * 50%) calc(35% - var(--ly) * 50%), rgba(var(--lc), .6) 0%, rgba(var(--lc), 0) 40%); mix-blend-mode: overlay; }
+.app[data-theme="dark"] .gloss { background: radial-gradient(circle at calc(50% - var(--lx) * 50%) calc(35% - var(--ly) * 50%), rgba(var(--lc), .14) 0%, rgba(var(--lc), 0) 40%); mix-blend-mode: normal; }
+.band { inset: -40% -60%; z-index: 0; background: linear-gradient(115deg, transparent 44%, rgba(var(--lc), .65) 50%, transparent 56%); mix-blend-mode: overlay; transform: translateX(calc(var(--lx) * 55%)) translateY(calc(var(--ly) * 20%)); }
+.app[data-theme="dark"] .band { background: linear-gradient(115deg, transparent 44%, rgba(var(--lc), .13) 50%, transparent 56%); mix-blend-mode: normal; }
+.foil svg { filter: hue-rotate(calc(var(--lx) * 70deg)) saturate(1.25) brightness(calc(1 + var(--ly) * -.12)); }
+.foil::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.7) 50%, transparent 65%); transform: translateX(calc(var(--lx) * 60%)); mix-blend-mode: overlay; }
+.rim { z-index: 3 !important; box-shadow: inset calc(var(--lx) * -9px) calc(var(--ly) * -9px) 14px -7px rgba(var(--lc), .95); }
+.app[data-theme="dark"] .rim { box-shadow: inset calc(var(--lx) * -9px) calc(var(--ly) * -9px) 14px -7px rgba(var(--lc), .35); }
+.card.tilt { --td: 7deg; transform: perspective(900px) rotateY(calc(var(--lx) * var(--td))) rotateX(calc(var(--ly) * var(--td) * -1)); box-shadow: calc(var(--lx) * -12px) calc(var(--ly) * -12px + 16px) 32px -14px rgba(0,0,0,.3); }
+.para.front { transform: translate(calc(var(--lx) * 5px), calc(var(--ly) * 5px)); filter: drop-shadow(calc(var(--lx) * -3px) calc(var(--ly) * -3px + 3px) 3px rgba(0,0,0,.18)); }
+.play .wv { animation: wv 3.2s ease-in-out infinite; animation-delay: calc(1.2s + var(--wd)); }
+@keyframes wv { 0%, 26%, 100% { opacity: 1; } 10% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .card.tilt { transform: none; } .play .wv { animation: none; } }
+
+/* ---- Motion ---- */
+.play svg.mo { animation: mblur .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--wait, 0s); }
+@keyframes mblur { from { filter: blur(2.5px); } to { filter: blur(0); } }
+.pe, .pi { transform-box: fill-box; transform-origin: center; }
+.play .pe { animation: enter .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--wait, 0s) + var(--d, 0s)); }
+@keyframes enter { from { transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--r, 0deg)) scale(var(--sc, 1)); opacity: 0; } to { transform: none; opacity: 1; } }
+.play .wrapfade { animation: wfade .5s ease-out both; animation-delay: var(--wait, 0s); }
+@keyframes wfade { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: none; } }
+.play .pi { animation-delay: calc(1.1s + var(--wait, 0s) + var(--id, 0s)); animation-iteration-count: infinite; animation-timing-function: ease-in-out; animation-fill-mode: both; }
+.i-dy { animation-name: idy; animation-duration: 3.2s; animation-direction: alternate; }
+@keyframes idy { to { transform: translateY(var(--a, -1.2px)); } }
+.i-dx { animation-name: idx; animation-duration: 3.2s; animation-direction: alternate; }
+@keyframes idx { to { transform: translateX(var(--a, 1.2px)); } }
+.i-tw { animation-name: itw; animation-duration: 1.6s; animation-direction: alternate; }
+@keyframes itw { to { transform: scale(var(--a, .8)); } }
+.i-rock { animation-name: irock; animation-duration: 2.8s; animation-direction: alternate; }
+@keyframes irock { to { transform: rotate(var(--a, 2deg)); } }
+.still .pi { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { svg.mo, .pe, .pi, .wrapfade { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage"><div class="screen app" id="screen"></div></div>
+  <div class="panel">
+    <div class="seg mode" id="mode"><button data-k="heart">Heart: shape × position</button><button data-k="light">Light on the card</button></div>
+    <p class="round" id="round">Favorited card · the heart on the deck</p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <div class="grid" id="grid"></div>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous">←</button>
+      <span class="count" id="count"></span>
+      <button id="next" aria-label="Next">→</button>
+      <button class="btn" id="replay">Replay arrival</button>
+    </div>
+    <div class="verdict">
+      <button data-v="up" aria-label="Like">👍</button>
+      <button data-v="down" aria-label="Dislike">👎</button>
+    </div>
+    <p class="tally" id="tally"></p>
+    <div class="tools">
+      <span class="tl">Heart shape (applies to every layout)</span>
+      <div class="shapes" id="shapes"></div>
+      <span class="tl">Colour</span>
+      <div class="seg" id="colour"><button data-k="rose">Rose</button><button data-k="ink">Ink</button></div>
+      <span class="tl">Look</span>
+      <div class="seg" id="theme"><button data-k="light">Light</button><button data-k="dark">Dark</button></div>
+      <div class="seg" id="idle"><button data-k="loop">Idle loop</button><button data-k="still">Still</button></div>
+      <div class="seg" id="fav"><button data-k="on">Favorited</button><button data-k="off">Not favorited</button></div>
+      <span class="tl">Heart size (position b and the Light tab)</span>
+      <div class="seg" id="hsize"><button data-k="36">36</button><button data-k="44">44</button><button data-k="54">54</button></div>
+      <span class="tl lightonly">Light colour (its own, not the heart’s)</span>
+      <div class="seg lightonly" id="lightCol"><button data-k="white">White</button><button data-k="warm">Warm</button><button data-k="cool">Cool</button></div>
+      <span class="tl lightonly">Card tilt</span>
+      <div class="seg lightonly" id="tdeg"><button data-k="4">4°</button><button data-k="7">7°</button><button data-k="10">10°</button></div>
+      <span class="tl lightonly">Tilt source</span>
+      <div class="seg lightonly" id="src"><button data-k="auto">Auto drift</button><button data-k="pointer">Pointer</button><button data-k="motion">Device motion</button></div>
+      <span class="tl"></span>
+      <button class="btn copy" id="copy">Copy choices</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- Geometry on a 48-unit grid (the word page's motif language) ----------
+const P = (...n) => { let s = ''; for (let i = 0; i < n.length; i += 2) s += (i ? 'L' : 'M') + n[i] + ' ' + n[i + 1]; return s + 'Z'; };
+const ci = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+const dome = (cx, cy, r) => `M${cx - r} ${cy}A${r} ${r} 0 0 1 ${cx + r} ${cy}Z`;
+const HEART = 'M24 41C20 37.6 6 29.4 6 18.6C6 12.6 10.4 8.5 15.6 8.5C19.4 8.5 22.4 10.8 24 14C25.6 10.8 28.6 8.5 32.4 8.5C37.6 8.5 42 12.6 42 18.6C42 29.4 28 37.6 24 41Z';
+const HALF_L = 'M24 41C20 37.6 6 29.4 6 18.6C6 12.6 10.4 8.5 15.6 8.5C19.4 8.5 22.4 10.8 24 14Z';
+const HALF_R = 'M24 14C25.6 10.8 28.6 8.5 32.4 8.5C37.6 8.5 42 12.6 42 18.6C42 29.4 28 37.6 24 41Z';
+const ARCH = 'M-9.9 0V-19.8A9.9 9.9 0 0 1 9.9 -19.8V0Z';
+const PIX = ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'];
+
+const sq = (x, y, w) => P(x, y, x + w, y, x + w, y + w, x, y + w);
+const dia = (cx, cy, h) => P(cx, cy - h, cx + h, cy, cx, cy + h, cx - h, cy);
+const PIX7 = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+// Cells of a pattern: [row, column] for each X.
+const cells = pat => pat.flatMap((row, r) => [...row].map((ch, c) => ch === 'X' ? [r, c] : null).filter(Boolean));
+const TONES = ['deep', 'middle', 'light'];
+// A squares heart from a pattern: n cells across 48 units, each `fill` of its cell, toned by `tone(r, c)`.
+function squares(pat, { tone = (r, c) => TONES[(r + c) % 3], fill = .86, cell = 'square', keep = () => true, last = true } = {}) {
+  const n = pat[0].length, step = 42 / n, o = 3 + step * (1 - fill) / 2, w = step * fill, rows = pat.length;
+  return cells(pat).filter(([r, c]) => keep(r, c)).map(([r, c]) => ({
+    d: cell === 'diamond' ? dia(3 + step * (c + .5), 3 + step * (r + .5), step * .5) : sq(o + c * step, o + r * step, w),
+    f: tone(r, c), rc: r + c, e: { sc: .2, d: (r + c) * .04 },
+    ...(last && r === rows - 1 ? { i: { k: 'tw', a: '.8' } } : {}) }));
+}
+const SHAPES = {
+  arches: { n: 'Two arches', parts: [
+    { d: ARCH, t: 'translate(17 34) rotate(45)', f: 'middle', o: [24, 41], e: { r: '-30deg' }, i: { k: 'rock', a: '-2deg' } },
+    { d: ARCH, t: 'translate(31 34) rotate(-45)', f: 'deep', blend: true, o: [24, 41], e: { r: '30deg', d: .06 }, i: { k: 'rock', a: '2deg' } }] },
+  pixels: { n: 'Squares', parts: squares(PIX) },
+  rows: { n: 'Rows', parts: squares(PIX, { tone: r => ['light', 'light', 'middle', 'deep', 'deep'][r] }) },
+  halves: { n: 'Halves', parts: squares(PIX, { tone: (r, c) => c < 2 ? 'deep' : c === 2 ? 'middle' : 'light' }) },
+  fine: { n: 'Fine', parts: squares(PIX7) },
+  solid: { n: 'Solid', parts: squares(PIX, { fill: 1.002 }) },
+  checker: { n: 'Checker', parts: squares(PIX, { tone: (r, c) => (r + c) % 2 ? 'light' : 'deep' }) },
+  hollow: { n: 'Hollow', parts: squares(PIX7, { keep: (r, c) => { const at = (y, x) => PIX7[y]?.[x] === 'X'; return !(at(r - 1, c) && at(r + 1, c) && at(r, c - 1) && at(r, c + 1)); } }) },
+  diamonds: { n: 'Diamond cells', parts: squares(PIX, { cell: 'diamond' }) },
+  dissolve: { n: 'Dissolving', parts: [
+    ...squares(PIX, { keep: (r, c) => !(r === 0 && c === 3) && !(r === 1 && c === 4), last: false }),
+    { d: sq(40.5, 3, 5), f: 'light', e: { dx: -6, dy: 6, d: .3 }, i: { k: 'dy', a: '-2px' } },
+    { d: sq(44, -3, 3.4), f: 'light', e: { dx: -8, dy: 8, d: .36 }, i: { k: 'dy', a: '-3px', id: '.4s' } }] },
+  three: { n: 'Three diamonds', parts: [
+    { d: dia(24, 27, 14), f: 'deep', e: { dy: 8 } },
+    { d: dia(16, 17, 9), f: 'middle', blend: true, e: { dy: -10, d: .1 }, i: { k: 'dy' } },
+    { d: dia(32, 17, 9), f: 'light', blend: true, e: { dy: -10, d: .18 }, i: { k: 'dy', id: '.4s' } }] },
+};
+
+// ---------- Colour (SectionMotif's sweep) ----------
+const mix = (a, b, k) => { const f = h => h.length === 4 ? '#' + [...h.slice(1)].map(c => c + c).join('') : h; a = f(a); b = f(b); const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16)); return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+const ROSE = [['#FFC8D8', '#F47E9E', '#C83E69'], ['#F28AA8', '#DA4F78', '#A62653']];
+function tones(kind) {
+  const dark = S.theme === 'dark';
+  if (kind === 'white') return ['#ffffff', '#ffffff', mix('#ffffff', '#F47E9E', .12), '#ffffff'];
+  if (S.colour === 'ink') return dark ? ['#7a7a7a', '#8f8f8f', '#b9b9b9', '#f5f5f5'] : ['#d0d0d0', '#b9b9b9', '#5a5a5a', '#121212'];
+  const [a, m, b] = ROSE[dark ? 0 : 1];
+  return dark ? [mix(a, '#fff', .4), mix(a, '#fff', .15), mix(m, '#fff', .12), mix(b, '#fff', .25)] : [mix(a, '#fff', .45), a, m, b];
+}
+let uid = 0;
+function heart({ kind, op = 1, wait = 0, shape = S.shape, wave = false } = {}) {
+  const parts = SHAPES[shape].parts, id = 'h' + (++uid);
+  const [pale, light, middle, deep] = tones(kind);
+  const stops = { deep: [light, deep], middle: [light, middle], light: [pale, light] };
+  const blend = kind === 'white' ? 'normal' : S.theme === 'dark' ? 'screen' : 'multiply';
+  let defs = '', body = '';
+  parts.forEach((p, i) => {
+    const [a, b] = stops[p.f];
+    defs += `<linearGradient id="${id}${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+    let shapeEl = `<path d="${p.d}" fill="url(#${id}${i})" fill-rule="evenodd"${p.t ? ` transform="${p.t}"` : ''}/>`;
+    if (wave) shapeEl = `<g class="wv" style="--wd:${(p.rc ?? i) * .08}s">${shapeEl}</g>`;
+    const org = p.o ? `transform-box:view-box;transform-origin:${p.o[0]}px ${p.o[1]}px;` : '';
+    const e = p.e || {}, iv = p.i;
+    const inner = iv ? `<g class="pi i-${iv.k}" style="${org}${iv.a ? `--a:${iv.a};` : ''}--id:${iv.id || '0s'}">${shapeEl}</g>` : shapeEl;
+    body += `<g class="pe" style="${org}--dx:${e.dx || 0}px;--dy:${e.dy || 0}px;--r:${e.r || '0deg'};--sc:${e.sc ?? 1};--d:${e.d || 0}s;${p.blend ? `mix-blend-mode:${blend};` : ''}">${inner}</g>`;
+  });
+  return `<svg class="mo" viewBox="0 0 48 48" style="opacity:${op};isolation:isolate;--wait:${wait}s"><defs>${defs}</defs>${body}</svg>`;
+}
+
+// ---------- Layouts: where the heart lives on the card, and how loud it is ----------
+const faint = () => S.colour === 'ink' ? (S.theme === 'dark' ? .08 : .06) : (S.theme === 'dark' ? .2 : .16);
+const L = [
+  { n: 'Corner, cut off', w: 'Today’s place: a large heart in the bottom-right corner, cut by the card’s edge, kept faint so it never competes with the word. Only the shape and the rose change.',
+    html: () => `<span class="h" style="right:-14px;bottom:-30px;width:156px;height:156px">${heart({ op: faint() })}</span>` },
+  { n: 'Corner, whole', w: 'The same corner, but the heart is small, whole and in full colour, set in from the edges like a mark rather than a watermark.',
+    html: () => `<span class="h" style="right:28px;bottom:28px;width:${S.hsize}px;height:${S.hsize}px">${heart()}</span>` },
+  { n: 'Beside the word', w: 'A small heart right after the word, on its line, like the section label’s motif on the word page. You read it together with the word.',
+    word: () => `<span class="hm" style="width:30px;height:30px">${heart()}</span>` },
+  { n: 'Top-right badge', w: 'A mid-size heart pinned in the top-right corner, level with the word: the card’s status, read before the word.',
+    html: () => `<span class="h" style="right:26px;top:34px;width:38px;height:38px">${heart()}</span>` },
+  { n: 'Foot of the card', w: 'A small heart at the bottom-left, where the eye ends: quiet, under everything, on the card’s baseline.',
+    html: () => `<span class="h" style="left:30px;bottom:28px;width:30px;height:30px">${heart()}</span>` },
+  { n: 'Peeking from the top', w: 'A big faint heart tipped in from the top-right edge, behind the word: like something tucked into the card from above.',
+    html: () => `<span class="h" style="right:-36px;top:-58px;width:190px;height:190px;transform:rotate(14deg)">${heart({ op: faint() * .8 })}</span>` },
+  { n: 'Ghost behind', w: 'One very large heart centred behind the whole card at a whisper: the card itself feels loved, nothing is placed.',
+    html: () => `<span class="h" style="left:12px;top:96px;width:320px;height:320px">${heart({ op: faint() * .45 })}</span>` },
+  { n: 'Bookmark tab', w: 'A rose bookmark hanging from the card’s top edge, with the heart in white on it: the Save-to bookmark, marking this card as a favourite.',
+    html: () => { const [, l, , d] = tones(); return `<span class="h front wrapfade" style="right:30px;top:0;width:40px;height:62px;--wait:.05s"><svg viewBox="0 0 40 62"><defs><linearGradient id="bk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${l}"/><stop offset="1" stop-color="${d}"/></linearGradient></defs><path d="M0 0H40V62L20 50L0 62Z" fill="url(#bk)"/></svg><span style="position:absolute;left:8px;top:14px;width:24px;height:24px;display:block">${heart({ kind: 'white', wait: .2 })}</span></span>`; } },
+  { n: 'Corner glow', w: 'A soft rose light pooled in the bottom-right corner of the card, with a small heart sitting in it: warmth more than a mark.',
+    html: () => { const [, l] = tones(); return `<span class="h wrapfade" style="right:0;bottom:0;width:260px;height:260px;background:radial-gradient(circle at 100% 100%, ${l}${S.theme === 'dark' ? '55' : '66'} 0%, transparent 70%)"></span><span class="h" style="right:30px;bottom:30px;width:40px;height:40px">${heart({ wait: .1 })}</span>`; } },
+  { n: 'Trail', w: 'Three hearts of shrinking size climbing from the bottom-right corner, fading as they go: the burst that just happened, left behind as a trace.',
+    html: () => [[28, 26, 58, 1, 0], [98, 84, 32, .65, .12], [140, 128, 18, .4, .22]].map(([r, b, s, o, w]) => `<span class="h" style="right:${r}px;bottom:${b}px;width:${s}px;height:${s}px">${heart({ op: o, wait: w })}</span>`).join('') },
+  { n: 'End of the definition', w: 'A heart set inline after the definition’s last word, like a full stop. It moves with the text, so it is never far from what you read.',
+    def: () => `<span class="h inline" style="width:26px;height:26px">${heart()}</span>` },
+  { n: 'Seal', w: 'A pale disc with the heart on it, tilted like a wax seal pressed onto the card’s corner. Ties to the round shapes of the motifs.',
+    html: () => { const [p, l] = tones(); return `<span class="h wrapfade" style="right:24px;bottom:24px;width:78px;height:78px;border-radius:50%;transform:rotate(-12deg);background:linear-gradient(135deg, ${S.theme === 'dark' ? '#ffffff22' : p}, ${S.theme === 'dark' ? l + '44' : l + '88'})"><span style="position:absolute;inset:16px;display:block">${heart({ wait: .1 })}</span></span>`; } },
+];
+
+// ---------- Light: the card tilts with the phone; the light is what that tilt reveals ----------
+// --lx / --ly (−1…1) are the card's tilt, from the tilt source. The card turns by --td degrees
+// at full tilt, and each concept decides what the light does as it turns. The light has its
+// own colour (--lc), separate from the heart.
+const LIGHTS = { white: ['255,255,255', '255,255,255'], warm: ['255,238,206', '255,222,176'], cool: ['226,238,255', '206,226,255'] };
+const lc = () => LIGHTS[S.lightCol][S.theme === 'dark' ? 1 : 0];
+const la = (lightA, darkA) => S.theme === 'dark' ? darkA : lightA;
+const heartB = (w = 0) => `<span class="h" style="right:28px;bottom:28px;width:${S.hsize}px;height:${S.hsize}px">${heart({ wait: w })}</span>`;
+const LT = [
+  { n: 'Tilt only', w: 'The card leans with the phone and its shadow shifts the other way; no light at all. The baseline the others add to.',
+    html: () => heartB(.1) },
+  { n: 'Light pool', w: 'A soft pool of light on the card’s surface that slides toward whichever edge tips up to meet the room’s light. The light follows the tilt; it isn’t steered.',
+    html: () => `<span class="lt fill" style="background:radial-gradient(circle at calc(50% + var(--lx) * 55%) calc(50% + var(--ly) * 55%), rgba(${lc()},${la(.75, .12)}) 0%, transparent 58%)"></span>${heartB(.1)}` },
+  { n: 'Gloss', w: 'A sharper highlight, as on lacquer or glass: it slides the opposite way to the tilt, the way a reflection does. Could sit on every card.',
+    html: () => `<span class="lt fill gloss"></span>${heartB(.1)}` },
+  { n: 'Sheen band', w: 'A narrow diagonal band of light that crosses the card as you tilt it, like turning a foil card under a lamp. Held still, it rests off the card.',
+    html: () => `<span class="lt band"></span>${heartB(.1)}` },
+  { n: 'Rim light', w: 'The edge facing the light brightens as that edge tips toward it, like a lit bevel. The card reads as a thick, physical thing.',
+    html: () => `<span class="lt fill rim"></span>${heartB(.1)}` },
+  { n: 'Corner glow', w: 'The corner glow you liked, now in the light’s own colour, not the heart’s. It brightens as the bottom-right corner tips up toward the light and dims as it tips away.',
+    html: () => `<span class="lt fill" style="background:radial-gradient(circle at 100% 100%, rgba(${lc()},${la(.9, .16)}) 0%, transparent 62%);opacity:calc(.55 + (var(--lx) + var(--ly)) * .25)"></span>${heartB(.1)}` },
+  { n: 'Foil heart', w: 'Light plus the heart: as the card tilts, the heart’s colour shifts like foil and a glint crosses it. The rest of the card stays matte.',
+    html: () => `<span class="h foil" style="right:28px;bottom:28px;width:${S.hsize}px;height:${S.hsize}px">${heart({ wait: .1 })}</span>` },
+  { n: 'Parallax heart', w: 'The heart floats a little above the card: as the card tilts, it shifts against the surface and its shadow moves under it.',
+    html: () => `<span class="h para front" style="right:28px;bottom:28px;width:${S.hsize}px;height:${S.hsize}px">${heart({ wait: .1 })}</span>` },
+  { n: 'Light through the squares', w: 'A wave of light passes through the heart’s squares, corner to corner, as the card turns past the light. Uses Squares whatever shape is picked.',
+    html: () => `<span class="h" style="right:28px;bottom:28px;width:${S.hsize}px;height:${S.hsize}px">${heart({ shape: 'pixels', wave: true, wait: .1 })}</span>` },
+];
+
+// ---------- State ----------
+const S = { mode: 'heart', li: 0, lvotes: {}, src: 'auto', hsize: 44, tdeg: 7, lightCol: 'white', i: 0, shape: 'pixels', colour: 'rose', theme: 'light', idle: 'loop', fav: 'on', votes: {} };
+try { Object.assign(S, JSON.parse(localStorage.getItem('card-heart-picker') || '{}')); } catch (e) {}
+if (!SHAPES[S.shape]) S.shape = 'pixels';
+if (!S.lightV2) { S.lvotes = {}; S.li = 0; S.lightV2 = true; }
+const save = () => { try { localStorage.setItem('card-heart-picker', JSON.stringify(S)); } catch (e) {} };
+
+function lcard(k, play) {
+  const l = LT[k];
+  return `<div class="card lit tilt${play ? ' play' : ''}"${play ? ` id="litcard" style="--td:${S.tdeg}deg;--lc:${lc()}"` : ` style="--lx:.55;--ly:-.45;--lc:${lc()}"`}>
+    ${l.html()}<p class="cw">Lambent</p><p class="cd">Softly bright or radiant; playing lightly over a surface</p></div>`;
+}
+function card(k, play) {
+  const l = L[k], on = S.fav === 'on';
+  return `<div class="card${play ? ' play' : ''}">
+    ${on && l.html ? l.html() : ''}
+    <p class="cw">Lambent${on && l.word ? l.word() : ''}</p>
+    <p class="cd">Softly bright or radiant; playing lightly over a surface${on && l.def ? l.def() : ''}</p></div>`;
+}
+function renderScreen() {
+  const el = document.getElementById('screen');
+  el.dataset.theme = S.theme;
+  el.classList.toggle('still', S.idle === 'still');
+  el.innerHTML = `<div class="notch"></div><div class="clock">9:41</div>
+    <div class="chrome"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></div>
+    ${S.mode === 'light' ? lcard(S.li, true) : card(S.i, true)}
+    <div class="bar"><span class="ctr">3<span>/20</span></span><span class="fab"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></span></div>`;
+}
+const $ = id => document.getElementById(id);
+const VOTE = { up: '👍', down: '👎' };
+function renderPanel() {
+  $('mode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.mode));
+  document.querySelectorAll('.lightonly').forEach(e => e.hidden = S.mode !== 'light');
+  if (S.mode === 'light') return renderLight();
+  $('round').textContent = 'Favorited card · the heart on the deck';
+  const l = L[S.i];
+  $('name').textContent = `${String.fromCharCode(97 + S.i)}. ${l.n}`;
+  $('desc').textContent = l.w;
+  $('count').textContent = `${S.i + 1} / ${L.length}`;
+  const grid = $('grid');
+  grid.className = 'grid app'; grid.dataset.theme = S.theme;
+  grid.innerHTML = L.map((x, k) => `<button data-k="${k}" aria-pressed="${k === S.i}"><span class="mini">${card(k, false)}</span>${String.fromCharCode(97 + k)}.<span class="v">${S.votes[k] ? VOTE[S.votes[k]] : ''}</span></button>`).join('');
+  requestAnimationFrame(() => grid.querySelectorAll('.mini').forEach(m => { m.firstElementChild.style.transform = `scale(${m.clientWidth / 343})`; }));
+  $('shapes').innerHTML = Object.entries(SHAPES).map(([k, s]) => `<button data-k="${k}" aria-pressed="${k === S.shape}"><span>${heart({ shape: k })}</span>${s.n}</button>`).join('');
+  document.querySelectorAll('.verdict button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.votes[S.i]));
+  const liked = L.map((x, k) => S.votes[k] === 'up' ? `${String.fromCharCode(97 + k)}. ${x.n}` : null).filter(Boolean);
+  $('tally').textContent = liked.length ? `Liked: ${liked.join(' · ')}` : 'Tap 👍 on the ones you like; arrows, ← →, or the thumbnails to move.';
+  for (const g of ['colour', 'theme', 'idle', 'fav', 'hsize']) $(g).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k == S[g]));
+}
+function renderLight() {
+  const l = LT[S.li];
+  $('round').textContent = 'Light on the card · the card tilts with the phone; light follows';
+  $('name').textContent = `${String.fromCharCode(97 + S.li)}. ${l.n}`;
+  $('desc').textContent = l.w;
+  $('count').textContent = `${S.li + 1} / ${LT.length}`;
+  const grid = $('grid');
+  grid.className = 'grid app'; grid.dataset.theme = S.theme;
+  grid.innerHTML = LT.map((x, k) => `<button data-k="${k}" aria-pressed="${k === S.li}"><span class="mini">${lcard(k, false)}</span>${String.fromCharCode(97 + k)}.<span class="v">${S.lvotes[k] ? VOTE[S.lvotes[k]] : ''}</span></button>`).join('');
+  requestAnimationFrame(() => grid.querySelectorAll('.mini').forEach(m => { m.firstElementChild.style.transform = `scale(${m.clientWidth / 343})`; }));
+  $('shapes').innerHTML = Object.entries(SHAPES).map(([k, s]) => `<button data-k="${k}" aria-pressed="${k === S.shape}"><span>${heart({ shape: k })}</span>${s.n}</button>`).join('');
+  document.querySelectorAll('.verdict button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.lvotes[S.li]));
+  const liked = LT.map((x, k) => S.lvotes[k] === 'up' ? `${String.fromCharCode(97 + k)}. ${x.n}` : null).filter(Boolean);
+  $('tally').textContent = liked.length ? `Liked: ${liked.join(' · ')}` : 'Every card here tilts with the phone; the options differ in what the light does. Pointer: move over the phone. Device motion: open this page on your phone.';
+  for (const g of ['colour', 'theme', 'idle', 'fav', 'src', 'hsize', 'lightCol', 'tdeg']) $(g).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k == S[g]));
+}
+function render() { renderPanel(); renderScreen(); save(); }
+const step = d => { if (S.mode === 'light') S.li = (S.li + d + LT.length) % LT.length; else S.i = (S.i + d + L.length) % L.length; render(); };
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+$('replay').onclick = renderScreen;
+$('grid').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k == null) return; if (S.mode === 'light') S.li = +k; else S.i = +k; render(); };
+$('mode').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S.mode = k; render(); };
+$('shapes').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S.shape = k; render(); };
+for (const g of ['colour', 'theme', 'idle', 'fav', 'src', 'hsize', 'lightCol', 'tdeg']) $(g).onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S[g] = ['hsize', 'tdeg'].includes(g) ? +k : k; render(); };
+document.querySelector('.verdict').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; const box = S.mode === 'light' ? S.lvotes : S.votes, k = S.mode === 'light' ? S.li : S.i; box[k] = box[k] === v ? undefined : v; render(); };
+document.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+window.addEventListener('resize', () => renderPanel());
+$('copy').onclick = () => {
+  const votes = L.map((x, k) => S.votes[k] ? `${String.fromCharCode(97 + k)}. ${x.n} ${VOTE[S.votes[k]]}` : null).filter(Boolean);
+  const lv = LT.map((x, k) => S.lvotes[k] ? `${String.fromCharCode(97 + k)}. ${x.n} ${VOTE[S.lvotes[k]]}` : null).filter(Boolean);
+  const text = (lv.length ? `Light: ${lv.join(', ')} · ${S.lightCol} · ${S.tdeg}°\n` : '') + `Heart size ${S.hsize} · Card heart: showing ${String.fromCharCode(97 + S.i)}. ${L[S.i].n} · shape ${SHAPES[S.shape].n} · ${S.colour}\n${votes.length ? 'Votes: ' + votes.join(', ') : 'No votes'}`;
+  const b = $('copy');
+  (navigator.clipboard?.writeText(text) || Promise.reject()).then(() => { b.textContent = 'Copied'; }, () => { prompt('Copy:', text); }).finally(() => setTimeout(() => b.textContent = 'Copy choices', 1400));
+};
+// Where the light is: a slow drift, the pointer over the phone, or the device's tilt.
+const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
+document.querySelector('.stage').addEventListener('pointermove', e => {
+  if (S.src !== 'pointer') return;
+  const r = e.currentTarget.getBoundingClientRect();
+  tilt.tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - .5) * 2.2));
+  tilt.ty = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - .5) * 2.2));
+});
+let motionOn = false;
+function startMotion() {
+  if (motionOn) return;
+  const go = () => { motionOn = true; addEventListener('deviceorientation', e => { if (S.src !== 'motion' || e.gamma == null) return;
+    tilt.tx = Math.max(-1, Math.min(1, e.gamma / 30)); tilt.ty = Math.max(-1, Math.min(1, (e.beta - 45) / 30)); }); };
+  const req = window.DeviceOrientationEvent?.requestPermission;
+  if (req) req().then(r => r === 'granted' && go()).catch(() => {}); else go();
+}
+$('src').addEventListener('click', () => { if (S.src === 'motion') startMotion(); });
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+(function loop(t) {
+  if (S.src === 'auto') { tilt.tx = Math.sin(t / 1700) * .85; tilt.ty = Math.cos(t / 2300) * .6; }
+  const k = still.matches ? 1 : .12;
+  tilt.x += (tilt.tx - tilt.x) * k; tilt.y += (tilt.ty - tilt.y) * k;
+  const c = document.getElementById('litcard');
+  if (c) { c.style.setProperty('--lx', tilt.x.toFixed(3)); c.style.setProperty('--ly', tilt.y.toFixed(3)); }
+  requestAnimationFrame(loop);
+})(0);
+render();
+</script>
+</body>
+</html>

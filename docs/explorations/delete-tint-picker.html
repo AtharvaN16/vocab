@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delete Tint Picker</title>
+<style>
+:root {
+  --fg: var(--foreground, #161616); --muted-fg: var(--muted-foreground, #6b6b6b); --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 8px 0; font-family: var(--font-sans, var(--sf)); color: var(--fg); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 32px; align-items: start; max-width: 1000px; margin: 0 auto; }
+@media (max-width: 720px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+/* ---------- Panel ---------- */
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 24px; margin: 0 0 8px; letter-spacing: -.01em; }
+.desc { font-size: 15px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 18px; max-width: 440px; min-height: 92px; }
+.desc b { color: var(--fg); font-weight: 600; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 22px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.copy { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--fg); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.hint { font-size: 13px; line-height: 1.5; color: var(--muted-fg); margin: 18px 0 0; max-width: 440px; }
+
+/* ---------- Phone ---------- */
+.stage { position: relative; width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: calc(54px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .78; flex: none; }
+@media (max-width: 420px) { .stage { --s: .74; } }
+.screen { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none;
+  --page: #f6f6f6; --card: #e4e4e4; --ink: #121212; --ink2: #333333; --ink3: #595959;
+  --red: #ff3b30; --onRed: #ffffff; --control: #d5d5d5; --key: #dedede;
+  --g16: color-mix(in srgb, var(--ink) 16%, var(--page));
+  --g9: color-mix(in srgb, var(--ink) 9%, var(--page));
+  --r14: color-mix(in srgb, var(--red) 14%, var(--page));
+  --raise1: #ffffff; --raise2: #eeeeee; --raiseEdge: rgba(0,0,0,.12); --raiseDrop: rgba(0,0,0,.10);
+}
+.screen[data-theme="dark"] {
+  --page: #000000; --card: #1c1c1c; --ink: #f2f2f2; --ink2: #cccccc; --ink3: #999999;
+  --red: #ff453a; --control: #292929; --key: #232323;
+  --raise1: #3b3b3b; --raise2: #2a2a2a; --raiseEdge: rgba(255,255,255,.07); --raiseDrop: rgba(0,0,0,.45);
+}
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; z-index: 9; }
+.screen[data-theme="dark"] .island { box-shadow: 0 0 0 1px #1a1a1a; }
+.clock { position: absolute; top: 20px; left: 48px; font-size: 17px; font-weight: 600; z-index: 9; }
+/* Chrome, fogged behind the lifted card the way the app's backdrop fades it */
+.fog { opacity: .3; filter: blur(2px); }
+.topbar { position: absolute; top: 67px; left: 24px; right: 24px; height: 44px; display: flex; justify-content: space-between; align-items: center; }
+.circ { width: 44px; height: 44px; border-radius: 50%; background: var(--control); }
+.pill { width: 112px; height: 44px; border-radius: 22px; background: var(--control); }
+.bottombar { position: absolute; left: 24px; right: 24px; bottom: 40px; height: 56px; display: flex; justify-content: space-between; align-items: center; }
+.counter { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.counter span { color: var(--ink3); }
+.plus { width: 56px; height: 56px; border-radius: 50%; background: var(--ink); }
+
+/* Card */
+.card { position: absolute; left: 24px; width: 342px; height: 479px; border-radius: 28px; background: var(--card); padding: 30px 28px; z-index: 3;
+  transition: opacity 220ms cubic-bezier(.23,1,.32,1), filter 220ms cubic-bezier(.23,1,.32,1), transform 220ms cubic-bezier(.23,1,.32,1), top 300ms cubic-bezier(.23,1,.32,1); }
+.card .w { font-size: 52px; font-weight: 700; letter-spacing: -.01em; line-height: 1.05; margin: 0 0 22px; }
+.card .d { font-size: 27px; font-weight: 700; line-height: 1.2; color: var(--ink2); margin: 0; }
+.gone { opacity: 0 !important; filter: blur(8px); transform: scale(.94); }
+
+/* Row container */
+.row { position: absolute; left: 24px; width: 342px; z-index: 2; transition: opacity 220ms cubic-bezier(.23,1,.32,1), filter 220ms cubic-bezier(.23,1,.32,1), transform 220ms cubic-bezier(.23,1,.32,1); }
+.btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 600; cursor: pointer;
+  border-radius: 16px; overflow: hidden; touch-action: none; transition: transform 160ms cubic-bezier(.23,1,.32,1); }
+.btn.press { transform: scale(.97); }
+.btn svg { flex: none; }
+.lab { display: inline-flex; align-items: center; gap: 8px; }
+/* The hold's fill: a copy of the button on solid red, revealed from the left */
+.sweep { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--red); color: var(--onRed);
+  clip-path: inset(0 100% 0 0); transition: clip-path 200ms cubic-bezier(.23,1,.32,1); pointer-events: none; border-radius: inherit; }
+.holding .sweep { clip-path: inset(0 0 0 0); transition: clip-path 1000ms linear; }
+.done .sweep { clip-path: inset(0 0 0 0); transition: none; }
+
+/* Shared layout: Favorite exactly as it ships; only Delete changes */
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; height: 56px; }
+.fav { background: var(--g16); color: var(--ink); }
+.screen { --redDeep: #c4281f; --red24: color-mix(in srgb, var(--red) 24%, var(--page)); --red34: color-mix(in srgb, var(--red) 34%, var(--page)); }
+.screen[data-theme="dark"] { --redDeep: #ff7b72; --red34: color-mix(in srgb, var(--red) 27%, var(--page)); }
+
+/* a. Today */
+[data-opt="today"] .del { background: var(--r14); color: var(--red); }
+/* b. Stronger tint */
+[data-opt="r24"] .del { background: var(--red24); color: var(--red); }
+/* c. Matched to Favorite */
+[data-opt="r34"] .del { background: var(--red34); color: var(--redDeep); }
+/* d. Matched, bright label */
+[data-opt="r34red"] .del { background: var(--red34); color: var(--red); }
+/* e. Solid red key */
+[data-opt="solid"] .del { background: var(--red); color: var(--onRed); }
+[data-opt="solid"] .sweep { background: color-mix(in srgb, var(--red) 70%, #000); }
+.screen[data-theme="dark"][data-opt="solid"] .sweep { background: color-mix(in srgb, var(--red) 62%, #000); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage"><div class="screen" id="screen" data-opt="today" data-theme="light">
+    <div class="island"></div><div class="clock">9:41</div>
+    <div class="topbar fog"><div class="circ"></div><div class="pill"></div><div class="circ"></div></div>
+    <div class="bottombar fog"><div class="counter">3<span>/20</span></div><div class="plus"></div></div>
+    <div class="row" id="row"></div>
+    <div class="card" id="card"><p class="w" id="w"></p><p class="d" id="d"></p></div>
+  </div></div>
+
+  <div class="panel">
+    <p class="round">Delete's red, matched to Favorite</p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous option">←</button>
+      <span class="count" id="count"></span>
+      <button id="next" aria-label="Next option">→</button>
+    </div>
+    <div class="verdict" id="verdict">
+      <button data-mark="😡" title="I hate it very much" aria-label="I hate it very much">😡</button>
+      <button data-mark="👎" title="I don't like it" aria-label="I don't like it">👎</button>
+      <button data-mark="😐" title="Neutral" aria-label="Neutral">😐</button>
+      <button data-mark="👍" title="I like it" aria-label="I like it">👍</button>
+      <button data-mark="😍" title="I like it very much" aria-label="I like it very much">😍</button>
+    </div>
+    <div class="tally" id="tally"></div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Appearance">
+        <button data-theme-btn="light" aria-pressed="true">Light</button>
+        <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button class="copy" id="copy">Copy my response</button>
+    </div>
+    <p class="hint">Tap Favorite to toggle it. Press and hold Delete for 1 s, as in the app: let go early and it drains back. When the hold completes, the card and row fade and the next word lifts into place. ← → keys also switch options.</p>
+  </div>
+</div>
+
+<script>
+const HEART = f => `<svg width="20" height="18" viewBox="0 0 20 18"><path d="M10 16.5S1.5 11.6 1.5 5.9A4.2 4.2 0 0 1 10 3.6a4.2 4.2 0 0 1 8.5 2.3C18.5 11.6 10 16.5 10 16.5z" fill="${f ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`;
+const TRASH = `<svg width="17" height="19" viewBox="0 0 17 19"><path d="M1.5 4.5h14M6 4.5V2.6c0-.6.4-1.1 1-1.1h3c.6 0 1 .5 1 1.1v1.9M3.2 4.5l.9 11.7c.1.9.8 1.6 1.7 1.6h5.4c.9 0 1.6-.7 1.7-1.6l.9-11.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+const OPTS = [
+  { key: 'today', name: 'Today', lift: 72, delLabel: 'Hold',
+    desc: 'For reference. Favorite is <b>ink at 16%</b>; Delete is <b>red at 14%</b>. Red at 14% is a much smaller step off the page than grey at 16%, so Delete reads as a pale tint beside a solid key.' },
+  { key: 'r24', name: 'Stronger tint', lift: 72, delLabel: 'Hold',
+    desc: 'Delete at <b>red 24%</b>, red label. A middle step: clearly a key now, still lighter than Favorite.' },
+  { key: 'r34', name: 'Matched to Favorite', lift: 72, delLabel: 'Hold',
+    desc: "Delete at <b>red 34%</b> (27% in dark), chosen to sit about as far off the page as Favorite's grey. The label goes a <b>deeper red</b> so it keeps its contrast on the stronger fill. The pair reads as two keys of one weight." },
+  { key: 'r34red', name: 'Matched, bright label', lift: 72, delLabel: 'Hold',
+    desc: "The same matched fill as c, keeping today's <b>bright red label</b>. Louder; the label has less contrast than in c." },
+  { key: 'solid', name: 'Solid red key', lift: 72, delLabel: 'Hold',
+    desc: 'Delete as a <b>solid red key with a white label</b>, the way the hold looks when full. The hold then sweeps a <b>deeper red</b> across it. The strongest warning; Favorite becomes clearly the quiet one.' },
+];
+const WORDS = [
+  ['Lambent', 'Softly bright or radiant; playing lightly over a surface.'],
+  ['Tacit', 'Understood or implied without being stated.'],
+  ['Halcyon', 'Calm, peaceful, and happy, especially of a time in the past.'],
+  ['Pellucid', 'Translucently clear; easily understood.'],
+];
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+const CARD_TOP = 170, CARD_H = 479;
+const $ = id => document.getElementById(id);
+const screen = $('screen'), row = $('row'), card = $('card');
+let idx = 0, wi = 0, fav = false, marks = {};
+try { marks = JSON.parse(localStorage.getItem('delete-tint-picker') || '{}'); } catch (e) {}
+function save() { try { localStorage.setItem('delete-tint-picker', JSON.stringify(marks)); } catch (e) {} }
+
+function render() {
+  const o = OPTS[idx];
+  screen.dataset.opt = o.key;
+  $('name').textContent = LETTERS[idx] + '. ' + o.name;
+  $('desc').innerHTML = o.desc;
+  $('count').textContent = (idx + 1) + ' / ' + OPTS.length;
+  const favInner = `<span class="lab">${HEART(fav)}<span class="txt">${fav ? 'Favorited' : 'Favorite'}</span></span>`;
+  const delInner = `<span class="lab">${TRASH}<span class="txt">${o.delLabel}</span></span>`;
+  const sweep = `<div class="sweep">${TRASH}<span class="txt">${o.delLabel}</span></div>`;
+  const favBtn = `<div class="btn fav" id="fav" role="button" aria-label="Favorite">${favInner}</div>`;
+  const delBtn = `<div class="btn del" id="del" role="button" aria-label="Hold to delete">${delInner}${sweep}</div>`;
+  row.innerHTML = o.key === 'icons'
+    ? `<div class="cell">${favBtn}<span class="cap">${fav ? 'Favorited' : 'Favorite'}</span></div><div class="cell">${delBtn}<span class="cap">Hold to delete</span></div>`
+    : favBtn + delBtn;
+  // The row sits at the card's resting bottom edge; the lift uncovers it.
+  const h = row.offsetHeight;
+  row.style.top = (CARD_TOP + CARD_H - h) + 'px';
+  card.style.top = (CARD_TOP - o.lift) + 'px';
+  $('w').textContent = WORDS[wi][0]; $('d').textContent = WORDS[wi][1];
+  document.querySelectorAll('#verdict button').forEach(b => b.setAttribute('aria-pressed', marks[o.key] === b.dataset.mark));
+  const n = Object.keys(marks).length;
+  $('tally').textContent = n ? `${n} of ${OPTS.length} rated` : '';
+  wire();
+}
+
+function wire() {
+  const f = $('fav'), d = $('del');
+  f.addEventListener('pointerdown', () => f.classList.add('press'));
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => f.addEventListener(t, () => f.classList.remove('press')));
+  f.addEventListener('click', () => { fav = !fav; render(); });
+  let timer = null;
+  const start = e => {
+    e.preventDefault();
+    d.setPointerCapture?.(e.pointerId);
+    d.classList.add('press', 'holding');
+    timer = setTimeout(complete, 1000);
+  };
+  const stop = () => {
+    if (!timer) return;
+    clearTimeout(timer); timer = null;
+    d.classList.remove('press', 'holding');
+  };
+  d.addEventListener('pointerdown', start);
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => d.addEventListener(t, stop));
+  function complete() {
+    timer = null;
+    d.classList.remove('holding', 'press'); d.classList.add('done');
+    card.classList.add('gone'); row.classList.add('gone');
+    setTimeout(() => {
+      wi = (wi + 1) % WORDS.length; fav = false;
+      card.style.transition = 'none'; row.style.transition = 'none';
+      card.classList.remove('gone'); row.classList.remove('gone');
+      card.style.top = CARD_TOP + 'px';
+      render();
+      card.style.top = CARD_TOP + 'px';
+      void card.offsetHeight;
+      card.style.transition = ''; row.style.transition = '';
+      setTimeout(() => { card.style.top = (CARD_TOP - OPTS[idx].lift) + 'px'; }, 250);
+    }, 420);
+  }
+}
+
+function go(dx) { idx = (idx + dx + OPTS.length) % OPTS.length; fav = false; render(); }
+$('prev').onclick = () => go(-1);
+$('next').onclick = () => go(1);
+document.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); });
+document.querySelectorAll('#verdict button').forEach(b => b.onclick = () => {
+  const k = OPTS[idx].key;
+  marks[k] = marks[k] === b.dataset.mark ? undefined : b.dataset.mark;
+  if (!marks[k]) delete marks[k];
+  save(); render();
+});
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.onclick = () => {
+  const t = b.dataset.themeBtn;
+  screen.dataset.theme = t;
+  document.querySelectorAll('[data-theme-btn]').forEach(x => x.setAttribute('aria-pressed', x === b));
+});
+$('copy').onclick = () => {
+  const lines = OPTS.map((o, i) => `${LETTERS[i]}. ${o.name}: ${marks[o.key] || '–'}`);
+  const text = 'Delete tint picker\n' + lines.join('\n');
+  const done = () => { $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy my response', 1400); };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, () => prompt('Copy:', text));
+  else prompt('Copy:', text);
+};
+render();
+</script>
+</body>
+</html>

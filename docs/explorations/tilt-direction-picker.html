@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card Tilt</title>
+<style>
+:root {
+  --fg: #161616; --muted: #6b6b6b; --line: rgba(127,127,127,.3); --bg: #ffffff;
+  --page: #f6f6f6; --card: #e4e4e4; --ink: #121212; --ink3: #808080;
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --fg: #f0f0f0; --muted: #a0a0a0; --bg: #111; --page: #000; --card: #1c1c1c; --ink: #f5f5f5; --ink3: #999; }
+}
+:root[data-theme="dark"] { --fg: #f0f0f0; --muted: #a0a0a0; --bg: #111; --page: #000; --card: #1c1c1c; --ink: #f5f5f5; --ink3: #999; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px 16px 40px; font-family: var(--sf); color: var(--fg); background: var(--bg); }
+main { max-width: 760px; margin: 0 auto; }
+h1 { font-size: 24px; letter-spacing: -.01em; margin: 0 0 6px; }
+.lede { color: var(--muted); font-size: 15px; line-height: 1.5; margin: 0 0 20px; }
+
+/* The one phone being tipped, shown once for every option. */
+.hand { position: sticky; top: 0; z-index: 5; background: var(--bg); display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+.glyph { perspective: 260px; }
+.ph { width: 30px; height: 58px; border-radius: 7px; border: 2px solid var(--fg); position: relative; }
+.ph::after { content: ""; position: absolute; left: 50%; top: 4px; width: 9px; height: 3px; margin-left: -4.5px; border-radius: 2px; background: var(--fg); }
+.hand b { display: block; font-size: 15px; }
+.hand span { font-size: 13px; color: var(--muted); }
+
+h2 { font-size: 18px; margin: 0 0 4px; }
+h2 small { font-weight: 500; color: var(--muted); font-size: 14px; }
+.q { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 0 0 14px; }
+.row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 36px; }
+@media (max-width: 560px) { .row { gap: 8px; } .opt > p { font-size: 12px; } }
+
+.opt { display: flex; flex-direction: column; align-items: center; text-align: center; border: 1.5px solid transparent; border-radius: 22px; padding: 12px 6px 14px; cursor: pointer; background: none; color: inherit; font: inherit; }
+.opt[aria-pressed="true"] { border-color: var(--fg); }
+.opt h3 { font-size: 15px; margin: 12px 0 3px; }
+.opt > p { font-size: 13px; line-height: 1.4; color: var(--muted); margin: 0; max-width: 200px; }
+.opt .tag { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-top: 8px; min-height: 14px; }
+.opt[aria-pressed="true"] .tag { color: var(--fg); }
+
+/* Mini phone: a still frame; only the card inside it moves. */
+.phone { --s: .42; width: calc(375px * var(--s)); height: calc(700px * var(--s)); border-radius: calc(46px * var(--s)); overflow: hidden; position: relative; box-shadow: 0 0 0 1px var(--line); max-width: 100%; }
+@media (max-width: 560px) { .phone { --s: .27; } }
+.screen { position: absolute; left: 0; top: 0; width: 375px; height: 700px; transform: scale(var(--s)); transform-origin: 0 0; background: var(--page); perspective: 900px; }
+.card { position: absolute; left: 16px; top: 60px; width: 343px; height: 560px; border-radius: 28px; background: var(--card); overflow: hidden; will-change: transform; }
+.light { position: absolute; left: 50%; top: 50%; width: 1250px; height: 1250px; margin: -625px 0 0 -625px; pointer-events: none; }
+.glim { position: absolute; inset: 0; border-radius: 28px; padding: 1px; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.content { position: absolute; inset: 0; padding: 32px; color: var(--ink); text-align: left; }
+.cw { font-size: 52px; font-weight: 700; letter-spacing: -1px; margin: 0 0 20px; }
+.cd { font-size: 30px; font-weight: 600; line-height: 1.15; color: var(--ink3); margin: 0; }
+.heart { position: absolute; right: 28px; bottom: 28px; width: 44px; height: 44px; }
+.heart svg { width: 100%; height: 100%; display: block; }
+
+.foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-top: 1px solid var(--line); padding-top: 18px; }
+.btn { font: inherit; font-size: 14px; font-weight: 600; color: var(--fg); background: none; border: 1.5px solid var(--fg); border-radius: 999px; padding: 9px 16px; cursor: pointer; }
+.link { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; text-decoration: underline; cursor: pointer; padding: 4px; }
+#summary { font-size: 14px; color: var(--muted); flex-basis: 100%; margin: 0; }
+textarea { flex-basis: 100%; min-height: 70px; font: 12px/1.5 ui-monospace, monospace; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: none; color: var(--fg); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Card tilt: two choices</h1>
+  <p class="lede">Every phone below is held still, the way your own phone looks to you. The card inside it reacts to the phone being tipped, which the icon in the bar shows. All the options play together, so you can compare them side by side.</p>
+
+  <div class="hand"><div class="glyph"><div class="ph" id="ph"></div></div><div><b id="pose">Level</b><span>What the hand is doing to the phone</span></div></div>
+
+  <h2>1. Which way does the card lean?</h2>
+  <p class="q">When you tip the phone, the card either leans against the tip, leans with it, or stays flat.</p>
+  <div class="row" id="dirRow"></div>
+
+  <h2>2. How much? <small id="amtNote"></small></h2>
+  <p class="q">The most the card leans when the phone is tipped about 20°.</p>
+  <div class="row" id="amtRow"></div>
+
+  <div class="foot">
+    <p id="summary"></p>
+    <button class="btn" id="copy">Copy my picks</button>
+    <button class="link" id="motion">On your iPhone? Tip it yourself instead</button>
+    <textarea id="box" hidden readonly></textarea>
+  </div>
+</main>
+
+<script>
+const DIRS = [
+  { k: 'against', n: 'Against the tip', p: 'The card stays almost level while the phone moves, so it seems to float behind the glass.', dir: -1, tag: 'Suggested' },
+  { k: 'with', n: 'With the tip', p: 'The card leans further the way you tip, like it’s resting in your hand. This is how the app works today.', dir: 1, tag: 'Today' },
+  { k: 'flat', n: 'Stays flat', p: 'No lean at all. Only the glow slides across the card.', dir: 0, tag: '' },
+];
+const AMTS = [
+  { k: 3, n: 'Subtle', p: 'Up to 3°' , tag: '' },
+  { k: 5, n: 'Medium', p: 'Up to 5°', tag: 'Suggested' },
+  { k: 8, n: 'Strong', p: 'Up to 8°', tag: 'Today' },
+];
+const S = { dir: null, amt: null };
+try { Object.assign(S, JSON.parse(localStorage.getItem('tilt-picks') || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem('tilt-picks', JSON.stringify(S)); } catch (e) {} };
+const $ = id => document.getElementById(id);
+const dark = () => document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+
+const PIX = ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'];
+function heart() {
+  const t = dark() ? ['#f5f5f5', '#b9b9b9', '#7a7a7a'] : ['#121212', '#4a4a4a', '#858585'];
+  let r = '';
+  PIX.forEach((row, y) => [...row].forEach((c, x) => { if (c === 'X') r += `<rect x="${3.6 + x * 8.4}" y="${3.6 + y * 8.4}" width="7.2" height="7.2" fill="${t[(x + y) % 3]}"/>`; }));
+  return `<svg viewBox="0 0 48 48">${r}</svg>`;
+}
+const phone = () => `<div class="phone"><div class="screen"><div class="card"><div class="light"></div>
+  <div class="content"><p class="cw">Lambent</p><p class="cd">Softly bright or radiant; playing lightly over a surface</p></div>
+  <div class="heart">${heart()}</div><div class="glim"></div></div></div></div>`;
+const opt = (o, group) => `<button class="opt" data-g="${group}" data-k="${o.k}">${phone()}<h3>${o.n}</h3><p>${o.p}</p><span class="tag">${o.tag}</span></button>`;
+
+$('dirRow').innerHTML = DIRS.map(o => opt(o, 'dir')).join('');
+$('amtRow').innerHTML = AMTS.map(o => opt(o, 'amt')).join('');
+const dirCards = [...$('dirRow').querySelectorAll('.card')];
+const amtCards = [...$('amtRow').querySelectorAll('.card')];
+
+function render() {
+  document.querySelectorAll('.opt').forEach(b => b.setAttribute('aria-pressed', String(S[b.dataset.g]) === b.dataset.k));
+  const d = DIRS.find(x => x.k === S.dir) || DIRS[0];
+  $('amtNote').textContent = d.dir ? `(shown leaning ${d.n.toLowerCase()})` : '(the glow travels further; the card stays flat)';
+  const dn = DIRS.find(x => x.k === S.dir)?.n, an = AMTS.find(x => x.k == S.amt);
+  $('summary').textContent = dn || an ? `Your picks: ${dn || 'direction not picked'} · ${an ? `${an.n} (${an.p.toLowerCase()})` : 'amount not picked'}` : 'Tap one option in each row.';
+  const glow = dark() ? [.05, .035, .015] : [.22, .16, .07];
+  document.querySelectorAll('.light').forEach(l => l.style.background = `radial-gradient(circle, rgba(255,255,255,${glow[0]}) 0%, rgba(255,255,255,${glow[1]}) 18%, rgba(255,255,255,${glow[2]}) 38%, rgba(255,255,255,0) 60%)`);
+  save();
+}
+document.querySelectorAll('.opt').forEach(b => b.onclick = () => { const g = b.dataset.g; S[g] = g === 'amt' ? +b.dataset.k : b.dataset.k; render(); });
+
+// ---- The scripted hand: each pose eases in, holds, then returns to level. ----
+// x: +1 = right edge toward you, y: +1 = top edge toward you (about 20° each).
+const POSES = [
+  { x: 0, y: 0, n: 'Level' }, { x: -1, y: 0, n: 'Left edge toward you' }, { x: 0, y: 0, n: 'Level' },
+  { x: 1, y: 0, n: 'Right edge toward you' }, { x: 0, y: 0, n: 'Level' },
+  { x: 0, y: 1, n: 'Top edge toward you' }, { x: 0, y: 0, n: 'Level' },
+  { x: 0, y: -1, n: 'Bottom edge toward you' }, { x: 0, y: 0, n: 'Level' },
+  { x: .8, y: .7, n: 'Corner toward you' },
+];
+const MOVE = 900, HOLD = 1100, SEG = MOVE + HOLD;
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+let real = null, ref = null;
+function scripted(t) {
+  const i = Math.floor(t / SEG) % POSES.length, a = POSES[i], b = POSES[(i + 1) % POSES.length];
+  const f = t % SEG < HOLD ? 0 : ease((t % SEG - HOLD) / MOVE);
+  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, n: f > .5 ? b.n : a.n };
+}
+
+// The card follows with a little weight: critically damped spring, 0.35 s.
+const springs = { x: { p: 0, v: 0 }, y: { p: 0, v: 0 } };
+const step = (s, target, dt) => { const w = 2 * Math.PI / .35; s.v += (w * w * (target - s.p) - 2 * w * s.v) * dt; s.p += s.v * dt; };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+function pose(card, px, py, dir, deg) {
+  // CSS rotateY(+) sends the right edge away and rotateX(+) the top edge, hence the minus signs.
+  // Card rotation on screen: dir +1 leans the way the phone tips, −1 against it.
+  const ry = dir * px * deg, rx = dir * py * deg;
+  card.style.transform = `rotateY(${(-ry).toFixed(2)}deg) rotateX(${(-rx).toFixed(2)}deg)`;
+  // The glow: fixed in the room (slides against the tip) unless the card leans with the phone.
+  const ld = dir === 1 ? 1 : -1, travel = .35 + deg * .03;
+  const lx = -.3 + ld * px * travel, ly = -.3 - ld * py * travel;
+  card.querySelector('.light').style.transform = `translate(${(lx * 343).toFixed(1)}px, ${(ly * 560).toFixed(1)}px)`;
+  const ang = Math.atan2(ly, lx) * 180 / Math.PI + 90;
+  card.querySelector('.glim').style.background = `linear-gradient(${ang.toFixed(0)}deg, rgba(255,255,255,0) 50%, rgba(255,255,255,${dark() ? .16 : .55}) 100%)`;
+}
+
+let last = 0;
+function frame(t) {
+  const dt = Math.min(.05, (t - last) / 1000 || .016); last = t;
+  const h = real || scripted(t);
+  $('pose').textContent = real ? 'Your phone' : h.n;
+  $('ph').style.transform = `rotateY(${(-h.x * 24).toFixed(1)}deg) rotateX(${(-h.y * 24).toFixed(1)}deg)`;
+  step(springs.x, h.x, dt); step(springs.y, h.y, dt);
+  const px = reduce.matches ? 0 : springs.x.p, py = reduce.matches ? 0 : springs.y.p;
+  DIRS.forEach((d, i) => pose(dirCards[i], px, py, d.dir, 5));
+  const chosen = DIRS.find(x => x.k === S.dir) || DIRS[0];
+  AMTS.forEach((a, i) => pose(amtCards[i], px, py, chosen.dir, a.k));
+  requestAnimationFrame(frame);
+}
+
+$('motion').onclick = () => {
+  const go = () => addEventListener('deviceorientation', e => {
+    if (e.gamma == null) return;
+    if (!ref) ref = { g: e.gamma, b: e.beta };
+    const c = v => Math.max(-1, Math.min(1, v));
+    real = { x: c(-(e.gamma - ref.g) / 20), y: c((e.beta - ref.b) / 20) };
+  });
+  const req = window.DeviceOrientationEvent?.requestPermission;
+  if (req) req().then(r => r === 'granted' && go()).catch(() => {}); else go();
+  $('motion').textContent = 'Following your phone. Hold it how you normally would, then tip.';
+};
+
+$('copy').onclick = () => {
+  const text = 'CARD TILT\n' + $('summary').textContent;
+  const box = $('box'), b = $('copy');
+  const done = () => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy my picks', 1400); };
+  box.hidden = false; box.value = text; box.select();
+  const fallback = () => { try { if (document.execCommand('copy')) done(); } catch (e) {} };
+  navigator.clipboard?.writeText ? navigator.clipboard.writeText(text).then(done, fallback) : fallback();
+};
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { document.querySelectorAll('.heart').forEach(h => h.innerHTML = heart()); render(); });
+render();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

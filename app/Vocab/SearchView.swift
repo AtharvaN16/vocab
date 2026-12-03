@@ -314,7 +314,7 @@ struct SearchView: View {
                 ForEach(suggestions.indices, id: \.self) { i in
                     let s = suggestions[i]
                     row(s, lead: i == 0) { open(s) }
-                        .transition(.suggestion(reduceMotion: reduceMotion))
+                        .transition(.suggestion)
                 }
             }
         }
@@ -338,7 +338,7 @@ struct SearchView: View {
         HStack {
             Spacer(minLength: 0)
             Button { ask(trimmed) } label: {
-                Label("Ask AI", systemImage: "sparkle")
+                Label { Text("Ask AI") } icon: { AISparkle(size: 18) }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.ink)
                     .padding(.horizontal, 18)
@@ -400,30 +400,16 @@ struct SearchView: View {
 }
 
 private extension AnyTransition {
-    /// Suggestions support the term's glide: they come in with it out of a light blur
-    /// and a short rise, and leave on a quick fade while the term is already moving.
-    static func suggestion(reduceMotion: Bool) -> AnyTransition {
-        .asymmetric(
-            insertion: .modifier(active: SuggestionIn(shown: false, reduceMotion: reduceMotion),
-                                 identity: SuggestionIn(shown: true, reduceMotion: reduceMotion))
-                .animation(.strongEaseOut(reduceMotion ? 0.2 : 0.26)),
-            removal: .opacity.animation(.strongEaseOut(0.12)))
+    /// Suggestions only fade: they change as you type, so a rise or blur under your fingers
+    /// read as the list lagging behind the typing (docs/explorations/motion-trim.html, d).
+    static var suggestion: AnyTransition {
+        .asymmetric(insertion: .opacity.animation(.strongEaseOut(0.15)),
+                    removal: .opacity.animation(.strongEaseOut(0.12)))
     }
 
     /// Hints are decoration: they only fade, and leave faster than they come.
     static var hint: AnyTransition {
         .asymmetric(insertion: .opacity.animation(.strongEaseOut(0.2)),
                     removal: .opacity.animation(.strongEaseOut(0.1)))
-    }
-}
-
-private struct SuggestionIn: ViewModifier {
-    let shown: Bool
-    let reduceMotion: Bool
-    func body(content: Content) -> some View {
-        content
-            .opacity(shown ? 1 : 0)
-            .blur(radius: shown || reduceMotion ? 0 : 4)
-            .offset(y: shown || reduceMotion ? 0 : 6)
     }
 }

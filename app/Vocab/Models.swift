@@ -8,36 +8,6 @@ struct Sense: Codable, Hashable {
     var examples: [String]
 }
 
-/// The definitions and examples a user has kept for a word, in their order. Made from
-/// what the page showed the first time the word was edited, and from then on the only
-/// source for that word: Wiktionary's senses stay underneath, untouched.
-nonisolated struct CuratedSense: Codable, Hashable, Identifiable {
-    var id = UUID()
-    /// Empty for definitions written by the user or the AI.
-    var partOfSpeech: String
-    var definition: String
-}
-
-nonisolated struct CuratedExample: Codable, Hashable, Identifiable {
-    var id = UUID()
-    var text: String
-    /// The definition it illustrates; its letter follows that definition's position. nil
-    /// for an example added on its own, which carries no letter.
-    var senseID: UUID?
-}
-
-nonisolated struct Curated: Codable, Hashable {
-    var senses: [CuratedSense] = []
-    /// In the order the Usage page shows them, which may differ from the definitions'.
-    var examples: [CuratedExample] = []
-
-    /// Removes a definition and the examples that belong to it.
-    mutating func removeSense(_ id: UUID) {
-        senses.removeAll { $0.id == id }
-        examples.removeAll { $0.senseID == id }
-    }
-}
-
 @Model
 final class Word {
     @Attribute(.unique) var text: String
@@ -81,6 +51,14 @@ final class Word {
     var details: WordDetails? {
         get { detailsData.flatMap { try? JSONDecoder().decode(WordDetails.self, from: $0) } }
         set { detailsData = newValue.flatMap { try? JSONEncoder().encode($0) } }
+    }
+
+    /// Encoded WordOrigin; nil until an origin is first written.
+    var originData: Data?
+
+    var origin: WordOrigin? {
+        get { originData.flatMap { try? JSONDecoder().decode(WordOrigin.self, from: $0) } }
+        set { originData = newValue.flatMap { try? JSONEncoder().encode($0) } }
     }
 
     var curated: Curated? {

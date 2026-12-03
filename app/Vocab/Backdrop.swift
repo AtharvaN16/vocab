@@ -40,6 +40,10 @@ extension Animation {
 struct Fogged: ViewModifier {
     var p: CGFloat
     var depth: Backdrop.Depth = .standard
+    /// When the page counts as covered, if not simply while `p > 0`. A bottom sheet passes
+    /// "mounted": `p` is computed from the sheet's target position, so it reaches 0 the moment
+    /// a close starts, and the page's motion would restart under the still-fading fog.
+    var obscured: Bool? = nil
 
     func body(content: Content) -> some View {
         // The fog is a full-screen layer beside the page, not an overlay sized to it: the
@@ -47,8 +51,12 @@ struct Fogged: ViewModifier {
         // measuring it left the strip under the home indicator unfogged, with the bottom
         // of an open sheet showing through brighter.
         ZStack {
-            // At rest the zero-radius blur is dropped and costs nothing.
-            content.blur(radius: depth.blur * p)
+            // At rest the zero-radius blur is dropped and costs nothing. While fogged, the
+            // page's idle loops pause (`pageObscured`): anything still moving under the blur
+            // makes the whole screen's blur redraw every frame.
+            content
+                .pageObscured(obscured ?? (p > 0))
+                .blur(radius: depth.blur * p)
             Theme.page.opacity(depth.fog * p)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
@@ -108,6 +116,27 @@ extension EnvironmentValues {
     /// `withAnimation` so the fog shares its curve. Nil when the overlay isn't hosted
     /// (draw your own fog).
     @Entry var pageCover: (@MainActor (Backdrop.Depth?) -> Void)? = nil
+
+    /// The page is behind something: fogged under an overlay or a sheet, or under a
+    /// full-screen cover. Idle loops (motifs, the headword ticker, the card's tilt light)
+    /// pause while it is set; nothing that matters is moving where nobody can see it.
+    @Entry var pageObscured = false
+}
+
+private struct PageObscured: ViewModifier {
+    let on: Bool
+    @Environment(\.pageObscured) private var outer
+
+    func body(content: Content) -> some View {
+        content.environment(\.pageObscured, outer || on)
+    }
+}
+
+extension View {
+    /// Marks everything inside as obscured while `on` (an outer obscuring still holds).
+    func pageObscured(_ on: Bool) -> some View {
+        modifier(PageObscured(on: on))
+    }
 }
 
 /// The page that overlays are hoisted to. Apply once, at the root of a full-screen page.

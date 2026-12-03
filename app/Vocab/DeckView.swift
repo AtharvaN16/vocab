@@ -33,6 +33,23 @@ struct DeckView: View {
     /// The study card on top is turned over to its answer.
     @State private var flipped = false
     @State private var detailWord: Word?
+    /// The word page is closing: its zoom back onto the card hasn't landed yet (until the
+    /// cover's `onDismiss`). The deck stays covered till then, so the card's tilt and light,
+    /// and its idle motion, start after the landing rather than under the shrinking page.
+    @State private var detailLanding = false
+    /// The top card's frame on screen, measured, for the page closing onto it (`PageGhost`).
+    /// A reference, so measuring as the card moves doesn't redraw the deck.
+    @State private var cardFrame = CardFrame()
+    /// Ask AI was tapped on the open page: once the page has closed into its card, the card
+    /// lifts off Ask for this word and question.
+    @State private var detailAsk: (word: Word, question: String?)?
+    /// Ask opened from a page: the word it's about (a page opened off the card's page can
+    /// be another word's) and the question it opens with. Nil from a swipe up.
+    @State private var askWord: Word?
+    @State private var askQuestion: String?
+    /// The page closing into its card for Ask: a snapshot of it that shrinks onto the card while
+    /// the card lifts (see `closePageIntoCard`).
+    @State private var pageGhost: PageGhost?
     @Namespace private var cardZoom
     @State private var safeTop: CGFloat = 0
     @State private var cardArea: CGRect = .zero
@@ -65,6 +82,15 @@ struct DeckView: View {
     @State private var vanishing: VanishingCard?
     /// A deleted card bursting into dust from the Delete button (see `DustBurstView`).
     @State private var dust: DustBurst?
+    /// Deleted words, already gone from the deck but not yet deleted from the store.
+    /// The SwiftData delete and save cost 50–350 ms on the main thread, which froze the
+    /// dust's first frames, so they wait until the dust has finished (`commitDeletes`).
+    @State private var deleting: Set<PersistentIdentifier> = []
+    @Environment(\.scenePhase) private var scenePhase
+    /// A burst delete between the hold completing and its dust reaching the screen.
+    @State private var pendingDelete: PendingDelete?
+    /// The deleted word's card, hidden once its dust is drawing it instead.
+    @State private var dustHidden: PersistentIdentifier?
     /// Bumped each time a word is favorited, to launch the heart (see `HeartBurst`).
     @State private var hearts = 0
     /// One heart per favorite, each with its own timeline, so a second favorite never
@@ -72,6 +98,10 @@ struct DeckView: View {
     @State private var bursts: [UUID] = []
     /// The word just favorited: its card's corner heart waits until the burst has landed.
     @State private var heartHeld: PersistentIdentifier?
+    /// The word whose card heart is arriving right now (just favorited), for a moment.
+    @State private var heartArriving: PersistentIdentifier?
+    /// The word just unfavorited, so its row keeps saying Unfavorite while the card goes home.
+    @State private var unfavorited: PersistentIdentifier?
     /// The search button's fill, chosen in the menu.
     @AppStorage("accent") private var accentRaw = Accent.ink.rawValue
     /// Favorite was tapped and the card is holding for the heart's pop; the rows are done.
@@ -110,8 +140,8 @@ struct DeckView: View {
     private var deleteLift: CGFloat { deleteHeight + liftGap }
 
     private var words: [Word] {
-        if let study { return study.queue }
-        return scope?.words(from: allWords) ?? allWords
+        let words = study?.queue ?? scope?.words(from: allWords) ?? allWords
+        return deleting.isEmpty ? words : words.filter { !deleting.contains($0.persistentModelID) }
     }
 
     var body: some View {
@@ -122,13 +152,25 @@ struct DeckView: View {
                 // The keyboard is for the Ask panel; the card must not resize under it.
                 .ignoresSafeArea(.keyboard)
             if !words.isEmpty {
+                let still = offset == .zero && flying.isEmpty && dust == nil
                 askPanel(word: panelWord(words: words, i: i))
-                    .task(id: words[i].persistentModelID) { await syncPanelWhenIdle(words[i]) }
+                    .task(id: PanelSync(word: words[i].persistentModelID, still: still)) {
+                        await syncPanelWhenIdle(words[i], still: still)
+                    }
             }
+        }
+        // Under the word page (a fullScreenCover, which sends no onDisappear), while its zoom
+        // back is still landing, and under the page shrinking onto the card, the deck's idle
+        // motion and the card's tilt and light rest.
+        .pageObscured(detailWord != nil || detailLanding || pageGhost != nil)
+        .onChange(of: detailWord?.persistentModelID) { old, new in
+            if old != nil, new == nil { detailLanding = true }
         }
         .background(Theme.page.ignoresSafeArea())
         // Across the whole page: the dust flies well past the card's edges.
         .overlay { dustLayer }
+        // Over the deck and Ask: the page shrinking onto its card.
+        .overlay { ghostLayer }
         // Search uses the same medium sheet as Save to, and swipes up like a deck card
         // into the same Ask panel. The picked word's sheet is applied after it, so it
         // stacks over Search (parked or not) and pushes it back.
@@ -165,16 +207,33 @@ struct DeckView: View {
             MenuView(selected: $scope, startOnCollections: menuOnCollections)
         }
         .onChange(of: showCollections) { _, shown in if !shown { menuOnCollections = false } }
-        .fullScreenCover(item: $detailWord) { word in
-            WordDetailView(word: word)
+        // Ask AI on the page closes it into its card and lifts the card off Ask (see
+        // `closePageIntoCard`). The zoom is kept for every other close; if the page can't be
+        // captured, Ask waits for the zoom to land (`onDismiss`).
+        .fullScreenCover(item: $detailWord, onDismiss: {
+            detailLanding = false
+            guard let ask = detailAsk else { return }
+            detailAsk = nil
+            openAsk(about: ask.word, asking: ask.question)
+        }) { word in
+            WordDetailView(word: word, onAsk: { w, q in closePageIntoCard(about: w, asking: q) },
+                           onClose: { closePageIntoCard(about: word, asking: nil, ask: false) })
                 .navigationTransition(.zoom(sourceID: word.text, in: cardZoom))
         }
         .onChange(of: scope) { index = 0 }
+        // Ask asked from a page is about that page's word; another card asks about its own.
+        .onChange(of: index) {
+            askWord = nil
+            // A heart that arrived on the card just left doesn't arrive again on coming back.
+            heartArriving = nil
+        }
         .task {
             WordCollection.ensureDefaults(in: context)
             await debugHooks()
         }
-        .task { await backfillDetails() }
+        .task { await backfillDetails(); await backfillPronunciations() }
+        // A delete still waiting on its dust is written before the app can be suspended.
+        .onChange(of: scenePhase) { _, phase in if phase != .active { commitDeletes(now: true) } }
         // Outermost, so hoisted overlays (forming cards, confirmations) sit above the
         // sheets and fog the whole page, sheets included.
         .pageOverlayHost()
@@ -201,9 +260,13 @@ struct DeckView: View {
                     if let study, study.queue.isEmpty {
                         studyDoneCard(study)
                             .frame(height: cardHeight(geo.size))
-                            .transition(.rise(from: 0))
+                            .transition(.rise(from: 0, reduce: reduceMotion))
                     } else if words.isEmpty {
                         emptyCard.frame(height: cardHeight(geo.size))
+                            // Rises like the card after a delete would, waiting out the dust
+                            // the same way (`riseDelay`), and leaves at once like a deck card.
+                            .transition(.asymmetric(insertion: .rise(from: 0, delay: riseDelay, reduce: reduceMotion),
+                                                    removal: .identity))
                     } else {
                         let width = geo.size.width
                         behindCard(words: words, i: i, width: width)
@@ -231,19 +294,33 @@ struct DeckView: View {
                                 // A study card turns over: a fixed backing here would stay put behind it.
                                 $0.background(study == nil ? Theme.card : .clear).clipShape(Theme.cardShape)
                             }
+                            // Measured before the tilt, so it's the card's flat frame.
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [box = cardFrame] in
+                                box.rect = $0
+                            }
+                            // The deck's card leans with the phone, backing and all, as one card:
+                            // not in a study session (the card turns over), and set aside while
+                            // it is parked under Ask or lifted for delete (it eases flat, so the
+                            // dust's snapshot is of a flat card).
+                            .modifier(CardTilt(on: study == nil && !askOpen && !deleteOpen))
                         }
                         .accessibilityHint(askOpen ? "Closes Ask AI" : deleteOpen ? "Hides delete"
                                            : study != nil ? "Turns the card over" : "Shows all definitions")
                         .accessibilityAction(named: "Delete") { if study == nil { openDelete() } }
                         .frame(height: cardHeight(geo.size))
+                        // Under its own dust, which draws it from here on.
+                        .opacity(dustHidden == words[i].persistentModelID ? 0 : 1)
                         // After a throw the new top card arrives already risen to where the
                         // card under the finger was, and finishes coming into focus on the
                         // throw's own spring. The old top card is replaced by its thrown copy.
                         .id(words[i].text)
                         // Outside `.id`, or SwiftUI ignores it when the id changes.
-                        .transition(.asymmetric(insertion: .rise(from: riseFrom, simple: riseSimple, delay: riseDelay), removal: .identity))
+                        .transition(.asymmetric(insertion: .rise(from: riseFrom, simple: riseSimple, delay: riseDelay,
+                                                                 reduce: reduceMotion), removal: .identity))
                         ForEach(flying) { card in
                             face(card.word, flipped: card.flipped)
+                                // Carries the pose the top card had, so the throw doesn't snap flat.
+                                .modifier(CardTilt(on: study == nil))
                                 .frame(height: cardHeight(geo.size))
                                 .allowsHitTesting(false)
                                 .accessibilityHidden(true)
@@ -325,7 +402,9 @@ struct DeckView: View {
     /// pushed down by however far the card still has to travel, so the card carries it.
     private func askPanel(word: Word) -> some View {
         let p = askProgress
-        return AskPanel(word: word, revealed: askOpen, onPull: pullAsk, onPullEnd: releaseAsk, onClose: closeAsk)
+        return AskPanel(word: word, opening: askQuestion, revealed: askOpen, onPull: pullAsk, onPullEnd: releaseAsk, onClose: closeAsk,
+                         // Kept on while Ask is open, so dropping the ghost doesn't re-render Ask.
+                         warm: pageGhost != nil || askOpen)
             .equatable()
             .sensoryFeedback(.impact(weight: .light), trigger: askPullCloses)
             .padding(.top, askPeek + askGap)
@@ -343,22 +422,18 @@ struct DeckView: View {
         let title: String
         let definition: String?
         let y: CGFloat
-        /// Held still under the dust until the burst's first frame covers it.
-        var dust = false
     }
 
     /// The burst, across the page. Its frame is read in global points to place the card.
+    /// Mounted (idle) as soon as the card lifts, so the burst's first frame is ready
+    /// the moment the hold completes.
     @ViewBuilder
     private var dustLayer: some View {
-        if let burst = dust {
-            DustBurstView(burst: burst, onStarted: {
-                var still = Transaction()
-                still.disablesAnimations = true
-                withTransaction(still) { if vanishing?.dust == true { vanishing = nil } }
-            }, onFinished: {
-                if dust?.id == burst.id { dust = nil }
+        if !reduceMotion, deleteShown || dust != nil {
+            DustBurstView(burst: dust, onStarted: dustStarted, onFinished: { [id = dust?.id] in
+                if dust?.id == id { dust = nil }
+                commitDeletes()
             })
-            .id(burst.id)
             .ignoresSafeArea()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -382,6 +457,10 @@ struct DeckView: View {
         Task {
             // The lift's spring (0.3 s) has finished; the hold takes 1 s, so this is in time.
             try? await Task.sleep(for: .seconds(0.35))
+            // The previous burst's grains may still drift over this card: wait for them, or
+            // they'd be baked into its snapshot. (A lift plus a full hold outlasts a burst,
+            // so the snapshot is still ready in time, and no burst is ever cut short.)
+            while dust != nil, deleteOpen { try? await Task.sleep(for: .milliseconds(50)) }
             guard deleteOpen, !rowsDone else { return }
             DustEngine.shared.capture(word: id, rect: liftedCardRect(lift: offset.height),
                                       cornerRadius: 28)  // Theme.cardShape's radius
@@ -394,8 +473,15 @@ struct DeckView: View {
     /// springing, being dragged back, or interrupted.
     private func deleteButton(_ word: Word) -> some View {
         let favorite = word.collections.contains { $0.isFavorites }
+        let id = word.persistentModelID
+        // The row says what a tap will do: Favorite or Unfavorite. Right after a tap it
+        // holds until the card covers it: "Favorited" while the heart blooms out of it,
+        // and Unfavorite stays put rather than flicking back to Favorite as the card drops.
+        let (title, symbol) = heartHeld == id ? ("Favorited", "heart.fill")
+            : favorite || unfavorited == id ? ("Unfavorite", "heart.slash")
+            : ("Favorite", "heart")
         return HStack(spacing: rowGap) {
-            actionRow(favorite ? "Favorited" : "Favorite", systemImage: favorite ? "heart.fill" : "heart",
+            actionRow(title, systemImage: symbol,
                       // Delete's tint treatment in grey, tinted with the ink itself (.gray barely
                       // shifts a light page). It stays tinted once favorited: the filled heart says it.
                       ink: .ink, fill: Color.ink.opacity(0.16)) { toggleFavorite(word) }
@@ -409,8 +495,9 @@ struct DeckView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
         // Leaves with the deleted card's copy: same fade, blur and slight sink.
         .opacity(rowsGone ? 0 : 1)
-        .blur(radius: rowsGone ? 8 : 0)
-        .scaleEffect(rowsGone ? 0.94 : 1)
+        // Reduce Motion: the fade only.
+        .blur(radius: rowsGone && !reduceMotion ? 8 : 0)
+        .scaleEffect(rowsGone && !reduceMotion ? 0.94 : 1)
         .allowsHitTesting(deleteOpen && !rowsDone)
         .accessibilityHidden(!deleteOpen)
     }
@@ -439,9 +526,9 @@ struct DeckView: View {
 
     /// `row` counts up from the card's bottom edge, the order the lift uncovers them.
     private func rowReveal(row: Int) -> RowReveal {
-        if rowsLeaving { return RowReveal(p: 1) }
+        if rowsLeaving { return RowReveal(p: 1, reduce: reduceMotion) }
         let start = CGFloat(row) * (deleteHeight + liftGap)
-        return RowReveal(p: min(1, max(0, (-offset.height - start) / (deleteHeight + liftGap))))
+        return RowReveal(p: min(1, max(0, (-offset.height - start) / (deleteHeight + liftGap))), reduce: reduceMotion)
     }
 
     /// Fills the heart, then puts the card back; the change shows as it slides over.
@@ -463,13 +550,20 @@ struct DeckView: View {
                     try? await Task.sleep(for: .seconds(HeartBurst.length(lead: heartHold)))
                     // The floating heart has gone: the card's own heart settles in, gently.
                     if heartHeld == wordID {
+                        heartArriving = wordID
                         withAnimation(.smooth(duration: 0.5)) { heartHeld = nil }
+                        // Long enough for the arrival to play; after that the heart just is.
+                        Task {
+                            try? await Task.sleep(for: .seconds(1))
+                            if heartArriving == wordID { heartArriving = nil }
+                        }
                     }
                     try? await Task.sleep(for: .seconds(0.1))
                     bursts.removeAll { $0 == id }
                 }
             } else {
                 if heartHeld == word.persistentModelID { heartHeld = nil }
+                unfavorited = word.persistentModelID
                 word.collections.removeAll { $0.isFavorites }
             }
         }
@@ -487,14 +581,13 @@ struct DeckView: View {
     @ViewBuilder
     private func vanishingCard(height: CGFloat) -> some View {
         if let v = vanishing {
-            CardFace(title: v.title, definition: v.definition)
+            CardFace(title: v.title, definition: v.definition, restingLight: true)
                 .frame(height: height)
                 .offset(y: v.y)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
                 .id(v.id)
-                // Under the dust it just holds still until the burst's first frame is up.
-                .transition(v.dust ? .identity : .asymmetric(insertion: .vanish, removal: .identity))
+                .transition(.asymmetric(insertion: reduceMotion ? .vanishFading : .vanish, removal: .identity))
         }
     }
 
@@ -516,6 +609,7 @@ struct DeckView: View {
     private func openDelete() {
         guard !askOpen, !deleteOpen else { return }
         underSide = nil
+        unfavorited = nil
         deleteShown = true
         deleteOpen = true
         withAnimation(.spring(duration: 0.3, bounce: 0)) { offset = CGSize(width: 0, height: -deleteLift) }
@@ -537,17 +631,87 @@ struct DeckView: View {
     /// focus under it, at rest. The button goes with the card.
     /// `keep` (debug demo only) plays the delete without removing the word.
     private func delete(_ word: Word, keep: Bool = false) {
+        let start = CACurrentMediaTime()
         let rect = liftedCardRect(lift: offset.height)
         // The Delete button's centre, in the lifted card's points: the right half of the
         // row under the card's resting bottom edge.
         let center = CGPoint(x: (rect.width - rowGap) / 2 + rowGap + (rect.width - rowGap) / 4,
                              y: rect.height - deleteHeight / 2 - offset.height)
         let burst = reduceMotion ? nil
-            : DustEngine.shared.burst(word: word.persistentModelID, rect: rect, center: center)
-        var copy = VanishingCard(title: word.text,
-                                 definition: word.primaryDefinition,
-                                 y: offset.height)
-        copy.dust = burst != nil
+            : DustEngine.shared.burst(word: word.persistentModelID, rect: rect, center: center, start: start)
+        guard let burst else { fadeDelete(word, keep: keep); return }
+        // The moment the hold completes, only the dust starts: it is drawn off the main
+        // thread, over the still-lifted card, and handed to the layer directly so no deck
+        // update stands in front of it. Everything else follows in `dustStarted`.
+        pendingDelete = PendingDelete(word: word, keep: keep, burst: burst, start: start)
+        if !DustLayerView.play(burst) {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { dust = burst }
+        }
+        Task {
+            // If the dust never reaches the screen, the delete still goes through.
+            try? await Task.sleep(for: .seconds(0.3))
+            dustStarted()
+            try? await Task.sleep(for: .seconds(burst.duration + 0.2))
+            if dust?.id == burst.id { dust = nil }
+            commitDeletes()
+        }
+    }
+
+    struct PendingDelete {
+        let word: Word
+        let keep: Bool
+        let burst: DustBurst
+        /// When the hold completed.
+        let start: CFTimeInterval
+    }
+
+    /// The burst's first frame is on screen. The card under it hides and the row leaves
+    /// with it (cheap, this frame); the deck moves on to the next card a frame later
+    /// (re-laying out the deck costs 50–350 ms, which the dust no longer waits on).
+    private func dustStarted() {
+        guard let p = pendingDelete else { return }
+        pendingDelete = nil
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            deleteOpen = false
+            dust = p.burst  // already playing; this keeps the layer mounted until it ends
+            dustHidden = p.word.persistentModelID
+            rowsLeaving = true
+        }
+        withAnimation(.strongEaseOut(0.22)) { rowsGone = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
+            withTransaction(still) {
+                offset = .zero
+                riseFrom = 0
+                // The delete's own look, whatever the last swipe was.
+                riseSimple = false
+                // The next card waits until the word has mostly broken up, so its text
+                // never sits under the one still coming apart: 0.2 s from the hold.
+                riseDelay = max(0.02, 0.2 - (CACurrentMediaTime() - p.start))
+            }
+            withAnimation(.strongEaseOut(0.22), completionCriteria: .logicallyComplete) {
+                // Leaves the deck now; leaves the store once the dust has settled.
+                if !p.keep { deleting.insert(p.word.persistentModelID) }
+            } completion: {
+                withTransaction(still) {
+                    deleteShown = false
+                    rowsLeaving = false
+                    rowsGone = false
+                    riseDelay = 0
+                    dustHidden = nil
+                }
+                commitDeletes()  // no-op while dust is still flying
+            }
+        }
+    }
+
+    /// Reduce Motion, or no snapshot: the card dissolves in place while the next one
+    /// comes into focus under it.
+    private func fadeDelete(_ word: Word, keep: Bool) {
+        let copy = VanishingCard(title: word.text, definition: word.primaryDefinition, y: offset.height)
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
@@ -555,44 +719,36 @@ struct DeckView: View {
             rowsLeaving = true
             offset = .zero
             riseFrom = 0
-            // The delete's own look, whatever the last swipe was.
             riseSimple = false
-            // After a burst the next card waits until the word has mostly broken up,
-            // so its text never sits under the one still coming apart.
-            riseDelay = burst == nil ? 0.06 : 0.2
-            if panelHold == word { panelHold = nil }
-            if let burst {
-                vanishing = copy
-                dust = burst
-            }
-        }
-        if let burst {
-            // If the burst never draws, nothing may stay stuck on screen.
-            Task {
-                try? await Task.sleep(for: .seconds(burst.duration + 0.5))
-                if vanishing?.id == copy.id { vanishing = nil }
-                if dust?.id == burst.id { dust = nil }
-            }
+            riseDelay = 0.06
         }
         withAnimation(.strongEaseOut(0.22), completionCriteria: .logicallyComplete) {
-            if burst == nil { vanishing = copy }
+            vanishing = copy
             rowsGone = true
-            if !keep {
-                context.delete(word)
-                try? context.save()
-            }
+            if !keep { deleting.insert(word.persistentModelID) }
         } completion: {
-            // The dust's still copy leaves on the burst's first frame, not here.
-            if !copy.dust, vanishing?.id == copy.id { vanishing = nil }
-            var still = Transaction()
-            still.disablesAnimations = true
+            if vanishing?.id == copy.id { vanishing = nil }
             withTransaction(still) {
                 deleteShown = false
                 rowsLeaving = false
                 rowsGone = false
                 riseDelay = 0
             }
+            commitDeletes()
         }
+    }
+
+    /// Deletes the words hidden by `delete` from the store, once no dust is flying
+    /// (or `now`, when the app is leaving the foreground).
+    private func commitDeletes(now: Bool = false) {
+        guard !deleting.isEmpty, now || dust == nil else { return }
+        let ids = deleting
+        if let held = panelHold, ids.contains(held.persistentModelID) { panelHold = nil }
+        for word in allWords where ids.contains(word.persistentModelID) { context.delete(word) }
+        try? context.save()
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { deleting = [] }
     }
 
     /// The zoom lifts the card off the deck, so nothing may be lying under it.
@@ -614,6 +770,130 @@ struct DeckView: View {
     private func closeSearch() {
         dismissKeyboard()
         showSearch = false
+    }
+
+    /// Lifts the card off Ask, as a swipe up does, for `word` with `question` already asked.
+    private func openAsk(about word: Word, asking question: String?) {
+        guard !askOpen, !deleteOpen else { return }
+        underSide = nil
+        askWord = word
+        askQuestion = question
+        askOpen = true
+        withAnimation(.spring(duration: 0.45, bounce: 0)) { offset = CGSize(width: 0, height: -askParkDistance) }
+    }
+
+    /// Ask AI on the open page. The system zoom back to the card takes 0.87 s to finish (measured
+    /// on an iPhone 11 Pro), and the lift could only start after it: 1.3 s in all, a queue. So
+    /// the page closes itself, as one object: the cover goes at once, and in its place the page's
+    /// surface shrinks onto the card (`PageGhost`). The page's text fades off it early, while it's
+    /// still big, so it never meets the card's own text; the surface lands as the card (the same
+    /// grain) and gives way to it. The card lifts off Ask as it lands, carrying the surface with it.
+    /// `ask: false` is the page's ✕: the same close, and the card stays on the deck. (The system
+    /// zoom crossfaded the page and the card at two layouts, two words and two definitions over
+    /// each other, and cut the page off from the bottom as it shrank.) The drag down to close
+    /// stays the system zoom: it follows the finger and can be taken back.
+    private func closePageIntoCard(about word: Word, asking question: String?, ask: Bool = true) {
+        guard let window = UIApplication.shared.connectedScenes
+                .compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first,
+              let snapshot = window.snapshotView(afterScreenUpdates: false) else {
+            if ask { detailAsk = (word, question) }
+            detailWord = nil
+            return
+        }
+        // Cut at the page's word: the status bar and the page's top bar (8 pt + 36 pt) go, so
+        // the page's word heads for where the card's is.
+        // Onto the card as it actually stands (measured): the worked-out rect sat a few points
+        // off it, and the surface visibly settled as it handed over to the resting card.
+        let target = cardFrame.rect.isEmpty ? liftedCardRect(lift: 0) : cardFrame.rect
+        let ghost = PageGhost(view: snapshot, word: word, screen: window.bounds.size,
+                              cropTop: window.safeAreaInsets.top + 44, card: target)
+        pageGhost = ghost
+        #if DEBUG
+        HitchMonitor.shared.trace(1.0)
+        #endif
+        // Ask is built for this word and question now, while the page still covers everything,
+        // not on the frame the card starts to lift (rebuilding it there dropped two frames).
+        if ask {
+            let shown = words
+            if shown.indices.contains(index), shown[index] == word {
+                askWord = nil
+                panelHold = word
+            } else {
+                askWord = word
+            }
+            askQuestion = question
+        }
+        // The cover goes at once. A no-animation transaction alone doesn't stop the system zoom
+        // back to the card (iOS 26: recorded, the zoom still ran and the shrink played after
+        // it, two words and two definitions over each other), so its controller is dismissed
+        // directly, unanimated, and the binding follows.
+        window.rootViewController?.presentedViewController?.dismiss(animated: false)
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) { detailWord = nil }
+        Task { @MainActor in
+            // Three frames with the snapshot standing exactly where the page was, while the deck
+            // comes back under it and Ask is built and warmed (`warm`); the shrink then runs with
+            // nothing else on the main thread.
+            try? await Task.sleep(for: .milliseconds(50))
+            guard pageGhost?.id == ghost.id else { return }
+            if reduceMotion {
+                withAnimation(.strongEaseOut(0.2)) { pageGhost?.textGone = true; pageGhost?.gone = true }
+            } else {
+                withAnimation(.spring(duration: 0.4, bounce: 0)) { pageGhost?.landed = true }
+                // The two faces don't share a layout (the card's word and definition are set
+                // differently), so neither is stretched into the other: the page's text fades
+                // straight off while the card's own face comes into focus on the shrinking
+                // surface, blurred to sharp, at its own layout scaled with the surface. Two dense
+                // layouts in a surface changing both width and height, so they take turns: the
+                // page's goes at once (gone by 0.1 s), and the card's starts as it's nearly gone,
+                // landing with the surface (0.4 s). Overlapped (0.05 s), the two words and two
+                // definitions stood over each other for three frames (recorded on the phone).
+                withAnimation(.easeOut(duration: 0.12)) { pageGhost?.textGone = true }
+                withAnimation(.strongEaseOut(0.3).delay(0.1)) { pageGhost?.faceIn = true }
+                // Landed, it is the card itself; this hands over to the real one unseen. For Ask
+                // the card is already lifting, so it goes at 0.36 s. Staying on the deck (✕), it
+                // waits until the spring has fully settled (its last points take a while), or
+                // the hand-over shows as a small jump onto the resting card.
+                withAnimation(.strongEaseOut(0.12).delay(ask ? 0.36 : 0.6)) { pageGhost?.gone = true }
+            }
+            // The lift starts as the surface lands (about 90%), so the two read as one move. Ask's
+            // reveal goes with it, so its opening questions step in with the lift as on a swipe;
+            // its one heavy frame falls where the lift starts from rest and the shrink is slowest.
+            guard ask else {
+                // Gone once it has handed over to the card (0.6 + 0.12 s).
+                try? await Task.sleep(for: .seconds(reduceMotion ? 0.25 : 0.8))
+                if pageGhost?.id == ghost.id { pageGhost = nil }
+                // A cover dismissed through UIKit may not report back (`onDismiss`).
+                detailLanding = false
+                return
+            }
+            try? await Task.sleep(for: .seconds(reduceMotion ? 0.12 : 0.28))
+            openAsk(about: word, asking: question)
+            // Gone once the lift has settled, so dropping it (and Ask's `warm`) moves nothing.
+            try? await Task.sleep(for: .seconds(0.55))
+            if pageGhost?.id == ghost.id { pageGhost = nil }
+            detailLanding = false
+        }
+    }
+
+    /// The page closing onto its card, riding the card's offset.
+    @ViewBuilder
+    private var ghostLayer: some View {
+        if let g = pageGhost {
+            PageGhostView(ghost: g, p: g.landed ? 1 : 0)
+                .offset(y: offset.height)
+                // Fades as one picture. SwiftUI fades each layer on its own, so mid-fade its
+                // opaque surfaces half-covered the real card's text while its own text was half
+                // gone: the card's text dimmed for two frames as it handed over (recorded on the
+                // iPhone 11 Pro, -demo detailclose).
+                .compositingGroup()
+                .opacity(g.gone ? 0 : 1)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 
     private func closeAsk() {
@@ -662,24 +942,22 @@ struct DeckView: View {
         let armed: Bool
     }
 
-    private let bookmarkSize: CGFloat = 44
+    private let bookmarkSize: CGFloat = 60
 
     /// The bookmark revealed as the card is pulled down. It sits on its own at the
     /// top of the deck area, apart from the card, and rises a little and grows into
     /// focus as you pull. Position, size and focus are derived from the drag offset,
-    /// so they never drift from the gesture. Once the pull is armed (the haptic) it
-    /// darkens and pops slightly larger on a spring: full size alone isn't "ready".
-    /// Reduce Motion drops the rise and growth and keeps the fade and the tint.
+    /// so they never drift from the gesture, and so does its colour (`CollectMotif`).
+    /// Once the pull is armed (the haptic) a plus is punched out of it and it pops slightly
+    /// larger on a spring: full size alone isn't "ready".
+    /// Reduce Motion drops the rise and growth and keeps the fade and the colour.
     private func gestureHints(in size: CGSize) -> some View {
         let pull = collectHold?.pull ?? offset.height
         let armed = collectHold?.armed ?? collectArmed
         let p = min(1, max(0, pull / collectPull(size)))
-        return Image(systemName: "bookmark.fill")
-            .font(.system(size: 40, weight: .semibold))
-            .frame(width: bookmarkSize, height: bookmarkSize)
+        return CollectMotif(progress: p, armed: armed, size: bookmarkSize)
             .animation(.spring(duration: 0.3, bounce: 0.3)) {
-                $0.foregroundStyle(armed ? Color.ink : Color.ink3)
-                    .scaleEffect(armed && !reduceMotion ? 1.1 : 1)
+                $0.scaleEffect(armed && !reduceMotion ? 1.1 : 1)
             }
             .scaleEffect(reduceMotion ? 1 : 0.5 + 0.5 * p)
             .blur(radius: 4 * (1 - p) + (collectGone ? 2 : 0))
@@ -753,6 +1031,8 @@ struct DeckView: View {
             let neighbor = side == .left ? i + 1 : i - 1
             if words.indices.contains(neighbor) {
                 face(words[neighbor], flipped: false)
+                    // Already in the pose the top card has, so taking its place changes nothing.
+                    .modifier(CardTilt(on: study == nil))
                     .underCard(abs(dx) / width, simple: quick)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -767,21 +1047,30 @@ struct DeckView: View {
     /// word it was built for and catches up once the deck has been still for a
     /// moment (`syncPanelWhenIdle`). Opening Ask always shows the current word.
     private func panelWord(words: [Word], i: Int) -> Word {
-        if askOpen || (offset.height != 0 && !deleteShown) { return words[i] }
-        return panelHold.flatMap { held in words.first { $0 == held } } ?? words[i]
+        if askOpen || (offset.height != 0 && !deleteShown) { return askWord ?? words[i] }
+        // A word still turning to dust keeps the panel until it has settled, so the panel
+        // isn't rebuilt (≈10 ms) in the frames the burst starts on.
+        return panelHold.flatMap { held in
+            words.first { $0 == held } ?? (deleting.contains(held.persistentModelID) ? held : nil)
+        } ?? words[i]
+    }
+
+    /// What the panel sync waits on: the card on top, and whether the deck is still.
+    private struct PanelSync: Hashable {
+        let word: PersistentIdentifier
+        let still: Bool
     }
 
     /// Rebuilds the hidden Ask panel for the current card after 0.6 s without a
     /// drag or a card in flight, so the cost never lands while you are swiping.
-    private func syncPanelWhenIdle(_ word: Word) async {
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(600))
-            if Task.isCancelled { return }
-            if offset == .zero && flying.isEmpty {
-                panelHold = word
-                return
-            }
-        }
+    /// Restarted (by its task id) whenever the deck starts or stops moving, so it waits
+    /// for stillness instead of polling: with Ask open the card stays parked off zero,
+    /// and a poll would wake every 0.6 s for as long as Ask was up.
+    private func syncPanelWhenIdle(_ word: Word, still: Bool) async {
+        guard still, panelHold != word else { return }
+        try? await Task.sleep(for: .milliseconds(600))
+        guard !Task.isCancelled else { return }
+        panelHold = word
     }
 
     /// Remembers which neighbour lies under the top card: the side of the last
@@ -814,6 +1103,9 @@ struct DeckView: View {
         still.disablesAnimations = true
         withTransaction(still) {
             offset = .zero
+            // Nothing lies under the new top card at rest (a card left mounted there, unseen,
+            // kept following the sensor and remounted on the next throw's busiest frame).
+            underSide = nil
             riseFrom = abs(card.from) / width
             riseSimple = card.simple
             flipped = false
@@ -896,10 +1188,16 @@ struct DeckView: View {
         .animation(.smooth(duration: 0.3), value: scope)
     }
 
+    /// "3/20". Verbatim pieces: interpolated `Text` literals go through a localization
+    /// lookup each time, ~17 ms of the delete's re-layout on the iPhone 11 Pro.
+    private func counterText(i: Int, count: Int) -> Text {
+        Text("\(Text(verbatim: String(i + 1)).foregroundStyle(.ink))\(Text(verbatim: "/\(count)").foregroundStyle(.ink3))")
+    }
+
     private func bottomBar(count: Int, i: Int) -> some View {
         HStack(alignment: .center) {
             if count > 0 {
-                Text("\(Text("\(i + 1)").foregroundStyle(.ink))\(Text("/\(count)").foregroundStyle(.ink3))")
+                counterText(i: i, count: count)
                     .font(.system(size: 34, weight: .bold).monospacedDigit())
                     .contentTransition(.numericText())
                     .animation(.snappy(duration: 0.3), value: i)
@@ -968,7 +1266,8 @@ struct DeckView: View {
         if study != nil {
             StudyCard(word: word, flipped: flipped)
         } else {
-            CardFace(word: word, heartHeld: heartHeld == word.persistentModelID)
+            CardFace(word: word, heartHeld: heartHeld == word.persistentModelID,
+                     heartArriving: heartArriving == word.persistentModelID)
         }
     }
 
@@ -990,7 +1289,7 @@ struct DeckView: View {
                 .accessibilityLabel("End study")
                 Spacer()
                 if count > 0 {
-                    Text("\(Text("\(i + 1)").foregroundStyle(.ink))\(Text("/\(count)").foregroundStyle(.ink3))")
+                    counterText(i: i, count: count)
                         .font(.system(size: 34, weight: .bold).monospacedDigit())
                         .contentTransition(.numericText())
                         .animation(.snappy(duration: 0.3), value: i)
@@ -1027,6 +1326,11 @@ struct DeckView: View {
             gradeButton("Knew it", .good, tint: .systemGreen)
         }
         .padding(.bottom, 8)
+        // The light tap a swipe gives when it commits; a grade throws the card the same way.
+        // The last grade gets the done card's success instead.
+        .sensoryFeedback(.impact(weight: .light), trigger: study?.reviewed) { _, _ in
+            study?.queue.isEmpty == false
+        }
     }
 
     /// The tinted fill is opaque: the 14% tint flattened over the page, so it looks the same
@@ -1057,15 +1361,20 @@ struct DeckView: View {
         .padding(.bottom, 8)
     }
 
+    /// After a session with reviews, the card rises like any other, then its lines arrive
+    /// one after another with a success haptic. "Nothing due" is no achievement: it just rises.
     private func studyDoneCard(_ s: StudySession) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let earned = s.reviewed > 0
+        return VStack(alignment: .leading, spacing: 12) {
             Text(s.reviewed == 0 ? "Nothing due" : "Done for now")
                 .font(.system(size: 40, weight: .bold))
+                .modifier(ArrivesOnAppear(delay: 0.08, enabled: earned))
             Text(s.reviewed == 0
                  ? (s.scope == .all ? "Every word is scheduled for later."
                     : "Every word in \(s.scope.title) is scheduled for later.")
                  : "\(s.reviewed) reviews. Words come back when you're about to forget them.")
                 .font(.title3).foregroundStyle(.ink3)
+                .modifier(ArrivesOnAppear(delay: 0.14, enabled: earned))
             Spacer()
             Button { startStudy(s.scope, all: true) } label: {
                 Text("Study everything anyway")
@@ -1075,10 +1384,12 @@ struct DeckView: View {
             }
             .buttonStyle(PressStyle(pressedScale: 0.97))
             .disabled(s.scope.words(from: allWords).isEmpty)
+            .modifier(ArrivesOnAppear(delay: 0.2, enabled: earned))
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.card, in: Theme.cardShape)
+        .modifier(SucceedsOnAppear(enabled: earned))
     }
 
     private func startStudy(_ scope: DeckScope) { startStudy(scope, all: false) }
@@ -1164,7 +1475,11 @@ struct DeckView: View {
     private func handle(_ dir: SwipeDirection, words: [Word], i: Int) {
         switch dir {
         case .left, .right: break // handed off to flip(_:velocity:words:i:width:)
-        case .up: askOpen = true
+        case .up:
+            // A swipe up asks about the card itself, with Ask's opening questions.
+            askWord = nil
+            askQuestion = nil
+            askOpen = true
         case .down:
             holdBookmark()
             collectWord = words[i]
@@ -1192,6 +1507,30 @@ struct DeckView: View {
         }
     }
 
+    /// Words saved before per-accent IPA existed get just that, merged into their existing details
+    /// so nothing else on the page shifts. A failed fetch leaves the word unmarked for next launch.
+    private func backfillPronunciations() async {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-noBackfill") { return }
+        #endif
+        let ids = allWords.filter { $0.details != nil && $0.details?.pronunciationsChecked != true }
+            .map(\.persistentModelID)
+        for id in ids {
+            guard !Task.isCancelled else { return }
+            // A word whose page is open is skipped (checked again after the fetch): the page
+            // holds its own copy of the details, and its next edit would write the IPA back out.
+            guard let word = allWords.first(where: { $0.persistentModelID == id }), !onScreen(word),
+                  let fetched = try? await Wiktionary.details(for: word.text),
+                  !onScreen(word), var details = word.details else { continue }
+            details.ipaUS = fetched.ipaUS
+            details.ipaUK = fetched.ipaUK
+            details.pronunciationsChecked = true
+            word.details = details
+            try? context.save()
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+    }
+
     /// The word is showing: the top card or one beside it, its page, or the Ask panel's word.
     private func onScreen(_ word: Word) -> Bool {
         if detailWord === word || panelHold === word { return true }
@@ -1207,6 +1546,10 @@ struct DeckView: View {
         if args.contains("-hitchLog") { HitchMonitor.shared.start() }
         if args.contains("-layerDump") { LayerCensus.start() }
         if args.contains("-seedDemo") { await DemoSeed.run(context) }
+        // `-restoreWords a,b,c`: looks each word up again and saves any that are missing.
+        if let i = args.firstIndex(of: "-restoreWords"), let list = args[safe: i + 1] {
+            await DemoSeed.restore(list.split(separator: ",").map(String.init), context)
+        }
         if args.contains("-seedStress") { StressSeed.run(context) }
         // Drops every saved word's fetched details, so pages load them from the network again.
         if args.contains("-forgetDetails") {
@@ -1226,6 +1569,19 @@ struct DeckView: View {
             case "menu": showCollections = true
             case "collections": menuOnCollections = true; showCollections = true
             case "collect": collectWord = words.first
+            case "askdetail":
+                // Opens the first word's page, then taps its Ask AI.
+                detailWord = words.first
+                try? await Task.sleep(for: .seconds(2))
+                if let w = words.first { closePageIntoCard(about: w, asking: nil) }
+            case "detailclose":
+                // Opens the first word's page and closes it with ✕, three times.
+                for _ in 0..<3 {
+                    detailWord = words.first
+                    try? await Task.sleep(for: .seconds(2.5))
+                    if let w = words.first { closePageIntoCard(about: w, asking: nil, ask: false) }
+                    try? await Task.sleep(for: .seconds(2.5))
+                }
             case "detail":
                 // `-demoWord <text>` picks which word's page opens.
                 let named = args.firstIndex(of: "-demoWord").flatMap { args[safe: $0 + 1] }
@@ -1247,6 +1603,16 @@ struct DeckView: View {
 
 #if DEBUG
 enum DemoSeed {
+    static func restore(_ words: [String], _ context: ModelContext) async {
+        let existing = Set((try? context.fetch(FetchDescriptor<Word>()))?.map(\.text) ?? [])
+        for (n, text) in words.enumerated() where !existing.contains(text) {
+            guard let senses = try? await Wiktionary.lookup(text) else { print("RESTORE failed \(text)"); continue }
+            context.insert(Word(text: text, senses: senses, createdAt: .now.addingTimeInterval(Double(-n))))
+            print("RESTORE added \(text)")
+        }
+        try? context.save()
+    }
+
     static func run(_ context: ModelContext) async {
         // Adds only what is missing, so it can be run again on a deck that already has words.
         let existing = Set((try? context.fetch(FetchDescriptor<Word>()))?.map(\.text) ?? [])
@@ -1308,14 +1674,43 @@ enum StressSeed {
 }
 #endif
 
+/// One of the study-done card's lines: `Arrive`s each time the card is shown (the state
+/// lives with the card, so a new session starts it hidden again). Disabled, it's just there.
+private struct ArrivesOnAppear: ViewModifier {
+    let delay: Double
+    let enabled: Bool
+    @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(Arrive(on: on || !enabled, delay: delay, reduceMotion: reduceMotion))
+            .onAppear { on = true }
+    }
+}
+
+/// A success haptic each time the view is shown, when `enabled`.
+private struct SucceedsOnAppear: ViewModifier {
+    let enabled: Bool
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .sensoryFeedback(.success, trigger: shown) { _, now in now && enabled }
+            .onAppear { shown = true }
+    }
+}
+
 /// Comes into focus as the lifting card uncovers it: soft, faint and slightly small to sharp.
 private struct RowReveal: ViewModifier {
     let p: CGFloat
+    /// Reduce Motion: it only fades in.
+    var reduce = false
     func body(content: Content) -> some View {
         content
             .opacity(p)
-            .blur(radius: 4 * (1 - p))
-            .scaleEffect(0.96 + 0.04 * p)
+            .blur(radius: reduce ? 0 : 4 * (1 - p))
+            .scaleEffect(reduce ? 1 : 0.96 + 0.04 * p)
     }
 }
 
@@ -1416,11 +1811,14 @@ private struct HoldToDelete: View {
     @State private var progress: CGFloat = 0
     @State private var pressing = false
     @State private var done = 0
+    /// The hold went through: the fill stays full and leaves with the row, rather than
+    /// draining back the way a let-go does (which read as "cancelled").
+    @State private var completed = false
     private static let hold = 1.0
 
     var body: some View {
-        label(ink: .red)
-            .background(Color.red.opacity(0.14), in: Theme.cardActionShape)
+        label(ink: Theme.deleteInk)
+            .background(Theme.deleteFill, in: Theme.cardActionShape)
             .overlay {
                 label(ink: .white)
                     .background(Color.red, in: Theme.cardActionShape)
@@ -1434,15 +1832,20 @@ private struct HoldToDelete: View {
             .sensoryFeedback(.impact(weight: .heavy), trigger: done)
             .onLongPressGesture(minimumDuration: Self.hold, maximumDistance: 12) {
                 FillHaptics.shared.stop()
+                completed = true
+                var full = Transaction()
+                full.disablesAnimations = true
+                withTransaction(full) { progress = 1 }
                 done += 1
                 onDelete()
             } onPressingChanged: { isDown in
                 pressing = isDown
                 if isDown {
+                    completed = false
                     withAnimation(.linear(duration: Self.hold)) { progress = 1 }
                     FillHaptics.shared.start(duration: Self.hold)
                 } else {
-                    withAnimation(.strongEaseOut(0.2)) { progress = 0 }
+                    if !completed { withAnimation(.strongEaseOut(0.2)) { progress = 0 } }
                     FillHaptics.shared.stop()
                 }
             }
@@ -1483,6 +1886,11 @@ private extension AnyTransition {
     /// A deleted card going: it softens, fades and sinks slightly into the deck.
     /// Inserted already visible; its identity is the gone state, so inserting it
     /// with an animation plays the exit.
+    /// Reduce Motion's `vanish`: the fade alone, no shrink or blur.
+    static var vanishFading: AnyTransition {
+        .modifier(active: _OpacityEffect(opacity: 1), identity: _OpacityEffect(opacity: 0))
+    }
+
     static var vanish: AnyTransition {
         let s = CGSize(width: 0.94, height: 0.94)
         return AnyTransition.modifier(active: _ScaleEffect(scale: CGSize(width: 1, height: 1)),
@@ -1496,7 +1904,9 @@ private extension AnyTransition {
     /// it was under the finger. Quick, so fast swiping never meets a soft card.
     /// When swiping fast (`simple`) there is no blur: only the scale and veil.
     /// `delay` (deletes only) holds the whole rise back, veil included.
-    static func rise(from revealed: CGFloat, simple: Bool = false, delay: Double = 0) -> AnyTransition {
+    /// `reduce` (Reduce Motion) keeps only the veil: no growth, no blur.
+    static func rise(from revealed: CGFloat, simple: Bool = false, delay: Double = 0,
+                     reduce: Bool = false) -> AnyTransition {
         let p = min(1, max(0, revealed))
         let s = 0.94 + 0.06 * p
         let grow = AnyTransition.modifier(active: _ScaleEffect(scale: CGSize(width: s, height: s)),
@@ -1508,6 +1918,7 @@ private extension AnyTransition {
         let rise = Animation.strongEaseOut(0.18).delay(delay)
         // A delete has no throw to ride, so the veil takes the rise's delayed curve.
         if delay > 0 { veil = veil.animation(rise) }
+        if reduce { return veil }
         // Each part carries its own curve; nothing wraps the combination, so none overrides another.
         if simple { return grow.animation(rise).combined(with: veil) }
         let focus = AnyTransition.modifier(active: _BlurEffect(radius: 4 * (1 - p), opaque: false),
@@ -1589,5 +2000,98 @@ final class FillHaptics {
         } catch {
             player = nil
         }
+    }
+}
+
+/// The word page as it closes onto its card for Ask.
+/// The deck's top card frame, kept outside the view's state.
+private final class CardFrame { var rect: CGRect = .zero }
+
+private struct PageGhost: Identifiable {
+    let id = UUID()
+    let view: UIView
+    let word: Word
+    let screen: CGSize
+    /// Where the page is cut once it's on the card, in its own points.
+    let cropTop: CGFloat
+    /// The card at rest, in global points.
+    let card: CGRect
+    var landed = false
+    var textGone = false
+    /// The card's own face has come into focus on the surface.
+    var faceIn = false
+    var gone = false
+}
+
+/// Shows a UIKit snapshot view (cheap: the render server's copy, nothing redrawn).
+private struct SnapshotHost: UIViewRepresentable {
+    let view: UIView
+    func makeUIView(context: Context) -> UIView {
+        let host = UIView()
+        host.isUserInteractionEnabled = false
+        view.frame = host.bounds
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        host.addSubview(view)
+        return host
+    }
+    func updateUIView(_ uiView: UIView, context: Context) {}
+}
+
+/// The page's surface, from the full screen (p = 0) to the card at rest (p = 1): its frame
+/// and corners move between the two. The page's snapshot rides in it, scaled to its width and
+/// cut at `cropTop`, fading out; the card's face rides in it at the card's own layout, scaled
+/// to the surface's width, coming in from a blur. The grain is the card's, so it lands seamless.
+private struct PageGhostView: View, Animatable {
+    let ghost: PageGhost
+    var p: CGFloat
+
+    var animatableData: CGFloat {
+        get { p }
+        set { p = newValue }
+    }
+
+    /// The screen's corners at the start (near the display's own), the card's at the end.
+    private static let startRadius: CGFloat = 40
+    private static let endRadius: CGFloat = 28
+
+    var body: some View {
+        let screen = ghost.screen, card = ghost.card
+        let x = card.minX * p
+        let y = card.minY * p
+        let w = screen.width + (card.width - screen.width) * p
+        let h = screen.height + (card.height - screen.height) * p
+        let scale = w / max(screen.width, 1)
+        let radius = Self.startRadius + (Self.endRadius - Self.startRadius) * p
+        ZStack(alignment: .topLeading) {
+            // The paper and the card's resting light, across the whole surface at every size, so
+            // it has no edge inside it. The light comes in with the shrink: the page has none, the
+            // card does. (The face used to bring them, laid out at the card's proportions: shorter
+            // than the surface until it landed, its blurred lower edge rose through it as a wash.)
+            // Sized to the surface: the snapshot below keeps the screen's layout size (it is only
+            // scaled), so the stack is screen-sized, and a light left to fill it spread wider than
+            // the card's and handed over a shade too bright (recorded on the phone).
+            Group {
+                CardSurface()
+                CardLightPool(live: false)
+                    .opacity(p)
+            }
+            .frame(width: w, height: h)
+            SnapshotHost(view: ghost.view)
+                .frame(width: screen.width, height: screen.height)
+                .scaleEffect(scale, anchor: .topLeading)
+                .offset(y: -ghost.cropTop * p * scale)
+                .opacity(ghost.textGone ? 0 : 1)
+            // Only the face's ink: only it comes in from the blur.
+            CardFace(word: ghost.word, surface: false)
+                .frame(width: card.width, height: card.height)
+                .scaleEffect(w / max(card.width, 1), anchor: .topLeading)
+                .blur(radius: ghost.faceIn ? 0 : 10)
+                // Not quite 0, so it is laid out and drawn in the still frames before the shrink
+                // (at 0 SwiftUI skips it, and its first draw cost the shrink's first two frames).
+                .opacity(ghost.faceIn ? 1 : 0.001)
+        }
+        .frame(width: w, height: h, alignment: .topLeading)
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .offset(x: x, y: y)
     }
 }

@@ -508,7 +508,8 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
         // ignore, so the card squashed whenever a field focused. Instead the fog reaches
         // the whole screen on its own, under the status bar too.
         content
-            .modifier(Fogged(p: progress))
+            // Covered from the moment it opens until its close has finished.
+            .modifier(Fogged(p: progress, obscured: mounted))
         .overlay {
             // The insets and screen size come from the window, not from SwiftUI geometry.
             // Geometry here includes the keyboard and the padding an outer bottom sheet
