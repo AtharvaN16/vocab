@@ -1,7 +1,5 @@
 import Foundation
 
-/// Where a word comes from, in a sentence or two, and common words that share its root.
-/// Root words in `text` are wrapped in `*…*`.
 nonisolated struct WordOrigin: Codable, Hashable, Sendable {
     var text: String
     var relatives: [String]
@@ -22,8 +20,6 @@ nonisolated enum OriginPrompt {
     SAME ROOT: <comma-separated English words>
     """
 
-    /// For a retry when there is a dictionary history: retell only what it says, so the
-    /// answer needs nothing from the model's memory of the word.
     static let retellInstructions = """
     You retell a dictionary's history of an English word for a fluent native speaker. \
     Use only what the dictionary history says; add nothing from memory. \
@@ -60,9 +56,6 @@ nonisolated enum OriginPrompt {
                 same = v
             }
         }
-        // No root, or the model talking about itself ("I am not aware of its origin"):
-        // nothing to show, so Generate says it couldn't, and the same-root words that came
-        // with it aren't trusted either.
         guard let origin, !origin.isEmpty, !Self.isRefusal(origin) else { return nil }
         let own = word.lowercased()
         var seen: Set<String> = [own]
@@ -77,13 +70,9 @@ nonisolated enum OriginPrompt {
         return WordOrigin(text: origin, relatives: relatives)
     }
 
-    /// The model declining or speaking for itself rather than giving an origin. "Of unknown
-    /// origin" is a real etymology and passes; a first-person sentence or a bare UNKNOWN doesn't.
     static func isRefusal(_ text: String) -> Bool {
         let plain = text.replacingOccurrences(of: "*", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
         if plain.trimmingCharacters(in: .punctuationCharacters).caseInsensitiveCompare("unknown") == .orderedSame { return true }
-        // "I" speaking: "I'm", "I've", or "I" before a lowercase word ("I am", "I don't").
-        // A regnal "Henry I." and words like "Italian" don't count.
         if plain.range(of: #"(^|[^\p{L}])(I['’]m|I['’]ve|I [a-z])"#, options: .regularExpression) != nil { return true }
         let lower = plain.lowercased()
         return ["not aware", "no information", "don't know", "don’t know", "do not know", "not sure",
@@ -91,13 +80,8 @@ nonisolated enum OriginPrompt {
             .contains { lower.contains($0) }
     }
 
-    /// "Nothing" written as a word, which isn't a relative.
     private static let noneWords: Set<String> = ["none", "n/a", "na", "-", "—", "nil", "nothing"]
 
-    /// The text after `label:` on a line, allowing the decoration small models add: a bullet,
-    /// a number or a heading mark before it ("- ORIGIN:", "1. ORIGIN:", "## ORIGIN:"), and
-    /// bold around the label ("**ORIGIN:**", "**ORIGIN**:"). Asterisks in the value itself
-    /// (its *root* marks) are kept.
     private static func value(of label: String, in line: String) -> String? {
         var rest = Substring(line).drop { " \t-•#>0123456789.)".contains($0) }
         let bold = rest.hasPrefix("**")

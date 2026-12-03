@@ -1,49 +1,31 @@
 import SwiftUI
 import SwiftData
 
-/// A word Search hands to the word sheet, and why the AI suggested it.
 struct SearchPick: Identifiable, Equatable {
     var text: String
-    /// The AI's one-line reason, for words that came from Ask AI.
     var note: String?
     var id: String { text }
 }
 
-/// Search, in the same medium bottom sheet as Save to / New collection. It only
-/// looks up words: what you type is set large in the middle and dictionary
-/// matches sit under it. Anything open-ended goes through Ask AI, which is always
-/// in the bottom corner. Asking (the button, or swiping the sheet up) parks the
-/// sheet at the top like a deck card and opens the Ask panel under it, carrying
-/// over whatever is typed. A tapped word forms over everything as the deck card it
-/// would become (`SearchWordStage`); one the AI suggested opens in the word sheet.
 struct SearchView: View {
     var onClose: () -> Void
     @Binding var pick: SearchPick?
-    /// The question for the Ask panel under the parked sheet.
     @Binding var question: String?
-    /// The sheet is parked at the top with the Ask panel showing.
     @Binding var parked: Bool
-    /// Set from outside (the word sheet's "Ask about it") to ask a question here.
     @Binding var askRequest: String?
 
     @AppStorage("recentSearches") private var recentRaw = ""
     @Environment(\.sheetParkProgress) private var parkProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sheetBottomPadding) private var sheetBottomPadding
-    /// A 44pt control concentric with the sheet's 32pt corners sits 32 - 22 = 10pt
-    /// from the side and the bottom.
     private let cornerInset: CGFloat = 10
 
     @State private var query = ""
     @State private var suggestions: [String] = []
-    /// The query the current suggestions belong to, so a stale empty list isn't read as "no match".
     @State private var suggestionsFor = ""
     @FocusState private var focused: Bool
     @State private var lastSubmit = Date.distantPast
-    /// The coming park was asked for with its own question, so the typed text
-    /// mustn't replace it.
     @State private var explicitAsk = false
-    /// The history list is showing in place of the search box.
     @State private var showHistory = false
     @State private var confirmClear = false
 
@@ -53,7 +35,6 @@ struct SearchView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            // History scrolls up under its header's veil; typing keeps it above.
             if showHistory {
                 history.transition(.blurFade)
             } else {
@@ -62,22 +43,16 @@ struct SearchView: View {
         }
         .frame(maxHeight: .infinity)
         .animation(.smooth(duration: 0.3), value: showHistory)
-        // The history list scrolls; the sheet can't be dragged from it.
         .preference(key: SheetPanDisabledKey.self, value: showHistory)
         .confirmationDialog("Delete all search history?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Delete all", role: .destructive) { recentRaw = "" }
         }
-        // Parking hands the stage to the panel below; only the sheet's edge peeks.
         .opacity(1 - parkProgress)
         .onAppear { focused = true }
-        // Back from a formed card (dismissed or added): ready for the next word.
         .onChange(of: pick) { _, p in
             if p == nil, !parked, !showHistory { focused = true }
         }
-        // Builds the forming card's GPU pipelines before the first word can be tapped.
         .overlay(alignment: .topLeading) { FormingWarmup() }
-        // Swiped up: whatever is typed becomes the question. With nothing typed the
-        // panel keeps its last conversation, or offers its opening questions.
         .onChange(of: parked) { _, isParked in
             if isParked {
                 focused = false
@@ -87,7 +62,6 @@ struct SearchView: View {
                     remember(trimmed)
                     question = trimmed
                 }
-                // The question now lives in the panel; the box comes back empty.
                 clearBox()
             }
         }
@@ -112,8 +86,6 @@ struct SearchView: View {
         }
     }
 
-    // MARK: Header
-
     @ViewBuilder private var header: some View {
         if showHistory {
             SheetHeader(leading: .back, title: "History", onLeading: closeHistory)
@@ -127,11 +99,6 @@ struct SearchView: View {
         }
     }
 
-    // MARK: History
-
-    /// Every recent search, newest first, as plain rows: tap to run it again (a
-    /// question asks, a word opens), the x on the right removes it. Delete all
-    /// sits where the search controls are.
     private var history: some View {
         VStack(spacing: 0) {
             ScrollView {
@@ -147,7 +114,6 @@ struct SearchView: View {
                     }
                     ForEach(recents, id: \.self) { r in
                         historyRow(r)
-                            // Leaves where it stands while the rows below close the gap.
                             .transition(.asymmetric(insertion: .identity, removal: .blurFade))
                     }
                 }
@@ -169,7 +135,6 @@ struct SearchView: View {
                         .contentShape(Theme.actionShape)
                 }
                 .buttonStyle(PressStyle())
-                // 14pt in from the sheet's sides and bottom.
                 .padding(.horizontal, 14)
                 .padding(.top, 8)
                 .padding(.bottom, 14 - sheetBottomPadding)
@@ -217,16 +182,10 @@ struct SearchView: View {
         focused = true
     }
 
-    // MARK: Typing
-
     private var typing: some View {
         VStack(spacing: 0) {
             GeometryReader { geo in
                 ScrollView {
-                    // Empty, the field sits in the middle over the hint. The first letter
-                    // glides it up to make room for a full list, and it stays there while
-                    // you type: suggestions arriving late, changing count or clearing never
-                    // move it. Only your own typing (or emptying the box) does.
                     VStack(spacing: 26) {
                         field
                         list
@@ -243,14 +202,12 @@ struct SearchView: View {
             }
             controls
                 .padding(.horizontal, cornerInset)
-                // Cancels the sheet's own bottom padding, so the bottom gap is the corner inset.
                 .padding(.bottom, cornerInset - sheetBottomPadding)
         }
     }
 
     private var field: some View {
         TextField("", text: $query,
-                  // One line: a multi-line field truncates its prompt to the first line.
                   prompt: Text("Search a word").foregroundStyle(.ink4),
                   axis: .vertical)
             .focused($focused)
@@ -261,7 +218,6 @@ struct SearchView: View {
             .autocorrectionDisabled()
             .submitLabel(.search)
             .onSubmit(submit)
-            // A multi-line field puts return into the text; treat it as submit.
             .onChange(of: query) { _, q in
                 guard q.contains("\n") else { return }
                 query = q.replacingOccurrences(of: "\n", with: "")
@@ -270,18 +226,12 @@ struct SearchView: View {
             .accessibilityLabel("Search a word")
     }
 
-    /// The dictionary came back empty for exactly what's typed.
     private var noMatch: Bool {
         !trimmed.isEmpty && !trimmed.contains(" ") && suggestionsFor == trimmed && suggestions.isEmpty
     }
 
-    /// The most suggestions shown, and so the rows of room the list always keeps.
     private static let maxSuggestions = 4
 
-    /// Updated on every keystroke, so the rows arrive together (no stagger) and
-    /// are keyed by position: a row whose word changes stays put. Once something is
-    /// typed it holds four rows' height (measured from hidden rows, so it follows
-    /// Dynamic Type), whatever has come back so far.
     private var list: some View {
         ZStack(alignment: .top) {
             if !trimmed.isEmpty {
@@ -332,8 +282,6 @@ struct SearchView: View {
         .buttonStyle(PressStyle())
     }
 
-    /// Ask AI sits where the mic used to, always there: the way in for anything
-    /// that isn't a single word. Whatever is typed goes along as the question.
     private var controls: some View {
         HStack {
             Spacer(minLength: 0)
@@ -349,10 +297,7 @@ struct SearchView: View {
         }
     }
 
-    // MARK: Behaviour
-
     private func submit() {
-        // A multi-line field can report return twice (onSubmit and the newline).
         guard Date.now.timeIntervalSince(lastSubmit) > 0.4 else { return }
         lastSubmit = .now
         let t = trimmed
@@ -367,8 +312,6 @@ struct SearchView: View {
         pick = SearchPick(text: word)
     }
 
-    /// Opens the Ask panel. With a question it asks it; with nothing typed the
-    /// panel keeps its last conversation, or offers its opening questions.
     private func ask(_ raw: String) {
         let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         focused = false
@@ -381,8 +324,6 @@ struct SearchView: View {
         parked = true
     }
 
-    /// Empties the box. Return submits from inside the field's own edit, where a
-    /// changed binding can be overwritten by the text view, so it clears again a beat later.
     private func clearBox() {
         query = ""
         Task { @MainActor in query = "" }
@@ -400,14 +341,11 @@ struct SearchView: View {
 }
 
 private extension AnyTransition {
-    /// Suggestions only fade: they change as you type, so a rise or blur under your fingers
-    /// read as the list lagging behind the typing (docs/explorations/motion-trim.html, d).
     static var suggestion: AnyTransition {
         .asymmetric(insertion: .opacity.animation(.strongEaseOut(0.15)),
                     removal: .opacity.animation(.strongEaseOut(0.12)))
     }
 
-    /// Hints are decoration: they only fade, and leave faster than they come.
     static var hint: AnyTransition {
         .asymmetric(insertion: .opacity.animation(.strongEaseOut(0.2)),
                     removal: .opacity.animation(.strongEaseOut(0.1)))

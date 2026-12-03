@@ -1,17 +1,8 @@
 import Foundation
 
-/// Live check of `Wiktionary.resolve` against words whose entries point elsewhere.
-/// Needs the network. From app/Vocab, with `Sense`/`FormOf` copied out of Models.swift
-/// (it pulls in SwiftData) and a stub for the `Color.ink*` tokens PronunciationLine uses:
-///   awk '/^struct Sense/{p=1} /^@Model/{exit} p' Models.swift | cat <(echo "import Foundation") - > /tmp/S.swift
-///   printf 'import SwiftUI\nextension Color { static let ink = Color.black; static let ink2 = Color.gray; static let ink3 = Color.gray }\n' > /tmp/Ink.swift
-///   swiftc -parse-as-library -default-isolation MainActor -o /tmp/lookupcheck ../Tools/checks/LookupCheck.swift \
-///     Wiktionary.swift WordLookup.swift SenseRanker.swift WordDetails.swift Respelling.swift PronunciationLine.swift \
-///     /tmp/S.swift /tmp/Ink.swift && /tmp/lookupcheck
 @main struct LookupCheck {
     static func main() async {
         var fails = 0
-        // (searched, expected headword, expected searched note)
         let cases: [(String, String, String?)] = [
             ("brambles", "bramble", "brambles"),
             ("Brambles", "bramble", "Brambles"),
@@ -28,7 +19,7 @@ import Foundation
             ("smitten", "smitten", nil),
             ("felt", "felt", nil),
             ("colour", "colour", nil),
-            ("colours", "colours", nil),  // its own meaning: a ship's flag
+            ("colours", "colours", nil),
             ("untrammelled", "untrammelled", nil),
             ("sanguine", "sanguine", nil),
             ("ran", "run", "ran"),

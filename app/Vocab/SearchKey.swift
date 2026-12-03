@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// The deck's Search button: a raised square key in the menu's accent
-/// (docs/explorations/search-key-picker-v2.html, d.): 72 pt with continuous 21 pt corners,
-/// lit like the hold-to-add mint key, and a heavy glass so it carries the bottom right.
 struct SearchKey: View {
     let accent: Accent
     let action: () -> Void
@@ -23,8 +20,6 @@ struct SearchKey: View {
     }
 }
 
-/// A raised key in a solid colour: sinks 1 pt and scales to 0.97 while pressed, as
-/// `RaisedButtonStyle` does for the white keys.
 struct AccentKeyStyle<S: InsettableShape>: ButtonStyle {
     let shape: S
     let fill: Color
@@ -33,15 +28,12 @@ struct AccentKeyStyle<S: InsettableShape>: ButtonStyle {
             .background { AccentKeyFace(shape: shape, fill: fill, down: configuration.isPressed) }
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .offset(y: configuration.isPressed ? 1 : 0)
-            // In fast, out gentler, as PressStyle.
             .animation(configuration.isPressed ? .spring(duration: 0.12, bounce: 0)
                                                : .spring(duration: 0.2, bounce: 0),
                        value: configuration.isPressed)
     }
 }
 
-/// The face of a coloured raised key, `RaisedKey`'s recipe in any shape: lit from the top,
-/// a darker lip below, a hairline edge and a tight drop shadow. Pressed, it goes flat.
 struct AccentKeyFace<S: InsettableShape>: View {
     let shape: S
     let fill: Color
@@ -51,7 +43,6 @@ struct AccentKeyFace<S: InsettableShape>: View {
     var body: some View {
         let dark = scheme == .dark
         shape.fill(fill.gradient)
-            // Flat while pressed; faded over the lit face so the press animates.
             .overlay { shape.fill(fill).opacity(down ? 1 : 0) }
             .overlay {
                 shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.25 : 0.45), .clear, .black.opacity(0.18)],

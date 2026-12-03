@@ -1,33 +1,22 @@
 import Foundation
 
-/// The rest of a dictionary entry beyond senses: pronunciation, word relations and
-/// the prose sections. Fetched lazily the first time a word's detail page opens.
 nonisolated struct WordDetails: Codable, Hashable {
     var ipa: String?
-    /// The American and British IPA from the page's pronunciation section.
     var ipaUS: String?
     var ipaUK: String?
-    /// True once the per-accent fields above have been read from a fetch. nil on older saves.
     var pronunciationsChecked: Bool?
     var syllables: [String] = []
-    /// Register labels found on the senses, e.g. "literary", "archaic".
     var register: [String] = []
     var synonyms: [String] = []
     var antonyms: [String] = []
-    /// Derived and related terms: the word's family.
     var family: [String] = []
     var etymology: String?
     var usage: String?
-    /// Labels for each definition line, in page order, so senses can be told current
-    /// from obsolete. nil on details saved before this field existed: refetch those.
     var senseTags: [SenseTag]?
-    /// Similar and opposite words the user added (typed, or AI suggestions they kept),
-    /// lowercased. They always show; the dictionary's own are capped. nil means none.
     var userAdded: [String]?
 }
 
 extension WordDetails {
-    /// The accent's own IPA, else the other accent's, else the legacy single one.
     func ipa(for accent: SpeechAccent) -> String? {
         switch accent {
         case .american: return ipaUS ?? ipaUK ?? ipa
@@ -36,18 +25,13 @@ extension WordDetails {
     }
 }
 
-/// A definition line's plain words and its labels ("obsolete", "rare", "transitive").
 nonisolated struct SenseTag: Codable, Hashable {
     var words: Set<String>
     var labels: [String]
-    /// A heading line whose meaning lives in its "##" sub-senses; the dictionary feed
-    /// flattens these into one long combined definition.
     var isGroup: Bool?
 }
 
 extension Wiktionary {
-    /// Reads the English section of the page's wikitext for the structured fields, then
-    /// has Wiktionary render the two prose sections so their templates read as text.
     static func details(for word: String) async throws -> WordDetails {
         let trimmed = word.trimmingCharacters(in: .whitespaces)
         for candidate in [trimmed, trimmed.lowercased()] {
@@ -81,7 +65,6 @@ extension Wiktionary {
         return (json?["parse"] as? [String: Any])?["wikitext"] as? String
     }
 
-    /// One request renders both sections; a marker paragraph splits them back apart.
     private static func render(etymology: String?, usage: String?, title: String) async throws -> (String?, String?) {
         let marker = "VOCABSECTIONBREAK"
         guard etymology != nil || usage != nil else { return (nil, nil) }
@@ -103,7 +86,6 @@ extension Wiktionary {
         req.httpMethod = "POST"
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        // "+" survives URLComponents unescaped but means a space in form bodies.
         req.httpBody = form.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
         let (data, _) = try await URLSession.shared.data(for: req)
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -118,7 +100,6 @@ extension Wiktionary {
 }
 
 extension Wiktionary {
-    /// Footnotes render as "[1]" in the text and a citation list after it; drop both.
     nonisolated static func stripReferences(_ wikitext: String) -> String {
         wikitext
             .replacingOccurrences(of: "(?is)<ref[^>/]*>.*?</ref>", with: "", options: .regularExpression)
@@ -127,16 +108,13 @@ extension Wiktionary {
     }
 }
 
-/// A small, forgiving reader for the parts of Wiktionary wikitext the detail page uses.
 struct WikitextEntry {
-    /// (heading, body) for each level-3+ section inside the English section.
     let sections: [(heading: String, body: String)]
     let full: String
 
     static func englishSection(_ wikitext: String) -> String? {
         guard let start = wikitext.range(of: "==English==") else { return nil }
         let rest = wikitext[start.upperBound...]
-        // The next language heading is a line of exactly two = signs.
         if let next = rest.range(of: "\n==[^=]", options: .regularExpression) {
             return String(rest[..<next.lowerBound])
         }
@@ -183,7 +161,6 @@ struct WikitextEntry {
         }
         d.pronunciationsChecked = true
         if let hyph = Self.templates(in: full, named: ["hyphenation", "hyph"]).first {
-            // Alternative hyphenations are separated by an empty argument; keep the first.
             d.syllables = Array(hyph.positional.dropFirst().prefix { !$0.isEmpty })
         }
         d.synonyms = relations(templates: ["syn", "synonyms"], section: "Synonyms")
@@ -204,16 +181,12 @@ struct WikitextEntry {
         "colloquial", "slang", "humorous", "figurative", "uncommon", "pejorative", "derogatory",
     ]
 
-    /// Labels on the first (main) sense only; later senses often carry "archaic" or "rare"
-    /// that would mislabel the word as a whole.
     private var registerLabels: [String] {
         let defLines = String(full.split(separator: "\n").first { $0.hasPrefix("# ") } ?? "")
         let labels = Self.templates(in: defLines, named: ["lb", "lbl", "label"]).flatMap { $0.positional.dropFirst() }
         return Self.unique(labels.map { $0.lowercased() }.filter(Self.registers.contains))
     }
 
-    /// Every definition line ("# " and "## ", not "#:" examples or "#*" quotes). Sub-senses
-    /// inherit their heading's labels; a heading takes its sub-senses' words as well.
     private var senseTags: [SenseTag] {
         var tags: [SenseTag] = []
         var parent: Int?
@@ -235,11 +208,8 @@ struct WikitextEntry {
         return tags
     }
 
-    /// Wikitext to rough plain text: templates dropped, links reduced to their label.
     static func plain(_ wikitext: String) -> String {
         var s = wikitext
-        // Innermost templates first, until none remain. A non-gloss definition ({{n-g|…}})
-        // is the sense's own text, so it stays.
         let nonGloss = "\\{\\{(?:n-g|ng|ngd|non-gloss|non-gloss definition)\\|([^{}|]*)\\}\\}"
         while true {
             if let r = s.range(of: nonGloss, options: .regularExpression) {
@@ -252,17 +222,14 @@ struct WikitextEntry {
         return s.replacingOccurrences(of: "'", with: "")
     }
 
-    // Etymology: the first section only, minus tree/root templates that render as tables.
     var etymologyWikitext: String? {
         guard let body = bodies("Etymology").first else { return nil }
         let kept = body.split(separator: "\n").filter { line in
             let t = line.trimmingCharacters(in: .whitespaces)
-            // A tree template that carries text= writes the etymology out as prose; keep it.
             if t.hasPrefix("{{ety"), t.contains("text=") { return true }
             return !t.isEmpty && !["{{ety", "{{root", "{{was wotd", "{{wikipedia", "[[File:", "[[Image:", "{{rfe", "{{PIE word"]
                 .contains { t.hasPrefix($0) }
         }
-        // tree=1 draws the etymology as a diagram, which flattens to noise; the text= prose stays.
         let text = kept.joined(separator: "\n").replacingOccurrences(of: "|tree=1", with: "")
         return text.isEmpty ? nil : text
     }
@@ -273,12 +240,8 @@ struct WikitextEntry {
         return body
     }
 
-    // MARK: - Template reading
-
     struct Template { let name: String; let positional: [String] }
 
-    /// Top-level-ish templates with the given names. Arguments are split on "|" outside
-    /// nested links and templates; named arguments (k=v) are dropped.
     static func templates(in text: String, named names: Set<String>) -> [Template] {
         var out: [Template] = []
         let chars = Array(text)
@@ -306,13 +269,12 @@ struct WikitextEntry {
                 out.append(Template(name: name, positional: positional))
                 i = j + 2
             } else {
-                i += 2 // Step inside, so templates nested in other templates are still found.
+                i += 2
             }
         }
         return out
     }
 
-    /// Words listed in a relations section: {{col|en|a|b}}, {{l|en|a}} or [[a]].
     static func terms(_ body: String) -> [String] {
         var words: [String] = []
         for t in templates(in: body, named: ["col", "col2", "col3", "col4", "col5", "der2", "der3", "der4",
@@ -326,11 +288,9 @@ struct WikitextEntry {
             let link = try! Regex(#"\[\[([^\]|#]+)(?:\|[^\]]*)?\]\]"#, as: (Substring, Substring).self)
             words += body.matches(of: link).map { String($0.1) }
         }
-        // Some lists put alternative spellings in one item: "cost cutting,cost-cutting".
         return words.flatMap { $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } }
     }
 
-    /// Strips inline modifiers ("word<q:formal>") and link brackets.
     static func word(_ raw: String) -> String {
         var w = raw
         if let lt = w.firstIndex(of: "<") { w = String(w[..<lt]) }

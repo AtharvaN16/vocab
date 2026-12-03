@@ -1,12 +1,6 @@
 import SwiftUI
 import SwiftData
 
-/// Opened by pulling a deck card down. Ported from the old app's "Save to"
-/// modal: a list of collections, with a wide Done pill at the bottom while
-/// the word is saved. New collections are made from Edit.
-///
-/// Edit (top right) opens the shared `CollectionEditor`, the same one the
-/// menu's Collections page uses.
 struct AddToCollectionView: View {
     let word: Word
 
@@ -16,7 +10,6 @@ struct AddToCollectionView: View {
 
     private enum Step { case pick, edit }
     @State private var step = Step.pick
-    /// Bumps on every toggle: drives the haptic.
     @State private var toggles = 0
 
     var body: some View {
@@ -26,7 +19,6 @@ struct AddToCollectionView: View {
                 VStack(spacing: 0) {
                     grid.frame(maxHeight: .infinity, alignment: .top)
                     doneBar
-                        // Only the Done button eases in and out; the rows update instantly.
                         .animation(.smooth(duration: 0.3), value: isSaved)
                 }
                 .transition(.blurFade)
@@ -41,8 +33,6 @@ struct AddToCollectionView: View {
         .task {
             WordCollection.ensureDefaults(in: context)
             #if DEBUG
-            // -autoToggle: toggles the first collection repeatedly so -hitchLog can
-            // measure what one selection costs on device.
             if ProcessInfo.processInfo.arguments.contains("-autoToggle") {
                 try? await Task.sleep(for: .seconds(1.5))
                 for _ in 0..<8 {
@@ -64,9 +54,6 @@ struct AddToCollectionView: View {
         }
     }
 
-    // MARK: Picker
-
-    /// Filled rounded rows: icon, name with its word count beside it, check.
     private var grid: some View {
         ScrollView {
             VStack(spacing: 8) {
@@ -77,14 +64,9 @@ struct AddToCollectionView: View {
                             Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                                 .font(.title3)
                                 .foregroundStyle(selected ? AnyShapeStyle(Color.ink) : AnyShapeStyle(Color.ink4))
-                                // Instant both ways: a selection should read the moment
-                                // the finger lifts. The haptic and press carry the feel.
                                 .contentTransition(.identity)
                         }
                         .background(Theme.row, in: Self.rowShape)
-                        // The press spring runs in the same update as the toggle
-                        // (release fires both), so it was easing the check and the
-                        // count. Strip it here: only the row's scale animates.
                         .transaction { $0.animation = nil }
                     }
                     .buttonStyle(PressStyle(pressedScale: 0.97))
@@ -101,10 +83,8 @@ struct AddToCollectionView: View {
 
     static let rowShape = CollectionEditor.rowShape
 
-    /// Done while the word is in any collection, nothing otherwise.
     @ViewBuilder private var doneBar: some View {
         if isSaved {
-            // A raised pill, like New collection.
             Button { dismiss() } label: {
                 Text("Done")
                     .font(.headline)
@@ -120,8 +100,6 @@ struct AddToCollectionView: View {
         }
     }
 
-    // MARK: Actions
-
     private func contains(_ c: WordCollection) -> Bool {
         word.collections.contains { $0.persistentModelID == c.persistentModelID }
     }
@@ -135,15 +113,12 @@ struct AddToCollectionView: View {
     private var isSaved: Bool { collections.contains(where: contains) }
 }
 
-/// One collection: heart or colour mark, name in semibold with its word count beside it
-/// in faded ink, then a trailing control.
 private struct CollectionRow<Trailing: View>: View {
     let collection: WordCollection
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
         HStack(spacing: 12) {
-            // Same-width icon slot on every row so the names line up.
             Group {
                 if collection.isFavorites {
                     Image(systemName: "heart").font(.body).foregroundStyle(.ink3)

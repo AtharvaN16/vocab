@@ -1,12 +1,8 @@
 import Foundation
 
-/// Answers to Ask's default questions with no model at all, built only from the word's
-/// dictionary entry, so they never claim more than the dictionary says. They use the
-/// pill markup: `[[word]]` for a related word, `{{add}}` to end an example sentence.
 enum TemplateAnswers {
     enum Kind { case conversation, synonyms, sentences, quiz }
 
-    /// Matched by meaning rather than exact text, so rewording a preset doesn't break it.
     static func kind(for question: String) -> Kind? {
         let q = question.lowercased()
         if q.contains("quiz") { return .quiz }
@@ -16,9 +12,6 @@ enum TemplateAnswers {
         return nil
     }
 
-    /// The template engine's answer for a default question; any other engine or
-    /// question goes to the explainer as before. Fetches the word's relations if the
-    /// detail page hasn't yet, without saving them.
     static func stream(_ explainer: any Explainer, word: String, facts: String, senses: [Sense],
                        details: WordDetails?, question: String) async -> AsyncThrowingStream<String, Error> {
         guard explainer is TemplateExplainer, let kind = kind(for: question) else {
@@ -39,8 +32,6 @@ enum TemplateAnswers {
         case .quiz: return quiz(f)
         }
     }
-
-    // MARK: - The four answers
 
     private static func conversation(_ f: Facts) -> String {
         var out = ["“\(f.word)” is \(f.article) \(f.pos): \(f.definitionLowercased)."]
@@ -100,14 +91,11 @@ enum TemplateAnswers {
         return out.joined(separator: "\n\n")
     }
 
-    /// "[[a]], [[b]] and [[c]]"
     private static func list<S: Collection>(_ words: S, joiner: String = "and") -> String where S.Element == String {
         let pills = words.map { "[[\($0)]]" }
         guard pills.count > 1 else { return pills.first ?? "" }
         return pills.dropLast().joined(separator: ", ") + " \(joiner) " + pills.last!
     }
-
-    // MARK: - Facts
 
     private struct Facts {
         let word: String
@@ -130,7 +118,6 @@ enum TemplateAnswers {
             if s.count > 4, s.hasSuffix("e") || s.hasSuffix("y") { s.removeLast() }
             stem = s.count >= 3 ? try? Regex("\\b\(NSRegularExpression.escapedPattern(for: s))\\w*").ignoresCase() : nil
 
-            // Real sentences of a readable length, ones that use the word first.
             var seen = Set<String>()
             let all = senses.flatMap(\.examples)
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -155,7 +142,6 @@ enum TemplateAnswers {
             return first.lowercased() + definition.dropFirst()
         }
 
-        /// The example with the word (and its inflections) blanked out; nil if it doesn't appear.
         func blanked(_ example: String) -> String? {
             guard let stem, example.contains(stem) else { return nil }
             return example.replacing(stem, with: "_____")

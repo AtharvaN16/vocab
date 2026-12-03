@@ -32,5 +32,11 @@ Study (per collection; front shows the meaning, tap to reveal the word):
 - AI mode: one `Explainer` interface with three engines: Apple Foundation Models
   (on-device), Groq free tier (debug builds only, key entered in Settings), and templates.
 
+## Comments
+Source code has no comments ([ADR 0001](../docs/adr/0001-no-comments-in-source.md)). Decisions go in
+[`docs/adr/`](../docs/adr/README.md), shortcuts in an issue labelled `comment-excuse`.
+`python3 scripts/comment_ratchet.py` checks it (CI runs it too); `git config core.hooksPath .githooks`
+runs it before every commit. `/delete-comment` clears any comments that slip in.
+
 ## Branches
 Work happens on `dev`; merge to `main` when it is ready.

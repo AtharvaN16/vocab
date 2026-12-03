@@ -2,12 +2,6 @@
 import Foundation
 import QuartzCore
 
-/// Debug-only frame cost log, started by the `-hitchLog` launch argument.
-///
-/// Measures main-thread CPU time per frame rather than wall-clock frame intervals,
-/// so the numbers reflect the app's own work even when the machine running the
-/// simulator is busy. `mark()` (called when a card is thrown) prints the costliest
-/// frame of the next 300 ms; every 2 s it prints the costliest frame overall.
 final class HitchMonitor: NSObject {
     static let shared = HitchMonitor()
     private var link: CADisplayLink?
@@ -21,7 +15,6 @@ final class HitchMonitor: NSObject {
     private var traceStart: CFTimeInterval = 0
     private var lastStamp: CFTimeInterval = 0
 
-    /// Prints every frame's main-thread CPU and its interval for the next `seconds`.
     func trace(_ seconds: Double) {
         guard link != nil else { return }
         traceStart = CACurrentMediaTime()
@@ -36,7 +29,6 @@ final class HitchMonitor: NSObject {
         lastCPU = Self.threadCPU()
     }
 
-    /// Measures the 300 ms after this call (a card throw).
     func mark() {
         guard link != nil else { return }
         markStart = CACurrentMediaTime()
@@ -44,7 +36,6 @@ final class HitchMonitor: NSObject {
         markTotal = 0
     }
 
-    /// Main-thread CPU spent since the previous tick is charged to the frame that just ended.
     @objc private func tick(_ link: CADisplayLink) {
         let cpu = Self.threadCPU()
         let frame = (cpu - lastCPU) * 1000
@@ -85,10 +76,6 @@ final class HitchMonitor: NSObject {
 #if DEBUG
 import UIKit
 
-/// Debug-only census of the key window's Core Animation layers, started by the
-/// `-layerDump` launch argument: every 0.3 s it prints how many layers carry a
-/// filter (blur), a mask, or group opacity over sublayers, the things that cost
-/// offscreen render passes, so effect changes can be checked without Instruments.
 enum LayerCensus {
     static func start() {
         Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in

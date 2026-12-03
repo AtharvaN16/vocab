@@ -1,0 +1,29 @@
+# Architecture decision records
+
+Why the code is the way it is. Source code carries no comments ([0001](0001-no-comments-in-source.md)),
+so a non-obvious choice is recorded here, grouped by subject, and refers to code by symbol name.
+Add or extend a record in the same commit as the code it explains.
+
+| # | Record | Decisions |
+| --- | --- | --- |
+| 0001 | [No comments in source code](0001-no-comments-in-source.md) | — |
+| 0002 | [Bottom sheet, header, edge fade and confirmation card](0002-bottom-sheet.md) | 32 |
+| 0003 | [Fog backdrop](0003-fog-backdrop.md) | 21 |
+| 0004 | [Motion timings and choreography](0004-motion-timings.md) | 37 |
+| 0005 | [Swipe card gestures](0005-swipe-card-gestures.md) | 17 |
+| 0006 | [Ask AI panel and streaming answer](0006-ask-ai-panel.md) | 48 |
+| 0007 | [AI explainers, templates and word origins](0007-ai-explainers.md) | 17 |
+| 0008 | [Data model and backfill](0008-data-model.md) | 22 |
+| 0009 | [Dictionary lookups, inflections and sense ranking](0009-dictionary-lookups.md) | 41 |
+| 0010 | [Search sheet, Search key and dictation](0010-search-and-dictation.md) | 20 |
+| 0011 | [Reordering, menu and editors](0011-reordering-and-editors.md) | 27 |
+| 0012 | [Pills, buttons, icons, sparkle and toasts](0012-pills-buttons-icons.md) | 31 |
+| 0013 | [Forming card, dust and grain effects](0013-shaders.md) | 50 |
+| 0014 | [Debug tooling](0014-debug-tooling.md) | 16 |
+| 0015 | [Deck, delete, page close and study](0015-deck.md) | 73 |
+| 0016 | [Card face, heart, tilt and light](0016-card-face-and-heart.md) | 70 |
+| 0017 | [Word detail page](0017-word-detail-page.md) | 58 |
+| 0018 | [Word page edit mode and Write with AI](0018-word-page-edit-mode.md) | 37 |
+| 0019 | [Theme, colour and type](0019-theme-and-type.md) | 26 |
+| 0020 | [Section motifs](0020-section-motifs.md) | 24 |
+| 0021 | [Pronunciation and respelling](0021-pronunciation.md) | 19 |

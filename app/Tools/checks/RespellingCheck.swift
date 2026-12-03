@@ -27,7 +27,6 @@ import Foundation
         check("loq section uk", r.uk, "/ləʊˈkweɪʃəs/")
         let one = Pronunciation.ipas(inSection: "* {{IPA|en|/ˈfɒks/}}")
         check("plain us", one.us, "/ˈfɒks/"); check("plain uk", one.uk, "/ˈfɒks/")
-        // water: the accent sits on its own line and the IPA lines under it carry variant labels.
         let water = """
         * {{a|en|UK}}
         ** {{IPA|en|/ˈwɔː.tə/|[ˈwo̞ː.tʰə]|a=RP}}
@@ -45,7 +44,6 @@ import Foundation
         check("water section us", w.us, "/ˈwɔ.tɚ/")
         check("water section uk", w.uk, "/ˈwɔː.tə/")
         check("water section respell", w.us.flatMap { Pronunciation.respell($0, accent: .american)?.text }, "WAW-ter")
-        // read: GA in a combined label; the UK label sits on the enPR template.
         let read = """
         * {{enPR|rēd|a=UK,AU,NZ}}, {{IPA|en|/ɹiːd/}}
         * {{IPA|en|/ɹid/|a=GA,CA}}
@@ -53,22 +51,17 @@ import Foundation
         """
         let rd = Pronunciation.ipas(inSection: read)
         check("read us", rd.us, "/ɹid/"); check("read uk", rd.uk, "/ɹiːd/")
-        // obdurate: a bare GA label.
         let obd = Pronunciation.ipas(inSection: """
         * {{IPA|en|/ˈɒbdʒʊɹɪt/|/ˈɒbdjʊɹɪt/|a=RP}}
         * {{IPA|en|/ˈɑbd(j)ʊɹɪt/|/ˈɑbd(j)əɹɪt/|a=GA}}
         """)
         check("obdurate us", obd.us, "/ˈɑbd(j)ʊɹɪt/"); check("obdurate uk", obd.uk, "/ˈɒbdʒʊɹɪt/")
-        // red: one line labelled for both accents.
         let red = Pronunciation.ipas(inSection: "* {{enPR|rĕd|a=RP,GA,CA}}, {{IPA|en|/ɹɛd/}}\n* {{IPA|en|/ɹed/|a=AU,NZ}}")
         check("red us", red.us, "/ɹɛd/"); check("red uk", red.uk, "/ɹɛd/")
-        // Whole tokens: Australia and Scouse are not American.
         let aus = Pronunciation.ipas(inSection: "* {{IPA|en|/ˈwoːtə/|a=Australia}}\n* {{IPA|en|/x/|a=Scouse}}")
         check("australia us", aus.us, nil); check("australia uk", aus.uk, nil)
-        // An accent template on the same line as the IPA.
         let inline = Pronunciation.ipas(inSection: "* {{a|en|GA}} {{IPA|en|/ˈfɑks/}}\n* {{a|en|RP}} {{IPA|en|/ˈfɒks/}}")
         check("inline us", inline.us, "/ˈfɑks/"); check("inline uk", inline.uk, "/ˈfɒks/")
-        // Intervocalic r stays an onset.
         check("spirit us", Pronunciation.respell("/ˈspɪɹɪt/", accent: .american)?.text, "SPI-rit")
         check("very us", Pronunciation.respell("/ˈvɛɹi/", accent: .american)?.text, "VE-ree")
         check("near us", Pronunciation.respell("/nɪɹ/", accent: .american)?.text, "neer")

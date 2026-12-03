@@ -1,19 +1,5 @@
-"""Builds the cards' paper grain from a 768x384 screenshot of Tools/portfolio_noise.html.
-
-That page renders the portfolio site's grain (feTurbulence fractalNoise, baseFrequency
-0.65, 2 octaves, at 20%) at @3x, so a 128 pt tile has the site's grain size. Only the
-left (light) 384 px square is used.
-
-The output (Assets: CardGrain) is the grain at GAIN times the site's strength,
-baked into the card grey (Theme.card: 228 light, 28 dark) as an opaque grayscale
-tile, centred on the card grey so the card keeps its tone. Nothing is blended at
-runtime: the card's fill is just this tile.
-
-Usage (from app/): python3 -I Tools/import_portfolio_grain.py <screenshot.png> Vocab/Assets.xcassets
-"""
 import os, struct, sys, zlib
 
-# The grain's strength, in multiples of the site's grain.
 GAIN = 0.8
 
 CONTENTS = """{
@@ -63,7 +49,7 @@ def read_png(path):
                 p = a + b - c; pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
                 line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
         rows.append(line); prev = line
-    return [[row[x * bpp] for x in range(w)] for row in rows]  # red channel: the noise is grey
+    return [[row[x * bpp] for x in range(w)] for row in rows]
 
 
 shot, catalog = sys.argv[1], sys.argv[2]
@@ -74,7 +60,6 @@ mean = sum(map(sum, light)) / N / N
 
 d = os.path.join(catalog, "CardGrain.imageset")
 os.makedirs(d, exist_ok=True)
-# The dark card is grey too, so its grain can go both ways: the same grain around it.
 for name, base in (("light.png", 228), ("dark.png", 28)):
     tile = [[max(0, min(255, round(base + (v - mean) * GAIN))) for v in row] for row in light]
     data = png_gray(N, tile)

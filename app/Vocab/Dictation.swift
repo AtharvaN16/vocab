@@ -1,12 +1,9 @@
 import AVFoundation
 import Speech
 
-/// Voice dictation for the Ask composer. Uses Apple's speech recognizer,
-/// on-device whenever the device supports it (free, private, works offline).
 @Observable
 final class Dictation {
     private(set) var isRecording = false
-    /// Everything recognised since `start()`; replaced as the recognizer refines it.
     private(set) var transcript = ""
     private(set) var error: String?
 
@@ -47,8 +44,6 @@ final class Dictation {
             isRecording = true
             recognition = Self.recognize(recognizer, request) { [weak self] text, finished in
                 guard let self else { return }
-                // Stopping ends the audio, and the recognizer often answers with a last
-                // result that is empty (or an error with none). Keep what was heard.
                 if let text, !text.isEmpty { self.transcript = text }
                 if finished { self.stop() }
             }
@@ -69,9 +64,6 @@ final class Dictation {
         isRecording = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
-
-    // The audio tap and recognizer callbacks run on background queues, so they
-    // are built outside the main actor and hop back explicitly.
 
     nonisolated private static func installTap(on input: AVAudioInputNode,
                                                feeding request: SFSpeechAudioBufferRecognitionRequest) {

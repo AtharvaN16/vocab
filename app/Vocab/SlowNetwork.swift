@@ -1,8 +1,6 @@
 #if DEBUG
 import Foundation
 
-/// Debug: `-slowNet <seconds>` holds every request for that long before it goes out and skips
-/// the URL cache, so pages can be checked for content that jumps when data arrives late.
 nonisolated final class SlowNetwork: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) private static var delay: TimeInterval = 0
     private static let handledKey = "SlowNetworkHandled"

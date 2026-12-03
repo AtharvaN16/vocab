@@ -1,6 +1,5 @@
 import Foundation
 
-/// The two accents the app can speak and spell in. Chosen in the menu.
 nonisolated enum SpeechAccent: String, CaseIterable, Sendable {
     case american, british
 
@@ -12,7 +11,6 @@ nonisolated enum SpeechAccent: String, CaseIterable, Sendable {
     }
 }
 
-/// A word's sounds as plain-letter syllables: "loh-KWAY-shuhs".
 nonisolated struct Respelling: Equatable, Sendable {
     let syllables: [String]
     let stressed: Int?
@@ -24,8 +22,6 @@ nonisolated struct Respelling: Equatable, Sendable {
 }
 
 nonisolated enum Pronunciation {
-    // MARK: Respelling
-
     private enum Item {
         case vowel(String)
         case cons(String)
@@ -44,7 +40,6 @@ nonisolated enum Pronunciation {
     }
 
     private static func tokenise(_ ipa: String, accent: SpeechAccent) -> [Item] {
-        // First /…/ or […] span.
         var body = ipa
         for (open, close) in [("/", "/"), ("[", "]")] {
             if let a = ipa.firstIndex(of: Character(open)),
@@ -52,7 +47,6 @@ nonisolated enum Pronunciation {
                 body = String(ipa[ipa.index(after: a)..<b]); break
             }
         }
-        // Drop the "(" ")" around optional sounds (the sound itself stays), combining marks, length marks.
         var scalars = String.UnicodeScalarView()
         for s in body.unicodeScalars where !(0x0300...0x036F).contains(s.value) && s != "(" && s != ")" && s != "ː" {
             scalars.append(s)
@@ -71,7 +65,6 @@ nonisolated enum Pronunciation {
             if c == "ˈ" { out.append(.primary); i += 1; continue }
             if c == "ˌ" { out.append(.secondary); i += 1; continue }
             if c == "." { out.append(.dot); i += 1; continue }
-            // An r followed straight by a vowel is that syllable's onset ("very" = ve-ree), not r-colouring.
             if accent == .american, let m = has(rColoured),
                !(i + m.count < chars.count && vowelChars.contains(chars[i + m.count])) {
                 out.append(.vowel(m)); i += m.count; continue
@@ -108,7 +101,6 @@ nonisolated enum Pronunciation {
         let vowelIdx = items.indices.filter { if case .vowel = items[$0] { return true } else { return false } }
         guard !vowelIdx.isEmpty else { return nil }
 
-        // onsets[k] / codas[k] are consonant tokens of syllable k.
         var onsetsOf = Array(repeating: [String](), count: vowelIdx.count)
         var codasOf = Array(repeating: [String](), count: vowelIdx.count)
         var stress = Array(repeating: false, count: vowelIdx.count)
@@ -116,7 +108,6 @@ nonisolated enum Pronunciation {
         func consonants(_ range: Range<Int>) -> [String] {
             range.compactMap { if case .cons(let c) = items[$0] { return c } else { return nil } }
         }
-        // Before the first vowel.
         var lead = 0
         for j in 0..<vowelIdx[0] {
             if case .primary = items[j] { stress[0] = true }
@@ -124,12 +115,10 @@ nonisolated enum Pronunciation {
         }
         onsetsOf[0] = consonants(0..<vowelIdx[0])
         _ = lead
-        // Between vowels.
         for k in 0..<(vowelIdx.count - 1) {
             let range = (vowelIdx[k] + 1)..<vowelIdx[k + 1]
             let cluster = Array(range)
             if let p = cluster.first(where: { if case .cons = items[$0] { return false } else { return true } }) {
-                // A hard boundary: split there.
                 codasOf[k] = consonants(range.lowerBound..<p)
                 onsetsOf[k + 1] = consonants((p + 1)..<range.upperBound)
                 if case .primary = items[p] { stress[k + 1] = true }
@@ -155,13 +144,6 @@ nonisolated enum Pronunciation {
         return Respelling(syllables: syllables, stressed: stress.firstIndex(of: true))
     }
 
-    // MARK: Section IPA
-
-    /// The American and British IPA in a Wiktionary "Pronunciation" section, read from the
-    /// raw lines so accent labels are available. A label comes from the IPA template's own
-    /// `a=`, else from `{{a|…}}`/`{{accent|…}}` or another template's `a=` on the same line,
-    /// else from a labelled line above it at a shallower `*` depth (`* {{a|en|GA}}` then
-    /// `** {{IPA|…|a=cot-caught}}`). An unlabelled line fills both as a fallback.
     static func ipas(inSection body: String) -> (us: String?, uk: String?) {
         var us: String?, uk: String?
         var plainUS: String?, plainUK: String?
@@ -193,7 +175,6 @@ nonisolated enum Pronunciation {
     private static let ukLabels: Set<String> = ["uk", "rp", "ssb", "british", "received pronunciation", "gb",
                                                 "standard southern british"]
 
-    /// Whole-token classification: "GA,CA" is American, "Australia" is not.
     private static func classify(_ tokens: [String]) -> Label {
         let ts = tokens.map { $0.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty && $0 != "en" }
         guard !ts.isEmpty else { return .none }
@@ -201,30 +182,23 @@ nonisolated enum Pronunciation {
         if isUS && isUK { return .both }
         if isUS { return .us }
         if isUK { return .uk }
-        // Feature labels ("cot-caught", "non-near-square", "Mary-marry-merry") name a variant
-        // within the accent above, not a place.
         if ts.allSatisfy({ $0.contains("-") || $0.contains("merger") || $0.contains("rhotic") }) { return .variant }
         return .other
     }
 
-    /// The accent tokens a line carries, best source first.
     private static func labelTokens(in line: String, ipa: String?) -> [String] {
-        // Inline modifier on the IPA itself: /ˈwɔː.tə/<a:RP>
         if let ipa, let r = ipa.range(of: "<a:") {
             let tail = ipa[r.upperBound...]
             return tail[..<(tail.firstIndex(of: ">") ?? tail.endIndex)].split(separator: ",").map(String.init)
         }
-        // The IPA template's own a=.
         if let ipaArgs = templateArgs(in: line, names: ["IPA"]).first,
            let a = ipaArgs.first(where: { $0.hasPrefix("a=") }) {
             return a.dropFirst(2).split(separator: ",").map(String.init)
         }
-        // {{a|en|GA}} / {{accent|en|UK|RP}} on the line.
         let accentArgs: [String] = templateArgs(in: line, names: ["a", "accent"]).joined()
             .filter { !$0.contains("=") }
             .flatMap { arg -> [String] in arg.split(separator: ",").map(String.init) }
         if !accentArgs.isEmpty { return accentArgs }
-        // Another template's a= on the same line: {{enPR|târ|a=GA}}, {{IPA|en|/tɛɹ/}}
         for args in templateArgs(in: line, names: nil) {
             if let a = args.first(where: { $0.hasPrefix("a=") }) {
                 return a.dropFirst(2).split(separator: ",").map(String.init)
@@ -233,7 +207,6 @@ nonisolated enum Pronunciation {
         return []
     }
 
-    /// Arguments (after the name) of each {{name|…}} template in the line; nil names means any.
     private static func templateArgs(in line: String, names: Set<String>?) -> [[String]] {
         var out: [[String]] = []
         var rest = line[...]
@@ -248,7 +221,6 @@ nonisolated enum Pronunciation {
         return out
     }
 
-    /// The first "/…/" or "[…]" argument of each {{IPA|…}} template in the line.
     private static func ipaSpans(in line: String) -> [String] {
         var out: [String] = []
         var rest = line[...]

@@ -1,29 +1,20 @@
 import Foundation
 import SwiftData
 
-/// One flattened dictionary sense, as stored on a saved word.
 struct Sense: Codable, Hashable {
     var partOfSpeech: String
     var definition: String
     var examples: [String]
-    /// Set when the definition only points at another word ("plural of bramble"). nil on
-    /// senses saved before this field existed; `SenseRanker` falls back to the wording.
     var formOf: FormOf? = nil
 }
 
-/// A definition that points at another word instead of giving a meaning, read from the
-/// links Wiktionary's form-of templates render ("plural of bramble" → bramble).
 struct FormOf: Codable, Hashable {
     enum Kind: String, Codable {
-        /// An inflection or misspelling: the entry belongs to the word it points at.
         case inflection
-        /// Another spelling of the same word ("colour", "untrammelled"): it keeps its spelling.
         case variant
-        /// Abbreviations, clippings, contractions and the like: words in their own right.
         case other
     }
     var kind: Kind
-    /// The words it points at, in the order the definition names them ("ax and axe").
     var targets: [String]
 }
 
@@ -33,20 +24,14 @@ final class Word {
     var createdAt: Date
     var sensesData: Data
     var collections: [WordCollection] = []
-    /// Encoded WordDetails; nil until the detail page first fetches it.
     var detailsData: Data?
-    /// Encoded Curated; nil until the user first edits the definitions or usage.
     var curatedData: Data?
-    /// An AI-written memory aid, kept once the user asks for one.
     var mnemonic: String?
-    /// Words added from this word's page. Links are two-way: read `linked` for both directions.
     @Relationship(deleteRule: .nullify) var linksOut: [Word] = []
     @Relationship(deleteRule: .nullify, inverse: \Word.linksOut) var linksIn: [Word] = []
 
-    /// Every word explicitly linked to this one, whichever page it was added from.
     var linked: [Word] { linksOut + linksIn.filter { w in !linksOut.contains { $0 === w } } }
 
-    // FSRS scheduling state (one schedule per word, shared across collections).
     var stability: Double = 0
     var difficulty: Double = 0
     var due: Date = Date.distantPast
@@ -62,7 +47,6 @@ final class Word {
 
     var senses: [Sense] {
         let raw = (try? JSONDecoder().decode([Sense].self, from: sensesData)) ?? []
-        // Re-clean on read so entries saved before a cleaner fix still display correctly.
         return raw.map { Sense(partOfSpeech: $0.partOfSpeech, definition: Wiktionary.clean($0.definition),
                                examples: $0.examples.map(Wiktionary.clean), formOf: $0.formOf) }
     }
@@ -72,7 +56,6 @@ final class Word {
         set { detailsData = newValue.flatMap { try? JSONEncoder().encode($0) } }
     }
 
-    /// Encoded WordOrigin; nil until an origin is first written.
     var originData: Data?
 
     var origin: WordOrigin? {
@@ -85,8 +68,6 @@ final class Word {
         set { curatedData = newValue.flatMap { try? JSONEncoder().encode($0) } }
     }
 
-    /// The definitions to show, in order, each with its examples: the user's own list once
-    /// they've edited the word, otherwise the ranked lead sense and up to two others.
     @MainActor
     func shownSenses(tags: [SenseTag]?) -> [Sense] {
         if let c = curated {
@@ -101,12 +82,9 @@ final class Word {
         return [primary] + others
     }
 
-    /// The definition a card leads with.
     @MainActor
     var primaryDefinition: String? { shownSenses(tags: details?.senseTags).first?.definition }
 
-    /// The user's list, or a snapshot of what the page shows now (each definition with its
-    /// first example), ready to be edited.
     @MainActor
     func curate(tags: [SenseTag]?) -> Curated {
         if let curated { return curated }
@@ -119,12 +97,9 @@ final class Word {
         return c
     }
 
-    /// Plain-text facts handed to the explainer so it stays grounded: the definitions, then
-    /// Wiktionary's usage notes when the word has any (the page doesn't show them; Ask uses them).
     @MainActor
     var facts: String {
         var out = (curated == nil ? senses : shownSenses(tags: nil)).prefix(8).map { s in
-            // Definitions the user or the AI wrote have no part of speech.
             let pos = s.partOfSpeech.isEmpty ? "" : "(\(s.partOfSpeech.lowercased())) "
             var line = "- \(pos)\(s.definition)"
             if let ex = s.examples.first { line += " Example: \"\(ex)\"" }
@@ -133,7 +108,6 @@ final class Word {
         if let notes = details?.usage?
             .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces), !notes.isEmpty {
-            // Capped, so a long note can't crowd out the question.
             out += "\nUsage notes: " + (notes.count > 700 ? String(notes.prefix(700)) + "…" : notes)
         }
         return out
@@ -144,15 +118,10 @@ final class Word {
 final class WordCollection {
     var name: String
     var createdAt: Date
-    /// Position in user-ordered lists (the "Save to" grid, Collections).
     var order: Int = 0
-    /// The built-in Favorites collection: always present, can't be deleted.
     var isFavorites: Bool = false
-    /// A `CollectionColor` raw value; empty until one is assigned (see `ensureDefaults`).
     var colorKey: String = ""
-    /// A `WordSort` raw value: the order of this collection's deck and edit sheet.
     var sortKey: String = WordSort.newest.rawValue
-    /// The custom order, as word texts (unique). Words added since go on top.
     var wordOrder: [String] = []
     @Relationship(inverse: \Word.collections) var words: [Word] = []
 
@@ -170,11 +139,8 @@ final class WordCollection {
         set { colorKey = newValue.rawValue }
     }
 
-    /// User order first; creation date breaks ties for collections made before ordering existed.
     static let userOrder = [SortDescriptor(\WordCollection.order), SortDescriptor(\WordCollection.createdAt)]
 
-    /// Makes sure Favorites exists and is pinned at the top of the list, and that
-    /// every other collection has a colour (older ones get one in list order).
     static func ensureDefaults(in context: ModelContext) {
         let all = (try? context.fetch(FetchDescriptor<WordCollection>(sortBy: userOrder))) ?? []
         let others = all.filter { !$0.isFavorites }
@@ -189,7 +155,6 @@ final class WordCollection {
         }
     }
 
-    /// The least-used colour among `collections`, earliest in the palette on a tie.
     static func nextColor(among collections: [WordCollection]) -> CollectionColor {
         let used = collections.compactMap { CollectionColor(rawValue: $0.colorKey) }
         return CollectionColor.allCases.min { a, b in
@@ -197,15 +162,12 @@ final class WordCollection {
         } ?? .peach
     }
 
-    /// The next slot at the end of the user's order.
     static func nextOrder(in context: ModelContext) -> Int {
         let all = (try? context.fetch(FetchDescriptor<WordCollection>())) ?? []
         return (all.map(\.order).max() ?? 0) + 1
     }
 }
 
-/// What the deck shows when it isn't home: every word, or one collection. Both
-/// get a title, a back chevron and Study.
 enum DeckScope: Hashable {
     case all
     case collection(WordCollection)
@@ -217,7 +179,6 @@ enum DeckScope: Hashable {
         }
     }
 
-    /// This scope's words, in its sort.
     func words(from allWords: [Word]) -> [Word] {
         let mine: [Word]
         switch self {
@@ -244,7 +205,6 @@ enum DeckScope: Hashable {
         }
     }
 
-    /// Picks a sort. Custom brings back the last custom order (words added since on top).
     func setSort(_ sort: WordSort) {
         switch self {
         case .all: AllWordsOrder.shared.sort = sort
@@ -252,7 +212,6 @@ enum DeckScope: Hashable {
         }
     }
 
-    /// Saves a dragged order and switches to it.
     func setCustomOrder(_ texts: [String]) {
         switch self {
         case .all:
@@ -265,7 +224,6 @@ enum DeckScope: Hashable {
     }
 }
 
-/// How a scope's words are ordered, in its deck and in its edit sheet.
 enum WordSort: String, CaseIterable, Identifiable {
     case custom, newest, oldest, alphabetical
 
@@ -280,8 +238,6 @@ enum WordSort: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Custom: the words in `custom`'s order, with any not in it (added since) on top,
-    /// newest first.
     func apply(to words: [Word], custom: [String]) -> [Word] {
         switch self {
         case .newest:
@@ -300,8 +256,6 @@ enum WordSort: String, CaseIterable, Identifiable {
     }
 }
 
-/// All words isn't a collection, so its sort and custom order live in the app's
-/// settings. Observable, so the deck follows a change made in the edit sheet.
 @Observable
 final class AllWordsOrder {
     static let shared = AllWordsOrder()

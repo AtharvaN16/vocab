@@ -3,29 +3,15 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// The deleted card bursting into dust from the Delete button
-/// (plans/001-blast-dust-delete.md, picked from docs/explorations/dust-delete-picker.html).
-///
-/// The card is captured from the screen while it sits lifted, before the hold ends, so
-/// nothing heavy happens at the moment of delete. The burst itself is one Metal view:
-/// the card that hasn't left yet is drawn at full resolution with its departed cells cut
-/// out, and every departed cell is a point whose place is computed on the GPU from the
-/// time alone (DustDelete.metal).
 struct DustBurst: Identifiable {
     let id = UUID()
     let texture: MTLTexture
-    /// The lifted card, in global (window) points.
     let cardRect: CGRect
-    /// The Delete button's centre, in the card's own points.
     let center: CGPoint
-    /// When the hold completed (`CACurrentMediaTime`). The burst keeps time from here,
-    /// so it lands with the thud even if its first frame is a little late.
     let start: CFTimeInterval
 
-    /// One grain's side, in points.
     static let cell: CGFloat = 1.5
 
-    /// Until the last grain, the furthest from the button, has faded.
     var duration: Double { Double(farthest) / 1400 + 0.03 + 0.8 }
 
     var farthest: CGFloat {
@@ -35,8 +21,6 @@ struct DustBurst: Identifiable {
     }
 }
 
-/// Holds the Metal state and the snapshot of the lifted card. Not observed: it never
-/// drives a view update by itself.
 final class DustEngine {
     static let shared = DustEngine()
 
@@ -46,12 +30,10 @@ final class DustEngine {
     private(set) var grainPipeline: MTLRenderPipelineState?
     private var warming = false
 
-    /// The lifted card's pixels, keyed to the word they show.
     private var snapshot: (word: PersistentIdentifier, texture: MTLTexture)?
 
     var ready: Bool { cardPipeline != nil && grainPipeline != nil }
 
-    /// Compiles both pipelines off the main thread. Safe to call repeatedly.
     func warmUp() {
         guard !warming, !ready, let device else { return }
         warming = true
@@ -80,7 +62,6 @@ final class DustEngine {
         d.fragmentFunction = library.makeFunction(name: fragment)
         let c = d.colorAttachments[0]!
         c.pixelFormat = .bgra8Unorm
-        // Premultiplied "over".
         c.isBlendingEnabled = true
         c.sourceRGBBlendFactor = .one
         c.sourceAlphaBlendFactor = .one
@@ -89,7 +70,6 @@ final class DustEngine {
         return d
     }
 
-    /// Copies the card's pixels off the screen, clipped to the card's corners.
     func capture(word: PersistentIdentifier, rect: CGRect, cornerRadius: CGFloat) {
         guard let device, rect.width > 0, rect.height > 0,
               let window = UIApplication.shared.connectedScenes
@@ -98,9 +78,6 @@ final class DustEngine {
         let format = UIGraphicsImageRendererFormat()
         format.scale = window.screen.scale
         format.opaque = false
-        // 8-bit sRGB. The default (.automatic) can hand back an extended-range image on a
-        // wide-colour screen, which MTKTextureLoader rejects ("Image decoding failed"),
-        // and then the delete silently falls back to the plain fade.
         format.preferredRange = .standard
         let image = UIGraphicsImageRenderer(size: rect.size, format: format).image { _ in
             UIBezierPath(roundedRect: CGRect(origin: .zero, size: rect.size), cornerRadius: cornerRadius).addClip()
@@ -117,7 +94,6 @@ final class DustEngine {
         snapshot = (word, texture)
     }
 
-    /// The burst for `word`, if its card was captured and the pipelines are ready.
     func burst(word: PersistentIdentifier, rect: CGRect, center: CGPoint, start: CFTimeInterval) -> DustBurst? {
         defer { snapshot = nil }
         guard ready, let snapshot, snapshot.word == word else { return nil }
@@ -127,15 +103,8 @@ final class DustEngine {
     func forget() { snapshot = nil }
 }
 
-/// A transparent Metal layer across the whole page that plays one burst.
-///
-/// It is mounted while the card is lifted, before any burst, and sits empty. Each burst
-/// is drawn by a `DustPlayer` on its own thread: at the moment of delete the main thread
-/// spends 50–350 ms re-laying out the deck, and dust drawn from the main thread (an
-/// MTKView) froze for all of it.
 struct DustBurstView: UIViewRepresentable {
     let burst: DustBurst?
-    /// Called once the first frame is on screen, so the card under it can go.
     let onStarted: () -> Void
     let onFinished: () -> Void
 
@@ -178,7 +147,6 @@ struct DustBurstView: UIViewRepresentable {
                   let grain = engine.grainPipeline, let window = view.window
             else { view.clear(); return }
             let scale = window.screen.scale
-            // The card, in this view's points, snapped to the pixel grid so it lands exactly on the original.
             let origin = view.convert(burst.cardRect.origin, from: nil)
             let cols = Int((burst.cardRect.width / DustBurst.cell).rounded(.up))
             let rows = Int((burst.cardRect.height / DustBurst.cell).rounded(.up))
@@ -210,17 +178,12 @@ struct DustBurstView: UIViewRepresentable {
     }
 }
 
-/// The page-sized view the dust is drawn into.
 final class DustLayerView: UIView {
     override class var layerClass: AnyClass { CAMetalLayer.self }
     var metalLayer: CAMetalLayer { layer as! CAMetalLayer }
-    /// The one on the page, if any (it is mounted while the card is lifted).
     static weak var mounted: DustLayerView?
     fileprivate weak var coordinator: DustBurstView.Coordinator?
 
-    /// Starts `burst` on the mounted view straight away, without a SwiftUI update: setting
-    /// state re-evaluates the whole deck (≈25 ms) before the first frame could start.
-    /// The view's `burst` must be set to the same burst afterwards; it won't restart it.
     static func play(_ burst: DustBurst) -> Bool {
         guard let view = mounted, view.window != nil, let c = view.coordinator else { return false }
         c.play(burst, in: view)
@@ -247,11 +210,9 @@ final class DustLayerView: UIView {
         guard size.width > 0, size.height > 0, metalLayer.drawableSize != size else { return }
         metalLayer.contentsScale = scale
         metalLayer.drawableSize = size
-        // One clear frame now, so the layer and a drawable are ready before the first burst.
         clear()
     }
 
-    /// Presents an empty frame.
     func clear() {
         guard metalLayer.drawableSize.width > 0, let queue = DustEngine.shared.queue,
               let drawable = metalLayer.nextDrawable(), let buffer = queue.makeCommandBuffer()
@@ -262,9 +223,6 @@ final class DustLayerView: UIView {
     }
 }
 
-/// Draws one burst into a CAMetalLayer from a dedicated thread, paced by a display link
-/// on that thread. Each frame depends only on the time since the hold completed, so a
-/// late frame lands where it should be, not behind.
 nonisolated final class DustPlayer: NSObject, @unchecked Sendable {
     private let layer: CAMetalLayer
     private let queue: MTLCommandQueue
@@ -296,7 +254,6 @@ nonisolated final class DustPlayer: NSObject, @unchecked Sendable {
         self.onFinished = onFinished
     }
 
-    /// One thread for all bursts, running its run loop forever.
     nonisolated(unsafe) private static let thread: Thread = {
         let t = Thread {
             RunLoop.current.add(NSMachPort(), forMode: .default)
@@ -312,7 +269,6 @@ nonisolated final class DustPlayer: NSObject, @unchecked Sendable {
         perform(#selector(attach), on: Self.thread, with: nil, waitUntilDone: false)
     }
 
-    /// Safe from any thread; the player stops at its next frame.
     func stop() {
         lock.withLock { stopped = true }
     }
@@ -321,7 +277,7 @@ nonisolated final class DustPlayer: NSObject, @unchecked Sendable {
         let link = CADisplayLink(target: self, selector: #selector(step))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .current, forMode: .default)
-        step(link)  // the first frame right away, not at the next tick
+        step(link)
     }
 
     @objc private func step(_ link: CADisplayLink) {
@@ -343,11 +299,7 @@ nonisolated final class DustPlayer: NSObject, @unchecked Sendable {
         encoder.setVertexTexture(texture, index: 0)
         encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: Int(u.cols * u.rows))
         encoder.endEncoding()
-        // The card under the dust goes once a dust frame has actually reached the screen;
-        // a dropped one reports a presented time of zero.
         #if targetEnvironment(simulator)
-        // The simulator's drawables have no presented handler: hand over once the first frame
-        // is queued, so simulator builds compile and the dust still replaces the card.
         let first = lock.withLock { () -> Bool in
             defer { announced = true }
             return !announced
@@ -381,7 +333,6 @@ nonisolated final class DustPlayer: NSObject, @unchecked Sendable {
     }
 }
 
-/// Matches `DustUniforms` in DustDelete.metal field for field (56 bytes).
 nonisolated struct DustUniforms {
     var viewSize: SIMD2<Float>
     var cardOrigin: SIMD2<Float>

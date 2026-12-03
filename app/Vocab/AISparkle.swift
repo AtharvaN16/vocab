@@ -1,14 +1,5 @@
 import SwiftUI
 
-/// The AI's mark: a four-point sparkle whose sides are arcs cut in from the corners of its
-/// square ("Classic" in docs/explorations/ai-sparkle-picker.html). It is filled the word page
-/// motifs' way (`SectionMotif`): violet, light at the top left to deep at the bottom right,
-/// lifted toward white in dark mode.
-///
-/// `size` is the square it's drawn in; the points reach 87.5% of it, so a size about a fifth
-/// larger than the text beside it matches a glyph's ink. `pulsing` dims and restores it while
-/// the AI works (still under Reduce Motion). `muted` draws it flat in faint ink, for marks that
-/// only say "the AI wrote this".
 struct AISparkle: View {
     var size: CGFloat
     var pulsing = false
@@ -35,8 +26,6 @@ struct AISparkle: View {
             .accessibilityHidden(true)
     }
 
-    /// Violet: (light, dark) for each end. Light mode runs B488F2 to 62259F; dark mode is the
-    /// pale and deep ends of the same family, lifted 15% and 25% toward white.
     private static let sweep = LinearGradient(
         colors: [dynamic(light: 0xB488F2, dark: 0xE8D5FF), dynamic(light: 0x62259F, dark: 0x9D6EDD)],
         startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -51,9 +40,6 @@ struct AISparkle: View {
 }
 
 extension AISparkle {
-    /// The sparkle as a template image, for setting inside a line of text (`Text(Image)`),
-    /// where it takes the text's foreground style. 20 pt, about a fifth over 22 pt text's
-    /// letters, as `size` suggests.
     static let glyph: UIImage = {
         let size = CGSize(width: 20, height: 20)
         let path = SparkleShape().path(in: CGRect(origin: .zero, size: size))
@@ -65,8 +51,6 @@ extension AISparkle {
     }()
 }
 
-/// Points 21 units from the centre on a 48-unit grid, each side an arc of radius 25.2 (1.2 × the
-/// point's reach) bowed in toward the middle. Drawn as short segments along each arc.
 nonisolated struct SparkleShape: Shape {
     func path(in rect: CGRect) -> Path {
         let c = CGPoint(x: 24, y: 24), reach: CGFloat = 21, radius = reach * 1.2
@@ -76,7 +60,6 @@ nonisolated struct SparkleShape: Shape {
         p.move(to: points[0])
         for k in 0..<4 {
             let a = points[k], b = points[(k + 1) % 4]
-            // The arc's centre sits outside the sparkle, beyond the chord's midpoint.
             let mid = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
             let half = hypot(b.x - a.x, b.y - a.y) / 2
             let out = CGPoint(x: mid.x - c.x, y: mid.y - c.y), len = hypot(out.x, out.y)

@@ -1,18 +1,13 @@
 import Foundation
 import FoundationModels
 
-/// AI mode is one interface with swappable engines, so the shipping engine
-/// (Apple, on-device) and a testing engine (Groq, cloud) compare like for like.
 protocol Explainer {
     var label: String { get }
-    /// Streams the cumulative answer text for any prompt.
     func respond(instructions: String, prompt: String) -> AsyncThrowingStream<String, Error>
-    /// Streams the cumulative answer to a question about one word.
     func answer(word: String, facts: String, question: String) -> AsyncThrowingStream<String, Error>
 }
 
 extension Explainer {
-    /// A question about one word, grounded in its dictionary facts.
     func answer(word: String, facts: String, question: String) -> AsyncThrowingStream<String, Error> {
         respond(instructions: TutorPrompt.instructions,
                 prompt: TutorPrompt.user(word: word, facts: facts, question: question))
@@ -46,8 +41,6 @@ enum Engine: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The cloud model, when there's a key for it: one typed in Settings, or in Debug builds
-    /// the one from app/.env. For asks that need more than the on-device model knows.
     static func cloud(groqKey: String, groqModel: String) -> GroqExplainer? {
         let key = GroqExplainer.effectiveKey(groqKey)
         return key.isEmpty ? nil : GroqExplainer(key: key, model: groqModel)
@@ -72,7 +65,6 @@ enum TutorPrompt {
     }
 }
 
-/// Search's Ask AI: questions that aren't about one saved word.
 enum GeneralPrompt {
     static let instructions = """
     You help a fluent, native English speaker express themselves with precise, \
@@ -82,8 +74,6 @@ enum GeneralPrompt {
     If you are unsure of a fact, say so rather than guess.
     """
 
-    /// `about`: the word the conversation is about (Search's card), so a typed question
-    /// like "is it formal?" knows what "it" is.
     static func user(question: String, previous: (question: String, answer: String)?,
                      about word: String? = nil) -> String {
         let topic = word.map { "WORD: \($0)\n\n" } ?? ""
@@ -92,8 +82,6 @@ enum GeneralPrompt {
     }
 }
 
-/// "Find a word for…": candidates come back one per line as "word | gloss",
-/// which every engine can produce without a schema.
 enum FindWordPrompt {
     static let instructions = """
     You find the precise English word for a description. Suggest 4 to 6 real English \
@@ -104,7 +92,6 @@ enum FindWordPrompt {
     No numbering, no bullets, no other text.
     """
 
-    /// True for "a word for…", "what's the word for…", "word that means…", "what do you call…".
     static func matches(_ text: String) -> Bool {
         let t = text.lowercased()
         return t.contains("word for") || t.contains("word that") || t.contains("word meaning")
@@ -116,7 +103,6 @@ enum FindWordPrompt {
         var gloss: String
     }
 
-    /// "Coy" → "coy", but "SNAFU" and "Machiavellian" stay as they are.
     private static func lowercasedStart(_ w: String) -> String {
         guard let first = w.first, first.isUppercase,
               w.dropFirst().allSatisfy({ !$0.isUppercase }) else { return w }
@@ -126,7 +112,6 @@ enum FindWordPrompt {
         return first.lowercased() + w.dropFirst()
     }
 
-    /// Parses complete lines only; the last line may still be streaming.
     static func parse(_ text: String, complete: Bool) -> [Candidate] {
         var lines = text.components(separatedBy: .newlines)
         if !complete { lines.removeLast() }
@@ -166,12 +151,9 @@ struct AppleExplainer: Explainer {
     }
 }
 
-/// Testing only. Never ship an API key inside an app.
 struct GroqExplainer: Explainer {
-    /// Groq's free tier covers its whole catalogue, rate-limited per model.
     static let defaultModel = "openai/gpt-oss-20b"
 
-    /// The key from app/.env, baked into Debug builds only.
     static var bundledKey: String {
         #if DEBUG
         (Bundle.main.object(forInfoDictionaryKey: "GroqAPIKey") as? String ?? "")
@@ -181,7 +163,6 @@ struct GroqExplainer: Explainer {
         #endif
     }
 
-    /// A key typed in Settings wins; otherwise the one from app/.env.
     static func effectiveKey(_ typed: String) -> String {
         let typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         return typed.isEmpty ? bundledKey : typed
@@ -228,7 +209,6 @@ struct GroqExplainer: Explainer {
     }
 }
 
-/// The floor: what the app can say with no model at all.
 struct TemplateExplainer: Explainer {
     let label = "Templates · no AI"
 
@@ -254,8 +234,6 @@ enum ExplainerError: LocalizedError {
     }
 }
 
-/// Short, plain definitions for the word page's "Write with AI", for when the dictionary's
-/// are too technical or too many.
 nonisolated enum DefinitionPrompt {
     static let instructions = """
     You write dictionary definitions for a fluent, native English speaker who wants short, \
@@ -273,7 +251,6 @@ nonisolated enum DefinitionPrompt {
         return p
     }
 
-    /// At most two clean lines, none repeating what's listed (ignoring case and end punctuation).
     static func parse(_ text: String, existing: [String]) -> [String] {
         func key(_ s: String) -> String {
             s.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
@@ -282,7 +259,6 @@ nonisolated enum DefinitionPrompt {
         var out: [String] = []
         for raw in text.components(separatedBy: .newlines) {
             var line = raw.trimmingCharacters(in: .whitespaces)
-            // Bullets, numbering ("1.", "2)", "a."), and wrapping quotes.
             line = line.replacingOccurrences(of: #"^([-•*]|\d+[.)]|[a-z][.)])\s*"#, with: "", options: .regularExpression)
             line = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"“”'"))
                 .trimmingCharacters(in: .whitespaces)
@@ -295,8 +271,6 @@ nonisolated enum DefinitionPrompt {
     }
 }
 
-/// Example sentences for the word page's Usage "Write with AI". Each starts with the letter
-/// of the definition it shows, so it can carry that letter on the page.
 nonisolated enum ExamplePrompt {
     static let instructions = """
     You write natural example sentences that show how a word is used, for a fluent, native \
@@ -317,8 +291,6 @@ nonisolated enum ExamplePrompt {
         return p
     }
 
-    /// At most two sentences, each with the index of the meaning it named (nil if none or
-    /// out of range), none repeating what's there.
     static func parse(_ text: String, meanings: Int, existing: [String]) -> [(index: Int?, text: String)] {
         var seen = Set(existing.map(key))
         var out: [(index: Int?, text: String)] = []
@@ -345,7 +317,6 @@ nonisolated enum ExamplePrompt {
     }
 }
 
-/// Similar or opposite words for the word page's "Write with AI".
 nonisolated enum RelatedPrompt {
     static let instructions = """
     You suggest English words for a fluent, native speaker building an expressive vocabulary. \
@@ -362,7 +333,6 @@ nonisolated enum RelatedPrompt {
         return p
     }
 
-    /// At most four words of up to three words each, none already listed or the word itself.
     static func parse(_ text: String, word: String, existing: [String]) -> [String] {
         var seen = Set((existing + [word]).map { $0.lowercased() })
         var out: [String] = []

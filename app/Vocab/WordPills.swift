@@ -1,14 +1,9 @@
 import SwiftUI
 import UIKit
 
-// MARK: - Model
-
-/// A pill inside an AI answer. In the answer text, `[[word]]` marks a word that can
-/// become a card and `{{add}}` ends an example sentence that can be kept.
 nonisolated struct PillTag: TextAttribute, Hashable {
     enum Kind: Hashable { case word, example }
     let kind: Kind
-    /// The word, or the example sentence the pill ends.
     let payload: String
 
     var id: String { kind == .word ? "w:" + payload.lowercased() : "e:" + payload }
@@ -16,56 +11,39 @@ nonisolated struct PillTag: TextAttribute, Hashable {
 
 nonisolated enum PillState: Hashable { case new, generating, added }
 
-/// What an answer needs to draw live pills: each pill's state and what a tap does.
 struct PillContext {
     let state: (PillTag) -> PillState
     let onTap: (PillTag) -> Void
 }
 
-// MARK: - Look
-
-/// The word page's add pill (`HoldToAdd`), scaled to sit in the answer's 20 pt text: a dull
-/// grey capsule led by a small raised round button with a plus; added, it fills like a saved word.
-/// Nonisolated: the placeholder's drawing closure can run on SwiftUI's async renderer.
 nonisolated enum WordPill {
-    /// The word page's 44 pt pill and 28 pt button, at about 0.73.
     static let height: CGFloat = 32
     static let button: CGFloat = 22
     static let labelSize: CGFloat = 16
-    /// The button sits as far in from the pill's edge as from its top and bottom.
     static var lead: CGFloat { (height - button) / 2 }
     static let gap: CGFloat = 6
     static let trailing: CGFloat = 13
     private static let labelFont = UIFont.systemFont(ofSize: labelSize, weight: .semibold)
 
-    /// The pill's footprint, kept once added (the label centres in it) so the answer never
-    /// reflows. Example pills are sized for "Added" so the label can change without reflow too.
     static func size(for tag: PillTag) -> CGSize {
         let text = tag.kind == .word ? tag.payload : "Added"
         let w = (text as NSString).size(withAttributes: [.font: labelFont]).width
         return CGSize(width: ceil(lead + button + gap + w + trailing), height: height)
     }
 
-    /// Reserves the pill's place in the answer text, so it wraps like a word. The
-    /// button itself is laid over this spot (see `PillOverlay`).
     static func placeholder(_ tag: PillTag) -> Text {
         Text(Image(size: size(for: tag), label: Text(tag.kind == .word ? tag.payload : "Add")) { _ in })
-            // Centred on the 20 pt text's capitals.
             .baselineOffset(-9)
             .customAttribute(tag)
     }
 }
 
-/// The word page's add pill: `Theme.quietControl` with the word in ink3, led by a raised round
-/// button with a plus. The button sinks while pressed and while the word's card is being made.
-/// Added, the button folds away and the pill fills `Theme.control` with the word in ink.
 struct PillFace: View {
     let tag: PillTag
     let state: PillState
     var pressed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Held down while its card is being made, like `PressStyle(held:)`.
     private var down: Bool { pressed || state == .generating }
     private var isWord: Bool { tag.kind == .word }
     private var filled: Bool { state == .added }
@@ -102,9 +80,6 @@ struct PillFace: View {
     }
 }
 
-/// The raised key surface: a soft top-to-bottom gradient, light along the top
-/// edge, a darker lip at the bottom and a tight neutral shadow. Pressed, it
-/// goes flat and sinks.
 struct RaisedFace<S: InsettableShape>: View {
     let shape: S
     var down = false
@@ -114,7 +89,6 @@ struct RaisedFace<S: InsettableShape>: View {
 
     var body: some View {
         shape.fill(fill)
-            // Inset light along the top, a darker lip along the bottom.
             .overlay {
                 shape.strokeBorder(LinearGradient(colors: [highlight, .clear, lip],
                                                   startPoint: .top, endPoint: .bottom),
@@ -122,7 +96,6 @@ struct RaisedFace<S: InsettableShape>: View {
                     .opacity(down ? 0 : 1)
             }
             .overlay { shape.strokeBorder(edge, lineWidth: 0.5) }
-            // Tight, neutral drop shadow. No coloured glow.
             .shadow(color: drop.opacity(down ? 0 : 1), radius: 0.5, y: 1)
             .shadow(color: drop.opacity(down ? 0 : 0.8), radius: 1.5, y: 2)
     }
@@ -136,12 +109,9 @@ struct RaisedFace<S: InsettableShape>: View {
     private var highlight: Color { .white.opacity(dark ? 0.16 : 0.85) }
     private var lip: Color { .black.opacity(dark ? 0.35 : 0.06) }
     private var edge: Color { dark ? .white.opacity(0.07) : .black.opacity(0.14) }
-    /// Lighter than it was (0.6 / 0.14): the key should lift off the page, not cast a pool.
     private var drop: Color { .black.opacity(dark ? 0.35 : 0.08) }
 }
 
-/// A button drawn as a raised key in the given shape: sinks 1pt and scales
-/// slightly while pressed.
 struct RaisedButtonStyle<S: InsettableShape>: ButtonStyle {
     let shape: S
     func makeBody(configuration: Configuration) -> some View {
@@ -149,7 +119,6 @@ struct RaisedButtonStyle<S: InsettableShape>: ButtonStyle {
             .background { RaisedFace(shape: shape, down: configuration.isPressed) }
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .offset(y: configuration.isPressed ? 1 : 0)
-            // In fast, out gentler, as PressStyle.
             .animation(configuration.isPressed ? .spring(duration: 0.12, bounce: 0)
                                                : .spring(duration: 0.2, bounce: 0),
                        value: configuration.isPressed)
@@ -164,10 +133,6 @@ private struct PillPress: ButtonStyle {
     }
 }
 
-// MARK: - Placement over the answer text
-
-/// Finds every reserved pill spot in the answer's laid-out text and puts a real button
-/// on it. Pills pop in when the streaming answer reaches them.
 struct PillOverlay: View {
     let layouts: Text.LayoutKey.Value
     let now: Date
@@ -228,13 +193,11 @@ struct PillOverlay: View {
     }
 }
 
-/// Fade, un-blur and a small overshoot into place, in step with the words around it.
 private struct PillArrival: ViewModifier {
     let progress: Double
     let reduceMotion: Bool
     func body(content: Content) -> some View {
         let p = progress
-        // Ease-out-back: lands slightly past full size, then settles.
         let s = 1 + 2.2 * pow(p - 1, 3) + 1.2 * pow(p - 1, 2)
         content
             .opacity(min(1, p * 1.6))
@@ -244,7 +207,6 @@ private struct PillArrival: ViewModifier {
 }
 
 #if DEBUG
-/// `-tapPill N` taps the Nth pill of the first answer once it has settled, for recordings.
 enum DebugPillTap {
     private static var done = false
     static func maybeTap(index: Int, _ tap: () -> Void) async {

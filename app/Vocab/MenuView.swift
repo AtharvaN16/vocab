@@ -1,14 +1,8 @@
 import SwiftUI
 import SwiftData
 
-/// Opened from the deck's menu button. One sheet with two pages: the menu
-/// itself (Collections, then the settings, all chosen in place) and the
-/// Collections page it steps into, where picking All words or a collection
-/// opens it on the deck (which studies it). The deck is home until then.
-/// Rows match Save to's filled rows; changes apply immediately.
 struct MenuView: View {
     @Binding var selected: DeckScope?
-    /// Opens straight on the Collections page.
     var startOnCollections = false
 
     @Environment(\.modelContext) private var context
@@ -25,9 +19,7 @@ struct MenuView: View {
     private enum Page { case menu, collections, editCollections }
     @State private var page = Page.menu
     @AppStorage("speechAccent") private var speechAccentRaw = SpeechAccent.american.rawValue
-    /// Bumps on every choice: drives the haptic.
     @State private var picks = 0
-    /// Bumps when holding a row opens the editor: drives its heavier haptic.
     @State private var holds = 0
     @Namespace private var segment
 
@@ -49,16 +41,11 @@ struct MenuView: View {
     }
 
     static let rowShape = AddToCollectionView.rowShape
-    /// Rounder than the rows: the tiles are near-square.
     static let tileShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-
-    // MARK: Menu
 
     private var menu: some View {
         sheetPage {
             Button { page = .collections } label: {
-                // The Collections motif, two ink squares, drawn at 36 pt so its shapes (9–39 of the
-                // 48 grid) come out the size of the row's other symbols; the box overhangs the slot.
                 MenuRow(title: "Collections", count: collections.count) {
                     SectionMotif(kind: .collections, size: 36).frame(width: 24, height: 24)
                 } trailing: { chevron }
@@ -107,11 +94,6 @@ struct MenuView: View {
         }
     }
 
-    // MARK: Collections
-
-    /// The built-in two as tiles side by side (All words, Favorites), then the
-    /// user's collections as rows with their colour marks. Tap any to open it on
-    /// the deck. Edit (top right), or holding a row, opens the same editor as Save to's.
     private var collectionsPage: some View {
         sheetPage(spacing: 8) {
             HStack(spacing: 8) {
@@ -124,11 +106,9 @@ struct MenuView: View {
                     }
                 }
             }
-            // A little more air between the built-in tiles and the user's own.
             .padding(.bottom, 12)
             ForEach(collections.filter { !$0.isFavorites }) { c in
                 let empty = c.words.isEmpty
-                // An empty collection has nothing to open, but holding still edits.
                 HoldButton(onTap: { if !empty { show(.collection(c)) } }, onHold: editFromHold) {
                     MenuRow(title: c.name, count: c.words.count) {
                         CollectionMark(color: c.color)
@@ -158,11 +138,8 @@ struct MenuView: View {
             .font(.subheadline.weight(.semibold)).foregroundStyle(.ink4)
     }
 
-    /// Contents of an empty collection's tile or row: there is nothing to open.
     private static let emptyOpacity = 0.4
 
-    /// A squarish built-in tile: its motif on top, name and count at the bottom.
-    /// With no words it is disabled and its contents dim.
     private func tile(motif: SectionMotif.Kind, title: String, count: Int,
                       action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -195,9 +172,6 @@ struct MenuView: View {
         dismiss()
     }
 
-    // MARK: Layout
-
-    /// A sheet page: a scrolling column with the header riding on top.
     private func sheetPage<Content: View, Header: View>(spacing: CGFloat = 28,
                                                    @ViewBuilder _ content: () -> Content,
                                                    @ViewBuilder header: () -> Header) -> some View {
@@ -213,8 +187,6 @@ struct MenuView: View {
         .sheetEdgeFade(header: header)
     }
 
-    /// A small label over a stack of rows, with optional fine print under them.
-    /// Labels and fine print line up with the text inside the rows.
     private func section<Content: View>(_ title: String, footer: String? = nil,
                                         @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -233,10 +205,6 @@ struct MenuView: View {
         }
     }
 
-    // MARK: Appearance
-
-    /// Three pills on a grey track; the chosen one is raised on the sheet's colour
-    /// and slides between them.
     private var appearancePicker: some View {
         HStack(spacing: 0) {
             ForEach(Appearance.allCases) { a in
@@ -269,10 +237,6 @@ struct MenuView: View {
         .background(Theme.row, in: Capsule())
     }
 
-    // MARK: Pronunciation
-
-    /// Two pills on the same grey track as Appearance. Picking a side says "pronunciation"
-    /// in that voice, so the change can be heard.
     private var speechAccentPicker: some View {
         HStack(spacing: 0) {
             ForEach(SpeechAccent.allCases, id: \.self) { a in
@@ -306,10 +270,6 @@ struct MenuView: View {
         .background(Theme.row, in: Capsule())
     }
 
-    // MARK: Accent
-
-    /// Two rows of swatches on a grey card, each in its own mode's tone; the chosen
-    /// one carries a check in its glyph colour, as the search button would.
     private var accentPicker: some View {
         VStack(spacing: 12) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 5), spacing: 14) {
@@ -323,7 +283,6 @@ struct MenuView: View {
                         Circle()
                             .fill(a.fill)
                             .frame(width: 44, height: 44)
-                            // A faint edge so Grey, close to this card, still reads as a swatch.
                             .overlay { Circle().strokeBorder(Color.ink.opacity(0.14), lineWidth: 1) }
                             .overlay {
                                 if on {
@@ -352,8 +311,6 @@ struct MenuView: View {
         .background(Theme.row, in: Self.rowShape)
     }
 
-    // MARK: AI
-
     private func engineRow(_ e: Engine) -> some View {
         let on = engineRaw == e.rawValue
         return Button {
@@ -365,7 +322,6 @@ struct MenuView: View {
                 check(on)
             }
             .background(Theme.row, in: Self.rowShape)
-            // As in Save to: the check reads the moment the finger lifts.
             .transaction { $0.animation = nil }
         }
         .buttonStyle(PressStyle(pressedScale: 0.97))
@@ -381,8 +337,6 @@ struct MenuView: View {
         }
     }
 
-    // MARK: Testing
-
     private func field<F: View>(@ViewBuilder _ f: () -> F) -> some View {
         f()
             .font(.body)
@@ -393,8 +347,6 @@ struct MenuView: View {
     }
 }
 
-/// Tap or hold, with the same press scale as `PressStyle`'s rows. A Button can't
-/// carry both: its tap would still fire when a hold is released.
 private struct HoldButton<Label: View>: View {
     let onTap: () -> Void
     let onHold: () -> Void
@@ -415,8 +367,6 @@ private struct HoldButton<Label: View>: View {
     }
 }
 
-/// A filled menu row: icon slot, title with a count beside it or a quieter line
-/// under it, and a trailing accessory. Same metrics as Save to's collection rows.
 private struct MenuRow<Icon: View, Trailing: View>: View {
     let title: String
     var subtitle: String?
@@ -457,7 +407,6 @@ private extension MenuRow where Icon == MenuSymbol {
     }
 }
 
-/// A row's SF Symbol, in faded ink.
 private struct MenuSymbol: View {
     let name: String
     var body: some View {

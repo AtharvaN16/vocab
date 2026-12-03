@@ -1,9 +1,6 @@
 import Foundation
 
-/// Live lookups against English Wiktionary (CC BY-SA 4.0). PoC only: the
-/// shipped app would prefer the downloadable offline dictionary.
 enum Wiktionary {
-    // Wikimedia policy: name/version plus contact URL, or requests fall to the 10 req/min tier.
     static let userAgent = "Vocab/0.1 (https://github.com/AtharvaN16/vocab)"
 
     enum LookupError: LocalizedError {
@@ -27,9 +24,6 @@ enum Wiktionary {
         return oneCasing((json?[safe: 1] as? [String]) ?? [], typed: q)
     }
 
-    /// One row per word when a page and its capitalised twin both match ("brambles" and
-    /// "Brambles", the surname's plural). Typed in lowercase, the lowercase page stays;
-    /// typed with a capital, the first of the two (the exact match) does.
     nonisolated static func oneCasing(_ titles: [String], typed: String) -> [String] {
         let capitalised = typed != typed.lowercased()
         let lowercasePages = Set(titles.filter { $0 == $0.lowercased() })
@@ -82,8 +76,6 @@ enum Wiktionary {
         return try await URLSession.shared.data(for: req).0
     }
 
-    /// What a form-of definition points at, from the links its template renders: each
-    /// `form-of-definition-link` wraps a link to the target's page. nil for a meaning.
     nonisolated static func formOf(html: String, text: String) -> FormOf? {
         guard html.contains("form-of-definition") else { return nil }
         var targets: [String] = []
@@ -102,7 +94,6 @@ enum Wiktionary {
         return FormOf(kind: formKind(text), targets: targets)
     }
 
-    /// Reads the kind of pointer from the words before its "of".
     nonisolated static func formKind(_ text: String) -> FormOf.Kind {
         let lead = text.lowercased().components(separatedBy: " of ").first ?? ""
         let words = Set(lead.split { !$0.isLetter }.map(String.init))
@@ -117,7 +108,6 @@ enum Wiktionary {
     }
 
     nonisolated static func clean(_ html: String) -> String {
-        // Drop embedded <style>/<script> blocks (and CSS already saved without its tags) before stripping tags.
         var s = html.replacingOccurrences(of: "(?is)<(style|script)[^>]*>.*?</\\1>", with: "", options: .regularExpression)
         s = s.replacingOccurrences(of: "\\.mw-parser-output[^{}]*\\{[^}]*\\}", with: "", options: .regularExpression)
         s = s.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
@@ -131,7 +121,6 @@ enum Wiktionary {
 }
 
 extension Wiktionary {
-    /// "&#42;" and "&#x2A;" to "*".
     nonisolated static func decodeNumericEntities(_ s: String) -> String {
         guard s.contains("&#") else { return s }
         var out = "", rest = Substring(s)

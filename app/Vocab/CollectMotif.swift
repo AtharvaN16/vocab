@@ -1,18 +1,7 @@
 import SwiftUI
 
-/// The bookmark shown above the deck while a card is pulled down to add it to a collection,
-/// drawn in the same family as the word page's section motifs (`SectionMotif`).
-///
-/// A whole bookmark with soft corners, filled top to bottom with a gradient in the accent chosen
-/// in the menu (`Accent.motifGradient`; Ink by default). Its colour
-/// comes in with the pull: grey at the start, the gradient by the time the pull is far enough.
-/// At the click (the pull is armed) a plus is punched out of it with a small spring, so the
-/// bookmark says "this will add" at the moment letting go would add. With Reduce Motion the
-/// plus only fades.
 struct CollectMotif: View {
-    /// 0…1: how far the pull has come.
     let progress: Double
-    /// Past the commit distance: the plus is in.
     let armed: Bool
     var size: CGFloat = 60
 
@@ -37,9 +26,6 @@ struct CollectMotif: View {
     }
 }
 
-// MARK: - Shapes on a 48-unit grid, scaled to the rect
-
-/// A bookmark 26 wide and 38 tall with softened corners and a rounded notch 9 deep.
 nonisolated private struct BookmarkShape: Shape {
     func path(in rect: CGRect) -> Path {
         let (x0, x1, y0, y1): (CGFloat, CGFloat, CGFloat, CGFloat) = (11, 37, 5, 43)
@@ -67,7 +53,6 @@ nonisolated private struct BookmarkShape: Shape {
     }
 }
 
-/// A plus with rounded arms, 16 across and 4.5 thick, in the bookmark's upper body.
 nonisolated private struct PlusShape: Shape {
     static let centre = CGPoint(x: 24, y: 20)
 

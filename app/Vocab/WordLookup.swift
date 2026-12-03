@@ -1,23 +1,13 @@
 import Foundation
 
-/// A searched word resolved to the entry worth showing and saving.
 struct WordLookup {
-    /// The word to show and save: the searched word, or the word its entry points at
-    /// ("brambles" → bramble). A spelling variant keeps the spelling searched ("colour").
     var headword: String
     var senses: [Sense]
     var details: WordDetails?
-    /// The word as searched, when the headword is another word ("brambles" for bramble).
     var searched: String?
 }
 
 extension Wiktionary {
-    /// Looks a word up and follows it to the entry with the meanings: an inflection with no
-    /// meanings of its own to the word it inflects ("brambles", "went", "mice"), a spelling
-    /// variant to the main spelling's definitions ("colour"), a few hops at most ("colours"
-    /// → colour → color). An inflection with meanings of its own stays ("glasses": spectacles).
-    /// A capitalised page that only points elsewhere ("Brambles": plural of the surname)
-    /// gives way to its lowercase twin.
     static func resolve(_ query: String) async throws -> WordLookup {
         let typed = query.trimmingCharacters(in: .whitespaces)
         var entry = try await page(typed)
@@ -41,8 +31,6 @@ extension Wiktionary {
         var details: WordDetails?
     }
 
-    /// The word's definitions and the rest of its page, fetched side by side. Lowercase first
-    /// for a capitalised word whose own page has no meanings of its own.
     private static func page(_ word: String) async throws -> Page {
         let lower = word.lowercased()
         var exact: Page?
@@ -61,12 +49,7 @@ extension Wiktionary {
         return Page(title: word, senses: senses, details: await details)
     }
 
-    /// Where an entry leads instead of its own meanings: its main (first) sense points at
-    /// another word, and nothing it means in its own right, as the same part of speech, is
-    /// strong enough to keep it. "glasses" keeps spectacles; "ran" (simple past of run)
-    /// doesn't stay for a sailing noun from an unrelated etymology.
     private static func target(of page: Page) -> (word: String, kind: FormOf.Kind)? {
-        // The first real sense: not a language code or symbol ("ran": ISO 639-3 for Riantana).
         let real = page.senses.first { !SenseRanker.noisePOS.contains($0.partOfSpeech.lowercased()) }
         guard let first = real, let form = first.formOf, form.kind != .other,
               let word = form.targets.first(where: { $0.lowercased() != page.title.lowercased() })

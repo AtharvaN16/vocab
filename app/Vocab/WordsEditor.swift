@@ -1,48 +1,28 @@
 import SwiftUI
 import SwiftData
 
-/// Edits the words of All words, Favorites or a collection, opened from the deck's pencil.
-///
-/// A row per word: drag its grip to reorder (the sort becomes Custom order), tap it to
-/// select. The header's round button picks the sort; while words are selected it makes
-/// way for Select all. Selected words are acted on at the bottom, over the list's fade:
-/// Remove takes them out of the collection at once (they stay in the library), Delete
-/// takes them out of the app after a confirmation. All words has only Delete.
 struct WordsEditor: View {
     let scope: DeckScope
-    /// Words deleted from the app, so the deck can let go of anything it held on to.
     var onDeleted: (Set<PersistentIdentifier>) -> Void = { _ in }
 
     @Environment(\.modelContext) private var context
     @Query(sort: \Word.createdAt, order: .reverse) private var allWords: [Word]
 
-    /// The list as shown. It never changes mid-drag: the lifted row follows the finger by
-    /// offset and the others shift a slot by offset; the array reorders on release.
     @State private var rows: [Word] = []
-    /// `rows` has been filled. Until then (the sheet's first frame) the list draws the
-    /// scope's words directly, so the sheet rises already laid out, never empty.
     @State private var synced = false
     @State private var selection: Set<PersistentIdentifier> = []
     @State private var dragging: PersistentIdentifier?
     @State private var dragStart = 0
-    /// The slot the lifted row would drop into.
     @State private var dragTarget = 0
     @State private var dragY: CGFloat = 0
-    /// Words waiting on the delete confirmation.
     @State private var pendingDelete: [Word] = []
-    /// Bumps on each Remove, for the haptic.
     @State private var removals = 0
-    /// Bumps when a held row lifts, for the haptic.
     @State private var lifts = 0
 
-    /// Every change in the sheet (selection, sort, the header's second line, the actions)
-    /// rides one transaction on this curve, so nothing runs on its own timing.
     private static let change = Animation.smooth(duration: 0.3)
     private static let rowHeight: CGFloat = 60
     private static let rowGap: CGFloat = 8
     private static var rowPitch: CGFloat { rowHeight + rowGap }
-    /// The fade the list runs into above the actions. Steep, and fully clear over the
-    /// bottom 60 pt, so "Tap to select" and the pills never sit on a row.
     private static let bottomFade: CGFloat = 140
     private static let bottomFadeStops: [Gradient.Stop] = [
         .init(color: .black, location: 0),
@@ -83,8 +63,6 @@ struct WordsEditor: View {
                           confirm: "Delete") { delete(pendingDelete) }
     }
 
-    // MARK: Header
-
     private var header: some View {
         SheetHeader(title: "Edit") {
             ZStack {
@@ -104,7 +82,6 @@ struct WordsEditor: View {
 
     private var allSelected: Bool { !rows.isEmpty && selection.count == rows.count }
 
-    /// The four sorts in a menu, the current one ticked.
     private var sortMenu: some View {
         Menu {
             Picker("Sort", selection: Binding(get: { scope.sort }, set: { pick($0) })) {
@@ -128,8 +105,6 @@ struct WordsEditor: View {
         }
     }
 
-    // MARK: List
-
     private var list: some View {
         ScrollView {
             VStack(spacing: Self.rowGap) {
@@ -149,10 +124,7 @@ struct WordsEditor: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .scrollDisabled(dragging != nil)
-        // The last rows can scroll up clear of the actions.
         .contentMargins(.bottom, Self.bottomFade, for: .scrollContent)
-        // Bottom only. It ignores the safe area so the rows still run up under the header,
-        // where `sheetEdgeFade` veils them like every other sheet.
         .mask {
             VStack(spacing: 0) {
                 Rectangle()
@@ -200,10 +172,6 @@ struct WordsEditor: View {
         }
     }
 
-    // MARK: Actions
-
-    /// "Tap to select" until something is; then, in the middle, Remove from collection
-    /// (ink) with a round, solid red trash beside it for deleting from the app.
     private var actions: some View {
         ZStack {
             if selection.isEmpty {
@@ -216,7 +184,6 @@ struct WordsEditor: View {
             } else {
                 HStack(spacing: 10) {
                     if isCollection {
-                        // Ink: black in light mode, white in dark, so it's the one that stands out.
                         Button(action: remove) {
                             Text("Remove from collection")
                                 .font(.headline)
@@ -228,7 +195,6 @@ struct WordsEditor: View {
                         }
                         .buttonStyle(PressStyle(pressedScale: 0.97))
                         .accessibilityLabel("Remove \(countLabel) from \(scope.title)")
-                        // Deleting from the app is the quieter, round trash beside it.
                         Button { pendingDelete = selectedWords } label: {
                             trash
                                 .frame(width: 52, height: 52)
@@ -238,7 +204,6 @@ struct WordsEditor: View {
                         .buttonStyle(PressStyle())
                         .accessibilityLabel("Delete \(countLabel) from the app")
                     } else {
-                        // All words has nothing to remove from: Delete is the one action.
                         Button { pendingDelete = selectedWords } label: {
                             HStack(spacing: 8) {
                                 trash
@@ -268,7 +233,6 @@ struct WordsEditor: View {
             .foregroundStyle(.white)
     }
 
-    /// Solid red, white glyph: as easy to spot as the ink Remove beside it.
     private static let deleteFill = Color(uiColor: .systemRed)
 
     private var selectedWords: [Word] { rows.filter { selection.contains($0.persistentModelID) } }
@@ -280,7 +244,6 @@ struct WordsEditor: View {
                                  : "Delete \(pendingDelete.count) words?"
     }
 
-    /// Out of this collection at once; the words stay in the library.
     private func remove() {
         guard case .collection(let c) = scope else { return }
         let ids = selection
@@ -307,11 +270,7 @@ struct WordsEditor: View {
         onDeleted(ids)
     }
 
-    // MARK: Reorder
-
-    /// Six-dot grip. Holding it lifts the row; dragging moves it and the others slide aside.
     private func grip(for word: Word) -> some View {
-        // Dull, so the grip sits back behind the row's name.
         GripDots()
             .foregroundStyle(.ink4)
             .frame(width: 24, height: Self.rowHeight)
@@ -319,7 +278,6 @@ struct WordsEditor: View {
             .highPriorityGesture(
                 HoldToDrag.gesture(onLift: { lift(word) }, onChanged: { value in
                         lift(word)
-                        // 1:1 with the finger, never animated.
                         var t = Transaction()
                         t.disablesAnimations = true
                         withTransaction(t) { dragY = value.translation.height }
@@ -332,7 +290,6 @@ struct WordsEditor: View {
             )
     }
 
-    /// The hold completed: the row lifts in place, with a tap, before the finger moves.
     private func lift(_ word: Word) {
         guard dragging == nil else { return }
         withAnimation(.smooth(duration: 0.15)) { dragging = word.persistentModelID }
@@ -346,7 +303,6 @@ struct WordsEditor: View {
         rows.firstIndex { $0.persistentModelID == word.persistentModelID } ?? 0
     }
 
-    /// How far a resting row slides to make room for the lifted one.
     private func shift(for i: Int) -> CGFloat {
         guard dragging != nil else { return 0 }
         if dragStart < dragTarget, i > dragStart, i <= dragTarget { return -Self.rowPitch }
@@ -354,8 +310,6 @@ struct WordsEditor: View {
         return 0
     }
 
-    /// Reorders the array and rebases the lifted row's offset in one frame (nothing
-    /// jumps), saves the order as Custom, then settles the row into its slot.
     private func drop() {
         guard dragging != nil else { return }
         let from = dragStart, to = dragTarget
@@ -376,7 +330,6 @@ struct WordsEditor: View {
         }
     }
 
-    /// VoiceOver's Move up / Move down.
     private func move(_ word: Word, by step: Int) {
         let i = index(of: word), to = i + step
         guard rows.indices.contains(to) else { return }

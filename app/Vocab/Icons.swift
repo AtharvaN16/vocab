@@ -1,15 +1,11 @@
 import SwiftUI
 
-/// Hugeicons' "Delete 01" (stroke rounded), from @hugeicons/core-free-icons 4.4.0, MIT licence.
-/// The two paths are copied from its 24 × 24 SVG and scale to whatever frame they're given;
-/// stroke it with `TrashIcon.style(size:)` for the icon's own round caps and joins.
 nonisolated struct TrashIcon: Shape {
     func path(in rect: CGRect) -> Path {
         let s = min(rect.width, rect.height) / 24
         let ox = rect.midX - 12 * s, oy = rect.midY - 12 * s
         func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: ox + x * s, y: oy + y * s) }
         var path = Path()
-        // The can.
         path.move(to: p(18.8516, 16.3743))
         path.addLine(to: p(19.5, 6))
         path.addLine(to: p(4.5, 6))
@@ -20,7 +16,6 @@ nonisolated struct TrashIcon: Shape {
         path.addCurve(to: p(17.7357, 21.1865), control1: p(15.5343, 22), control2: p(16.8698, 22))
         path.addCurve(to: p(18.8516, 16.3743), control1: p(18.6017, 20.373), control2: p(18.685, 19.0401))
         path.closeSubpath()
-        // The lid and its handle.
         path.move(to: p(16, 6))
         path.addLine(to: p(21, 6))
         path.move(to: p(16, 6))
@@ -39,21 +34,17 @@ nonisolated struct TrashIcon: Shape {
         return path
     }
 
-    /// Round caps and joins, with the line weight given in points at the drawn size.
     static func style(_ lineWidth: CGFloat) -> StrokeStyle {
         StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
     }
 }
 
-/// Hugeicons' "Edit 03" (stroke rounded), from @hugeicons/core-free-icons 4.4.0, MIT licence:
-/// a pencil, copied from its 24 × 24 SVG. Stroke it with `TrashIcon.style(_:)`.
 nonisolated struct EditIcon: Shape {
     func path(in rect: CGRect) -> Path {
         let s = min(rect.width, rect.height) / 24
         let ox = rect.midX - 12 * s, oy = rect.midY - 12 * s
         func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: ox + x * s, y: oy + y * s) }
         var path = Path()
-        // The pencil's body and tip.
         path.move(to: p(3.78181, 16.3092))
         path.addLine(to: p(3, 21))
         path.addLine(to: p(7.69086, 20.2182))
@@ -65,7 +56,6 @@ nonisolated struct EditIcon: Shape {
         path.addLine(to: p(4.88841, 14.159))
         path.addCurve(to: p(3.78181, 16.3092), control1: p(4.30447, 14.7429), control2: p(3.91757, 15.4947))
         path.closeSubpath()
-        // The band behind the tip.
         path.move(to: p(14, 6))
         path.addLine(to: p(18, 10))
         return path

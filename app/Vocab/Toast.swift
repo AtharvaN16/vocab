@@ -1,12 +1,5 @@
 import SwiftUI
 
-/// A short confirmation dropped from the top of the screen ("Word saved").
-///
-/// It drops in from above the top edge (spring 0.35s, bounce 0.12) out of a light blur,
-/// holds 1.8s, and goes back up the way it came, quicker and with no bounce. A tap or a
-/// flick up sends it off early. A second toast while one is showing swaps the text in
-/// place and restarts the hold, so two never stack. With Reduce Motion it only fades.
-
 @Observable @MainActor
 final class Toaster {
     struct Toast: Identifiable, Equatable {
@@ -24,17 +17,14 @@ final class Toaster {
     static let exit = Animation.spring(duration: 0.3, bounce: 0)
     private let hold: Duration = .seconds(1.8)
 
-    /// Shows `text` after `delay` seconds (to land after whatever caused it).
     func show(_ text: String, after delay: Double = 0) {
         present(text, undo: nil, delay: delay)
     }
 
-    /// Shows `text` with an Undo button, held 4s. Tapping Undo runs `undo` and dismisses.
     func show(_ text: String, undo: (() -> Void)?) {
         present(text, undo: undo, delay: 0)
     }
 
-    /// Drops a pending undo by dismissing an undo toast.
     func clearUndo() {
         if current?.undo != nil { dismiss() }
     }
@@ -51,7 +41,6 @@ final class Toaster {
                 current?.undo = undo
             }
             AccessibilityNotification.Announcement(text).post()
-            // VoiceOver users get longer to reach Undo.
             let undoHold: Duration = UIAccessibility.isVoiceOverRunning ? .seconds(10) : .seconds(4)
             try? await Task.sleep(for: undo == nil ? hold : undoHold)
             guard !Task.isCancelled else { return }
@@ -66,7 +55,6 @@ final class Toaster {
 }
 
 extension View {
-    /// Hosts the toaster's toast at the top of this view, over everything in it.
     func toastHost(_ toaster: Toaster) -> some View {
         overlay(alignment: .top) {
             if let toast = toaster.current {
@@ -105,11 +93,9 @@ private struct ToastView: View {
             }
         }
         .font(.subheadline.weight(.semibold))
-        // Inverted against the page: a dark toast in light mode, a light one in dark mode.
         .foregroundStyle(Theme.page)
         .padding(.horizontal, 18)
         .frame(height: 44)
-        // The long-press row's corner, so it reads as one of the app's own surfaces.
         .background(Color.ink, in: Theme.cardActionShape)
         .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
         .padding(.top, 8)
@@ -120,7 +106,6 @@ private struct ToastView: View {
         })
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isStaticText)
-        // Combined, the Undo button isn't its own element: offer it as the toast's action.
         .accessibilityActions {
             if let undo {
                 Button("Undo") {
@@ -133,7 +118,6 @@ private struct ToastView: View {
 }
 
 private extension AnyTransition {
-    /// Down from above the top edge, out of a light blur; back up the same way.
     static var toast: AnyTransition {
         .modifier(active: ToastIn(shown: false), identity: ToastIn(shown: true))
     }

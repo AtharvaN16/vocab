@@ -1,17 +1,8 @@
 import SwiftUI
 import SwiftData
 
-/// The collections editor, shared by Save to (pull a card down) and the menu's
-/// Collections page: an editable list where collections can be renamed (tap the
-/// name), recoloured (tap the dot: swatches replace New collection at the
-/// bottom), deleted, and dragged into a new order. Favorites is built in and
-/// can't be changed, so it isn't listed.
-///
-/// Brings its own header and bottom bar, so it fills the sheet page it is on.
 struct CollectionEditor: View {
-    /// When editing from Save to, a new collection also gets this word.
     var word: Word?
-    /// The header's checkmark: back to the page that opened the editor.
     let onDone: () -> Void
 
     @Environment(\.modelContext) private var context
@@ -20,32 +11,24 @@ struct CollectionEditor: View {
     private enum Step { case edit, name }
     @State private var step = Step.edit
     @State private var newName = ""
-    /// The collection whose name is being edited in place, if any.
     @State private var renaming: WordCollection?
     @State private var renameText = ""
     @FocusState private var renameFocused: Bool
     @State private var pendingDelete: WordCollection?
-    /// Edit-mode order while dragging; written back to `order` on release.
     @State private var editOrder: [WordCollection] = []
     @State private var dragging: WordCollection?
     @State private var dragStart = 0
-    /// The slot the lifted row would drop into.
     @State private var dragTarget = 0
     @State private var dragY: CGFloat = 0
     @FocusState private var nameFocused: Bool
-    /// Bumps when a collection is made: drives the haptic.
     @State private var creates = 0
-    /// The collection whose colour the swatch bar is choosing, if open.
     @State private var recoloring: WordCollection?
-    /// Bumps on every colour pick: drives the haptic.
     @State private var recolors = 0
-    /// Bumps when a held row lifts: drives the haptic.
     @State private var lifts = 0
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                // The header rides on the list so rows scroll up under its veil.
                 switch step {
                 case .edit: editList.transition(.blurFade)
                 case .name: VStack(spacing: 0) { header; nameField }.transition(.blurFade)
@@ -59,8 +42,6 @@ struct CollectionEditor: View {
         .sensoryFeedback(.selection, trigger: recolors)
         .sensoryFeedback(.impact(weight: .light), trigger: lifts)
         .animation(.smooth(duration: 0.3), value: recoloring?.persistentModelID)
-        // An unchanged name just closes when the field loses focus; a changed
-        // one waits for Done or Cancel at the bottom.
         .onChange(of: renameFocused) { _, focused in
             if !focused && !renameChanged { renaming = nil }
         }
@@ -77,8 +58,6 @@ struct CollectionEditor: View {
             }
         }
     }
-
-    // MARK: Header
 
     @ViewBuilder private var header: some View {
         switch step {
@@ -98,10 +77,6 @@ struct CollectionEditor: View {
         }
     }
 
-    // MARK: Bottom bar
-
-    /// Cancel and Done while a name has changed; the swatches while a dot is
-    /// tapped; New collection otherwise.
     @ViewBuilder private var bottomBar: some View {
         switch step {
         case .edit:
@@ -136,7 +111,6 @@ struct CollectionEditor: View {
                     .id(c.persistentModelID)
                     .transition(.blurFade)
             } else {
-                // A raised pill, same width as the rows above.
                 Button(action: startNaming) {
                     Label("New collection", systemImage: "plus")
                         .font(.headline)
@@ -155,10 +129,6 @@ struct CollectionEditor: View {
         }
     }
 
-    // MARK: Colour
-
-    /// The palette in a sideways scroll, each swatch the same faceted diamond as the
-    /// row's mark; the collection's current colour is ringed in ink.
     private func swatchBar(for c: WordCollection) -> some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
@@ -198,24 +168,14 @@ struct CollectionEditor: View {
         recoloring?.persistentModelID == c.persistentModelID
     }
 
-    /// Tapping a row's dot opens the swatches for it; tapping it again closes them.
     private func toggleRecolor(_ c: WordCollection) {
         commitRename()
         recoloring = isRecoloring(c) ? nil : c
     }
 
-    // MARK: Editing
-
-    /// Full-width rows: dot drag handle on the left, the colour mark (tap to
-    /// recolour), the name (dashed underline: tap to edit in place), trash on
-    /// the right. Reordering is a custom drag so the handle can sit inside the row.
     private var editList: some View {
         ScrollView {
             VStack(spacing: Self.rowGap) {
-                // The array never changes mid-drag: the lifted row follows the
-                // finger by offset and the others shift a slot by offset, so each
-                // row (title included) moves as one piece. The array reorders on
-                // release, in the same frame the offsets reset.
                 ForEach(Array(editOrder.enumerated()), id: \.element.persistentModelID) { i, c in
                     let lifted = dragging?.persistentModelID == c.persistentModelID
                     editRow(c)
@@ -260,7 +220,6 @@ struct CollectionEditor: View {
                         .padding(.bottom, 3)
                         .overlay(alignment: .bottom) { DashedUnderline() }
                 }
-                // Wide text: 0.97 so it doesn't visibly narrow.
                 .buttonStyle(PressStyle(pressedScale: 0.97))
                 .accessibilityHint("Edits the name")
             }
@@ -281,7 +240,6 @@ struct CollectionEditor: View {
         .background(Theme.row, in: Self.rowShape)
     }
 
-    /// The row's colour mark; ringed in ink while its swatches are open.
     private func colorButton(for c: WordCollection) -> some View {
         let on = isRecoloring(c)
         return Button { toggleRecolor(c) } label: {
@@ -300,9 +258,7 @@ struct CollectionEditor: View {
         .accessibilityHint(on ? "Closes the colours" : "Shows colours to choose from")
     }
 
-    /// Six-dot grip. Holding it lifts the row; dragging moves it and the others slide aside.
     private func dragHandle(for c: WordCollection) -> some View {
-        // Dull, so the grip sits back behind the row's name.
         GripDots()
             .foregroundStyle(.ink4)
             .frame(width: 24, height: Self.rowHeight)
@@ -310,7 +266,6 @@ struct CollectionEditor: View {
             .highPriorityGesture(
                 HoldToDrag.gesture(onLift: { lift(c) }, onChanged: { value in
                         lift(c)
-                        // 1:1 with the finger, never animated.
                         var t = Transaction()
                         t.disablesAnimations = true
                         withTransaction(t) { dragY = value.translation.height }
@@ -331,7 +286,6 @@ struct CollectionEditor: View {
             }
     }
 
-    /// The hold completed: the row lifts in place, with a tap, before the finger moves.
     private func lift(_ c: WordCollection) {
         guard dragging == nil else { return }
         commitRename()
@@ -346,7 +300,6 @@ struct CollectionEditor: View {
         editOrder.firstIndex { $0.persistentModelID == c.persistentModelID } ?? 0
     }
 
-    /// How far a resting row slides to make room for the lifted one.
     private func shift(for i: Int) -> CGFloat {
         guard dragging != nil else { return 0 }
         if dragStart < dragTarget, i > dragStart, i <= dragTarget { return -Self.rowPitch }
@@ -354,8 +307,6 @@ struct CollectionEditor: View {
         return 0
     }
 
-    /// Reorders the array and rebases the lifted row's offset in one frame
-    /// (nothing jumps), then settles it into its slot.
     private func drop() {
         guard dragging != nil else { return }
         let from = dragStart, to = dragTarget
@@ -376,7 +327,6 @@ struct CollectionEditor: View {
         }
     }
 
-    /// From 1: Favorites sits at 0 or below, so it stays first everywhere else.
     private func saveEditOrder() {
         for (i, c) in editOrder.enumerated() { c.order = i + 1 }
     }
@@ -404,7 +354,6 @@ struct CollectionEditor: View {
         renameFocused = false
     }
 
-    /// Saves the in-place name; an empty name keeps the old one.
     private func commitRename() {
         guard let c = renaming else { return }
         let name = renameText.trimmingCharacters(in: .whitespaces)
@@ -412,8 +361,6 @@ struct CollectionEditor: View {
         renaming = nil
         renameFocused = false
     }
-
-    // MARK: Naming
 
     private var nameField: some View {
         TextField("", text: $newName, prompt: Text("Collection name").foregroundStyle(.ink4))
@@ -445,7 +392,6 @@ struct CollectionEditor: View {
         backToEdit()
     }
 
-    /// Naming returns to the list.
     private func backToEdit() {
         nameFocused = false
         newName = ""
@@ -453,7 +399,6 @@ struct CollectionEditor: View {
     }
 }
 
-/// A 1pt dashed line under a tappable title.
 private struct DashedUnderline: View {
     var body: some View {
         GeometryReader { g in
@@ -467,7 +412,6 @@ private struct DashedUnderline: View {
     }
 }
 
-/// Six dots in two columns: the drag grip.
 struct GripDots: View {
     var body: some View {
         VStack(spacing: 3) {
