@@ -24,7 +24,22 @@ enum Wiktionary {
         ]
         let data = try await get(c.url!)
         let json = try JSONSerialization.jsonObject(with: data) as? [Any]
-        return (json?[safe: 1] as? [String]) ?? []
+        return oneCasing((json?[safe: 1] as? [String]) ?? [], typed: q)
+    }
+
+    /// One row per word when a page and its capitalised twin both match ("brambles" and
+    /// "Brambles", the surname's plural). Typed in lowercase, the lowercase page stays;
+    /// typed with a capital, the first of the two (the exact match) does.
+    nonisolated static func oneCasing(_ titles: [String], typed: String) -> [String] {
+        let capitalised = typed != typed.lowercased()
+        let lowercasePages = Set(titles.filter { $0 == $0.lowercased() })
+        var seen: Set<String> = [], out: [String] = []
+        for t in titles {
+            let key = t.lowercased()
+            if !capitalised, t != key, lowercasePages.contains(key) { continue }
+            if seen.insert(key).inserted { out.append(t) }
+        }
+        return out
     }
 
     static func lookup(_ word: String) async throws -> [Sense] {
@@ -35,7 +50,7 @@ enum Wiktionary {
         throw LookupError.notFound
     }
 
-    private static func fetch(_ word: String) async throws -> [Sense]? {
+    static func fetch(_ word: String) async throws -> [Sense]? {
         let path = word.replacingOccurrences(of: " ", with: "_")
             .addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(["/"])) ?? word
         let url = URL(string: "https://en.wiktionary.org/api/rest_v1/page/definition/\(path)")!
@@ -50,10 +65,12 @@ enum Wiktionary {
         for group in english {
             let pos = group["partOfSpeech"] as? String ?? ""
             for def in group["definitions"] as? [[String: Any]] ?? [] {
-                let text = clean(def["definition"] as? String ?? "")
+                let raw = def["definition"] as? String ?? ""
+                let text = clean(raw)
                 guard !text.isEmpty else { continue }
                 let examples = (def["examples"] as? [String] ?? []).map(clean).filter { !$0.isEmpty }
-                senses.append(Sense(partOfSpeech: pos, definition: text, examples: examples))
+                senses.append(Sense(partOfSpeech: pos, definition: text, examples: examples,
+                                    formOf: formOf(html: raw, text: text)))
             }
         }
         return senses
@@ -63,6 +80,40 @@ enum Wiktionary {
         var req = URLRequest(url: url)
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         return try await URLSession.shared.data(for: req).0
+    }
+
+    /// What a form-of definition points at, from the links its template renders: each
+    /// `form-of-definition-link` wraps a link to the target's page. nil for a meaning.
+    nonisolated static func formOf(html: String, text: String) -> FormOf? {
+        guard html.contains("form-of-definition") else { return nil }
+        var targets: [String] = []
+        var rest = html[...]
+        while let mark = rest.range(of: "form-of-definition-link") {
+            rest = rest[mark.upperBound...]
+            guard let href = rest.range(of: "href=\"/wiki/") else { break }
+            let after = rest[href.upperBound...]
+            guard let end = after.firstIndex(where: { $0 == "\"" || $0 == "#" }) else { break }
+            let page = String(after[..<end]).replacingOccurrences(of: "_", with: " ")
+            let target = page.removingPercentEncoding ?? page
+            if !target.isEmpty, !target.contains(":"), !targets.contains(target) { targets.append(target) }
+            rest = after[end...]
+        }
+        guard !targets.isEmpty else { return nil }
+        return FormOf(kind: formKind(text), targets: targets)
+    }
+
+    /// Reads the kind of pointer from the words before its "of".
+    nonisolated static func formKind(_ text: String) -> FormOf.Kind {
+        let lead = text.lowercased().components(separatedBy: " of ").first ?? ""
+        let words = Set(lead.split { !$0.isLetter }.map(String.init))
+        if lead.contains("misspelling") { return .inflection }
+        let inflection: Set<String> = [
+            "plural", "participle", "past", "present", "person", "singular", "comparative",
+            "superlative", "inflection", "subjunctive", "indicative", "imperative", "gerund",
+        ]
+        if !words.isDisjoint(with: inflection) { return .inflection }
+        if words.contains("spelling") || words.contains("form") { return .variant }
+        return .other
     }
 
     nonisolated static func clean(_ html: String) -> String {

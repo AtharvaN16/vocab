@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Category Motifs</title>
+<style>
+/* Theme.swift: page .965/0, card .894/.11, control .835/.16, row .933/.16, sheet 1/.11;
+   ink .07/.96, ink2 .20/.80, ink3 .35/.60, ink4 .50/.42, ink5 .68/.26 */
+.app {
+  --page: #f6f6f6; --card: #e4e4e4; --row: #eeeeee; --control: #d5d5d5; --sheet: #ffffff;
+  --ink: #121212; --ink2: #333333; --ink3: #595959; --ink4: #808080; --ink5: #adadad;
+}
+.app[data-theme="dark"] {
+  --page: #000000; --card: #1c1c1c; --row: #292929; --control: #292929; --sheet: #1c1c1c;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --ink5: #424242;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #f0f0f0); --muted-fg: var(--muted-foreground, #a0a0a0); } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 12px 16px 24px; font-family: var(--font-sans, var(--sf)); color: var(--fg); background: var(--background, transparent); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1040px; margin: 0 auto; }
+@media (max-width: 760px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+.tabs { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 24px; padding: 2px; margin-bottom: 14px; }
+.tabs button, .seg button { white-space: nowrap; font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.tabs button[aria-pressed="true"], .seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.where { font-size: 13px; font-weight: 600; color: var(--muted-fg); margin: 0 0 8px; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 16px; max-width: 480px; min-height: 63px; }
+.strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-width: 480px; margin: 0 0 16px; }
+.strip button { background: none; border: 1px solid var(--line); border-radius: 14px; padding: 10px 2px 7px; cursor: pointer; display: grid; justify-items: center; gap: 5px; color: var(--muted-fg); font: inherit; font-size: 11px; font-weight: 600; text-align: center; }
+.strip button[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); }
+.strip .sw { width: 40px; height: 40px; display: block; }
+.strip .sw.thumb { width: 32px; height: 44px; }
+.strip .sw svg { display: block; width: 100%; height: 100%; }
+.strip.ref button { cursor: default; padding-bottom: 9px; }
+.strip .v { font-size: 12px; height: 14px; }
+.spec { display: flex; align-items: center; gap: 18px; max-width: 480px; margin: 0 0 18px; }
+.spec .big { width: 120px; height: 120px; border-radius: 22px; display: grid; place-items: center; flex: none; }
+.spec .big span { width: 84px; height: 84px; display: block; }
+.spec .sizes { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; max-width: 330px; }
+.spec .sizes span { display: block; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.arrows .btn { width: auto; height: 40px; font-size: 13px; border-radius: 999px; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; max-width: 480px; line-height: 1.5; }
+.tally b { color: var(--fg); font-weight: 600; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; max-width: 520px; }
+.tl { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; flex-basis: 100%; margin: 6px 0 -2px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 24px; padding: 2px; }
+.chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.chips small { font-size: 12px; font-weight: 600; color: var(--muted-fg); min-width: 44px; }
+.chips button { width: 28px; height: 28px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; background: var(--c); box-shadow: 0 0 0 2px transparent; transition: box-shadow .2s; }
+.chips button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--background, #fff), 0 0 0 4px var(--fg); }
+.chiprow { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; }
+.btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.btn.copy { border-color: var(--fg); }
+
+/* Phone: 375 × 812 */
+.stage { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); border-radius: calc(50px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .8; flex: none; }
+@media (max-width: 420px) { .stage { --s: .78; } }
+.screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.notch { position: absolute; top: 0; left: 50%; width: 210px; height: 30px; margin-left: -105px; background: #000; border-radius: 0 0 20px 20px; z-index: 30; }
+.clock { position: absolute; top: 14px; left: 30px; font-size: 15px; font-weight: 600; z-index: 30; }
+.m { display: block; flex: none; }
+.m svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hl { outline: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent); outline-offset: 5px; border-radius: 10px; }
+
+/* Deck (CardFace: padding 32, word 44 bold −0.6, definition 30 semibold ink3 −0.3; heart 44 at inset 28) */
+.chrome { position: absolute; top: 52px; left: 16px; right: 16px; height: 44px; display: flex; align-items: center; z-index: 5; }
+.card { position: absolute; left: 16px; right: 16px; top: 110px; height: 560px; border-radius: 28px; background: var(--card); padding: 32px; overflow: hidden; }
+.card .txt { position: relative; z-index: 2; }
+.cw { font-size: 44px; font-weight: 700; letter-spacing: -.6px; line-height: 1.08; margin: 0 0 18px; }
+.cd { font-size: 30px; font-weight: 600; line-height: 1.15; color: var(--ink3); margin: 0; letter-spacing: -.3px; }
+.cat, .heart { position: absolute; z-index: 1; }
+.inl { display: inline-block; vertical-align: -2px; margin-left: 10px; }
+.lab { display: flex; align-items: center; gap: 9px; font-size: 20px; font-weight: 600; color: var(--ink3); margin: 0 0 10px; }
+.bar { position: absolute; left: 16px; right: 16px; bottom: 44px; height: 64px; display: flex; align-items: center; justify-content: space-between; }
+.ctr { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ctr span { color: var(--ink3); }
+.fab { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); }
+.fab svg { width: 24px; height: 24px; fill: none; stroke: var(--page); stroke-width: 2.6; stroke-linecap: round; }
+/* Collections sheet (fog backdrop: page at 70% + 2pt blur) */
+.dim { position: absolute; inset: 0; background: color-mix(in srgb, var(--page) 70%, transparent); backdrop-filter: blur(2px); z-index: 7; }
+.sheet { position: absolute; left: 0; right: 0; top: 56px; bottom: 0; border-radius: 34px 34px 0 0; background: var(--sheet); padding: 18px 16px; z-index: 8; box-shadow: 0 -10px 30px rgba(0,0,0,.08); }
+.app[data-theme="dark"] .sheet { background: #0c0c0c; }
+.shead { height: 44px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+.shead b { font-size: 17px; font-weight: 700; }
+.sbtn { width: 44px; height: 44px; border-radius: 50%; background: var(--row); display: grid; place-items: center; }
+.sbtn svg { width: 18px; height: 18px; stroke: var(--ink); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 20px; }
+.tile { height: 112px; border-radius: 22px; background: var(--row); padding: 14px 16px; display: flex; flex-direction: column; }
+.tile .m { margin-left: -3px; }
+.tile b { margin-top: auto; font-size: 17px; font-weight: 600; }
+.tile small, .row small { font-size: 15px; color: var(--ink3); }
+.row { height: 58px; border-radius: 18px; background: var(--row); display: flex; align-items: center; gap: 12px; padding: 0 14px; margin-bottom: 8px; font-size: 17px; font-weight: 500; }
+.row small { margin-left: auto; }
+.row .chev { width: 12px; height: 12px; stroke: var(--ink4); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.gem { width: 22px; height: 22px; }
+
+/* ---- Motif motion (as SectionMotif: 0.6 s build-in out of a blur, then a slow idle) ---- */
+svg.mo { animation: mblur .6s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes mblur { from { filter: blur(2.5px); } to { filter: blur(0); } }
+.pe, .pi { transform-box: fill-box; transform-origin: center; }
+.pe { animation: enter .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0s); }
+@keyframes enter { from { transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--r, 0deg)) scale(var(--sc, 1)); opacity: 0; } to { transform: none; opacity: 1; } }
+.pi { animation-delay: calc(.9s + var(--id, 0s)); animation-iteration-count: infinite; animation-timing-function: ease-in-out; animation-fill-mode: both; }
+.i-dx { animation-name: idx; animation-duration: 3.2s; animation-direction: alternate; }
+@keyframes idx { to { transform: translateX(var(--a, 1.6px)); } }
+.i-dy { animation-name: idy; animation-duration: 3.2s; animation-direction: alternate; }
+@keyframes idy { to { transform: translateY(var(--a, -1.6px)); } }
+.i-rock { animation-name: irock; animation-duration: 2.8s; animation-direction: alternate; }
+@keyframes irock { to { transform: rotate(var(--a, 3deg)); } }
+.i-tw { animation-name: itw; animation-duration: 1.6s; animation-direction: alternate; }
+@keyframes itw { to { transform: scale(var(--a, .8)); } }
+.i-spin { animation-name: ispin; animation-duration: var(--dur, 30s); animation-timing-function: linear; }
+@keyframes ispin { to { transform: rotate(360deg); } }
+.still .pi { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { svg.mo, .pe, .pi { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage"><div class="screen app" id="screen"></div></div>
+  <div class="panel">
+    <div class="tabs" id="tabs"></div>
+    <p class="round" id="round"></p>
+    <h2 class="name" id="name"></h2>
+    <p class="where" id="where"></p>
+    <p class="desc" id="desc"></p>
+    <div class="strip" id="strip"></div>
+    <div id="refwrap">
+      <p class="tl" style="margin:0 0 8px">The family so far, for comparison</p>
+      <div class="strip ref" id="ref"></div>
+    </div>
+    <div class="spec" id="spec">
+      <div class="big" id="big"><span></span></div>
+      <div class="sizes" id="sizes"></div>
+    </div>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous">←</button>
+      <span class="count" id="count"></span>
+      <button id="next" aria-label="Next">→</button>
+      <button class="btn" id="replay">Replay</button>
+    </div>
+    <div class="verdict" id="verdict"></div>
+    <p class="tally" id="tally"></p>
+    <div class="tools">
+      <span class="tl">Card</span>
+      <div class="seg" id="card"><button data-k="slang">Slang</button><button data-k="idiom">Idiom</button><button data-k="fav">Slang + favorite</button><button data-k="plain">Plain</button></div>
+      <span class="tl">On the card</span>
+      <div class="seg" id="ink"><button data-k="ink">Ink, like the heart</button><button data-k="own">Own colour</button></div>
+      <span class="tl">Colours</span>
+      <div class="chiprow">
+        <div class="chips" id="fam-menu"></div>
+        <div class="chips" id="fam-slang"></div>
+        <div class="chips" id="fam-idiom"></div>
+      </div>
+      <span class="tl">Look</span>
+      <div class="seg" id="theme"><button data-k="light">Light</button><button data-k="dark">Dark</button></div>
+      <div class="seg" id="idle"><button data-k="loop">Idle loop</button><button data-k="still">Still</button></div>
+      <span class="tl">Screen</span>
+      <div class="seg" id="scene"><button data-k="deck">Deck</button><button data-k="coll">Collections</button></div>
+      <span class="tl"></span>
+      <button class="btn copy" id="copy">Copy my response</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- Geometry on a 48-unit grid (as SectionMotif) ----------
+const P = (...n) => { let s = ''; for (let i = 0; i < n.length; i += 2) s += (i ? 'L' : 'M') + n[i] + ' ' + n[i + 1]; return s + 'Z'; };
+const rect = (x, y, w, h) => P(x, y, x + w, y, x + w, y + h, x, y + h);
+const ci = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+const dia = (cx, cy, w, h = w) => P(cx, cy - h, cx + w, cy, cx, cy + h, cx - w, cy);
+const domeUp = (cx, cy, r, ry = r) => `M${cx - r} ${cy}A${r} ${ry} 0 0 1 ${cx + r} ${cy}Z`;
+const domeDown = (cx, cy, r, ry = r) => `M${cx - r} ${cy}A${r} ${ry} 0 0 0 ${cx + r} ${cy}Z`;
+const wedge = (cx, cy, r, a0, a1) => { const p = a => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)].map(v => +v.toFixed(2)); const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${cx} ${cy}L${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}Z`; };
+const QUOTE = x => `M${x} 23A15 15 0 0 1 ${x + 15} 8L${x + 15} 40L${x} 40Z`;
+const STARBURST = P(...Array.from({ length: 16 }, (_, k) => { const a = Math.PI * k / 8 - Math.PI / 2, r = k % 2 ? 13.5 : 21; return [+(24 + Math.cos(a) * r).toFixed(2), +(24 + Math.sin(a) * r).toFixed(2)]; }).flat());
+const PIX = ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'];
+const pixHeart = (play = true) => PIX.flatMap((row, r) => [...row].map((ch, c) => ch === 'X' ? { d: rect(4.2 + c * 8.4, 4.2 + r * 8.4, 7.2, 7.2), f: ['deep', 'middle', 'light'][(r + c) % 3], e: { sc: .5, d: (r + c) * .04 } } : null).filter(Boolean));
+const nine = () => [0, 1, 2].flatMap(r => [0, 1, 2].map(c => ({ d: rect(5.5 + c * 13, 5.5 + r * 13, 11, 11), f: ['deep', 'middle', 'light'][(r + c) % 3], e: { sc: .2, d: (r + c) * .05 } })));
+const facet = () => [
+  { d: P(24, 4, 24, 24, 10, 24), f: 'light' }, { d: P(24, 4, 38, 24, 24, 24), f: 'middle' },
+  { d: P(24, 24, 38, 24, 24, 44), f: 'deep' }, { d: P(10, 24, 24, 24, 24, 44), f: 'middle' }];
+// A diamond frame: a diamond with a smaller diamond cut out (even-odd).
+const diaFrame = (cx, cy, ro, ri) => dia(cx, cy, ro) + dia(cx, cy, ri);
+// Kanizsa: a disc with the wedge that faces the other two cut away, so a triangle that isn't drawn appears.
+const KZ = [[24, 9, 62.6, 117.4], [10, 36, -62.6, 0], [38, 36, 180, 242.6]];
+
+// Each option: n name, w what it says, b what it's built from, parts. A part: d path, f tone (deep|middle|light),
+// t static transform, blend (multiply/screen overlap), hole {d} mask, e entrance {dx,dy,r,sc,d}, i idle {k,a,dur}, o origin.
+const T = {
+  menu: { label: 'Menu', where: 'Deck, top left, 30 pt · opens the menu (now ≡) · the three you kept', opts: [
+    { fam: 'slate', n: 'Diamond lattice', w: 'Four diamonds touching at their points, one deep: the menu’s tiles turned on their corners, like the synonyms’ diamonds.', parts: [
+      { d: dia(15, 15, 9), f: 'deep', e: { sc: .3 } },
+      { d: dia(33, 15, 9), f: 'light', e: { sc: .3, d: .06 } },
+      { d: dia(15, 33, 9), f: 'light', e: { sc: .3, d: .12 } },
+      { d: dia(33, 33, 9), f: 'middle', e: { sc: .3, d: .18 }, i: { k: 'tw', a: '.85' } }] },
+    { fam: 'gold', n: 'Shape set', w: 'A disc, a square, a triangle and a half disc in a two-by-two: the whole set of shapes, a cabinet of everything in the app. With Slang and Idioms in the menu, it can hint at “kinds”.', parts: [
+      { d: ci(14.5, 14.5, 8.5), f: 'deep', e: { sc: .2 } },
+      { d: rect(26, 6, 17, 17), f: 'middle', e: { sc: .2, d: .06 }, i: { k: 'rock', a: '4deg' } },
+      { d: P(14.5, 26, 24, 42, 5, 42), f: 'middle', e: { sc: .2, d: .12 } },
+      { d: domeUp(34.5, 41, 9.5), f: 'light', o: [34.5, 41], e: { sc: .2, d: .18 } }] },
+    { fam: 'teal', n: 'Asterisk', w: 'Three bars crossing at the centre in three tones, overlapping into a deeper hub: “and more”. It turns slowly, like the definitions’ starburst.', parts: [
+      { d: rect(21, 5, 6, 38), f: 'deep', o: [24, 24], e: { r: '-60deg', sc: .4 }, i: { k: 'spin', dur: '40s' } },
+      { d: rect(21, 5, 6, 38), t: 'rotate(60 24 24)', f: 'middle', blend: true, o: [24, 24], e: { r: '-60deg', sc: .4, d: .05 }, i: { k: 'spin', dur: '40s' } },
+      { d: rect(21, 5, 6, 38), t: 'rotate(120 24 24)', f: 'light', blend: true, o: [24, 24], e: { r: '-60deg', sc: .4, d: .1 }, i: { k: 'spin', dur: '40s' } }] },
+  ] },
+
+  slang: { label: 'Slang', where: 'Words the dictionary labels slang or colloquial on their main sense · on the card, and a menu tile', opts: [
+    { n: 'Off-grid', w: 'Four squares in a two-by-two, the last knocked loose and turned: the one that breaks the rules. Kin to All words’ nine squares, the grid of proper words.', parts: [
+      { d: rect(5, 5, 17, 17), f: 'deep', e: { sc: .3 } },
+      { d: rect(26, 5, 17, 17), f: 'middle', e: { sc: .3, d: .05 } },
+      { d: rect(5, 26, 17, 17), f: 'middle', e: { sc: .3, d: .1 } },
+      { d: rect(27, 27, 17, 17), t: 'rotate(18 35.5 35.5)', f: 'light', o: [35.5, 35.5], e: { r: '-18deg', d: .2 }, i: { k: 'rock', a: '6deg' } }] },
+    { n: 'Leaning stack', w: 'Three slabs piled loosely, each at its own angle: easy, unbuttoned speech. They drop onto one another.', parts: [
+      { d: rect(8, 31, 30, 11), t: 'rotate(-4 23 36.5)', f: 'deep', e: { dy: -8 } },
+      { d: rect(11, 19, 26, 11), t: 'rotate(7 24 24.5)', f: 'middle', blend: true, e: { dy: -10, d: .08 } },
+      { d: rect(13, 7, 22, 11), t: 'rotate(-10 24 12.5)', f: 'light', blend: true, o: [24, 12.5], e: { dy: -12, d: .16 }, i: { k: 'rock', a: '5deg' } }] },
+    { n: 'Bolt', w: 'Two sharp triangles meeting in a zigzag, overlapping deeper at the joint: quick, charged, street talk. They snap together.', parts: [
+      { d: P(30, 3, 11, 28, 26, 25), f: 'deep', e: { dx: 6, dy: -6 } },
+      { d: P(22, 23, 37, 20, 18, 45), f: 'middle', blend: true, e: { dx: -6, dy: 6, d: .06 }, i: { k: 'tw', a: '.92' } }] },
+    { n: 'Clipped', w: 'A disc with a slice cut out, the slice flying off: words clipped short (gonna, legit, sus). The slice leaves and drifts.', parts: [
+      { d: ci(21, 24, 17), hole: { d: wedge(21, 24, 20, -30, 30) }, f: 'deep', e: { sc: .4 } },
+      { d: wedge(29, 24, 15, -30, 30), f: 'light', e: { dx: -8, d: .14 }, i: { k: 'dx', a: '2px' } }] },
+    { n: 'Bounce', w: 'Three discs on a rising, falling path, small to large: the rhythm of something said casually. The middle one keeps bouncing.', parts: [
+      { d: ci(8, 35, 5), f: 'light', e: { sc: .2 } },
+      { d: ci(21, 19, 7.5), f: 'middle', e: { sc: .2, d: .07 }, i: { k: 'dy', a: '-2px' } },
+      { d: ci(36, 31, 10), f: 'deep', e: { sc: .2, d: .14 } }] },
+    { n: 'Wave', w: 'Three half discs, up, down, up, joined into a wave: loose, playful talk. Drawn from the antonyms’ half discs, turned on their side.', parts: [
+      { d: domeUp(10, 24, 7, 15), f: 'light', e: { dy: 6 } },
+      { d: domeDown(24, 24, 7, 15), f: 'middle', e: { dy: -6, d: .06 }, i: { k: 'dy', a: '1.4px' } },
+      { d: domeUp(38, 24, 7, 15), f: 'deep', e: { dy: 6, d: .12 } }] },
+    { n: 'Tossed quotes', w: 'The examples’ two quote marks, tossed: one tipped on its side, one leaning. Something said, but not by the book.', parts: [
+      { d: QUOTE(6), t: 'rotate(-14 13 40)', f: 'deep', o: [13, 40], e: { r: '14deg', d: 0 } },
+      { d: QUOTE(16), t: 'translate(10 36) rotate(90 16 8) translate(-16 -8)', f: 'middle', blend: true, o: [34, 40], e: { r: '-60deg', d: .08 }, i: { k: 'rock', a: '3deg' } }] },
+    { n: 'Spray', w: 'A disc with flecks scattered off its top right: a tag sprayed on a wall. The flecks shimmer.', parts: [
+      { d: ci(19, 28, 13), f: 'deep', e: { sc: .3 } },
+      { d: ci(36, 13, 3.5), f: 'middle', e: { sc: .1, dx: -8, dy: 8, d: .1 }, i: { k: 'tw', a: '.6' } },
+      { d: rect(37, 23, 5, 5), f: 'light', e: { sc: .1, dx: -8, d: .14 } },
+      { d: ci(29, 6, 2.5), f: 'light', e: { sc: .1, dy: 8, d: .18 }, i: { k: 'tw', a: '.6', id: '.4s' } },
+      { d: rect(42, 7, 3.5, 3.5), f: 'middle', e: { sc: .1, dx: -10, dy: 10, d: .22 } }] },
+  ] },
+
+  idiom: { label: 'Idiom', where: 'Phrases whose meaning isn’t the sum of their words (Wiktionary: Idiom, Phrase, “idiomatic”) · on the card, and a menu tile', opts: [
+    { n: 'Hidden triangle', w: 'Three discs, each with a wedge cut toward the others, and a triangle appears that nobody drew: the meaning isn’t in any of the words. The discs turn into place.', parts:
+      KZ.map(([x, y, a0, a1], k) => ({ d: ci(x, y, 8), hole: { d: wedge(x, y, 11, a0, a1) }, f: ['deep', 'middle', 'light'][k], o: [x, y], e: { r: '-120deg', sc: .4, d: k * .07 } })) },
+    { n: 'Linked diamonds', w: 'Two diamond frames threaded through each other: words locked into one set phrase. Kin to the synonyms’ diamonds. They slide together.', parts: [
+      { d: diaFrame(17, 24, 13, 7), f: 'deep', e: { dx: -6 } },
+      { d: diaFrame(31, 24, 13, 7), f: 'middle', blend: true, e: { dx: 6, d: .06 }, i: { k: 'dx', a: '-1.2px' } }] },
+    { n: 'Eclipse', w: 'A pale disc with a deeper one sliding across it: what it says, and what it means, overlapping. The front disc drifts.', parts: [
+      { d: ci(20, 26, 16), f: 'light', e: { sc: .5 } },
+      { d: ci(30, 20, 13), f: 'deep', blend: true, e: { dx: 10, dy: -6, d: .1 }, i: { k: 'dx', a: '1.6px' } }] },
+    { n: 'Keyhole', w: 'A deep keyhole set into a pale square: a phrase you have to unlock. The keyhole rises into place.', parts: [
+      { d: rect(6, 6, 36, 36), f: 'light', e: { sc: .6 } },
+      { d: ci(24, 19, 7.5) + P(19.5, 22, 28.5, 22, 32, 38, 16, 38), f: 'deep', e: { dy: 6, d: .1 }, i: { k: 'tw', a: '.92' } }] },
+    { n: 'Beads', w: 'Three discs strung on one bar: a fixed string of words, in order, that only works whole. They thread on one by one.', parts: [
+      { d: rect(6, 22.5, 36, 3), f: 'light', e: { sc: .2 } },
+      { d: ci(10, 24, 6), f: 'deep', e: { dx: 10, d: .06 } },
+      { d: ci(24, 24, 6), f: 'middle', e: { dx: 10, d: .12 }, i: { k: 'dy', a: '-1.4px' } },
+      { d: ci(38, 24, 6), f: 'light', e: { dx: 10, d: .18 } }] },
+    { n: 'Tangram', w: 'A square cut into four triangles, one swung out: the pieces make a picture, not a sum. The loose piece swings.', parts: [
+      { d: P(6, 6, 42, 6, 24, 24), f: 'light', e: { dy: -5 } },
+      { d: P(42, 6, 42, 42, 24, 24), f: 'middle', e: { dx: 5, d: .05 } },
+      { d: P(42, 42, 6, 42, 24, 24), f: 'deep', e: { dy: 5, d: .1 } },
+      { d: P(6, 42, 6, 6, 24, 24), t: 'rotate(-22 6 42)', f: 'middle', o: [6, 42], e: { r: '22deg', d: .18 }, i: { k: 'rock', a: '4deg' } }] },
+    { n: 'Folded', w: 'A square with its corner folded over into a deeper triangle: a meaning tucked inside. The corner folds down.', parts: [
+      { d: P(6, 6, 28, 6, 42, 20, 42, 42, 6, 42), f: 'middle', e: { sc: .6 } },
+      { d: P(28, 6, 28, 20, 42, 20), f: 'deep', o: [28, 20], e: { r: '-90deg', d: .14 } }] },
+    { n: 'Offset halves', w: 'A disc cut across the middle, the halves slid apart: two words that only make sense when they meet. They slide out of line.', parts: [
+      { d: domeUp(20, 24, 16), f: 'middle', e: { dx: 4 }, i: { k: 'dx', a: '-1.4px' } },
+      { d: domeDown(28, 24, 16), f: 'deep', blend: true, e: { dx: -4, d: .06 }, i: { k: 'dx', a: '1.4px' } }] },
+  ] },
+
+  place: { label: 'On card', where: 'Deck card (CardFace) · the category motif with the 44 pt squares heart', opts: [
+    { n: 'Heart’s corner', w: 'The category takes the heart’s spot, bottom right, 44 pt. On a favorite they sit side by side, the category on the left, 10 pt apart. Uses the room the definition already makes for the heart.', b: [.72, .86] },
+    { n: 'Top right', w: 'A small 30 pt motif in the top right corner, beside the word. The word wraps short of it. The heart keeps the bottom right.', b: [.78, .1] },
+    { n: 'After the word', w: 'A 30 pt motif right after the word’s last letter, like a mark on the word itself. Long words and two-word idioms push it to the line end.', b: [.62, .14] },
+    { n: 'Watermark', w: 'A large motif, faint, bleeding off the bottom-left corner behind the text. The card reads as a kind of card at a glance. The heart stays bottom right.', b: [.15, .82] },
+    { n: 'Peek', w: 'A 100 pt motif at full strength, cut off by the bottom-left corner: a sticker on the card. Mirrors the heart across the foot.', b: [.08, .9] },
+    { n: 'Foot, centred', w: 'A 28 pt motif centred at the card’s foot, where the “+N more” count sits on Search’s card: small, quiet, out of the text’s way.', b: [.5, .9] },
+    { n: 'Above the word', w: 'A 28 pt motif above the word, top left, the way the word page sets a motif over each section. The word moves down to make room.', b: [.2, .06] },
+    { n: 'With a label', w: 'The motif and the word “Slang” or “Idiom” above the word, like the word page’s section labels (motif + semibold label). The most explicit; it adds text.', b: [.3, .06] },
+  ] },
+
+  // Fixed: the heart on the card, and the family for comparison.
+  heart: { opts: [{ fam: 'rose', n: 'Favorites', parts: pixHeart() }] },
+  all: { opts: [{ fam: 'gold', n: 'All words', parts: nine() }] },
+  gem: { opts: [{ fam: 'collection', n: 'Collection', parts: facet() }] },
+  ref: { opts: [
+    { n: 'Definitions', fam: 'ultramarine', parts: [{ d: STARBURST, f: 'deep', e: { sc: .4, r: '-120deg' }, i: { k: 'spin' } }] },
+    { n: 'Examples', fam: 'amber', parts: [{ d: QUOTE(7), f: 'deep', e: { dx: -10 } }, { d: QUOTE(26), f: 'middle', e: { dx: -10, d: .09 } }] },
+    { n: 'Synonyms', fam: 'mint', parts: [{ d: P(4, 24, 16, 9, 28, 24, 16, 39), f: 'deep' }, { d: P(20, 24, 32, 9, 44, 24, 32, 39), f: 'middle', blend: true }] },
+    { n: 'Antonyms', fam: 'crimson', parts: [{ d: 'M22.5 9A15 15 0 0 0 22.5 39Z', f: 'deep' }, { d: 'M25.5 9A15 15 0 0 1 25.5 39Z', f: 'light' }] },
+    { n: 'Origin', fam: 'clay', parts: [{ d: ci(24, 13, 8), f: 'deep' }, { d: ci(14, 33, 8), f: 'middle' }, { d: ci(34, 33, 8), f: 'light' }] },
+    { n: 'All words', fam: 'gold', parts: nine() },
+    { n: 'Favorites', fam: 'rose', parts: pixHeart() },
+  ] },
+};
+const ORDER = ['menu', 'slang', 'idiom', 'place'];
+
+// ---------- Colour ----------
+const full = h => h.length === 4 ? '#' + [...h.slice(1)].map(c => c + c).join('') : h;
+const mix = (a, b, k) => { a = full(a); b = full(b); const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16)); return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+// (light, middle, deep), dark set then light set, as SectionMotif.
+const FAM = {
+  ultramarine: [['#A9C6FF', '#6F8DF5', '#3A4ED2'], ['#7D98F6', '#4466E6', '#2C3BC0']],
+  amber: [['#FFDDA0', '#F2B04F', '#D9801A'], ['#F0A23A', '#D9801A', '#A85A0C']],
+  mint: [['#BDEED2', '#6CC99D', '#2A9068'], ['#4FB888', '#2A9068', '#16674A']],
+  crimson: [['#FFC2C6', '#EE5A66', '#B71C33'], ['#F07580', '#D3313F', '#99142A']],
+  clay: [['#FFD6C2', '#E2906A', '#B0582F'], ['#E49A76', '#BC643A', '#86401C']],
+  gold: [['#FFE6A3', '#F1C449', '#C99312'], ['#EDC046', '#C99512', '#8F6500']],
+  rose: [['#FFC8D8', '#F47E9E', '#C83E69'], ['#F28AA8', '#DA4F78', '#A62653']],
+  violet: [['#E4CEFF', '#B47FF6', '#7C3DD2'], ['#B488F2', '#8E44D6', '#62259F']],
+  slate: [['#CBD3EA', '#8D9AC2', '#56639A'], ['#8E9BC2', '#5D6B9A', '#38446F']],
+  teal: [['#B4F0EC', '#4CC9C1', '#12908A'], ['#48C0B8', '#15968F', '#0B6A66']],
+  lime: [['#E2F5A8', '#B5DB4C', '#7FA61A'], ['#A8D046', '#7FA61A', '#557510']],
+  indigo: [['#D3CCFF', '#8F84F0', '#5442C4'], ['#9489EE', '#5F4FD6', '#3D2D9E']],
+};
+// Taken elsewhere: word page (ultramarine, amber, mint, crimson, clay), All words gold, Favorites rose, AI violet.
+const TAKEN = { ultramarine: 'Definitions', amber: 'Examples', mint: 'Synonyms', crimson: 'Antonyms', clay: 'Origin', gold: 'All words', rose: 'Favorites', violet: 'AI' };
+const FREE = ['slate', 'teal', 'lime', 'indigo'];
+
+function tonesFor(fam) {
+  const dark = S.theme === 'dark';
+  // SectionMotif.inkHeart: the card heart's greys. [pale, light, middle, deep]
+  if (fam === 'ink') return dark ? ['#5C5C5C', '#7A7A7A', '#B9B9B9', '#F5F5F5'] : ['#A3A3A3', '#858585', '#4A4A4A', '#121212'];
+  if (fam === 'collection') { const b = dark ? '#FF8A4A' : '#FF7A33'; const set = dark ? [mix(b, '#fff', .6), b, mix(b, '#000', .12)] : [mix(b, '#fff', .35), b, mix(b, '#000', .22)]; return toned(set, dark); }
+  return toned(FAM[fam][dark ? 0 : 1], dark);
+}
+const toned = ([a, m, b], dark) => dark ? ['#ffffff', mix(a, '#fff', .15), mix(m, '#fff', .12), mix(b, '#fff', .25)] : [mix(a, '#fff', .45), a, m, b];
+
+// ---------- Rendering ----------
+let uid = 0;
+function famOf(key, idx) {
+  if (key === 'menu') return S.fam.menu === 'each' ? T.menu.opts[idx].fam : S.fam.menu;
+  if (key === 'slang' || key === 'idiom') return S.fam[key];
+  return T[key].opts[idx].fam;
+}
+function motif(key, idx, { fam, op = 1, play = true } = {}) {
+  const opt = T[key].opts[idx], id = 'g' + (++uid);
+  const [pale, light, middle, deep] = tonesFor(fam || famOf(key, idx));
+  const stops = { deep: [light, deep], middle: [light, middle], light: [pale, light] };
+  const blend = S.theme === 'dark' ? 'screen' : 'multiply';
+  let defs = '', body = '';
+  opt.parts.forEach((p, i) => {
+    const gid = `${id}p${i}`, [a, b] = stops[p.f];
+    defs += `<linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+    let mask = '';
+    if (p.hole) { defs += `<mask id="${gid}m" maskUnits="userSpaceOnUse" x="-10" y="-10" width="68" height="68"><rect x="-10" y="-10" width="68" height="68" fill="#fff"/><path d="${p.hole.d}" fill="#000"/></mask>`; mask = ` mask="url(#${gid}m)"`; }
+    const shape = `<path d="${p.d}" fill="url(#${gid})" fill-rule="evenodd"${p.t ? ` transform="${p.t}"` : ''}${mask}/>`;
+    const org = p.o ? `transform-box:view-box;transform-origin:${p.o[0]}px ${p.o[1]}px;` : '';
+    const e = p.e || {}, iv = p.i;
+    const ev = play ? `--dx:${e.dx || 0}px;--dy:${e.dy || 0}px;--r:${e.r || '0deg'};--sc:${e.sc ?? 1};--d:${e.d || 0}s;` : '';
+    const inner = iv && play ? `<g class="pi i-${iv.k}" style="${org}--a:${iv.a ?? ''};--id:${iv.id || '0s'};--dur:${iv.dur || '30s'}">${shape}</g>` : shape;
+    body += `<g class="${play ? 'pe' : ''}" style="${org}${ev}${p.blend ? `mix-blend-mode:${blend};` : ''}">${inner}</g>`;
+  });
+  return `<svg class="${play ? 'mo' : ''}" viewBox="0 0 48 48" style="opacity:${op};isolation:isolate"><defs>${defs}</defs>${body}</svg>`;
+}
+const m = (key, idx, size, o = {}) => `<span class="m${o.hl ? ' hl' : ''}" style="width:${size}px;height:${size}px">${motif(key, idx, o)}</span>`;
+
+// ---------- State ----------
+const S = { tab: 'slang', pick: { menu: 0, slang: 0, idiom: 0, place: 0 }, theme: 'light', idle: 'loop', card: 'slang',
+  ink: 'ink', scene: 'deck', fam: { menu: 'each', slang: 'lime', idiom: 'teal' }, votes: {} };
+try { const s = JSON.parse(localStorage.getItem('category-motif-picker-v1') || '{}'); Object.assign(S, s, { fam: { ...S.fam, ...(s.fam || {}) }, pick: { ...S.pick, ...(s.pick || {}) } }); } catch (e) {}
+for (const k of ORDER) if (S.pick[k] >= T[k].opts.length) S.pick[k] = 0;
+const save = () => { try { localStorage.setItem('category-motif-picker-v1', JSON.stringify(S)); } catch (e) {} };
+
+// ---------- Scenes ----------
+const CARDS = {
+  slang: { w: 'Gobsmacked', d: 'Utterly astonished; too surprised to speak', cat: 'slang' },
+  idiom: { w: 'Red herring', d: 'A clue or detail that misleads, drawing attention from the real question', cat: 'idiom' },
+  fav: { w: 'Gobsmacked', d: 'Utterly astonished; too surprised to speak', cat: 'slang', fav: true },
+  plain: { w: 'Lambent', d: 'Softly bright or radiant; playing lightly over a surface', cat: null },
+};
+function cardHTML() {
+  const c = CARDS[S.card], place = S.pick.place, hlCard = S.tab === 'place';
+  const catFam = S.ink === 'ink' ? 'ink' : undefined;
+  const cm = (size, o = {}) => c.cat ? m(c.cat, S.pick[c.cat], size, { fam: catFam, ...o }) : '';
+  const heart = c.fav ? `<span class="heart" style="right:28px;bottom:28px">${m('heart', 0, 44, { fam: 'ink', play: false })}</span>` : '';
+  let pre = '', inl = '', extra = '', wordPad = 0, defPadBottom = 0;
+  const label = c.cat === 'slang' ? 'Slang' : 'Idiom';
+  if (c.cat) switch (place) {
+    case 0: extra = `<span class="cat" style="right:${c.fav ? 28 + 44 + 10 : 28}px;bottom:28px">${cm(44)}</span>`; break;
+    case 1: extra = `<span class="cat" style="right:28px;top:36px">${cm(30)}</span>`; wordPad = 40; break;
+    case 2: inl = `<span class="inl">${cm(30)}</span>`; break;
+    case 3: extra = `<span class="cat" style="left:-46px;bottom:-56px">${cm(230, { op: S.ink === 'ink' ? (S.theme === 'dark' ? .14 : .1) : (S.theme === 'dark' ? .22 : .2) })}</span>`; break;
+    case 4: extra = `<span class="cat" style="left:-30px;bottom:-30px">${cm(104)}</span>`; break;
+    case 5: extra = `<span class="cat" style="left:50%;margin-left:-14px;bottom:30px">${cm(28)}</span>`; break;
+    case 6: pre = `<div style="margin:0 0 12px">${cm(28)}</div>`; break;
+    case 7: pre = `<div class="lab">${cm(24)}<span>${label}</span></div>`; break;
+  }
+  return `<div class="card${hlCard ? '' : ''}"><div class="txt">${pre}<p class="cw" style="padding-right:${wordPad}px">${c.w}${inl}</p><p class="cd">${c.d}</p></div>${extra}${heart}</div>`;
+}
+function deck() {
+  return `<div class="chrome">${m('menu', S.pick.menu, 30, { hl: S.tab === 'menu' })}</div>
+    ${cardHTML()}
+    <div class="bar"><span class="ctr">3<span>/20</span></span>
+      <span class="fab"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></span></div>`;
+}
+function coll() {
+  const chev = '<svg class="chev" viewBox="0 0 12 12"><path d="M4 2l4 4-4 4"/></svg>';
+  const rows = [['Evening reading', 24], ['Latin roots', 17], ['For the essay', 9], ['Kind words', 31]];
+  const hl = k => ({ hl: S.tab === k });
+  return `<div class="chrome">${m('menu', S.pick.menu, 30)}</div>${cardHTML()}<div class="dim"></div>
+    <div class="sheet"><div class="shead"><span class="sbtn"><svg viewBox="0 0 18 18"><path d="M11 3L5 9l6 6"/></svg></span><b>Collections</b>
+      <span class="sbtn"><svg viewBox="0 0 18 18"><path d="M3 15l1-4 8-8 3 3-8 8z"/></svg></span></div>
+      <div class="tiles">
+        <div class="tile">${m('all', 0, 32)}<b>All words</b><small>214 words</small></div>
+        <div class="tile">${m('heart', 0, 32)}<b>Favorites</b><small>38 words</small></div>
+        <div class="tile">${m('slang', S.pick.slang, 32, hl('slang'))}<b>Slang</b><small>12 words</small></div>
+        <div class="tile">${m('idiom', S.pick.idiom, 32, hl('idiom'))}<b>Idioms</b><small>21 words</small></div>
+      </div>
+      ${rows.map(([n, k]) => `<div class="row"><span class="m gem">${motif('gem', 0, { play: false })}</span>${n}<small>${k}</small>${chev}</div>`).join('')}
+    </div>`;
+}
+function renderScreen() {
+  const el = document.getElementById('screen');
+  el.dataset.theme = S.theme;
+  el.classList.toggle('still', S.idle === 'still');
+  el.innerHTML = `<div class="notch"></div><div class="clock">9:41</div>` + ({ deck, coll })[S.scene]();
+}
+
+// ---------- Panel ----------
+const $ = id => document.getElementById(id);
+const RATE = ['😡', '👎', '😐', '👍', '😍'];
+const L = j => String.fromCharCode(97 + j);
+// A tiny card with a dot where the motif goes.
+const cardThumb = o => { const [x, y] = o.b; return `<svg viewBox="0 0 32 44"><rect x="1" y="1" width="30" height="42" rx="6" fill="none" stroke="currentColor" stroke-opacity=".45"/><rect x="5" y="${o.n === 'Above the word' || o.n === 'With a label' ? 12 : 7}" width="${o.n === 'Top right' ? 15 : 18}" height="3.5" rx="1" fill="currentColor" opacity=".6"/><rect x="5" y="${o.n === 'Above the word' || o.n === 'With a label' ? 18 : 13}" width="20" height="2.5" rx="1" fill="currentColor" opacity=".3"/><rect x="5" y="${o.n === 'Above the word' || o.n === 'With a label' ? 22 : 17}" width="16" height="2.5" rx="1" fill="currentColor" opacity=".3"/><circle cx="${2 + x * 28}" cy="${2 + y * 40}" r="${o.n === 'Watermark' ? 9 : o.n === 'Peek' ? 6 : 3}" fill="currentColor" opacity="${o.n === 'Watermark' ? .18 : .85}"/></svg>`; };
+function renderPanel() {
+  const t = T[S.tab], i = S.pick[S.tab], o = t.opts[i], isPlace = S.tab === 'place';
+  $('tabs').innerHTML = ORDER.map(k => `<button data-k="${k}" aria-pressed="${k === S.tab}">${T[k].label}</button>`).join('');
+  $('round').textContent = t.label;
+  $('name').textContent = `${L(i)}. ${o.n}`;
+  $('where').textContent = t.where;
+  $('desc').textContent = o.w;
+  $('count').textContent = `${i + 1} / ${t.opts.length}`;
+  $('strip').innerHTML = t.opts.map((x, j) => { const v = S.votes[`${S.tab}:${j}`];
+    return `<button data-j="${j}" aria-pressed="${j === i}"><span class="sw${isPlace ? ' thumb' : ''}">${isPlace ? cardThumb(x) : motif(S.tab, j, { play: false })}</span>${L(j)}. ${x.n}<span class="v">${v != null ? RATE[v] : ''}</span></button>`; }).join('');
+  $('refwrap').style.display = isPlace ? 'none' : '';
+  $('ref').innerHTML = T.ref.opts.map((x, j) => `<button tabindex="-1"><span class="sw">${motif('ref', j, { play: false })}</span>${x.n}</button>`).join('');
+  $('spec').style.display = isPlace ? 'none' : '';
+  if (!isPlace) {
+    const big = $('big');
+    big.style.background = S.theme === 'dark' ? '#1c1c1c' : '#e4e4e4';
+    big.className = 'big app' + (S.idle === 'still' ? ' still' : ''); big.dataset.theme = S.theme;
+    big.innerHTML = `<span>${motif(S.tab, i)}</span>`;
+    const inkToo = S.tab !== 'menu';
+    $('sizes').innerHTML = [44, 30, 22].map(s => `<span style="width:${s}px;height:${s}px">${motif(S.tab, i, { play: false })}</span>`).join('')
+      + (inkToo ? [44, 30].map(s => `<span title="Ink, as on the card" style="width:${s}px;height:${s}px">${motif(S.tab, i, { fam: 'ink', play: false })}</span>`).join('') : '');
+  }
+  const v = S.votes[`${S.tab}:${i}`];
+  $('verdict').innerHTML = RATE.map((e, n) => `<button data-v="${n}" aria-pressed="${v === n}">${e}</button>`).join('');
+  const liked = ORDER.flatMap(k => T[k].opts.map((x, j) => S.votes[`${k}:${j}`] >= 3 ? `${T[k].label}: ${x.n} ${RATE[S.votes[`${k}:${j}`]]}` : null)).filter(Boolean);
+  // Colour clashes between the menu and the categories, or with a family already in use.
+  const used = { menu: famOf('menu', S.pick.menu), slang: S.fam.slang, idiom: S.fam.idiom };
+  const clash = [];
+  if (used.menu === used.slang) clash.push(`menu and slang share ${used.menu}`);
+  if (used.menu === used.idiom) clash.push(`menu and idiom share ${used.menu}`);
+  if (used.slang === used.idiom) clash.push(`slang and idiom share ${used.slang}`);
+  for (const k of ['menu', 'slang', 'idiom']) if (TAKEN[used[k]]) clash.push(`${k} uses ${TAKEN[used[k]]}’s ${used[k]}`);
+  $('tally').innerHTML = (liked.length ? `Liked: ${liked.join(' · ')}` : 'Rate each one; arrows or the strip to move.') + (clash.length ? `<br><b>Colour:</b> ${clash.join('; ')}.` : '');
+  for (const g of ['theme', 'idle', 'scene', 'card', 'ink']) $(g).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S[g]));
+  const chip = (k, f) => `<button data-g="${k}" data-k="${f}" aria-pressed="${S.fam[k] === f}" title="${f}${TAKEN[f] ? ' (' + TAKEN[f] + ')' : ''}" style="--c:linear-gradient(135deg, ${FAM[f][1][0]}, ${FAM[f][1][2]})"></button>`;
+  $('fam-menu').innerHTML = `<small>Menu</small><button data-g="menu" data-k="each" aria-pressed="${S.fam.menu === 'each'}" title="Its own" style="--c:conic-gradient(${['slate', 'gold', 'teal'].map(f => FAM[f][1][1]).join(',')})"></button>` + ['slate', 'teal', 'lime', 'indigo', 'gold'].map(f => chip('menu', f)).join('');
+  $('fam-slang').innerHTML = `<small>Slang</small>` + [...FREE, 'violet'].map(f => chip('slang', f)).join('');
+  $('fam-idiom').innerHTML = `<small>Idiom</small>` + [...FREE, 'violet'].map(f => chip('idiom', f)).join('');
+}
+function render() { renderPanel(); renderScreen(); save(); }
+
+$('tabs').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S.tab = k;
+  if (k === 'slang' && !['slang', 'fav'].includes(S.card)) S.card = 'slang';
+  if (k === 'idiom') S.card = 'idiom';
+  if (k === 'menu') S.scene = 'deck';
+  if (k === 'place' && S.card === 'plain') S.card = 'slang';
+  render(); };
+$('strip').onclick = e => { const j = e.target.closest('button')?.dataset.j; if (j == null) return; S.pick[S.tab] = +j; render(); };
+const step = d => { const n = T[S.tab].opts.length; S.pick[S.tab] = (S.pick[S.tab] + d + n) % n; render(); };
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+$('replay').onclick = render;
+$('verdict').onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = +b.dataset.v, k = `${S.tab}:${S.pick[S.tab]}`; S.votes[k] = S.votes[k] === v ? undefined : v; render(); };
+for (const g of ['theme', 'idle', 'scene', 'card', 'ink']) $(g).onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S[g] = k; render(); };
+for (const g of ['fam-menu', 'fam-slang', 'fam-idiom']) $(g).onclick = e => { const b = e.target.closest('button'); if (!b) return; S.fam[b.dataset.g] = b.dataset.k; render(); };
+document.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+$('copy').onclick = () => {
+  const lines = ORDER.map(k => { const j = S.pick[k], votes = T[k].opts.map((x, n) => S.votes[`${k}:${n}`] != null ? `${L(n)}. ${x.n} ${RATE[S.votes[`${k}:${n}`]]}` : null).filter(Boolean);
+    return `${T[k].label}: showing ${L(j)}. ${T[k].opts[j].n}${votes.length ? ` · ${votes.join(', ')}` : ''}`; });
+  lines.push(`Colours: menu ${S.fam.menu}, slang ${S.fam.slang}, idiom ${S.fam.idiom} · on the card: ${S.ink === 'ink' ? 'ink, like the heart' : 'own colour'}`);
+  const text = lines.join('\n'); const b = $('copy');
+  (navigator.clipboard?.writeText(text) || Promise.reject()).then(() => { b.textContent = 'Copied'; }, () => { prompt('Copy:', text); }).finally(() => setTimeout(() => b.textContent = 'Copy my response', 1400));
+};
+render();
+</script>
+</body>
+</html>

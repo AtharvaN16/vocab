@@ -5,6 +5,9 @@ struct AskView: View {
     /// The word being asked about. Nil for Search's open questions, which use the
     /// general and find-a-word prompts instead of the word's dictionary facts.
     let word: Word?
+    /// Search's card: an unsaved word to ask about. The panel opens on suggested questions
+    /// about it (and the composer, for your own), and every question carries the word.
+    var subject: String? = nil
     /// Pull-down to close: called with the finger's vertical travel while the
     /// panel owns the drag, then once on release with travel and velocity.
     var onPull: ((CGFloat) -> Void)? = nil
@@ -92,7 +95,26 @@ struct AskView: View {
         "How do I sound confident without bragging?",
     ]
     private static let refinements = ["More literary", "One word only", "Less harsh", "More formal"]
-    private var presets: [String] { word == nil ? Self.openPresets : Self.wordPresets }
+    /// Questions about Search's word. Shown with "it" under a heading that names the word;
+    /// asked (and titled) with the word in place of "it".
+    private static let subjectPresets = [
+        "How would I use %@ in conversation?",
+        "How is %@ different from its closest synonyms?",
+        "Give me three sentences that use %@ well.",
+        "Where does %@ come from?",
+    ]
+    private var presets: [String] {
+        if word != nil { return Self.wordPresets }
+        if subject != nil { return Self.subjectPresets.map { $0.replacingOccurrences(of: "%@", with: "it") } }
+        return Self.openPresets
+    }
+
+    /// A suggested question about Search's word, spelled out with the word; anything else as is.
+    private func spelledOut(_ q: String) -> String {
+        guard let subject,
+              let i = presets.firstIndex(of: q), i < Self.subjectPresets.count else { return q }
+        return Self.subjectPresets[i].replacingOccurrences(of: "%@", with: "\u{201C}\(subject)\u{201D}")
+    }
 
     // Open questions (no word)
     /// The opening question already asked, so the same one isn't asked twice.
@@ -107,7 +129,9 @@ struct AskView: View {
 
     private var followUps: [String] {
         if word != nil { return presets.filter { $0 != asked } }
-        return isFind ? Self.refinements : []
+        if isFind { return Self.refinements }
+        if subject != nil { return presets.filter { spelledOut($0) != asked } }
+        return []
     }
 
     @State private var dictation = Dictation()
@@ -142,7 +166,7 @@ struct AskView: View {
                         VStack(alignment: .leading, spacing: 44) {
                         VStack(alignment: .leading, spacing: 28) {
                             Text(asked)
-                                .font(.system(size: 28, weight: .semibold))
+                                .font(.system(size: 24, weight: .semibold))
                                 .foregroundStyle(.ink)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .id(asked)
@@ -157,7 +181,7 @@ struct AskView: View {
                                 } else if isFind, !candidates.isEmpty {
                                     candidateList
                                 } else if !tokens.isEmpty {
-                                    StreamingAnswer(tokens: tokens, highlight: word?.text ?? "", pills: pillContext)
+                                    StreamingAnswer(tokens: tokens, highlight: word?.text ?? subject ?? "", pills: pillContext)
                                         // A fresh view per question: the words animate themselves,
                                         // so no outer animation may crossfade old text into new.
                                         .id(asked)
@@ -170,11 +194,6 @@ struct AskView: View {
                         }
                         .opacity(contentOut ? 0 : 1)
                         .blur(radius: contentOut && !reduceMotion ? 10 : 0)
-
-                            if showSuggestions, !followUps.isEmpty {
-                                FollowUps(items: followUps, leaving: followUpsLeaving,
-                                          tapped: tapped) { ask($0) }
-                            }
                         }
                         // Inset past the question's edge so the answer sits inside the card.
                         .padding(.horizontal, 12)
@@ -207,6 +226,11 @@ struct AskView: View {
                     .opacity(atTop ? 0 : 1)
                     .animation(.easeOut(duration: 0.2), value: atTop)
                     .allowsHitTesting(false)
+            }
+            // Follow-ups ride just above the box, a row of cards to swipe through.
+            if asked != nil, showSuggestions, !followUps.isEmpty {
+                FollowUps(items: followUps, leaving: followUpsLeaving, tapped: tapped) { ask($0) }
+                    .padding(.top, 4)
             }
             composer
                 .padding(.horizontal, 16)
@@ -245,7 +269,8 @@ struct AskView: View {
                 interrupted = true
             }
             // An opening question skips the presets and goes straight to its answer.
-            if open, let opening, opening != askedOpening {
+            // A word from Search's card opens on its questions instead.
+            if open, subject == nil, let opening, opening != askedOpening {
                 askedOpening = opening
                 ask(opening, fresh: true)
                 return
@@ -258,7 +283,7 @@ struct AskView: View {
             }
         }
         .onChange(of: opening) { _, new in
-            guard revealed, let new, new != askedOpening else { return }
+            guard revealed, subject == nil, let new, new != askedOpening else { return }
             askedOpening = new
             ask(new, fresh: true)
         }
@@ -287,6 +312,7 @@ struct AskView: View {
 
     private var presetList: some View {
         VStack(spacing: 26) {
+            if let subject { subjectHeading(subject) }
             ForEach(Array(presets.enumerated()), id: \.element) { i, p in
                 let exit = exitMotion(for: i)
                 let rise = Self.arrivalRise[min(i, 3)]
@@ -314,6 +340,25 @@ struct AskView: View {
         }
         .padding(.horizontal, 20)
         .allowsHitTesting(!exiting)
+    }
+
+    /// Names Search's word over its questions, a size up from them (24 pt semibold over
+    /// their 20 pt medium) so it reads as the title. It arrives with the first of them and
+    /// leaves first in the wave.
+    private func subjectHeading(_ subject: String) -> some View {
+        Text("What would you like to know about \(Text(subject).foregroundStyle(.ink))?")
+            .font(.system(size: 24, weight: .semibold))
+            .foregroundStyle(.ink2)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.bottom, 10)
+            .opacity(presetsIn > 0 ? 1 : 0)
+            .blur(radius: presetsIn > 0 || reduceMotion ? 0 : 6)
+            .offset(y: presetsIn > 0 || reduceMotion ? 0 : Self.arrivalRise[0])
+            .opacity(exiting ? 0 : 1)
+            .blur(radius: exiting && !reduceMotion ? 5 : 0)
+            .animation(.strongEaseOut(reduceMotion ? 0.25 : 0.35), value: exiting)
+            .accessibilityAddTraits(.isHeader)
     }
 
     /// When each opening question starts, measured from the swipe's commit. The first
@@ -608,16 +653,18 @@ struct AskView: View {
         guard tag.kind == .word else { return }
         // The definition arrives while the card is still a blur.
         Task {
-            guard let senses = try? await Wiktionary.lookup(tag.payload), job?.id == new.id,
-                  let sense = SenseRanker.primary(senses, tags: nil) else { return }
+            guard let entry = try? await Wiktionary.resolve(tag.payload), job?.id == new.id,
+                  let sense = SenseRanker.primary(entry.senses, tags: entry.details?.senseTags) else { return }
             job?.body = sense.definition
         }
     }
 
     /// `fresh` starts a new conversation: an open follow-up otherwise carries the last exchange.
-    private func ask(_ q: String, fresh: Bool = false) {
-        let q = q.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return }
+    private func ask(_ raw: String, fresh: Bool = false) {
+        let label = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !label.isEmpty else { return }
+        // A suggestion about Search's word is asked, and titled, with the word in it.
+        let q = spelledOut(label)
         askCount += 1
         arrival?.cancel()
         // A new answer brings its own pills.
@@ -649,7 +696,7 @@ struct AskView: View {
         choreo = Task {
             // 1. Everything on screen leaves: a wave through the suggestions with the
             //    tapped one last, or the previous answer all at once.
-            tapped = presets.contains(q) ? q : nil
+            tapped = presets.contains(label) ? label : nil
             if fromPresets {
                 exiting = true
             } else {
@@ -698,6 +745,7 @@ struct AskView: View {
         let host = self.word
         let word = host?.text ?? "", facts = host?.facts ?? ""
         let senses = host?.senses ?? [], details = host?.details
+        let about = subject
         answering = true
         task = Task {
             do {
@@ -710,7 +758,7 @@ struct AskView: View {
                 // Open questions (Search) use the general or find-a-word prompt instead.
                 let source = host == nil
                     ? explainer.respond(instructions: find ? FindWordPrompt.instructions : GeneralPrompt.instructions,
-                                        prompt: GeneralPrompt.user(question: q, previous: previous))
+                                        prompt: GeneralPrompt.user(question: q, previous: previous, about: about))
                     : await TemplateAnswers.stream(explainer, word: word, facts: facts, senses: senses,
                                                    details: details, question: q)
                 for try await partial in source {
@@ -767,47 +815,62 @@ struct AskView: View {
     }
 }
 
-/// Follow-up questions under a finished answer: a quiet label and plain rows, no
-/// dividers or icons. They rise out of a blur in a short, tightening stagger.
+/// Follow-up questions once an answer has fully appeared: rounded cards in a row just above
+/// the text box, swiped sideways. Short ones hug their text; long ones wrap at 200 pt, and
+/// every card in the row takes the tallest one's height. They rise out of a blur left to
+/// right in a short, tightening stagger, and leave as a wave with the tapped one last.
 private struct FollowUps: View {
     let items: [String]
-    /// Leaving as a wave: the label and untapped rows first, the tapped row last.
+    /// Leaving as a wave: the untapped cards first, the tapped card last.
     var leaving = false
     var tapped: String?
     let onTap: (String) -> Void
     @State private var appeared = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let delays: [Double] = [0, 0.08, 0.14, 0.18]
+    private static let delays: [Double] = [0, 0.06, 0.11, 0.15]
+    private static let font = UIFont.systemFont(ofSize: 15, weight: .medium)
+    private static let maxText: CGFloat = 200
+
+    private static func textWidth(_ s: String) -> CGFloat {
+        min(maxText, ceil((s as NSString).size(withAttributes: [.font: font]).width))
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Follow up")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.ink4)
-                .padding(.bottom, 4)
-                .modifier(Arrive(on: appeared, delay: 0, reduceMotion: reduceMotion))
-                .modifier(Leave(on: leaving, delay: 0, scale: 1, reduceMotion: reduceMotion))
-
-            ForEach(Array(items.enumerated()), id: \.element) { i, p in
-                let isTapped = p == tapped
-                Button { onTap(p) } label: {
-                    Text(p)
-                        .font(.system(size: 17, weight: .regular))
-                        .foregroundStyle(.ink3)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 9)
-                        .contentShape(Rectangle())
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(Array(items.enumerated()), id: \.element) { i, p in
+                    let isTapped = p == tapped
+                    Button { onTap(p) } label: {
+                        Text(p)
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(.ink2)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(3)
+                            .frame(width: Self.textWidth(p), alignment: .topLeading)
+                            .frame(maxHeight: .infinity, alignment: .topLeading)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                            .background(Theme.card, in: Theme.cardActionShape)
+                            .contentShape(Theme.cardActionShape)
+                    }
+                    .buttonStyle(PressStyle(held: leaving && isTapped))
+                    .modifier(Arrive(on: appeared, delay: Self.delays[min(i, 3)], reduceMotion: reduceMotion))
+                    .modifier(Leave(on: leaving,
+                                    delay: isTapped ? 0.3 : Self.delays[min(i, 3)],
+                                    scale: isTapped ? 0.98 : 1,
+                                    reduceMotion: reduceMotion))
                 }
-                .buttonStyle(PressStyle(held: leaving && isTapped))
-                .modifier(Arrive(on: appeared, delay: Self.delays[min(i, 3)] + 0.04, reduceMotion: reduceMotion))
-                .modifier(Leave(on: leaving,
-                                delay: isTapped ? 0.36 : Self.delays[min(i, 3)] + 0.04,
-                                scale: isTapped ? 0.98 : 1,
-                                reduceMotion: reduceMotion))
             }
+            // Every card as tall as the tallest.
+            .fixedSize(horizontal: false, vertical: true)
+            .scrollTargetLayout()
         }
+        .scrollIndicators(.hidden)
+        .scrollTargetBehavior(.viewAligned)
+        // Lined up with the text box's edges, scrolling out past them to the screen's.
+        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .scrollClipDisabled()
         .allowsHitTesting(!leaving)
         .onAppear { appeared = true }
     }
@@ -991,8 +1054,9 @@ struct StreamingAnswer: View {
             AnswerLines(parsed: parsed,
                         key: .init(count: tokens.count, last: tokens.last?.born, highlight: highlight, settled: settled))
                 .equatable()
-            .font(.system(size: 22, weight: .medium))
-            .lineSpacing(5)
+            // Tuned in docs/explorations/ask-type-tuner.html: 20 pt medium under the 24 pt question.
+            .font(.system(size: 20, weight: .medium))
+            .lineSpacing(4)
             .foregroundStyle(.ink2)
             .textRenderer(RevealRenderer(now: ctx.date, rise: reduceMotion ? 0 : 6))
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1294,6 +1358,7 @@ struct ArriveOnce: ViewModifier {
 /// this every frame of a card or sheet drag rebuilt the whole Ask panel.
 struct AskPanel: View, Equatable {
     let word: Word?
+    var subject: String? = nil
     var opening: String? = nil
     let revealed: Bool
     let onPull: (CGFloat) -> Void
@@ -1303,12 +1368,14 @@ struct AskPanel: View, Equatable {
     var warm = false
 
     static func == (a: Self, b: Self) -> Bool {
-        a.word == b.word && a.opening == b.opening && a.revealed == b.revealed && a.warm == b.warm
+        a.word == b.word && a.subject == b.subject && a.opening == b.opening
+            && a.revealed == b.revealed && a.warm == b.warm
     }
 
     var body: some View {
-        AskView(word: word, onPull: onPull, onPullEnd: onPullEnd, onClose: onClose,
+        AskView(word: word, subject: subject, onPull: onPull, onPullEnd: onPullEnd, onClose: onClose,
                 revealed: revealed, opening: opening, onPick: onPick, warm: warm)
-            .id(word?.text ?? "")
+            // A new word from Search's card starts a fresh conversation on its questions.
+            .id(word?.text ?? subject.map { "about:" + $0 } ?? "")
     }
 }

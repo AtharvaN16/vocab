@@ -85,33 +85,42 @@ enum SenseRanker {
     }
 
     /// Parts of speech that aren't meanings, and pointers to another form of the word.
-    private static let noisePOS: Set<String> = ["symbol", "letter", "character", "number", "numeral"]
-    private static let formOf = try! Regex(
+    static let noisePOS: Set<String> = ["symbol", "letter", "character", "number", "numeral"]
+    private static let formOfWording = try! Regex(
         #"(?i)^(present participle|past participle|simple past|plural|third-person|comparative|superlative|alternative (form|spelling)|obsolete (form|spelling)|archaic (form|spelling)|misspelling|abbreviation|initialism)\b.*\bof\b"#)
 
-    /// When a word's main sense (Wiktionary's first) only points at another form ("plural of
-    /// mystery", "simple past and past participle of belie"), the word it points to; nil when
-    /// it leads with a meaning of its own. A rarer sense of the inflection itself ("mysteries:
-    /// secret cults") doesn't keep it.
-    static func baseForm(of senses: [Sense]) -> String? {
-        guard let first = senses.first, first.definition.contains(formOf) else { return nil }
-        for s in senses where s.definition.contains(formOf) {
-            guard let r = s.definition.range(of: " of ", options: [.backwards, .caseInsensitive]) else { continue }
-            // What follows the last "of", up to any note in brackets or after punctuation.
-            var target = String(s.definition[r.upperBound...])
-            if let cut = target.firstIndex(where: { "(;:,.".contains($0) }) { target = String(target[..<cut]) }
-            target = target.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !target.isEmpty, target.split(separator: " ").count <= 3 { return target }
+    /// Labels that narrow a sense to a corner of the language (a dialect, a fandom, a set
+    /// phrase). An inflection whose only meanings of its own carry one ("mice": Bermuda,
+    /// "to be distracted") still belongs to the word it inflects.
+    static let narrow: Set<String> = [
+        "slang", "fandom", "internet", "dialectal", "dialect", "regional", "eye dialect",
+        "bermuda", "mle", "aave", "scouse", "geordie", "cockney", "appalachia", "northern england",
+        "scotland", "scottish", "wales", "welsh", "jamaica", "caribbean", "nigeria", "singapore",
+        "philippines", "india", "indian", "south africa", "hong kong",
+    ]
+
+    /// A meaning an inflection has in its own right, strong enough to keep the inflection as
+    /// the headword ("glasses": spectacles; "data": recorded facts). Without labels, every
+    /// meaning counts.
+    static func isOwnMeaning(_ sense: Sense, tags: [SenseTag]?) -> Bool {
+        guard sense.formOf == nil, !noisePOS.contains(sense.partOfSpeech.lowercased()),
+              !isOutOfUse(sense, tags: tags) else { return false }
+        guard let labels = bestTag(for: sense, in: tags)?.labels else { return true }
+        return !labels.contains { l in
+            narrow.contains(l) || l.contains("in combination") || l.contains("in the form")
         }
-        return nil
     }
 
     private static func isNoise(_ sense: Sense) -> Bool {
-        noisePOS.contains(sense.partOfSpeech.lowercased()) || sense.definition.contains(formOf)
+        if noisePOS.contains(sense.partOfSpeech.lowercased()) { return true }
+        // Abbreviations and the like name a word in their own right; only their wording
+        // (as before the links were read) marks them.
+        if let f = sense.formOf, f.kind != .other { return true }
+        return sense.definition.contains(formOfWording)
     }
 
     /// The definition line whose words best match this sense's text.
-    private static func bestTag(for sense: Sense, in tags: [SenseTag]?) -> SenseTag? {
+    static func bestTag(for sense: Sense, in tags: [SenseTag]?) -> SenseTag? {
         guard let tags, !tags.isEmpty else { return nil }
         let w = words(sense.definition)
         let best = tags.max { overlap(w, $0.words) < overlap(w, $1.words) }

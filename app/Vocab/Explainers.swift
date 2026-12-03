@@ -82,9 +82,13 @@ enum GeneralPrompt {
     If you are unsure of a fact, say so rather than guess.
     """
 
-    static func user(question: String, previous: (question: String, answer: String)?) -> String {
-        guard let previous else { return question }
-        return "EARLIER QUESTION: \(previous.question)\n\nEARLIER ANSWER: \(previous.answer)\n\nFOLLOW-UP: \(question)"
+    /// `about`: the word the conversation is about (Search's card), so a typed question
+    /// like "is it formal?" knows what "it" is.
+    static func user(question: String, previous: (question: String, answer: String)?,
+                     about word: String? = nil) -> String {
+        let topic = word.map { "WORD: \($0)\n\n" } ?? ""
+        guard let previous else { return word == nil ? question : topic + "QUESTION: \(question)" }
+        return topic + "EARLIER QUESTION: \(previous.question)\n\nEARLIER ANSWER: \(previous.answer)\n\nFOLLOW-UP: \(question)"
     }
 }
 

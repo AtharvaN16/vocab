@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search Key</title>
+<style>
+.app {
+  --page: #f6f6f6; --card: #e4e4e4; --control: #d5d5d5;
+  --ink: #121212; --ink2: #424242; --ink3: #808080; --ink4: #a3a3a3;
+  /* RaisedFace (WordPills.swift) */
+  --rf1: #ffffff; --rf2: #f1f1f1; --rhi: rgba(255,255,255,.85); --rlip: rgba(0,0,0,.06);
+  --redge: rgba(0,0,0,.14); --rdrop: rgba(0,0,0,.08); --rdrop2: rgba(0,0,0,.064);
+  /* RaisedKey (WordDetailView.swift), on a coloured fill */
+  --hi: rgba(255,255,255,.45); --lip: rgba(0,0,0,.18); --edge: rgba(0,0,0,.12);
+  --drop: rgba(0,0,0,.14); --drop2: rgba(0,0,0,.10);
+  --well: #e9e9e9; --wellsh: rgba(0,0,0,.16); --wellrim: rgba(255,255,255,.9);
+  --grain-op: .09;
+}
+.app[data-theme="dark"] {
+  --page: #000000; --card: #1c1c1c; --control: #292929;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b;
+  --rf1: #3b3b3b; --rf2: #2b2b2b; --rhi: rgba(255,255,255,.16); --rlip: rgba(0,0,0,.35);
+  --redge: rgba(255,255,255,.07); --rdrop: rgba(0,0,0,.35); --rdrop2: rgba(0,0,0,.28);
+  --hi: rgba(255,255,255,.25); --lip: rgba(0,0,0,.18); --edge: rgba(0,0,0,.3);
+  --drop: rgba(0,0,0,.4); --drop2: rgba(0,0,0,.35);
+  --well: #0d0d0d; --wellsh: rgba(0,0,0,.9); --wellrim: rgba(255,255,255,.09);
+  --grain-op: .06;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --bg: var(--background, #ffffff);
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: var(--background, #111111); --fg: var(--foreground, #f0f0f0); --muted-fg: var(--muted-foreground, #a0a0a0); } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 12px 16px 24px; font-family: var(--font-sans, var(--sf)); color: var(--fg); background: var(--bg); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1060px; margin: 0 auto; }
+@media (max-width: 780px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+/* Panel */
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 14px; max-width: 500px; min-height: 63px; }
+.zoom { display: flex; gap: 10px; max-width: 520px; margin: 0 0 14px; }
+.zoom figure { flex: 1; margin: 0; height: 200px; border-radius: 18px; background: var(--page); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+.zoom figure > div { transform: scale(2.4); }
+.zoom figure > div:has(.wide) { transform: scale(1.4); }
+.zoom figcaption { position: absolute; left: 12px; top: 10px; font-size: 11px; font-weight: 600; color: var(--ink3); font-family: var(--sf); }
+.grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-width: 520px; margin: 0 0 16px; }
+@media (max-width: 460px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+.grid button { background: none; border: 1px solid var(--line); border-radius: 14px; padding: 5px 5px 4px; cursor: pointer; display: grid; justify-items: center; gap: 4px; color: var(--muted-fg); font: inherit; font-size: 11px; font-weight: 600; }
+.grid button[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); }
+.tile { width: 100%; height: 78px; border-radius: 10px; background: var(--page); display: flex; align-items: center; justify-content: center; overflow: hidden; pointer-events: none; }
+.tile > div { transform: scale(.8); }
+.tile > div:has(.wide) { transform: scale(.55); }
+.grid .v { height: 12px; }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 16px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; max-width: 500px; line-height: 1.5; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; max-width: 540px; }
+.tl { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; flex-basis: 100%; margin: 6px 0 -2px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 24px; padding: 2px; }
+.seg button { white-space: nowrap; font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.sw { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+.sw button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent; padding: 3px; background: none; cursor: pointer; }
+.sw button span { display: block; width: 100%; height: 100%; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); }
+.sw button[aria-pressed="true"] { border-color: var(--fg); }
+.btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--fg); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+
+/* Phone: iPhone 11 Pro, 375 × 812 */
+.stage { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); border-radius: calc(50px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .8; flex: none; }
+@media (max-width: 420px) { .stage { --s: .78; } }
+.screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.notch { position: absolute; top: 0; left: 50%; width: 210px; height: 30px; margin-left: -105px; background: #000; border-radius: 0 0 20px 20px; z-index: 30; }
+.clock { position: absolute; top: 14px; left: 30px; font-size: 15px; font-weight: 600; z-index: 30; }
+.chrome { position: absolute; top: 52px; left: 16px; right: 16px; height: 44px; display: flex; align-items: center; justify-content: space-between; z-index: 5; font-size: 20px; font-weight: 700; }
+.chrome svg { width: 24px; height: 24px; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.card { position: absolute; left: 16px; top: 110px; width: 343px; height: 560px; border-radius: 28px; background: var(--card); padding: 32px; overflow: hidden; isolation: isolate; }
+.card::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain-op);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.cw { font-size: 44px; font-weight: 700; letter-spacing: -.6px; line-height: 1.1; margin: 0 0 20px; }
+.cd { font-size: 30px; font-weight: 600; line-height: 1.15; color: var(--ink3); margin: 0; letter-spacing: -.3px; }
+.bar { position: absolute; left: 16px; right: 16px; bottom: 44px; height: 64px; display: flex; align-items: center; justify-content: space-between; }
+.ctr { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ctr span { color: var(--ink3); }
+
+/* ── The key ───────────────────────────────────────────────
+   --af / --ag: the chosen accent's fill and glyph (Accent in Theme.swift). */
+.kw { display: inline-grid; place-items: center; }
+.k { width: 64px; height: 64px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; position: relative;
+  color: var(--ag); background: var(--af); cursor: pointer; font: 600 18px/1 var(--sf); letter-spacing: -.2px; white-space: nowrap;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: transform 200ms cubic-bezier(.2,.9,.3,1), box-shadow 200ms cubic-bezier(.2,.9,.3,1), background 200ms, opacity 200ms; }
+.k.down { transition-duration: 120ms; }
+.k.wide { width: auto; padding: 0 28px; }
+.k svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; fill: none; flex: none; position: relative; z-index: 2; }
+.k .t { position: relative; z-index: 2; }
+.k::before, .k::after { content: none; position: absolute; border-radius: inherit; pointer-events: none; transition: opacity 200ms, background 200ms, box-shadow 200ms; }
+
+/* Today: flat accent, scale on press */
+.s-flat.down { transform: scale(.94); }
+
+/* a. Lit key: RaisedKey in the accent */
+.s-lit { background: linear-gradient(color-mix(in srgb, var(--af), white 10%), color-mix(in srgb, var(--af), black 5%));
+  box-shadow: inset 0 1px 0 var(--hi), inset 0 -1px 0 var(--lip), 0 0 0 .5px var(--edge), 0 1px 1px var(--drop), 0 2px 3px var(--drop2); }
+.s-lit.down { background: var(--af); box-shadow: inset 0 0 0 0 transparent, inset 0 0 0 0 transparent, 0 0 0 .5px var(--edge), 0 0 0 transparent, 0 0 0 transparent; transform: translateY(1px) scale(.97); }
+
+/* b. White key: RaisedFace, like the word page's pills and hold-to-add */
+.s-white { color: var(--ink); background: linear-gradient(var(--rf1), var(--rf2));
+  box-shadow: inset 0 1px 0 var(--rhi), inset 0 -1px 0 var(--rlip), 0 0 0 .5px var(--redge), 0 1px 1px var(--rdrop), 0 2px 3px var(--rdrop2); }
+.s-white.down { background: var(--rf2); box-shadow: inset 0 0 0 0 transparent, inset 0 0 0 0 transparent, 0 0 0 .5px var(--redge), 0 0 0 transparent, 0 0 0 transparent; transform: translateY(1px) scale(.97); }
+
+/* c. Keycap with a side: a visible skirt under the face */
+.s-side { --sd: color-mix(in srgb, var(--af), black 32%); transform: translateY(-3px);
+  background: linear-gradient(color-mix(in srgb, var(--af), white 14%), color-mix(in srgb, var(--af), white 4%));
+  box-shadow: inset 0 1px 0 var(--hi), inset 0 -1px 0 rgba(0,0,0,.14), 0 0 0 .5px var(--edge), 0 6px 0 var(--sd), 0 6px 0 .5px var(--edge), 0 9px 10px -3px var(--drop); }
+.s-side.down { transform: translateY(3px);
+  box-shadow: inset 0 1px 0 var(--hi), inset 0 -1px 0 rgba(0,0,0,.14), 0 0 0 .5px var(--edge), 0 1px 0 var(--sd), 0 1px 0 .5px var(--edge), 0 2px 3px -1px var(--drop); }
+
+/* d. Dished cap: a convex rim around a scooped centre */
+.s-dish { background: linear-gradient(color-mix(in srgb, var(--af), white 14%), color-mix(in srgb, var(--af), black 8%));
+  box-shadow: inset 0 1px 0 var(--hi), 0 0 0 .5px var(--edge), 0 1px 1px var(--drop), 0 2px 3px var(--drop2); }
+.s-dish::before { content: ""; inset: 6px; background: linear-gradient(color-mix(in srgb, var(--af), black 10%), color-mix(in srgb, var(--af), white 10%));
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.22), 0 .5px 0 rgba(255,255,255,.18); }
+.s-dish.down { background: var(--af); box-shadow: inset 0 0 0 transparent, 0 0 0 .5px var(--edge), 0 0 0 transparent, 0 0 0 transparent; transform: translateY(1px) scale(.97); }
+.s-dish.down::before { box-shadow: inset 0 1.5px 3px rgba(0,0,0,.3), 0 0 0 transparent; }
+
+/* e. Square keycap: a keyboard key, continuous corners, short side, dished */
+.s-sq { border-radius: 20px; --sd: color-mix(in srgb, var(--af), black 32%); transform: translateY(-2px);
+  background: linear-gradient(color-mix(in srgb, var(--af), white 14%), color-mix(in srgb, var(--af), white 4%));
+  box-shadow: inset 0 1px 0 var(--hi), 0 0 0 .5px var(--edge), 0 4px 0 var(--sd), 0 4px 0 .5px var(--edge), 0 7px 8px -3px var(--drop); }
+.s-sq::before { content: ""; inset: 5px 6px 7px; border-radius: 15px; background: linear-gradient(color-mix(in srgb, var(--af), black 6%), color-mix(in srgb, var(--af), white 10%));
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.18); }
+.s-sq.down { transform: translateY(2px);
+  box-shadow: inset 0 1px 0 var(--hi), 0 0 0 .5px var(--edge), 0 0 0 var(--sd), 0 0 0 .5px var(--edge), 0 1px 2px -1px var(--drop); }
+
+/* f. Key in a well: the lit key sits in a socket cut into the page */
+.well { padding: 6px; border-radius: 999px; background: var(--well); display: inline-grid; place-items: center;
+  box-shadow: inset 0 1.5px 3px var(--wellsh), inset 0 -1px 0 var(--wellrim); }
+.well.sq { border-radius: 26px; }
+.s-well { background: linear-gradient(color-mix(in srgb, var(--af), white 10%), color-mix(in srgb, var(--af), black 5%));
+  box-shadow: inset 0 1px 0 var(--hi), inset 0 -1px 0 var(--lip), 0 0 0 .5px var(--edge), 0 1px 1px var(--drop), 0 3px 4px var(--drop2); }
+.s-well.down { background: var(--af); box-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 0 0 0 .5px var(--edge), 0 0 0 transparent, 0 0 0 transparent; transform: translateY(1.5px) scale(.96); }
+
+/* g. Labelled key: the lit key, wide, with the word, as wide as Study */
+/* (uses .s-lit with .wide) */
+
+/* h. Bezel: a white raised ring holding a recessed accent disc */
+.s-bezel { color: var(--ag); background: linear-gradient(var(--rf1), var(--rf2));
+  box-shadow: inset 0 1px 0 var(--rhi), inset 0 -1px 0 var(--rlip), 0 0 0 .5px var(--redge), 0 1px 1px var(--rdrop), 0 2px 3px var(--rdrop2); }
+.s-bezel::before { content: ""; inset: 6px; background: var(--af); box-shadow: inset 0 1px 2px rgba(0,0,0,.28), 0 .5px 0 rgba(255,255,255,.5); }
+.app[data-theme="dark"] .s-bezel::before { box-shadow: inset 0 1px 2px rgba(0,0,0,.5), 0 .5px 0 rgba(255,255,255,.06); }
+.s-bezel.down { background: var(--rf2); box-shadow: inset 0 0 0 transparent, inset 0 0 0 transparent, 0 0 0 .5px var(--redge), 0 0 0 transparent, 0 0 0 transparent; transform: translateY(1px) scale(.97); }
+
+/* i. Dome: convex, lit from above with a soft highlight */
+.s-dome { background: radial-gradient(120% 95% at 50% 8%, color-mix(in srgb, var(--af), white 20%) 0%, var(--af) 58%, color-mix(in srgb, var(--af), black 16%) 100%);
+  box-shadow: inset 0 -2px 3px rgba(0,0,0,.14), 0 0 0 .5px var(--edge), 0 1px 1px var(--drop), 0 3px 6px var(--drop2); }
+.s-dome::before { content: ""; top: 3px; left: 16%; right: 16%; height: 42%; border-radius: 50% / 60% 60% 40% 40%;
+  background: linear-gradient(rgba(255,255,255,.38), rgba(255,255,255,0)); }
+.s-dome.wide::before { left: 10%; right: 10%; }
+.s-dome.down { box-shadow: inset 0 -1px 2px rgba(0,0,0,.1), 0 0 0 .5px var(--edge), 0 0 0 transparent, 0 1px 1px var(--drop2); transform: translateY(1px) scale(.97); }
+.s-dome.down::before { opacity: .45; }
+
+@media (prefers-reduced-motion: reduce) { .k { transition-property: box-shadow, background, opacity; } .k.down { transform: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage"><div class="screen app" id="screen"></div></div>
+  <div class="panel">
+    <p class="round" id="round">Deck · bottom right · press the key on the phone</p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <div class="zoom app" id="zoom"></div>
+    <div class="grid app" id="grid"></div>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous">←</button>
+      <span class="count" id="count"></span>
+      <button id="next" aria-label="Next">→</button>
+    </div>
+    <div class="verdict"><button data-v="up" aria-label="Like">👍</button><button data-v="down" aria-label="Dislike">👎</button></div>
+    <p class="tally" id="tally"></p>
+    <div class="tools">
+      <span class="tl">Accent (menu setting)</span>
+      <div class="sw" id="accent"></div>
+      <span class="tl">Appearance · button</span>
+      <div class="seg" id="theme"><button data-k="light">Light</button><button data-k="dark">Dark</button></div>
+      <div class="seg" id="mode"><button data-k="search">Search (deck)</button><button data-k="study">Study (in a collection)</button></div>
+      <button class="btn" id="copy">Copy choices</button>
+    </div>
+  </div>
+</div>
+<script>
+// Accent tones from Theme.swift: fill (light, dark), glyph (light, dark).
+const ACC = {
+  ink: ['Ink', '#121212', '#F5F5F5', '#FFFFFF', '#000000'],
+  graphite: ['Graphite', '#3A3A3C', '#B8B8BE', '#FFFFFF', '#000000'],
+  grey: ['Grey', '#E6E6E6', '#292929', '#121212', '#F5F5F5'],
+  ultramarine: ['Ultramarine', '#2B44D6', '#6C82F2', '#FFFFFF', '#121212'],
+  forest: ['Forest', '#1E6B47', '#5DBB8A', '#FFFFFF', '#121212'],
+  plum: ['Plum', '#5E2B96', '#A47BDE', '#FFFFFF', '#121212'],
+  teal: ['Teal', '#0B6E73', '#39B0B2', '#FFFFFF', '#121212'],
+  saffron: ['Saffron', '#C98A12', '#D9A42E', '#121212', '#121212'],
+  orange: ['Orange', '#C44C23', '#E66D37', '#FFFFFF', '#121212'],
+  chartreuse: ['Chartreuse', '#9EBC2D', '#D4F55A', '#121212', '#121212'],
+};
+const GLASS = '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>';
+
+const O = [
+  { n: 'Today (flat)', s: 'flat', ref: true, w: 'For reference: the solid accent circle the deck has now. It shrinks to 0.94 on press and has no edge or shadow.' },
+  { n: 'Lit key', s: 'lit', w: 'The app’s <b>RaisedKey</b> (the mint key in hold-to-add), filled with your accent. It’s a little lighter at the top, with a thin highlight along the top edge, a darker lip at the bottom and a tight 1–2 pt shadow. Pressed, it goes flat and sinks 1 pt. This is the smallest step from today.' },
+  { n: 'White key', s: 'white', w: 'The neutral <b>RaisedFace</b> from the word page’s pills and the Add key: white in light mode, raised grey in dark, with an ink glass. <b>It ignores the accent</b>, so it matches the other raised keys exactly but loses the colour you chose in the menu.' },
+  { n: 'Keycap with a side', s: 'side', w: 'The face sits on a visible 6 pt skirt in a darker shade of the accent, so you can see how tall it is. Pressed, it travels all the way down onto its base. It feels the most physical and clicky, and has the most movement.' },
+  { n: 'Dished cap', s: 'dish', w: 'A convex rim around a scooped-out centre, darker at the top and lighter at the bottom, like the dip on a keyboard key. The glass sits in the dish. On a 64 pt circle the depth comes from shading alone; it doesn’t lift any higher than the lit key.' },
+  { n: 'Square keycap', s: 'sq', sq: true, w: 'Changes the shape: a 64 pt key with continuous 20 pt corners, a short 4 pt side and a dished top, like a key lifted off a keyboard. This breaks the app’s rule that every button is a pill, and Study turns into a rounded rectangle to match.' },
+  { n: 'Key in a well', s: 'well', well: true, w: 'The lit key sits in a socket cut into the page: a 6 pt recessed ring with an inner shadow at the top and a light rim at the bottom. Pressed, it sinks into the socket. The footprint grows to 76 pt, but the key itself stays 64.' },
+  { n: 'Labelled key', s: 'lit', wide: true, w: 'The lit key, made wide with the word: glass + “Search”, the same height and padding as Study. The bottom-right button then has one shape whether you’re in the deck or in a collection, and it says what it does.' },
+  { n: 'Bezel', s: 'bezel', w: 'A white raised ring (RaisedFace) holding a recessed accent disc, like a button set into a housing. The neutral raised ring matches the other keys while the accent stays inside, so there are two materials in one button.' },
+  { n: 'Dome', s: 'dome', w: 'Convex: lit from above, with a soft highlight across the top third and the edges shading off. It reads as rounded rather than flat-topped. It’s the most skeuomorphic option here; the highlight dims when pressed.' },
+];
+
+const S = { i: 1, accent: 'ink', theme: 'light', mode: 'search', votes: {} };
+try { Object.assign(S, JSON.parse(localStorage.getItem('search-key-picker') || '{}')); } catch (e) {}
+if (!ACC[S.accent]) S.accent = 'ink';
+if (!O[S.i]) S.i = 1;
+const save = () => { try { localStorage.setItem('search-key-picker', JSON.stringify(S)); } catch (e) {} };
+
+function vars() {
+  const a = ACC[S.accent], d = S.theme === 'dark';
+  return `--af:${d ? a[2] : a[1]};--ag:${d ? a[4] : a[3]}`;
+}
+// One key in option `o`. `down` freezes it pressed.
+function key(o, { down = false, live = false } = {}) {
+  const study = S.mode === 'study';
+  const wide = study || o.wide;
+  const inner = study ? '<span class="t">Study</span>' : (o.wide ? `${GLASS}<span class="t">Search</span>` : GLASS);
+  const k = `<span class="k s-${o.s}${wide ? ' wide' : ''}${down ? ' down' : ''}"${live ? ' data-live' : ''} role="button" aria-label="${study ? 'Study' : 'Search'}">${inner}</span>`;
+  return `<div class="kw" style="${vars()}">${o.well ? `<span class="well${o.sq ? ' sq' : ''}">${k}</span>` : k}</div>`;
+}
+
+const $ = id => document.getElementById(id);
+const L = k => String.fromCharCode(97 + k - 1);   // option 0 is the reference
+const label = k => O[k].ref ? '–' : L(k) + '.';
+const VOTE = { up: '👍', down: '👎' };
+
+function renderScreen() {
+  const el = $('screen'), o = O[S.i];
+  el.dataset.theme = S.theme;
+  const study = S.mode === 'study';
+  el.innerHTML = `<div class="notch"></div><div class="clock">9:41</div>
+    <div class="chrome"><svg viewBox="0 0 24 24">${study ? '<path d="M15 5l-7 7 7 7"/>' : '<path d="M3 6h18M3 12h18M3 18h18"/>'}</svg>${study ? '<span>All words</span><span style="width:24px"></span>' : ''}</div>
+    <div class="card"><p class="cw">Lambent</p><p class="cd">Softly bright or radiant; playing lightly over a surface</p></div>
+    <div class="bar"><span class="ctr">3<span>/20</span></span>${key(o, { live: true })}</div>`;
+}
+function renderPanel() {
+  const o = O[S.i];
+  $('name').textContent = o.ref ? o.n : `${L(S.i)}. ${o.n}`;
+  $('desc').innerHTML = o.w;
+  $('count').textContent = o.ref ? 'today' : `${S.i} / ${O.length - 1}`;
+  for (const id of ['zoom', 'grid']) $(id).dataset.theme = S.theme;
+  $('zoom').innerHTML = `<figure><figcaption>Rest</figcaption>${key(o)}</figure><figure><figcaption>Pressed</figcaption>${key(o, { down: true })}</figure>`;
+  $('grid').innerHTML = O.map((x, k) => `<button data-k="${k}" aria-pressed="${k === S.i}"><span class="tile">${key(x)}</span>${label(k)} ${x.ref ? 'today' : ''}<span class="v">${S.votes[k] ? VOTE[S.votes[k]] : ''}</span></button>`).join('');
+  $('accent').innerHTML = Object.entries(ACC).map(([k, a]) => `<button data-k="${k}" aria-pressed="${k === S.accent}" title="${a[0]}"><span style="background:${S.theme === 'dark' ? a[2] : a[1]}"></span></button>`).join('');
+  document.querySelectorAll('.verdict button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.v === S.votes[S.i]); b.disabled = !!o.ref; b.style.opacity = o.ref ? .35 : 1; });
+  const liked = O.map((x, k) => S.votes[k] === 'up' ? `${L(k)}. ${x.n}` : null).filter(Boolean);
+  $('tally').textContent = liked.length ? `Liked: ${liked.join(' · ')}` : 'Press the key on the phone to feel each one. Tap 👍 on the ones you like; arrows, ← →, or the tiles to move.';
+  for (const g of ['theme', 'mode']) $(g).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S[g]));
+}
+function render() { renderPanel(); renderScreen(); save(); }
+
+const step = d => { S.i = (S.i + d + O.length) % O.length; render(); };
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+$('grid').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k == null) return; S.i = +k; render(); };
+$('accent').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S.accent = k; render(); };
+for (const g of ['theme', 'mode']) $(g).onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S[g] = k; render(); };
+document.querySelector('.verdict').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (!v || O[S.i].ref) return; S.votes[S.i] = S.votes[S.i] === v ? undefined : v; render(); };
+document.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+
+// Press the live key on the phone: down on touch, up on release.
+const screen = $('screen');
+const up = () => screen.querySelectorAll('.k.down').forEach(k => k.classList.remove('down'));
+screen.addEventListener('pointerdown', e => { const k = e.target.closest('.k[data-live]'); if (k) { k.classList.add('down'); e.preventDefault(); } });
+addEventListener('pointerup', up); addEventListener('pointercancel', up);
+screen.addEventListener('pointerleave', up);
+
+$('copy').onclick = () => {
+  const votes = O.map((x, k) => S.votes[k] ? `${L(k)}. ${x.n} ${VOTE[S.votes[k]]}` : null).filter(Boolean);
+  const o = O[S.i];
+  const text = `Search key: showing ${o.ref ? 'today' : L(S.i) + '. ' + o.n} · accent ${ACC[S.accent][0]} · ${S.theme}\n${votes.length ? 'Votes: ' + votes.join(', ') : 'No votes'}`;
+  const b = $('copy');
+  (navigator.clipboard?.writeText(text) || Promise.reject()).then(() => { b.textContent = 'Copied'; }, () => { prompt('Copy:', text); }).finally(() => setTimeout(() => b.textContent = 'Copy choices', 1400));
+};
+render();
+</script>
+</body>
+</html>

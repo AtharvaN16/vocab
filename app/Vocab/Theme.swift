@@ -141,6 +141,9 @@ extension ShapeStyle where Self == Color {
     static var ink4: Color { Theme.ink(light: 0.50, dark: 0.42) }
     /// Fainter still: empty-state messages ("No examples added yet."), present but quiet.
     static var ink5: Color { Theme.ink(light: 0.68, dark: 0.26) }
+    /// Halfway between ink2 and ink3: an action set inside a sentence (an empty section's
+    /// Generate and add), half a step under the section heading's ink2.
+    static var inkAction: Color { Theme.ink(light: 0.275, dark: 0.70) }
 }
 
 /// User-chosen appearance. `.system` follows the device's light/dark setting.
@@ -433,12 +436,17 @@ struct CardFace: View {
     private let alsoMeans: [String]
     /// Search's forming card: how many more definitions the entry has, said small at the foot.
     private let moreCount: Int
+    /// Search's forming card: the word as typed when the card is the word it points at.
+    private let searched: String?
     /// The word's line width, which sets how far a long word (and so the definition) shrinks.
     @State private var titleWidth: CGFloat = 0
     /// Where the corner heart's top edge falls, measured from the top of the definition's slot.
     /// It depends only on the card and the word above, never on the definition, so reserving
     /// room for the heart can't feed back into it.
     @State private var heartTop: CGFloat = .infinity
+    /// Lettered definitions' size, from the hidden fitting pass; nil until it has run.
+    @State private var letteredFit: CGFloat?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let space = "cardFace"
     private static let heartSize: CGFloat = 44
@@ -459,13 +467,15 @@ struct CardFace: View {
         loading = 0
         alsoMeans = []
         moreCount = 0
+        searched = nil
     }
 
     /// The same card for a word that isn't saved yet (Ask's and Search's forming card).
     /// `restingLight`: a stand-in for a deck card (the fade-delete copy) carries its light at
     /// rest, so swapping it in changes nothing on screen.
     init(title: String, definition: String?, definitionIn: Double = 1,
-         loading: Double = 0, alsoMeans: [String] = [], moreCount: Int = 0, restingLight: Bool = false) {
+         loading: Double = 0, alsoMeans: [String] = [], moreCount: Int = 0, searched: String? = nil,
+         restingLight: Bool = false) {
         word = nil
         surface = true
         self.title = title
@@ -477,6 +487,7 @@ struct CardFace: View {
         self.loading = loading
         self.alsoMeans = alsoMeans
         self.moreCount = moreCount
+        self.searched = searched
     }
 
     var body: some View {
@@ -488,56 +499,69 @@ struct CardFace: View {
         // the same factor so it never reads larger than the word.
         let wordScale = CardTitle.scale(for: text, width: titleWidth)
         let definitionSize = max(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale, Theme.cardDefinitionSize * wordScale)
+        // Two definitions, lettered (Search's card), at the largest size where the word and both
+        // fit. The word keeps the deck card's proportion to them (44 : 30): beside 24 pt
+        // definitions it is 35 pt, not 44. `fit` is that size, found by a hidden pass over the
+        // same layout (`fitter`); 0 means even 22 pt is too big and the card keeps just the first.
+        let letteredMode = meaning != nil && !alsoMeans.isEmpty
+        let fit = letteredMode ? letteredFit : nil
+        let fitScale = fit.map { $0 > 0 ? min(wordScale, $0 / Theme.cardDefinitionSize) : wordScale } ?? wordScale
         VStack(alignment: .leading, spacing: 14) {
-            CardTitle(text: text, scale: wordScale)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w in
-                    if abs(w - titleWidth) > 0.5 { titleWidth = w }
-                }
-                .padding(.bottom, 6)
-            // The placeholder and the definition share the slot, so one crossfades into the other.
-            if meaning != nil || loading > 0 {
-                ZStack(alignment: .topLeading) {
-                    if loading > 0 {
-                        DefinitionSkeleton()
-                            .opacity(loading)
-                            .transition(.opacity)
-                    }
-                    if let meaning {
-                        Group {
-                            if alsoMeans.isEmpty {
-                                single(meaning, size: definitionSize)
-                            } else {
-                                // Two definitions, lettered, at the largest size where both fit;
-                                // when even 22 pt is too big, the card keeps just the first.
-                                ViewThatFits(in: .vertical) {
-                                    ForEach(Self.listSizes(wordScale: wordScale), id: \.self) { size in
-                                        lettered([meaning] + alsoMeans, size: size)
-                                    }
-                                    single(meaning, size: definitionSize)
-                                }
-                                .frame(maxHeight: .infinity, alignment: .topLeading)
-                            }
+            // One word view in every mode, so when the definitions arrive it eases down to its
+            // new size rather than being swapped for a smaller copy.
+            VStack(alignment: .leading, spacing: 14) {
+                wordTitle(text, scale: wordScale, factor: fitScale / wordScale)
+                if let meaning, letteredMode {
+                    Group {
+                        if let fit, fit > 0 {
+                            lettered([meaning] + alsoMeans, size: fit)
+                        } else {
+                            single(meaning, size: definitionSize)
                         }
-                        .opacity(definitionIn)
-                        .blur(radius: 6 * (1 - definitionIn))
-                        .offset(y: 8 * (1 - definitionIn))
-                        .transition(.opacity)
+                    }
+                    // Hidden until the fitting pass has picked the size, so it never shows at a
+                    // size it won't keep.
+                    .opacity(fit == nil ? 0 : 1)
+                    .modifier(Arriving(on: definitionIn))
+                    .transition(.opacity)
+                } else if meaning != nil || loading > 0 {
+                    // The placeholder and the definition share the slot, so one crossfades into the other.
+                    ZStack(alignment: .topLeading) {
+                        if loading > 0 {
+                            DefinitionSkeleton()
+                                .opacity(loading)
+                                .transition(.opacity)
+                        }
+                        if let meaning {
+                            single(meaning, size: definitionSize)
+                                .modifier(Arriving(on: definitionIn))
+                                .transition(.opacity)
+                        }
+                    }
+                    // A favorite's definition that would run under the corner heart ends above it
+                    // instead, shrinking further to fit (heart-overlap-picker.html, "Make room").
+                    .modifier(HeartRoom(heartTop: favorite ? heartTop : nil))
+                    .onGeometryChange(for: CGFloat.self) { g in
+                        (g.bounds(of: .named(Self.space))?.maxY ?? 0) - Self.heartFromFoot
+                    } action: { y in
+                        if abs(y - heartTop) > 0.5 { heartTop = y }
                     }
                 }
-                // A favorite's definition that would run under the corner heart ends above it
-                // instead, shrinking further to fit (heart-overlap-picker.html, "Make room").
-                .modifier(HeartRoom(heartTop: favorite ? heartTop : nil))
-                .onGeometryChange(for: CGFloat.self) { g in
-                    (g.bounds(of: .named(Self.space))?.maxY ?? 0) - Self.heartFromFoot
-                } action: { y in
-                    if abs(y - heartTop) > 0.5 { heartTop = y }
-                }
-                // Lettered definitions take the room above the foot, so they can measure it.
-                .layoutPriority(alsoMeans.isEmpty ? 0 : 1)
             }
+            // Lettered definitions take the room above the foot, and the fitting pass measures it.
+            .frame(maxHeight: letteredMode ? .infinity : nil, alignment: .topLeading)
+            .background(alignment: .topLeading) {
+                if let meaning, letteredMode {
+                    fitter(text, definitions: [meaning] + alsoMeans, wordScale: wordScale,
+                           single: definitionSize)
+                }
+            }
+            .layoutPriority(letteredMode ? 1 : 0)
             Spacer(minLength: 0)
-            if moreCount > 0, meaning != nil {
-                Text("+\(moreCount) more")
+            let foot = [searched.map { "from \($0)" }, moreCount > 0 ? "+\(moreCount) more" : nil]
+                .compactMap { $0 }.joined(separator: " · ")
+            if !foot.isEmpty, meaning != nil {
+                Text(foot)
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.ink4)
                     .frame(maxWidth: .infinity)
@@ -574,6 +598,49 @@ struct CardFace: View {
                     .accessibilityLabel("Favorited")
             }
         }
+    }
+
+    /// The card's word. It measures the width it has, which sets how far a long word shrinks.
+    /// `factor` shrinks it further beside lettered definitions, and eases when it changes (0.6s,
+    /// no bounce), so the word settles to its size gently as they come in. Only `factor`
+    /// animates: a long word fitting itself to the card (`scale`) is never seen to shrink.
+    private func wordTitle(_ text: String, scale: CGFloat, factor: CGFloat) -> some View {
+        EasedCardTitle(text: text, scale: scale, factor: factor)
+            .animation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0), value: factor)
+            // No content crossfade: the eased size is a new font every frame, and crossfading
+            // each one into the next smeared the word soft and grey until it settled.
+            .contentTransition(.identity)
+            // Search's card can become the word its entry points at ("brambles" →
+            // bramble) as the definition arrives: a different word crossfades in whole.
+            .id(text)
+            .transition(.opacity)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w in
+                if abs(w - titleWidth) > 0.5 { titleWidth = w }
+            }
+            .padding(.bottom, 6)
+    }
+
+    /// The same word and definitions at each lettered size, largest first, never drawn: the
+    /// first that fits the slot's height reports its size into `letteredFit` (0 for the
+    /// single-definition fallback).
+    private func fitter(_ text: String, definitions: [String], wordScale: CGFloat, single size: CGFloat) -> some View {
+        ViewThatFits(in: .vertical) {
+            ForEach(Self.listSizes(wordScale: wordScale), id: \.self) { d in
+                VStack(alignment: .leading, spacing: 14) {
+                    CardTitle(text: text, scale: min(wordScale, d / Theme.cardDefinitionSize)).padding(.bottom, 6)
+                    lettered(definitions, size: d)
+                }
+                .onAppear { letteredFit = d }
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                CardTitle(text: text, scale: wordScale).padding(.bottom, 6)
+                single(definitions[0], size: size)
+            }
+            .onAppear { letteredFit = 0 }
+        }
+        .hidden()
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
     }
 
     /// One definition, as the card has always shown it: 30 pt, shrinking to fit down to 22.
@@ -697,6 +764,32 @@ private struct DefinitionSkeleton: View {
         .padding(.top, 7)
         .accessibilityHidden(true)
     }
+}
+
+/// The definition coming in after the word (Ask's and Search's forming card): rising a few
+/// points as it focuses. The deck always shows it in full (`on` = 1).
+private struct Arriving: ViewModifier {
+    let on: Double
+    func body(content: Content) -> some View {
+        content
+            .opacity(on)
+            .blur(radius: 6 * (1 - on))
+            .offset(y: 8 * (1 - on))
+    }
+}
+
+/// `CardTitle` at `scale × factor`, where only `factor` animates: each frame of a change lays
+/// the word out at the in-between size, so it shrinks smoothly instead of crossfading sizes,
+/// and the text under it follows.
+private struct EasedCardTitle: View, Animatable {
+    let text: String
+    let scale: CGFloat
+    var factor: CGFloat
+    var animatableData: CGFloat {
+        get { factor }
+        set { factor = newValue }
+    }
+    var body: some View { CardTitle(text: text, scale: scale * factor) }
 }
 
 /// A card's word: 44 pt, shrinking to fit its line down to 32 pt (a phrase may take two

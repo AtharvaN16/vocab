@@ -24,76 +24,82 @@ struct PillContext {
 
 // MARK: - Look
 
+/// The word page's add pill (`HoldToAdd`), scaled to sit in the answer's 20 pt text: a dull
+/// grey capsule led by a small raised round button with a plus; added, it fills like a saved word.
 /// Nonisolated: the placeholder's drawing closure can run on SwiftUI's async renderer.
 nonisolated enum WordPill {
-    static let height: CGFloat = 30
-    static let labelSize: CGFloat = 17
-    static let iconWidth: CGFloat = 12
+    /// The word page's 44 pt pill and 28 pt button, at about 0.73.
+    static let height: CGFloat = 32
+    static let button: CGFloat = 22
+    static let labelSize: CGFloat = 16
+    /// The button sits as far in from the pill's edge as from its top and bottom.
+    static var lead: CGFloat { (height - button) / 2 }
+    static let gap: CGFloat = 6
+    static let trailing: CGFloat = 13
     private static let labelFont = UIFont.systemFont(ofSize: labelSize, weight: .semibold)
 
-    /// The pill's footprint. Example pills are sized for "Added" so the line never
-    /// reflows when the label changes.
+    /// The pill's footprint, kept once added (the label centres in it) so the answer never
+    /// reflows. Example pills are sized for "Added" so the label can change without reflow too.
     static func size(for tag: PillTag) -> CGSize {
         let text = tag.kind == .word ? tag.payload : "Added"
         let w = (text as NSString).size(withAttributes: [.font: labelFont]).width
-        return CGSize(width: ceil(10 + iconWidth + 5 + w + 12), height: height)
+        return CGSize(width: ceil(lead + button + gap + w + trailing), height: height)
     }
 
     /// Reserves the pill's place in the answer text, so it wraps like a word. The
     /// button itself is laid over this spot (see `PillOverlay`).
     static func placeholder(_ tag: PillTag) -> Text {
         Text(Image(size: size(for: tag), label: Text(tag.kind == .word ? tag.payload : "Add")) { _ in })
-            .baselineOffset(-7)
+            // Centred on the 20 pt text's capitals.
+            .baselineOffset(-9)
             .customAttribute(tag)
     }
 }
 
-/// A neutral raised key: white in light mode, grey in dark, with a bare plus before
-/// the label. Once added, it goes flat with a tick.
+/// The word page's add pill: `Theme.quietControl` with the word in ink3, led by a raised round
+/// button with a plus. The button sinks while pressed and while the word's card is being made.
+/// Added, the button folds away and the pill fills `Theme.control` with the word in ink.
 struct PillFace: View {
     let tag: PillTag
     let state: PillState
     var pressed = false
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var dark: Bool { scheme == .dark }
     /// Held down while its card is being made, like `PressStyle(held:)`.
     private var down: Bool { pressed || state == .generating }
     private var isWord: Bool { tag.kind == .word }
+    private var filled: Bool { state == .added }
 
     var body: some View {
         let size = WordPill.size(for: tag)
-        HStack(spacing: 5) {
-            Image(systemName: state == .added ? "checkmark" : "plus")
-                .font(.system(size: 12, weight: .heavy))
-                .foregroundStyle(state == .added ? Color.ink3 : Color.ink2)
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: WordPill.iconWidth)
-            Text(isWord ? tag.payload : (state == .added ? "Added" : "Add"))
+        HStack(spacing: filled ? 0 : WordPill.gap) {
+            ZStack {
+                RaisedFace(shape: Circle(), down: down)
+                Path { p in
+                    p.move(to: CGPoint(x: 4.5, y: 0)); p.addLine(to: CGPoint(x: 4.5, y: 9))
+                    p.move(to: CGPoint(x: 0, y: 4.5)); p.addLine(to: CGPoint(x: 9, y: 4.5))
+                }
+                .stroke(Color.ink, style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+                .frame(width: 9, height: 9)
+            }
+            .frame(width: filled ? 0 : WordPill.button, height: WordPill.button, alignment: .leading)
+            .scaleEffect(filled && !reduceMotion ? 0.4 : 1)
+            .opacity(filled ? 0 : 1)
+            .blur(radius: filled && !reduceMotion ? 2 : 0)
+            Text(isWord ? tag.payload : (filled ? "Added" : "Add"))
                 .font(.system(size: WordPill.labelSize, weight: .semibold))
-                .foregroundStyle(labelInk)
+                .foregroundStyle(filled ? Color.ink : Color.ink3)
                 .lineLimit(1)
                 .fixedSize()
         }
-        .padding(.leading, 10)
-        .padding(.trailing, 12)
-        .frame(width: size.width, height: size.height, alignment: isWord ? .leading : .center)
-        .background { face }
-        .scaleEffect(down ? 0.95 : 1)
-        .offset(y: down ? 1 : 0)
-        .animation(.spring(duration: 0.2, bounce: 0), value: down)
-        .animation(.easeOut(duration: 0.3), value: state)
+        .padding(.leading, filled ? 0 : WordPill.lead)
+        .padding(.trailing, filled ? 0 : WordPill.trailing)
+        .frame(width: size.width, height: size.height, alignment: filled ? .center : .leading)
+        .background(filled ? Theme.control : Theme.quietControl, in: Capsule())
+        .scaleEffect(pressed ? 0.97 : 1)
+        .animation(pressed ? .spring(duration: 0.12, bounce: 0) : .spring(duration: 0.2, bounce: 0), value: pressed)
+        .animation(.spring(duration: 0.3, bounce: 0), value: state)
     }
-
-    @ViewBuilder private var face: some View {
-        if state == .added {
-            Capsule().fill(Theme.control)
-        } else {
-            RaisedFace(shape: Capsule(), down: down)
-        }
-    }
-
-    private var labelInk: Color { state == .added ? .ink3 : .ink }
 }
 
 /// The raised key surface: a soft top-to-bottom gradient, light along the top

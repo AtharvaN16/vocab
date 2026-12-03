@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Type Tuner</title>
+<style>
+/* Tool chrome */
+:root { --fg: #161616; --muted: #6b6b6b; --line: rgba(127,127,127,.28); --bg: #fafafa; --panel: #fff; --hi: rgba(255,170,0,.18); }
+@media (prefers-color-scheme: dark) {
+  :root { --fg: #ececec; --muted: #9a9a9a; --line: rgba(160,160,160,.25); --bg: #111; --panel: #1a1a1a; --hi: rgba(255,170,0,.16); }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+.wrap { display: flex; gap: 24px; padding: 20px; align-items: flex-start; }
+@media (max-width: 1100px) { .wrap { flex-direction: column; } }
+
+.panel { flex: 0 0 620px; max-width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 14px 10px; position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow: auto; }
+@media (max-width: 1100px) { .panel { position: static; max-height: none; flex-basis: auto; width: 100%; } }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.bar h1 { font-size: 15px; margin: 0 auto 0 0; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button, .btn { font: inherit; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 11px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.btn { border: 1px solid var(--line); }
+.btn:active { transform: scale(.97); }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 4px 6px; }
+td { padding: 3px 6px; vertical-align: middle; white-space: nowrap; }
+tr.sec td { padding-top: 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+tr.el td:first-child { white-space: nowrap; }
+tr.el.changed td:first-child::after { content: " •"; color: #e08a00; }
+tr.el.flash { background: var(--hi); transition: background 0s; }
+tr.el { transition: background .6s; }
+select, input[type=text] { font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 7px; padding: 4px 6px; }
+select { width: 104px; }
+input[type=text] { width: 54px; text-align: right; font-variant-numeric: tabular-nums; }
+.pt { color: var(--muted); margin-left: 3px; }
+.col { display: flex; align-items: center; gap: 8px; }
+.col input[type=range] { width: 112px; accent-color: currentColor; }
+.col output { width: 52px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.swatch { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line); flex: none; }
+.na { color: var(--muted); }
+.note { color: var(--muted); font-size: 12px; margin: 10px 2px 4px; }
+pre { font: 12px/1.55 ui-monospace, Menlo, monospace; background: rgba(127,127,127,.1); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; margin: 8px 0 4px; }
+
+/* Phones */
+.phones { flex: 1; display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; }
+figure { margin: 0; }
+figcaption { text-align: center; font-weight: 600; margin-top: 8px; }
+.stage { position: relative; width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: calc(54px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .72; }
+
+/* App tokens (Theme.swift): greys as white levels, light / dark. */
+.app { --page: rgb(246,246,246); --sheet: #fff; --control: rgb(213,213,213); --quiet: rgb(223,223,223); --card: rgb(228,228,228);
+  --key: linear-gradient(#fff, rgb(241,241,241)); --shadow: rgba(0,0,0,.08); --plus: rgb(18,18,18); }
+.app[data-theme="dark"] { --page: #000; --sheet: rgb(28,28,28); --control: rgb(41,41,41); --quiet: rgb(33,33,33); --card: rgb(28,28,28);
+  --key: linear-gradient(rgb(59,59,59), rgb(43,43,43)); --shadow: rgba(0,0,0,.5); --plus: rgb(245,245,245); }
+.screen { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; background: var(--page); overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; z-index: 5; }
+.clock { position: absolute; top: 18px; left: 50px; font-size: 17px; font-weight: 600; z-index: 6; color: var(--c-question); }
+/* Search parked at the top: only its edge peeks over the panel. */
+.peek { position: absolute; left: 0; right: 0; top: 0; height: 64px; background: var(--sheet); border-radius: 0 0 28px 28px; box-shadow: 0 4px 18px var(--shadow); z-index: 2; }
+.scroll { position: absolute; left: 0; right: 0; top: 64px; bottom: 150px; padding: 32px 24px 48px; overflow: hidden; }
+
+/* Every text style reads its own variables, set from its row. */
+[data-el] { cursor: pointer; }
+
+.presets { display: grid; gap: 26px; padding: 8px 20px 0; text-align: center; }
+.heading { font-weight: var(--w-heading); font-size: var(--s-heading); color: var(--c-heading); line-height: 1.2; padding-bottom: 10px; }
+.heading b { font-weight: var(--w-headingWord); color: var(--c-headingWord); }
+.preset { font-weight: var(--w-suggestions); font-size: var(--s-suggestions); color: var(--c-suggestions); line-height: 1.2; }
+
+.asked { padding: 0 12px; }
+.question { font-weight: var(--w-question); font-size: var(--s-question); color: var(--c-question); line-height: 1.2; margin: 0 0 28px; }
+.answer { font-weight: var(--w-answer); font-size: var(--s-answer); color: var(--c-answer); line-height: calc(var(--s-answer) * 1.2 + var(--ls-answer)); display: grid; gap: calc(var(--s-answer) * .7); }
+.answer strong { font-weight: var(--w-answerBold); color: var(--c-answerBold); }
+.answer .word { font-weight: var(--w-answerWord); color: var(--c-answerWord); }
+/* The word page's add pill: dull grey capsule, raised round key with a plus. */
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px 0 5px; border-radius: 16px; background: var(--quiet); vertical-align: middle; position: relative; top: -2px; }
+.pill .key { width: 22px; height: 22px; border-radius: 50%; background: var(--key); box-shadow: 0 1px 1px var(--shadow), 0 2px 3px var(--shadow), 0 0 0 .5px rgba(0,0,0,.14); display: grid; place-items: center; color: var(--plus); }
+.pill .key svg { width: 9px; height: 9px; stroke-width: 1.8; }
+.pill .lbl { font-weight: var(--w-pillLabel); font-size: var(--s-pillLabel); color: var(--c-pillLabel); line-height: 1; }
+.error { font-weight: var(--w-error); font-size: var(--s-error); color: var(--c-error); margin-top: 12px; }
+/* Follow-ups: a row of cards just above the text box, swiped sideways. */
+.follow { position: absolute; left: 0; right: 0; bottom: 162px; display: flex; gap: 8px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; align-items: stretch; z-index: 3; }
+.follow::-webkit-scrollbar { display: none; }
+.fitem { flex: none; max-width: 228px; background: var(--card); border-radius: 16px; padding: 12px 14px; line-height: 1.25;
+  font-weight: var(--w-followUps); font-size: var(--s-followUps); color: var(--c-followUps); }
+.withFollow .scroll { bottom: 240px; }
+.withFollow .fade { bottom: 240px; }
+
+.cands { display: grid; gap: 4px; }
+.cand { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.cand > div:first-child { flex: 1; display: grid; gap: 3px; }
+.cword { font-weight: var(--w-candWord); font-size: var(--s-candWord); color: var(--c-candWord); line-height: 1.15; }
+.creason { font-weight: var(--w-candReason); font-size: var(--s-candReason); color: var(--c-candReason); line-height: 1.25; }
+.saved { font-weight: var(--w-saved); font-size: var(--s-saved); color: var(--c-saved); display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.saved svg { width: 1em; height: 1em; stroke-width: var(--sw-saved); }
+
+/* Fades into the composer, as in the app. */
+.fade { position: absolute; left: 0; right: 0; bottom: 150px; height: 40px; background: linear-gradient(to bottom, transparent, var(--page)); z-index: 1; }
+.composer { position: absolute; left: 16px; right: 16px; bottom: 42px; background: var(--sheet); border-radius: 28px; padding: 14px 12px 12px; box-shadow: 0 6px 18px var(--shadow); display: grid; gap: 14px; z-index: 3; }
+.ph { padding: 6px 8px 0; font-weight: var(--w-placeholder); font-size: var(--s-placeholder); color: var(--c-placeholder); }
+.derr { padding: 0 8px; font-weight: var(--w-dictError); font-size: var(--s-dictError); color: var(--c-dictError); }
+.cbar { display: flex; align-items: center; gap: 12px; }
+.model { height: 38px; padding: 0 14px; border-radius: 19px; background: var(--control); display: inline-flex; align-items: center; gap: 6px;
+  font-weight: var(--w-modelPill); font-size: var(--s-modelPill); color: var(--c-modelPill); white-space: nowrap; }
+.model .chev { width: var(--s-chevron); height: var(--s-chevron); color: var(--c-chevron); display: inline-flex; }
+.model .chev svg { stroke-width: var(--sw-chevron); }
+.sp { flex: 1; }
+.circ { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--control); }
+.circ.mic { color: var(--c-mic); }
+.circ.mic svg { width: var(--s-mic); height: var(--s-mic); stroke-width: var(--sw-mic); }
+.circ.send { background: rgb(18,18,18); color: var(--page); }
+.app[data-theme="dark"] .circ.send { background: rgb(245,245,245); }
+.circ.send svg { width: var(--s-send); height: var(--s-send); stroke-width: var(--sw-send); }
+svg { display: block; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; width: 100%; height: 100%; }
+.rare { display: none; }
+.showRare .rare { display: block; }
+[data-el].hover { outline: 2px solid rgba(255,170,0,.8); outline-offset: 2px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="panel">
+    <div class="bar">
+      <h1>Ask AI type</h1>
+      <div class="seg" role="group" aria-label="Appearance">
+        <button data-theme-btn="light" aria-pressed="true">Light</button>
+        <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button class="btn" id="rareBtn" aria-pressed="false">Show errors</button>
+      <button class="btn" id="reset">Reset</button>
+    </div>
+    <table>
+      <thead><tr><th>Element</th><th>Weight</th><th>Size</th><th>Colour</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="note">Colour slides along the app's ink scale (ink → ink5); between steps it mixes the two, in light and dark alike. Click any text in a phone to find its row. Sizes are points; the mock-ups are drawn at 1 pt = 1 px, then scaled to fit.</p>
+    <div class="bar" style="margin: 10px 0 0">
+      <strong style="margin-right:auto">Changes from today</strong>
+      <button class="btn" id="copy">Copy</button>
+    </div>
+    <pre id="out">No changes yet.</pre>
+  </div>
+
+  <div class="phones">
+    <figure>
+      <div class="stage app" data-theme="light"><div class="screen">
+        <div class="island"></div><div class="clock">9:41</div><div class="peek"></div>
+        <div class="scroll">
+          <div class="presets">
+            <div class="heading" data-el="heading">What would you like to know about <b data-el="headingWord">sanguine</b>?</div>
+            <div class="preset" data-el="suggestions">How would I use it in conversation?</div>
+            <div class="preset" data-el="suggestions">How is it different from its closest synonyms?</div>
+            <div class="preset" data-el="suggestions">Give me three sentences that use it well.</div>
+            <div class="preset" data-el="suggestions">Where does it come from?</div>
+          </div>
+        </div>
+        <div class="fade"></div>
+        <div class="composer"></div>
+      </div></div>
+      <figcaption>Suggestions</figcaption>
+    </figure>
+
+    <figure>
+      <div class="stage app" data-theme="light"><div class="screen withFollow">
+        <div class="island"></div><div class="clock">9:41</div><div class="peek"></div>
+        <div class="scroll">
+          <div class="asked">
+            <div class="question" data-el="question">How would I use “sanguine” in conversation?</div>
+            <div class="answer" data-el="answer">
+              <div>Call someone <span class="word" data-el="answerWord">sanguine</span> when they stay hopeful while things look bad. It is <strong data-el="answerBold">warmer than optimistic</strong>, and a little more literary.</div>
+              <div>“Despite the delays, she stayed <span class="word" data-el="answerWord">sanguine</span> about the launch.”</div>
+              <div>Close cousins: <span class="pill"><span class="key"><svg viewBox="0 0 9 9"><path d="M4.5 0v9M0 4.5h9"/></svg></span><span class="lbl" data-el="pillLabel">buoyant</span></span> and <span class="pill"><span class="key"><svg viewBox="0 0 9 9"><path d="M4.5 0v9M0 4.5h9"/></svg></span><span class="lbl" data-el="pillLabel">upbeat</span></span></div>
+            </div>
+            <div class="error rare" data-el="error">The model couldn’t answer. Try again.</div>
+          </div>
+        </div>
+        <div class="fade"></div>
+        <div class="follow">
+          <div class="fitem" data-el="followUps">How is it different from its closest synonyms?</div>
+          <div class="fitem" data-el="followUps">Give me three sentences that use it well.</div>
+          <div class="fitem" data-el="followUps">Where does it come from?</div>
+        </div>
+        <div class="composer"></div>
+      </div></div>
+      <figcaption>Answer</figcaption>
+    </figure>
+
+    <figure>
+      <div class="stage app" data-theme="light"><div class="screen">
+        <div class="island"></div><div class="clock">9:41</div><div class="peek"></div>
+        <div class="scroll">
+          <div class="asked">
+            <div class="question" data-el="question">A word for someone who never gives up</div>
+            <div class="cands">
+              <div class="cand"><div><div class="cword" data-el="candWord">indefatigable</div><div class="creason" data-el="candReason">Never tiring, however long the effort</div></div>
+                <div class="saved" data-el="saved"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Saved</div></div>
+              <div class="cand"><div><div class="cword" data-el="candWord">tenacious</div><div class="creason" data-el="candReason">Holds on firmly and won’t let go</div></div></div>
+              <div class="cand"><div><div class="cword" data-el="candWord">dogged</div><div class="creason" data-el="candReason">Stubbornly persistent, even when it’s dull</div></div></div>
+              <div class="cand"><div><div class="cword" data-el="candWord">unflagging</div><div class="creason" data-el="candReason">Keeps the same energy to the end</div></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="fade"></div>
+        <div class="composer"></div>
+      </div></div>
+      <figcaption>A word for…</figcaption>
+    </figure>
+  </div>
+</div>
+
+<template id="composer">
+  <div class="ph" data-el="placeholder">Ask anything…</div>
+  <div class="derr rare" data-el="dictError">Dictation isn’t available right now.</div>
+  <div class="cbar">
+    <span class="model" data-el="modelPill">Apple Intelligence (auto)<span class="chev" data-el="chevron"><svg viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg></span></span>
+    <span class="sp"></span>
+    <span class="circ mic" data-el="mic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span>
+    <span class="circ send" data-el="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span>
+  </div>
+</template>
+
+<script>
+// Today's values, from AskView.swift and WordPills.swift. c: position on the ink scale
+// (0 ink … 4 ink5), "red" for the error, null where the colour isn't on the scale.
+// size null: inherits the size of the text it sits in.
+const ELEMENTS = [
+  ['Before a question'],
+  { k: 'heading', name: 'Heading', w: 600, s: 24, c: 1 },
+  { k: 'headingWord', name: 'Heading · the word', w: 600, s: null, c: 0 },
+  { k: 'suggestions', name: 'Suggested questions', w: 500, s: 20, c: 2 },
+  ['After asking'],
+  { k: 'question', name: 'Question title', w: 600, s: 24, c: 0 },
+  { k: 'answer', name: 'Answer text', w: 500, s: 20, c: 1, ls: 4 },
+  { k: 'answerBold', name: 'Answer · bold', w: 600, s: null, c: 1 },
+  { k: 'answerWord', name: 'Answer · the word', w: 600, s: null, c: 0 },
+  { k: 'pillLabel', name: 'Pill label (ink once added)', w: 600, s: 16, c: 2 },
+  { k: 'error', name: 'Error message', w: 400, s: 17, c: 'red', rare: true },
+  { k: 'followUps', name: 'Follow-up cards', w: 500, s: 15, c: 1 },
+  ['A word for…'],
+  { k: 'candWord', name: 'Suggested word', w: 700, s: 26, c: 0 },
+  { k: 'candReason', name: 'Its reason', w: 400, s: 15, c: 2 },
+  { k: 'saved', name: '✓ Saved', w: 600, s: 13, c: 2 },
+  ['Text box'],
+  { k: 'placeholder', name: 'Ask anything… (typed text is ink)', w: 400, s: 17, c: 3 },
+  { k: 'dictError', name: 'Dictation error', w: 400, s: 13, c: 2, rare: true },
+  { k: 'modelPill', name: 'Model pill', w: 500, s: 15, c: 0 },
+  { k: 'chevron', name: 'Model chevron', w: 600, s: 12, c: 2 },
+  { k: 'mic', name: 'Mic icon', w: 600, s: 16, c: 0 },
+  { k: 'send', name: 'Send arrow', w: 700, s: 16, c: null },
+];
+const WEIGHTS = [[100,'Ultralight'],[200,'Thin'],[300,'Light'],[400,'Regular'],[500,'Medium'],[600,'Semibold'],[700,'Bold'],[800,'Heavy'],[900,'Black']];
+const INK = ['ink','ink2','ink3','ink4','ink5'];
+const LIGHT = [0.07, 0.20, 0.35, 0.50, 0.68], DARK = [0.96, 0.80, 0.60, 0.42, 0.26];
+const RED = { light: 'rgb(255,56,60)', dark: 'rgb(255,66,69)' };
+const KEY = 'ask-type-tuner-v2';
+const els = ELEMENTS.filter(e => !Array.isArray(e));
+const defaults = Object.fromEntries(els.map(e => [e.k, { w: e.w, s: e.s, c: e.c === 'red' ? -1 : e.c, ls: e.ls }]));
+let state = structuredClone(defaults);
+try { const saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) for (const k in saved) if (state[k]) Object.assign(state[k], saved[k]); } catch {}
+let theme = 'light';
+
+// Composer is the same in all three phones.
+document.querySelectorAll('.composer').forEach(c => c.append(document.getElementById('composer').content.cloneNode(true)));
+
+const weightName = w => (WEIGHTS.find(x => x[0] === +w) || [0, w])[1];
+const inkName = c => c < 0 ? 'red' : Number.isInteger(c) ? INK[c] : `ink${(c + 1).toFixed(2).replace(/0$/, '')}`;
+function grey(c, mode) {
+  const ramp = mode === 'dark' ? DARK : LIGHT;
+  const i = Math.min(3, Math.floor(c)), t = c - i;
+  const v = Math.round((ramp[i] + (ramp[i + 1] - ramp[i]) * t) * 255);
+  return `rgb(${v},${v},${v})`;
+}
+const colour = (c, mode) => c < 0 ? RED[mode] : grey(c, mode);
+// SF Symbols get heavier strokes with weight: about 1.3 (ultralight) to 3.1 (black) in 24 units.
+const stroke = w => (1 + (w - 100) / 800 * 2.1 + .2).toFixed(2);
+
+function apply() {
+  document.querySelectorAll('.app').forEach(app => {
+    app.dataset.theme = theme;
+    const st = app.style;
+    for (const e of els) {
+      const v = state[e.k];
+      st.setProperty(`--w-${e.k}`, v.w);
+      st.setProperty(`--sw-${e.k}`, stroke(v.w));
+      if (v.s != null) st.setProperty(`--s-${e.k}`, v.s + 'px');
+      if (v.c != null) st.setProperty(`--c-${e.k}`, colour(v.c, theme));
+      if (v.ls != null) st.setProperty(`--ls-${e.k}`, v.ls + 'px');
+    }
+  });
+  for (const e of els) {
+    const row = document.querySelector(`tr[data-k="${e.k}"]`);
+    const v = state[e.k], d = defaults[e.k];
+    row.classList.toggle('changed', JSON.stringify(v) !== JSON.stringify(d));
+    const out = row.querySelector('output'), sw = row.querySelector('.swatch');
+    if (out) out.textContent = inkName(v.c);
+    if (sw) sw.style.background = colour(v.c, theme);
+  }
+  report();
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+}
+
+function report() {
+  const lines = [];
+  for (const e of els) {
+    const v = state[e.k], d = defaults[e.k], parts = [];
+    if (v.s !== d.s) parts.push(`size ${d.s} → ${v.s} pt`);
+    if (v.w !== d.w) parts.push(`weight ${weightName(d.w)} → ${weightName(v.w)}`);
+    if (v.c !== d.c) parts.push(`colour ${inkName(d.c)} → ${inkName(v.c)}`);
+    if (v.ls !== d.ls) parts.push(`line spacing ${d.ls} → ${v.ls} pt`);
+    if (parts.length) lines.push(`${e.name}: ${parts.join(', ')}`);
+  }
+  document.getElementById('out').textContent = lines.length ? lines.join('\n') : 'No changes yet.';
+}
+
+function build() {
+  const body = document.getElementById('rows');
+  for (const e of ELEMENTS) {
+    const tr = document.createElement('tr');
+    if (Array.isArray(e)) { tr.className = 'sec'; tr.innerHTML = `<td colspan="4">${e[0]}</td>`; body.append(tr); continue; }
+    tr.className = 'el'; tr.dataset.k = e.k;
+    const v = state[e.k];
+    const wSel = `<select aria-label="${e.name} weight">${WEIGHTS.map(([n, l]) => `<option value="${n}"${n === v.w ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+    const size = v.s == null ? `<span class="na">inherits</span>`
+      : `<input type="text" inputmode="decimal" aria-label="${e.name} size" value="${v.s}"><span class="pt">pt</span>`;
+    const col = v.c == null ? `<span class="na">page on ink (fixed)</span>`
+      : `<div class="col"><span class="swatch"></span><input type="range" aria-label="${e.name} colour" min="${e.c === 'red' ? -1 : 0}" max="4" step="0.05" value="${v.c}"><output></output></div>`;
+    tr.innerHTML = `<td>${e.name}</td><td>${wSel}</td><td>${size}</td><td>${col}</td>`;
+    body.append(tr);
+    tr.querySelector('select').addEventListener('change', ev => { state[e.k].w = +ev.target.value; apply(); });
+    const sIn = tr.querySelector('input[type=text]');
+    if (sIn) sIn.addEventListener('input', ev => { const n = parseFloat(ev.target.value); if (n > 0 && n < 200) { state[e.k].s = n; apply(); } });
+    const cIn = tr.querySelector('input[type=range]');
+    if (cIn) cIn.addEventListener('input', ev => {
+      let c = +ev.target.value;
+      // Snaps to a token near a step, so the scale's own values are easy to land on.
+      const r = Math.round(c); if (Math.abs(c - r) < .08) c = r;
+      state[e.k].c = c; apply();
+    });
+    if (e.ls != null) {
+      const ls = document.createElement('tr');
+      ls.className = 'el'; ls.dataset.k = e.k + '-ls';
+      ls.innerHTML = `<td>&nbsp;&nbsp;↳ line spacing</td><td></td><td><input type="text" inputmode="decimal" aria-label="${e.name} line spacing" value="${v.ls}"><span class="pt">pt</span></td><td></td>`;
+      body.append(ls);
+      ls.querySelector('input').addEventListener('input', ev => { const n = parseFloat(ev.target.value); if (n >= 0 && n < 60) { state[e.k].ls = n; apply(); } });
+    }
+    // Hovering a row outlines its text in the phones.
+    tr.addEventListener('mouseenter', () => document.querySelectorAll(`[data-el="${e.k}"]`).forEach(n => n.classList.add('hover')));
+    tr.addEventListener('mouseleave', () => document.querySelectorAll(`[data-el="${e.k}"]`).forEach(n => n.classList.remove('hover')));
+  }
+}
+
+// Clicking text in a phone finds its row (the innermost element wins).
+document.querySelector('.phones').addEventListener('click', ev => {
+  const el = ev.target.closest('[data-el]'); if (!el) return;
+  const row = document.querySelector(`tr[data-k="${el.dataset.el}"]`); if (!row) return;
+  row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 400);
+  row.querySelector('input[type=text], select')?.focus({ preventScroll: true });
+});
+
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-theme-btn]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  theme = b.dataset.themeBtn; apply();
+}));
+document.getElementById('rareBtn').addEventListener('click', ev => {
+  const on = ev.currentTarget.getAttribute('aria-pressed') !== 'true';
+  ev.currentTarget.setAttribute('aria-pressed', on);
+  document.querySelectorAll('.app').forEach(a => a.classList.toggle('showRare', on));
+});
+document.getElementById('reset').addEventListener('click', () => {
+  state = structuredClone(defaults);
+  document.getElementById('rows').innerHTML = ''; build(); apply();
+});
+document.getElementById('copy').addEventListener('click', async ev => {
+  const text = document.getElementById('out').textContent;
+  try { await navigator.clipboard.writeText(text); ev.target.textContent = 'Copied'; }
+  catch { ev.target.textContent = 'Select and copy below'; }
+  setTimeout(() => ev.target.textContent = 'Copy', 1400);
+});
+
+// Phones scale to the room they have, never wider than the column.
+function fit() {
+  const col = document.querySelector('.phones').clientWidth;
+  const each = col >= 3 * 300 + 44 ? (col - 44) / 3 : col >= 2 * 300 + 22 ? (col - 22) / 2 : col;
+  const s = Math.min(.8, Math.max(.5, each / 390));
+  document.querySelectorAll('.stage').forEach(st => st.style.setProperty('--s', s));
+}
+addEventListener('resize', fit);
+build(); apply(); fit();
+</script>
+</body>
+</html>

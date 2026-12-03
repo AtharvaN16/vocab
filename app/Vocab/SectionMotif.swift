@@ -33,7 +33,7 @@ extension EnvironmentValues {
 }
 
 struct SectionMotif: View {
-    enum Kind { case definitions, examples, synonyms, antonyms, origin, allWords, favorites }
+    enum Kind { case definitions, examples, synonyms, antonyms, origin, allWords, favorites, collections }
 
     let kind: Kind
     var size: CGFloat = 34
@@ -293,6 +293,12 @@ struct SectionMotif: View {
                     .animation(colourIn(delay), value: shown)
                     .scaleEffect(row == 4 ? 1 - 0.2 * Self.sway(t) : 1, anchor: centre)
             }
+        case .collections:
+            // The back square is there first; the front one slides out from under it, down
+            // and right, and drifts a point along that diagonal while the motif idles.
+            enter(MotifSquare(origin: 9).fill(c.light), from: .zero, at: t)
+            enter(MotifSquare(origin: 19).fill(c.deep).blendMode(scheme == .dark ? .screen : .multiply),
+                  from: CGSize(width: -10, height: -10), delay: 0.08, drift: CGSize(width: 1.2, height: 1.2), at: t)
         }
     }
 
@@ -313,6 +319,7 @@ struct SectionMotif: View {
         case .origin: (0xFFD6C2, 0xE2906A, 0xB0582F)      // clay
         case .allWords: (0xFFE6A3, 0xF1C449, 0xC99312)    // gold
         case .favorites: (0xFFC8D8, 0xF47E9E, 0xC83E69)   // rose
+        case .collections: (0x7A7A7A, 0xB9B9B9, 0xF5F5F5) // ink: drawn from `inkHeart`, see `palette`
         }
     }
 
@@ -327,11 +334,17 @@ struct SectionMotif: View {
         case .origin: (0xE49A76, 0xBC643A, 0x86401C)      // clay
         case .allWords: (0xEDC046, 0xC99512, 0x8F6500)    // gold
         case .favorites: (0xF28AA8, 0xDA4F78, 0xA62653)   // rose
+        case .collections: (0x858585, 0x4A4A4A, 0x121212) // ink: drawn from `inkHeart`, see `palette`
         }
     }
 
     private var palette: Fills {
         let dark = scheme == .dark
+        // Collections (the menu's row) is in ink, the card heart's greys, among the menu's grey symbols.
+        if kind == .collections {
+            let ink = Self.inkHeart(dark: dark)
+            return Fills(deep: ink.deep, middle: ink.middle, light: ink.light)
+        }
         func sweep(_ from: Color, _ to: Color) -> LinearGradient {
             LinearGradient(colors: [from, to], startPoint: .topLeading, endPoint: .bottomTrailing)
         }
@@ -384,6 +397,7 @@ nonisolated private struct Ghost: Shape {
         case .origin: ([Dot.parent] + Dot.children).forEach { p.addPath($0.path(in: r)) }
         case .allWords: (0..<9).forEach { p.addPath(GridSquare(row: $0 / 3, column: $0 % 3).path(in: r)) }
         case .favorites: HeartCell.cells.forEach { p.addPath(HeartCell(row: $0 / 5, column: $0 % 5).path(in: r)) }
+        case .collections: [9, 19].forEach { p.addPath(MotifSquare(origin: $0).path(in: r)) }
         }
         return p
     }
@@ -453,6 +467,15 @@ nonisolated private struct GridSquare: Shape {
     static func centre(_ i: Int) -> CGFloat { 11 + CGFloat(i) * 13 }
     func path(in _: CGRect) -> Path {
         Path(CGRect(x: Self.centre(column) - 5.5, y: Self.centre(row) - 5.5, width: 11, height: 11))
+    }
+}
+
+/// One of Collections' two 20-unit squares, its top-left corner at (`origin`, `origin`): the
+/// pair overlap by a quarter, 9–39 like the other motifs.
+nonisolated private struct MotifSquare: Shape {
+    let origin: CGFloat
+    func path(in _: CGRect) -> Path {
+        Path(CGRect(x: origin, y: origin, width: 20, height: 20))
     }
 }
 

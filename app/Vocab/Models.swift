@@ -6,6 +6,25 @@ struct Sense: Codable, Hashable {
     var partOfSpeech: String
     var definition: String
     var examples: [String]
+    /// Set when the definition only points at another word ("plural of bramble"). nil on
+    /// senses saved before this field existed; `SenseRanker` falls back to the wording.
+    var formOf: FormOf? = nil
+}
+
+/// A definition that points at another word instead of giving a meaning, read from the
+/// links Wiktionary's form-of templates render ("plural of bramble" → bramble).
+struct FormOf: Codable, Hashable {
+    enum Kind: String, Codable {
+        /// An inflection or misspelling: the entry belongs to the word it points at.
+        case inflection
+        /// Another spelling of the same word ("colour", "untrammelled"): it keeps its spelling.
+        case variant
+        /// Abbreviations, clippings, contractions and the like: words in their own right.
+        case other
+    }
+    var kind: Kind
+    /// The words it points at, in the order the definition names them ("ax and axe").
+    var targets: [String]
 }
 
 @Model
@@ -45,7 +64,7 @@ final class Word {
         let raw = (try? JSONDecoder().decode([Sense].self, from: sensesData)) ?? []
         // Re-clean on read so entries saved before a cleaner fix still display correctly.
         return raw.map { Sense(partOfSpeech: $0.partOfSpeech, definition: Wiktionary.clean($0.definition),
-                               examples: $0.examples.map(Wiktionary.clean)) }
+                               examples: $0.examples.map(Wiktionary.clean), formOf: $0.formOf) }
     }
 
     var details: WordDetails? {

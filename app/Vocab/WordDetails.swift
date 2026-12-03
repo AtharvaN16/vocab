@@ -238,8 +238,16 @@ struct WikitextEntry {
     /// Wikitext to rough plain text: templates dropped, links reduced to their label.
     static func plain(_ wikitext: String) -> String {
         var s = wikitext
-        // Innermost templates first, until none remain.
-        while let r = s.range(of: "\\{\\{[^{}]*\\}\\}", options: .regularExpression) { s.removeSubrange(r) }
+        // Innermost templates first, until none remain. A non-gloss definition ({{n-g|…}})
+        // is the sense's own text, so it stays.
+        let nonGloss = "\\{\\{(?:n-g|ng|ngd|non-gloss|non-gloss definition)\\|([^{}|]*)\\}\\}"
+        while true {
+            if let r = s.range(of: nonGloss, options: .regularExpression) {
+                s.replaceSubrange(r, with: s[r].replacingOccurrences(of: nonGloss, with: "$1", options: .regularExpression))
+            } else if let r = s.range(of: "\\{\\{[^{}]*\\}\\}", options: .regularExpression) {
+                s.removeSubrange(r)
+            } else { break }
+        }
         s = s.replacingOccurrences(of: "\\[\\[(?:[^\\]|]*\\|)?([^\\]]*)\\]\\]", with: "$1", options: .regularExpression)
         return s.replacingOccurrences(of: "'", with: "")
     }

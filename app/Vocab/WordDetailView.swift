@@ -597,7 +597,8 @@ struct WordDetailView: View {
     /// there), and the speaker's waves and the respelling's shimmer run until the voice ends.
     /// The page stays dimmed 1.2 s longer and then comes back (0.6 s); 5 s after the voice the
     /// respelling leaves (it stays with VoiceOver on). A tap meanwhile starts it all again and
-    /// cancels both.
+    /// cancels both. A word with no respelling just plays: there's no line to light, so the
+    /// page doesn't dim.
     private func pronounce() {
         sayRun += 1
         let run = sayRun
@@ -605,7 +606,9 @@ struct WordDetailView: View {
             guard run == sayRun else { return }
             sayShown = true
             playing = true
-            withAnimation(.strongEaseOut(0.25)) { spotlit = true }
+            if respell != nil {
+                withAnimation(.strongEaseOut(0.25)) { spotlit = true }
+            }
         }, onFinish: {
             guard run == sayRun else { return }
             let after = run + 1
@@ -797,18 +800,48 @@ struct WordDetailView: View {
         return out
     }
 
-    /// An empty section while reading: one sentence, "No examples yet, generate ✦", that fills
-    /// the section in place with AI (docs/explorations/inline-ai-empty-v2.html).
+    /// An empty section while reading: "No examples yet. Generate an example or add your own".
+    /// Generate fills the section in place with AI; add opens edit mode with this section's
+    /// field ready (docs/explorations/inline-generate-v4.html, dashed underline).
     private func emptyReadingSection(_ note: String, target: AITarget) -> some View {
         // Sentences are generated; words and the origin are found, not made up.
-        let (verb, verbing) = switch target {
-        case .definitions, .usage: ("generate", "generating")
-        case .synonyms, .antonyms: ("find", "finding")
-        case .origin: ("look it up", "looking it up")
+        let (verb, object, working) = switch target {
+        case .definitions: ("Generate", " a definition", "Generating definitions…")
+        case .usage: ("Generate", " an example", "Generating examples…")
+        case .synonyms: ("Find", " synonyms", "Finding synonyms…")
+        case .antonyms: ("Find", " antonyms", "Finding antonyms…")
+        case .origin: ("Look up", " its origin", "Looking up its origin…")
         }
+        // Edit mode has no field for writing an origin by hand, so the origin offers no add.
+        let canAdd = target != .origin
         return InlineGenerate(note: note, state: ai[target] ?? .idle, failure: Self.failure(target),
                               canRetry: !aiSpent.contains(target),
-                              verb: verb, verbing: verbing) { writeWithAI(target) }
+                              verb: verb, object: object, working: working,
+                              onAdd: canAdd ? { addOwn(target) } : nil) { writeWithAI(target) }
+    }
+
+    /// "add your own" in an empty section: edit mode, with that section's field open and the
+    /// keyboard up, as its Add pill would leave it.
+    private func addOwn(_ target: AITarget) {
+        if !editing { toggleEditing() }
+        draft = ""
+        entryDraft = ""
+        rewriting = nil
+        entryGroup = nil
+        withAnimation(Self.change) {
+            switch target {
+            case .synonyms: writingInto = nil; entering = .synonyms
+            case .antonyms: writingInto = nil; entering = .antonyms
+            case .definitions, .usage: entering = nil; writingInto = target
+            case .origin: break
+            }
+        }
+        fieldFocused = true
+        // The field arrives with edit mode's cards; focus again once it's on screen.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            if entering != nil || writingInto != nil { fieldFocused = true }
+        }
     }
 
     /// One definition as on the card. Several each start with a small "(a)", "(b)", "(c)":
@@ -2198,22 +2231,12 @@ struct WordDetailView: View {
         toaster.show("Word added")
         Task {
             do {
-                // The whole entry at once: the definitions (with their examples) and the page's
-                // synonyms and antonyms, fetched side by side, so the new card is complete
-                // before it's ever opened.
-                async let pageDetails = try? Wiktionary.details(for: text)
-                var target = text
-                var senses = try await Wiktionary.lookup(text)
-                var details = await pageDetails
-                // An inflection ("plural of mystery") has no meanings of its own: save the word
-                // it points to, which carries the definitions, examples and relations.
-                if let base = SenseRanker.baseForm(of: senses), base.lowercased() != text.lowercased(),
-                   let baseSenses = try? await Wiktionary.lookup(base), SenseRanker.baseForm(of: baseSenses) == nil {
-                    target = base
-                    senses = baseSenses
-                    details = try? await Wiktionary.details(for: base)
-                }
-                commit(text, as: target, kind: kind, senses: senses, details: details)
+                // The whole entry at once (definitions with examples, and the page's synonyms
+                // and antonyms), so the new card is complete before it's ever opened. An
+                // inflection with no meanings of its own ("plural of mystery") resolves to the
+                // word it points to, which carries the definitions, examples and relations.
+                let entry = try await Wiktionary.resolve(text)
+                commit(text, as: entry.headword, kind: kind, senses: entry.senses, details: entry.details)
             } catch {
                 withAnimation(Self.change) {
                     _ = adding.remove(text)
@@ -2910,69 +2933,112 @@ private struct Quieted: ViewModifier {
     }
 }
 
-/// The small filled button under a definitions or usage list in edit mode, sized to the
-/// 18 pt row text: 40 pt tall, 16 pt semibold.
-/// An empty section's note and its AI action as one sentence in the page type:
-/// "No examples yet, generate". The note is in the faintest ink, "generate" in .ink3 at the
-/// same weight; it wraps like any sentence. The whole sentence is the button. While the AI
-/// works it reads "generating", pulsing; if it fails, "Couldn't generate any, try again".
+/// An empty section's note and its two actions as one sentence in the page type:
+/// "No examples yet. Generate an example or add your own". The sentence is in the faintest
+/// ink; "Generate" and "add" are .inkAction (half a step under the heading) with a fine dashed .ink5 underline, and each is its
+/// own tap target. While the AI works it reads "Generating examples…", pulsing; if it fails,
+/// "Couldn't generate any. Try again or add your own."
 private struct InlineGenerate: View {
+    /// "No examples yet", without the full stop.
     let note: String
     let state: WordDetailView.AIState
-    /// What a failure says before ", try again" ("Couldn't find its origin").
+    /// What a failure says ("Couldn't find its origin"), without the full stop.
     var failure = "Couldn’t generate any"
-    /// False when another try would do nothing different: a failure is then the note alone,
-    /// with no action.
+    /// False when another try would do nothing different: a failure then offers only add.
     var canRetry = true
-    /// The action's word, and what it says while the AI works.
-    var verb = "generate"
-    var verbing = "generating"
-    let action: () -> Void
+    /// The action word, what it acts on, and what the sentence says while the AI works.
+    var verb = "Generate"
+    var object = " an example"
+    var working = "Generating examples…"
+    /// Nil where there's nothing to add by hand: the sentence then has no "or add your own".
+    var onAdd: (() -> Void)?
+    let onGenerate: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dim = false
 
+    private static let scheme = "vocab-inline"
+
     var body: some View {
         let working = state == .working
-        // Failed with nothing different to try: the failure alone, as a plain note.
-        let spent = state == .failed && !canRetry
-        let lead = spent ? failure : state == .failed ? "\(failure), " : "\(note), "
-        let verb = working ? verbing : state == .failed ? "try again" : self.verb
-        let verbRun = Text(verb).foregroundStyle(.ink3).customAttribute(PulsingRun())
-        Button(action: action) {
-            (spent ? Text(lead).foregroundStyle(.ink5)
-                 : Text("\(Text(lead).foregroundStyle(.ink5))\(verbRun)"))
-                .font(Theme.detailDefinitionFont)
-                .tracking(Theme.definitionTracking)
-                // Never shrinks, as the note didn't: it wraps instead.
-                .fixedSize(horizontal: false, vertical: true)
-                .textRenderer(RunPulse(opacity: dim ? 0.4 : 1))
-                .contentTransition(.opacity)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle(pressedScale: 0.98))
-        .disabled(working || spent)
-        .task(id: working) {
-            guard working, !reduceMotion else {
-                if dim { withAnimation(.easeOut(duration: 0.2)) { dim = false } }
-                return
+        sentence(working: working)
+            .font(Theme.detailDefinitionFont)
+            .tracking(Theme.definitionTracking)
+            // Link runs take the tint: the actions' ink.
+            .tint(.inkAction)
+            // Never shrinks, as the note didn't: it wraps instead.
+            .fixedSize(horizontal: false, vertical: true)
+            .textRenderer(InlineActions(opacity: dim ? 0.4 : 1))
+            .contentTransition(.opacity)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .environment(\.openURL, OpenURLAction { url in
+                guard url.scheme == Self.scheme else { return .systemAction }
+                switch url.host() {
+                case "generate": onGenerate()
+                case "add": onAdd?()
+                default: break
+                }
+                return .handled
+            })
+            .accessibilityActions {
+                if !working && (state != .failed || canRetry) {
+                    Button("\(verb) with AI", action: onGenerate)
+                }
+                if !working, let onAdd { Button("Add your own", action: onAdd) }
             }
-            while !Task.isCancelled {
-                withAnimation(.easeInOut(duration: 0.7)) { dim.toggle() }
-                try? await Task.sleep(for: .seconds(0.7))
+            .task(id: working) {
+                guard working, !reduceMotion else {
+                    if dim { withAnimation(.easeOut(duration: 0.2)) { dim = false } }
+                    return
+                }
+                while !Task.isCancelled {
+                    withAnimation(.easeInOut(duration: 0.7)) { dim.toggle() }
+                    try? await Task.sleep(for: .seconds(0.7))
+                }
             }
+    }
+
+    private func sentence(working: Bool) -> Text {
+        if working {
+            return Text(verbatim: self.working).foregroundStyle(.inkAction).customAttribute(PulsingRun())
         }
-        .accessibilityLabel(working ? "\(verbing.capitalizedFirst) with AI" : spent ? failure
-                            : state == .failed ? "\(failure). Try again with AI" : "\(note). \(self.verb.capitalizedFirst) with AI")
+        let addTail = onAdd == nil ? [] : [plain(" or "), action("add", "add"), plain(" your own")]
+        guard state == .failed else {
+            return join([plain("\(note). "), action(verb, "generate"), plain(object)] + addTail)
+        }
+        if canRetry {
+            return join([plain("\(failure). "), action("Try again", "generate")] + addTail + [plain(".")])
+        }
+        // Another try would do nothing different: only add is left, if there's one.
+        if onAdd != nil {
+            return join([plain("\(failure). "), action("Add", "add"), plain(" your own.")])
+        }
+        return plain("\(failure).")
+    }
+
+    private func plain(_ s: String) -> Text { Text(verbatim: s).foregroundStyle(.ink5) }
+
+    /// A tappable run: a link this view's openURL handles, marked for the dashed underline.
+    private func action(_ s: String, _ host: String) -> Text {
+        var run = AttributedString(s)
+        run.link = URL(string: "\(Self.scheme)://\(host)")
+        return Text(run).customAttribute(DashedRun())
+    }
+
+    private func join(_ parts: [Text]) -> Text {
+        parts.dropFirst().reduce(parts.first ?? Text(verbatim: "")) { Text("\($0)\($1)") }
     }
 }
 
-/// Marks the action word in `InlineGenerate`'s sentence, for `RunPulse`.
+/// Marks the "generating" run in `InlineGenerate`'s sentence, for its pulse.
 private struct PulsingRun: TextAttribute {}
 
-/// Draws a sentence as is, with its `PulsingRun` run at `opacity`, animated.
-private struct RunPulse: TextRenderer {
+/// Marks an action in `InlineGenerate`'s sentence, for its dashed underline.
+private struct DashedRun: TextAttribute {}
+
+/// Draws `InlineGenerate`'s sentence: `PulsingRun` at `opacity` (animated), and a fine dashed
+/// .ink5 line under each `DashedRun`, 1.5 pt thick and 4.5 pt below the baseline.
+private struct InlineActions: TextRenderer {
     var opacity: Double
 
     var animatableData: Double {
@@ -2989,6 +3055,14 @@ private struct RunPulse: TextRenderer {
                     c.draw(run)
                 } else {
                     ctx.draw(run)
+                }
+                if run[DashedRun.self] != nil {
+                    let b = run.typographicBounds
+                    let y = b.origin.y + 4.5
+                    var dash = Path()
+                    dash.move(to: CGPoint(x: b.rect.minX, y: y))
+                    dash.addLine(to: CGPoint(x: b.rect.maxX, y: y))
+                    ctx.stroke(dash, with: .color(.ink5), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                 }
             }
         }

@@ -20,6 +20,8 @@ struct DeckView: View {
     @State private var searchParked = false
     /// A question the word sheet sends back to Search.
     @State private var searchAsk: String?
+    /// A word from Search's card: the Ask panel opens on suggested questions about it.
+    @State private var searchSubject: String?
     @State private var collectWord: Word?
     /// The scope whose words are open in the edit sheet (the header's pencil).
     @State private var editScope: DeckScope?
@@ -178,7 +180,7 @@ struct DeckView: View {
             SearchView(onClose: closeSearch, pick: $searchPick, question: $searchQuestion,
                        parked: $searchParked, askRequest: $searchAsk)
         } under: { park in
-            AskPanel(word: nil, opening: searchQuestion, revealed: park.revealed,
+            AskPanel(word: nil, subject: searchSubject, opening: searchQuestion, revealed: park.revealed,
                      onPull: park.pull, onPullEnd: park.release, onClose: park.close,
                      onPick: { searchPick = $0 })
                 .equatable()
@@ -189,13 +191,22 @@ struct DeckView: View {
         }
         // A word typed in Search forms over everything as the card it would become.
         .pageOverlay(item: searchPick?.note == nil ? searchPick : nil) { pick in
-            SearchWordStage(pick: pick, onAsk: { searchAsk = $0 }, onDone: { searchPick = nil },
+            // Ask AI parks Search over a panel of questions about the word; nothing is asked yet.
+            SearchWordStage(pick: pick, onAsk: { word in
+                                searchQuestion = nil
+                                searchSubject = word
+                                searchAsk = ""
+                            }, onDone: { searchPick = nil },
                             // Drops in once the card has cleared the top edge, so the two never cross.
                             onSaved: { toaster.show("Word saved", after: 0.2) })
         }
         // A closed Search starts fresh next time.
         .onChange(of: showSearch) { _, shown in
-            if !shown { searchQuestion = nil; searchParked = false }
+            if !shown { searchQuestion = nil; searchSubject = nil; searchParked = false }
+        }
+        // A question typed in Search is about anything, not the last word.
+        .onChange(of: searchQuestion) { _, q in
+            if q != nil { searchSubject = nil }
         }
         .bottomSheet(item: $collectWord, size: .tall) { AddToCollectionView(word: $0) }
         .bottomSheet(item: $editScope, size: .large) { scope in
@@ -1223,8 +1234,10 @@ struct DeckView: View {
                 .transition(.blurReplace)
             } else {
                 // Adding a word starts in Search.
-                CircleButton(systemImage: "magnifyingglass", label: "Search",
-                             accent: Accent(rawValue: accentRaw) ?? .ink) { openSearch() }
+                SearchKey(accent: Accent(rawValue: accentRaw) ?? .ink) { openSearch() }
+                    // Laid out at the bar's 64 pt, so the card keeps its height; the
+                    // 72 pt key reaches 4 pt past it above and below.
+                    .frame(width: SearchKey.size, height: 64)
                     .transition(.blurReplace)
             }
         }
@@ -1560,6 +1573,20 @@ struct DeckView: View {
             try? await Task.sleep(for: .milliseconds(600))
             switch screen {
             case "search": openSearch()
+            case "searchpick":
+                // Opens Search, then picks `-demoWord <text>` (default "sanguine"), three times,
+                // to film its forming card.
+                let named = args.firstIndex(of: "-demoWord").flatMap { args[safe: $0 + 1] } ?? "sanguine"
+                openSearch()
+                for _ in 0..<3 {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    // A real tap on a word puts the keyboard away first.
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    try? await Task.sleep(for: .seconds(0.5))
+                    searchPick = SearchPick(text: named)
+                    try? await Task.sleep(for: .seconds(4))
+                    searchPick = nil
+                }
             case "ask":
                 askOpen = true
                 withAnimation(.spring(duration: 0.45, bounce: 0)) { offset = CGSize(width: 0, height: -askParkDistance) }

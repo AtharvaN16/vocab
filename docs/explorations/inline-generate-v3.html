@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiet Generate</title>
+<style>
+.app {
+  --page: #f6f6f6; --row: #eeeeee; --control: #d5d5d5; --quiet: #dfdfdf; --hl: #cbcbcb; --skel: rgba(18,18,18,.08);
+  --ink: #121212; --ink2: #333333; --ink3: #595959; --ink4: #808080; --ink5: #adadad;
+}
+.app[data-theme="dark"] {
+  --page: #000000; --row: #292929; --control: #292929; --quiet: #212121; --hl: #363636; --skel: rgba(245,245,245,.08);
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --ink5: #424242;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #f0f0f0); --muted-fg: var(--muted-foreground, #a0a0a0); } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 12px 16px 40px; font-family: var(--font-sans, var(--sf)); color: var(--fg); background: var(--background, transparent); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1040px; margin: 0 auto; }
+@media (max-width: 760px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 8px; max-width: 480px; min-height: 84px; }
+.ref { font-size: 13px; color: var(--muted-fg); margin: 0 0 16px; min-height: 18px; }
+.ref a { color: var(--fg); }
+.arrows { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 18px; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; max-width: 520px; }
+.tl { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; flex-basis: 100%; margin: 6px 0 -2px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 24px; padding: 2px; }
+.seg button { white-space: nowrap; font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.btn.copy { border-color: var(--fg); }
+.hint { font-size: 13px; color: var(--muted-fg); margin: 14px 0 0; max-width: 480px; line-height: 1.45; }
+
+/* Phone: iPhone 11 Pro, 375 × 812 */
+.stage { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); border-radius: calc(50px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .82; flex: none; }
+@media (max-width: 420px) { .stage { --s: .78; } }
+.screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; }
+.notch { position: absolute; top: 0; left: 50%; width: 210px; height: 30px; margin-left: -105px; background: #000; border-radius: 0 0 20px 20px; z-index: 30; }
+.clock { position: absolute; top: 14px; left: 30px; font-size: 15px; font-weight: 600; z-index: 30; }
+.wtop { position: absolute; top: 52px; left: 16px; height: 44px; width: 44px; border-radius: 50%; background: var(--row); display: grid; place-items: center; z-index: 5; }
+.wtop svg, .bar .back svg { width: 18px; height: 18px; stroke: var(--ink); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.whead { position: absolute; left: 24px; right: 24px; top: 108px; font-size: 40px; font-weight: 700; letter-spacing: -.7px; z-index: 5; }
+.scroll { position: absolute; left: 0; right: 0; top: 172px; bottom: 76px; overflow-y: auto; padding: 24px 24px 160px; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 32px, #000 calc(100% - 108px), rgba(0,0,0,.15) 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 32px, #000 calc(100% - 108px), rgba(0,0,0,.15) 100%); }
+.scroll::-webkit-scrollbar { display: none; }
+.bar { position: absolute; left: 0; right: 0; bottom: 0; height: 76px; padding: 12px 24px 8px; display: flex; justify-content: space-between; align-items: center; }
+.bar .back { width: 56px; height: 56px; border-radius: 50%; background: var(--page); box-shadow: 0 2px 10px rgba(0,0,0,.12), 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent); display: grid; place-items: center; }
+.bar .next { height: 56px; padding: 0 22px; border-radius: 28px; display: flex; align-items: center; font-size: 18px; font-weight: 600; background: var(--page); box-shadow: 0 2px 10px rgba(0,0,0,.12), 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent); }
+.app[data-theme="dark"] .bar .back, .app[data-theme="dark"] .bar .next { background: #1c1c1c; }
+
+/* Sections, as today */
+.sec + .sec { margin-top: 80px; }
+.lab { display: flex; align-items: center; gap: 11px; margin-bottom: 28px; font-size: 26px; font-weight: 600; color: var(--ink2); letter-spacing: -.2px; }
+.lab svg { width: 32px; height: 32px; flex: none; display: block; }
+.body22 { font-size: 22px; font-weight: 500; letter-spacing: -.3px; line-height: 1.32; margin: 0; }
+.lettered { display: grid; grid-template-columns: 24px 1fr; column-gap: 6px; align-items: baseline; }
+.lettered + .lettered { margin-top: 32px; }
+.lettered > b { font-size: 15px; font-weight: 400; color: var(--ink4); }
+.ink3 { color: var(--ink3); }
+.word-hl { background: var(--hl); border-radius: 6px; padding: 0 3px; margin: 0 -1px; color: var(--ink2); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.origin b { color: var(--ink); font-weight: 600; }
+.sub { font-size: 15px; color: var(--ink4); margin: 32px 0 16px; }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.wpill { height: 44px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px 0 8px; font-size: 15px; font-weight: 600; background: var(--quiet); color: var(--ink3); }
+.wpill i { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(#e8e8e8, #d0d0d0); box-shadow: 0 1px 1px rgba(0,0,0,.14), 0 0 0 .5px rgba(0,0,0,.12); display: grid; place-items: center; font-style: normal; font-size: 16px; font-weight: 600; color: var(--ink3); }
+.app[data-theme="dark"] .wpill i { background: linear-gradient(#3a3a3a, #2a2a2a); }
+
+/* Shared bits */
+.tap { cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity .15s; }
+.tap:active { opacity: .55; }
+.n5 { color: var(--ink5); }
+.pulse { animation: pulse .7s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: .4; } }
+.soft { animation: soft .32s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes soft { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
+.fill-in > * { animation: soft .45s cubic-bezier(.2,.8,.2,1) both; }
+.fill-in > *:nth-child(2) { animation-delay: .08s; } .fill-in > *:nth-child(3) { animation-delay: .16s; }
+.pills.fill-in > *:nth-child(n) { animation-delay: calc(var(--k) * 60ms); }
+.settled .fill-in > * { animation: none; }
+/* PillSkeleton: three blank capsules at the pills' height while a word list loads. */
+.skel { display: flex; gap: 10px; }
+.skel i { display: block; height: 44px; border-radius: 22px; background: var(--skel); }
+/* SectionMotif in edit mode: a flat silhouette in the faintest ink. */
+.lab svg.grey g { fill: var(--ink5) !important; }
+/* A word not yet in Vocab: quietControl capsule, 15 pt semibold, ink3. */
+.qpill { height: 44px; border-radius: 22px; display: inline-flex; align-items: center; padding: 0 18px; font-size: 15px; font-weight: 600; background: var(--quiet); color: var(--ink3); }
+
+.c-a .v, .c-b .v { color: var(--ink3); }
+.c-c .lettered > b { color: var(--ink4); }
+.c-d .qpill { margin-top: 24px; }
+.c-e .v { color: var(--ink4); }
+.c-f p { color: var(--ink5); }
+.c-g .cap { font-size: 15px; color: var(--ink4); margin: 0; }
+.c-g .cap .v { color: var(--ink3); }
+
+/* All at once */
+.all { max-width: 1040px; margin: 48px auto 0; }
+.all h3 { font-size: 18px; margin: 0 0 4px; letter-spacing: -.01em; }
+.all p.s { font-size: 14px; color: var(--muted-fg); margin: 0 0 16px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.tile { display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; cursor: pointer; box-shadow: 0 0 0 1px var(--line); background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; padding: 0; text-align: left; border: 0; }
+.tile[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--fg); }
+.tile .tn { display: block; font-size: 12px; font-weight: 600; color: var(--ink3); padding: 14px 18px 0; letter-spacing: .02em; }
+.tile .tin { zoom: .82; padding: 18px 22px 26px; pointer-events: none; }
+.tile .tin .sec + .sec { margin-top: 44px; }
+@media (prefers-reduced-motion: reduce) { .soft, .fill-in > *, .pulse { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage"><div class="screen app" id="screen"></div></div>
+  <div class="panel">
+    <p class="round">Empty sections · only parts the app already has</p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <p class="ref" id="ref"></p>
+    <p class="ref" id="from"></p>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous option">←</button>
+      <span class="count" id="count"></span>
+      <button id="next" aria-label="Next option">→</button>
+    </div>
+    <div class="verdict" id="verdict"></div>
+    <p class="tally" id="tally"></p>
+    <div class="tools">
+      <span class="tl">When tapped</span>
+      <div class="seg" id="outcome"><button data-k="ok">It writes</button><button data-k="fail">It fails</button></div>
+      <span class="tl">Look</span>
+      <div class="seg" id="theme"><button data-k="light">Light</button><button data-k="dark">Dark</button></div>
+      <span class="tl"></span>
+      <button class="btn copy" id="copy">Copy my response</button>
+      <button class="btn" id="reset">Empty again</button>
+    </div>
+    <p class="hint">Tap the action in the phone to watch it work (word lists show the app’s pill skeleton while they load), then fill in or fail. Scroll the phone for Synonyms, Antonyms and Origin. ← → keys switch options.</p>
+  </div>
+</div>
+<div class="all">
+  <h3>All seven, side by side</h3>
+  <p class="s">Examples and Synonyms, empty. Tap a tile to open it in the phone.</p>
+  <div class="tiles" id="tiles"></div>
+</div>
+<script>
+const M = id => `https://mobbin.com/screens/${id}`;
+let uid = 0;
+// SectionMotif, simplified: same shapes and colour families as today.
+const TONES = {
+  light: { def: ['#A9C6FF', '#3A4ED2'], ex: ['#FFDDA0', '#D9801A'], syn: ['#BDEED2', '#2A9068'], ant: ['#FFC2C6', '#B71C33'], ori: ['#FFD6C2', '#B0582F'] },
+  dark: { def: ['#7D98F6', '#2C3BC0'], ex: ['#F0A23A', '#A85A0C'], syn: ['#4FB888', '#16674A'], ant: ['#F07580', '#99142A'], ori: ['#E49A76', '#86401C'] },
+};
+const star = (() => { let d = ''; for (let i = 0; i < 16; i++) { const r = i % 2 ? 9 : 21, t = (i / 16) * Math.PI * 2 - Math.PI / 2; d += (i ? 'L' : 'M') + (24 + Math.cos(t) * r).toFixed(2) + ' ' + (24 + Math.sin(t) * r).toFixed(2); } return d + 'Z'; })();
+const MOTIF = {
+  def: `<path d="${star}"/>`,
+  ex: `<path d="M5 22a8.5 8.5 0 1 1 15 5.5L14 38h-6l4.5-8.5A8.5 8.5 0 0 1 5 22Z"/><path d="M24 22a8.5 8.5 0 1 1 15 5.5L33 38h-6l4.5-8.5A8.5 8.5 0 0 1 24 22Z"/>`,
+  syn: `<path d="M16 8l12 16-12 16L4 24Z" opacity=".75"/><path d="M32 8l12 16-12 16L20 24Z"/>`,
+  ant: `<path d="M22 6a18 18 0 0 0 0 36Z"/><path d="M26 6a18 18 0 0 1 0 36Z"/>`,
+  ori: `<circle cx="24" cy="12" r="8.5"/><circle cx="13" cy="35" r="8.5"/><circle cx="35" cy="35" r="8.5"/>`,
+};
+const motif = (k, theme, grey) => { const id = 'm' + (++uid), [a, b] = TONES[theme][k];
+  return `<svg viewBox="0 0 48 48" aria-hidden="true" class="${grey ? 'grey' : ''}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><g fill="url(#${id})">${MOTIF[k]}</g></svg>`; };
+
+const WORD = 'Lugubrious';
+// verb / verbing follow the app: sentences are generated, words and the origin are found.
+const SECS = [
+  { id: 'def', label: 'Definitions', note: 'No definitions yet', kind: 'lines', verb: 'generate', verbing: 'generating', ghost: 'Generate a definition', startFilled: true },
+  { id: 'ex', label: 'Examples', note: 'No examples yet', kind: 'lines', verb: 'generate', verbing: 'generating', ghost: 'Generate an example' },
+  { id: 'syn', label: 'Synonyms', note: 'No synonyms yet', kind: 'pills', verb: 'find', verbing: 'finding', ghost: 'Find synonyms' },
+  { id: 'ant', label: 'Antonyms', note: 'No antonyms yet', kind: 'pills', verb: 'find', verbing: 'finding', ghost: 'Find antonyms' },
+  { id: 'ori', label: 'Origin', note: 'No origin added yet', kind: 'origin', verb: 'look it up', verbing: 'looking it up', ghost: 'Look up its origin' },
+];
+const fail = s => s.kind === 'origin' ? 'Couldn’t find its origin' : s.kind === 'pills' ? 'Couldn’t find any' : 'Couldn’t generate any';
+const cap = t => t[0].toUpperCase() + t.slice(1);
+const hlWord = t => t.replace(/lugubrious/i, m => `<span class="word-hl">${m}</span>`);
+const pills = ws => `<div class="pills fill-in">${ws.map((w, k) => `<span class="wpill" style="--k:${k}"><i>+</i>${w}</span>`).join('')}</div>`;
+const FILLED = {
+  def: () => `<div class="fill-in body22 ink3">
+      <div class="lettered"><b>(a)</b><span>Looking or sounding sad and dismal</span></div>
+      <div class="lettered"><b>(b)</b><span>Gloomy to an exaggerated, almost comic degree</span></div></div>`,
+  ex: () => `<div class="fill-in body22 ink3">
+      <div class="lettered"><b>(a)</b><span>“${hlWord('The lugubrious tolling of the bell carried across the valley.')}”</span></div>
+      <div class="lettered"><b>(b)</b><span>“${hlWord('He gave a lugubrious sigh worthy of a stage tragedy.')}”</span></div></div>`,
+  syn: () => pills(['mournful', 'doleful', 'sombre', 'melancholy', 'woeful']),
+  ant: () => pills(['cheerful', 'jovial', 'merry']),
+  ori: () => `<div class="fill-in"><p class="body22 ink3 origin">From Latin <b>lugubris</b> ‘mournful’, from <b>lugere</b> ‘to mourn, lament’.</p></div>
+      <p class="sub">Same root</p>${pills(['lugubriously'])}`,
+};
+const lab = (s, theme, grey) => `<div class="lab">${motif(s.id, theme, grey)}<span class="t">${s.label}</span></div>`;
+const skel = () => `<div class="skel"><i style="width:84px"></i><i style="width:104px"></i><i style="width:72px"></i></div>`;
+// Writing a word list shows the app's PillSkeleton, as while details load.
+const writingPills = (s, st) => s.kind === 'pills' && st === 'writing';
+const act = (s, inner, cls = '') => `<span class="tap ${cls}" data-sec="${s.id}">${inner}</span>`;
+
+// Each option draws an empty section in three states: idle, writing, failed. Only parts
+// the app already has: the page type and ink steps, the edit-mode grey motif, the unsaved
+// word pill, PillSkeleton, the "Same root" caption type, and the 0.7 s pulse.
+const sentence = (s, st, cls = '') => { const lead = st === 'failed' ? `${fail(s)}, ` : `${s.note}, `, v = st === 'writing' ? s.verbing : st === 'failed' ? 'try again' : s.verb;
+  return act(s, `<p class="body22 ${cls}"><span class="n5">${lead}</span><span class="v ${st === 'writing' ? 'pulse' : ''}">${v}</span></p>`); };
+const OPTIONS = [
+  { key: 'a', name: 'Today', ref: '', from: 'InlineGenerate as it ships',
+    desc: 'What ships now, with the sparkle gone: the note in ink5 (the app’s empty-state ink), then a comma and the verb in ink3. The whole sentence is the button; the verb pulses while it writes.',
+    draw: (s, st, th) => lab(s, th) + (writingPills(s, st) ? skel() : sentence(s, st)) },
+  { key: 'b', name: 'Grey motif', ref: '', from: 'SectionMotif’s edit-mode silhouette',
+    desc: 'Today’s sentence, and the section’s motif steps back to the flat ink5 silhouette it already wears in edit mode. Empty sections lose their colour, so the eye passes over them and the page’s colour marks what’s there. When it fills, the motif fades into colour as it does leaving edit mode.',
+    draw: (s, st, th) => lab(s, th, true) + (writingPills(s, st) ? skel() : sentence(s, st)) },
+  { key: 'c', name: 'Ghost entry', ref: ['Instacart, a placeholder row', M('d7d9a05a-5cd4-4b47-b59a-775b80f933b6')], from: 'the lettered list and the unsaved-word pill',
+    desc: 'No note: the section shows the first entry it’s waiting for. Sentences get the lettered list’s “(a)” in ink4 with “Generate an example” in ink5; word lists get one pill styled like a word not yet in Vocab (quietControl, 15 pt semibold, ink3) reading “Find synonyms”.',
+    draw: (s, st, th) => { const t = st === 'failed' ? `${fail(s)}, try again` : st === 'writing' ? `${cap(s.verbing)}…` : s.ghost, pl = st === 'writing' ? 'pulse' : '';
+      if (writingPills(s, st)) return lab(s, th) + skel();
+      if (s.kind === 'pills') return lab(s, th) + act(s, `<div class="pills"><span class="qpill"><span class="${pl}">${t}</span></span></div>`);
+      if (s.kind === 'origin') return lab(s, th) + act(s, `<p class="body22 n5 ${pl}">${t}</p>`);
+      return lab(s, th) + act(s, `<div class="body22 lettered"><b>(a)</b><span class="n5 ${pl}">${t}</span></div>`); } },
+  { key: 'd', name: 'Quiet pill', ref: ['Perplexity Finance, a note over its Add row', M('d95f50f8-cc57-430a-bdc9-3f5d372e02de')], from: 'edit mode’s empty note + pill, in the unsaved-word grey',
+    desc: 'Edit mode’s empty layout brought to reading: the note in ink5, then 24 pt below a 44 pt capsule, like every button in the app. It takes the duller grey of a word not yet in Vocab with an ink3 label, so it sits below the saved pills, not above them.',
+    draw: (s, st, th) => { const n = st === 'failed' ? `${fail(s)}.` : `${s.note}.`, v = st === 'writing' ? `${cap(s.verbing)}…` : st === 'failed' ? 'Try again' : cap(s.verb);
+      if (writingPills(s, st)) return lab(s, th) + skel();
+      return lab(s, th) + `<p class="body22 n5">${n}</p>` + act(s, `<span class="qpill"><span class="${st === 'writing' ? 'pulse' : ''}">${v}</span></span>`); } },
+  { key: 'e', name: 'One word', ref: ['Notion AI, one quiet line', M('a984fe81-e471-4d22-a451-2684fd5983ac')], from: 'the page type in ink4 (hints, placeholders)',
+    desc: 'No note. The section is the verb alone in the page type, in ink4, the step the app keeps for hints and placeholders: “Generate”, “Find”, “Look it up”. It reads “Generating…” and pulses while it works.',
+    draw: (s, st, th) => { const v = st === 'writing' ? `${cap(s.verbing)}…` : st === 'failed' ? `${fail(s)}. Try again` : cap(s.verb);
+      if (writingPills(s, st)) return lab(s, th) + skel();
+      return lab(s, th) + act(s, `<p class="body22"><span class="v ${st === 'writing' ? 'pulse' : ''}">${v}</span></p>`); } },
+  { key: 'f', name: 'One faint sentence', ref: ['Neo Financial, “Tap + to add” in one grey', M('9c6cfdaa-4105-4f82-b734-441e3c2319c0')], from: 'emptySectionNote, as it was before AI',
+    desc: 'The old empty note, unchanged in look: page type, all ink5. Only the words change: “No examples yet. Tap to generate.” Nothing is set apart, so the section reads as empty first and tappable second.',
+    draw: (s, st, th) => { const t = st === 'writing' ? `${cap(s.verbing)}…` : st === 'failed' ? `${fail(s)}. Tap to try again.` : `${s.note}. Tap to ${s.verb}.`;
+      if (writingPills(s, st)) return lab(s, th) + skel();
+      return lab(s, th) + act(s, `<p class="body22 ${st === 'writing' ? 'pulse' : ''}">${t}</p>`); } },
+  { key: 'g', name: 'Caption', ref: ['Linktree, a small label by an empty slot', M('8d9e679e-5653-46e7-a1e5-a292ba3b6c7f')], from: 'the “Same root” caption (15 pt, ink4) and “·” labels',
+    desc: 'The section shrinks to a small line in the type the app uses for “Same root”: 15 pt in ink4, “None yet · generate”, the verb a step darker in ink3. The middot is how the app already joins label parts (“1 · adjective”).',
+    draw: (s, st, th) => { const n = st === 'failed' ? fail(s) : 'None yet', v = st === 'writing' ? `${s.verbing}…` : st === 'failed' ? 'try again' : s.verb;
+      if (writingPills(s, st)) return lab(s, th) + skel();
+      return lab(s, th) + act(s, `<p class="cap">${st === 'writing' ? '' : `${n} · `}<span class="v ${st === 'writing' ? 'pulse' : ''}">${v}</span></p>`); } },
+];
+
+const KEY = 'inline-generate-v3b';
+const EMO = ['😡', '👎', '😐', '👍', '😍'];
+const S = { i: 0, theme: 'light', outcome: 'ok', votes: {} };
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+let status = {}; const timers = {}; const fresh = new Set();
+const resetStatus = () => { Object.values(timers).forEach(clearTimeout); fresh.clear(); status = Object.fromEntries(SECS.map(s => [s.id, s.startFilled ? 'filled' : 'idle'])); };
+resetStatus();
+const secHTML = (o, s, st, th, live) => `<section class="sec c-${o.key}">${st === 'filled'
+  ? lab(s, th) + `<div class="${live && fresh.has(s.id) ? '' : 'settled'}">${FILLED[s.id]()}</div>`
+  : `<div class="${live ? 'soft' : ''}">${o.draw(s, st, th)}</div>`}</section>`;
+
+const $ = id => document.getElementById(id);
+function renderScreen() {
+  const o = OPTIONS[S.i], el = $('screen'), sc = el.querySelector('.scroll'), top = sc ? sc.scrollTop : 0;
+  el.dataset.theme = S.theme;
+  el.innerHTML = `<div class="notch"></div><div class="clock">9:41</div>
+    <span class="wtop"><svg viewBox="0 0 18 18"><path d="M4 4l10 10M14 4L4 14"/></svg></span>
+    <div class="whead">${WORD}</div>
+    <div class="scroll">${SECS.map(s => secHTML(o, s, status[s.id], S.theme, true)).join('')}</div>
+    <div class="bar"><span class="back"><svg viewBox="0 0 18 18"><path d="M11 3L5 9l6 6"/></svg></span><span class="next">Next: Examples</span></div>`;
+  el.querySelector('.scroll').scrollTop = top;
+}
+function renderPanel() {
+  const o = OPTIONS[S.i];
+  $('name').textContent = `${o.key}. ${o.name}`;
+  $('desc').textContent = o.desc;
+  $('ref').innerHTML = o.ref ? `Mobbin: <a href="${o.ref[1]}" target="_blank" rel="noopener">${o.ref[0]}</a>` : '';
+  $('from').textContent = `Built from: ${o.from}`;
+  $('count').textContent = `${S.i + 1} / ${OPTIONS.length}`;
+  $('verdict').innerHTML = EMO.map((e, k) => `<button data-v="${k}" aria-pressed="${S.votes[o.key] === k}" aria-label="Rate ${e}">${e}</button>`).join('');
+  const rated = OPTIONS.filter(x => S.votes[x.key] != null);
+  $('tally').textContent = rated.length ? `${rated.length} of ${OPTIONS.length} rated: ${rated.map(x => `${x.key} ${EMO[S.votes[x.key]]}`).join('  ')}` : '';
+  for (const g of ['outcome', 'theme']) $(g).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S[g]));
+}
+function renderTiles() {
+  $('tiles').innerHTML = OPTIONS.map((o, k) => `<button class="tile app" data-theme="${S.theme}" data-i="${k}" aria-pressed="${k === S.i}">
+    <span class="tn">${o.key}. ${o.name}${S.votes[o.key] != null ? ' ' + EMO[S.votes[o.key]] : ''}</span>
+    <div class="tin">${secHTML(o, SECS[1], 'idle', S.theme)}${secHTML(o, SECS[2], 'idle', S.theme)}</div></button>`).join('');
+}
+function render() { renderPanel(); renderScreen(); renderTiles(); save(); }
+const go = d => { S.i = (S.i + d + OPTIONS.length) % OPTIONS.length; resetStatus(); render(); };
+
+$('screen').addEventListener('click', e => {
+  const a = e.target.closest('[data-sec]'); if (!a) return;
+  const id = a.dataset.sec; if (status[id] === 'writing') return;
+  status[id] = 'writing'; renderScreen();
+  timers[id] = setTimeout(() => { status[id] = S.outcome === 'fail' ? 'failed' : 'filled'; fresh.add(id); renderScreen(); fresh.delete(id); }, 1800);
+});
+$('prev').onclick = () => go(-1);
+$('next').onclick = () => go(1);
+document.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); });
+$('verdict').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = OPTIONS[S.i].key, v = +b.dataset.v;
+  S.votes[k] = S.votes[k] === v ? undefined : v; renderPanel(); renderTiles(); save(); };
+$('tiles').onclick = e => { const t = e.target.closest('.tile'); if (!t) return; S.i = +t.dataset.i; resetStatus(); render(); };
+for (const g of ['outcome', 'theme']) $(g).onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; S[g] = k; render(); };
+$('reset').onclick = () => { resetStatus(); renderScreen(); };
+$('copy').onclick = () => {
+  const text = 'Quiet inline generate (inline-generate-v3): ' + OPTIONS.map(o => `${o.key}. ${o.name} ${S.votes[o.key] != null ? EMO[S.votes[o.key]] : '–'}`).join(' · ');
+  const b = $('copy');
+  (navigator.clipboard?.writeText(text) || Promise.reject()).then(() => { b.textContent = 'Copied'; }, () => { prompt('Copy:', text); })
+    .finally(() => setTimeout(() => b.textContent = 'Copy my response', 1400));
+};
+S.i = Math.min(S.i, OPTIONS.length - 1);
+render();
+</script>
+</body>
+</html>

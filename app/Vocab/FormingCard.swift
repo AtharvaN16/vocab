@@ -11,6 +11,9 @@ struct GenerateJob: Identifiable, Equatable {
     var alsoMeans: [String] = []
     /// Search: how many more definitions the entry has, said small at the card's foot.
     var moreCount = 0
+    /// Search: the word as typed, when the card became the word it points at ("brambles"
+    /// for bramble), said small at the card's foot.
+    var searched: String?
 
     init(tag: PillTag, hostWord: String) {
         self.tag = tag
@@ -325,12 +328,16 @@ struct GenerateStage: View {
                 if forming && !reduceMotion {
                     Self.haze(CardFace(title: job.title, definition: definition, definitionIn: follow,
                                        loading: loading,
-                                       alsoMeans: job.alsoMeans, moreCount: job.moreCount),
+                                       alsoMeans: job.alsoMeans, moreCount: job.moreCount, searched: job.searched),
                               t: t, ripple: ripple, paper: paper)
                 }
                 CardFace(title: job.title, definition: definition, definitionIn: follow,
                          loading: loading,
-                         alsoMeans: job.alsoMeans, moreCount: job.moreCount)
+                         alsoMeans: job.alsoMeans, moreCount: job.moreCount, searched: job.searched)
+                    // Flattened first: faded layer by layer, its paper half-hid the soft word
+                    // under it while its own word was only half drawn, so the word dipped dark
+                    // mid-fade (measured: peak 227 → 201 → 255) before coming in sharp.
+                    .compositingGroup()
                     .opacity(forming ? (reduceMotion ? t : grain) : 1)
                     .blur(radius: forming && !reduceMotion ? mix(1.6, 0, grain) : 0)
             }

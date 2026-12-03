@@ -17,29 +17,38 @@ struct WordSheet: View {
     @State private var senses: [Sense] = []
     /// The rest of the entry, saved with the word so its card and page never re-rank later.
     @State private var details: WordDetails?
+    /// The word shown and saved: the one picked, or the word it points at ("brambles" → bramble).
+    @State private var headword: String
     @State private var loading = true
     @State private var error: String?
     @State private var adds = 0
 
-    private var isSaved: Bool { saved.contains { $0.text.lowercased() == pick.text.lowercased() } }
+    private var isSaved: Bool { saved.contains { $0.text.lowercased() == headword.lowercased() } }
+
+    init(pick: SearchPick, onAsk: ((String) -> Void)? = nil) {
+        self.pick = pick
+        self.onAsk = onAsk
+        _headword = State(initialValue: pick.text)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(alignment: .center, spacing: 14) {
-                        Text(pick.text)
+                        Text(headword)
                             .font(Theme.wordFont)
                             .lineLimit(2)
                             .minimumScaleFactor(0.5)
-                        Button { Speaker.say(pick.text) } label: {
+                            .contentTransition(.opacity)
+                        Button { Speaker.say(headword) } label: {
                             Image(systemName: "speaker.wave.2")
                                 .font(.system(size: 16, weight: .semibold))
                                 .frame(width: 44, height: 44)
                                 .background(Theme.control, in: Circle())
                         }
                         .buttonStyle(PressStyle())
-                        .accessibilityLabel("Pronounce \(pick.text)")
+                        .accessibilityLabel("Pronounce \(headword)")
                         Spacer(minLength: 0)
                     }
 
@@ -89,7 +98,7 @@ struct WordSheet: View {
             if pick.note == nil, let onAsk {
                 Button {
                     dismiss()
-                    onAsk("How do I use “\(pick.text)” well, and what are its closest alternatives?")
+                    onAsk("How do I use “\(headword)” well, and what are its closest alternatives?")
                 } label: {
                     Label { Text("Ask about it") } icon: { AISparkle(size: 20) }
                         .font(.headline)
@@ -134,16 +143,18 @@ struct WordSheet: View {
     private func load() async {
         loading = true
         error = nil
-        async let pageDetails = try? Wiktionary.details(for: pick.text)
-        do { senses = try await Wiktionary.lookup(pick.text) }
-        catch { self.error = "“\(pick.text)” isn’t in Wiktionary, so it can’t be added yet." }
+        do {
+            let entry = try await Wiktionary.resolve(pick.text)
+            withAnimation(.easeOut(duration: 0.2)) { headword = entry.headword }
+            senses = entry.senses
+            details = entry.details
+        } catch { self.error = "“\(pick.text)” isn’t in Wiktionary, so it can’t be added yet." }
         loading = false
-        details = await pageDetails
     }
 
     private func add(to collection: WordCollection?) {
         guard !senses.isEmpty, !isSaved else { return }
-        let word = Word(text: pick.text, senses: senses)
+        let word = Word(text: headword, senses: senses)
         word.details = details
         context.insert(word)
         if let collection { word.collections.append(collection) }
@@ -159,7 +170,7 @@ struct WordSheet: View {
 /// came, and Search comes back up ready for the next word.
 struct SearchWordStage: View {
     let pick: SearchPick
-    /// Asks a question about the word in the Ask panel under Search.
+    /// Opens the Ask panel under Search on this word (its headword), with suggested questions.
     let onAsk: (String) -> Void
     /// The card has left: clear the pick.
     let onDone: () -> Void
@@ -177,6 +188,9 @@ struct SearchWordStage: View {
     /// The rest of the entry, saved with the word: its sense labels pick the definition the
     /// card leads with, so the card forms with the one it will keep.
     @State private var details: WordDetails?
+    /// The word the card becomes and saves: the one searched, or the word it points at
+    /// ("brambles" → bramble).
+    @State private var headword: String
     @State private var exit: StageExit?
     /// Read once, so adding doesn't swap Add for Saved while the actions fade.
     @State private var wasSaved = false
@@ -190,6 +204,7 @@ struct SearchWordStage: View {
         self.onDone = onDone
         self.onSaved = onSaved
         _job = State(initialValue: GenerateJob(tag: PillTag(kind: .word, payload: pick.text), hostWord: ""))
+        _headword = State(initialValue: pick.text)
     }
 
     var body: some View {
@@ -205,27 +220,31 @@ struct SearchWordStage: View {
     /// Closes the card; Search comes back up for the next word.
     private var backButton: some View {
         Button { exit = .drop } label: {
+            // A step over the 17 pt button labels: alone on the fog, with no button behind
+            // it, it read lighter than they do.
             Text("Back")
-                .font(.body.weight(.semibold))
+                .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(Color.ink)
-                .padding(.horizontal, 28)
-                .frame(height: 44)
+                .padding(.horizontal, 32)
+                .frame(height: 50)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
     }
 
-    /// Ask AI and Add side by side, in the deck card's long-press row style.
+    /// Ask AI and Add side by side, in the deck card's long-press row style. Ask AI opens on
+    /// questions about the word rather than asking one for you.
     private var actions: some View {
         HStack(spacing: 12) {
             Button {
                 exit = .fade
-                onAsk("How do I use “\(pick.text)” well, and what are its closest alternatives?")
+                onAsk(headword)
             } label: {
                 // The app's solid button grey: no see-through tint over the fog.
                 row("Ask AI", ink: .ink, fill: Theme.control) { AISparkle(size: 20) }
             }
             .buttonStyle(PressStyle(pressedScale: 0.97))
+            .accessibilityHint("Suggests questions about \(headword)")
 
             if wasSaved {
                 row("Saved", ink: .ink3, fill: Color.ink.opacity(0.16)) { Image(systemName: "checkmark") }
@@ -262,17 +281,26 @@ struct SearchWordStage: View {
         do {
             // Both before the definition shows: without the labels an obsolete sense can lead
             // ("quaint": "cunning, crafty"), and the card and its page would swap it out later.
-            async let pageDetails = try? Wiktionary.details(for: pick.text)
-            let found = try await Wiktionary.lookup(pick.text)
-            details = await pageDetails
+            // An inflection with no meanings of its own ("brambles": plural of bramble)
+            // becomes the word it points at, which carries them.
+            let entry = try await Wiktionary.resolve(pick.text)
+            let found = entry.senses
+            details = entry.details
             senses = found
+            headword = entry.headword
+            wasSaved = saved.contains { $0.text.lowercased() == entry.headword.lowercased() }
             // The ranker's top two (current, not near-copies), so a word searched for its second
             // meaning ("sanguine": optimistic, not blood red) shows it; the rest are counted.
             let shown = SenseRanker.rank(found, tags: details?.senseTags).shown
             let top = Array((shown.isEmpty ? Array(found.prefix(1)) : shown).prefix(2))
-            job.alsoMeans = top.dropFirst().map(\.definition)
-            job.moreCount = max(0, Set(found.map(\.definition)).count - top.count)
-            job.body = top.first?.definition ?? "No definition found."
+            // One change, so the new headword crossfades in with its definition.
+            var next = job
+            next.title = entry.headword
+            next.searched = entry.searched
+            next.alsoMeans = top.dropFirst().map(\.definition)
+            next.moreCount = max(0, Set(found.map(\.definition)).count - top.count)
+            next.body = top.first?.definition ?? "No definition found."
+            job = next
         } catch {
             // Said on the card, so it lands now instead of waiting out the definition.
             job.body = "Not in Wiktionary, so it can’t be added yet."
@@ -280,8 +308,9 @@ struct SearchWordStage: View {
     }
 
     private func add(to collection: WordCollection?) {
-        guard !senses.isEmpty, exit == nil else { return }
-        let word = Word(text: pick.text, senses: senses)
+        guard !senses.isEmpty, exit == nil,
+              !saved.contains(where: { $0.text.lowercased() == headword.lowercased() }) else { return }
+        let word = Word(text: headword, senses: senses)
         word.details = details
         context.insert(word)
         if let collection { word.collections.append(collection) }

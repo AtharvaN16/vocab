@@ -57,9 +57,11 @@ struct MenuView: View {
     private var menu: some View {
         sheetPage {
             Button { page = .collections } label: {
-                MenuRow(systemImage: "rectangle.stack", title: "Collections", count: collections.count) {
-                    chevron
-                }
+                // The Collections motif, two ink squares, drawn at 36 pt so its shapes (9–39 of the
+                // 48 grid) come out the size of the row's other symbols; the box overhangs the slot.
+                MenuRow(title: "Collections", count: collections.count) {
+                    SectionMotif(kind: .collections, size: 36).frame(width: 24, height: 24)
+                } trailing: { chevron }
                 .background(Theme.row, in: Self.rowShape)
             }
             .buttonStyle(PressStyle(pressedScale: 0.97))
