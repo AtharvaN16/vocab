@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heart Overlap</title>
+<style>
+.app {
+  --page: #f6f6f6; --card: #e4e4e4; --ink: #121212; --ink3: #808080; --ink4: #a3a3a3; --fab: #2c2c2c; --fabInk: #f6f6f6;
+}
+.app[data-theme="dark"] {
+  --page: #000000; --card: #1c1c1c; --ink: #f5f5f5; --ink3: #999999; --ink4: #6b6b6b; --fab: #b5b5b5; --fabInk: #000000;
+}
+:root {
+  --fg: var(--foreground, #161616);
+  --muted-fg: var(--muted-foreground, #6b6b6b);
+  --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #f0f0f0); --muted-fg: var(--muted-foreground, #a0a0a0); } }
+:root[data-theme="dark"] { --fg: var(--foreground, #f0f0f0); --muted-fg: var(--muted-foreground, #a0a0a0); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 12px 16px 24px; font-family: var(--font-sans, var(--sf)); color: var(--fg); background: var(--background, transparent); }
+.wrap { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; max-width: 1020px; margin: 0 auto; }
+@media (max-width: 760px) { .wrap { grid-template-columns: 1fr; justify-items: center; } .panel { justify-self: stretch; } }
+
+.round { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; margin: 4px 0 6px; }
+.name { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+.desc { font-size: 14px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 10px; max-width: 500px; }
+.how { font-size: 13px; line-height: 1.5; color: var(--muted-fg); margin: 0 0 14px; max-width: 500px; }
+.how b { color: var(--fg); font-weight: 600; }
+.state { font-size: 12px; font-weight: 600; color: var(--muted-fg); margin: 0 0 16px; min-height: 18px; }
+.strip { display: flex; flex-wrap: wrap; gap: 6px; max-width: 520px; margin: 0 0 16px; }
+.strip button { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px; cursor: pointer; color: var(--muted-fg); font: inherit; font-size: 12px; font-weight: 600; }
+.strip button[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); }
+.arrows { display: flex; align-items: center; gap: 14px; }
+.arrows button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.count { font-size: 14px; font-weight: 600; color: var(--muted-fg); font-variant-numeric: tabular-nums; min-width: 60px; text-align: center; }
+.verdict { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.verdict button { font-size: 24px; line-height: 1; width: 52px; height: 52px; flex: none; background: none; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.verdict button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+.tally { font-size: 13px; color: var(--muted-fg); margin: 12px 0 0; min-height: 18px; max-width: 500px; line-height: 1.5; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; max-width: 540px; }
+.tl { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-fg); font-weight: 600; flex-basis: 100%; margin: 6px 0 -2px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 24px; padding: 2px; }
+.seg button { white-space: nowrap; font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--fg); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+
+/* Phone: 375 × 812, card measured from the deck screenshot (24 pt sides, top 171, 456 tall) */
+.stage { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); border-radius: calc(50px * var(--s)); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); --s: .8; flex: none; }
+@media (max-width: 420px) { .stage { --s: .76; } }
+.screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.notch { position: absolute; top: 0; left: 50%; width: 210px; height: 30px; margin-left: -105px; background: #000; border-radius: 0 0 20px 20px; z-index: 30; }
+.clock { position: absolute; top: 14px; left: 30px; font-size: 15px; font-weight: 600; z-index: 30; }
+.chrome { position: absolute; top: 52px; left: 16px; height: 44px; display: flex; align-items: center; }
+.chrome svg { width: 24px; height: 24px; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; fill: none; }
+.bar { position: absolute; left: 24px; right: 24px; top: 706px; height: 64px; display: flex; align-items: center; justify-content: space-between; }
+.ctr { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; align-items: center; }
+.ctr span { color: var(--ink3); }
+.ctr .bh { margin-left: 12px; display: block; }
+.fab { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--fab); }
+.fab svg { width: 24px; height: 24px; stroke: var(--fabInk); stroke-width: 2.6; stroke-linecap: round; fill: none; }
+.card { position: absolute; left: 24px; top: 171px; width: 327px; height: 456px; border-radius: 28px; background: var(--card); padding: 32px;
+  display: flex; flex-direction: column; overflow: hidden; }
+.cw { position: relative; z-index: 2; font-weight: 700; line-height: 1.19; margin: 0 0 20px; flex: none; }
+.cdbox { position: relative; z-index: 2; flex: 1; min-height: 0; }
+.cd { font-weight: 600; line-height: 1.19; color: var(--ink3); margin: 0; letter-spacing: -.3px; overflow: hidden; }
+.cd .sp { float: right; width: 0; }
+.cd .hf { float: right; clear: right; }
+.h { position: absolute; display: block; z-index: 1; }
+.h.front { z-index: 3; }
+.h svg { display: block; width: 100%; height: 100%; }
+.outside { position: absolute; display: block; }
+.outside svg { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage"><div class="screen app" id="screen"></div></div>
+  <div class="panel">
+    <p class="round">Card heart meets a long definition</p>
+    <h2 class="name" id="name"></h2>
+    <p class="desc" id="desc"></p>
+    <p class="how" id="how"></p>
+    <p class="state" id="state"></p>
+    <div class="strip" id="strip"></div>
+    <div class="arrows">
+      <button id="prev" aria-label="Previous">←</button>
+      <span class="count" id="count"></span>
+      <button id="next" aria-label="Next">→</button>
+    </div>
+    <div class="verdict" id="verdict"></div>
+    <p class="tally" id="tally"></p>
+    <div class="tools">
+      <span class="tl">Card</span>
+      <div class="seg" id="case"><button data-k="this">Your card</button><button data-k="short">Short</button><button data-k="long">Longest</button></div>
+      <div class="seg" id="before"><button data-k="after">Proposal</button><button data-k="before">Today</button></div>
+      <span class="tl">Look</span>
+      <div class="seg" id="theme"><button data-k="dark">Dark</button><button data-k="light">Light</button></div>
+      <span class="tl"></span>
+      <button class="btn" id="copy">Copy my response</button>
+      <textarea id="copybox" hidden readonly style="flex-basis:100%;min-height:110px;font:12px/1.5 var(--font-mono, ui-monospace, monospace);padding:10px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--fg)"></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- The words ----------
+const CASES = {
+  this: { w: 'Contradiction in terms', d: 'A phrase or expression in which the component words contradict one another, often unintentionally, or are claimed to do so when seen from a particular point of view.', n: 2 },
+  short: { w: 'Lambent', d: 'Softly bright or radiant; playing lightly over a surface.', n: 3 },
+  long: { w: 'Defenestration', d: 'The action of throwing someone or something out of a window; figuratively, the abrupt and often undignified removal of a person from a position of power, office or authority, especially a political leader ousted by their own party.', n: 7 },
+};
+
+// ---------- The squares heart (CardHeart): 5 × 5 cells on a 48 grid, ink sweeps from SectionMotif.inkHeart ----------
+const CELLS = [1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 22];
+const INK = {
+  light: { deep: ['#858585', '#121212'], middle: ['#858585', '#4A4A4A'], light: ['#A3A3A3', '#858585'] },
+  dark: { deep: ['#7A7A7A', '#F5F5F5'], middle: ['#7A7A7A', '#B9B9B9'], light: ['#5C5C5C', '#7A7A7A'] },
+};
+let uid = 0;
+function heartSVG() {
+  const id = 'g' + (++uid), ink = INK[S.theme];
+  const defs = Object.entries(ink).map(([t, [a, b]]) => `<linearGradient id="${id}${t}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join('');
+  const c = i => 7.8 + i * 8.4;
+  const body = CELLS.map(k => { const r = Math.floor(k / 5), col = k % 5; return `<rect x="${(c(col) - 3.6).toFixed(1)}" y="${(c(r) - 3.6).toFixed(1)}" width="7.2" height="7.2" fill="url(#${id}${['deep', 'middle', 'light'][(r + col) % 3]})"/>`; }).join('');
+  return `<svg viewBox="0 0 48 48"><defs>${defs}</defs>${body}</svg>`;
+}
+
+// ---------- Proposals ----------
+// crowded: the definition's lines touch where the heart sits today (44 pt, 28 pt in from the corner).
+// Each one changes nothing when there is room, unless it says it always applies.
+const OPTS = [
+  { n: 'Make room', k: 'reserve',
+    d: 'When the text would reach the heart, the definition ends above it instead and shrinks a little more to fit (its usual 30 → 22 pt range).',
+    h: '<b>Layout:</b> heart stays put; the text box loses the heart’s row. <b>Cost:</b> on a crowded card, favoriting re-sets the text a size smaller. Short cards never change.' },
+  { n: 'Flow around it', k: 'wrap',
+    d: 'Only the lines beside the heart get shorter; the text wraps around the corner like a magazine float. Everything above keeps its full width.',
+    h: '<b>Layout:</b> a notch cut out of the text block. <b>Build:</b> TextKit exclusion path (a UITextView in SwiftUI), or a custom Layout that sets the last lines narrower.' },
+  { n: 'A clearing', k: 'clear',
+    d: 'The text stays as it is, but softly fades out in a round clearing around the heart, with an eased (smoothstep) edge, so the heart has air.',
+    h: '<b>Layout:</b> nothing moves. <b>Cost:</b> the word or two under the clearing fades; the full text is a tap away on the word page.' },
+  { n: 'Heart sinks behind', k: 'behind',
+    d: 'The heart moves under the text and drops to a faint ghost while the two overlap, like a watermark. Full strength again on cards with room.',
+    h: '<b>Layout:</b> nothing moves, text always wins. <b>Cost:</b> on crowded cards the heart is much quieter.' },
+  { n: 'Into the margin', k: 'margin',
+    d: 'The heart shrinks to 22 pt and tucks into the card’s 32 pt padding, closer to the corner, where text never goes.',
+    h: '<b>Layout:</b> heart in the margin, text untouched. <b>Choice:</b> shown here only on crowded cards; it could be this size on every card so it never changes.' },
+  { n: 'Beside the word', k: 'beside',
+    d: 'The heart moves to the top right, level with the word’s first line. The word gets a little narrower to make room; the definition keeps the whole bottom.',
+    h: '<b>Layout:</b> heart joins the headline. <b>Always applies</b> (moving it only sometimes would make it hard to find). Long words shrink a bit earlier.' },
+  { n: 'Below the card', k: 'below',
+    d: 'The heart leaves the card and sits in the gap under its bottom-right corner, so the card is only word and definition.',
+    h: '<b>Layout:</b> heart outside the card, still tied to its corner. <b>Always applies.</b> The heart would need to slide with the card on swipes.' },
+  { n: 'By the counter', k: 'counter',
+    d: 'The heart joins the page chrome, next to 2/22, saying the current card is a favorite. The card face is never covered.',
+    h: '<b>Layout:</b> heart in the bottom bar. <b>Always applies.</b> It changes as you swipe, like the counter.' },
+];
+
+// ---------- State ----------
+const S = { i: 0, theme: 'dark', case: 'this', before: 'after', votes: {} };
+try { Object.assign(S, JSON.parse(localStorage.getItem('heart-overlap') || '{}')); } catch (e) {}
+if (S.i >= OPTS.length) S.i = 0;
+const save = () => { try { localStorage.setItem('heart-overlap', JSON.stringify(S)); } catch (e) {} };
+const $ = id => document.getElementById(id);
+const FACES = ['😡', '👎', '😐', '👍', '😍'];
+
+// ---------- Card type, as CardFace sets it ----------
+// The word: 44 pt bold, shrinking to fit (one line for a word, two for a phrase), floor 32 pt where it wraps.
+const ctx = document.createElement('canvas').getContext('2d');
+const measure = (s, size) => { ctx.font = `700 ${size}px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif`; return ctx.measureText(s).width + (-0.6 * size / 44) * (s.length - 1); };
+function wordScale(text, width) {
+  const words = text.split(' '), maxLines = words.length > 1 ? 2 : 1;
+  for (let size = 44; size >= 32; size -= 0.5) {
+    const limit = width - 4, space = measure(' ', size);
+    let lines = 1, line = 0, ok = true;
+    for (const w of words) {
+      const ww = measure(w, size);
+      if (ww > limit) { ok = false; break; }
+      if (line === 0) line = ww; else if (line + space + ww <= limit) line += space + ww; else { lines++; line = ww; }
+    }
+    if (ok && lines <= maxLines) return size / 44;
+  }
+  return 32 / 44;
+}
+// The definition: 30 pt × the word's scale, shrinking to fit the space down to 22 pt.
+function fitDefinition(cd, avail, top) {
+  cd.style.maxHeight = 'none';
+  let size = top;
+  for (; size >= 22; size -= 0.5) { cd.style.fontSize = size + 'px'; if (cd.scrollHeight <= avail + 0.5) break; }
+  if (size < 22) { size = 22; cd.style.fontSize = '22px'; }
+  cd.style.maxHeight = avail + 'px';
+  return size;
+}
+// Does any line of the definition touch the heart's box (with a little air)?
+function touches(cd, box) {
+  const range = document.createRange(); range.selectNodeContents(cd.querySelector('.tx'));
+  const r = box.getBoundingClientRect(), pad = 4 * parseFloat(getComputedStyle(document.querySelector('.stage')).getPropertyValue('--s'));
+  return [...range.getClientRects()].some(l => l.right > r.left - pad && l.left < r.right + pad && l.bottom > r.top - pad && l.top < r.bottom + pad);
+}
+
+// ---------- Draw ----------
+const CW = 327, CH = 456, PAD = 32, HP = 28, HS = 44;
+function renderScreen() {
+  const el = $('screen'), c = CASES[S.case], o = OPTS[S.i], k = S.before === 'before' ? 'today' : o.k;
+  el.dataset.theme = S.theme;
+  el.innerHTML = `<div class="notch"></div><div class="clock">12:27</div>
+    <div class="chrome"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></div>
+    <div class="card" id="card">
+      <p class="cw" id="cw"></p>
+      <div class="cdbox" id="cdbox"><p class="cd" id="cd"><span class="tx"></span></p></div>
+      <span class="h" id="heart"></span>
+    </div>
+    <div class="bar"><span class="ctr" id="ctr">${c.n}<span>/22</span></span><span class="fab"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></span></div>`;
+  const cw = $('cw'), cd = $('cd'), box = $('cdbox'), heart = $('heart'), card = $('card');
+  cd.querySelector('.tx').textContent = c.d;
+  cw.textContent = c.w;
+  const place = (size, inset) => Object.assign(heart.style, { width: size + 'px', height: size + 'px', right: inset + 'px', bottom: inset + 'px', left: '', top: '' });
+  heart.innerHTML = heartSVG();
+  place(HS, HP);
+
+  // The word's width: narrower when the heart sits beside it.
+  const besideW = 30, besideGap = 12;
+  const titleW = CW - 2 * PAD - (k === 'beside' ? besideW + besideGap : 0);
+  const ws = wordScale(c.w, titleW);
+  Object.assign(cw.style, { fontSize: 44 * ws + 'px', letterSpacing: -0.6 * ws + 'px', width: titleW + 'px' });
+  const top = Math.max(22, 30 * ws);
+  const avail = box.clientHeight;
+
+  // Baseline: today's layout, to learn whether this card is crowded.
+  fitDefinition(cd, avail, top);
+  const crowded = touches(cd, heart);
+  let note = crowded ? 'This card is crowded: the text runs under the heart today.' : 'This card has room: the text stays clear of the heart today.';
+
+  // The heart's box relative to the text box: today it pokes 4 pt past the text's right edge and 40 pt above its foot.
+  const notchW = (CW - HP - HS) - PAD, gap = 10;           // 255 − 32 = 223 from the text's left
+  const textW = CW - 2 * PAD;
+  const fromFoot = (CH - HP - HS) - (CH - PAD);            // heart top relative to text foot: −40
+  if (k === 'reserve' && crowded) fitDefinition(cd, avail + fromFoot - gap, top);
+  if (k === 'wrap' && crowded) {
+    const fw = textW - notchW + gap, fh = -fromFoot + gap;
+    cd.style.height = avail + 'px';
+    cd.insertAdjacentHTML('afterbegin', `<span class="sp" style="height:${avail - fh}px"></span><span class="hf" style="width:${fw}px;height:${fh}px"></span>`);
+    let size = top;
+    for (; size >= 22; size -= 0.5) { cd.style.fontSize = size + 'px'; cd.style.height = 'auto'; const sp = cd.querySelector('.sp'); sp.style.height = (avail - fh) + 'px'; if (cd.scrollHeight <= avail + 0.5) break; }
+    cd.style.height = avail + 'px';
+  }
+  if (k === 'clear' && crowded) {
+    const cx = CW - HP - HS / 2 - PAD, cy = CH - HP - HS / 2 - box.offsetTop;
+    // An eased falloff: gone inside 26 pt, back by 62 pt from the heart's centre.
+    const stops = [0, .125, .25, .375, .5, .625, .75, .875, 1].map(t => { const s = t * t * (3 - 2 * t); return `rgba(0,0,0,${s.toFixed(3)}) ${(26 + t * 36).toFixed(1)}px`; }).join(',');
+    const m = `radial-gradient(circle at ${cx}px ${cy}px, rgba(0,0,0,0) 0, ${stops})`;
+    cd.style.webkitMaskImage = m; cd.style.maskImage = m;
+  }
+  if (k === 'behind' && crowded) heart.style.opacity = S.theme === 'dark' ? .22 : .28;
+  else if (k !== 'behind') heart.classList.add('front');
+  if (k === 'margin' && crowded) place(22, 10);
+  if (k === 'beside') {
+    const lh = 44 * ws * 1.19;
+    Object.assign(heart.style, { width: besideW + 'px', height: besideW + 'px', right: PAD + 'px', top: (PAD + (lh - besideW) / 2) + 'px', bottom: '', left: '' });
+  }
+  if (k === 'below') {
+    heart.remove();
+    el.insertAdjacentHTML('beforeend', `<span class="outside" style="width:28px;height:28px;left:${24 + CW - 8 - 28}px;top:${171 + CH + 16}px">${heartSVG()}</span>`);
+  }
+  if (k === 'counter') {
+    heart.remove();
+    $('ctr').insertAdjacentHTML('beforeend', `<i class="bh" style="width:26px;height:26px">${heartSVG()}</i>`);
+  }
+  if (S.before === 'before') note = (crowded ? 'Today: ' : 'Today, with room: ') + note.split(': ')[1];
+  $('state').textContent = note;
+}
+
+function renderPanel() {
+  const o = OPTS[S.i];
+  document.documentElement.dataset.theme = S.theme;
+  $('name').textContent = `${String.fromCharCode(97 + S.i)}. ${o.n}`;
+  $('desc').textContent = o.d;
+  $('how').innerHTML = o.h;
+  $('count').textContent = `${S.i + 1} / ${OPTS.length}`;
+  $('strip').innerHTML = OPTS.map((x, k) => `<button data-k="${k}" aria-pressed="${k === S.i}">${String.fromCharCode(97 + k)}. ${x.n}${S.votes[k] != null ? ' ' + FACES[S.votes[k]] : ''}</button>`).join('');
+  $('verdict').innerHTML = FACES.map((f, v) => `<button data-v="${v}" aria-pressed="${S.votes[S.i] === v}" aria-label="Rating ${v + 1} of 5">${f}</button>`).join('');
+  const rated = OPTS.map((x, k) => S.votes[k] != null ? `${String.fromCharCode(97 + k)}. ${x.n} ${FACES[S.votes[k]]}` : null).filter(Boolean);
+  $('tally').textContent = rated.length ? rated.join(' · ') : 'Switch the card to Short and Longest to see what each does with room and with none. “Today” shows the overlap as it is.';
+  for (const g of ['case', 'before', 'theme']) $(g).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S[g]));
+}
+function render() { renderPanel(); renderScreen(); save(); }
+const step = d => { S.i = (S.i + d + OPTS.length) % OPTS.length; S.before = 'after'; render(); };
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+$('strip').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k == null) return; S.i = +k; S.before = 'after'; render(); };
+for (const g of ['case', 'before', 'theme']) $(g).onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k == null) return; S[g] = k; render(); };
+$('verdict').onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = +b.dataset.v; S.votes[S.i] = S.votes[S.i] === v ? undefined : v; render(); };
+document.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+$('copy').onclick = () => {
+  const lines = OPTS.map((x, k) => `${String.fromCharCode(97 + k)}. ${x.n}: ${S.votes[k] != null ? FACES[S.votes[k]] : 'not rated'}`);
+  const text = ['Card heart overlapping the definition — ratings', ...lines].join('\n');
+  const b = $('copy'), box = $('copybox');
+  const done = () => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy my response', 1400); };
+  box.hidden = false; box.value = text; box.select();
+  const fallback = () => { try { if (document.execCommand('copy')) done(); } catch (e) {} };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+};
+(document.fonts?.ready || Promise.resolve()).then(render);
+</script>
+</body>
+</html>

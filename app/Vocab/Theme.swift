@@ -435,6 +435,16 @@ struct CardFace: View {
     private let moreCount: Int
     /// The word's line width, which sets how far a long word (and so the definition) shrinks.
     @State private var titleWidth: CGFloat = 0
+    /// Where the corner heart's top edge falls, measured from the top of the definition's slot.
+    /// It depends only on the card and the word above, never on the definition, so reserving
+    /// room for the heart can't feed back into it.
+    @State private var heartTop: CGFloat = .infinity
+
+    private static let space = "cardFace"
+    private static let heartSize: CGFloat = 44
+    private static let heartInset: CGFloat = 28
+    /// The heart's top edge, up from the card's bottom edge.
+    private static var heartFromFoot: CGFloat { heartInset + heartSize }
 
     /// `lit: false` for a card that sits apart from the deck's light (a study card).
     init(word: Word, heartHeld: Bool = false, heartArriving: Bool = false, lit: Bool = true, surface: Bool = true) {
@@ -514,6 +524,14 @@ struct CardFace: View {
                         .transition(.opacity)
                     }
                 }
+                // A favorite's definition that would run under the corner heart ends above it
+                // instead, shrinking further to fit (heart-overlap-picker.html, "Make room").
+                .modifier(HeartRoom(heartTop: favorite ? heartTop : nil))
+                .onGeometryChange(for: CGFloat.self) { g in
+                    (g.bounds(of: .named(Self.space))?.maxY ?? 0) - Self.heartFromFoot
+                } action: { y in
+                    if abs(y - heartTop) > 0.5 { heartTop = y }
+                }
                 // Lettered definitions take the room above the foot, so they can measure it.
                 .layoutPriority(alsoMeans.isEmpty ? 0 : 1)
             }
@@ -530,6 +548,7 @@ struct CardFace: View {
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .coordinateSpace(.named(Self.space))
         .background {
             // A deck card catches a wash of light that follows the phone's tilt (Search's and
             // Ask's forming cards, not yet saved, and study cards stay plain).
@@ -549,8 +568,8 @@ struct CardFace: View {
         .overlay(alignment: .bottomTrailing) {
             if favorite && !heartHeld {
                 // It brings its own arrival in; leaving (unfavorite) it fades.
-                CardHeart(arriving: heartArriving)
-                    .padding(28)
+                CardHeart(size: Self.heartSize, arriving: heartArriving)
+                    .padding(Self.heartInset)
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))
                     .accessibilityLabel("Favorited")
             }
@@ -594,6 +613,41 @@ struct CardFace: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+        }
+    }
+}
+
+/// Keeps a favorite's definition clear of the card's corner heart: if, given all the room, it
+/// would reach down past the heart's top edge, it is offered only the room above the heart (less
+/// a small gap) and shrinks to fit there, down to its usual 22 pt floor. Text that ends above the
+/// heart anyway is left exactly as it was. `heartTop` is measured from the top of this slot;
+/// nil (not a favorite) changes nothing. It checks height only: a long definition whose last
+/// line happens to end short of the heart still makes room.
+private struct HeartRoom: ViewModifier {
+    let heartTop: CGFloat?
+
+    func body(content: Content) -> some View {
+        Fit(heartTop: heartTop) { content }
+    }
+
+    private struct Fit: Layout {
+        let heartTop: CGFloat?
+        private static let gap: CGFloat = 10
+
+        private func offer(_ proposal: ProposedViewSize, to view: LayoutSubview) -> ProposedViewSize {
+            guard let top = heartTop, top.isFinite, top > Self.gap else { return proposal }
+            guard view.sizeThatFits(proposal).height > top else { return proposal }
+            return ProposedViewSize(width: proposal.width, height: top - Self.gap)
+        }
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            guard let view = subviews.first else { return .zero }
+            return view.sizeThatFits(offer(proposal, to: view))
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            guard let view = subviews.first else { return }
+            view.place(at: bounds.origin, anchor: .topLeading, proposal: offer(proposal, to: view))
         }
     }
 }
