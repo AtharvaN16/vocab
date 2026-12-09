@@ -113,6 +113,15 @@ struct AskStage<Card: View>: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+            if typing && open {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .frame(height: max(0, card.parkedBottom + lift))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .ignoresSafeArea()
+                    .onTapGesture { dismissKeyboard() }
+                    .accessibilityHidden(true)
+            }
             AskIsland(geometry: island, inviting: crossed && !open, open: open, word: source?.islandWord ?? "",
                       peekBottom: card.parkedBottom + lift, landed: landed,
                       away: back(over: AskStageSpan.word), thinking: open && phase == .thinking,
@@ -169,6 +178,10 @@ struct AskStage<Card: View>: View {
             .fill(Theme.page.opacity(Backdrop.fog))
             .frame(width: card.span.upperBound - card.span.lowerBound, height: max(0, bottom + overshoot))
             .position(x: (card.span.lowerBound + card.span.upperBound) / 2, y: (bottom - overshoot) / 2)
+    }
+
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private func focusChanged(_ on: Bool) {

@@ -295,6 +295,14 @@ struct AskView: View {
                 }
             }
             .padding(.top, -underlap)
+            .overlay {
+                if focused {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { focused = false }
+                        .accessibilityHidden(true)
+                }
+            }
             .ignoresSafeArea(.container, edges: .bottom)
             composer
                 .padding(.horizontal, 16)
