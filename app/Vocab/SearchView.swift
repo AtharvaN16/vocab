@@ -130,7 +130,7 @@ struct SearchView: View {
                     question = trimmed
                 }
                 clearBox()
-            } else {
+            } else if !islandClosing {
                 focused = true
             }
         }

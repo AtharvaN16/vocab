@@ -197,7 +197,8 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
                 .allowsHitTesting(false)
                 .ignoresSafeArea()
 
-            AskStage(progress: Double(min(1, max(0, park))), lift: liftFor(g),
+            AskStage(progress: Double(min(1, max(0, park))),
+                     lift: homing ? deckCard.maxY + homeY - (g.open.minY + g.parkedHeight) : liftFor(g),
                      open: parked, opening: .tap,
                      card: AskCard(span: g.parkedSpan, restBottom: g.open.maxY, parkDistance: g.parkTravel,
                                    peek: g.open.minY + g.parkedHeight),
@@ -208,7 +209,7 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
                     Group { if PerfProbe.on("-perfNoPanel") { Color.clear } else { panel() } }
                         .environment(\.islandGeometry, g)
                         .environment(\.islandPark, park)
-                        .environment(\.islandClosing, closing)
+                        .environment(\.islandClosing, closing || homing)
                         .environment(\.sheetDismiss) { isPresented = false }
                         .environment(\.colorScheme, .dark)
                         .modifier(IslandMorph(progress: reduceMotion ? 1 : progress, park: park, geometry: g,
