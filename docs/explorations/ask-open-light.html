@@ -9,6 +9,10 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); } }
 :root[data-theme="dark"] { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); }
 * { box-sizing: border-box; }
+body.embed { padding: 0; overflow: hidden; background: transparent; }
+body.embed main { display: block; max-width: none; }
+body.embed aside, body.embed .proto-picker, body.embed .under { display: none; }
+body.embed .screen { pointer-events: none; }
 body { margin: 0; padding: 76px 16px 24px; background: var(--bg); color: var(--fg);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 main { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; align-items: start; }
@@ -431,16 +435,17 @@ function update() {
     if (fill) V.M = { kind: 'fill', m: st.rm ? 1 : S((t - .05) / (T0 + .25)) };
     else if (!st.rm) V.M = fate === 3 ? { kind: 'radial', b: EO((t - .45) / .8) } : { kind: 'drop', c: EO(t / .75) };
     const fade = [1 - k, 1 - S((k - .45) / .55), 1 - S((k - .5) / .5), 1 - S((k - .4) / .6), 1 - k][fate];
-    const F = { I: (fate === 0 ? 1 - restT : st.rm ? 1 : st.flash) * entry * fade, H: fate === 4 ? 320 : 240, dy: 0, gk: 0, ek: 0, ring: 0 };
+    const F = { I: (fate === 0 ? 1 - restT : st.rm ? 1 : st.flash) * entry * fade, H: fate === 4 ? 380 : 300, dy: 0, gk: 0, ek: 0, ring: 0 };
     if (!st.rm) {
       if (fate === 1) { F.gk = k; F.dy = -34 * k; F.H *= 1 - .82 * k; }
       if (fate === 2) { F.ek = k; F.H *= 1 - .25 * k; }
       if (fate === 3) F.ring = k;
-      if (fate === 4) F.H = lerp(320, HR(), k);
+      if (fate === 4) F.H = lerp(380, 300, k);
     }
     V.F = F; V.Fl = F; SM.fI = F.I;
     const settled = fate === 0 ? entry : fate === 3 ? S(k / .35) : S((k - .15) / .7);
     I = u >= 0 ? restT * (1 - S(u / .6)) : ua >= 0 ? .4 * restT : restT * settled;
+    if (fate === 0 && st.stay) { I = u >= 0 ? .55 * (1 - S(u / .6)) : ua >= 0 ? .22 : S(t / (T0 + .3)) * (1 - .45 * S((t - T0 - .4) / .8)); F.I = 0; }
     const bT = st.bottom && !st.stay ? .55 : 0, bk = S((k - .15) / .7);
     V.bk = bk; Ib = u >= 0 ? bT * (1 - S(u / .6)) : ua >= 0 ? .4 * bT : bT * bk;
   } else {
@@ -601,7 +606,7 @@ function drawHalo() {
 }
 const off = document.createElement('canvas'); off.width = 750; off.height = 1624;
 const octx = off.getContext('2d');
-function HR() { return Math.max(120, 300 - (608 - PARK)); }
+function HR() { return 300; }
 function bandUp(ctx, I, H) {
   const [c0, c1, c2, peak] = pal(), ab = peak * I, g = ctx.createLinearGradient(0, 812, 0, 812 - H);
   for (let i = 0; i <= 12; i++) {
@@ -610,15 +615,34 @@ function bandUp(ctx, I, H) {
   }
   ctx.fillStyle = g; ctx.fillRect(0, 812 - H, 375, H);
 }
+const HW = 188, HH = 406, hcv = document.createElement('canvas'); hcv.width = HW; hcv.height = HH;
+const hcx = hcv.getContext('2d'), himg = hcx.createImageData(HW, HH);
 function band(ctx, I, edge, H) {
-  const [c0, c1, c2, peak] = pal(), ab = peak * I, end = edge + H;
-  const gr = ctx.createLinearGradient(0, 0, 0, end);
-  for (let j = 0; j <= 4; j++) gr.addColorStop(clamp((edge - 36 + 9 * j) / end), rgba(c0, ab * .8 * S(j / 4)));
-  for (let i = 0; i <= 12; i++) {
-    const t = i / 12, k = 1 - S(t), c = t < .4 ? mix(c0, c1, t / .4) : mix(c1, c2, (t - .4) / .6);
-    gr.addColorStop(clamp((edge + H * t) / end), rgba(c, ab * .8 * k));
+  const [hi, mid, low, peak] = pal(), strength = peak * I;
+  if (strength <= .001) return;
+  const e = Math.max(edge, 1), cx = 187.5, half = 163.5, r = 28, d8 = himg.data;
+  const rows = Math.min(HH, Math.ceil((edge + H) / 2) + 1);
+  d8.fill(0);
+  for (let py = 0; py < rows; py++) {
+    const y = py * 2 + 1, up = S(y / e), level = .5625 + .4375 * up, qy = y - (e - r);
+    for (let px = 0; px < HW; px++) {
+      const x = px * 2 + 1, qx = Math.abs(x - cx) - (half - r);
+      const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+      let a = level, c0 = mid, c1 = hi, m = up;
+      if (d > 0) {
+        const t = d / Math.max(H, .001), tc = Math.min(t, 1);
+        if (tc < .4) { c0 = hi; c1 = mid; m = tc / .4; } else { c0 = mid; c1 = low; m = (tc - .4) / .6; }
+        a = t >= 1 ? 0 : level * Math.exp(-3.2 * t * t) * (1 - S((t - .75) / .25));
+      }
+      a *= strength * .8;
+      if (a <= 0) continue;
+      const o = (py * HW + px) * 4;
+      d8[o] = c0[0] + (c1[0] - c0[0]) * m; d8[o + 1] = c0[1] + (c1[1] - c0[1]) * m; d8[o + 2] = c0[2] + (c1[2] - c0[2]) * m;
+      d8[o + 3] = Math.min(255, a * 255);
+    }
   }
-  ctx.fillStyle = gr; ctx.fillRect(0, 0, 375, end);
+  hcx.putImageData(himg, 0, 0);
+  ctx.save(); ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(hcv, 0, 0, 375, 812); ctx.restore();
 }
 function maskWith(ctx, g) { ctx.save(); ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = g; ctx.fillRect(0, 0, 375, 812); ctx.restore(); }
 function maskX(ctx, fn) {
@@ -972,9 +996,11 @@ const replayAll = () => { fresh(); clock = 0; st.script = 0; kick(); };
 $('play').onclick = replayAll;
 $('reset').onclick = () => { fresh(); layout(); draw(); kick(); };
 
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+if (EMBED) document.body.classList.add('embed');
 function fit() {
   const box = $('phonebox'), avail = Math.min(box.parentElement.clientWidth, 520), h = innerHeight - 140;
-  const s = Math.min(1, avail / 395, Math.max(.5, h / 832));
+  const s = EMBED ? Math.min(innerWidth / 395, innerHeight / 832) : Math.min(1, avail / 395, Math.max(.5, h / 832));
   $('phone').style.transform = `scale(${s})`; box.style.width = 395 * s + 'px'; box.style.height = 832 * s + 'px';
 }
 addEventListener('resize', fit); fit();
@@ -1048,6 +1074,22 @@ document.addEventListener('keydown', (e) => {
 const requested = parseInt(params.get('v'), 10);
 setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
 requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+if (EMBED) {
+  frozen = true;
+  let simT = -1;
+  addEventListener('message', e => {
+    const m = e.data || {}; let reset = false;
+    if (m.look && m.look !== st.look) { st.look = m.look; applyLook(); }
+    if (m.device && m.device !== st.device) { st.device = m.device; setGeo(); reset = true; }
+    if (m.after) { const stay = m.after === 'stays', bottom = m.after === 'field';
+      if (stay !== st.stay || bottom !== st.bottom) { st.stay = stay; st.bottom = bottom; reset = true; } }
+    if (typeof m.T !== 'number') return;
+    if (reset || simT < 0 || m.T < simT - 1e-6) { fresh(); clock = 0; st.script = 0; simT = 0; }
+    while (simT + 1 / 120 <= m.T + 1e-9) { step(1 / 120); simT += 1 / 120; }
+    layout(); draw();
+  });
+  parent.postMessage({ ready: 1 }, '*');
+}
 const at = parseFloat(params.get('at'));
 if (at >= 0) {
   const go = () => { frozen = true; fresh(); clock = 0; st.script = 0; while (clock < at) step(1 / 120); running = true; layout(); draw(); };

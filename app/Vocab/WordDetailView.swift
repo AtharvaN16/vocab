@@ -2931,6 +2931,7 @@ private struct SectionCard<Content: View>: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .vertical)
         .environment(\.isScrollEnabled, scrollable)
         .contentMargins(.top, Self.top, for: .scrollContent)
         .contentMargins(.bottom, Self.bottom + footerSpace, for: .scrollContent)

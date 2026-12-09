@@ -157,7 +157,7 @@ struct AskIsland: View {
             }
             return
         }
-        withAnimation(.easeOut(duration: 0.5)) { lamp = false }
+        withAnimation(.strongEaseOut(0.2)) { lamp = false }
         if !geometry.hasIsland {
             guard await pause(0.75) else { return }
             withAnimation(.easeOut(duration: 0.25)) { wordShown = true }

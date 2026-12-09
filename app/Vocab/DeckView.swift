@@ -1712,6 +1712,12 @@ struct DeckView: View {
             case "ask":
                 askOpen = true
                 withAnimation(.spring(duration: 0.45, bounce: 0)) { offset = CGSize(width: 0, height: -askParkDistance) }
+            case "askpull":
+                try? await Task.sleep(for: .seconds(1.5))
+                withAnimation(.easeOut(duration: 0.6)) { offset = CGSize(width: 0, height: -askParkDistance * CGFloat(askCommit) * 1.3) }
+                try? await Task.sleep(for: .seconds(1.4))
+                askOpen = true
+                withAnimation(.spring(duration: 0.45, bounce: 0)) { offset = CGSize(width: 0, height: -askParkDistance) }
             case "study":
                 let all = (try? context.fetch(FetchDescriptor<WordCollection>())) ?? []
                 if let c = all.first(where: { !$0.words.isEmpty }) { startStudy(.collection(c), all: true) }

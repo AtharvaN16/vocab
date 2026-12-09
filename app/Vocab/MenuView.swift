@@ -17,6 +17,9 @@ struct MenuView: View {
     @AppStorage("accent") private var accentRaw = Accent.ink.rawValue
     @AppStorage(WordPageNav.aiKey) private var aiPlacementRaw = AIPlacement.header.rawValue
     @AppStorage(WordPageNav.toneKey) private var toneRaw = CurrentTone.ink.rawValue
+    @AppStorage(AskOpenStyle.key) private var askOpenRaw = AskOpenStyle.settle.rawValue
+    @AppStorage(AskRestGlow.key) private var askRestRaw = AskRestGlow.stays.rawValue
+    @AppStorage(AskFieldGlow.key) private var askFieldRaw = AskFieldGlow.off.rawValue
 
     private enum Page { case menu, collections, editCollections, models }
     @State private var catalog = ModelCatalog()
@@ -71,6 +74,22 @@ struct MenuView: View {
                     }
                     labelled("Current section when held") {
                         segmented(CurrentTone.allCases.map { ($0.rawValue, $0.title) }, $toneRaw, id: "tone")
+                    }
+                }
+            }
+
+            section("Ask AI") {
+                VStack(alignment: .leading, spacing: 14) {
+                    labelled("Opening light") {
+                        segmented(AskOpenStyle.allCases.map { ($0.rawValue, $0.title) }, $askOpenRaw, id: "askOpen")
+                    }
+                    labelled("Resting glow") {
+                        segmented(AskRestGlow.allCases.map { ($0.rawValue, $0.title) }, $askRestRaw, id: "askRest")
+                    }
+                    if askRestRaw == AskRestGlow.exits.rawValue {
+                        labelled("Field glow") {
+                            segmented(AskFieldGlow.allCases.map { ($0.rawValue, $0.title) }, $askFieldRaw, id: "askField")
+                        }
                     }
                 }
             }
