@@ -57,6 +57,7 @@ struct AskGlow: View {
     @State private var closedAt = Date.distantPast
     @State private var closeFrom = 0.0
     @State private var phaseAt = Date.distantPast
+    @State private var phaseFrom = 0.0
     @State private var wake = 0
     @AppStorage(AskOpenStyle.key) private var styleRaw = AskOpenStyle.settle.rawValue
     @AppStorage(AskRestGlow.key) private var restRaw = AskRestGlow.stays.rawValue
@@ -115,7 +116,11 @@ struct AskGlow: View {
             }
             rim.set(now || crossed, at: t)
         }
-        .onChange(of: phase) { phaseAt = .now }
+        .onChange(of: phase) { old, _ in
+            let t = Date.now
+            phaseFrom = level(of: old, at: t)
+            phaseAt = t
+        }
         .task(id: [openedAt, closedAt, phaseAt, springAt, crossAt]) {
             try? await Task.sleep(for: .seconds(Self.settle + 2.6))
             wake += 1
@@ -129,6 +134,7 @@ struct AskGlow: View {
             || (open && now.timeIntervalSince(openedAt) < Self.settle + 2.5)
             || now.timeIntervalSince(closedAt) < 1
             || now.timeIntervalSince(phaseAt) < 1.2
+            || (open && phase == .thinking)
             || now.timeIntervalSince(springAt) < 1
     }
 
@@ -158,10 +164,8 @@ struct AskGlow: View {
     }
 
     private func band(now: Date, p: Double, size: CGSize, palette: Palette) -> some View {
-        let gather = gathered(now)
         let strength = palette.peak * bandLevel(at: now, open: open) * reach(now, p) * returnFade(now, p)
-        return halo(strength: strength, edge: restBottom - parkDistance * p - 22 * gather,
-                    height: 300 * (1 - 0.6 * gather), palette: palette)
+        return halo(strength: strength, edge: restBottom - parkDistance * p, height: 300, palette: palette)
             .frame(width: size.width, height: size.height)
             .mask(LinearGradient(stops: sides(now), startPoint: .leading, endPoint: .trailing))
     }
@@ -235,17 +239,24 @@ struct AskGlow: View {
         .opacity(a > 0.002 ? 1 : 0)
     }
 
+    private static let breath = 2.4
+
     private func bandLevel(at now: Date, open: Bool) -> Double {
         guard open else {
             let t = max(0, now.timeIntervalSince(closedAt)) / Self.closeDuration
             return t >= 1 ? 0 : closeFrom * (1 - Self.strongOut.value(at: t))
         }
-        let since = now.timeIntervalSince(phaseAt)
+        return level(of: phase, at: now)
+    }
+
+    private func level(of phase: AskGlowPhase, at now: Date) -> Double {
+        let since = max(0, now.timeIntervalSince(phaseAt))
         switch phase {
         case .thinking:
-            return 0.55 * (1 - Self.smooth(since / 0.6))
+            let wave = 0.5 - 0.5 * cos(2 * Double.pi * since / Self.breath)
+            return phaseFrom + (0.45 - 0.26 * wave - phaseFrom) * Self.smooth(since / 0.5)
         case .answered:
-            return 0.22 * (1 - exp(-since / 0.25))
+            return phaseFrom + (0.22 - phaseFrom) * Self.smooth(since / 0.5)
         case .idle:
             let tO = now.timeIntervalSince(openedAt), settle = Self.settle
             return Self.smooth(tO / (settle + 0.3)) * (1 - 0.45 * Self.smooth((tO - settle - 0.4) / 0.8))

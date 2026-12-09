@@ -13,6 +13,7 @@ struct AskView: View {
     var warm = false
     var clearBackground = false
     var onThinking: ((Bool) -> Void)? = nil
+    var minimumWait = 0.0
 
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
     @AppStorage(AIConfig.providerKey) private var aiProvider = Provider.openai.rawValue
@@ -31,6 +32,7 @@ struct AskView: View {
     @State private var followUpsLeaving = false
     @State private var waiting = false
     @State private var answering = false
+    @State private var revealing = false
     @State private var stale = false
     @State private var askCount = 0
     @State private var pillStates: [String: PillState] = [:]
@@ -113,7 +115,7 @@ struct AskView: View {
         return engine == .automatic ? "\(name) (auto)" : name
     }
 
-    private var thinking: Bool { answering && tokens.isEmpty && candidates.isEmpty && error == nil }
+    private var thinking: Bool { answering && !revealing && candidates.isEmpty && error == nil }
 
     private var canSend: Bool { !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -192,6 +194,12 @@ struct AskView: View {
         }
         .background((clearBackground ? Color.clear : Theme.page).ignoresSafeArea(edges: .bottom))
         .onChange(of: thinking) { _, now in onThinking?(now) }
+        .task(id: tokens.first?.born) {
+            guard let born = tokens.first?.born else { revealing = false; return }
+            let wait = born.timeIntervalSinceNow
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            if !Task.isCancelled { revealing = true }
+        }
         .pageOverlay(item: job) { job in
             GenerateStage(job: job,
                           onLanded: {
@@ -571,7 +579,7 @@ struct AskView: View {
 
         let fromPresets = asked == nil
         let exitTime = fromPresets && (presetsIn == 0 || keyboardHidesPresets) ? 0.2 : reduceMotion ? 0.25 : 0.85
-        let floor = Date.now.addingTimeInterval(exitTime + (reduceMotion ? 0 : 0.65))
+        let floor = Date.now.addingTimeInterval(max(minimumWait, exitTime + (reduceMotion ? 0 : 0.65)))
         var pending: [RevealToken] = []
         var pendingFound: [FindWordPrompt.Candidate] = []
         var entered = false
@@ -1176,6 +1184,7 @@ struct AskPanel: View, Equatable {
     var warm = false
     var clearBackground = false
     var onThinking: ((Bool) -> Void)? = nil
+    var minimumWait = 0.0
 
     static func == (a: Self, b: Self) -> Bool {
         a.word == b.word && a.subject == b.subject && a.opening == b.opening
@@ -1185,7 +1194,7 @@ struct AskPanel: View, Equatable {
     var body: some View {
         AskView(word: word, subject: subject, onPull: onPull, onPullEnd: onPullEnd, onClose: onClose,
                 revealed: revealed, opening: opening, onPick: onPick, warm: warm,
-                clearBackground: clearBackground, onThinking: onThinking)
+                clearBackground: clearBackground, onThinking: onThinking, minimumWait: minimumWait)
             .id(word?.text ?? subject.map { "about:" + $0 } ?? "")
     }
 }
