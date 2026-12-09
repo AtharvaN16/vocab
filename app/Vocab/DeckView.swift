@@ -290,8 +290,8 @@ struct DeckView: View {
                             handle(dir, words: words, i: i)
                         } content: {
                             face(words[i], flipped: flipped)
-                            .environment(\.cardShade, askShade)
-                            .environment(\.cardInkLight, askInkLight)
+                            .environment(\.cardShade, askShade * (1 - askReturn(over: askShadeSpan)))
+                            .environment(\.cardInkLight, askInkLight && askReturn(over: askShadeSpan) < 1)
                             .matchedTransitionSource(id: words[i].text, in: cardZoom) {
                                 $0.background(study == nil ? Theme.card : .clear).clipShape(Theme.cardShape)
                             }
@@ -373,6 +373,14 @@ struct DeckView: View {
         if deleteShown { return 0 }
         guard askParkDistance > 0 else { return askOpen ? 1 : 0 }
         return Double(min(1, max(0, -offset.height / askParkDistance)))
+    }
+
+    private let askShadeSpan: CGFloat = 100
+    private let askWordSpan: CGFloat = 40
+
+    private func askReturn(over span: CGFloat) -> Double {
+        guard askParkDistance > 0 else { return askOpen ? 0 : 1 }
+        return Double(min(1, max(0, (offset.height + askParkDistance) / span)))
     }
 
     private let chromeAwayDistance: CGFloat = 40
@@ -571,7 +579,7 @@ struct DeckView: View {
 
     private func unpark() {
         if deleteOpen { deleteOpen = false; return }
-        askOpen = false
+        endAsk()
         dismissKeyboard()
     }
 
@@ -827,9 +835,14 @@ struct DeckView: View {
         }
     }
 
+    private func endAsk() {
+        askCrossed = false
+        askOpen = false
+    }
+
     private func closeAsk() {
         dismissKeyboard()
-        askOpen = false
+        endAsk()
         withAnimation(.spring(duration: 0.45, bounce: 0)) { offset = .zero }
     }
 
@@ -849,7 +862,7 @@ struct DeckView: View {
         if home {
             askPullCloses += 1
             dismissKeyboard()
-            askOpen = false
+            endAsk()
         }
         let remaining = target - offset.height
         let v = abs(remaining) > 1 ? Double(vy / remaining) : 0
@@ -995,7 +1008,8 @@ struct DeckView: View {
         if !words.isEmpty {
             AskIsland(geometry: g, inviting: askCrossed && !askOpen, open: askOpen,
                       word: panelWord(words: words, i: min(index, words.count - 1)).text,
-                      peekBottom: askRestBottom + offset.height, landed: askLandTick)
+                      peekBottom: askRestBottom + offset.height, landed: askLandTick,
+                      away: askReturn(over: askWordSpan))
         }
     }
 

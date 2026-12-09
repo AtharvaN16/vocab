@@ -8,6 +8,7 @@ struct AskIsland: View {
     let word: String
     let peekBottom: CGFloat
     let landed: Int
+    let away: Double
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stage = Stage.rest
@@ -48,8 +49,8 @@ struct AskIsland: View {
                     .foregroundStyle(Color(white: 0.9))
                     .fixedSize()
                     .position(x: rest.midX, y: (Self.notchBottom + peekBottom) / 2)
-                    .opacity(wordShown ? 1 : 0)
-                    .blur(radius: wordShown || reduceMotion ? 0 : 3)
+                    .opacity(wordShown ? 1 - away : 0)
+                    .blur(radius: reduceMotion ? 0 : wordShown ? 3 * away : 3)
             }
         }
         .ignoresSafeArea()
@@ -112,8 +113,8 @@ struct AskIsland: View {
                 .foregroundStyle(Color(white: 0.9))
                 .fixedSize()
                 .position(x: size.width / 2, y: rest.height + (size.height - rest.height) / 2)
-                .opacity(wordShown ? 1 : 0)
-                .blur(radius: wordShown || reduceMotion ? 0 : 3)
+                .opacity(wordShown ? 1 - away : 0)
+                .blur(radius: reduceMotion ? 0 : wordShown ? 3 * away : 3)
         }
         .frame(width: size.width, height: size.height)
         .clipShape(RoundedRectangle(cornerRadius: min(size.height / 2, 24), style: .continuous))

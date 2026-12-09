@@ -446,7 +446,7 @@ struct CardFace: View {
                     .accessibilityHidden(true)
             }
         }
-        .animation(.easeInOut(duration: 0.3)) {
+        .animation(shade > 0 || inkLight ? .easeInOut(duration: 0.3) : .strongEaseOut(0.2)) {
             $0.opacity(shade > 0 || inkLight ? 0 : 1)
         }
         .padding(32)
