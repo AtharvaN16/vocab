@@ -15,6 +15,7 @@ struct AskGlow: View {
     let restBottom: CGFloat
     let parkDistance: CGFloat
     let island: IslandGeometry
+    let cardSpan: ClosedRange<CGFloat>
     var bleed = false
 
     @Environment(\.colorScheme) private var scheme
@@ -37,6 +38,7 @@ struct AskGlow: View {
     nonisolated private static let omega = 2 * Double.pi / 0.45
     private static let rimIn = 0.35 / 3
     private static let rimOut = 0.08
+    private static let fadeSpan: CGFloat = 100
 
     var body: some View {
         TimelineView(.animation(paused: !active)) { context in
@@ -92,10 +94,8 @@ struct AskGlow: View {
         let p = Self.shown(from: springFrom, to: springTo, at: springAt, now: now)
         let palette = Palette(light: scheme == .light)
         return ZStack(alignment: .top) {
-            if bleed {
-                edgeBleed(now: now, p: p, palette: palette)
-            } else {
-                band(now: now, p: p, palette: palette)
+            if !bleed {
+                band(now: now, p: p, size: size, palette: palette)
                 rimLight(now: now, size: size, palette: palette)
             }
         }
@@ -107,25 +107,29 @@ struct AskGlow: View {
         return Self.smooth(min(1, max(0, (p - commit) / max(0.01, 1 - commit))) * 1.25)
     }
 
-    private func band(now: Date, p: Double, palette: Palette) -> some View {
+    private func returnFade(_ now: Date, _ p: Double) -> Double {
+        let settled = Self.smooth((now.timeIntervalSince(openedAt) - 0.3) / 0.3)
+        let back = Double(max(0, parkDistance * (1 - p)) / Self.fadeSpan)
+        return 1 - settled * Self.smooth(back)
+    }
+
+    private func band(now: Date, p: Double, size: CGSize, palette: Palette) -> some View {
         let level = bandLevel(at: now, open: open)
         let gather = gathered(now)
-        let strength = palette.peak * level * reach(now, p)
+        let strength = palette.peak * level * reach(now, p) * returnFade(now, p)
         let edge = restBottom - parkDistance * p - 22 * gather
         let height = 300 * (1 - 0.6 * gather)
-        let end = max(1, edge + height)
-        var stops = [Gradient.Stop(color: palette.mid.color.opacity(strength * 0.45), location: 0)]
-        for i in 0...12 {
-            let t = Double(i) / 12
-            let tone = t < 0.4 ? palette.hi.mix(palette.mid, t / 0.4) : palette.mid.mix(palette.low, (t - 0.4) / 0.6)
-            let location = min(1, max(0, (edge + height * t) / end))
-            let falloff = exp(-3.2 * t * t) * (1 - Self.smooth((t - 0.75) / 0.25))
-            stops.append(.init(color: tone.color.opacity(strength * 0.8 * falloff), location: location))
-        }
+        let radius = Theme.cardShape.cornerSize.width
         return Rectangle()
-            .fill(LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom))
-            .colorEffect(ShaderLibrary.askDither(.float(3.0 / 255)))
-            .frame(height: end)
+            .fill(.white)
+            .colorEffect(ShaderLibrary.askHalo(
+                .float2((cardSpan.lowerBound + cardSpan.upperBound) / 2, (cardSpan.upperBound - cardSpan.lowerBound) / 2),
+                .float(edge), .float(height), .float(radius), .float(strength),
+                .float3(palette.hi.r, palette.hi.g, palette.hi.b),
+                .float3(palette.mid.r, palette.mid.g, palette.mid.b),
+                .float3(palette.low.r, palette.low.g, palette.low.b),
+                .float(3.0 / 255)))
+            .frame(width: size.width, height: size.height)
             .mask(LinearGradient(stops: sides(now), startPoint: .leading, endPoint: .trailing))
             .opacity(strength > 0.001 ? 1 : 0)
     }
