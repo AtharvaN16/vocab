@@ -1687,7 +1687,14 @@ struct DeckView: View {
                 var still = Transaction()
                 still.disablesAnimations = true
                 let top = -askParkDistance * 0.95
-                for _ in 0..<3 {
+                let hold = args.contains("-demoHold")
+                if hold {
+                    for step in 0...30 {
+                        withTransaction(still) { offset = CGSize(width: 0, height: top * Double(step) / 30) }
+                        try? await Task.sleep(for: .milliseconds(16))
+                    }
+                }
+                for _ in 0..<(hold ? 0 : 3) {
                     HitchMonitor.shared.trace(3.2)
                     for step in 0...180 {
                         let t = Double(step) / 180
