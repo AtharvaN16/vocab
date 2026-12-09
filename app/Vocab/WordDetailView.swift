@@ -839,12 +839,12 @@ struct WordDetailView: View {
                         Button { openWord = target } label: {
                             pillLabel(w)
                                 .foregroundStyle(.ink)
-                                .background(Theme.cardControl, in: Capsule())
+                                .background(Theme.quietControl, in: Capsule())
                                 .contentShape(Capsule())
                         }
-                        .buttonStyle(PressStyle(pressedScale: 0.97))
+                        .buttonStyle(PressStyle(pressedScale: 0.97, anchor: .leading))
                         .matchedTransitionSource(id: target.text, in: pillZoom) {
-                            $0.background(Theme.cardControl).clipShape(RoundedRectangle(cornerRadius: BigPill.height / 2))
+                            $0.background(Theme.quietControl).clipShape(RoundedRectangle(cornerRadius: BigPill.height / 2))
                         }
                         .accessibilityHint("Opens \(target.text)")
                         .transition(swap)
@@ -2464,6 +2464,7 @@ private struct HoldToAdd: View {
     @State private var completed = false
     @State private var pressStart = Date.distantPast
     @State private var ticking = false
+    @State private var buttonFaded = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let hold = 1.0
@@ -2482,16 +2483,16 @@ private struct HoldToAdd: View {
             addButton
                 .frame(width: showButton ? Self.button : 0, alignment: .leading)
                 .scaleEffect(showButton || reduceMotion ? 1 : 0.4)
-                .opacity(showButton ? 1 : 0)
+                .opacity(showButton && !buttonFaded ? 1 : 0)
                 .blur(radius: showButton || reduceMotion ? 0 : 2)
             Text(text).lineLimit(1).minimumScaleFactor(0.7)
         }
         .font(BigPill.wordFont)
-        .foregroundStyle(filled ? Color.ink : Color.ink3)
+        .foregroundStyle(filled || buttonFaded ? Color.ink : Color.ink3)
         .padding(.leading, showButton ? (BigPill.height - Self.button) / 2 : BigPill.padding)
         .padding(.trailing, BigPill.padding)
         .frame(height: BigPill.height)
-        .background(filled ? Theme.control : Theme.quietControl, in: Capsule())
+        .background(Theme.quietControl, in: Capsule())
         .contentShape(Capsule())
         .scaleEffect(pressing ? 0.97 : 1, anchor: .leading)
         .animation(pressing ? .spring(duration: 0.12, bounce: 0) : .spring(duration: 0.2, bounce: 0), value: pressing)
@@ -2531,6 +2532,7 @@ private struct HoldToAdd: View {
             withAnimation(.strongEaseOut(0.2)) {
                 completed = false
                 ticking = false
+                buttonFaded = false
                 progress = 0
             }
         }
@@ -2557,7 +2559,16 @@ private struct HoldToAdd: View {
         Task {
             try? await Task.sleep(for: .seconds(Self.tickFor))
             guard completed else { return }
-            withAnimation(Self.fold) { ticking = false } completion: { onFolded() }
+            if reduceMotion {
+                withAnimation(.strongEaseOut(0.2)) { buttonFaded = true } completion: {
+                    var still = Transaction()
+                    still.disablesAnimations = true
+                    withTransaction(still) { ticking = false }
+                    onFolded()
+                }
+            } else {
+                withAnimation(Self.fold) { ticking = false } completion: { onFolded() }
+            }
         }
     }
 

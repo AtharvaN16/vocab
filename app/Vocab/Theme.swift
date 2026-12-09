@@ -705,10 +705,11 @@ struct CircleButton: View {
 struct PressStyle: ButtonStyle {
     var held = false
     var pressedScale: CGFloat = 0.94
+    var anchor: UnitPoint = .center
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(.ink)
-            .scaleEffect(configuration.isPressed || held ? pressedScale : 1)
+            .scaleEffect(configuration.isPressed || held ? pressedScale : 1, anchor: anchor)
             .animation(configuration.isPressed ? .spring(duration: 0.12, bounce: 0)
                                                : .spring(duration: 0.2, bounce: 0),
                        value: configuration.isPressed)
