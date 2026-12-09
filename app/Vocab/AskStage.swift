@@ -146,11 +146,8 @@ struct AskStage<Card: View>: View {
             if !now { dark = false }
             let duration = reduceMotion ? 0.3 : now ? 0.65 : 0.45
             withAnimation(now ? .timingCurve(0.42, 0, 0.58, 1, duration: duration)
-                              : .timingCurve(0.23, 1, 0.32, 1, duration: duration),
-                          completionCriteria: .logicallyComplete) {
+                              : .timingCurve(0.23, 1, 0.32, 1, duration: duration)) {
                 shade = now ? 1 : 0
-            } completion: {
-                if shade == 1 { dark = true }
             }
         }
         .onChange(of: progress > 0) { _, moving in
@@ -158,8 +155,11 @@ struct AskStage<Card: View>: View {
             if moving { leaving = false } else { phase = .idle }
         }
         .task(id: open) {
-            try? await Task.sleep(for: .seconds((reduceMotion ? 0.3 : open ? 0.65 : 0.45) / 2))
+            let half = (reduceMotion ? 0.3 : open ? 0.65 : 0.45) / 2
+            try? await Task.sleep(for: .seconds(half))
             inkLight = open
+            guard open, (try? await Task.sleep(for: .seconds(half))) != nil else { return }
+            dark = true
         }
     }
 

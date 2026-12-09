@@ -218,12 +218,15 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
                     } card: {
                         parkedCard()
                             .frame(width: deckCard.width, height: deckCard.height)
+                            .contentShape(Theme.cardShape)
+                            .onTapGesture { returnToDeck(0) }
+                            .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
+                                .onChanged { pull($0.translation.height) }
+                                .onEnded { release($0.translation.height, $0.velocity.height) })
+                            .accessibilityLabel("Close Ask AI")
+                            .accessibilityAddTraits(.isButton)
                             .position(x: deckCard.midX,
                                       y: g.open.minY + g.parkedHeight + liftFor(g) - deckCard.height / 2)
-                            .contentShape(Rectangle())
-                            .onTapGesture { parked = false }
-                            .accessibilityLabel("Back to search")
-                            .accessibilityAddTraits(.isButton)
                     }
                 }
                 .opacity(handOff ? 0 : 1)
@@ -262,15 +265,19 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
 
     private func release(_ dy: CGFloat, _ vy: CGFloat) {
         if vy > 700 || (dy > 110 && vy > -300) {
-            if let onReturn, let g = geometry {
-                handOff = true
-                onReturn(g.open.minY + g.parkedHeight + (1 - park) * g.parkTravel, vy)
-            } else {
-                parked = false
-            }
+            returnToDeck(vy)
         } else {
             withAnimation(.islandPark) { park = 1 }
         }
+    }
+
+    private func returnToDeck(_ vy: CGFloat) {
+        guard let onReturn, let g = geometry, deckCard != .zero else {
+            parked = false
+            return
+        }
+        handOff = true
+        onReturn(g.open.minY + g.parkedHeight + liftFor(g), vy)
     }
 
     private func rubberBand(_ d: CGFloat) -> CGFloat {
