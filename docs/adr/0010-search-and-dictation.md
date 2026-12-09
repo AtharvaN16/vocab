@@ -52,7 +52,7 @@ Chosen over seven rounds of docs/explorations/search-modes-*.html and search-isl
 - **Dictation uses Apple's speech recognizer on-device whenever supported.** `requiresOnDeviceRecognition` follows `supportsOnDeviceRecognition`, so dictation is free, private and works offline; server recognition is only the fallback on devices that can't. (`Dictation.start()`)
 - **Never overwrite the transcript with an empty result.** Stopping ends the audio and the recognizer often answers with a last result that is empty (or an error with none); only non-empty text replaces `transcript`, so what was heard is kept. (`Dictation.start()`)
 - **Audio tap and recognizer callbacks are built outside the main actor.** AVAudioEngine taps and SFSpeechRecognizer callbacks run on background queues, so `installTap` and `recognize` are `nonisolated static` and hop back with `Task { @MainActor in }`, rather than being main-actor closures called from a background queue. (`Dictation.installTap`, `Dictation.recognize`)
-- **A multi-word query offers "Ask AI about this".** Dictionary suggestions only run for single words, so a phrase used to leave the results empty; the row switches to Ask with the query. (`SearchView.results`)
+- **A multi-word query shows no results row (2026-12-09).** The "Ask AI about this" row that switched a phrase to Ask was removed at the user's request; questions are asked from the Ask AI tab. Dictionary suggestions still run only for single words. (`SearchView.results`)
 - **Result words truncate in the middle; the collection name is capped at 110 pt.** Long suggestions differ in the middle or end, and the word must win the width over its collection. (`SearchView.row`)
 
 ## Consequences

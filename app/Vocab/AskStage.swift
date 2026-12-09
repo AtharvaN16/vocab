@@ -63,7 +63,6 @@ struct AskStage<Card: View>: View {
     let landed: Int
     let inSheet: Bool
     let bottomInset: CGFloat
-    let quiet: Bool
     let content: () -> Card
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -75,7 +74,7 @@ struct AskStage<Card: View>: View {
     @State private var typing = false
 
     init(progress: Double, lift: CGFloat, open: Bool, opening: AskOpening, card: AskCard, source: AskSource?,
-         landed: Int = 0, inSheet: Bool = false, bottomInset: CGFloat = 0, quiet: Bool = false,
+         landed: Int = 0, inSheet: Bool = false, bottomInset: CGFloat = 0,
          @ViewBuilder content: @escaping () -> Card) {
         self.progress = progress
         self.lift = lift
@@ -86,7 +85,6 @@ struct AskStage<Card: View>: View {
         self.landed = landed
         self.inSheet = inSheet
         self.bottomInset = bottomInset
-        self.quiet = quiet
         self.content = content
     }
 
@@ -101,7 +99,7 @@ struct AskStage<Card: View>: View {
                 .accessibilityHidden(true)
             panel
                 .offset(y: lift)
-                .opacity(quiet ? 0 : min(1, max(0, (progress - 0.1) / 0.6)))
+                .opacity(min(1, max(0, (progress - 0.1) / 0.6)))
                 .animation(.strongEaseOut(0.2)) {
                     $0.opacity(leaving ? 0 : 1)
                         .blur(radius: leaving && !reduceMotion ? 6 : 0)

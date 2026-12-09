@@ -1,6 +1,6 @@
 # 005 — Search's Ask drag-back: the card copy flies home above the fading backdrop, on one spring
 
-- **Status**: TODO
+- **Status**: Built, needs device check
 - **Commit**: b7eea0c, plus the uncommitted `search-ask-match` worktree (`IslandSearch.swift` `returnToDeck`, `StripSwap`, `AskStage` dark task). Execute in `/Users/atharvanayak/Developer/Vocab_Model/.claude/worktrees/search-ask-match`.
 - **Severity**: HIGH
 - **Category**: Cohesion (one object, one clock) / Interruptibility

@@ -106,12 +106,12 @@ extension View {
     func islandSearch<Panel: View, Card: View>(isPresented: Binding<Bool>, parked: Binding<Bool>,
                                                closesInstantly: Bool = false,
                                                deckCard: CGRect = .zero,
-                                               onReturn: ((_ bottom: CGFloat, _ velocity: CGFloat) -> Void)? = nil,
+                                               deckCardHidden: Binding<Bool> = .constant(false),
                                                @ViewBuilder content: @escaping () -> Panel,
                                                ask: @escaping (SheetPark) -> AskSource,
                                                @ViewBuilder parkedCard: @escaping () -> Card) -> some View {
         modifier(IslandSearchHost(isPresented: isPresented, parked: parked, panel: content,
-                                  closesInstantly: closesInstantly, ask: ask, onReturn: onReturn,
+                                  closesInstantly: closesInstantly, ask: ask, deckCardHidden: deckCardHidden,
                                   deckCard: deckCard, parkedCard: parkedCard))
     }
 }
@@ -129,7 +129,7 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
     let panel: () -> Panel
     let closesInstantly: Bool
     let ask: (SheetPark) -> AskSource
-    let onReturn: ((_ bottom: CGFloat, _ velocity: CGFloat) -> Void)?
+    @Binding var deckCardHidden: Bool
     let deckCard: CGRect
     let parkedCard: () -> Card
 
@@ -142,7 +142,9 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
     @State private var generation = 0
     @State private var closing = false
     @State private var askMounted = false
-    @State private var handOff = false
+    @State private var homing = false
+    @State private var homeFrom: CGFloat = 0
+    @State private var homeT: CGFloat = 0
     @AppStorage("islandSurface") private var surfaceRaw = IslandSurface.grain.rawValue
     @AppStorage("islandDim") private var dim = 0.97
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -198,7 +200,7 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
                      source: askMounted && !PerfProbe.on("-perfNoAsk") ? askSource : nil,
                      inSheet: true, bottomInset: keyboard > 0 ? 0 : bottomInset) {
                 ZStack(alignment: .topLeading) {
-                    StripSwap(hasCard: deckCard != .zero) {
+                    StripSwap(hasCard: deckCard != .zero, held: homing) {
                     Group { if PerfProbe.on("-perfNoPanel") { Color.clear } else { panel() } }
                         .environment(\.islandGeometry, g)
                         .environment(\.islandPark, park)
@@ -216,6 +218,8 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
                     }
                     .allowsHitTesting(!parked && !closing)
                     } card: {
+                        let rest = g.open.minY + g.parkedHeight + liftFor(g)
+                        let bottom = homing ? homeFrom + (deckCard.maxY - homeFrom) * homeT : rest
                         parkedCard()
                             .frame(width: deckCard.width, height: deckCard.height)
                             .contentShape(Theme.cardShape)
@@ -225,11 +229,10 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
                                 .onEnded { release($0.translation.height, $0.velocity.height) })
                             .accessibilityLabel("Close Ask AI")
                             .accessibilityAddTraits(.isButton)
-                            .position(x: deckCard.midX,
-                                      y: g.open.minY + g.parkedHeight + liftFor(g) - deckCard.height / 2)
+                            .allowsHitTesting(!homing)
+                            .position(x: deckCard.midX, y: bottom - deckCard.height / 2)
                     }
                 }
-                .opacity(handOff ? 0 : 1)
             }
 
             if IslandGeometry.fakeIsland {
@@ -272,12 +275,29 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
     }
 
     private func returnToDeck(_ vy: CGFloat) {
-        guard let onReturn, let g = geometry, deckCard != .zero else {
+        guard let g = geometry, deckCard != .zero else {
             parked = false
             return
         }
-        handOff = true
-        onReturn(g.open.minY + g.parkedHeight + liftFor(g), vy)
+        let from = g.open.minY + g.parkedHeight + liftFor(g)
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            homeFrom = from
+            homeT = 0
+            homing = true
+            deckCardHidden = true
+        }
+        parked = false
+        let v = Double(vy / max(1, deckCard.maxY - from))
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .interpolatingSpring(duration: 0.45, bounce: 0, initialVelocity: v),
+                      completionCriteria: .logicallyComplete) {
+            homeT = 1
+            progress = 0
+        } completion: {
+            deckCardHidden = false
+            isPresented = false
+        }
     }
 
     private func rubberBand(_ d: CGFloat) -> CGFloat {
@@ -297,7 +317,7 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
             if !reopening { progress = 0 }
             park = parked ? 1 : 0
             askMounted = parked
-            handOff = false
+            homing = false
             closing = false
             mounted = true
         }
@@ -309,7 +329,7 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         generation += 1
         let run = generation
-        if closesInstantly {
+        if closesInstantly || homing {
             var still = Transaction()
             still.disablesAnimations = true
             withTransaction(still) {
@@ -317,6 +337,9 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
                 park = 0
                 mounted = false
                 askMounted = false
+                if homing { deckCardHidden = false }
+                homing = false
+                homeT = 0
             }
             return
         }
@@ -505,12 +528,13 @@ struct LaunchWarmup: View {
 
 private struct StripSwap<Sheet: View, Card: View>: View {
     let hasCard: Bool
+    let held: Bool
     @ViewBuilder let sheet: () -> Sheet
     @ViewBuilder let card: () -> Card
     @Environment(\.askDark) private var dark
 
     var body: some View {
-        let swapped = hasCard && dark
+        let swapped = hasCard && (dark || held)
         ZStack(alignment: .topLeading) {
             sheet().opacity(swapped ? 0 : 1)
             if swapped { card() }
