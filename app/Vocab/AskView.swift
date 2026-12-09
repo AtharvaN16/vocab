@@ -212,7 +212,7 @@ struct AskView: View {
                     if let asked {
                         VStack(alignment: .leading, spacing: 72) {
                         VStack(alignment: .leading, spacing: 28) {
-                            Text(asked)
+                            Text(asked.capitalizedFirst)
                                 .font(.system(size: 24, weight: .semibold))
                                 .foregroundStyle(.ink)
                                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -32,6 +32,7 @@ struct AskSource {
 extension EnvironmentValues {
     @Entry var askShade = 0.0
     @Entry var askInkLight = false
+    @Entry var askDark = false
 }
 
 struct AskCardShade: ViewModifier {
@@ -62,6 +63,7 @@ struct AskStage<Card: View>: View {
     let landed: Int
     let inSheet: Bool
     let bottomInset: CGFloat
+    let quiet: Bool
     let content: () -> Card
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -69,9 +71,10 @@ struct AskStage<Card: View>: View {
     @State private var shade = 0.0
     @State private var inkLight = false
     @State private var leaving = false
+    @State private var dark = false
 
     init(progress: Double, lift: CGFloat, open: Bool, opening: AskOpening, card: AskCard, source: AskSource?,
-         landed: Int = 0, inSheet: Bool = false, bottomInset: CGFloat = 0,
+         landed: Int = 0, inSheet: Bool = false, bottomInset: CGFloat = 0, quiet: Bool = false,
          @ViewBuilder content: @escaping () -> Card) {
         self.progress = progress
         self.lift = lift
@@ -82,6 +85,7 @@ struct AskStage<Card: View>: View {
         self.landed = landed
         self.inSheet = inSheet
         self.bottomInset = bottomInset
+        self.quiet = quiet
         self.content = content
     }
 
@@ -96,7 +100,7 @@ struct AskStage<Card: View>: View {
                 .accessibilityHidden(true)
             panel
                 .offset(y: lift)
-                .opacity(min(1, max(0, (progress - 0.1) / 0.6)))
+                .opacity(quiet ? 0 : min(1, max(0, (progress - 0.1) / 0.6)))
                 .animation(.strongEaseOut(0.2)) {
                     $0.opacity(leaving ? 0 : 1)
                         .blur(radius: leaving && !reduceMotion ? 6 : 0)
@@ -106,6 +110,7 @@ struct AskStage<Card: View>: View {
             content()
                 .environment(\.askShade, shade * (1 - back(over: AskStageSpan.shade)))
                 .environment(\.askInkLight, inkLight && back(over: AskStageSpan.shade) < 1)
+                .environment(\.askDark, open && dark)
             AskIsland(geometry: island, inviting: crossed && !open, open: open, word: source?.islandWord ?? "",
                       peekBottom: card.parkedBottom + lift, landed: landed,
                       away: back(over: AskStageSpan.word), thinking: open && phase == .thinking,
@@ -115,14 +120,19 @@ struct AskStage<Card: View>: View {
             guard open else { return }
             shade = 1
             inkLight = true
+            dark = true
         }
         .onChange(of: open) { was, now in
             if was && !now { leaving = true }
             if now { leaving = false }
+            if !now { dark = false }
             let duration = reduceMotion ? 0.3 : now ? 0.65 : 0.45
             withAnimation(now ? .timingCurve(0.42, 0, 0.58, 1, duration: duration)
-                              : .timingCurve(0.23, 1, 0.32, 1, duration: duration)) {
+                              : .timingCurve(0.23, 1, 0.32, 1, duration: duration),
+                          completionCriteria: .logicallyComplete) {
                 shade = now ? 1 : 0
+            } completion: {
+                if shade == 1 { dark = true }
             }
         }
         .onChange(of: progress > 0) { _, moving in
