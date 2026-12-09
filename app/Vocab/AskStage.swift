@@ -69,6 +69,7 @@ struct AskStage<Card: View>: View {
     @State private var shade = 0.0
     @State private var inkLight = false
     @State private var leaving = false
+    @State private var typing = false
 
     init(progress: Double, lift: CGFloat, open: Bool, opening: AskOpening, card: AskCard, source: AskSource?,
          landed: Int = 0, inSheet: Bool = false, bottomInset: CGFloat = 0,
@@ -106,10 +107,18 @@ struct AskStage<Card: View>: View {
             content()
                 .environment(\.askShade, shade * (1 - back(over: AskStageSpan.shade)))
                 .environment(\.askInkLight, inkLight && back(over: AskStageSpan.shade) < 1)
+                .blur(radius: Backdrop.blur * typingFog)
+            cardVeil
+                .opacity(typingFog)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             AskIsland(geometry: island, inviting: crossed && !open, open: open, word: source?.islandWord ?? "",
                       peekBottom: card.parkedBottom + lift, landed: landed,
                       away: back(over: AskStageSpan.word), thinking: open && phase == .thinking,
                       inSheet: inSheet)
+                .opacity(island.hasIsland ? 1 : 1 - Backdrop.fog * typingFog)
+                .blur(radius: island.hasIsland ? 0 : Backdrop.blur * typingFog)
         }
         .onAppear {
             guard open else { return }
@@ -141,7 +150,7 @@ struct AskStage<Card: View>: View {
             AskPanel(word: source.word, subject: source.subject, opening: source.opening, revealed: open,
                      onPull: source.onPull, onPullEnd: source.onPullEnd, onClose: source.onClose,
                      onPick: source.onPick, warm: source.warm || open, clearBackground: true,
-                     onThinking: thinking, onSettled: settled, onAddKey: source.onAddKey,
+                     onThinking: thinking, onSettled: settled, onAddKey: source.onAddKey, onFocus: focusChanged,
                      minimumWait: AskStageSpan.minimumWait,
                      underlap: card.peek + AskStageSpan.gap, underEdge: card.peek)
                 .equatable()
@@ -149,6 +158,21 @@ struct AskStage<Card: View>: View {
                 .padding(.top, card.peek + AskStageSpan.gap)
                 .safeAreaPadding(.bottom, bottomInset)
         }
+    }
+
+    private var typingFog: Double { typing && open ? 1 : 0 }
+
+    private var cardVeil: some View {
+        let bottom = card.parkedBottom + lift
+        let overshoot: CGFloat = 80
+        return UnevenRoundedRectangle(bottomLeadingRadius: card.corner, bottomTrailingRadius: card.corner, style: .continuous)
+            .fill(Theme.page.opacity(Backdrop.fog))
+            .frame(width: card.span.upperBound - card.span.lowerBound, height: max(0, bottom + overshoot))
+            .position(x: (card.span.lowerBound + card.span.upperBound) / 2, y: (bottom - overshoot) / 2)
+    }
+
+    private func focusChanged(_ on: Bool) {
+        withAnimation(.spring(duration: 0.35, bounce: 0)) { typing = on }
     }
 
     private var commit: Double {
