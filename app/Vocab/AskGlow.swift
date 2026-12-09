@@ -48,20 +48,21 @@ struct AskGlow: View {
     private static let fadeSpan: CGFloat = 100
 
     var body: some View {
-        TimelineView(.animation(paused: !active)) { context in
+        let live = active
+        TimelineView(.animation(paused: !live)) { context in
             GeometryReader { geo in
-                frame(at: context.date, size: geo.size)
+                frame(at: live ? context.date : .now, size: geo.size)
             }
         }
         .onChange(of: pull) { old, new in
             let now = Date.now
             if abs(new - old) > 0.04 {
-                springFrom = Self.shown(from: springFrom, to: springTo, at: springAt, now: now)
+                springFrom = springing(now) ? Self.shown(from: springFrom, to: springTo, at: springAt, now: now) : old
                 springAt = now
-            } else {
+                springTo = new
+            } else if springAt != .distantPast {
                 springAt = .distantPast
             }
-            springTo = new
         }
         .onChange(of: crossed) { _, now in
             let t = Date.now
@@ -107,7 +108,7 @@ struct AskGlow: View {
     private var active: Bool {
         _ = wake
         let now = Date.now
-        return (pull > 0.002 && !open) || crossed
+        return crossed
             || (open && now.timeIntervalSince(openedAt) < Self.settle + 2.5)
             || now.timeIntervalSince(closedAt) < 1
             || now.timeIntervalSince(phaseAt) < 1.2
@@ -116,13 +117,17 @@ struct AskGlow: View {
     }
 
     private func frame(at now: Date, size: CGSize) -> some View {
-        let p = Self.shown(from: springFrom, to: springTo, at: springAt, now: now)
+        let p = springing(now) ? Self.shown(from: springFrom, to: springTo, at: springAt, now: now) : pull
         let palette = Palette(light: scheme == .light)
         return ZStack(alignment: .top) {
             band(now: now, p: p, size: size, palette: palette)
             rimLight(now: now, size: size, palette: palette)
         }
         .frame(width: size.width, height: size.height, alignment: .top)
+    }
+
+    private func springing(_ now: Date) -> Bool {
+        now.timeIntervalSince(springAt) < 2
     }
 
     private func reach(_ now: Date, _ p: Double) -> Double {
@@ -138,9 +143,10 @@ struct AskGlow: View {
 
     private func band(now: Date, p: Double, size: CGSize, palette: Palette) -> some View {
         let strength = palette.peak * bandLevel(at: now, open: open) * reach(now, p) * returnFade(now, p)
-        return halo(strength: strength, edge: restBottom - parkDistance * p + failSink(now), height: 300, palette: palette)
+        let shown = strength > 0.001
+        return halo(strength: shown ? strength : 0, edge: shown ? restBottom - parkDistance * p + failSink(now) : 0,
+                    width: size.width, spread: shown ? spread(now) : 1, height: 300, palette: palette)
             .frame(width: size.width, height: size.height)
-            .mask(LinearGradient(stops: sides(now), startPoint: .leading, endPoint: .trailing))
             .drawingGroup()
             .opacity(dim ? Self.breathLow : 1)
     }
@@ -160,7 +166,8 @@ struct AskGlow: View {
         breathAt = nil
     }
 
-    private func halo(strength: Double, edge: CGFloat, height: CGFloat, palette: Palette) -> some View {
+    private func halo(strength: Double, edge: CGFloat, width: CGFloat, spread: Double, height: CGFloat,
+                      palette: Palette) -> some View {
         Rectangle()
             .fill(.white)
             .colorEffect(ShaderLibrary.askHalo(
@@ -169,17 +176,13 @@ struct AskGlow: View {
                 .float3(palette.hi.r, palette.hi.g, palette.hi.b),
                 .float3(palette.mid.r, palette.mid.g, palette.mid.b),
                 .float3(palette.low.r, palette.low.g, palette.low.b),
-                .float(3.0 / 255)))
+                .float(3.0 / 255), .float(width), .float(spread)))
             .opacity(strength > 0.001 ? 1 : 0)
     }
 
-    private func sides(_ now: Date) -> [Gradient.Stop] {
+    private func spread(_ now: Date) -> Double {
         let tO = now.timeIntervalSince(openedAt)
-        let spread = open && phase == .idle && !reduceMotion && !settled ? Self.smooth((tO - 0.05) / (Self.settle + 0.25)) : 1
-        return (0...12).map { i -> Gradient.Stop in
-            let x = abs(Double(i) / 6 - 1)
-            return .init(color: .black.opacity(spread + (1 - spread) * Self.smooth(pow(x, 0.8))), location: Double(i) / 12)
-        }
+        return open && phase == .idle && !reduceMotion && !settled ? Self.smooth((tO - 0.05) / (Self.settle + 0.25)) : 1
     }
 
     private func rimOpenShown(_ now: Date) -> Double {
@@ -188,7 +191,9 @@ struct AskGlow: View {
 
     private func rimLight(now: Date, size: CGSize, palette: Palette) -> some View {
         let light = scheme == .light
-        let a = settled ? 0 : rim.value(now, rise: Self.rimIn, fall: Self.rimOut) * palette.peak / 0.62 * (light ? 0.7 : 1)
+        let lit = settled ? 0 : rim.value(now, rise: Self.rimIn, fall: Self.rimOut)
+        let tone = palette.peak / 0.62 * (light ? 0.7 : 1)
+        let a = lit * tone
         let settle = Self.settle
         let tO = now.timeIntervalSince(openedAt)
         let radius: CGFloat = island.hasIsland ? 55 : 39
@@ -209,13 +214,13 @@ struct AskGlow: View {
             Rectangle()
                 .fill(LinearGradient(stops: (0...10).map { i in
                     let t = Double(i) / 10
-                    let tone = t < 0.4 ? palette.hi.mix(palette.mid, t / 0.4) : palette.mid.mix(palette.low, (t - 0.4) / 0.6)
-                    return .init(color: tone.color.opacity(0.5 * a * (1 - Self.smooth(t))), location: t)
+                    let shade = t < 0.4 ? palette.hi.mix(palette.mid, t / 0.4) : palette.mid.mix(palette.low, (t - 0.4) / 0.6)
+                    return .init(color: shade.color.opacity(0.5 * tone * (1 - Self.smooth(t))), location: t)
                 }, startPoint: .top, endPoint: .bottom))
                 .frame(height: Self.topGlow)
-            path.stroke(palette.low.color.opacity(0.3 * a), lineWidth: 64).blur(radius: 30)
-            path.stroke(palette.mid.color.opacity(0.28 * a), lineWidth: 34).blur(radius: 16)
-            path.stroke(palette.hi.color.opacity(0.2 * a), lineWidth: 14).blur(radius: 8)
+            path.stroke(palette.low.color.opacity(0.3 * tone), lineWidth: 64).blur(radius: 30)
+            path.stroke(palette.mid.color.opacity(0.28 * tone), lineWidth: 34).blur(radius: 16)
+            path.stroke(palette.hi.color.opacity(0.2 * tone), lineWidth: 14).blur(radius: 8)
         }
         .mask {
             LinearGradient(stops: fade, startPoint: .top, endPoint: .bottom)
@@ -226,7 +231,8 @@ struct AskGlow: View {
                                    center: UnitPoint(x: 0.5, y: island.rest.midY / h), startRadius: 0, endRadius: ring)
                 }
         }
-        .opacity(a > 0.002 ? 1 : 0)
+        .drawingGroup()
+        .opacity(a > 0.002 ? lit : 0)
     }
 
     private static let breath = 2.4

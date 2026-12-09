@@ -56,7 +56,7 @@ struct AskView: View {
 
     @State private var atTop = true
     @State private var scrollSpot = ScrollPosition()
-    @State private var composerEdge: CGFloat = 0
+    @State private var composerEdge = ComposerEdge()
     @State private var composerFrame: CGRect = .zero
     @State private var fieldWidth: CGFloat = 0
     @State private var fieldSize: CGFloat = AskView.fieldSizes[0]
@@ -314,7 +314,9 @@ struct AskView: View {
                         .allowsHitTesting(false)
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { composerFrame = $0 }
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { composerEdge = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { [box = composerEdge] in
+                    box.y = $0
+                }
         }
         .coordinateSpace(.named(Self.space))
         .background((clearBackground ? Color.clear : Theme.page).ignoresSafeArea(edges: .bottom))
@@ -709,7 +711,7 @@ struct AskView: View {
                 if pulling == nil {
                     let t = v.translation
                     let downward = t.height > 0 && t.height > abs(t.width)
-                    let inComposer = v.startLocation.y > composerEdge
+                    let inComposer = v.startLocation.y > composerEdge.y
                     pulling = downward && (atTop || inComposer)
                 }
                 if pulling == true { onPull?(v.translation.height) }
@@ -1424,6 +1426,10 @@ struct ArriveOnce: ViewModifier {
                 withAnimation(.strongEaseOut(reduceMotion ? 0.2 : 0.4)) { shown = true }
             }
     }
+}
+
+private final class ComposerEdge {
+    var y: CGFloat = 0
 }
 
 struct AskPanel: View, Equatable {

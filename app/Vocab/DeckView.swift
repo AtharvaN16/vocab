@@ -53,7 +53,7 @@ struct DeckView: View {
     @State private var cardProbe = OffsetProbe()
     @State private var askPullBase: CGFloat?
     @State private var askHintGone = false
-    @State private var askHintFrame = CGRect.zero
+    @State private var askHintBox = CardFrame()
     @State private var askFlight = false
     @State private var askFlying = false
     @State private var askFlightFade = false
@@ -91,6 +91,7 @@ struct DeckView: View {
     @State private var collectHold: CollectHold?
     @State private var collectGone = false
     @State private var toaster = Toaster()
+    @State private var scopedWords = ScopedWords()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let rowSpace = "actionRow"
     private let heartHold = 0.25
@@ -102,7 +103,7 @@ struct DeckView: View {
     private var deleteLift: CGFloat { deleteHeight + liftGap }
 
     private var words: [Word] {
-        let words = study?.queue ?? scope?.words(from: allWords) ?? allWords
+        let words = study?.queue ?? scope.map { scopedWords.words(in: $0, from: allWords, reuse: offset != .zero) } ?? allWords
         return deleting.isEmpty ? words : words.filter { !deleting.contains($0.persistentModelID) }
     }
 
@@ -877,7 +878,9 @@ struct DeckView: View {
         }
         .scaleEffect(reduceMotion ? 1 : 0.5 + 0.5 * q)
         .frame(width: bookmarkSize, height: bookmarkSize)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { askHintFrame = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [box = askHintBox] in
+            box.rect = $0
+        }
         .blur(radius: 4 * (1 - q) + (askHintGone ? 2 : 0))
         .opacity(askHintGone ? 0 : q)
         .offset(y: reduceMotion ? 0 : -18 * (1 - q))
@@ -891,7 +894,7 @@ struct DeckView: View {
         askPullBase = nil
         if !open { askQuestion = nil }
         if open {
-            let flies = !reduceMotion && askHintFrame != .zero && askProgress >= askCommit * 0.9
+            let flies = !reduceMotion && askHintBox.rect != .zero && askProgress >= askCommit * 0.9
             if flies { flyHome() } else { withAnimation(.strongEaseOut(0.18)) { askHintGone = true } }
         } else if askFlight {
             askFlightTask?.cancel()
@@ -942,7 +945,7 @@ struct DeckView: View {
                 .scaleEffect(askFlying ? 14 / 50 : 1)
                 .rotationEffect(.degrees(askFlying ? 90 : 0))
                 .position(askFlying ? CGPoint(x: g.rest.midX, y: g.rest.midY)
-                                    : CGPoint(x: askHintFrame.midX, y: askHintFrame.midY))
+                                    : CGPoint(x: askHintBox.rect.midX, y: askHintBox.rect.midY))
                 .opacity(askFlightFade ? 0 : 1)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
@@ -1664,6 +1667,30 @@ struct DeckView: View {
                 try? await Task.sleep(for: .seconds(1.4))
                 askOpen = true
                 withAnimation(.spring(duration: 0.45, bounce: 0)) { offset = CGSize(width: 0, height: -askParkDistance) }
+            case "askdrag":
+                if !args.contains("-demoNoScope") { scope = .all }
+                try? await Task.sleep(for: .seconds(1))
+                var still = Transaction()
+                still.disablesAnimations = true
+                let top = -askParkDistance * 0.95
+                let hold = args.contains("-demoHold")
+                if hold {
+                    for step in 0...30 {
+                        withTransaction(still) { offset = CGSize(width: 0, height: top * Double(step) / 30) }
+                        try? await Task.sleep(for: .milliseconds(16))
+                    }
+                }
+                for _ in 0..<(hold ? 0 : 3) {
+                    HitchMonitor.shared.trace(3.2)
+                    for step in 0...180 {
+                        let t = Double(step) / 180
+                        let y = t < 0.35 ? top * t / 0.35 : t < 0.7 ? top + sin(t * 90) : top * (1 - (t - 0.7) / 0.3)
+                        withTransaction(still) { offset = CGSize(width: 0, height: y) }
+                        try? await Task.sleep(for: .milliseconds(16))
+                    }
+                    withTransaction(still) { offset = .zero }
+                    try? await Task.sleep(for: .seconds(1.2))
+                }
             case "study":
                 let all = (try? context.fetch(FetchDescriptor<WordCollection>())) ?? []
                 if let c = all.first(where: { !$0.words.isEmpty }) { startStudy(.collection(c), all: true) }
@@ -2055,6 +2082,23 @@ final class FillHaptics {
 }
 
 private final class CardFrame { var rect: CGRect = .zero }
+
+@MainActor
+private final class ScopedWords {
+    private var scope: DeckScope?
+    private var source: [Word] = []
+    private var value: [Word] = []
+
+    func words(in scope: DeckScope, from all: [Word], reuse: Bool) -> [Word] {
+        if reuse, scope == self.scope, all.count == source.count, zip(all, source).allSatisfy({ $0 === $1 }) {
+            return value
+        }
+        self.scope = scope
+        source = all
+        value = scope.words(from: all)
+        return value
+    }
+}
 
 private struct PageGhost: Identifiable {
     let id = UUID()
