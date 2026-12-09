@@ -1135,27 +1135,26 @@ struct DeckView: View {
         let nudgeX = keySlotX == 0 ? 0 : keyTarget.midX - keySlotX
         let nudgeY = topBarFrame == .zero ? 0 : keyTarget.midY - topBarFrame.midY
         return ZStack {
-            if let scope {
-                Text(scope.title)
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(.ink)
-                    .lineLimit(1)
-                    .padding(.horizontal, 60)
-                    .transition(.blurReplace)
-                    .accessibilityAddTraits(.isHeader)
-            }
+            Text(scope?.title ?? "All words")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(.ink)
+                .lineLimit(1)
+                .padding(.horizontal, 60)
+                .id(scope?.title)
+                .transition(.blurReplace)
+                .accessibilityAddTraits(.isHeader)
             HStack {
                 Button {
                     if scope == nil { showCollections = true } else { scope = nil }
                 } label: {
                     CircleKey {
-                        Image(systemName: scope == nil ? "square.stack" : "chevron.left")
+                        Image(systemName: scope == nil ? "ellipsis" : "chevron.left")
                             .font(.system(size: 16, weight: .bold))
                             .contentTransition(.symbolEffect(.replace))
                     }
                 }
                 .buttonStyle(PressStyle())
-                .accessibilityLabel(scope == nil ? "Collections" : "Back")
+                .accessibilityLabel(scope == nil ? "Menu" : "Back")
                 .offset(x: -nudgeX)
                 Spacer()
                 ZStack {
@@ -1172,10 +1171,10 @@ struct DeckView: View {
                         .transition(.blurReplace)
                     } else {
                         Button(action: openSearch) {
-                            CircleKey { SearchCloseGlyph(morph: 0) }
+                            CircleKey { PlusCloseGlyph(morph: 0) }
                         }
                         .buttonStyle(PressStyle())
-                        .accessibilityLabel("Search")
+                        .accessibilityLabel("Add word")
                         .opacity(showSearch ? 0 : 1)
                         .transition(.blurReplace)
                     }

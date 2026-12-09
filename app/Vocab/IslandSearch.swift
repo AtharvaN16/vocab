@@ -482,7 +482,7 @@ struct CircleKey<Glyph: View>: View {
     }
 }
 
-struct SearchCloseGlyph: View {
+struct PlusCloseGlyph: View {
     var morph: CGFloat
     var reduceMotion = false
 
@@ -490,11 +490,11 @@ struct SearchCloseGlyph: View {
         Group {
             if reduceMotion {
                 ZStack {
-                    LensCrossShape(progress: 0).stroke(style: Self.stroke).opacity(1 - morph)
-                    LensCrossShape(progress: 1).stroke(style: Self.stroke).opacity(morph)
+                    PlusCrossShape(progress: 0).stroke(style: Self.stroke).opacity(1 - morph)
+                    PlusCrossShape(progress: 1).stroke(style: Self.stroke).opacity(morph)
                 }
             } else {
-                LensCrossShape(progress: morph).stroke(style: Self.stroke)
+                PlusCrossShape(progress: morph).stroke(style: Self.stroke)
             }
         }
         .frame(width: Self.size, height: Self.size)
@@ -523,7 +523,7 @@ private struct IslandKey: View, Animatable {
         let morph = window * window * (3 - 2 * window)
         let frame = geometry.closeFrame
         Button(action: close) {
-            CircleKey(dark: morph) { SearchCloseGlyph(morph: morph, reduceMotion: reduceMotion) }
+            CircleKey(dark: morph) { PlusCloseGlyph(morph: morph, reduceMotion: reduceMotion) }
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel("Close")
@@ -531,7 +531,7 @@ private struct IslandKey: View, Animatable {
     }
 }
 
-nonisolated private struct LensCrossShape: Shape {
+nonisolated private struct PlusCrossShape: Shape {
     var progress: CGFloat
     static let grid: CGFloat = 24
 
@@ -540,48 +540,18 @@ nonisolated private struct LensCrossShape: Shape {
         set { progress = newValue }
     }
 
-    private static let center = CGPoint(x: 10, y: 10)
-    private static let radius: CGFloat = 6.2
-
     func path(in rect: CGRect) -> Path {
         let t = progress
         let k = rect.width / Self.grid
-        func mix(_ a: CGPoint, _ b: CGPoint) -> CGPoint {
-            CGPoint(x: rect.minX + (a.x + (b.x - a.x) * t) * k, y: rect.minY + (a.y + (b.y - a.y) * t) * k)
-        }
-        func on(_ a: CGPoint, _ b: CGPoint, _ f: CGFloat) -> CGPoint {
-            CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f)
-        }
-        let c = Self.center, r = Self.radius
-        let handle = 0.5523 * r
-        func point(_ degrees: CGFloat) -> CGPoint {
-            let a = degrees * .pi / 180
-            return CGPoint(x: c.x + r * cos(a), y: c.y + r * sin(a))
-        }
-        func tangent(_ degrees: CGFloat) -> CGPoint {
-            let a = degrees * .pi / 180
-            return CGPoint(x: -sin(a) * handle, y: cos(a) * handle)
-        }
-
-        let up = CGPoint(x: 19, y: 5), mid = CGPoint(x: 12, y: 12), down = CGPoint(x: 5, y: 19)
-        let anchors: [(CGFloat, CGPoint)] = [(-45, up), (45, mid), (135, down), (225, mid)]
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let angle = t * .pi / 4
+        let half = (7 + 7 * (2.squareRoot() - 1) * t) * k
+        let dx = cos(angle) * half, dy = sin(angle) * half
         var path = Path()
-        path.move(to: mix(point(-45), up))
-        for i in 0..<4 {
-            let (a0, l0) = anchors[i]
-            let (a1, l1) = anchors[(i + 1) % 4]
-            let p0 = point(a0), p1 = point(a1 == -45 ? 315 : a1)
-            let t0 = tangent(a0), t1 = tangent(a1)
-            let c1 = CGPoint(x: p0.x + t0.x, y: p0.y + t0.y)
-            let c2 = CGPoint(x: p1.x - t1.x, y: p1.y - t1.y)
-            path.addCurve(to: mix(p1, l1), control1: mix(c1, on(l0, l1, 1.0 / 3)),
-                          control2: mix(c2, on(l0, l1, 2.0 / 3)))
-        }
-
-        let edge = point(45)
-        let tip = CGPoint(x: 19.5, y: 19.5)
-        path.move(to: mix(edge, CGPoint(x: 5, y: 5)))
-        path.addLine(to: mix(tip, CGPoint(x: 19, y: 19)))
+        path.move(to: CGPoint(x: center.x - dx, y: center.y - dy))
+        path.addLine(to: CGPoint(x: center.x + dx, y: center.y + dy))
+        path.move(to: CGPoint(x: center.x + dy, y: center.y - dx))
+        path.addLine(to: CGPoint(x: center.x - dy, y: center.y + dx))
         return path
     }
 }

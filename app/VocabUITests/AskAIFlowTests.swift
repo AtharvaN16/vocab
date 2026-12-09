@@ -137,7 +137,7 @@ final class AskAIFlowTests: XCTestCase {
     @MainActor
     func test03_SearchFindWord_RefineAndAdd() {
         launch()
-        button("Search").tap()
+        button("Add word").tap()
         let field = app.descendants(matching: .any)["Search a word"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Search field missing")
         field.tap()
@@ -174,7 +174,7 @@ final class AskAIFlowTests: XCTestCase {
     @MainActor
     func test04_SearchWord_SubjectAsk() {
         launch()
-        button("Search").tap()
+        button("Add word").tap()
         let field = app.descendants(matching: .any)["Search a word"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
