@@ -147,7 +147,7 @@ struct AskIsland: View {
                 if on { wordShown = false } else { thinkShown = false }
             }
             if geometry.hasIsland {
-                withAnimation(.spring(duration: 0.5, bounce: 0.18)) { stage = on ? .thinking : .word }
+                withAnimation(.spring(duration: 0.5, bounce: reduceMotion ? 0 : 0.18)) { stage = on ? .thinking : .word }
             }
             guard await pause(0.08) else { return }
             showContent()
