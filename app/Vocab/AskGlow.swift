@@ -245,7 +245,7 @@ struct AskGlow: View {
             let target = reduceMotion ? Self.breathStill : Self.breathHigh
             return phaseFrom + (target - phaseFrom) * Self.smooth(since / Self.breathIn)
         case .answered:
-            return phaseFrom + (0.22 - phaseFrom) * Self.smooth(since / Self.settleToDim)
+            return phaseFrom + (0.22 - phaseFrom) * Self.strongOut.value(at: min(1, since / Self.settleToDim))
         case .idle:
             let tO = now.timeIntervalSince(openedAt), settle = Self.settle
             return Self.smooth(tO / (settle + 0.3)) * (1 - 0.45 * Self.smooth((tO - settle - 0.4) / 0.8))
