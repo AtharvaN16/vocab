@@ -1680,6 +1680,23 @@ struct DeckView: View {
                 try? await Task.sleep(for: .seconds(1.4))
                 askOpen = true
                 withAnimation(.spring(duration: 0.45, bounce: 0)) { offset = CGSize(width: 0, height: -askParkDistance) }
+            case "askdrag":
+                scope = .all
+                try? await Task.sleep(for: .seconds(1))
+                var still = Transaction()
+                still.disablesAnimations = true
+                let top = -askParkDistance * 0.95
+                for _ in 0..<3 {
+                    HitchMonitor.shared.trace(3.2)
+                    for step in 0...180 {
+                        let t = Double(step) / 180
+                        let y = t < 0.35 ? top * t / 0.35 : t < 0.7 ? top + sin(t * 90) : top * (1 - (t - 0.7) / 0.3)
+                        withTransaction(still) { offset = CGSize(width: 0, height: y) }
+                        try? await Task.sleep(for: .milliseconds(16))
+                    }
+                    withTransaction(still) { offset = .zero }
+                    try? await Task.sleep(for: .seconds(1.2))
+                }
             case "study":
                 let all = (try? context.fetch(FetchDescriptor<WordCollection>())) ?? []
                 if let c = all.first(where: { !$0.words.isEmpty }) { startStudy(.collection(c), all: true) }
