@@ -167,9 +167,9 @@ body.embed aside, body.embed .proto-picker { display: none; }
 <nav class="proto-picker" aria-label="Answer options" data-position="top">
   <span class="proto-picker-highlight" aria-hidden="true"></span>
   <button class="proto-picker-item" data-active aria-current="true">Now</button>
-  <button class="proto-picker-item">Out</button>
   <button class="proto-picker-item">Follow</button>
-  <button class="proto-picker-item">Home</button>
+  <button class="proto-picker-item">Exhale</button>
+  <button class="proto-picker-item">Linger</button>
   <button class="proto-picker-item">Ink</button>
   <span class="proto-picker-divider" aria-hidden="true"></span>
   <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
@@ -236,14 +236,14 @@ function bezier(x1, y1, x2, y2) {
 }
 const out = bezier(.23, 1, .32, 1), inOut = bezier(.42, 0, .58, 1);
 
-const NAMES = ['Now', 'Out', 'Follow', 'Home', 'Ink'];
+const NAMES = ['Now', 'Follow', 'Exhale', 'Linger', 'Ink'];
 const RULES = [
-  'The glow eases down from its breath to a low rest while the answer streams.',
-  'The glow fades out as the first word appears, leaving nothing on screen but the text.',
-  'The glow keeps breathing while words stream, then fades as the last word settles.',
-  'The glow gathers up into the island and goes out as the word returns.',
-  'The glow fades; each new word lands a little brighter, then settles into the text colour.'];
-const NOW = 0, OUT = 1, FOLLOW = 2, HOME = 3, INK = 4;
+  'The glow settles from its breath to the dim light in 0.5s.',
+  'The glow keeps breathing while words stream, then settles to the dim light once the last word lands.',
+  'The glow dips below the dim light as the first words arrive, then rises gently back to it.',
+  'The glow drifts down to the dim light over 1.6s.',
+  'The glow settles to the dim light; each new word lands a little brighter, then fades to the text colour.'];
+const NOW = 0, FOLLOW = 1, EXHALE = 2, LINGER = 3, INK = 4, DIM = .22;
 const TAP = -1.2, BREATH = 2.4, THINK = 2.4, ANS = 1.2, STEP = .02, RISE = .5;
 let END = 6.2;
 const ANSWER = 'Sanguine is hopeful in a calm, steady way. <b>Optimistic</b> is the plain everyday word; <b>buoyant</b> adds lightness that bounces back; <b>upbeat</b> is casual and chatty. Sanguine sounds measured, a little formal, and often hints that the hope persists despite the odds.';
@@ -297,11 +297,10 @@ function scene(T) {
   const g = { level: breath(u), edge: edge0, H: 300 };
   if (ua >= 0) {
     const at = breath(THINK);
-    if (v === NOW) g.level = lerp(at, .22, S(ua / .5));
-    if (v === OUT) g.level = lerp(at, 0, S(ua / .6));
-    if (v === FOLLOW) { const e = REVEAL_END(); g.level = ua < e ? breath(u) : lerp(breath(ANS - TAP + e), 0, S((ua - e) / .8)); }
-    if (v === HOME) { const k = S(ua / .6); g.level = at * (1 - k); g.edge = edge0 - 50 * k; g.H = 300 * (1 - .8 * k); }
-    if (v === INK) g.level = lerp(at, 0, S(ua / .6));
+    if (v === NOW || v === INK) g.level = lerp(at, DIM, S(ua / .5));
+    if (v === FOLLOW) { const e = REVEAL_END(), end = breath(ANS - TAP + e); g.level = ua < e ? breath(u) : lerp(end, DIM, S((ua - e) / .8)); }
+    if (v === EXHALE) g.level = ua < .4 ? lerp(at, .08, S(ua / .4)) : lerp(.08, DIM, S((ua - .4) / 1.0));
+    if (v === LINGER) g.level = lerp(at, DIM, S(ua / 1.6));
   }
   const tk = ua < 0 ? S(u / .5) : 1 - S(ua / .5);
   return { u, ua, g, tk };
