@@ -34,11 +34,7 @@ struct SectionMotif: View {
                 .fill(Color.ink)
                 .opacity(shown ? 0 : Self.ghostOpacity)
                 .animation(colourIn(), value: shown)
-            TimelineView(.animation(paused: !idle)) { context in
-                ZStack(alignment: .topLeading) {
-                    shapes(idle ? max(0, context.date.timeIntervalSince(idleSince)) : pausedAt)
-                }
-            }
+            shapes
                 .frame(width: 48, height: 48, alignment: .topLeading)
                 .compositingGroup()
                 .blur(radius: played ? 0 : 3)
@@ -140,70 +136,94 @@ struct SectionMotif: View {
             .offset(x: drift.width * sway, y: drift.height * sway)
     }
 
-    @ViewBuilder private func shapes(_ t: Double) -> some View {
+    private func ticking<V: View>(@ViewBuilder _ content: @escaping (Double) -> V) -> some View {
+        TimelineView(.animation(paused: !idle)) { context in
+            ZStack(alignment: .topLeading) {
+                content(idle ? max(0, context.date.timeIntervalSince(idleSince)) : pausedAt)
+            }
+        }
+    }
+
+    @ViewBuilder private var shapes: some View {
         let c = palette
         switch kind {
         case .definitions:
-            Starburst().fill(c.deep)
-                .rotationEffect(.degrees((t * Self.spinSpeed).truncatingRemainder(dividingBy: 360)))
-                .rotationEffect(.degrees(played ? 0 : -120))
-                .scaleEffect(played ? 1 : 0.4)
-                .animation(building ? Self.buildIn.speed(0.75) : nil, value: played)
-                .opacity(shown ? 1 : 0)
-                .animation(building ? Self.buildIn.speed(0.75) : Self.fade, value: shown)
+            ticking { t in
+                Starburst().fill(c.deep)
+                    .rotationEffect(.degrees((t * Self.spinSpeed).truncatingRemainder(dividingBy: 360)))
+                    .rotationEffect(.degrees(played ? 0 : -120))
+                    .scaleEffect(played ? 1 : 0.4)
+                    .animation(building ? Self.buildIn.speed(0.75) : nil, value: played)
+                    .opacity(shown ? 1 : 0)
+                    .animation(building ? Self.buildIn.speed(0.75) : Self.fade, value: shown)
+            }
         case .examples:
-            ForEach(0..<2, id: \.self) { k in
-                enter(QuoteMark(x: k == 0 ? 7 : 26).fill(k == 0 ? c.deep : c.middle),
-                      from: CGSize(width: -10, height: 0), delay: Double(k) * 0.09,
-                      drift: CGSize(width: 0, height: -1.6), driftDelay: Double(k) * 0.3, at: t)
+            ticking { t in
+                ForEach(0..<2, id: \.self) { k in
+                    enter(QuoteMark(x: k == 0 ? 7 : 26).fill(k == 0 ? c.deep : c.middle),
+                          from: CGSize(width: -10, height: 0), delay: Double(k) * 0.09,
+                          drift: CGSize(width: 0, height: -1.6), driftDelay: Double(k) * 0.3, at: t)
+                }
             }
         case .synonyms:
-            enter(Diamond(x: 4).fill(c.deep), from: .zero, drift: CGSize(width: -1.6, height: 0), at: t)
-            enter(Diamond(x: 20).fill(c.middle).blendMode(scheme == .dark ? .screen : .multiply),
-                  from: CGSize(width: -12, height: 0), delay: 0.12, drift: CGSize(width: 1.6, height: 0), at: t)
+            ticking { t in
+                enter(Diamond(x: 4).fill(c.deep), from: .zero, drift: CGSize(width: -1.6, height: 0), at: t)
+                enter(Diamond(x: 20).fill(c.middle).blendMode(scheme == .dark ? .screen : .multiply),
+                      from: CGSize(width: -12, height: 0), delay: 0.12, drift: CGSize(width: 1.6, height: 0), at: t)
+            }
         case .antonyms:
-            enter(HalfDisc(left: true).fill(c.deep), from: CGSize(width: 4, height: 0), drift: CGSize(width: -1.6, height: 0), at: t)
-            enter(HalfDisc(left: false).fill(c.light), from: CGSize(width: -4, height: 0), drift: CGSize(width: 1.6, height: 0), at: t)
+            ticking { t in
+                enter(HalfDisc(left: true).fill(c.deep), from: CGSize(width: 4, height: 0), drift: CGSize(width: -1.6, height: 0), at: t)
+                enter(HalfDisc(left: false).fill(c.light), from: CGSize(width: -4, height: 0), drift: CGSize(width: 1.6, height: 0), at: t)
+            }
         case .origin:
-            enter(Dot.parent.fill(c.deep), from: CGSize(width: 0, height: -8), at: t)
-            ForEach(0..<2, id: \.self) { k in
-                let dot = Dot.children[k]
-                let delay = 0.1 + Double(k) * 0.04
-                dot.fill(c.middle)
-                    .scaleEffect(played ? 1 : 0.2, anchor: dot.anchor)
-                    .animation(poseIn(delay), value: played)
-                    .opacity(shown ? 1 : 0)
-                    .animation(colourIn(delay), value: shown)
-                    .offset(y: k == 1 ? -Self.sway(t) : 0)
+            ticking { t in
+                enter(Dot.parent.fill(c.deep), from: CGSize(width: 0, height: -8), at: t)
+                ForEach(0..<2, id: \.self) { k in
+                    let dot = Dot.children[k]
+                    let delay = 0.1 + Double(k) * 0.04
+                    dot.fill(c.middle)
+                        .scaleEffect(played ? 1 : 0.2, anchor: dot.anchor)
+                        .animation(poseIn(delay), value: played)
+                        .opacity(shown ? 1 : 0)
+                        .animation(colourIn(delay), value: shown)
+                        .offset(y: k == 1 ? -Self.sway(t) : 0)
+                }
             }
         case .allWords:
-            ForEach(0..<9, id: \.self) { k in
-                let row = k / 3, column = k % 3
-                let centre = UnitPoint(x: GridSquare.centre(column) / 48, y: GridSquare.centre(row) / 48)
-                let delay = Double(row + column) * 0.05
-                GridSquare(row: row, column: column).fill([c.deep, c.middle, c.light][(row + column) % 3])
-                    .scaleEffect(played ? 1 : 0.5, anchor: centre)
-                    .animation(poseIn(delay), value: played)
-                    .opacity(shown ? 1 : 0)
-                    .animation(colourIn(delay), value: shown)
-                    .scaleEffect(k == 8 ? 1 - 0.2 * Self.sway(t) : 1, anchor: centre)
+            ticking { t in
+                ForEach(0..<9, id: \.self) { k in
+                    let row = k / 3, column = k % 3
+                    let centre = UnitPoint(x: GridSquare.centre(column) / 48, y: GridSquare.centre(row) / 48)
+                    let delay = Double(row + column) * 0.05
+                    GridSquare(row: row, column: column).fill([c.deep, c.middle, c.light][(row + column) % 3])
+                        .scaleEffect(played ? 1 : 0.5, anchor: centre)
+                        .animation(poseIn(delay), value: played)
+                        .opacity(shown ? 1 : 0)
+                        .animation(colourIn(delay), value: shown)
+                        .scaleEffect(k == 8 ? 1 - 0.2 * Self.sway(t) : 1, anchor: centre)
+                }
             }
         case .favorites:
-            ForEach(HeartCell.cells, id: \.self) { cell in
-                let (row, column) = (cell / 5, cell % 5)
-                let centre = UnitPoint(x: HeartCell.centre(column) / 48, y: HeartCell.centre(row) / 48)
-                let delay = Double(row + column) * 0.04
-                HeartCell(row: row, column: column).fill([c.deep, c.middle, c.light][(row + column) % 3])
-                    .scaleEffect(played ? 1 : 0.5, anchor: centre)
-                    .animation(poseIn(delay), value: played)
-                    .opacity(shown ? 1 : 0)
-                    .animation(colourIn(delay), value: shown)
-                    .scaleEffect(row == 4 ? 1 - 0.2 * Self.sway(t) : 1, anchor: centre)
+            ticking { t in
+                ForEach(HeartCell.cells, id: \.self) { cell in
+                    let (row, column) = (cell / 5, cell % 5)
+                    let centre = UnitPoint(x: HeartCell.centre(column) / 48, y: HeartCell.centre(row) / 48)
+                    let delay = Double(row + column) * 0.04
+                    HeartCell(row: row, column: column).fill([c.deep, c.middle, c.light][(row + column) % 3])
+                        .scaleEffect(played ? 1 : 0.5, anchor: centre)
+                        .animation(poseIn(delay), value: played)
+                        .opacity(shown ? 1 : 0)
+                        .animation(colourIn(delay), value: shown)
+                        .scaleEffect(row == 4 ? 1 - 0.2 * Self.sway(t) : 1, anchor: centre)
+                }
             }
         case .collections:
-            enter(MotifSquare(origin: 9).fill(c.light), from: .zero, at: t)
-            enter(MotifSquare(origin: 19).fill(c.deep).blendMode(scheme == .dark ? .screen : .multiply),
-                  from: CGSize(width: -10, height: -10), delay: 0.08, drift: CGSize(width: 1.2, height: 1.2), at: t)
+            ticking { t in
+                enter(MotifSquare(origin: 9).fill(c.light), from: .zero, at: t)
+                enter(MotifSquare(origin: 19).fill(c.deep).blendMode(scheme == .dark ? .screen : .multiply),
+                      from: CGSize(width: -10, height: -10), delay: 0.08, drift: CGSize(width: 1.2, height: 1.2), at: t)
+            }
         }
     }
 

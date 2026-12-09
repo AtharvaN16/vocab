@@ -5,6 +5,15 @@ struct WordDetailView: View {
     let word: Word
     var onAsk: (Word, String?) -> Void = { _, _ in }
     var onClose: (() -> Void)? = nil
+
+    init(word: Word, onAsk: @escaping (Word, String?) -> Void = { _, _ in }, onClose: (() -> Void)? = nil) {
+        self.word = word
+        self.onAsk = onAsk
+        self.onClose = onClose
+        let saved = word.details.flatMap { $0.senseTags == nil ? nil : $0 }
+        _details = State(initialValue: saved)
+        _pageTags = State(initialValue: saved?.senseTags)
+    }
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -16,7 +25,6 @@ struct WordDetailView: View {
     @State private var folded: Set<String> = []
     @State private var savedCount = 0
     @State private var failCount = 0
-    @State private var ranked: SenseRanker.Result?
     @State private var pageTags: [SenseTag]?
     @State private var detailsLoading = false
     @State private var currentID = Chunk.meaningID
@@ -712,7 +720,7 @@ struct WordDetailView: View {
             emptyReadingSection("No definitions yet", target: .definitions)
         } else if defs.count == 1 {
             big(defs[0].capitalizedFirst, ink: AnyShapeStyle(.ink3))
-                .textRenderer(streamed(defs[0].capitalizedFirst))
+                .modifier(StreamIn(renderer: streamed(defs[0].capitalizedFirst)))
         } else {
             VStack(alignment: .leading, spacing: 32) {
                 ForEach(Array(defs.enumerated()), id: \.offset) { i, d in
@@ -722,7 +730,7 @@ struct WordDetailView: View {
                             .tracking(Theme.definitionTracking)
                             .foregroundStyle(.ink3)
                             .minimumScaleFactor(0.6)
-                            .textRenderer(streamed(d.capitalizedFirst))
+                            .modifier(StreamIn(renderer: streamed(d.capitalizedFirst)))
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(d)
@@ -773,7 +781,7 @@ struct WordDetailView: View {
                     .tracking(Theme.definitionTracking)
                     .foregroundStyle(.ink3)
                     .minimumScaleFactor(0.6)
-                    .textRenderer(streamed("“\(ex.text.capitalizedFirst)”"))
+                    .textRenderer(streamed("“\(ex.text.capitalizedFirst)”") ?? WordHighlight(fill: Theme.highlight))
                 Group {
                     if lettered, let index = ex.index {
                         Self.lettered(index) { line }
@@ -1751,10 +1759,10 @@ struct WordDetailView: View {
     private static let writeDelay = 0.8
     private static func dealGap(_ i: Int) -> Int { [70, 55, 45][safe: i - 1] ?? 40 }
 
-    private func streamed(_ text: String) -> WordHighlight {
-        let id = streamByText[text]
-        return WordHighlight(fill: Theme.highlight, elapsed: id.flatMap { written[$0] } ?? WordHighlight.all,
-                             words: id.flatMap { writtenWords[$0] } ?? [])
+    private func streamed(_ text: String) -> WordHighlight? {
+        guard let id = streamByText[text] else { return nil }
+        return WordHighlight(fill: Theme.highlight, elapsed: written[id] ?? WordHighlight.all,
+                             words: writtenWords[id] ?? [])
     }
 
     private func keepOneByOne(_ words: [String], in kind: Relation) {
@@ -2207,10 +2215,11 @@ struct WordDetailView: View {
     }
 
     private func loadDetails() async {
-        defer { ranked = SenseRanker.rank(word.senses, tags: pageTags) }
         if let saved = word.details, saved.senseTags != nil {
-            details = saved
-            pageTags = saved.senseTags
+            if details == nil {
+                details = saved
+                pageTags = saved.senseTags
+            }
             return
         }
         details = word.details
@@ -2378,6 +2387,18 @@ private struct BarTitle: View {
 }
 
 nonisolated struct ExampleWord: TextAttribute {}
+
+private struct StreamIn: ViewModifier {
+    let renderer: WordHighlight?
+
+    func body(content: Content) -> some View {
+        if let renderer {
+            content.textRenderer(renderer).transition(.identity)
+        } else {
+            content.transition(.identity)
+        }
+    }
+}
 
 private struct WordHighlight: TextRenderer {
     let fill: Color
