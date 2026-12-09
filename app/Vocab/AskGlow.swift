@@ -66,6 +66,8 @@ struct AskGlow: View {
             } else if was {
                 closeFrom = bandLevel(at: t, open: true)
                 closedAt = t
+                rim = Envelope(on: false, at: t, from: rim.value(t, rise: Self.rimIn, fall: Self.rimOut) * rimOpenShown(t))
+                return
             }
             rim.set(now || crossed, at: t)
         }
@@ -154,6 +156,10 @@ struct AskGlow: View {
         }
     }
 
+    private func rimOpenShown(_ now: Date) -> Double {
+        1 - Self.smooth((now.timeIntervalSince(openedAt) - Self.settle - 0.25) / 0.5)
+    }
+
     private func rimLight(now: Date, size: CGSize, palette: Palette) -> some View {
         let light = scheme == .light
         let a = rim.value(now, rise: Self.rimIn, fall: Self.rimOut) * palette.peak / 0.62 * (light ? 0.7 : 1)
@@ -163,7 +169,7 @@ struct AskGlow: View {
         let bandEnd = restBottom - parkDistance + 240
         let drop: CGFloat = open ? 170 + (max(170, bandEnd - radius) - 170) * Self.smooth(tO / (settle + 0.2)) : 170
         let top = open ? 1 - Self.smooth((tO - settle) / 0.35) : 1
-        let side = open ? 1 - Self.smooth((tO - settle - 0.25) / 0.5) : 1
+        let side = open ? rimOpenShown(now) : 1
         let reach = reduceMotion ? 1 : 1 - pow(1 - min(1, max(0, now.timeIntervalSince(crossAt) / 0.6)), 3)
         let h = max(1, size.height)
         let at = { (y: CGFloat) in Double(min(1, max(0, y / h))) }
