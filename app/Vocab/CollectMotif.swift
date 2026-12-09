@@ -5,13 +5,12 @@ struct CollectMotif: View {
     let armed: Bool
     var size: CGFloat = 60
 
-    @AppStorage("accent") private var accentRaw = Accent.ink.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             BookmarkShape().fill(Color.ink3).opacity(1 - progress)
-            BookmarkShape().fill((Accent(rawValue: accentRaw) ?? .ink).motifGradient).opacity(progress)
+            BookmarkShape().fill(Accent.graphite.motifGradient).opacity(progress)
             PlusShape()
                 .fill(.black)
                 .scaleEffect(armed || reduceMotion ? 1 : 0.6, anchor: UnitPoint(x: 0.5, y: PlusShape.centre.y / 48))

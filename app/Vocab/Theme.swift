@@ -100,46 +100,19 @@ enum Appearance: String, CaseIterable, Identifiable {
     }
 }
 
-enum Accent: String, CaseIterable, Identifiable {
-    case ink, graphite, grey, ultramarine, forest, plum, teal, saffron, orange, chartreuse
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .ink: "Ink"
-        case .graphite: "Graphite"
-        case .grey: "Grey"
-        case .ultramarine: "Ultramarine"
-        case .forest: "Forest"
-        case .plum: "Plum"
-        case .teal: "Teal"
-        case .saffron: "Saffron"
-        case .orange: "Orange"
-        case .chartreuse: "Chartreuse"
-        }
-    }
+enum Accent {
+    case ink, graphite
 
     private var tones: (UInt32, UInt32) {
         switch self {
         case .ink: (0x121212, 0xF5F5F5)
         case .graphite: (0x3A3A3C, 0xB8B8BE)
-        case .grey: (0xE6E6E6, 0x292929)
-        case .ultramarine: (0x2B44D6, 0x6C82F2)
-        case .forest: (0x1E6B47, 0x5DBB8A)
-        case .plum: (0x5E2B96, 0xA47BDE)
-        case .teal: (0x0B6E73, 0x39B0B2)
-        case .saffron: (0xC98A12, 0xD9A42E)
-        case .orange: (0xC44C23, 0xE66D37)
-        case .chartreuse: (0x9EBC2D, 0xD4F55A)
         }
     }
 
     private var glyphs: (UInt32, UInt32) {
         switch self {
         case .ink, .graphite: (0xFFFFFF, 0x000000)
-        case .grey: (0x121212, 0xF5F5F5)
-        case .ultramarine, .forest, .plum, .teal, .orange: (0xFFFFFF, 0x121212)
-        case .saffron, .chartreuse: (0x121212, 0x121212)
         }
     }
 
@@ -154,7 +127,7 @@ enum Accent: String, CaseIterable, Identifiable {
     }
 
     var motifGradient: LinearGradient {
-        let deep: UInt32 = self == .grey ? 0x8A8A8A : tones.0
+        let deep = tones.0
         let tint = blend(deep, 0xFFFFFF, 0.82)
         let top = (tint, blend(tint, 0xFFFFFF, 0.15)), bottom = (deep, blend(deep, 0xFFFFFF, 0.25))
         return LinearGradient(colors: [dynamicHex(top), dynamicHex(bottom)], startPoint: .top, endPoint: .bottom)

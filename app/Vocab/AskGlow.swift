@@ -6,35 +6,6 @@ enum AskGlowPhase: Equatable {
     case answered
 }
 
-enum AskOpenStyle: String, CaseIterable, Identifiable {
-    case settle, gather, ebb, curtain
-    static let key = "askOpenStyle"
-    var id: String { rawValue }
-    var title: String { rawValue.capitalized }
-}
-
-enum AskRestGlow: String, CaseIterable, Identifiable {
-    case stays, exits
-    static let key = "askRestGlow"
-    var id: String { rawValue }
-    var title: String { rawValue.capitalized }
-}
-
-enum AskFieldGlow: String, CaseIterable, Identifiable {
-    case off, on
-    static let key = "askFieldGlow"
-    var id: String { rawValue }
-    var title: String { self == .on ? "On" : "Off" }
-}
-
-private struct GlowLevels {
-    var rest = 0.0
-    var flash = 0.0
-    var field = 0.0
-    var k = 0.0
-    var tO = 0.0
-}
-
 struct AskGlow: View {
     let pull: Double
     let commit: Double
@@ -61,19 +32,6 @@ struct AskGlow: View {
     @State private var breathAt: Date?
     @State private var dim = false
     @State private var wake = 0
-    @AppStorage(AskOpenStyle.key) private var styleRaw = AskOpenStyle.settle.rawValue
-    @AppStorage(AskRestGlow.key) private var restRaw = AskRestGlow.stays.rawValue
-    @AppStorage(AskFieldGlow.key) private var fieldRaw = AskFieldGlow.off.rawValue
-    @State private var variantCloseFrom = GlowLevels()
-
-    private var style: AskOpenStyle { AskOpenStyle(rawValue: styleRaw) ?? .settle }
-    private var stays: Bool { restRaw != AskRestGlow.exits.rawValue }
-    private var field: Bool { !stays && fieldRaw == AskFieldGlow.on.rawValue }
-    private var variant: Bool { style != .settle || !stays }
-    private static let restLevel = 0.55
-    private static let flashBoost = 1.2
-    private static let hold = 0.2
-    private static let leave = 0.9
 
     static let settle = 0.49
     private static let closeDuration = 0.45
@@ -110,7 +68,6 @@ struct AskGlow: View {
             if now {
                 openedAt = t
             } else if was {
-                variantCloseFrom = variantLevels(at: t, open: true)
                 closeFrom = bandLevel(at: t, open: true) * breathOpacity(at: t)
                 stopBreath()
                 closedAt = t
@@ -151,12 +108,8 @@ struct AskGlow: View {
         let p = Self.shown(from: springFrom, to: springTo, at: springAt, now: now)
         let palette = Palette(light: scheme == .light)
         return ZStack(alignment: .top) {
-            if variant {
-                variantFrame(now: now, p: p, size: size, palette: palette)
-            } else {
-                band(now: now, p: p, size: size, palette: palette)
-                rimLight(now: now, size: size, palette: palette)
-            }
+            band(now: now, p: p, size: size, palette: palette)
+            rimLight(now: now, size: size, palette: palette)
         }
         .frame(width: size.width, height: size.height, alignment: .top)
     }
@@ -291,213 +244,6 @@ struct AskGlow: View {
             let tO = now.timeIntervalSince(openedAt), settle = Self.settle
             return Self.smooth(tO / (settle + 0.3)) * (1 - 0.45 * Self.smooth((tO - settle - 0.4) / 0.8))
         }
-    }
-
-    private func gathered(_ now: Date) -> Double {
-        let since = max(0, now.timeIntervalSince(phaseAt))
-        switch phase {
-        case .thinking: return 1 - exp(-since / 0.12)
-        case .answered: return exp(-since / 0.12)
-        case .idle: return 0
-        }
-    }
-
-    @ViewBuilder
-    private func variantFrame(now: Date, p: Double, size: CGSize, palette: Palette) -> some View {
-        let levels = variantLevels(at: now, open: open)
-        variantBands(now: now, p: p, size: size, palette: palette, levels: levels)
-        variantField(strength: palette.peak * levels.field * reach(now, p) * returnFade(now, p), k: levels.k, palette: palette)
-        variantRimLight(now: now, size: size, palette: palette, levels: levels)
-    }
-
-    private func variantBands(now: Date, p: Double, size: CGSize, palette: Palette, levels: GlowLevels) -> some View {
-        let gather = gathered(now)
-        let r = reach(now, p) * returnFade(now, p)
-        let edge = restBottom - parkDistance * p
-        let k = reduceMotion ? 0 : levels.k
-        var flashEdge = edge
-        var flashHeight: CGFloat = style == .curtain ? 380 : 300
-        switch style {
-        case .gather:
-            flashEdge -= 34 * k
-            flashHeight *= 1 - 0.82 * k
-        case .ebb:
-            flashHeight *= 1 - 0.25 * k
-        case .curtain:
-            flashHeight += (300 - flashHeight) * k
-        case .settle:
-            break
-        }
-        return ZStack(alignment: .top) {
-            variantLayer(strength: palette.peak * levels.rest * r, edge: edge - 22 * gather,
-                         height: 300 * (1 - 0.6 * gather), palette: palette)
-            variantLayer(strength: palette.peak * levels.flash * r, edge: flashEdge, height: flashHeight, palette: palette)
-                .mask { variantFlashMask(k: k, size: size, cardBottom: edge) }
-        }
-        .frame(width: size.width, height: size.height, alignment: .top)
-        .mask { variantEntryMask(now: now, tO: levels.tO, size: size, cardBottom: edge) }
-    }
-
-    private func variantLayer(strength: Double, edge: CGFloat, height: CGFloat, palette: Palette) -> some View {
-        halo(strength: strength, edge: edge, height: height, palette: palette)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    private func variantField(strength: Double, k: Double, palette: Palette) -> some View {
-        let height: CGFloat = reduceMotion ? 260 : 260 - 40 * (1 - Self.smooth((k - 0.15) / 0.7))
-        let stops = (0...12).map { i -> Gradient.Stop in
-            let t = Double(i) / 12
-            let tone = t < 0.4 ? palette.hi.mix(palette.mid, t / 0.4) : palette.mid.mix(palette.low, (t - 0.4) / 0.6)
-            return .init(color: tone.color.opacity(strength * 0.8 * (1 - Self.smooth(t))), location: t)
-        }
-        return Rectangle()
-            .fill(LinearGradient(stops: stops, startPoint: .bottom, endPoint: .top))
-            .colorEffect(ShaderLibrary.askDither(.float(3.0 / 255)))
-            .frame(height: height)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            .opacity(strength > 0.001 ? 1 : 0)
-    }
-
-    @ViewBuilder
-    private func variantFlashMask(k: Double, size: CGSize, cardBottom: CGFloat) -> some View {
-        let w = Double(size.width)
-        if k <= 0.001 {
-            Color.black
-        } else {
-            switch style {
-            case .gather:
-                let wide = w * 1.28
-                let hw = wide + (Double(island.rest.width) / 2 + 6 - wide) * k
-                LinearGradient(stops: Self.across(w) { d in 1 - Self.smooth((d - hw * 0.35) / (hw * 0.65)) },
-                               startPoint: .leading, endPoint: .trailing)
-            case .ebb:
-                let keep = { (n: Double) in (1 - k) + k * Self.smooth(pow(min(1, max(0, n)), 0.8)) }
-                let h = max(1, Double(size.height)), bottom = max(1, Double(cardBottom))
-                ZStack {
-                    LinearGradient(stops: Self.across(w) { d in keep(d / (w / 2)) }, startPoint: .leading, endPoint: .trailing)
-                    LinearGradient(stops: (0...24).map { i in
-                        let y = bottom * Double(i) / 24
-                        return .init(color: .black.opacity(keep(1 - y / bottom)), location: min(1, y / h))
-                    }, startPoint: .top, endPoint: .bottom)
-                }
-            case .settle, .curtain:
-                Color.black
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func variantEntryMask(now: Date, tO: Double, size: CGSize, cardBottom: CGFloat) -> some View {
-        if style == .curtain && open && !reduceMotion {
-            let h = max(1, size.height)
-            let front = cardBottom - 10 + 470 * Self.easeOut(tO / 0.75)
-            let lower = min(1, max(0, (front - 160) / h)), upper = min(1, max(lower + 0.0001, front / h))
-            LinearGradient(stops: [.init(color: .black, location: lower), .init(color: .clear, location: upper)],
-                           startPoint: .top, endPoint: .bottom)
-        } else {
-            let spread = open && phase == .idle && !reduceMotion && style != .curtain
-                ? Self.smooth((now.timeIntervalSince(openedAt) - 0.05) / (Self.settle + 0.25)) : 1
-            LinearGradient(stops: (0...12).map { i -> Gradient.Stop in
-                let x = abs(Double(i) / 6 - 1)
-                return .init(color: .black.opacity(spread + (1 - spread) * Self.smooth(pow(x, 0.8))), location: Double(i) / 12)
-            }, startPoint: .leading, endPoint: .trailing)
-        }
-    }
-
-    private func variantRimLight(now: Date, size: CGSize, palette: Palette, levels: GlowLevels) -> some View {
-        let light = scheme == .light
-        let tO = now.timeIntervalSince(openedAt)
-        let cut: Double = style != .curtain ? 1 : open ? 1 - Self.smooth(tO / 0.2) : 0
-        let a = rim.value(now, rise: Self.rimIn, fall: Self.rimOut) * palette.peak / 0.62 * (light ? 0.7 : 1) * cut
-        let settle = Self.settle
-        let radius: CGFloat = island.hasIsland ? 55 : 39
-        let bandEnd = restBottom - parkDistance + 240
-        let drop: CGFloat = open ? 170 + (max(170, bandEnd - radius) - 170) * Self.smooth(tO / (settle + 0.2)) : 170
-        let top = open ? 1 - Self.smooth((tO - settle) / 0.35) : 1
-        let side = !open ? 1
-            : style == .ebb && !reduceMotion ? 1 - Self.smooth((levels.k - 0.2) / 0.8)
-            : rimOpenShown(now)
-        let reach = reduceMotion ? 1 : 1 - pow(1 - min(1, max(0, now.timeIntervalSince(crossAt) / 0.6)), 3)
-        let h = max(1, size.height)
-        let at = { (y: CGFloat) in Double(min(1, max(0, y / h))) }
-        let fade: [Gradient.Stop] = [
-            (0, top), (radius * 0.9, (top + side) / 2), (radius + drop * 0.3, side),
-            (radius + drop * 0.55, 0.6 * side), (radius + drop * 0.8, 0.18 * side), (radius + drop, 0)
-        ].map { .init(color: .black.opacity($0.1), location: at($0.0)) }
-        let ring = 70 + 490 * reach
-        let path = RimPath(radius: radius, drop: drop)
-        return ZStack(alignment: .top) {
-            Rectangle()
-                .fill(LinearGradient(stops: (0...10).map { i in
-                    let t = Double(i) / 10
-                    let tone = t < 0.4 ? palette.hi.mix(palette.mid, t / 0.4) : palette.mid.mix(palette.low, (t - 0.4) / 0.6)
-                    return .init(color: tone.color.opacity(0.5 * a * (1 - Self.smooth(t))), location: t)
-                }, startPoint: .top, endPoint: .bottom))
-                .frame(height: Self.topGlow)
-            path.stroke(palette.low.color.opacity(0.3 * a), lineWidth: 64).blur(radius: 30)
-            path.stroke(palette.mid.color.opacity(0.28 * a), lineWidth: 34).blur(radius: 16)
-            path.stroke(palette.hi.color.opacity(0.2 * a), lineWidth: 14).blur(radius: 8)
-        }
-        .mask {
-            LinearGradient(stops: fade, startPoint: .top, endPoint: .bottom)
-                .mask {
-                    RadialGradient(stops: [.init(color: .black, location: 0),
-                                           .init(color: .black, location: max(0, (ring - 140) / ring)),
-                                           .init(color: .clear, location: 1)],
-                                   center: UnitPoint(x: 0.5, y: island.rest.midY / h), startRadius: 0, endRadius: ring)
-                }
-        }
-        .opacity(a > 0.002 ? 1 : 0)
-    }
-
-    private func variantLevels(at now: Date, open: Bool) -> GlowLevels {
-        guard open else {
-            let t = max(0, now.timeIntervalSince(closedAt)) / Self.closeDuration
-            let f = t >= 1 ? 0 : 1 - Self.strongOut.value(at: t)
-            var closing = variantCloseFrom
-            closing.rest *= f
-            closing.flash *= f
-            closing.field *= f
-            return closing
-        }
-        let tO = now.timeIntervalSince(openedAt)
-        let fill = style != .curtain
-        let peakAt = fill ? Self.settle + 0.3 : 0.75
-        let entry = fill ? Self.smooth(tO / peakAt) : Self.easeOut(tO / 0.5)
-        let k = Self.smooth((tO - peakAt - Self.hold) / Self.leave)
-        let restTarget = stays ? Self.restLevel : 0
-        let fieldTarget = field ? Self.restLevel : 0
-        let boost = reduceMotion ? 1 : Self.flashBoost
-        let flash: Double
-        switch style {
-        case .settle: flash = (1 - restTarget) * entry * (1 - k)
-        case .gather: flash = boost * entry * (1 - Self.smooth((k - 0.45) / 0.55))
-        case .ebb: flash = boost * entry * (1 - Self.smooth((k - 0.5) / 0.5))
-        case .curtain: flash = boost * entry * (1 - k)
-        }
-        let settled = style == .settle ? entry : Self.smooth((k - 0.15) / 0.7)
-        let since = now.timeIntervalSince(phaseAt)
-        func phased(_ idle: Double, _ target: Double) -> Double {
-            switch phase {
-            case .thinking: return target * (1 - Self.smooth(since / 0.6))
-            case .answered: return 0.4 * target * (1 - exp(-since / 0.25))
-            case .idle: return idle
-            }
-        }
-        return GlowLevels(rest: phased(restTarget * settled, restTarget), flash: flash,
-                          field: phased(fieldTarget * Self.smooth((k - 0.15) / 0.7), fieldTarget), k: k, tO: tO)
-    }
-
-    private static func across(_ w: Double, _ keep: (Double) -> Double) -> [Gradient.Stop] {
-        (0...24).map { i in
-            let x = Double(i) / 24 * w
-            return .init(color: .black.opacity(min(1, max(0, keep(abs(x - w / 2))))), location: Double(i) / 24)
-        }
-    }
-
-    nonisolated private static func easeOut(_ x: Double) -> Double {
-        let t = min(1, max(0, x))
-        return 1 - pow(1 - t, 3)
     }
 
     nonisolated private static func shown(from: Double, to: Double, at: Date, now: Date) -> Double {

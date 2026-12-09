@@ -422,7 +422,7 @@ function update() {
   V.q = q; V.o = o;
 
   let I, Ib = 0;
-  const hand = st.glow && G.di && (opt === WINGS || opt === DOCK) && st.fate < 3;
+  const hand = st.glow && G.di && (opt === WINGS || opt === DOCK) && st.fate !== 3;
   V.hOpen = 1; V.hand = hand && st.open; V.M = null;
   const T0 = st.dStart + st.dDur * .75, restT = st.stay ? .55 : 0, fate = st.fate;
   if (st.open) {

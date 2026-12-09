@@ -161,7 +161,6 @@ struct StudySheetOverlay: View {
     let quiz: () -> Void
     let addKey: () -> Void
     @State private var appeared = false
-    @AppStorage("accent") private var accentRaw = Accent.ink.rawValue
     @Environment(\.pageCover) private var pageCover
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -245,7 +244,7 @@ struct StudySheetOverlay: View {
     }
 
     private var needsKey: some View {
-        let accent = Accent(rawValue: accentRaw) ?? .ink
+        let accent = Accent.ink
         return VStack(spacing: 18) {
             VStack(spacing: 6) {
                 Text("Quizzes need AI").font(.headline).foregroundStyle(.ink)

@@ -83,7 +83,6 @@ struct DeckView: View {
     @State private var heartHeld: PersistentIdentifier?
     @State private var heartArriving: PersistentIdentifier?
     @State private var unfavorited: PersistentIdentifier?
-    @AppStorage("accent") private var accentRaw = Accent.ink.rawValue
     @State private var rowsDone = false
     @State private var rowsLeaving = false
     @State private var rowsGone = false
@@ -1205,7 +1204,7 @@ struct DeckView: View {
             Spacer()
             if let scope {
                 Button { openStudySheet(scope) } label: {
-                    let accent = Accent(rawValue: accentRaw) ?? .ink
+                    let accent = Accent.ink
                     Text("Study")
                         .font(Theme.pillFont)
                         .foregroundStyle(accent.glyph)
@@ -1296,7 +1295,7 @@ struct DeckView: View {
     private func studyProgress(_ s: StudySession) -> some View {
         ZStack(alignment: .leading) {
             Capsule().fill(Color.ink.opacity(0.1))
-            Rectangle().fill((Accent(rawValue: accentRaw) ?? .ink).gradient)
+            Rectangle().fill(Accent.ink.gradient)
                 .scaleEffect(x: s.progress, anchor: .leading)
         }
         .frame(width: 56, height: 6)

@@ -14,12 +14,6 @@ struct MenuView: View {
     @AppStorage(AIConfig.providerKey) private var aiProvider = Provider.openai.rawValue
     @AppStorage(AIConfig.revisionKey) private var aiRevision = 0
     @AppStorage("appearance") private var appearanceRaw = Appearance.system.rawValue
-    @AppStorage("accent") private var accentRaw = Accent.ink.rawValue
-    @AppStorage(WordPageNav.aiKey) private var aiPlacementRaw = AIPlacement.header.rawValue
-    @AppStorage(WordPageNav.toneKey) private var toneRaw = CurrentTone.ink.rawValue
-    @AppStorage(AskOpenStyle.key) private var askOpenRaw = AskOpenStyle.settle.rawValue
-    @AppStorage(AskRestGlow.key) private var askRestRaw = AskRestGlow.stays.rawValue
-    @AppStorage(AskFieldGlow.key) private var askFieldRaw = AskFieldGlow.off.rawValue
 
     private enum Page { case menu, collections, editCollections, models }
     @State private var catalog = ModelCatalog()
@@ -63,36 +57,7 @@ struct MenuView: View {
 
             section("Appearance") { appearancePicker }
 
-            section("Accent", footer: "Colours the Search button on the home screen, the Study button in a collection and the bookmark when you pull a card down.") { accentPicker }
-
             section("Pronunciation") { speechAccentPicker }
-
-            section("Word page", footer: "Hold the Next button on a word's page to jump to any section.") {
-                VStack(alignment: .leading, spacing: 14) {
-                    labelled("Ask AI button") {
-                        segmented(AIPlacement.allCases.map { ($0.rawValue, $0.title) }, $aiPlacementRaw, id: "aiPlace")
-                    }
-                    labelled("Current section when held") {
-                        segmented(CurrentTone.allCases.map { ($0.rawValue, $0.title) }, $toneRaw, id: "tone")
-                    }
-                }
-            }
-
-            section("Ask AI") {
-                VStack(alignment: .leading, spacing: 14) {
-                    labelled("Opening light") {
-                        segmented(AskOpenStyle.allCases.map { ($0.rawValue, $0.title) }, $askOpenRaw, id: "askOpen")
-                    }
-                    labelled("Resting glow") {
-                        segmented(AskRestGlow.allCases.map { ($0.rawValue, $0.title) }, $askRestRaw, id: "askRest")
-                    }
-                    if askRestRaw == AskRestGlow.exits.rawValue {
-                        labelled("Field glow") {
-                            segmented(AskFieldGlow.allCases.map { ($0.rawValue, $0.title) }, $askFieldRaw, id: "askField")
-                        }
-                    }
-                }
-            }
 
             section("AI", footer: aiFooter) {
                 ForEach(Engine.allCases) { engineRow($0) }
@@ -392,47 +357,6 @@ struct MenuView: View {
         }
         .padding(4)
         .background(Theme.row, in: Capsule())
-    }
-
-    private var accentPicker: some View {
-        VStack(spacing: 12) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 5), spacing: 14) {
-                ForEach(Accent.allCases) { a in
-                    let on = accentRaw == a.rawValue
-                    Button {
-                        guard !on else { return }
-                        picks += 1
-                        withAnimation(.snappy(duration: 0.3)) { accentRaw = a.rawValue }
-                    } label: {
-                        Circle()
-                            .fill(a.fill)
-                            .frame(width: 44, height: 44)
-                            .overlay { Circle().strokeBorder(Color.ink.opacity(0.14), lineWidth: 1) }
-                            .overlay {
-                                if on {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 16, weight: .bold))
-                                        .foregroundStyle(a.glyph)
-                                        .transition(.blurReplace)
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressStyle())
-                    .accessibilityLabel(a.title)
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                }
-            }
-            Text((Accent(rawValue: accentRaw) ?? .ink).title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.ink3)
-                .contentTransition(.opacity)
-                .accessibilityHidden(true)
-        }
-        .padding(.vertical, 16)
-        .padding(.horizontal, 8)
-        .background(Theme.row, in: Self.rowShape)
     }
 
     private func engineRow(_ e: Engine) -> some View {

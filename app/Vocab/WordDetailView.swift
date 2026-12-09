@@ -59,8 +59,7 @@ struct WordDetailView: View {
     @State private var rowFrames = RowFrames()
     private static let originRowID = UUID()
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
-    @AppStorage("accent") private var accentRaw = Accent.ink.rawValue
-    private var accent: Accent { Accent(rawValue: accentRaw) ?? .ink }
+    private let accent = Accent.ink
 
     enum AIState: Equatable { case idle, working, failed }
     enum AITarget: Hashable { case definitions, usage, synonyms, antonyms, origin }
@@ -101,8 +100,6 @@ struct WordDetailView: View {
     @State private var slot: Int?
     @State private var pagerSettled = false
     @State private var collecting: Word?
-    @AppStorage(WordPageNav.aiKey) private var aiPlacementRaw = AIPlacement.header.rawValue
-    private var aiAtBottom: Bool { aiPlacementRaw == AIPlacement.bottom.rawValue }
 
     private var typingSection: String? {
         if let kind = entering { return kind == .antonyms ? "antonyms" : "synonyms" }
@@ -196,7 +193,7 @@ struct WordDetailView: View {
         .padding(.horizontal, 32)
         .padding(.top, 8)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: editing ? 0 : barHeight)
+            Color.clear.frame(height: editing ? 0 : Self.sectionBarHeight)
         }
         .overlay(alignment: .bottom) {
             let away = editing || typingEntry
@@ -251,17 +248,15 @@ struct WordDetailView: View {
             Spacer()
             ZStack(alignment: .trailing) {
                 HStack(spacing: 8) {
-                    if !aiAtBottom {
-                        Button { askAI(nil) } label: {
-                            AISparkle(size: 19, tint: .ink)
-                                .frame(width: 36, height: 36)
-                                .background(Theme.control, in: Circle())
-                        }
-                        .buttonStyle(PressStyle())
-                        .accessibilityLabel("Ask AI")
-                        .accessibilityHint("Closes the page and opens Ask AI about \(word.text)")
-                        .transition(soft)
+                    Button { askAI(nil) } label: {
+                        AISparkle(size: 19, tint: .ink)
+                            .frame(width: 36, height: 36)
+                            .background(Theme.control, in: Circle())
                     }
+                    .buttonStyle(PressStyle())
+                    .accessibilityLabel("Ask AI")
+                    .accessibilityHint("Closes the page and opens Ask AI about \(word.text)")
+                    .transition(soft)
                     Button { collecting = word } label: {
                         BookmarkIcon()
                             .stroke(style: TrashIcon.style(1.8))
@@ -1783,29 +1778,10 @@ struct WordDetailView: View {
         }
     }
 
-    private var barHeight: CGFloat { aiAtBottom ? Self.aiBarHeight : Self.sectionBarHeight }
 
     private func bottomBar(_ list: [Chunk], _ index: Int) -> some View {
-        ZStack {
-            SectionDots(titles: list.map { $0.title }, current: index) { pickSection($0) }
-            if aiAtBottom {
-                HStack {
-                    Button { askAI(nil) } label: {
-                        AISparkle(size: 22, tint: .ink)
-                            .frame(width: 56, height: 56)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(RaisedButtonStyle(shape: Circle()))
-                    .accessibilityLabel("Ask AI")
-                    .accessibilityHint("Closes the page and opens Ask AI about \(word.text)")
-                    .transition(soft)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 24)
-            }
-        }
-        .padding(.bottom, aiAtBottom ? 8 : 0)
-        .frame(height: barHeight)
+        SectionDots(titles: list.map { $0.title }, current: index) { pickSection($0) }
+            .frame(height: Self.sectionBarHeight)
     }
 
     private func pickSection(_ target: Int) {
@@ -1848,7 +1824,6 @@ struct WordDetailView: View {
     }
 
     private static let labelGap: CGFloat = 28
-    private static let aiBarHeight: CGFloat = 76
     private static let sectionBarHeight: CGFloat = 40
 
     private func pageStack(_ list: [Chunk], _ index: Int) -> some View {

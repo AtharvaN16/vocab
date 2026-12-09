@@ -1,21 +1,7 @@
 import SwiftUI
 
 enum WordPageNav {
-    static let aiKey = "wordPage.aiPlacement"
-    static let toneKey = "wordPage.currentTone"
     static let space = "sectionNav"
-}
-
-enum AIPlacement: String, CaseIterable, Identifiable {
-    case header, bottom
-    var id: String { rawValue }
-    var title: String { self == .header ? "Header" : "Bottom left" }
-}
-
-enum CurrentTone: String, CaseIterable, Identifiable {
-    case ink, motif
-    var id: String { rawValue }
-    var title: String { self == .ink ? "Ink" : "Motif colour" }
 }
 
 struct SectionIndex: View {
