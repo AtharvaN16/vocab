@@ -22,6 +22,8 @@ aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap:
 .seg { display: inline-flex; align-self: flex-start; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
 .seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
 .seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.seg button { position: relative; }
+.seg button.noted::after { content: ""; position: absolute; top: 5px; right: 3px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .8; }
 .fb { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
 .fb textarea { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-height: 96px; resize: vertical; outline: 0; }
 .fb textarea:focus { border-color: var(--muted); }
@@ -503,6 +505,7 @@ function syncAside() {
 function ask(id) {
   gen++; timers.forEach(clearTimeout); timers = [];
   S.sc = id; QZ.i = 0; QZ.picked = null;
+  showNote();
   const url = new URL(location); url.searchParams.set('s', id); history.replaceState(null, '', url);
   const sc = SC[id];
   const content = $('content'), had = $('q').textContent !== '';
@@ -569,25 +572,32 @@ function route(t) {
   return 'advice';
 }
 
-const FB_KEY = 'vocab.ask-answer-today.feedback';
+const FB_KEY = 'vocab.ask-answer-today.feedback.v2';
 let notes = {};
 try { notes = JSON.parse(localStorage.getItem(FB_KEY) || '{}') || {}; } catch { notes = {}; }
 const saveNotes = () => { try { localStorage.setItem(FB_KEY, JSON.stringify(notes)); } catch {} };
+const noteKey = (vi, sc) => `${VARIANTS[vi].name}|${sc}`;
+const noteOf = (vi, sc) => (notes[noteKey(vi, sc)] || '').trim();
 function feedbackText() {
-  const lines = VARIANTS.map((x, i) => (notes[x.name] || '').trim() ? `${i + 1}. ${x.name}: ${notes[x.name].trim()}` : null).filter(Boolean);
-  return lines.length ? `Ask AI answers, today clearer (docs/explorations/ask-answer-today.html)\n\n${lines.join('\n\n')}` : '';
+  const groups = VARIANTS.map((x, i) => {
+    const lines = ORDER.filter(k => noteOf(i, k)).map(k => `- ${SC[k].label} (“${SC[k].q}”): ${noteOf(i, k)}`);
+    return lines.length ? `${i + 1}. ${x.name}\n${lines.join('\n')}` : null;
+  }).filter(Boolean);
+  return groups.length ? `Ask AI answers, today clearer (docs/explorations/ask-answer-today.html)\n\n${groups.join('\n\n')}` : '';
 }
 function syncFeedback() {
-  const n = VARIANTS.filter(x => (notes[x.name] || '').trim()).length;
-  $('fbCount').textContent = n ? `${n} of ${VARIANTS.length} options noted` : '';
-  $('fbCopy').disabled = n === 0;
+  const keys = Object.keys(notes).filter(k => (notes[k] || '').trim());
+  const opts = new Set(keys.map(k => k.split('|')[0])).size;
+  $('fbCount').textContent = keys.length ? `${keys.length} ${keys.length === 1 ? 'note' : 'notes'} across ${opts} ${opts === 1 ? 'option' : 'options'}` : '';
+  $('fbCopy').disabled = keys.length === 0;
+  document.querySelectorAll('#segWord button, #segOpen button').forEach(b => b.classList.toggle('noted', !!noteOf(v, b.dataset.v)));
 }
 function showNote() {
-  $('fbLabel').textContent = `Feedback on ${VARIANTS[v].name}`;
-  $('fbText').value = notes[VARIANTS[v].name] || '';
+  $('fbLabel').textContent = `Feedback on ${VARIANTS[v].name} · ${SC[S.sc].label}`;
+  $('fbText').value = notes[noteKey(v, S.sc)] || '';
   syncFeedback();
 }
-$('fbText').addEventListener('input', e => { notes[VARIANTS[v].name] = e.target.value; saveNotes(); syncFeedback(); });
+$('fbText').addEventListener('input', e => { notes[noteKey(v, S.sc)] = e.target.value; saveNotes(); syncFeedback(); });
 let copyTimer;
 $('fbCopy').addEventListener('click', async () => {
   const text = feedbackText(); if (!text) return;
@@ -605,7 +615,6 @@ function mount(i) {
   v = i;
   $('vname').textContent = VARIANTS[i].name;
   $('axis').textContent = VARIANTS[i].axis;
-  showNote();
   $('stage').innerHTML = shell();
   $('screen').addEventListener('click', onClick);
   const input = $('input'), ph = $('ph'), send = $('send');
