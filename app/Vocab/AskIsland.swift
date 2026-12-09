@@ -20,6 +20,7 @@ struct AskIsland: View {
     @State private var thinkShown = false
     @State private var contentReady = false
     @State private var thinkAt = Date.distantPast
+    @State private var screenWidth: CGFloat = 393
     @State private var swapTask: Task<Void, Never>?
     @State private var landing = false
     @State private var landTask: Task<Void, Never>?
@@ -54,7 +55,10 @@ struct AskIsland: View {
                 Text(word)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Color(white: 0.9))
-                    .fixedSize()
+                    .lineLimit(1)
+                    .minimumScaleFactor(Self.shrink)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: max(0, screenWidth - 2 * Self.cardInset - 32))
                     .position(x: rest.midX, y: (Self.notchBottom + peekBottom) / 2)
                     .opacity(wordShown ? 1 - away : 0)
                     .blur(radius: reduceMotion ? 0 : wordShown ? 3 * away : 3)
@@ -65,6 +69,7 @@ struct AskIsland: View {
             }
         }
         .ignoresSafeArea()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .statusBarHidden(geometry.hasIsland && stage == .invite)
@@ -88,16 +93,22 @@ struct AskIsland: View {
         var w = r.width, h = r.height
         switch stage {
         case .rest: break
-        case .invite: w += 2 * wing
+        case .invite: w = min(w + 2 * wing, maxWidth)
         case .word, .thinking:
             let shown = 1 - away
             let target = stage == .word ? Self.width(word, Self.large) + 56 : Self.thinkingWidth + 48
-            w = r.width + (max(156, target) - r.width) * shown
+            w = r.width + (min(max(156, target), maxWidth) - r.width) * shown
             h = r.height + 32 * shown
         }
         if bump { w += 14; h += 3 }
         return CGSize(width: w, height: h)
     }
+
+    private static let cardInset: CGFloat = 24
+    private static let widest: CGFloat = 345
+    private static let shrink: CGFloat = 0.85
+
+    private var maxWidth: CGFloat { min(screenWidth - 2 * Self.cardInset, Self.widest) }
 
     private var wing: CGFloat {
         max(Self.width(Self.lead, Self.small), Self.width(word, Self.small)) + 16
@@ -154,11 +165,16 @@ struct AskIsland: View {
             ZStack {
                 Text(Self.lead)
                     .foregroundStyle(Color(white: 0.6))
-                    .fixedSize()
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(width: max(0, side - 12))
                     .position(x: side / 2 + 2, y: row)
                 Text(word)
                     .foregroundStyle(Color(white: 0.9))
-                    .fixedSize()
+                    .lineLimit(1)
+                    .minimumScaleFactor(Self.shrink)
+                    .truncationMode(.middle)
+                    .frame(width: max(0, side - 12))
                     .position(x: size.width - side / 2 - 2, y: row)
             }
             .font(.system(size: 13, weight: .semibold))
@@ -167,7 +183,10 @@ struct AskIsland: View {
             Text(word)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color(white: 0.9))
-                .fixedSize()
+                .lineLimit(1)
+                .minimumScaleFactor(Self.shrink)
+                .truncationMode(.middle)
+                .frame(maxWidth: max(0, size.width - 32))
                 .position(x: size.width / 2, y: rest.height + (size.height - rest.height) / 2)
                 .opacity(wordShown ? 1 - away : 0)
                 .blur(radius: reduceMotion ? 0 : wordShown ? 3 * away : 3)
