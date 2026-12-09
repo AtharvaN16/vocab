@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Answer Shapes</title>
+<style>
+:root { --fg: #161616; --bg: #ffffff; --muted: #6b6b6b; --line: rgba(127,127,127,.28);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; } }
+:root[data-theme="dark"] { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 76px 16px 24px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; align-items: start; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; gap: 20px; } aside { order: 2; } }
+aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 12px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.vname { font-size: 15px; font-weight: 600; margin: 4px 0 0; }
+.rule { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+.rule b { color: var(--fg); font-weight: 600; }
+.seg { display: inline-flex; align-self: flex-start; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+pre.schema { margin: 0; font: 11.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+.stagecol { display: flex; justify-content: center; }
+.phonebox { position: relative; }
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 62px; background: #0a0a0a; padding: 10px; transform-origin: top left;
+  box-shadow: 0 30px 60px rgba(0,0,0,.25), inset 0 0 0 1.5px #2a2a2a;
+  --glass: rgba(255,255,255,.07); --spec: rgba(255,255,255,.5); --spec2: rgba(255,255,255,.22);
+  --page: #000; --card: #1c1c1c; --row: #292929; --control: #292929; --quiet: #212121; --outline: #2e2e2e;
+  --ink: #f5f5f5; --ink2: #ccc; --ink3: #999; --ink4: #6b6b6b; --ink5: #424242;
+  --gfill: #1f3524; --gink: #30d158; --rfill: #3c2220; --rink: #ff453a;
+  --glowA: rgba(180,136,242,.34); --glowB: rgba(157,110,221,.16); }
+.phone[data-look="light"] { --glass: rgba(255,255,255,.55); --spec: rgba(255,255,255,.95); --spec2: rgba(255,255,255,.6);
+  --page: #f6f6f6; --card: #e4e4e4; --row: #eaeaea; --control: #d5d5d5; --quiet: #dfdfdf; --outline: #c2c2c2;
+  --ink: #121212; --ink2: #333; --ink3: #595959; --ink4: #808080; --ink5: #adadad;
+  --gfill: #cbe0d0; --gink: #248a3d; --rfill: #e8ccca; --rink: #d70015;
+  --glowA: rgba(157,110,221,.26); --glowB: rgba(157,110,221,.1); }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 52px; overflow: hidden; background: var(--page); color: var(--ink); isolation: isolate;
+  user-select: none; -webkit-user-select: none; }
+
+.sb { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 4px 36px 0 48px; font-size: 16px; font-weight: 600; z-index: 20; color: var(--ink); }
+.sb .bat { width: 25px; height: 12px; border-radius: 4px; border: 1px solid currentColor; opacity: .5; position: relative; }
+.sb .bat::after { content: ""; position: absolute; inset: 1.5px; right: 5px; border-radius: 2px; background: currentColor; }
+.pill { position: absolute; left: 50%; top: 11px; width: 156px; height: 69px; margin-left: -78px; border-radius: 24px; background: #000; z-index: 60; }
+.pill span { position: absolute; left: 50%; top: 53px; transform: translate(-50%, -50%); font-size: 15px; line-height: 18px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; color: #e6e6e6;
+  transition: opacity .2s var(--ease-out), filter .2s var(--ease-out); }
+.pill .think { display: flex; align-items: center; gap: 6px; opacity: 0; filter: blur(3px); }
+.pill .think b { font-weight: 600; color: transparent; background: linear-gradient(100deg, #8a8a8a 30%, #f0f0f0 50%, #8a8a8a 70%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: shim 2.4s linear infinite; }
+.pill .think svg { width: 14px; height: 14px; }
+@keyframes shim { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+.screen[data-thinking] .pill .word { opacity: 0; filter: blur(3px); }
+.screen[data-thinking] .pill .think { opacity: 1; filter: none; }
+
+.card { position: absolute; left: 24px; right: 24px; top: -355px; height: 458px; border-radius: 28px; background: var(--card); z-index: 5; }
+.glow { position: absolute; left: 0; right: 0; top: 60px; height: 360px; z-index: 1; pointer-events: none;
+  background: radial-gradient(120% 70% at 50% 12%, var(--glowA), var(--glowB) 45%, transparent 78%);
+  opacity: .45; transition: opacity .5s var(--ease-out); }
+.screen[data-thinking] .glow { opacity: 1; animation: breathe 2.4s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .55; } }
+
+.scroll { position: absolute; left: 0; right: 0; top: 103px; bottom: 167px; overflow-y: auto; overflow-x: hidden; z-index: 3; scrollbar-width: none;
+  -webkit-mask: linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 40px), transparent 100%);
+          mask: linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 40px), transparent 100%); }
+.scroll::-webkit-scrollbar { display: none; }
+.inner { padding: 44px 36px 48px; }
+.content { transition: opacity .25s var(--ease-out), filter .25s var(--ease-out); }
+.content.out { opacity: 0; filter: blur(10px); }
+.q { font-size: 24px; font-weight: 600; line-height: 29px; letter-spacing: -.4px; color: var(--ink); }
+.q.rise { animation: rise .55s var(--ease-out) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } }
+.ans { margin-top: 28px; min-height: 28px; }
+
+/* reveal units: words write in; blocks arrive whole (one entrance per block) */
+.w { display: inline-block; white-space: pre; opacity: 0; transform: translateY(6px); filter: blur(5px);
+  transition: opacity .5s var(--ease-out) var(--d, 0s), transform .5s var(--ease-out) var(--d, 0s), filter .5s var(--ease-out) var(--d, 0s); }
+.ar { opacity: 0; transform: translateY(var(--rise, 6px)); filter: blur(6px);
+  transition: opacity .42s var(--ease-out) var(--d, 0s), transform .42s var(--ease-out) var(--d, 0s), filter .42s var(--ease-out) var(--d, 0s); }
+.ans.on .w, .ans.on .ar { opacity: 1; transform: none; filter: none; }
+
+.prose { font-size: 20px; font-weight: 500; line-height: 28px; letter-spacing: -.3px; color: var(--ink2); }
+.prose b { font-weight: 600; color: var(--ink); }
+.prose .line + .line { margin-top: 14px; }
+
+/* word pill: same face as WordPill (quiet fill, outline, raised plus key) */
+.pl { font: inherit; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 5px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--quiet); box-shadow: inset 0 0 0 1px var(--outline); color: var(--ink3); font-size: 17px; font-weight: 600; letter-spacing: -.2px; line-height: 1; vertical-align: middle; white-space: nowrap;
+  transition: background-color .3s var(--ease-out), color .3s var(--ease-out), padding .3s var(--ease-out), box-shadow .3s var(--ease-out), transform .12s var(--ease-out); }
+.pl:active { transform: scale(.97); }
+.pl i { position: relative; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--control); box-shadow: 0 1px 2px rgba(0,0,0,.18);
+  transition: width .3s var(--ease-out), opacity .3s var(--ease-out), transform .3s var(--ease-out), filter .3s var(--ease-out); }
+.pl i::before, .pl i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 1.8px; margin: -.9px 0 0 -4.5px; border-radius: 1px; background: var(--ink); }
+.pl i::after { transform: rotate(90deg); }
+.pl.added { background: var(--control); color: var(--ink); box-shadow: inset 0 0 0 1px transparent; padding: 0 16px; gap: 0; }
+.pl.added i { width: 0; opacity: 0; transform: scale(.4); filter: blur(2px); }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.lab { font-size: 15px; font-weight: 600; line-height: 18px; letter-spacing: -.1px; color: var(--ink4); }
+
+/* Now: today's candidate list */
+.cand { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.cand .cw { font-size: 26px; font-weight: 700; letter-spacing: -.4px; color: var(--ink); line-height: 31px; }
+.cand .cg { font-size: 15px; color: var(--ink3); line-height: 20px; margin-top: 3px; }
+
+/* Blocks */
+.lead { font-size: 20px; font-weight: 500; line-height: 28px; letter-spacing: -.3px; color: var(--ink2); }
+.lead b { font-weight: 600; color: var(--ink); }
+.stack { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
+.stack.first { margin-top: 0; }
+.rowc { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--row); }
+.rowc.self { background: var(--card); }
+.rowc .tx { flex: 1; min-width: 0; }
+.wl { display: flex; align-items: baseline; gap: 10px; }
+.w1 { font-size: 22px; font-weight: 700; letter-spacing: -.35px; line-height: 27px; color: var(--ink); }
+.tone { font-size: 13px; font-weight: 500; color: var(--ink4); }
+.gl { font-size: 15px; line-height: 20px; color: var(--ink3); margin-top: 3px; }
+.sent { font-size: 18px; font-weight: 500; line-height: 25px; letter-spacing: -.2px; color: var(--ink2); }
+.sent b { font-weight: 600; color: var(--ink); }
+.rowc.col { flex-direction: column; align-items: flex-start; gap: 12px; }
+.pts { display: flex; flex-direction: column; gap: 22px; margin-top: 28px; }
+.pt .lab { margin-bottom: 6px; }
+.pt .sent { color: var(--ink2); }
+.after { margin-top: 32px; display: flex; flex-direction: column; gap: 12px; }
+.descent { display: flex; flex-direction: column; gap: 18px; margin-top: 28px; }
+.step .w1 { font-size: 24px; color: var(--ink3); }
+.step:last-child .w1 { color: var(--ink); }
+.step .gl { color: var(--ink4); }
+.fixline { font-size: 20px; font-weight: 500; line-height: 28px; letter-spacing: -.3px; color: var(--ink2); }
+.fixline s { color: var(--ink4); text-decoration-thickness: 1.5px; }
+.fixline b { color: var(--ink); font-weight: 600; }
+
+/* quiz */
+.qcount { font-size: 13px; font-weight: 500; color: var(--ink5); text-align: center; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+.qcard { padding: 22px 20px; border-radius: 16px; background: var(--row); font-size: 20px; font-weight: 600; line-height: 27px; letter-spacing: -.3px; color: var(--ink); }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.tile { font: inherit; border: 0; cursor: pointer; min-height: 88px; padding: 0 10px; border-radius: 16px; background: var(--card); color: var(--ink);
+  font-size: 19px; font-weight: 700; letter-spacing: -.3px;
+  transition: background-color .25s var(--ease-out), color .25s var(--ease-out), opacity .25s var(--ease-out), transform .12s var(--ease-out); }
+.tile:active { transform: scale(.97); }
+.tile.dim { color: var(--ink4); opacity: .5; }
+.tile.right { background: var(--gfill); color: var(--gink); opacity: 1; }
+.tile.wrong { background: var(--rfill); color: var(--rink); opacity: 1; }
+.why { margin-top: 18px; font-size: 18px; font-weight: 500; line-height: 25px; color: var(--ink3); min-height: 50px; opacity: 0; transition: opacity .3s var(--ease-out); }
+.why.show { opacity: 1; }
+.qbody { transition: opacity .15s var(--ease-out), filter .15s var(--ease-out); }
+.qbody.swap { opacity: 0; filter: blur(6px); }
+.cap { font: inherit; border: 0; cursor: pointer; height: 40px; padding: 0 18px; border-radius: 999px; background: var(--control); color: var(--ink); font-size: 15px; font-weight: 600; transition: transform .12s var(--ease-out); }
+.cap:active { transform: scale(.97); }
+.opts { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; }
+.opt { font: inherit; border: 0; background: none; cursor: pointer; text-align: left; padding: 8px 0; color: var(--ink3); font-size: 20px; font-weight: 500; letter-spacing: -.3px; display: flex; gap: 12px;
+  transition: color .25s var(--ease-out), opacity .25s var(--ease-out); }
+.opt em { font-style: normal; color: var(--ink5); width: 20px; flex: none; transition: color .25s var(--ease-out); }
+.opt.dim { opacity: .45; }
+.opt.right, .opt.right em { color: var(--gink); }
+.opt.wrong, .opt.wrong em { color: var(--rink); }
+
+/* Cards */
+.cards { display: flex; gap: 12px; overflow-x: auto; margin: 24px -36px 0; padding: 0 36px; scroll-snap-type: x mandatory; scroll-padding: 0 36px; scrollbar-width: none; }
+.cards::-webkit-scrollbar { display: none; }
+.cards.first { margin-top: 0; }
+.pc { flex: none; width: 292px; min-height: 300px; scroll-snap-align: start; padding: 24px 22px 22px; border-radius: 28px; background: var(--card); display: flex; flex-direction: column; }
+.pc .grow { flex: 1; }
+.pc .w1 { font-size: 32px; line-height: 38px; letter-spacing: -.6px; }
+.pc .big { font-size: 22px; font-weight: 600; line-height: 29px; letter-spacing: -.35px; color: var(--ink); }
+.pc .big b { font-weight: 700; }
+.pc .gl { font-size: 18px; line-height: 24px; color: var(--ink2); margin-top: 8px; }
+.pc .lab { margin-bottom: 10px; }
+.pc .foot { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; min-height: 36px; }
+.pc .opts { margin-top: 10px; }
+.pc .opt { font-size: 18px; padding: 6px 0; }
+.pc .why { font-size: 15px; line-height: 20px; min-height: 40px; margin-top: 6px; }
+.dots { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+.dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--ink5); transition: background-color .2s ease-out; }
+.dots span.on { background: var(--ink); }
+
+/* Lead */
+.hero { font-size: 28px; font-weight: 600; line-height: 34px; letter-spacing: -.55px; color: var(--ink); }
+.hero b { font-weight: 700; }
+.heroword { font-size: 40px; font-weight: 700; line-height: 46px; letter-spacing: -.6px; color: var(--ink); }
+.sub { font-size: 20px; font-weight: 500; line-height: 28px; letter-spacing: -.3px; color: var(--ink3); margin-top: 12px; }
+.sub b { color: var(--ink); font-weight: 600; }
+.morebtn { font: inherit; border: 0; background: none; cursor: pointer; padding: 12px 0; margin-top: 18px; display: inline-flex; align-items: center; gap: 6px; color: var(--ink4); font-size: 15px; font-weight: 600; }
+.morebtn svg { transition: transform .35s var(--ease-out); }
+.morebtn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.mwrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s var(--ease-out); }
+.mwrap.open { grid-template-rows: 1fr; }
+.mwrap > div { overflow: hidden; }
+.mbody { padding-top: 10px; display: flex; flex-direction: column; gap: 18px; opacity: 0; transform: translateY(-4px); transition: opacity .3s var(--ease-out), transform .35s var(--ease-out); }
+.mwrap.open .mbody { opacity: 1; transform: none; transition-delay: .05s; }
+.mline { font-size: 18px; font-weight: 500; line-height: 25px; letter-spacing: -.2px; color: var(--ink3); }
+.mline b { color: var(--ink); font-weight: 600; }
+.mline .pl { margin-left: 4px; }
+
+/* follow-ups: the shipped Trail */
+.trail { margin-top: 72px; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.fu { opacity: 0; transform: translateY(var(--rise, 8px)); filter: blur(6px);
+  transition: opacity .42s var(--ease-out) var(--d, 0s), transform .42s var(--ease-out) var(--d, 0s), filter .42s var(--ease-out) var(--d, 0s), color .15s ease-out; }
+.fu.in { opacity: 1; transform: none; filter: none; }
+button.fu { font: inherit; border: 0; background: none; padding: 0; cursor: pointer; font-size: 18px; font-weight: 500; line-height: 23px; letter-spacing: -.2px; color: var(--ink3); text-align: left; }
+.trail .lab.fu { --rise: 6px; margin-bottom: -2px; }
+@media (hover: hover) and (pointer: fine) { button.fu:hover { color: var(--ink2); } .opt:hover:not(.right):not(.wrong) { color: var(--ink2); } }
+
+/* composer */
+.comp { position: absolute; left: 16px; right: 16px; bottom: 42px; height: 121px; padding: 14px 12px 12px; z-index: 4; }
+.field { position: relative; height: 33px; }
+.field input { position: absolute; inset: 0; width: 100%; padding: 6px 8px 0; border: 0; outline: 0; background: none; color: var(--ink); caret-color: var(--ink);
+  font: 600 22px/27px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; letter-spacing: -.3px; text-align: center; }
+.ph { position: absolute; left: 0; right: 0; top: 6px; text-align: center; font-size: 22px; font-weight: 600; line-height: 27px; letter-spacing: -.3px; color: var(--ink4); white-space: nowrap; pointer-events: none; transition: opacity .2s var(--ease-out); }
+.ph.off { opacity: 0; }
+.keys { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+.key { position: relative; width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; color: var(--ink); border: 0; padding: 0; cursor: pointer;
+  background: var(--glass); -webkit-backdrop-filter: blur(6px) saturate(1.8) brightness(1.12); backdrop-filter: blur(6px) saturate(1.8) brightness(1.12);
+  box-shadow: inset 0 0 6px rgba(255,255,255,.05), 0 2px 10px rgba(0,0,0,.18); transition: transform .12s var(--ease-out), background-color .15s ease-out, color .15s ease-out; }
+.key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(135deg, var(--spec) 0%, rgba(255,255,255,.06) 38%, rgba(255,255,255,.03) 62%, var(--spec2) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.key:active { transform: scale(.94); }
+.key.armed { background: var(--ink); color: var(--page); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.key.armed::before { display: none; }
+.home { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--ink); z-index: 50; }
+
+@media (prefers-reduced-motion: reduce) {
+  .w, .ar, .fu { transform: none !important; filter: none !important; transition-delay: 0s !important; }
+  .q.rise { animation-name: fadeOnly; }
+  .content.out, .qbody.swap { filter: none; }
+  .mbody { transform: none !important; }
+  .mwrap, .morebtn svg { transition: none; }
+  .screen[data-thinking] .glow { animation: none; }
+}
+@keyframes fadeOnly { from { opacity: 0; } }
+
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+.proto-picker-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+</style>
+</head>
+<body>
+<nav class="proto-picker" aria-label="Prototype variants" data-position="top">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Now</button>
+  <button class="proto-picker-item">Blocks</button>
+  <button class="proto-picker-item">Cards</button>
+  <button class="proto-picker-item">Lead</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+<main>
+<aside>
+  <div class="num">Ask AI · Answer shapes</div>
+  <h1 class="vname" id="vname"></h1>
+  <p class="rule" id="axis"></p>
+  <div class="num" style="margin-top:6px">On a word</div>
+  <div class="seg" id="segWord"></div>
+  <div class="num">Open question</div>
+  <div class="seg" id="segOpen"></div>
+  <p class="rule" id="asked"></p>
+  <details class="more"><summary>More</summary><div class="inner">
+    <div class="seg" id="segLook"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+    <p class="rule">Type a question in the phone's text box to see which shape it routes to.</p>
+    <div class="num">Shape</div>
+    <pre class="schema" id="schema"></pre>
+    <p class="rule">1–4 switch · R replay</p>
+  </div></details>
+</aside>
+<div class="stagecol"><div class="phonebox" id="phonebox"><div class="phone" id="phone" data-look="dark"><div id="stage"></div></div></div></div>
+</main>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const SPARK = '<svg viewBox="-8 -8 16 16"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E8D5FF"/><stop offset="1" stop-color="#9D6EDD"/></linearGradient></defs><path fill="url(#sg)" d="M0-7.5C.6-3 3-.6 7.5 0 3 .6.6 3 0 7.5-.6 3-3 .6-7.5 0-3-.6-.6-3 0-7.5Z"/></svg>';
+const MIC = '<svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5"/><path d="M3 8a5 5 0 0 0 10 0M8 13v2"/></svg>';
+const UP = '<svg width="21" height="21" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5V2.5M3.5 7L8 2.5 12.5 7"/></svg>';
+const CHEV = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg>';
+
+const SC = {
+  use: { group: 'word', label: 'Use', q: 'How would I use it in conversation?', kind: 'explain',
+    lead: 'Use **sanguine** for steady hope about something uncertain, once the risks are already on the table.',
+    points: [
+      { label: 'At work', text: '“The numbers are thin, but the team is **sanguine**.”' },
+      { label: 'With friends', text: '“Honestly, I’m pretty **sanguine** about the move.”' },
+      { label: 'Avoid', text: 'Moods in the moment. “I feel **sanguine** today” sounds odd.' }],
+    words: [] },
+  compare: { group: 'word', label: 'Compare', q: 'How is it different from its closest synonyms?', kind: 'compare',
+    lead: '**Sanguine** is calm hope that has already weighed the odds.',
+    items: [
+      { word: 'Sanguine', gloss: 'Composed, settled hope; a little formal', tone: 'Formal', self: true },
+      { word: 'Optimistic', gloss: 'Plain, everyday hope about anything', tone: 'Everyday' },
+      { word: 'Buoyant', gloss: 'Light hope that bounces back after a setback', tone: 'Lively' },
+      { word: 'Upbeat', gloss: 'A cheerful tone more than a belief', tone: 'Casual' },
+      { word: 'Hopeful', gloss: 'Softer, and still admits doubt', tone: 'Gentle' }] },
+  sentences: { group: 'word', label: 'Sentences', q: 'Give me three sentences that use it well.', kind: 'sentences',
+    lead: 'Each one sets it beside a reason to worry, which is where it does its work.',
+    items: ['Despite the forecast, the farmers stayed **sanguine** about the harvest.',
+      'He took a **sanguine** view of the merger, betting the teams would mesh.',
+      'Investors were less **sanguine** once the second-quarter figures arrived.'] },
+  quiz: { group: 'word', label: 'Quiz', q: 'Quiz me on it.', kind: 'quiz',
+    items: [
+      { prompt: 'The board stayed ___ about the merger, even after the audit.', options: ['Sanguine', 'Sullen', 'Sanguinary', 'Skittish'], answer: 0, why: 'Calm hope despite a reason to worry.' },
+      { prompt: 'Which is closest in meaning to sanguine?', options: ['Anxious', 'Confident', 'Indifferent', 'Bloody'], answer: 1, why: 'Sanguinary means bloody. Sanguine means confidently hopeful.' },
+      { prompt: 'Which is its opposite?', options: ['Buoyant', 'Assured', 'Despondent', 'Cheerful'], answer: 2, why: 'Despondent is hope already lost.' }] },
+  origin: { group: 'word', label: 'Origin', q: 'Where does it come from?', kind: 'origin',
+    lead: 'From Latin **sanguis**, blood. Medieval medicine held that a body ruled by blood was ruddy and cheerful.',
+    chain: [
+      { form: 'Sanguis', lang: 'Latin', gloss: 'Blood' },
+      { form: 'Sanguineus', lang: 'Latin', gloss: 'Of blood' },
+      { form: 'Sanguin', lang: 'Old French', gloss: 'Blood-red' },
+      { form: 'Sanguine', lang: 'English, 1300s', gloss: 'Ruddy, then hopeful' }],
+    same: ['Sanguinary', 'Consanguinity', 'Exsanguinate'] },
+  find: { group: 'open', label: 'Find', q: 'A word for someone who never gives up', kind: 'find',
+    lead: 'From formal to plain.',
+    items: [
+      { word: 'Indefatigable', gloss: 'Never tiring, however long it takes', tone: 'Formal' },
+      { word: 'Tenacious', gloss: 'Holds on and won’t let go', tone: 'Neutral' },
+      { word: 'Dogged', gloss: 'Keeps going, stubbornly and without flair', tone: 'Plain' },
+      { word: 'Unflagging', gloss: 'Effort that never dips', tone: 'Literary' },
+      { word: 'Pertinacious', gloss: 'Persistent to the point of stubborn', tone: 'Rare' }] },
+  rephrase: { group: 'open', label: 'Rephrase', q: 'A more vivid way to say “very tired”', kind: 'find',
+    lead: 'From vivid to quiet.',
+    items: [
+      { word: 'Bone-weary', gloss: 'Tired deep in the body', tone: 'Vivid' },
+      { word: 'Wrung out', gloss: 'Emptied by strain or worry', tone: 'Casual' },
+      { word: 'Spent', gloss: 'Nothing left to give', tone: 'Plain' },
+      { word: 'Enervated', gloss: 'Drained of energy and will', tone: 'Literary' },
+      { word: 'Depleted', gloss: 'Run down to nothing', tone: 'Neutral' }] },
+  check: { group: 'open', label: 'Check', q: 'Is this right: “She was disinterested in the lecture.”', kind: 'check',
+    verdict: 'Almost.', lead: 'Use **uninterested** for bored. **Disinterested** means impartial.',
+    original: 'She was disinterested in the lecture.', wrong: 'disinterested', fix: 'uninterested',
+    points: ['A **disinterested** judge has nothing to gain from the verdict.', 'An **uninterested** student keeps checking the clock.'],
+    words: ['Uninterested', 'Impartial'] },
+  advice: { group: 'open', label: 'Advice', q: 'How do I sound confident without bragging?', kind: 'explain',
+    lead: 'Let facts carry the weight, and leave the adjectives to others.',
+    points: [
+      { label: 'Name the result', text: '“The launch shipped two weeks early,” not “I’m great under pressure.”' },
+      { label: 'Credit once', text: 'Thank the team by name, then move on.' },
+      { label: 'Drop intensifiers', text: '“Really”, “super” and “honestly” read as selling.' }],
+    words: ['Assured', 'Understated', 'Self-possessed'] },
+};
+const ORDER = ['use', 'compare', 'sentences', 'quiz', 'origin', 'find', 'rephrase', 'check', 'advice'];
+const NEXT = { use: ['compare', 'sentences'], compare: ['sentences', 'quiz'], sentences: ['quiz', 'origin'], quiz: ['use', 'origin'], origin: ['compare', 'use'],
+  find: ['rephrase', 'advice'], rephrase: ['find', 'check'], check: ['advice', 'find'], advice: ['find', 'check'] };
+const SHAPE = {
+  explain: '{ kind: "explain",\n  lead: "one sentence",\n  points: [{ label, text }],\n  words: ["…"] }',
+  compare: '{ kind: "compare",\n  lead: "one sentence",\n  items: [{ word, gloss, tone }] }',
+  sentences: '{ kind: "sentences",\n  lead: "one sentence",\n  items: ["…"] }',
+  quiz: '{ kind: "quiz",\n  items: [{ prompt, options[4],\n           answer, why }] }',
+  origin: '{ kind: "origin",\n  lead: "one sentence",\n  chain: [{ form, lang, gloss }],\n  same: ["…"] }',
+  find: '{ kind: "find",\n  lead: "one line",\n  items: [{ word, gloss, tone }] }',
+  check: '{ kind: "check",\n  verdict, lead,\n  original, wrong, fix,\n  points: ["…"], words: ["…"] }',
+};
+
+const VARIANTS = [
+  { name: 'Now', axis: 'Today: every answer is prose, with inline word pills. Find-a-word keeps its candidate list.' },
+  { name: 'Blocks', axis: 'Each kind of answer gets its own shape inside the scroll: rows, tiles, a staircase of roots.' },
+  { name: 'Cards', axis: 'One idea per card, in a swipeable row with dots, like the word page.' },
+  { name: 'Lead', axis: 'Answer first in big type. The rest waits behind More.' },
+];
+
+/* ---------- text helpers ---------- */
+function words(text) {
+  return text.split(/(\*\*[^*]+\*\*|\[\[[^\]]+\]\]|\{\{add\}\})/).filter(Boolean).map(p => {
+    if (p.startsWith('**')) { const ws = p.slice(2, -2).split(' '); return ws.map((w, i) => `<span class="w"><b>${esc(w)}</b>${i < ws.length - 1 ? ' ' : ''}</span>`).join(''); }
+    if (p.startsWith('[[')) return `<span class="w">${pill(p.slice(2, -2))}</span>`;
+    if (p === '{{add}}') return `<span class="w">${pill(null)}</span>`;
+    return p.split(/(?<= )/).map(w => `<span class="w">${esc(w)}</span>`).join('');
+  }).join('');
+}
+const prose = lines => `<div class="prose">${lines.map(l => `<div class="line">${words(l)}</div>`).join('')}</div>`;
+const rich = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+const pill = w => `<button class="pl" data-act="add" data-w="${w ? esc(w) : ''}"><i></i><span>${w ? esc(w) : 'Add'}</span></button>`;
+const blankify = s => esc(s).replace('___', '<span style="color:var(--ink4)">______</span>');
+
+/* ---------- quiz state + pieces ---------- */
+const QZ = { i: 0, picked: null, picks: {} };
+function tileClass(item, j, picked) {
+  if (picked == null) return '';
+  if (j === item.answer) return 'right';
+  if (j === picked) return 'wrong';
+  return 'dim';
+}
+function quizTiles(sc) {
+  const it = sc.items[QZ.i], p = QZ.picked;
+  return `<div class="qcount">${QZ.i + 1} of ${sc.items.length}</div>
+    <div class="qcard">${blankify(it.prompt)}</div>
+    <div class="tiles">${it.options.map((o, j) => `<button class="tile ${tileClass(it, j, p)}" data-act="pick" data-j="${j}">${esc(o)}</button>`).join('')}</div>
+    <div class="why ${p != null ? 'show' : ''}">${esc(it.why)}</div>`;
+}
+function quizLines(it, picked, idx) {
+  return `<div class="opts">${it.options.map((o, j) => `<button class="opt ${tileClass(it, j, picked)}" data-act="pick" data-j="${j}"${idx != null ? ` data-i="${idx}"` : ''}><em>${'abcd'[j]}.</em>${esc(o)}</button>`).join('')}</div>`;
+}
+function quizLead(sc) {
+  const it = sc.items[QZ.i], p = QZ.picked;
+  return `<div class="qcount" style="text-align:left">${QZ.i + 1} of ${sc.items.length}</div>
+    <div class="hero">${blankify(it.prompt)}</div>${quizLines(it, p)}
+    <div class="why ${p != null ? 'show' : ''}">${esc(it.why)}</div>
+    <button class="cap" data-act="next" style="visibility:${p != null ? 'visible' : 'hidden'}">${QZ.i < sc.items.length - 1 ? 'Next' : 'Again'}</button>`;
+}
+
+/* ---------- renderers ---------- */
+function renderNow(sc) {
+  switch (sc.kind) {
+    case 'explain': return prose([sc.lead, ...sc.points.map(p => `${p.label}: ${p.text}`), ...(sc.words.length ? [`Try ${sc.words.map(w => `[[${w}]]`).join(' ')}`] : [])]);
+    case 'compare': return prose([sc.lead, ...sc.items.filter(i => !i.self).map(i => `**${i.word}** is ${i.gloss.charAt(0).toLowerCase() + i.gloss.slice(1)}.`)]);
+    case 'sentences': return prose(sc.items.map((s, i) => `${i + 1}. ${s} {{add}}`));
+    case 'quiz': { const it = sc.items[0]; return prose([`Which word fits? “${it.prompt}”`, ...it.options.map((o, j) => `${'abcd'[j]}. ${o}`), `${'abcd'[it.answer]}. ${it.why}`]); }
+    case 'origin': return prose([sc.lead, `It passed through Old French **sanguin**, blood-red, before English took it as ruddy, then hopeful.`, `Same root: ${sc.same.map(w => `[[${w}]]`).join(' ')}`]);
+    case 'find': return sc.items.map(c => `<div class="ar cand"><div style="flex:1"><div class="cw">${esc(c.word)}</div><div class="cg">${esc(c.gloss)}</div></div></div>`).join('');
+    case 'check': return prose([`${sc.verdict} ${sc.lead}`, `“She was **uninterested** in the lecture.”`, ...sc.points]);
+  }
+}
+
+function renderBlocks(sc) {
+  const lead = sc.lead ? `<div class="lead">${words(sc.lead)}</div>` : '';
+  switch (sc.kind) {
+    case 'explain': return lead + `<div class="pts">${sc.points.map(p => `<div class="ar pt"><div class="lab">${esc(p.label)}</div><div class="sent">${rich(p.text)}</div></div>`).join('')}</div>`
+      + (sc.words.length ? `<div class="after"><div class="ar lab">Words to try</div><div class="ar pills">${sc.words.map(pill).join('')}</div></div>` : '');
+    case 'compare': return lead + `<div class="stack">${sc.items.map(i => `<div class="ar rowc ${i.self ? 'self' : ''}"><div class="tx"><div class="wl"><span class="w1">${esc(i.word)}</span><span class="tone">${esc(i.tone)}</span></div><div class="gl">${esc(i.gloss)}</div></div></div>`).join('')}</div>`;
+    case 'sentences': return lead + `<div class="stack">${sc.items.map(s => `<div class="ar rowc col"><div class="sent">${rich(s)}</div>${pill(null)}</div>`).join('')}</div>`;
+    case 'quiz': return `<div class="ar qbody" id="qbody">${quizTiles(sc)}</div>`;
+    case 'origin': return lead + `<div class="descent">${sc.chain.map((c, i) => `<div class="ar step" style="padding-left:${i * 18}px"><div class="w1">${esc(c.form)}</div><div class="gl">${esc(c.lang)} · ${esc(c.gloss)}</div></div>`).join('')}</div>`
+      + `<div class="after"><div class="ar lab">Same root</div><div class="ar pills">${sc.same.map(pill).join('')}</div></div>`;
+    case 'find': return `<div class="stack first">${sc.items.map(i => `<div class="ar rowc"><div class="tx"><div class="wl"><span class="w1">${esc(i.word)}</span><span class="tone">${esc(i.tone)}</span></div><div class="gl">${esc(i.gloss)}</div></div>${pill(null)}</div>`).join('')}</div>`;
+    case 'check': return `<div class="lead">${words(`**${sc.verdict}** ${sc.lead}`)}</div>`
+      + `<div class="stack"><div class="ar rowc col"><div class="fixline">She was <s>disinterested</s> <b>uninterested</b> in the lecture.</div></div></div>`
+      + `<div class="pts">${sc.points.map(p => `<div class="ar sent">${rich(p)}</div>`).join('')}</div>`
+      + `<div class="after"><div class="ar pills">${sc.words.map(pill).join('')}</div></div>`;
+  }
+}
+
+function cardsRow(cards) {
+  return `<div class="ar"><div class="cards" id="cards">${cards.map(c => `<div class="pc">${c}</div>`).join('')}</div>
+    <div class="dots" id="dots">${cards.map((_, i) => `<span class="${i ? '' : 'on'}"></span>`).join('')}</div></div>`;
+}
+function renderCards(sc) {
+  const lead = sc.lead ? `<div class="lead">${words(sc.lead)}</div>` : '';
+  const first = !sc.lead;
+  let cards;
+  switch (sc.kind) {
+    case 'explain': cards = sc.points.map(p => `<div class="lab">${esc(p.label)}</div><div class="big grow">${rich(p.text)}</div>`);
+      if (sc.words.length) cards.push(`<div class="lab">Words to try</div><div class="pills grow" style="align-content:flex-start">${sc.words.map(pill).join('')}</div>`); break;
+    case 'compare': cards = sc.items.map(i => `<div class="w1">${esc(i.word)}</div><div class="gl grow">${esc(i.gloss)}</div><div class="foot"><span class="tone">${esc(i.tone)}</span>${i.self ? '' : pill(null)}</div>`); break;
+    case 'sentences': cards = sc.items.map(s => `<div class="big grow">${rich(s)}</div><div class="foot">${pill(null)}</div>`); break;
+    case 'quiz': cards = sc.items.map((it, i) => `<div class="qcount" style="text-align:left;margin-bottom:6px">${i + 1} of ${sc.items.length}</div><div class="big">${blankify(it.prompt)}</div><div data-card="${i}">${quizLines(it, QZ.picks[i] ?? null, i)}<div class="why ${QZ.picks[i] != null ? 'show' : ''}">${esc(it.why)}</div></div>`); break;
+    case 'origin': cards = sc.chain.map(c => `<div class="lab">${esc(c.lang)}</div><div class="w1">${esc(c.form)}</div><div class="gl grow">${esc(c.gloss)}</div>`);
+      cards.push(`<div class="lab">Same root</div><div class="pills grow" style="align-content:flex-start">${sc.same.map(pill).join('')}</div>`); break;
+    case 'find': cards = sc.items.map(i => `<div class="w1">${esc(i.word)}</div><div class="gl grow">${esc(i.gloss)}</div><div class="foot"><span class="tone">${esc(i.tone)}</span>${pill(null)}</div>`); break;
+    case 'check': cards = [
+      `<div class="lab">Fixed</div><div class="big grow">She was <s style="color:var(--ink4);font-weight:500">disinterested</s> uninterested in the lecture.</div>`,
+      ...sc.points.map((p, i) => `<div class="lab">${i ? 'Uninterested' : 'Disinterested'}</div><div class="big grow">${rich(p)}</div><div class="foot">${pill(i ? 'Uninterested' : 'Impartial')}</div>`)]; break;
+  }
+  return lead + cardsRow(cards).replace('class="cards"', `class="cards${first ? ' first' : ''}"`);
+}
+
+function more(body) {
+  return `<button class="ar morebtn" data-act="more" aria-expanded="false"><span>More</span>${CHEV}</button>
+    <div class="mwrap" id="mwrap"><div><div class="mbody">${body}</div></div></div>`;
+}
+function renderLead(sc) {
+  switch (sc.kind) {
+    case 'explain': return `<div class="ar hero" style="--rise:8px">${rich(sc.lead)}</div>`
+      + more(sc.points.map(p => `<div class="mline"><b>${esc(p.label)}.</b> ${rich(p.text)}</div>`).join('') + (sc.words.length ? `<div class="pills">${sc.words.map(pill).join('')}</div>` : ''));
+    case 'compare': return `<div class="ar hero" style="--rise:8px">${rich(sc.lead)}</div>`
+      + more(sc.items.filter(i => !i.self).map(i => `<div class="mline"><b>${esc(i.word)}</b> ${esc(i.gloss.charAt(0).toLowerCase() + i.gloss.slice(1))}</div>`).join(''));
+    case 'sentences': return `<div class="ar hero" style="--rise:8px">${rich(sc.items[0])}</div><div class="ar" style="margin-top:16px">${pill(null)}</div>`
+      + more(sc.items.slice(1).map(s => `<div class="mline">${rich(s)} ${pill(null)}</div>`).join(''));
+    case 'quiz': return `<div class="ar qbody" id="qbody" style="--rise:8px">${quizLead(sc)}</div>`;
+    case 'origin': return `<div class="ar hero" style="--rise:8px">${sc.chain.filter((_, i) => i !== 1).map(c => esc(c.form)).join(' → ')}</div><div class="sub">${words('Blood, then blood-red, then hopeful.')}</div>`
+      + more(`<div class="mline">${rich(sc.lead)}</div><div class="lab">Same root</div><div class="pills">${sc.same.map(pill).join('')}</div>`);
+    case 'find': { const [top, ...rest] = sc.items; return `<div class="ar heroword" style="--rise:8px">${esc(top.word)}</div><div class="sub">${words(top.gloss + '.')}</div><div class="ar" style="margin-top:18px">${pill(null)}</div>`
+      + more(rest.map(i => `<div class="mline"><b>${esc(i.word)}</b> ${esc(i.gloss.charAt(0).toLowerCase() + i.gloss.slice(1))}</div>`).join('')); }
+    case 'check': return `<div class="ar hero" style="--rise:8px"><b>Uninterested</b>, not disinterested.</div><div class="sub">${words('“She was **uninterested** in the lecture.”')}</div>`
+      + more(sc.points.map(p => `<div class="mline">${rich(p)}</div>`).join('') + `<div class="pills">${sc.words.map(pill).join('')}</div>`);
+  }
+}
+const RENDER = [renderNow, renderBlocks, renderCards, renderLead];
+
+/* ---------- reveal choreography ---------- */
+const STG = [0, .05, .09, .12, .14, .15];
+function play(root) {
+  const units = [...root.querySelectorAll('.w, .ar')].filter(u => !u.parentElement.closest('.ar'));
+  const nW = units.filter(u => u.classList.contains('w')).length;
+  const pace = Math.max(.01, Math.min(.02, 3.5 / Math.max(nW, 1)));
+  let t = 0, run = -1, runStart = 0;
+  units.forEach(u => {
+    if (u.classList.contains('w')) { run = -1; u.style.setProperty('--d', (reduce ? 0 : t).toFixed(3) + 's'); t += pace; return; }
+    if (run < 0) { run = 0; runStart = Math.max(0, t - .08); } else run++;
+    const d = runStart + STG[Math.min(run, 5)] + Math.max(0, run - 5) * .01;
+    u.style.setProperty('--d', (reduce ? 0 : d).toFixed(3) + 's');
+    t = d + .04;
+  });
+  void root.offsetWidth;
+  root.classList.add('on');
+  return reduce ? .3 : t + .45;
+}
+
+/* ---------- shell + flow ---------- */
+let v = 0, gen = 0, timers = [];
+const S = { sc: 'use', typed: null };
+const later = (ms, fn) => { const g = gen; timers.push(setTimeout(() => { if (g === gen) fn(); }, ms)); };
+
+function shell() {
+  return `<div class="screen" id="screen">
+    <div class="glow"></div>
+    <div class="sb"><span>9:41</span><span class="bat"></span></div>
+    <div class="scroll" id="scroll"><div class="inner"><div class="content" id="content">
+      <div class="q" id="q"></div><div class="ans" id="ans"></div><div id="trail"></div>
+    </div></div></div>
+    <div class="comp">
+      <div class="field"><input id="input" aria-label="Ask anything" autocomplete="off"><div class="ph" id="ph">Ask anything…</div></div>
+      <div class="keys"><button class="key" aria-label="Dictate">${MIC}</button><button class="key" id="send" aria-label="Send">${UP}</button></div>
+    </div>
+    <div class="card"></div>
+    <div class="pill"><span class="word" id="iword"></span><span class="think">${SPARK}<b>Thinking</b></span></div>
+    <div class="home"></div>
+  </div>`;
+}
+
+function syncAside() {
+  const sc = SC[S.sc];
+  [$('segWord'), $('segOpen')].forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.sc))));
+  $('asked').innerHTML = S.typed ? `Typed, routed to <b>${sc.label}</b>.` : `${sc.group === 'word' ? 'Preset on the card’s word' : 'Open question'}, shape <b>${sc.kind}</b>.`;
+  $('schema').textContent = SHAPE[sc.kind];
+}
+
+function ask(id, typed) {
+  gen++; timers.forEach(clearTimeout); timers = [];
+  S.sc = id; S.typed = typed || null;
+  QZ.i = 0; QZ.picked = null; QZ.picks = {};
+  syncAside();
+  const sc = SC[id];
+  const content = $('content'), had = $('q').textContent !== '';
+  if (had) content.classList.add('out');
+  later(had ? 260 : 0, () => {
+    $('scroll').scrollTop = 0;
+    content.classList.remove('out');
+    $('iword').textContent = sc.group === 'word' ? 'Sanguine' : 'Ask AI';
+    const q = $('q'); q.textContent = typed || sc.q; q.classList.remove('rise'); void q.offsetWidth; q.classList.add('rise');
+    const ans = $('ans'); ans.className = 'ans'; ans.innerHTML = '';
+    $('trail').innerHTML = '';
+    $('screen').setAttribute('data-thinking', '');
+    later(reduce ? 300 : 900, () => {
+      $('screen').removeAttribute('data-thinking');
+      ans.innerHTML = RENDER[v](sc);
+      wireCards();
+      const settle = play(ans);
+      later(settle * 1000, () => trail(id));
+    });
+  });
+}
+
+function trail(id) {
+  const box = $('trail');
+  box.className = 'trail';
+  box.innerHTML = `<div class="lab fu">Follow-up</div>` + NEXT[id].map(n => `<button class="fu" data-act="fu" data-n="${n}">${esc(SC[n].q)}</button>`).join('');
+  const els = [...box.children], d = [0, .05, .09, .12];
+  els.forEach((el, i) => el.style.setProperty('--d', (reduce ? 0 : d[i]) + 's'));
+  void box.offsetWidth;
+  els.forEach(el => el.classList.add('in'));
+}
+
+function wireCards() {
+  const row = $('cards'); if (!row) return;
+  row.addEventListener('scroll', () => {
+    const i = Math.round(row.scrollLeft / 304);
+    $('dots').querySelectorAll('span').forEach((s, j) => s.classList.toggle('on', j === i));
+  }, { passive: true });
+}
+
+function route(t) {
+  const s = t.toLowerCase();
+  if (/quiz|test me/.test(s)) return 'quiz';
+  if (/differ|synonym|compare|\bvs\b|versus/.test(s)) return 'compare';
+  if (/sentence|example/.test(s)) return 'sentences';
+  if (/come from|origin|etymolog|root/.test(s)) return 'origin';
+  if (/is this right|correct|grammar|is it right|proper/.test(s)) return 'check';
+  if (/another way|vivid|instead of|way to say|better word/.test(s)) return 'rephrase';
+  if (/word for|a word|name for/.test(s)) return 'find';
+  if (/use it|conversation|how do i use/.test(s)) return 'use';
+  return 'advice';
+}
+
+function onClick(e) {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const sc = SC[S.sc], act = b.dataset.act;
+  if (act === 'add') { const on = !b.classList.contains('added'); b.classList.toggle('added', on); if (!b.dataset.w) b.querySelector('span').textContent = on ? 'Added' : 'Add'; }
+  else if (act === 'fu') ask(b.dataset.n);
+  else if (act === 'more') {
+    const open = b.getAttribute('aria-expanded') !== 'true';
+    b.setAttribute('aria-expanded', String(open)); b.querySelector('span').textContent = open ? 'Less' : 'More';
+    $('mwrap').classList.toggle('open', open);
+  }
+  else if (act === 'pick' && b.dataset.i != null) {
+    const i = +b.dataset.i; if (QZ.picks[i] != null) return;
+    QZ.picks[i] = +b.dataset.j;
+    const host = b.closest('[data-card]'), it = sc.items[i];
+    host.innerHTML = quizLines(it, QZ.picks[i], i) + `<div class="why show">${esc(it.why)}</div>`;
+  }
+  else if (act === 'pick') {
+    if (QZ.picked != null) { if (v === 1) nextQ(sc); return; }
+    QZ.picked = +b.dataset.j;
+    $('qbody').innerHTML = v === 1 ? quizTiles(sc) : quizLead(sc);
+  }
+  else if (act === 'next') nextQ(sc);
+}
+function nextQ(sc) {
+  const box = $('qbody');
+  box.classList.add('swap');
+  later(reduce ? 0 : 160, () => {
+    QZ.i = (QZ.i + 1) % sc.items.length; QZ.picked = null;
+    box.innerHTML = v === 1 ? quizTiles(sc) : quizLead(sc);
+    box.classList.remove('swap');
+  });
+}
+
+function mount(i) {
+  gen++; timers.forEach(clearTimeout); timers = [];
+  v = i;
+  $('vname').textContent = VARIANTS[i].name;
+  $('axis').textContent = VARIANTS[i].axis;
+  $('stage').innerHTML = shell();
+  const screen = $('screen');
+  screen.addEventListener('click', onClick);
+  const input = $('input'), ph = $('ph'), send = $('send');
+  const sync = () => { ph.classList.toggle('off', input.value.length > 0); send.classList.toggle('armed', input.value.trim().length > 0); };
+  input.addEventListener('input', sync);
+  const submit = () => { const t = input.value.trim(); if (!t) return; input.value = ''; sync(); input.blur(); ask(route(t), t.charAt(0).toUpperCase() + t.slice(1)); };
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+  send.addEventListener('click', submit);
+  ask(S.sc, S.typed);
+}
+
+function buildSeg(el, group) {
+  el.innerHTML = ORDER.filter(k => SC[k].group === group).map(k => `<button data-v="${k}">${SC[k].label}</button>`).join('');
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ask(b.dataset.v); });
+}
+buildSeg($('segWord'), 'word'); buildSeg($('segOpen'), 'open');
+
+function fit() {
+  const box = $('phonebox'), avail = Math.min(box.parentElement.clientWidth, 520), h = innerHeight - 110;
+  const s = Math.min(1, avail / 395, Math.max(.5, h / 832));
+  $('phone').style.transform = `scale(${s})`; box.style.width = 395 * s + 'px'; box.style.height = 832 * s + 'px';
+}
+addEventListener('resize', fit); fit();
+
+const params = new URLSearchParams(location.search);
+if (SC[params.get('s')]) S.sc = params.get('s');
+let look = params.get('look') === 'light' ? 'light' : 'dark';
+$('phone').dataset.look = look;
+const seg = $('segLook'), syncSeg = () => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === look)));
+seg.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; look = b.dataset.v; $('phone').dataset.look = look; syncSeg(); });
+syncSeg();
+
+const variants = VARIANTS;
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  const url = new URL(location);
+  url.searchParams.set('v', i + 1);
+  history.replaceState(null, '', url);
+  mount(i);
+}
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', moveHighlight);
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+const requested = parseInt(params.get('v'), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+})();
+</script>
+</body>
+</html>

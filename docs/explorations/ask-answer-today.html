@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Answer Today</title>
+<style>
+:root { --fg: #161616; --bg: #ffffff; --muted: #6b6b6b; --line: rgba(127,127,127,.28);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; } }
+:root[data-theme="dark"] { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 76px 16px 24px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; align-items: start; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; gap: 20px; } aside { order: 2; } }
+aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 12px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.vname { font-size: 15px; font-weight: 600; margin: 4px 0 0; }
+.rule { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+.rule b { color: var(--fg); font-weight: 600; }
+.seg { display: inline-flex; align-self: flex-start; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.fb { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.fb textarea { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-height: 96px; resize: vertical; outline: 0; }
+.fb textarea:focus { border-color: var(--muted); }
+.fb textarea::placeholder { color: var(--muted); }
+.fb .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fb .count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fb button { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--bg); background: var(--fg); border: 1px solid var(--fg); border-radius: 999px; padding: 6px 14px; cursor: pointer; min-width: 112px; transition: transform .12s cubic-bezier(0.23, 1, 0.32, 1); }
+.fb button:active { transform: scale(.97); }
+.fb button:disabled { opacity: .4; cursor: default; transform: none; }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+pre.schema { margin: 0; font: 11.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+.stagecol { display: flex; justify-content: center; }
+.phonebox { position: relative; }
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 62px; background: #0a0a0a; padding: 10px; transform-origin: top left;
+  box-shadow: 0 30px 60px rgba(0,0,0,.25), inset 0 0 0 1.5px #2a2a2a;
+  --glass: rgba(255,255,255,.07); --spec: rgba(255,255,255,.5); --spec2: rgba(255,255,255,.22);
+  --page: #000; --card: #1c1c1c; --row: #292929; --control: #292929; --quiet: #212121; --outline: #2e2e2e;
+  --ink: #f5f5f5; --ink2: #ccc; --ink3: #999; --ink4: #6b6b6b; --ink5: #424242;
+  --gfill: #1f3524; --gink: #30d158; --rfill: #3c2220; --rink: #ff453a;
+  --glowA: rgba(180,136,242,.34); --glowB: rgba(157,110,221,.16); }
+.phone[data-look="light"] { --glass: rgba(255,255,255,.55); --spec: rgba(255,255,255,.95); --spec2: rgba(255,255,255,.6);
+  --page: #f6f6f6; --card: #e4e4e4; --row: #eaeaea; --control: #d5d5d5; --quiet: #dfdfdf; --outline: #c2c2c2;
+  --ink: #121212; --ink2: #333; --ink3: #595959; --ink4: #808080; --ink5: #adadad;
+  --gfill: #cbe0d0; --gink: #248a3d; --rfill: #e8ccca; --rink: #d70015;
+  --glowA: rgba(157,110,221,.26); --glowB: rgba(157,110,221,.1); }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 52px; overflow: hidden; background: var(--page); color: var(--ink); isolation: isolate;
+  user-select: none; -webkit-user-select: none; }
+
+.sb { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 4px 36px 0 48px; font-size: 16px; font-weight: 600; z-index: 20; color: var(--ink); }
+.sb .bat { width: 25px; height: 12px; border-radius: 4px; border: 1px solid currentColor; opacity: .5; position: relative; }
+.sb .bat::after { content: ""; position: absolute; inset: 1.5px; right: 5px; border-radius: 2px; background: currentColor; }
+.pill { position: absolute; left: 50%; top: 11px; width: 156px; height: 69px; margin-left: -78px; border-radius: 24px; background: #000; z-index: 60; }
+.pill span { position: absolute; left: 50%; top: 53px; transform: translate(-50%, -50%); font-size: 15px; line-height: 18px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; color: #e6e6e6;
+  transition: opacity .2s var(--ease-out), filter .2s var(--ease-out); }
+.pill .think { display: flex; align-items: center; gap: 6px; opacity: 0; filter: blur(3px); }
+.pill .think b { font-weight: 600; color: transparent; background: linear-gradient(100deg, #8a8a8a 30%, #f0f0f0 50%, #8a8a8a 70%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: shim 2.4s linear infinite; }
+.pill .think svg { width: 14px; height: 14px; }
+@keyframes shim { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+.screen[data-thinking] .pill .word { opacity: 0; filter: blur(3px); }
+.screen[data-thinking] .pill .think { opacity: 1; filter: none; }
+
+.card { position: absolute; left: 24px; right: 24px; top: -355px; height: 458px; border-radius: 28px; background: var(--card); z-index: 5; }
+.glow { position: absolute; left: 0; right: 0; top: 60px; height: 360px; z-index: 1; pointer-events: none;
+  background: radial-gradient(120% 70% at 50% 12%, var(--glowA), var(--glowB) 45%, transparent 78%);
+  opacity: .45; transition: opacity .5s var(--ease-out); }
+.screen[data-thinking] .glow { opacity: 1; animation: breathe 2.4s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .55; } }
+
+.scroll { position: absolute; left: 0; right: 0; top: 103px; bottom: 167px; overflow-y: auto; overflow-x: hidden; z-index: 3; scrollbar-width: none;
+  -webkit-mask: linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 40px), transparent 100%);
+          mask: linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 40px), transparent 100%); }
+.scroll::-webkit-scrollbar { display: none; }
+.inner { padding: 44px 36px 48px; }
+.content { transition: opacity .25s var(--ease-out), filter .25s var(--ease-out); }
+.content.out { opacity: 0; filter: blur(10px); }
+.q { font-size: 24px; font-weight: 600; line-height: 29px; letter-spacing: -.4px; color: var(--ink); }
+.q.rise { animation: rise .55s var(--ease-out) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } }
+.ans { margin-top: 28px; min-height: 28px; }
+
+/* reveal units: words write in; blocks arrive whole (one entrance per block) */
+.w { display: inline-block; white-space: pre; opacity: 0; transform: translateY(6px); filter: blur(5px);
+  transition: opacity .5s var(--ease-out) var(--d, 0s), transform .5s var(--ease-out) var(--d, 0s), filter .5s var(--ease-out) var(--d, 0s); }
+.ar { opacity: 0; transform: translateY(var(--rise, 6px)); filter: blur(6px);
+  transition: opacity .42s var(--ease-out) var(--d, 0s), transform .42s var(--ease-out) var(--d, 0s), filter .42s var(--ease-out) var(--d, 0s); }
+.ans.on .w, .ans.on .ar { opacity: 1; transform: none; filter: none; }
+
+.prose { font-size: 20px; font-weight: 500; line-height: 28px; letter-spacing: -.3px; color: var(--ink2); }
+.prose b { font-weight: 600; color: var(--ink); }
+.prose .line + .line { margin-top: 14px; }
+
+/* word pill: same face as WordPill (quiet fill, outline, raised plus key) */
+.pl { font: inherit; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 5px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--quiet); box-shadow: inset 0 0 0 1px var(--outline); color: var(--ink3); font-size: 17px; font-weight: 600; letter-spacing: -.2px; line-height: 1; vertical-align: middle; white-space: nowrap;
+  transition: background-color .3s var(--ease-out), color .3s var(--ease-out), padding .3s var(--ease-out), box-shadow .3s var(--ease-out), transform .12s var(--ease-out); }
+.pl:active { transform: scale(.97); }
+.pl i { position: relative; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--control); box-shadow: 0 1px 2px rgba(0,0,0,.18);
+  transition: width .3s var(--ease-out), opacity .3s var(--ease-out), transform .3s var(--ease-out), filter .3s var(--ease-out); }
+.pl i::before, .pl i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 1.8px; margin: -.9px 0 0 -4.5px; border-radius: 1px; background: var(--ink); }
+.pl i::after { transform: rotate(90deg); }
+.pl.added { background: var(--control); color: var(--ink); box-shadow: inset 0 0 0 1px transparent; padding: 0 16px; gap: 0; }
+.pl.added i { width: 0; opacity: 0; transform: scale(.4); filter: blur(2px); }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.lab { font-size: 15px; font-weight: 600; line-height: 18px; letter-spacing: -.1px; color: var(--ink4); }
+
+/* Now: today's candidate list */
+.cand { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.cand .cw { font-size: 26px; font-weight: 700; letter-spacing: -.4px; color: var(--ink); line-height: 31px; }
+.cand .cg { font-size: 15px; color: var(--ink3); line-height: 20px; margin-top: 3px; }
+/* iterations: the opening sentence takes full ink */
+.prose .lead { color: var(--ink); }
+.prose s { color: var(--ink4); text-decoration-thickness: 1.5px; }
+
+/* Marked: the word itself is the add button */
+.mk { font: inherit; position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink); font-weight: 600; letter-spacing: inherit; vertical-align: baseline; transition: transform .12s var(--ease-out); }
+.mk::after { content: ""; position: absolute; inset: -10px -6px; }
+.mk:active { transform: scale(.97); }
+.mk i { position: relative; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--control); box-shadow: 0 1px 2px rgba(0,0,0,.18); align-self: center; }
+.mk i::before, .mk i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 1.6px; margin: -.8px 0 0 -4px; border-radius: 1px; background: var(--ink); }
+.mk i::after { transform: rotate(90deg); }
+.mk.added i { background: none; box-shadow: none; }
+.mk.added i::before { width: 5px; height: 9px; margin: -6px 0 0 -2.5px; border: solid var(--ink3); border-width: 0 1.6px 1.6px 0; border-radius: 0; background: none; transform: rotate(45deg); }
+.mk.added i::after { display: none; }
+.mk.solo { vertical-align: -4px; }
+.mk.solo i { width: 22px; height: 22px; }
+.mk.big { font-size: 26px; font-weight: 700; letter-spacing: -.4px; line-height: 31px; gap: 10px; }
+.mk.big i { width: 24px; height: 24px; }
+
+/* Lines: one point per line, the pill leads */
+.lns { display: flex; flex-direction: column; gap: 26px; margin-top: 28px; }
+.lns.first { margin-top: 0; }
+.ln .lt { margin-top: 8px; font-size: 18px; font-weight: 500; line-height: 25px; letter-spacing: -.2px; color: var(--ink3); }
+.ln .lt b { color: var(--ink); font-weight: 600; }
+.ln .lh { font-size: 20px; font-weight: 600; line-height: 26px; letter-spacing: -.3px; color: var(--ink); }
+.ln .lh + .lt { margin-top: 4px; color: var(--ink2); }
+.ln .pl + .lt { margin-top: 10px; }
+.ln .lt + .pl { margin-top: 12px; }
+.ln.p { font-size: 20px; font-weight: 500; line-height: 28px; letter-spacing: -.3px; color: var(--ink2); }
+.ln.p b { color: var(--ink); font-weight: 600; }
+.ln.p s { color: var(--ink4); text-decoration-thickness: 1.5px; }
+.ln.lab { margin-bottom: -12px; }
+
+/* Gathered: words collected under the answer */
+.after { margin-top: 36px; display: flex; flex-direction: column; gap: 12px; }
+
+/* quiz, shared by the iterations: answer stays hidden until you pick */
+.qcount { font-size: 13px; font-weight: 500; color: var(--ink5); margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+.qbody { transition: opacity .15s var(--ease-out), filter .15s var(--ease-out); }
+.qbody.swap { opacity: 0; filter: blur(6px); }
+.opts { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; }
+.opt { font: inherit; border: 0; background: none; cursor: pointer; text-align: left; padding: 8px 0; color: var(--ink3); font-size: 20px; font-weight: 500; letter-spacing: -.3px; display: flex; gap: 12px;
+  transition: color .25s var(--ease-out), opacity .25s var(--ease-out); }
+.opt em { font-style: normal; color: var(--ink5); width: 20px; flex: none; transition: color .25s var(--ease-out); }
+.opt.dim { opacity: .45; }
+.opt.right, .opt.right em { color: var(--gink); }
+.opt.wrong, .opt.wrong em { color: var(--rink); }
+.why { margin-top: 14px; font-size: 18px; font-weight: 500; line-height: 25px; color: var(--ink3); min-height: 25px; opacity: 0; transition: opacity .3s var(--ease-out); }
+.why.show { opacity: 1; }
+.nextq { font: inherit; border: 0; background: none; cursor: pointer; padding: 12px 0; margin-top: 6px; color: var(--ink4); font-size: 15px; font-weight: 600; }
+.nextq[hidden] { display: block; visibility: hidden; }
+
+/* follow-ups: the shipped Trail */
+.trail { margin-top: 72px; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.fu { opacity: 0; transform: translateY(var(--rise, 8px)); filter: blur(6px);
+  transition: opacity .42s var(--ease-out) var(--d, 0s), transform .42s var(--ease-out) var(--d, 0s), filter .42s var(--ease-out) var(--d, 0s), color .15s ease-out; }
+.fu.in { opacity: 1; transform: none; filter: none; }
+button.fu { font: inherit; border: 0; background: none; padding: 0; cursor: pointer; font-size: 18px; font-weight: 500; line-height: 23px; letter-spacing: -.2px; color: var(--ink3); text-align: left; }
+.trail .lab.fu { --rise: 6px; margin-bottom: -2px; }
+@media (hover: hover) and (pointer: fine) { button.fu:hover { color: var(--ink2); } .opt:hover:not(.right):not(.wrong) { color: var(--ink2); } }
+
+/* composer */
+.comp { position: absolute; left: 16px; right: 16px; bottom: 42px; height: 121px; padding: 14px 12px 12px; z-index: 4; }
+.field { position: relative; height: 33px; }
+.field input { position: absolute; inset: 0; width: 100%; padding: 6px 8px 0; border: 0; outline: 0; background: none; color: var(--ink); caret-color: var(--ink);
+  font: 600 22px/27px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; letter-spacing: -.3px; text-align: center; }
+.ph { position: absolute; left: 0; right: 0; top: 6px; text-align: center; font-size: 22px; font-weight: 600; line-height: 27px; letter-spacing: -.3px; color: var(--ink4); white-space: nowrap; pointer-events: none; transition: opacity .2s var(--ease-out); }
+.ph.off { opacity: 0; }
+.keys { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+.key { position: relative; width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; color: var(--ink); border: 0; padding: 0; cursor: pointer;
+  background: var(--glass); -webkit-backdrop-filter: blur(6px) saturate(1.8) brightness(1.12); backdrop-filter: blur(6px) saturate(1.8) brightness(1.12);
+  box-shadow: inset 0 0 6px rgba(255,255,255,.05), 0 2px 10px rgba(0,0,0,.18); transition: transform .12s var(--ease-out), background-color .15s ease-out, color .15s ease-out; }
+.key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(135deg, var(--spec) 0%, rgba(255,255,255,.06) 38%, rgba(255,255,255,.03) 62%, var(--spec2) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.key:active { transform: scale(.94); }
+.key.armed { background: var(--ink); color: var(--page); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.key.armed::before { display: none; }
+.home { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--ink); z-index: 50; }
+
+@media (prefers-reduced-motion: reduce) {
+  .w, .ar, .fu { transform: none !important; filter: none !important; transition-delay: 0s !important; }
+  .q.rise { animation-name: fadeOnly; }
+  .content.out, .qbody.swap { filter: none; }
+  .mbody { transform: none !important; }
+  .mwrap, .morebtn svg { transition: none; }
+  .screen[data-thinking] .glow { animation: none; }
+}
+@keyframes fadeOnly { from { opacity: 0; } }
+
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+.proto-picker-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+</style>
+</head>
+<body>
+<nav class="proto-picker" aria-label="Prototype variants" data-position="top">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Now</button>
+  <button class="proto-picker-item">Marked</button>
+  <button class="proto-picker-item">Lines</button>
+  <button class="proto-picker-item">Gathered</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+<main>
+<aside>
+  <div class="num">Ask AI · Today, clearer</div>
+  <h1 class="vname" id="vname"></h1>
+  <p class="rule" id="axis"></p>
+  <div class="num" style="margin-top:6px">On a word</div>
+  <div class="seg" id="segWord"></div>
+  <div class="num">Open question</div>
+  <div class="seg" id="segOpen"></div>
+  <p class="rule" id="added"></p>
+  <div class="fb">
+    <label class="num" for="fbText" id="fbLabel">Feedback</label>
+    <textarea id="fbText" placeholder="What works, what doesn't…"></textarea>
+    <div class="row"><span class="count" id="fbCount"></span><button id="fbCopy" type="button">Copy feedback</button></div>
+  </div>
+  <details class="more"><summary>More</summary><div class="inner">
+    <div class="seg" id="segLook"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+    <p class="rule">Marked, Lines and Gathered all open on a full-ink first sentence and hide the quiz answer until you pick one.</p>
+    <p class="rule">1–4 switch · R replay</p>
+  </div></details>
+</aside>
+<div class="stagecol"><div class="phonebox" id="phonebox"><div class="phone" id="phone" data-look="dark"><div id="stage"></div></div></div></div>
+</main>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const SPARK = '<svg viewBox="-8 -8 16 16"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E8D5FF"/><stop offset="1" stop-color="#9D6EDD"/></linearGradient></defs><path fill="url(#sg)" d="M0-7.5C.6-3 3-.6 7.5 0 3 .6.6 3 0 7.5-.6 3-3 .6-7.5 0-3-.6-.6-3 0-7.5Z"/></svg>';
+const MIC = '<svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5"/><path d="M3 8a5 5 0 0 0 10 0M8 13v2"/></svg>';
+const UP = '<svg width="21" height="21" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5V2.5M3.5 7L8 2.5 12.5 7"/></svg>';
+
+const QUIZ = [
+  { prompt: 'The board stayed ___ about the merger, even after the audit.', options: ['Sanguine', 'Sullen', 'Sanguinary', 'Skittish'], answer: 0, why: 'Calm hope despite a reason to worry.' },
+  { prompt: 'Which is closest in meaning to sanguine?', options: ['Anxious', 'Confident', 'Indifferent', 'Bloody'], answer: 1, why: 'Sanguinary means bloody. Sanguine means confidently hopeful.' },
+  { prompt: 'Which is its opposite?', options: ['Buoyant', 'Assured', 'Despondent', 'Cheerful'], answer: 2, why: 'Despondent is hope already lost.' }];
+
+const SC = {
+  use: { group: 'word', label: 'Use', q: 'How would I use it in conversation?',
+    lead: 'Use **sanguine** for steady hope about something uncertain, once the risks are on the table.',
+    prose: ['At work: “The numbers are thin, but the team is **sanguine**.” {{add}}', 'With friends: “Honestly, I’m pretty **sanguine** about the move.” {{add}}', 'Avoid it for moods in the moment. “I feel **sanguine** today” sounds odd.'],
+    lines: [{ head: 'At work', text: '“The numbers are thin, but the team is **sanguine**.”', add: true }, { head: 'With friends', text: '“Honestly, I’m pretty **sanguine** about the move.”', add: true }, { head: 'Avoid', text: 'Moods in the moment. “I feel **sanguine** today” sounds odd.' }] },
+  compare: { group: 'word', label: 'Compare', q: 'How is it different from its closest synonyms?',
+    lead: '**Sanguine** is calm hope that has already weighed the odds.',
+    prose: ['[[Optimistic]] is the plain, everyday word. [[Buoyant]] adds a lightness that bounces back after a setback. [[Upbeat]] is casual, more a tone than a belief. [[Hopeful]] is softer and still admits doubt.'],
+    lines: [{ w: 'Optimistic', text: 'The plain, everyday word' }, { w: 'Buoyant', text: 'Light, and bounces back after a setback' }, { w: 'Upbeat', text: 'Casual; a tone more than a belief' }, { w: 'Hopeful', text: 'Softer; still admits doubt' }] },
+  sentences: { group: 'word', label: 'Sentences', q: 'Give me three sentences that use it well.',
+    prose: ['1. Despite the forecast, the farmers stayed **sanguine** about the harvest. {{add}}', '2. He took a **sanguine** view of the merger, betting the teams would mesh. {{add}}', '3. Investors were less **sanguine** once the second-quarter figures arrived. {{add}}'],
+    lines: [{ text: 'Despite the forecast, the farmers stayed **sanguine** about the harvest.', add: true }, { text: 'He took a **sanguine** view of the merger, betting the teams would mesh.', add: true }, { text: 'Investors were less **sanguine** once the second-quarter figures arrived.', add: true }] },
+  quiz: { group: 'word', label: 'Quiz', q: 'Quiz me on it.', quiz: true,
+    prose: ['Which word fits? “The board stayed ___ about the merger, even after the audit.”', 'a. Sanguine', 'b. Sullen', 'c. Sanguinary', 'd. Skittish', 'a. Calm hope despite a reason to worry.'] },
+  origin: { group: 'word', label: 'Origin', q: 'Where does it come from?',
+    lead: 'From Latin **sanguis**, blood.',
+    prose: ['Medieval medicine held that a body ruled by blood was ruddy and cheerful, so the word came to mean hopeful. It reached English in the 1300s through Old French **sanguin**, blood-red.', 'Same root: [[sanguinary]], bloodthirsty, and [[exsanguinate]], to drain of blood.'],
+    lines: [{ head: 'Sanguis', text: 'Latin, blood' }, { head: 'Sanguin', text: 'Old French, blood-red' }, { head: 'Sanguine', text: 'English, 1300s; ruddy, then hopeful' }, { label: 'Same root' }, { w: 'Sanguinary', text: 'Bloodthirsty' }, { w: 'Exsanguinate', text: 'To drain of blood' }] },
+  find: { group: 'open', label: 'Find', q: 'A word for someone who never gives up', list: true,
+    lines: [{ w: 'Indefatigable', text: 'Never tiring, however long it takes' }, { w: 'Tenacious', text: 'Holds on and won’t let go' }, { w: 'Dogged', text: 'Keeps going, stubbornly and without flair' }, { w: 'Unflagging', text: 'Effort that never dips' }, { w: 'Pertinacious', text: 'Persistent to the point of stubborn' }] },
+  rephrase: { group: 'open', label: 'Rephrase', q: 'A more vivid way to say “very tired”', list: true,
+    lines: [{ w: 'Bone-weary', text: 'Tired deep in the body' }, { w: 'Wrung out', text: 'Emptied by strain or worry' }, { w: 'Spent', text: 'Nothing left to give' }, { w: 'Enervated', text: 'Drained of energy and will' }, { w: 'Depleted', text: 'Run down to nothing' }] },
+  check: { group: 'open', label: 'Check', q: 'Is this right: “She was disinterested in the lecture.”',
+    lead: 'Almost. Use **uninterested** for bored; **disinterested** means impartial.',
+    now: ['“She was **uninterested** in the lecture.”', 'A **disinterested** judge has nothing to gain from the verdict. An **uninterested** student keeps checking the clock.'],
+    prose: ['“She was ~~disinterested~~ [[uninterested]] in the lecture.”', 'A disinterested judge has nothing to gain from the verdict. If that is the sense you want, [[impartial]] is plainer.'],
+    lines: [{ p: '“She was ~~disinterested~~ **uninterested** in the lecture.”' }, { w: 'Uninterested', text: 'Bored; not paying attention' }, { w: 'Impartial', text: 'Fair; nothing to gain either way' }] },
+  advice: { group: 'open', label: 'Advice', q: 'How do I sound confident without bragging?',
+    lead: 'Let facts carry the weight, and leave the adjectives to others.',
+    prose: ['Name the result, not the talent: “The launch shipped two weeks early,” not “I’m great under pressure.” Thank the team by name once, then move on.', 'Drop intensifiers like “really” and “super”; they read as selling. Aim to sound [[assured]] and [[understated]], even [[self-possessed]].'],
+    lines: [{ head: 'Name the result', text: '“The launch shipped two weeks early,” not “I’m great under pressure.”' }, { head: 'Credit once', text: 'Thank the team by name, then move on.' }, { head: 'Drop intensifiers', text: '“Really” and “super” read as selling.' }, { label: 'Words for the tone' }, { w: 'Assured', text: 'Confident without needing proof' }, { w: 'Understated', text: 'Says less than it could' }, { w: 'Self-possessed', text: 'Calm and in control' }] },
+};
+const ORDER = ['use', 'compare', 'sentences', 'quiz', 'origin', 'find', 'rephrase', 'check', 'advice'];
+const NEXT = { use: ['compare', 'sentences'], compare: ['sentences', 'quiz'], sentences: ['quiz', 'origin'], quiz: ['use', 'origin'], origin: ['compare', 'use'],
+  find: ['rephrase', 'advice'], rephrase: ['find', 'check'], check: ['advice', 'find'], advice: ['find', 'check'] };
+
+const VARIANTS = [
+  { name: 'Now', axis: 'Today: prose with word pills inside the sentences, an Add pill after each example, and the quiz answer printed under the options.' },
+  { name: 'Marked', axis: 'The same prose. A word you can add is in full ink with a small plus key after it; tap the word to add it. No pills inside the text.' },
+  { name: 'Lines', axis: 'One point per line. Each line starts with its word as a pill, with a short gloss under it.' },
+  { name: 'Gathered', axis: 'Clean prose with the words in full ink. Every word you can add waits as a pill under the answer.' },
+];
+
+/* ---------- markup ---------- */
+const pill = (w, label) => `<button class="pl" data-act="add" data-w="${w ? esc(cap(w)) : ''}"><i></i><span>${w ? esc(label || w) : 'Add'}</span></button>`;
+const mk = w => w ? `<button class="mk" data-act="add" data-w="${esc(cap(w))}" aria-label="Add ${esc(cap(w))}">${esc(w)}<i></i></button>`
+                  : `<button class="mk solo" data-act="add" data-w="" aria-label="Add sentence"><i></i></button>`;
+function words(text, mode) {
+  return text.split(/(\*\*[^*]+\*\*|~~[^~]+~~|\[\[[^\]]+\]\]|\{\{add\}\})/).filter(Boolean).map(p => {
+    if (p.startsWith('**') || (p.startsWith('[[') && mode === 'gathered')) {
+      const ws = p.slice(2, -2).split(' ');
+      return ws.map((w, i) => `<span class="w"><b>${esc(w)}</b>${i < ws.length - 1 ? ' ' : ''}</span>`).join('');
+    }
+    if (p.startsWith('~~')) return `<span class="w"><s>${esc(p.slice(2, -2))}</s></span>`;
+    if (p.startsWith('[[')) return `<span class="w">${mode === 'marked' ? mk(p.slice(2, -2)) : pill(p.slice(2, -2))}</span>`;
+    if (p === '{{add}}') return `<span class="w">${mode === 'marked' ? mk(null) : pill(null)}</span>`;
+    return p.split(/(?<= )/).map(w => `<span class="w">${esc(w)}</span>`).join('');
+  }).join('');
+}
+const rich = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/~~([^~]+)~~/g, '<s>$1</s>');
+function prose(lines, mode, lead) {
+  return `<div class="prose">${lead ? `<div class="line lead">${words(lead, mode)}</div>` : ''}${lines.map(l => `<div class="line">${words(l, mode)}</div>`).join('')}</div>`;
+}
+
+/* ---------- quiz (iterations) ---------- */
+const QZ = { i: 0, picked: null };
+function quizInner() {
+  const it = QZ.i, q = QUIZ[it], p = QZ.picked;
+  const cls = j => p == null ? '' : j === q.answer ? 'right' : j === p ? 'wrong' : 'dim';
+  return `<div class="qcount">${it + 1} of ${QUIZ.length}</div>
+    <div class="prose"><div class="line lead">${rich(q.prompt.replace('___', '______'))}</div></div>
+    <div class="opts">${q.options.map((o, j) => `<button class="opt ${cls(j)}" data-act="pick" data-j="${j}"><em>${'abcd'[j]}.</em>${esc(o)}</button>`).join('')}</div>
+    <div class="why ${p != null ? 'show' : ''}">${esc(q.why)}</div>
+    <button class="nextq" data-act="next"${p == null ? ' hidden' : ''}>${it < QUIZ.length - 1 ? 'Next question' : 'Start again'}</button>`;
+}
+
+/* ---------- renderers ---------- */
+function candNow(sc) {
+  return sc.lines.map(c => `<div class="ar cand"><div style="flex:1"><div class="cw">${esc(c.w)}</div><div class="cg">${esc(c.text)}</div></div></div>`).join('');
+}
+function renderNow(sc) {
+  if (sc.list) return candNow(sc);
+  if (sc.quiz) return prose(sc.prose, 'now');
+  return prose([...(sc.lead ? [sc.lead] : []), ...(sc.now || sc.prose)], 'now');
+}
+function renderMarked(sc) {
+  if (sc.quiz) return `<div class="ar qbody" id="qbody">${quizInner()}</div>`;
+  if (sc.list) return sc.lines.map(c => `<div class="ar cand"><div style="flex:1"><button class="mk big" data-act="add" data-w="${esc(c.w)}" aria-label="Add ${esc(c.w)}"><span>${esc(c.w)}</span><i></i></button><div class="cg">${esc(c.text)}</div></div></div>`).join('');
+  return prose(sc.prose, 'marked', sc.lead);
+}
+function renderLines(sc) {
+  if (sc.quiz) return `<div class="ar qbody" id="qbody">${quizInner()}</div>`;
+  const lead = sc.lead ? prose([], 'lines', sc.lead) : '';
+  return lead + `<div class="lns ${lead ? '' : 'first'}">${sc.lines.map(l => {
+    if (l.label) return `<div class="ar ln lab">${esc(l.label)}</div>`;
+    if (l.p) return `<div class="ar ln p">${rich(l.p)}</div>`;
+    const head = l.w ? pill(l.w) : l.head ? `<div class="lh">${esc(l.head)}</div>` : '';
+    return `<div class="ar ln">${head}<div class="lt">${rich(l.text)}</div>${l.add ? pill(null) : ''}</div>`;
+  }).join('')}</div>`;
+}
+function renderGathered(sc) {
+  if (sc.quiz) return `<div class="ar qbody" id="qbody">${quizInner()}</div>`;
+  let body, found;
+  if (sc.list) { body = candNow(sc); found = sc.lines.map(l => l.w); }
+  else {
+    body = prose(sc.prose, 'gathered', sc.lead);
+    found = [...sc.prose.join(' ').matchAll(/\[\[([^\]]+)\]\]/g)].map(m => cap(m[1]));
+  }
+  found = [...new Set(found)];
+  if (!found.length) return body;
+  return body + `<div class="after"><div class="ar lab">${found.length > 1 ? 'Add words' : 'Add word'}</div><div class="ar pills">${found.map(w => pill(w)).join('')}</div></div>`;
+}
+const RENDER = [renderNow, renderMarked, renderLines, renderGathered];
+
+/* ---------- reveal choreography ---------- */
+const STG = [0, .05, .09, .12, .14, .15];
+function play(root) {
+  const units = [...root.querySelectorAll('.w, .ar')].filter(u => !u.parentElement.closest('.ar'));
+  const nW = units.filter(u => u.classList.contains('w')).length;
+  const pace = Math.max(.01, Math.min(.02, 3.5 / Math.max(nW, 1)));
+  let t = 0, run = -1, runStart = 0;
+  units.forEach(u => {
+    if (u.classList.contains('w')) { run = -1; u.style.setProperty('--d', (reduce ? 0 : t).toFixed(3) + 's'); t += pace; return; }
+    if (run < 0) { run = 0; runStart = Math.max(0, t - .08); } else run++;
+    const d = runStart + STG[Math.min(run, 5)] + Math.max(0, run - 5) * .01;
+    u.style.setProperty('--d', (reduce ? 0 : d).toFixed(3) + 's');
+    t = d + .04;
+  });
+  void root.offsetWidth;
+  root.classList.add('on');
+  return reduce ? .3 : t + .45;
+}
+
+/* ---------- shell + flow ---------- */
+let v = 0, gen = 0, timers = [];
+const S = { sc: 'compare' };
+const later = (ms, fn) => { const g = gen; timers.push(setTimeout(() => { if (g === gen) fn(); }, ms)); };
+
+function shell() {
+  return `<div class="screen" id="screen">
+    <div class="glow"></div>
+    <div class="sb"><span>9:41</span><span class="bat"></span></div>
+    <div class="scroll" id="scroll"><div class="inner"><div class="content" id="content">
+      <div class="q" id="q"></div><div class="ans" id="ans"></div><div id="trail"></div>
+    </div></div></div>
+    <div class="comp">
+      <div class="field"><input id="input" aria-label="Ask anything" autocomplete="off"><div class="ph" id="ph">Ask anything…</div></div>
+      <div class="keys"><button class="key" aria-label="Dictate">${MIC}</button><button class="key" id="send" aria-label="Send">${UP}</button></div>
+    </div>
+    <div class="card"></div>
+    <div class="pill"><span class="word" id="iword"></span><span class="think">${SPARK}<b>Thinking</b></span></div>
+    <div class="home"></div>
+  </div>`;
+}
+
+function syncAside() {
+  [$('segWord'), $('segOpen')].forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.sc))));
+  const n = document.querySelectorAll('#ans .added').length;
+  $('added').textContent = n ? `${n} added in this answer` : 'Tap a word or Add to save it';
+}
+
+function ask(id) {
+  gen++; timers.forEach(clearTimeout); timers = [];
+  S.sc = id; QZ.i = 0; QZ.picked = null;
+  const url = new URL(location); url.searchParams.set('s', id); history.replaceState(null, '', url);
+  const sc = SC[id];
+  const content = $('content'), had = $('q').textContent !== '';
+  if (had) content.classList.add('out');
+  later(had ? 260 : 0, () => {
+    $('scroll').scrollTop = 0;
+    content.classList.remove('out');
+    $('iword').textContent = sc.group === 'word' ? 'Sanguine' : 'Ask AI';
+    const q = $('q'); q.textContent = sc.q; q.classList.remove('rise'); void q.offsetWidth; q.classList.add('rise');
+    const ans = $('ans'); ans.className = 'ans'; ans.innerHTML = '';
+    $('trail').innerHTML = '';
+    syncAside();
+    $('screen').setAttribute('data-thinking', '');
+    later(reduce ? 300 : 900, () => {
+      $('screen').removeAttribute('data-thinking');
+      ans.innerHTML = RENDER[v](sc);
+      const settle = play(ans);
+      later(settle * 1000, () => trail(id));
+    });
+  });
+}
+
+function trail(id) {
+  const box = $('trail');
+  box.className = 'trail';
+  box.innerHTML = `<div class="lab fu">Follow-up</div>` + NEXT[id].map(n => `<button class="fu" data-act="fu" data-n="${n}">${esc(SC[n].q)}</button>`).join('');
+  const els = [...box.children], d = [0, .05, .09, .12];
+  els.forEach((el, i) => el.style.setProperty('--d', (reduce ? 0 : d[i]) + 's'));
+  void box.offsetWidth;
+  els.forEach(el => el.classList.add('in'));
+}
+
+function onClick(e) {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'add') {
+    const on = !b.classList.contains('added'), w = b.dataset.w;
+    const same = w ? [...document.querySelectorAll(`#ans [data-act=add][data-w="${CSS.escape(w)}"]`)] : [b];
+    same.forEach(el => {
+      el.classList.toggle('added', on);
+      if (el.classList.contains('pl') && !w) el.querySelector('span').textContent = on ? 'Added' : 'Add';
+      if (el.classList.contains('mk')) el.setAttribute('aria-label', (on ? 'Added ' : 'Add ') + (w || 'sentence'));
+    });
+    syncAside();
+  }
+  else if (act === 'fu') ask(b.dataset.n);
+  else if (act === 'pick') { if (QZ.picked != null) return; QZ.picked = +b.dataset.j; $('qbody').innerHTML = quizInner(); }
+  else if (act === 'next') {
+    const box = $('qbody'); box.classList.add('swap');
+    later(reduce ? 0 : 160, () => { QZ.i = (QZ.i + 1) % QUIZ.length; QZ.picked = null; box.innerHTML = quizInner(); box.classList.remove('swap'); });
+  }
+}
+
+function route(t) {
+  const s = t.toLowerCase();
+  if (/quiz|test me/.test(s)) return 'quiz';
+  if (/differ|synonym|compare|\bvs\b|versus/.test(s)) return 'compare';
+  if (/sentence|example/.test(s)) return 'sentences';
+  if (/come from|origin|etymolog|root/.test(s)) return 'origin';
+  if (/is this right|correct|grammar|is it right|proper/.test(s)) return 'check';
+  if (/another way|vivid|instead of|way to say|better word/.test(s)) return 'rephrase';
+  if (/word for|a word|name for/.test(s)) return 'find';
+  if (/use it|conversation|how do i use/.test(s)) return 'use';
+  return 'advice';
+}
+
+const FB_KEY = 'vocab.ask-answer-today.feedback';
+let notes = {};
+try { notes = JSON.parse(localStorage.getItem(FB_KEY) || '{}') || {}; } catch { notes = {}; }
+const saveNotes = () => { try { localStorage.setItem(FB_KEY, JSON.stringify(notes)); } catch {} };
+function feedbackText() {
+  const lines = VARIANTS.map((x, i) => (notes[x.name] || '').trim() ? `${i + 1}. ${x.name}: ${notes[x.name].trim()}` : null).filter(Boolean);
+  return lines.length ? `Ask AI answers, today clearer (docs/explorations/ask-answer-today.html)\n\n${lines.join('\n\n')}` : '';
+}
+function syncFeedback() {
+  const n = VARIANTS.filter(x => (notes[x.name] || '').trim()).length;
+  $('fbCount').textContent = n ? `${n} of ${VARIANTS.length} options noted` : '';
+  $('fbCopy').disabled = n === 0;
+}
+function showNote() {
+  $('fbLabel').textContent = `Feedback on ${VARIANTS[v].name}`;
+  $('fbText').value = notes[VARIANTS[v].name] || '';
+  syncFeedback();
+}
+$('fbText').addEventListener('input', e => { notes[VARIANTS[v].name] = e.target.value; saveNotes(); syncFeedback(); });
+let copyTimer;
+$('fbCopy').addEventListener('click', async () => {
+  const text = feedbackText(); if (!text) return;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch {} t.remove();
+  }
+  const b = $('fbCopy'); b.textContent = ok ? 'Copied' : 'Copy failed';
+  clearTimeout(copyTimer); copyTimer = setTimeout(() => { b.textContent = 'Copy feedback'; }, 1500);
+});
+
+function mount(i) {
+  gen++; timers.forEach(clearTimeout); timers = [];
+  v = i;
+  $('vname').textContent = VARIANTS[i].name;
+  $('axis').textContent = VARIANTS[i].axis;
+  showNote();
+  $('stage').innerHTML = shell();
+  $('screen').addEventListener('click', onClick);
+  const input = $('input'), ph = $('ph'), send = $('send');
+  const sync = () => { ph.classList.toggle('off', input.value.length > 0); send.classList.toggle('armed', input.value.trim().length > 0); };
+  input.addEventListener('input', sync);
+  const submit = () => { const t = input.value.trim(); if (!t) return; input.value = ''; sync(); input.blur(); ask(route(t)); };
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+  send.addEventListener('click', submit);
+  ask(S.sc);
+}
+
+function buildSeg(el, group) {
+  el.innerHTML = ORDER.filter(k => SC[k].group === group).map(k => `<button data-v="${k}">${SC[k].label}</button>`).join('');
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ask(b.dataset.v); });
+}
+buildSeg($('segWord'), 'word'); buildSeg($('segOpen'), 'open');
+
+function fit() {
+  const box = $('phonebox'), avail = Math.min(box.parentElement.clientWidth, 520), h = innerHeight - 110;
+  const s = Math.min(1, avail / 395, Math.max(.5, h / 832));
+  $('phone').style.transform = `scale(${s})`; box.style.width = 395 * s + 'px'; box.style.height = 832 * s + 'px';
+}
+addEventListener('resize', fit); fit();
+
+const params = new URLSearchParams(location.search);
+if (SC[params.get('s')]) S.sc = params.get('s');
+let look = params.get('look') === 'light' ? 'light' : 'dark';
+$('phone').dataset.look = look;
+const seg = $('segLook'), syncSeg = () => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === look)));
+seg.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; look = b.dataset.v; $('phone').dataset.look = look; syncSeg(); });
+syncSeg();
+
+const variants = VARIANTS;
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  const url = new URL(location);
+  url.searchParams.set('v', i + 1);
+  history.replaceState(null, '', url);
+  mount(i);
+}
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', moveHighlight);
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+const requested = parseInt(params.get('v'), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+})();
+</script>
+</body>
+</html>
