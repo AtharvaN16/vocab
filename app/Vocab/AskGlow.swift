@@ -44,6 +44,7 @@ struct AskGlow: View {
     nonisolated private static let omega = 2 * Double.pi / 0.45
     private static let rimIn = 0.35 / 3
     private static let rimOut = 0.08
+    private static let rimSettle = 1.0
     private static let fadeSpan: CGFloat = 100
 
     var body: some View {
@@ -97,6 +98,10 @@ struct AskGlow: View {
             try? await Task.sleep(for: .seconds(Self.settle + 2.6))
             wake += 1
         }
+        .task(id: rim.at) {
+            guard (try? await Task.sleep(for: .seconds(Self.rimSettle))) != nil else { return }
+            wake += 1
+        }
     }
 
     private var active: Bool {
@@ -107,6 +112,7 @@ struct AskGlow: View {
             || now.timeIntervalSince(closedAt) < 1
             || now.timeIntervalSince(phaseAt) < 1.2
             || now.timeIntervalSince(springAt) < 1
+            || now.timeIntervalSince(rim.at) < Self.rimSettle
     }
 
     private func frame(at now: Date, size: CGSize) -> some View {
