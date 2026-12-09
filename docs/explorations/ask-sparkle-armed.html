@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sparkle Armed States</title>
+<style>
+:root { --fg: var(--foreground, #161616); --bg: var(--background, #ffffff); --muted: var(--muted-foreground, #6b6b6b); --line: var(--border, rgba(127,127,127,.28)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); } }
+:root[data-theme="dark"] { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 16px 40px; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+h1 { font-size: 16px; font-weight: 600; margin: 0 12px 0 0; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 11px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.meter { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+.bar { position: relative; width: 140px; height: 4px; border-radius: 2px; background: var(--line); }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--fg); }
+.bar b { position: absolute; top: -4px; width: 1px; height: 12px; background: var(--muted); }
+.tap { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; opacity: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.cell { display: flex; flex-direction: column; gap: 8px; }
+.stage { position: relative; height: 200px; border-radius: 18px; overflow: hidden; background: #000; display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.stage[data-look="light"] { background: #f6f6f6; }
+.stage svg { width: 60px; height: 60px; overflow: visible; }
+.ref { outline: 1px dashed var(--line); outline-offset: 4px; }
+.name { font-size: 14px; font-weight: 600; }
+.what { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Sparkle vs bookmark</h1>
+    <div class="seg" id="segLook"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+    <div class="seg" id="segSpeed"><button data-v="1">1×</button><button data-v="0.5">0.5×</button><button data-v="0.25">0.25×</button></div>
+    <div class="meter"><span>Pull</span><div class="bar"><i id="fill"></i><b id="mark"></b></div><span class="tap" id="tap">Armed</span></div>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const S = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const EO = x => 1 - Math.pow(1 - clamp(x), 3);
+function sparklePath(cx, cy, size, rot) {
+  const c = 24, reach = 21, radius = reach * 1.2, pts = [[c, c - reach], [c + reach, c], [c, c + reach], [c - reach, c]];
+  const out = [];
+  for (let k = 0; k < 4; k++) {
+    const a = pts[k], b = pts[(k + 1) % 4], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const half = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2, o = [mid[0] - c, mid[1] - c], len = Math.hypot(o[0], o[1]);
+    const h = Math.sqrt(radius * radius - half * half), ce = [mid[0] + o[0] / len * h, mid[1] + o[1] / len * h];
+    const a0 = Math.atan2(a[1] - ce[1], a[0] - ce[0]);
+    let d = Math.atan2(b[1] - ce[1], b[0] - ce[0]) - a0; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI;
+    for (let i = 0; i <= 20; i++) { const t = a0 + d * i / 20; out.push([ce[0] + Math.cos(t) * radius, ce[1] + Math.sin(t) * radius]); }
+  }
+  const s = size / 48, cr = Math.cos(rot), sr = Math.sin(rot);
+  return out.map((q, i) => { const x = (q[0] - 24) * s, y = (q[1] - 24) * s; return `${i ? 'L' : 'M'}${(cx + x * cr - y * sr).toFixed(2)} ${(cy + x * sr + y * cr).toFixed(2)}`; }).join('') + 'Z';
+}
+
+const BOOK = 'M16 5H32Q37 5 37 10V40Q37 43 34.6 41.5L26.1 35.5Q24 34 21.9 35.5L13.4 41.5Q11 43 11 40V10Q11 5 16 5Z';
+const PLUS = 'M21.75 14.25a2.25 2.25 0 0 1 4.5 0v3.5h3.5a2.25 2.25 0 0 1 0 4.5h-3.5v3.5a2.25 2.25 0 0 1-4.5 0v-3.5h-3.5a2.25 2.25 0 0 1 0-4.5h3.5z';
+const SP = sparklePath(24, 24, 42, 0), SPs = sparklePath(24, 24, 13, 0);
+const OPTS = [
+  ['Bookmark (reference)', 'The collection pull. Grey → accent, scale, blur and rise with the pull; at the threshold it pops 1.1× and a “+” punches out of it.', 'book'],
+  ['Pop', 'What’s on the phone now: the same pull treatment, and only a 1.1× pop when armed.', 'pop'],
+  ['Spin', 'Pops 1.1× and spins a quarter turn when armed, on the bookmark’s 0.32s spring. Spins back if you let it disarm.', 'spin'],
+  ['Turn in', 'Turns 45° → upright as you pull, so it settles into place exactly at the threshold, then pops.', 'turn'],
+  ['Core cut', 'The direct “+” equivalent: a small sparkle punches out of its centre when armed, same spring and blur as the “+”.', 'cut'],
+  ['Companion', 'A small second sparkle pops in at its top-right when armed, like the familiar AI ✦ pair. Same spring and blur as the “+”.', 'pair'],
+  ['Glint', 'A bright white point flares at its centre when armed, then settles to a soft core.', 'glint']
+];
+const LOOP = 5.6;
+function pullAt(t) {
+  if (t < 1.3) return 1.08 * S(t / 1.3);
+  if (t < 2.3) return 1.08;
+  if (t < 2.8) return 1.08 - .5 * S((t - 2.3) / .5);
+  if (t < 3.4) return .58 + .5 * S((t - 2.8) / .6);
+  if (t < 4.2) return 1.08;
+  return -1;
+}
+let speed = 1, clock = 0, last = performance.now(), DT = 1 / 60, look = 'dark';
+const cells = OPTS.map(([name, what, kind], i) => {
+  const c = document.createElement('div'); c.className = 'cell';
+  const grad = kind === 'book' ? `<linearGradient id="g${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="b0"/><stop offset="1" class="b1"/></linearGradient>` : `<linearGradient id="g${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="a0"/><stop offset="1" class="a1"/></linearGradient>`;
+  const shape = kind === 'book' ? BOOK : SP;
+  c.innerHTML = `<div class="stage${i === 0 ? ' ref' : ''}" data-look="dark"><svg viewBox="0 0 48 48"><defs>${grad}
+    <mask id="m${i}" maskUnits="userSpaceOnUse" x="-20" y="-20" width="88" height="88"><rect x="-20" y="-20" width="88" height="88" fill="#fff"/><path class="cutter" fill="#000" d="${kind === 'book' ? PLUS : SPs}"/></mask></defs>
+    <g class="glyph"><g mask="url(#m${i})"><path class="grey" d="${shape}"/><path class="col" d="${shape}" fill="url(#g${i})"/></g>
+    <path class="mate" d="${sparklePath(38, 9, 13, 0)}" fill="url(#g${i})" opacity="0"/><circle class="glint" cx="24" cy="24" r="3" fill="#fff" opacity="0"/></g></svg></div>
+    <div class="name">${name}</div><div class="what">${what}</div>`;
+  $('grid').appendChild(c);
+  const q = s => c.querySelector(s);
+  return { kind, stage: q('.stage'), svg: q('svg'), glyph: q('.glyph'), grey: q('.grey'), col: q('.col'), cutter: q('.cutter'), mate: q('.mate'), glint: q('.glint'),
+    stops: [...c.querySelectorAll('stop')], pop: { x: 1, v: 0 }, arm: { x: 0, v: 0 }, rot: { x: 0, v: 0 }, gone: 0 };
+});
+function spring(s, target, dur, bounce) {
+  const w = 2 * Math.PI / dur, z = 1 - bounce, n = Math.max(1, Math.ceil(DT / (1 / 240))), h = DT / n;
+  for (let i = 0; i < n; i++) { s.v += (-w * w * (s.x - target) - 2 * z * w * s.v) * h; s.x += s.v * h; }
+  return s.x;
+}
+let armedAt = -9, armedPrev = false;
+function tick(dt) {
+  DT = dt; clock += dt;
+  if (clock >= LOOP) { clock -= LOOP; for (const c of cells) { c.pop = { x: 1, v: 0 }; c.arm = { x: 0, v: 0 }; c.rot = { x: 0, v: 0 }; } }
+  const raw = pullAt(clock), releasing = raw < 0, p = releasing ? 1 : clamp(raw), armed = !releasing && raw >= 1;
+  if (armed && !armedPrev) armedAt = clock; armedPrev = armed;
+  const gone = releasing ? EO((clock - 4.2) / .18) : 0;
+  $('fill').style.width = (clamp((releasing ? 1.08 : raw) / 1.15) * 140).toFixed(1) + 'px'; $('mark').style.left = (140 / 1.15).toFixed(1) + 'px';
+  $('tap').style.opacity = clamp(1 - (clock - armedAt) / .6).toFixed(3);
+  const dark = look === 'dark';
+  for (const c of cells) {
+    const k = c.kind, a = c.stops;
+    if (k === 'book') { a[0].setAttribute('stop-color', dark ? '#ffffff' : '#2a2a2a'); a[1].setAttribute('stop-color', dark ? '#bdbdbd' : '#000000'); }
+    else { a[0].setAttribute('stop-color', dark ? '#E8D5FF' : '#B488F2'); a[1].setAttribute('stop-color', dark ? '#9D6EDD' : '#62259F'); }
+    c.grey.setAttribute('fill', dark ? '#999' : '#595959');
+    c.grey.style.opacity = 1 - p; c.col.style.opacity = p;
+    const pop = spring(c.pop, armed ? 1.1 : 1, .3, .3);
+    const armK = spring(c.arm, armed ? 1 : 0, .32, .35);
+    const usesCut = k === 'book' || k === 'cut';
+    const cs = .6 + .4 * clamp(armK, 0, 1.2), cb = 2 * (1 - clamp(armK));
+    c.cutter.setAttribute('transform', `translate(24 ${k === 'book' ? 20 : 24}) scale(${usesCut ? (cs * clamp(armK * 3)).toFixed(3) : 0}) translate(-24 ${k === 'book' ? -20 : -24})`);
+    c.cutter.style.filter = `blur(${cb.toFixed(2)}px)`;
+    c.mate.setAttribute('opacity', k === 'pair' ? clamp(armK).toFixed(3) : 0);
+    c.mate.setAttribute('transform', k === 'pair' ? `translate(38 9) scale(${(.6 + .4 * clamp(armK, 0, 1.2)).toFixed(3)}) translate(-38 -9)` : '');
+    c.mate.style.filter = k === 'pair' ? `blur(${(2 * (1 - clamp(armK))).toFixed(2)}px)` : '';
+    const ta = clock - armedAt;
+    c.glint.setAttribute('opacity', k === 'glint' && armed ? (ta < .12 ? 1 : .9 - .5 * EO((ta - .12) / .5)).toFixed(3) : (k === 'glint' ? Math.max(0, +c.glint.getAttribute('opacity') - DT * 4).toFixed(3) : 0));
+    c.glint.setAttribute('r', k === 'glint' ? (2 + 2.5 * (ta < .12 && armed ? 1 - ta / .12 : 0)).toFixed(2) : 3);
+    c.glint.style.filter = 'blur(1.2px)';
+    let rot = 0;
+    if (k === 'spin') rot = spring(c.rot, armed ? 90 : 0, .32, .35);
+    if (k === 'turn') rot = 45 * (1 - p);
+    const s = (.5 + .5 * p) * pop, rise = (k === 'book' ? 18 : -18) * (1 - p);
+    c.glyph.setAttribute('transform', `translate(24 24) translate(0 ${(rise * 48 / 60).toFixed(2)}) rotate(${rot.toFixed(2)}) scale(${s.toFixed(4)}) translate(-24 -24)`);
+    c.svg.style.opacity = (p * (1 - gone)).toFixed(3);
+    c.svg.style.filter = `blur(${(4 * (1 - p) + 2 * gone).toFixed(2)}px)`;
+  }
+}
+let frozen = false;
+function frame(now) { tick(clamp((now - last) / 1000, 0, .05) * speed); last = now; if (!frozen) requestAnimationFrame(frame); }
+function seg(id, get, set) {
+  const el = $(id), sync = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === get())));
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); sync(); }); sync();
+}
+seg('segLook', () => look, v => { look = v; cells.forEach(c => c.stage.dataset.look = v); });
+seg('segSpeed', () => String(speed), v => speed = +v);
+const at = parseFloat(new URLSearchParams(location.search).get('at'));
+if (at >= 0) { frozen = true; while (clock < at - 1e-6) tick(1 / 120); }
+else requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

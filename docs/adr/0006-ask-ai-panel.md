@@ -69,6 +69,17 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **The settled cutoff is snapped to the latest token birth.** `lastSettled` returns the latest token `born` at or before `now - duration` rather than that raw time. Every glyph's time is one of the tokens', so the same glyphs are stripped, but the value only changes when another word settles; passing the raw per-frame cutoff would change `AnswerLines.Key` every frame and defeat the rebuild-only-on-settle design. (`StreamingAnswer.lastSettled(_:before:)`)
 - **`AnswerLines` is Equatable on its key alone.** `==` compares only `Key` (token count, last birth, highlight, settled cutoff) and ignores `parsed`, and the view is applied with `.equatable()`, so the per-frame `TimelineView` leaves its `Text` and layout alone until a word settles or the answer grows. Comparing the parsed blocks, or dropping `.equatable()`, rebuilds the text every frame. (`AnswerLines`)
 
+### Pull, open and close (2026-12-09)
+
+Explored in docs/explorations/ask-halo-island.html, ask-island-drag.html, ask-notch-adapt.html, ask-sparkle-full.html and ask-motion-review.html.
+
+- **The pull shows only the sparkle below the card.** It mirrors the collection bookmark: grey to AI purple, 0.5 to 1 scale, blur 4 to 0, an 18pt rise, a 1.1x pop when armed, and it turns from 45° to upright as the pull reaches the threshold. There is no copy under it. (`DeckView.askHint`)
+- **The threshold lights the screen edge, not the card.** A soft rim glow wraps the top corners and sides, with a 120pt band across the top, behind the card. It spreads out from the island on the haptic. On release, the rim runs down the sides and the Ask glow fills in from the sides, so the two read as one light. (`AskGlow.rimLight`, `AskGlow.band`)
+- **Dynamic Island phones give the island a job.** At the threshold the island widens to "Ask about · word", with a lamp glow under it. On release the sparkle flies into the island, the content leaves, the island bumps when the flight lands (not on a timer), and the word blurs in. Notch phones keep none of this. Light leaks from under the notch, the sparkle flies into the notch, and the word appears on the dark peeking card. (`AskIsland`, `DeckView.flyHome`)
+- **The card darkens after release, not during the pull.** It takes 0.65s on open and 0.45s with a strong ease-out on close. The text fades out while the card is dark. (`DeckView.askOpenChanged`, `CardFace`)
+- **The Ask glow is dithered and spills over the card edge.** `AskDither.metal` adds about ±1.5/255 of noise so the near-black tail has no visible step on OLED screens. A 36pt spill above the parked card's bottom edge removes the hard line where the card covers the glow. (`AskGlow.band`, `AskGlow.edgeBleed`)
+- **Every part of the close is interruptible.** The glow fades with the card (0.45s strong ease-out). The flight, the island landing and the darkening are cancelled on close. Grabbing the card or panel mid-spring starts from where the card is on screen, read through `ProbedOffset`, not from where it was heading. (`SwipeCard`, `DeckView.pullAsk`)
+
 ## Consequences
 
 Change any of these only on purpose: each one was chosen over a simpler-looking alternative. When one changes, update this record in the same commit.

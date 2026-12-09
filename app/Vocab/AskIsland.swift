@@ -1,0 +1,198 @@
+import SwiftUI
+import UIKit
+
+struct AskIsland: View {
+    let geometry: IslandGeometry
+    let inviting: Bool
+    let open: Bool
+    let word: String
+    let peekBottom: CGFloat
+    let landed: Int
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var stage = Stage.rest
+    @State private var content = false
+    @State private var lamp = false
+    @State private var bump = false
+    @State private var wordShown = false
+    @State private var landing = false
+    @State private var landTask: Task<Void, Never>?
+
+    private enum Stage { case rest, invite, word }
+
+    private static let lead = "Ask about"
+    private static let notchBottom: CGFloat = 32
+    private static let small = UIFont.systemFont(ofSize: 13, weight: .semibold)
+    private static let large = UIFont.systemFont(ofSize: 15, weight: .semibold)
+    private static let lavender = Color(red: 0xE8 / 255, green: 0xD5 / 255, blue: 0xFF / 255)
+    private static let violet = Color(red: 0xB4 / 255, green: 0x88 / 255, blue: 0xF2 / 255)
+    private static let deep = Color(red: 0x9D / 255, green: 0x6E / 255, blue: 0xDD / 255)
+
+    var body: some View {
+        let rest = geometry.rest
+        let size = frameSize
+        ZStack(alignment: .topLeading) {
+            if geometry.hasIsland {
+                lampGlow(width: size.width)
+                    .position(x: rest.midX, y: rest.minY + size.height - 4)
+                RoundedRectangle(cornerRadius: min(size.height / 2, 24), style: .continuous)
+                    .fill(.black)
+                    .frame(width: size.width, height: size.height)
+                    .overlay { contentLayer(size) }
+                    .position(x: rest.midX, y: rest.minY + size.height / 2)
+            } else {
+                lampGlow(width: rest.width * 1.4)
+                    .position(x: rest.midX, y: Self.notchBottom - 2)
+                Text(word)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color(white: 0.9))
+                    .fixedSize()
+                    .position(x: rest.midX, y: (Self.notchBottom + peekBottom) / 2)
+                    .opacity(wordShown ? 1 : 0)
+                    .blur(radius: wordShown || reduceMotion ? 0 : 3)
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .statusBarHidden(geometry.hasIsland && stage == .invite)
+        .onChange(of: inviting) { _, now in
+            guard !open else { return }
+            invite(now)
+        }
+        .task(id: open) { await run(open) }
+        .onChange(of: landed) {
+            landTask?.cancel()
+            landTask = Task { await land() }
+        }
+    }
+
+    private var frameSize: CGSize {
+        let r = geometry.rest.size
+        var w = r.width, h = r.height
+        switch stage {
+        case .rest: break
+        case .invite: w += 2 * wing
+        case .word:
+            w = max(156, Self.width(word, Self.large) + 56)
+            h = r.height + 32
+        }
+        if bump { w += 14; h += 3 }
+        return CGSize(width: w, height: h)
+    }
+
+    private var wing: CGFloat {
+        max(Self.width(Self.lead, Self.small), Self.width(word, Self.small)) + 16
+    }
+
+    private static func width(_ text: String, _ font: UIFont) -> CGFloat {
+        ceil((text as NSString).size(withAttributes: [.font: font]).width)
+    }
+
+    private func contentLayer(_ size: CGSize) -> some View {
+        let rest = geometry.rest
+        let side = (size.width - rest.width) / 2
+        let row = rest.height / 2
+        return ZStack {
+            ZStack {
+                Text(Self.lead)
+                    .foregroundStyle(Color(white: 0.6))
+                    .fixedSize()
+                    .position(x: side / 2 + 2, y: row)
+                Text(word)
+                    .foregroundStyle(Color(white: 0.9))
+                    .fixedSize()
+                    .position(x: size.width - side / 2 - 2, y: row)
+            }
+            .font(.system(size: 13, weight: .semibold))
+            .opacity(content ? 1 : 0)
+            .blur(radius: content || reduceMotion ? 0 : 3)
+            Text(word)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color(white: 0.9))
+                .fixedSize()
+                .position(x: size.width / 2, y: rest.height + (size.height - rest.height) / 2)
+                .opacity(wordShown ? 1 : 0)
+                .blur(radius: wordShown || reduceMotion ? 0 : 3)
+        }
+        .frame(width: size.width, height: size.height)
+        .clipShape(RoundedRectangle(cornerRadius: min(size.height / 2, 24), style: .continuous))
+    }
+
+    private func lampGlow(width: CGFloat) -> some View {
+        Ellipse()
+            .fill(EllipticalGradient(stops: [
+                .init(color: Self.lavender.opacity(0.9), location: 0),
+                .init(color: Self.violet.opacity(0.5), location: 0.35),
+                .init(color: Self.deep.opacity(0.15), location: 0.7),
+                .init(color: .clear, location: 1)
+            ]))
+            .frame(width: width * 1.5, height: 32)
+            .opacity(lamp ? 0.75 : 0)
+    }
+
+    private func invite(_ on: Bool) {
+        let shape: Animation = on ? .spring(duration: 0.4, bounce: reduceMotion ? 0 : 0.35) : .spring(duration: 0.3, bounce: 0)
+        withAnimation(shape) { stage = on ? .invite : .rest }
+        withAnimation(.easeOut(duration: on ? 0.35 : 0.2)) {
+            content = on
+            lamp = on
+        }
+    }
+
+    private func run(_ open: Bool) async {
+        guard open else {
+            landTask?.cancel()
+            landing = false
+            withAnimation(.strongEaseOut(0.12)) {
+                content = false
+                wordShown = false
+            }
+            withAnimation(.easeOut(duration: 0.2)) { lamp = false }
+            guard await pause(0.1) else { return }
+            withAnimation(.spring(duration: 0.3, bounce: 0)) {
+                stage = .rest
+                bump = false
+            }
+            return
+        }
+        withAnimation(.easeOut(duration: 0.5)) { lamp = false }
+        if !geometry.hasIsland {
+            guard await pause(0.75) else { return }
+            withAnimation(.easeOut(duration: 0.25)) { wordShown = true }
+            return
+        }
+        if stage == .word {
+            withAnimation(.easeOut(duration: 0.25)) { wordShown = true }
+            return
+        }
+        if stage == .rest {
+            withAnimation(.spring(duration: 0.5, bounce: 0.18)) { stage = .word }
+            guard await pause(0.15) else { return }
+            withAnimation(.easeOut(duration: 0.25)) { wordShown = true }
+            return
+        }
+        guard await pause(0.36) else { return }
+        withAnimation(.strongEaseOut(0.14)) { content = false }
+        guard await pause(0.3) else { return }
+        await land()
+    }
+
+    private func land() async {
+        guard open, geometry.hasIsland, stage == .invite, !landing else { return }
+        landing = true
+        withAnimation(.strongEaseOut(0.12)) { content = false }
+        withAnimation(.spring(duration: 0.4, bounce: reduceMotion ? 0 : 0.35)) { bump = true }
+        guard await pause(0.1) else { return }
+        withAnimation(.spring(duration: 0.5, bounce: 0.18)) {
+            bump = false
+            stage = .word
+        }
+        guard await pause(0.15) else { return }
+        withAnimation(.easeOut(duration: 0.25)) { wordShown = true }
+    }
+
+    private func pause(_ seconds: Double) async -> Bool {
+        (try? await Task.sleep(for: .seconds(seconds))) != nil
+    }
+}

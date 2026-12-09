@@ -15,6 +15,7 @@ struct AskGlow: View {
     let restBottom: CGFloat
     let parkDistance: CGFloat
     let island: IslandGeometry
+    var bleed = false
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -30,6 +31,9 @@ struct AskGlow: View {
     @State private var wake = 0
 
     static let settle = 0.49
+    private static let closeDuration = 0.45
+    private static let strongOut = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.23, y: 1), endControlPoint: UnitPoint(x: 0.32, y: 1))
+    private static let topGlow: CGFloat = 120
     nonisolated private static let omega = 2 * Double.pi / 0.45
     private static let rimIn = 0.35 / 3
     private static let rimOut = 0.08
@@ -86,38 +90,68 @@ struct AskGlow: View {
         let p = Self.shown(from: springFrom, to: springTo, at: springAt, now: now)
         let palette = Palette(light: scheme == .light)
         return ZStack(alignment: .top) {
-            band(now: now, p: p, palette: palette)
-            rimLight(now: now, size: size, palette: palette)
+            if bleed {
+                edgeBleed(now: now, p: p, palette: palette)
+            } else {
+                band(now: now, p: p, palette: palette)
+                rimLight(now: now, size: size, palette: palette)
+            }
         }
         .frame(width: size.width, height: size.height, alignment: .top)
+    }
+
+    private func reach(_ now: Date, _ p: Double) -> Double {
+        if !open && now.timeIntervalSince(closedAt) < Self.closeDuration { return 1 }
+        return Self.smooth(min(1, max(0, (p - commit) / max(0.01, 1 - commit))) * 1.25)
     }
 
     private func band(now: Date, p: Double, palette: Palette) -> some View {
         let level = bandLevel(at: now, open: open)
         let gather = gathered(now)
-        let o = min(1, max(0, (p - commit) / max(0.01, 1 - commit)))
-        let strength = palette.peak * level * Self.smooth(o * 1.25)
+        let strength = palette.peak * level * reach(now, p)
         let edge = restBottom - parkDistance * p - 22 * gather
-        let height = 240 * (1 - 0.6 * gather)
+        let height = 300 * (1 - 0.6 * gather)
         let end = max(1, edge + height)
         var stops = [Gradient.Stop(color: palette.mid.color.opacity(strength * 0.45), location: 0)]
         for i in 0...12 {
             let t = Double(i) / 12
             let tone = t < 0.4 ? palette.hi.mix(palette.mid, t / 0.4) : palette.mid.mix(palette.low, (t - 0.4) / 0.6)
             let location = min(1, max(0, (edge + height * t) / end))
-            stops.append(.init(color: tone.color.opacity(strength * 0.8 * (1 - Self.smooth(t))), location: location))
-        }
-        let tO = now.timeIntervalSince(openedAt)
-        let spread = open && phase == .idle && !reduceMotion ? Self.smooth((tO - 0.05) / (Self.settle + 0.25)) : 1
-        let sides = (0...12).map { i -> Gradient.Stop in
-            let x = abs(Double(i) / 6 - 1)
-            return .init(color: .black.opacity(spread + (1 - spread) * Self.smooth(pow(x, 0.8))), location: Double(i) / 12)
+            let falloff = exp(-3.2 * t * t) * (1 - Self.smooth((t - 0.75) / 0.25))
+            stops.append(.init(color: tone.color.opacity(strength * 0.8 * falloff), location: location))
         }
         return Rectangle()
             .fill(LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom))
+            .colorEffect(ShaderLibrary.askDither(.float(3.0 / 255)))
             .frame(height: end)
-            .mask(LinearGradient(stops: sides, startPoint: .leading, endPoint: .trailing))
+            .mask(LinearGradient(stops: sides(now), startPoint: .leading, endPoint: .trailing))
             .opacity(strength > 0.001 ? 1 : 0)
+    }
+
+    private func edgeBleed(now: Date, p: Double, palette: Palette) -> some View {
+        let gather = gathered(now)
+        let strength = palette.peak * bandLevel(at: now, open: open) * reach(now, p)
+        let edge = restBottom - parkDistance * p - 22 * gather
+        let spill: CGFloat = 36
+        let stops = (0...8).map { i -> Gradient.Stop in
+            let t = Double(i) / 8
+            return .init(color: palette.hi.color.opacity(strength * 0.68 * Self.smooth(t)), location: t)
+        }
+        return Rectangle()
+            .fill(LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom))
+            .frame(height: spill)
+            .offset(y: edge - spill)
+            .mask(LinearGradient(stops: sides(now), startPoint: .leading, endPoint: .trailing))
+            .opacity(strength > 0.001 ? 1 : 0)
+    }
+
+    private func sides(_ now: Date) -> [Gradient.Stop] {
+        let tO = now.timeIntervalSince(openedAt)
+        let spread = open && phase == .idle && !reduceMotion ? Self.smooth((tO - 0.05) / (Self.settle + 0.25)) : 1
+        return (0...12).map { i -> Gradient.Stop in
+            let x = abs(Double(i) / 6 - 1)
+            return .init(color: .black.opacity(spread + (1 - spread) * Self.smooth(pow(x, 0.8))), location: Double(i) / 12)
+        }
     }
 
     private func rimLight(now: Date, size: CGSize, palette: Palette) -> some View {
@@ -139,7 +173,14 @@ struct AskGlow: View {
         ].map { .init(color: .black.opacity($0.1), location: at($0.0)) }
         let ring = 70 + 490 * reach
         let path = RimPath(radius: radius, drop: drop)
-        return ZStack {
+        return ZStack(alignment: .top) {
+            Rectangle()
+                .fill(LinearGradient(stops: (0...10).map { i in
+                    let t = Double(i) / 10
+                    let tone = t < 0.4 ? palette.hi.mix(palette.mid, t / 0.4) : palette.mid.mix(palette.low, (t - 0.4) / 0.6)
+                    return .init(color: tone.color.opacity(0.5 * a * (1 - Self.smooth(t))), location: t)
+                }, startPoint: .top, endPoint: .bottom))
+                .frame(height: Self.topGlow)
             path.stroke(palette.low.color.opacity(0.3 * a), lineWidth: 64).blur(radius: 30)
             path.stroke(palette.mid.color.opacity(0.28 * a), lineWidth: 34).blur(radius: 16)
             path.stroke(palette.hi.color.opacity(0.2 * a), lineWidth: 14).blur(radius: 8)
@@ -157,7 +198,10 @@ struct AskGlow: View {
     }
 
     private func bandLevel(at now: Date, open: Bool) -> Double {
-        guard open else { return closeFrom * exp(-max(0, now.timeIntervalSince(closedAt)) / 0.05) }
+        guard open else {
+            let t = max(0, now.timeIntervalSince(closedAt)) / Self.closeDuration
+            return t >= 1 ? 0 : closeFrom * (1 - Self.strongOut.value(at: t))
+        }
         let since = now.timeIntervalSince(phaseAt)
         switch phase {
         case .thinking:

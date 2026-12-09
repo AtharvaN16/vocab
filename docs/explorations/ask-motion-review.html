@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Motion Review</title>
+<style>
+:root { --fg: var(--foreground, #161616); --bg: var(--background, #ffffff); --muted: var(--muted-foreground, #6b6b6b); --line: var(--border, rgba(127,127,127,.28)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); } }
+:root[data-theme="dark"] { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 16px 48px; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+.top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 5; }
+h1 { font-size: 16px; font-weight: 600; margin: 0 12px 0 0; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 11px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.row { display: grid; grid-template-columns: 300px repeat(2, max-content); gap: 18px; align-items: start; border-top: 1px solid var(--line); padding-top: 18px; }
+@media (max-width: 760px) { .row { grid-template-columns: 1fr 1fr; } .row .info { grid-column: 1 / -1; } }
+.info h2 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+.info p { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0 0 6px; }
+.tag { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 7px; margin-bottom: 8px; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+figcaption { font-size: 12px; font-weight: 600; color: var(--muted); }
+canvas { width: 168px; height: 364px; border-radius: 22px; box-shadow: 0 0 0 1px rgba(127,127,127,.3); background: #000; }
+.reveal canvas.r { filter: brightness(14); }
+.strips { grid-column: 1 / -1; display: grid; grid-template-columns: 70px 1fr; gap: 6px 12px; align-items: center; }
+.strips .lab { font-size: 12px; font-weight: 600; color: var(--muted); text-align: right; }
+.strip { display: flex; gap: 8px; flex-wrap: wrap; }
+.strip figure { gap: 3px; }
+.strip canvas { width: 92px; height: 199px; border-radius: 12px; }
+.strip figcaption { font-size: 10.5px; font-weight: 500; }
+.strips .boost canvas { filter: brightness(14); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Ask motion · now vs proposed</h1>
+    <div class="seg" id="segSpeed"><button data-v="1">1×</button><button data-v="0.5">0.5×</button><button data-v="0.25">0.25×</button></div>
+    <div class="seg" id="segReveal"><button data-v="off">As seen</button><button data-v="on">Boost dark tones (finding 2)</button></div>
+  </div>
+  <div id="rows"></div>
+</div>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const S = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const lerp = (a, b, t) => a + (b - a) * t;
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = t => ((ax * t + bx) * t + cx) * t, Y = t => ((ay * t + by) * t + cy) * t, dX = t => (3 * ax * t + 2 * bx) * t + cx;
+  return x => { x = clamp(x); let t = x; for (let i = 0; i < 8; i++) { const d = dX(t); if (Math.abs(d) < 1e-6) break; t -= (X(t) - x) / d; } return Y(clamp(t)); };
+}
+const OUT = bezier(.23, 1, .32, 1), INOUT = bezier(.42, 0, .58, 1);
+const W = 2 * Math.PI / .45;
+const crit = (from, to, t) => t <= 0 ? from : to + (from - to) * (1 + W * t) * Math.exp(-W * t);
+function spring(dur, bounce) { const w = 2 * Math.PI / dur, z = 1 - bounce; return t => { if (t <= 0) return 0; if (z >= 1) return 1 - (1 + w * t) * Math.exp(-w * t); const wd = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t)); }; }
+const sp3 = spring(.3, 0), sp4 = spring(.4, .35), sp5 = spring(.5, .18);
+const LAV = [232, 213, 255], VIO = [180, 136, 242], DV = [157, 110, 221];
+const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${clamp(a).toFixed(4)})`;
+const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+function sparkle(ctx, cx, cy, size, rot, fill) {
+  const c = 24, reach = 21, radius = reach * 1.2, pts = [[c, c - reach], [c + reach, c], [c, c + reach], [c - reach, c]], s = size / 48;
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot); ctx.beginPath();
+  for (let k = 0; k < 4; k++) {
+    const a = pts[k], b = pts[(k + 1) % 4], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], half = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2;
+    const o = [mid[0] - c, mid[1] - c], len = Math.hypot(o[0], o[1]), h = Math.sqrt(radius * radius - half * half), ce = [mid[0] + o[0] / len * h, mid[1] + o[1] / len * h];
+    const a0 = Math.atan2(a[1] - ce[1], a[0] - ce[0]); let d = Math.atan2(b[1] - ce[1], b[0] - ce[0]) - a0; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI;
+    for (let i = 0; i <= 12; i++) { const t = a0 + d * i / 12, x = (ce[0] + Math.cos(t) * radius - 24) * s, y = (ce[1] + Math.sin(t) * radius - 24) * s; k === 0 && i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+  }
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.restore();
+}
+function band(ctx, edge, a, opts = {}) {
+  if (a <= .001) return;
+  const H = opts.H || 240, g = ctx.createLinearGradient(0, edge, 0, edge + H);
+  for (let i = 0; i <= 16; i++) { const t = i / 16, k = opts.soft ? Math.exp(-3.2 * t * t) * (1 - S((t - .75) / .25)) : 1 - S(t), c = t < .4 ? mix(LAV, VIO, t / .4) : mix(VIO, DV, (t - .4) / .6); g.addColorStop(t, rgba(c, a * .8 * k)); }
+  ctx.fillStyle = g; ctx.fillRect(0, edge, 375, H);
+}
+function card(ctx, top, shade, opts = {}) {
+  ctx.save(); ctx.beginPath(); ctx.roundRect(24, top, 327, 458, 28);
+  ctx.fillStyle = opts.light ? '#e4e4e4' : '#1c1c1c'; ctx.fill();
+  if (shade > 0) { ctx.fillStyle = `rgba(0,0,0,${clamp(shade)})`; ctx.fill(); }
+  if (opts.word) { ctx.font = '700 44px -apple-system, system-ui'; ctx.fillStyle = opts.wordColor || '#f5f5f5'; ctx.fillText('sanguine', 56, top + 72); }
+  ctx.restore();
+}
+function island(ctx, w, h, word, wordA) {
+  ctx.save(); ctx.beginPath(); ctx.roundRect(187.5 - w / 2, 11, w, h, Math.min(h / 2, 24)); ctx.fillStyle = '#000'; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.stroke(); ctx.clip();
+  if (word && wordA > .002) { ctx.globalAlpha = clamp(wordA); ctx.font = '600 15px -apple-system, system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = '#e6e6e6'; ctx.fillText(word, 187.5, 11 + 37 + (h - 37) / 2 + 5); }
+  ctx.restore();
+}
+function notch(ctx) { ctx.fillStyle = '#000'; ctx.fill(new Path2D('M76 0h223c-3.5 0-5.5 2-5.5 5.5v2C293.5 21 285 30 271 30H104C90 30 81.5 21 81.5 7.5v-2C81.5 2 79.5 0 76 0z')); }
+function label(ctx, text) { ctx.font = '600 22px -apple-system, system-ui'; ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.textAlign = 'center'; ctx.fillText(text, 187.5, 790); ctx.textAlign = 'left'; }
+const PARK = 505, CLOSE = 1.0, LOOP = 2.8;
+const cardTopClose = t => crit(-355, 150, t - CLOSE);
+
+let noiseCache = null;
+function noise() {
+  if (noiseCache) return noiseCache;
+  const c = document.createElement('canvas'); c.width = 750; c.height = 1624; const x = c.getContext('2d'), d = x.createImageData(750, 1624);
+  for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  x.putImageData(d, 0, 0); return noiseCache = c;
+}
+
+const ROWS = [
+  { n: 1, sev: 'High', title: 'Glow on close', frames: [.05, .12, .2, .3, .45].map(x => [CLOSE + x, `+${x}s`]), what: 'Now the glow is gone about 0.15s into the close, before the card has really started moving. Proposed: it fades with the card, a strong ease-out over the card spring’s 0.45s.',
+    draw(ctx, t, prop) {
+      const top = cardTopClose(t), edge = top + 458, tc = t - CLOSE;
+      const a = .62 * .55 * (tc < 0 ? 1 : prop ? 1 - OUT(tc / .45) : Math.exp(-tc / .05));
+      band(ctx, edge, a); card(ctx, top, tc < 0 ? 1 : 1 - OUT(tc / .45)); label(ctx, tc < 0 ? 'Ask open' : 'Closing');
+    } },
+  { n: 2, sev: 'High', title: 'Where the glow ends', boost: true, frames: [[0, 'boosted 14×']], what: 'Now: a smooth gradient into pure black. OLED pixels switch off at the last step, which reads as a faint line in the dark. Proposed: fine noise breaks up the steps (as the HTML grain did) and a longer, softer tail. Turn on “Boost dark tones” to see the steps.', reveal: true,
+    draw(ctx, t, prop) {
+      card(ctx, -355, 1); band(ctx, 103, .62 * .55, { soft: prop, H: prop ? 300 : 240 });
+      if (prop) {
+        const y0 = 103, h = 300, img = ctx.getImageData(0, y0, 375, h), d = img.data;
+        for (let y = 0; y < h; y++) for (let x = 0; x < 375; x++) {
+          const i = (y * 375 + x) * 4, hsh = Math.sin(x * 12.9898 + (y + y0) * 78.233) * 43758.5453, n = (hsh - Math.floor(hsh) - .5) * 3.2;
+          for (let c = 0; c < 3; c++) d[i + c] = Math.max(0, Math.min(255, d[i + c] + n));
+        }
+        ctx.putImageData(img, 0, y0);
+      }
+      label(ctx, 'Ask open, still');
+    } },
+  { n: 3, sev: 'Medium', title: 'Closing during the sparkle flight', frames: [.2, .3, .38, .45, .55].map(x => [.3 + x, `${x}s`]), what: 'You close 0.25s after opening. Now the sparkle keeps flying into the island while everything else leaves. Proposed: the flight is cancelled and the sparkle fades where it is (0.12s).',
+    draw(ctx, t, prop) {
+      const T = t - .3, close = .25;
+      const top = T < 0 ? 150 : T < close ? crit(150, -355, T) : crit(crit(150, -355, close), 150, T - close);
+      card(ctx, top, 0); island(ctx, 126, 37);
+      if (T >= 0) {
+        const k = OUT(T / .5), cy = lerp(656, 29.5, k), size = lerp(50, 14, k);
+        let a = T < .5 ? (k > .85 ? 1 - (k - .85) / .15 : 1) : 0;
+        if (prop && T > close) { const kc = OUT(close / .5); a = 1 - OUT((T - close) / .12); sparkle(ctx, 187.5, lerp(656, 29.5, kc), lerp(50, 14, kc), kc * Math.PI / 2, rgba(VIO, a)); }
+        else if (a > 0) sparkle(ctx, 187.5, cy, size, k * Math.PI / 2, rgba(VIO, a));
+      }
+      label(ctx, T < 0 ? 'Release' : T < close ? 'Opening' : 'Closed at 0.25s');
+    } },
+  { n: 4, sev: 'Medium', title: 'Notch word on close', frames: [.04, .08, .12, .16, .2].map(x => [CLOSE + x, `+${x}s`]), what: 'Now the word stays where it was for 0.2s while the card drops away, floating in mid-air. Proposed: it rides down with the card and is gone within 0.12s.',
+    draw(ctx, t, prop) {
+      const top = cardTopClose(t), tc = t - CLOSE; card(ctx, top, tc < 0 ? 1 : 1 - OUT(tc / .45)); notch(ctx);
+      const a = tc < 0 ? 1 : prop ? 1 - OUT(tc / .12) : 1 - OUT(tc / .2);
+      const y = prop ? (32 + top + 458) / 2 : (32 + 103) / 2;
+      if (a > .002) { ctx.globalAlpha = a; ctx.font = '600 15px -apple-system, system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = '#e6e6e6'; ctx.fillText('sanguine', 187.5, y + 5); ctx.globalAlpha = 1; ctx.textAlign = 'left'; }
+      label(ctx, tc < 0 ? 'Ask open' : 'Closing');
+    } },
+  { n: 5, sev: 'Medium', title: 'Island on close', frames: [.04, .08, .12, .18, .3].map(x => [CLOSE + x, `+${x}s`]), what: 'Now the island shrinks while its word is still fading, so the word gets clipped mid-fade. Proposed: the word leaves first (0.12s), then the island shrinks from about 0.1s, the reverse of how it opens.',
+    draw(ctx, t, prop) {
+      const top = cardTopClose(t), tc = t - CLOSE; card(ctx, top, tc < 0 ? 1 : 1 - OUT(tc / .45));
+      const st = prop ? Math.max(0, tc - .1) : tc, k = tc < 0 ? 0 : sp3(st);
+      const w = lerp(156, 126, k), h = lerp(69, 37, k), wa = tc < 0 ? 1 : prop ? 1 - OUT(tc / .12) : 1 - OUT(tc / .2);
+      island(ctx, w, h, 'sanguine', wa); label(ctx, tc < 0 ? 'Ask open' : 'Closing');
+    } },
+  { n: 6, sev: 'Low', title: 'Card darkening on close (light mode)', frames: [.1, .2, .3, .4, .5].map(x => [CLOSE + x, `+${x}s`]), what: 'Now: ease-in-out over 0.5s, so the card is still darkish after it has landed. Proposed: strong ease-out over 0.45s, matched to the card spring.',
+    light: true,
+    draw(ctx, t, prop) {
+      ctx.fillStyle = '#f6f6f6'; ctx.fillRect(0, 0, 375, 812);
+      const top = cardTopClose(t), tc = t - CLOSE, sh = tc < 0 ? 1 : prop ? 1 - OUT(tc / .45) : 1 - INOUT(tc / .5);
+      card(ctx, top, sh, { light: true }); ctx.font = '600 22px -apple-system, system-ui'; ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.textAlign = 'center'; ctx.fillText(tc < 0 ? 'Ask open' : 'Closing', 187.5, 790); ctx.textAlign = 'left';
+    } },
+  { n: 7, sev: 'Low', title: 'Island bump vs sparkle landing', frames: [.48, .52, .58, .64, .72].map(x => [.3 + x, `${x}s`]), what: 'With a 120ms main-thread hitch (common at open). Now the bump runs on its own timer, so it lands late after the sparkle has arrived. Proposed: the bump fires when the flight completes.',
+    draw(ctx, t, prop) {
+      const T = t - .3; card(ctx, T < 0 ? 150 : crit(150, -355, T), 0);
+      const land = .5, bumpAt = prop ? land : land + .12, bt = T - bumpAt, bump = bt >= 0 && bt < .1 ? 1 : 0;
+      const kb = bt < 0 ? 0 : bt < .1 ? sp4(bt) : 1 - sp5(bt - .1);
+      island(ctx, 126 + 40 * clamp(kb, 0, 1.3), 37 + 3 * clamp(kb, 0, 1.3));
+      if (T >= 0 && T < land) { const k = OUT(T / land); sparkle(ctx, 187.5, lerp(656, 29.5, k), lerp(50, 14, k), k * Math.PI / 2, rgba(VIO, k > .85 ? 1 - (k - .85) / .15 : 1)); }
+      label(ctx, T < 0 ? 'Release' : bump ? 'Bump' : T < land ? 'Flying' : 'Landed');
+    } },
+  { n: 8, sev: 'Low', title: 'Text turning light (light mode)', frames: [.26, .3, .32, .34, .4].map(x => [.6 + x, `${x}s`]), what: 'As the card darkens on open, the word swaps from dark to light. Now it switches in a single frame at half-time, which blinks. Proposed: it crossfades over the middle 0.2s.',
+    light: true,
+    draw(ctx, t, prop) {
+      ctx.fillStyle = '#f6f6f6'; ctx.fillRect(0, 0, 375, 812);
+      const T = t - .6, sh = T < 0 ? 0 : S(T / .65), top = 150 - 220 * (T < 0 ? 0 : OUT(T / .45));
+      const k = prop ? S((T - .225) / .2) : (T > .325 ? 1 : 0);
+      card(ctx, top, sh, { light: true, word: true, wordColor: rgba(mix([18, 18, 18], [245, 245, 245], k)) });
+      ctx.font = '600 22px -apple-system, system-ui'; ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.textAlign = 'center'; ctx.fillText(T < 0 ? 'Release' : 'Darkening', 187.5, 790); ctx.textAlign = 'left';
+    } }
+];
+
+const cells = [];
+for (const r of ROWS) {
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<div class="info"><span class="tag">${r.n} · ${r.sev}</span><h2>${r.title}</h2><p>${r.what}</p></div>
+    <figure><canvas width="375" height="812" class="${r.reveal ? 'r' : ''}"></canvas><figcaption>Now</figcaption></figure>
+    <figure><canvas width="375" height="812" class="${r.reveal ? 'r' : ''}"></canvas><figcaption>Proposed</figcaption></figure>`;
+  $('rows').appendChild(row);
+  row.querySelectorAll('canvas').forEach((c, i) => cells.push({ r, ctx: c.getContext('2d'), prop: i === 1 }));
+  const strips = document.createElement('div'); strips.className = 'strips';
+  for (const prop of [false, true]) {
+    const lab = document.createElement('div'); lab.className = 'lab'; lab.textContent = prop ? 'Proposed' : 'Now';
+    const strip = document.createElement('div'); strip.className = 'strip' + (r.boost ? ' boost' : '');
+    for (const [t, cap] of r.frames) {
+      const f = document.createElement('figure'); f.innerHTML = `<canvas width="375" height="812"></canvas><figcaption>${cap}</figcaption>`;
+      const ctx = f.querySelector('canvas').getContext('2d'); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 375, 812); r.draw(ctx, t, prop);
+      strip.appendChild(f);
+    }
+    strips.append(lab, strip);
+  }
+  row.appendChild(strips);
+}
+let speed = 1, clock = 0, last = performance.now();
+function frame(now) {
+  clock = (clock + Math.min(.05, (now - last) / 1000) * speed) % LOOP; last = now;
+  for (const c of cells) { const ctx = c.ctx; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 375, 812); c.r.draw(ctx, clock, c.prop); }
+  requestAnimationFrame(frame);
+}
+function seg(id, get, set) {
+  const el = $(id), sync = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === get())));
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); sync(); }); sync();
+}
+let reveal = false;
+seg('segSpeed', () => String(speed), v => speed = +v);
+seg('segReveal', () => reveal ? 'on' : 'off', v => { reveal = v === 'on'; document.body.classList.toggle('reveal', reveal); });
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

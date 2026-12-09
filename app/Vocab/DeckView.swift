@@ -51,8 +51,15 @@ struct DeckView: View {
     @State private var askGlowPhase = AskGlowPhase.idle
     @State private var askShade = 0.0
     @State private var askInkLight = false
+    @State private var askFlightTask: Task<Void, Never>?
+    @State private var askLandTick = 0
+    @State private var cardProbe = OffsetProbe()
+    @State private var askPullBase: CGFloat?
     @State private var askHintGone = false
-    @State private var askBump = false
+    @State private var askHintFrame = CGRect.zero
+    @State private var askFlight = false
+    @State private var askFlying = false
+    @State private var askFlightFade = false
     @State private var askCrossed = false
     @State private var askCrossTaps = 0
     @State private var flying: [FlyingCard] = []
@@ -120,23 +127,22 @@ struct DeckView: View {
                         if !over { askCrossed = false }
                         else if !askOpen && !askCrossed { askCrossed = true; askCrossTaps += 1 }
                     }
-                    .onChange(of: askCrossed) { _, crossed in
-                        guard !askOpen else { return }
-                        withAnimation(.spring(duration: 0.4, bounce: reduceMotion ? 0 : 0.35)) { askBump = crossed }
-                    }
                     .onChange(of: askOpen) { _, open in askOpenChanged(open) }
                     .task(id: askOpen) {
-                        guard askOpen else { return }
-                        try? await Task.sleep(for: .seconds(AskGlow.settle))
-                        withAnimation(.spring(duration: 0.3, bounce: 0)) { askBump = false }
-                    }
-                    .task(id: askOpen) {
-                        try? await Task.sleep(for: .seconds((reduceMotion ? 0.3 : askOpen ? 0.65 : 0.5) / 2))
+                        try? await Task.sleep(for: .seconds((reduceMotion ? 0.3 : askOpen ? 0.65 : 0.45) / 2))
                         askInkLight = askOpen
                     }
             }
             deck(words: words, i: i)
                 .ignoresSafeArea(.keyboard)
+            if !words.isEmpty {
+                AskGlow(pull: askProgress, commit: askCommit, open: askOpen, crossed: askCrossed,
+                        phase: askGlowPhase, restBottom: askRestBottom, parkDistance: askParkDistance,
+                        island: IslandGeometry.current, bleed: true)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
             if !words.isEmpty {
                 let still = offset == .zero && flying.isEmpty && dust == nil
                 askPanel(word: panelWord(words: words, i: i))
@@ -151,7 +157,8 @@ struct DeckView: View {
         }
         .background(Theme.page.ignoresSafeArea())
         .overlay(alignment: .topLeading) { LaunchWarmup() }
-        .overlay(alignment: .topLeading) { islandBump }
+        .overlay(alignment: .topLeading) { askFlightLayer }
+        .overlay(alignment: .topLeading) { askIslandLayer }
         .overlay { dustLayer }
         .overlay { ghostLayer }
         .islandSearch(isPresented: $showSearch, parked: $searchParked, closesInstantly: searchClosesInstantly) {
@@ -278,7 +285,8 @@ struct DeckView: View {
                                   onUnpark: unpark,
                                   onTap: { tapCard(words[i]) },
                                   onLongPress: longPress,
-                                  onHandOff: { dir, v in flip(dir, velocity: v, words: words, i: i, width: width) }) { dir in
+                                  onHandOff: { dir, v in flip(dir, velocity: v, words: words, i: i, width: width) },
+                                  probe: cardProbe) { dir in
                             handle(dir, words: words, i: i)
                         } content: {
                             face(words[i], flipped: flipped)
@@ -826,7 +834,8 @@ struct DeckView: View {
     }
 
     private func pullAsk(_ dy: CGFloat) {
-        let base = -askParkDistance
+        if askPullBase == nil { askPullBase = cardProbe.value.height }
+        let base = askPullBase ?? -askParkDistance
         let y = dy >= 0 ? min(0, base + dy) : base - rubberBand(-dy, limit: 60)
         var tx = Transaction()
         tx.disablesAnimations = true
@@ -834,6 +843,7 @@ struct DeckView: View {
     }
 
     private func releaseAsk(_ dy: CGFloat, _ vy: CGFloat) {
+        askPullBase = nil
         let home = vy > 700 || (dy > 110 && vy > -300)
         let target: CGFloat = home ? 0 : -askParkDistance
         if home {
@@ -888,12 +898,6 @@ struct DeckView: View {
             .accessibilityHidden(true)
     }
 
-    private static let askInk = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 194 / 255, green: 161 / 255, blue: 238 / 255, alpha: 1)
-            : UIColor(red: 139 / 255, green: 86 / 255, blue: 200 / 255, alpha: 1)
-    })
-
     private var askHint: some View {
         let q = min(1, max(0, askProgress / max(askCommit, 0.01)))
         let armed = askCrossed && !askOpen
@@ -901,18 +905,14 @@ struct DeckView: View {
             AISparkle(size: 50, muted: true).opacity(1 - q)
             AISparkle(size: 50).opacity(q)
         }
+        .compositingGroup()
+        .rotationEffect(.degrees(reduceMotion ? 0 : 45 * (1 - q)))
         .animation(.spring(duration: 0.3, bounce: 0.3)) {
             $0.scaleEffect(armed && !reduceMotion ? 1.1 : 1)
         }
         .scaleEffect(reduceMotion ? 1 : 0.5 + 0.5 * q)
         .frame(width: bookmarkSize, height: bookmarkSize)
-        .overlay(alignment: .top) {
-            Text("Drag up to ask AI")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.ink3.mix(with: Self.askInk, by: q))
-                .fixedSize()
-                .offset(y: bookmarkSize + 2)
-        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { askHintFrame = $0 }
         .blur(radius: 4 * (1 - q) + (askHintGone ? 2 : 0))
         .opacity(askHintGone ? 0 : q)
         .offset(y: reduceMotion ? 0 : -18 * (1 - q))
@@ -923,28 +923,79 @@ struct DeckView: View {
     }
 
     private func askOpenChanged(_ open: Bool) {
+        askPullBase = nil
         if open {
-            withAnimation(.strongEaseOut(0.18)) { askHintGone = true }
-        } else {
-            withAnimation(.spring(duration: 0.3, bounce: 0)) { askBump = false }
+            let flies = !reduceMotion && askHintFrame != .zero && askProgress >= askCommit * 0.9
+            if flies { flyHome() } else { withAnimation(.strongEaseOut(0.18)) { askHintGone = true } }
+        } else if askFlight {
+            askFlightTask?.cancel()
+            withAnimation(.strongEaseOut(0.12)) { askFlightFade = true }
+            askFlightTask = Task { @MainActor in
+                guard (try? await Task.sleep(for: .seconds(0.12))) != nil else { return }
+                endFlight()
+            }
         }
-        let curve = Animation.timingCurve(0.42, 0, 0.58, 1, duration: reduceMotion ? 0.3 : open ? 0.65 : 0.5)
+        let duration = reduceMotion ? 0.3 : open ? 0.65 : 0.45
+        let curve = open ? Animation.timingCurve(0.42, 0, 0.58, 1, duration: duration)
+                         : Animation.timingCurve(0.23, 1, 0.32, 1, duration: duration)
         withAnimation(curve) { askShade = open ? 1 : 0 }
     }
 
+    private func endFlight() {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            askFlight = false
+            askFlying = false
+            askFlightFade = false
+        }
+    }
+
+    private func flyHome() {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            askHintGone = true
+            askFlight = true
+            askFlying = false
+            askFlightFade = false
+        }
+        askFlightTask?.cancel()
+        askFlightTask = Task { @MainActor in
+            guard (try? await Task.sleep(for: .milliseconds(16))) != nil else { return }
+            withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.5)) { askFlying = true }
+            withAnimation(.easeOut(duration: 0.08).delay(0.42)) { askFlightFade = true }
+            guard (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
+            askLandTick += 1
+            guard (try? await Task.sleep(for: .seconds(0.05))) != nil else { return }
+            endFlight()
+        }
+    }
+
     @ViewBuilder
-    private var islandBump: some View {
-        let g = IslandGeometry.current
-        if g.hasIsland && !words.isEmpty {
-            let w = g.rest.width + (askBump ? 26 : 0), h = g.rest.height + (askBump ? 4 : 0)
-            Capsule()
-                .fill(.black)
-                .frame(width: w, height: h)
-                .position(x: g.rest.midX, y: g.rest.minY + h / 2)
-                .opacity(askBump ? 1 : 0)
+    private var askFlightLayer: some View {
+        if askFlight {
+            let g = IslandGeometry.current
+            AISparkle(size: 50)
+                .scaleEffect(askFlying ? 14 / 50 : 1)
+                .rotationEffect(.degrees(askFlying ? 90 : 0))
+                .position(askFlying ? CGPoint(x: g.rest.midX, y: g.rest.midY)
+                                    : CGPoint(x: askHintFrame.midX, y: askHintFrame.midY))
+                .opacity(askFlightFade ? 0 : 1)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private var askIslandLayer: some View {
+        let g = IslandGeometry.current
+        let words = self.words
+        if !words.isEmpty {
+            AskIsland(geometry: g, inviting: askCrossed && !askOpen, open: askOpen,
+                      word: panelWord(words: words, i: min(index, words.count - 1)).text,
+                      peekBottom: askRestBottom + offset.height, landed: askLandTick)
         }
     }
 

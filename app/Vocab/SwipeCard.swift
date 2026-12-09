@@ -4,6 +4,26 @@ enum SwipeDirection: Hashable {
     case left, right, up, down
 }
 
+@MainActor
+final class OffsetProbe {
+    var value: CGSize = .zero
+}
+
+struct ProbedOffset: ViewModifier, Animatable {
+    var offset: CGSize
+    let probe: OffsetProbe
+
+    nonisolated var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(offset.width, offset.height) }
+        set { offset = CGSize(width: newValue.first, height: newValue.second) }
+    }
+
+    func body(content: Content) -> some View {
+        probe.value = offset
+        return content.offset(offset)
+    }
+}
+
 struct SwipeCard<Content: View>: View {
     @Binding var offset: CGSize
     var allowed: Set<SwipeDirection>
@@ -19,11 +39,14 @@ struct SwipeCard<Content: View>: View {
     var onTap: (() -> Void)? = nil
     var onLongPress: (() -> Void)? = nil
     var onHandOff: ((SwipeDirection, _ velocity: CGFloat) -> Void)? = nil
+    var probe: OffsetProbe? = nil
     var onSwipe: (SwipeDirection) -> Void
     @ViewBuilder var content: () -> Content
 
     @State private var axis: Axis?
     @State private var parkedBase: CGSize?
+    @State private var grabBase: CGSize?
+    @State private var ownProbe = OffsetProbe()
     @State private var commits = 0
     @State private var pressed = false
     @State private var holdTask: Task<Void, Never>?
@@ -42,7 +65,7 @@ struct SwipeCard<Content: View>: View {
                 .scaleEffect(pressed ? 0.98 : 1)
                 .animation(.spring(duration: 0.2, bounce: 0), value: pressed)
                 .scaleEffect(holding ? 0.98 : 1)
-                .offset(offset)
+                .modifier(ProbedOffset(offset: offset, probe: probe ?? ownProbe))
                 .rotationEffect(.degrees(tilt ? Double(offset.width / geo.size.width) * 10 : 0), anchor: .bottom)
                 .gesture(drag(in: geo.size))
                 .sensoryFeedback(.impact(weight: .light), trigger: commits)
@@ -65,7 +88,7 @@ struct SwipeCard<Content: View>: View {
                 if parked {
                     if parkedBase == nil {
                         guard hypot(t.width, t.height) >= 8 else { return }
-                        parkedBase = offset
+                        parkedBase = (probe ?? ownProbe).value
                     }
                     guard let base = parkedBase else { return }
                     let dy = t.height
@@ -93,7 +116,10 @@ struct SwipeCard<Content: View>: View {
                 }
                 cancelHold()
                 pressed = false
-                if axis == nil { axis = abs(t.height) > abs(t.width) * 1.5 ? .vertical : .horizontal }
+                if axis == nil {
+                    axis = abs(t.height) > abs(t.width) * 1.5 ? .vertical : .horizontal
+                    grabBase = (probe ?? ownProbe).value
+                }
                 guard let axis else { return }
                 let raw = axis == .horizontal ? t.width : t.height
                 let limit = axis == .horizontal ? size.width : size.height
@@ -115,8 +141,10 @@ struct SwipeCard<Content: View>: View {
                 }
                 var tx = Transaction()
                 tx.disablesAnimations = true
+                let base = grabBase ?? .zero
                 withTransaction(tx) {
-                    offset = axis == .horizontal ? CGSize(width: tracked, height: 0) : CGSize(width: 0, height: tracked)
+                    offset = axis == .horizontal ? CGSize(width: base.width + tracked, height: 0)
+                                                 : CGSize(width: 0, height: base.height + tracked)
                 }
             }
             .onEnded { value in
@@ -149,6 +177,7 @@ struct SwipeCard<Content: View>: View {
                     return
                 }
                 self.axis = nil
+                grabBase = nil
                 let raw = axis == .horizontal ? value.translation.width : value.translation.height
                 let velocity = axis == .horizontal ? value.velocity.width : value.velocity.height
                 let current = axis == .horizontal ? offset.width : offset.height
