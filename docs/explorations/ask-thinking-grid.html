@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Thinking Grid</title>
+<style>
+:root { --fg: #ededed; --bg: #0b0b0b; --muted: #9a9a9a; --line: rgba(127,127,127,.28); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { display: flex; flex-direction: column; }
+.bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; }
+.btn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; min-width: 74px; }
+.btn.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 9px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.scrub { flex: 1 1 220px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.scrub input { flex: 1; accent-color: var(--fg); }
+.marks { font-size: 11px; color: var(--muted); }
+details { position: relative; }
+details summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); list-style: none; }
+details .inner { position: absolute; right: 0; top: 28px; z-index: 5; display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: #161616; }
+.grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; padding: 0 16px 14px; align-items: center; }
+.cell { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cell iframe { display: block; border: 0; background: transparent; }
+.cell .name { font-size: 13px; font-weight: 600; height: 18px; }
+@media (max-width: 760px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: auto; align-items: start; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button class="btn primary" id="pp">Pause</button>
+  <button class="btn" id="replay">Replay</button>
+  <div class="seg" id="segWait" aria-label="Artificial delay"><button data-v="1.5">Wait 1.5s</button><button data-v="2.4">2.4s</button><button data-v="4">4s</button></div>
+  <div class="seg" id="segSpeed"><button data-v="1">1×</button><button data-v="0.5">0.5×</button><button data-v="0.25">0.25×</button><button data-v="0.1">0.1×</button></div>
+  <div class="scrub"><input type="range" id="scrub" min="0" max="6" step="0.001" value="0" aria-label="Time"><span id="tlab">0.00s</span></div>
+  <details><summary>More</summary><div class="inner">
+    <div class="seg" id="segLook"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+    <div class="seg" id="segDevice"><button data-v="di">Dynamic Island</button><button data-v="notch">Notch</button></div>
+    <div class="marks">Space pause · ←/→ step a frame · R replay</div>
+  </div></details>
+</div>
+<div class="grid" id="grid"></div>
+<script>
+(() => {
+const NAMES = ['Gather', 'Breathe', 'Tide', 'Drift', 'Grain'];
+const TAP = .8, AFTER = 2.8;
+const st = { T: 0, speed: 1, paused: false, look: 'dark', device: 'di', think: 2.4 };
+const grid = document.getElementById('grid'), frames = [];
+NAMES.forEach((n, i) => {
+  const cell = document.createElement('div'); cell.className = 'cell';
+  cell.innerHTML = `<iframe title="${n}" src="ask-thinking.html?embed=1&v=${i + 1}"></iframe><div class="name">${n}</div>`;
+  grid.appendChild(cell); frames.push(cell.querySelector('iframe'));
+});
+function size() {
+  const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length, gs = getComputedStyle(grid);
+  const w = (grid.clientWidth - parseFloat(gs.paddingLeft) - parseFloat(gs.paddingRight) - 12 * (cols - 1)) / cols;
+  const h = cols === 5 ? grid.clientHeight - parseFloat(gs.paddingBottom) - 26 : innerHeight * .7;
+  const k = Math.max(.1, Math.min(w / 395, h / 832));
+  frames.forEach(f => { f.style.width = (395 * k).toFixed(1) + 'px'; f.style.height = (832 * k).toFixed(1) + 'px'; });
+}
+addEventListener('resize', size); size();
+const span = () => TAP + st.think + AFTER;
+const scrub = document.getElementById('scrub'), tlab = document.getElementById('tlab'), pp = document.getElementById('pp');
+function send() {
+  const m = { T: st.T, look: st.look, device: st.device, think: st.think };
+  frames.forEach(f => f.contentWindow && f.contentWindow.postMessage(m, '*'));
+  scrub.max = span().toFixed(3); scrub.value = st.T.toFixed(3); tlab.textContent = st.T.toFixed(2) + 's';
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (!st.paused) { st.T += dt * st.speed; if (st.T > span()) st.T = 0; }
+  send();
+  requestAnimationFrame(frame);
+}
+const q = new URLSearchParams(location.search);
+if (q.get('T') != null) { st.T = +q.get('T'); st.paused = true; }
+requestAnimationFrame(frame);
+function setPaused(p) { st.paused = p; pp.textContent = p ? 'Play' : 'Pause'; }
+pp.onclick = () => setPaused(!st.paused);
+document.getElementById('replay').onclick = () => { st.T = 0; setPaused(false); };
+scrub.addEventListener('input', () => { setPaused(true); st.T = +scrub.value; });
+function seg(id, get, set) {
+  const el = document.getElementById(id), sync = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === get())));
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); sync(); }); sync();
+}
+setPaused(st.paused);
+seg('segSpeed', () => String(st.speed), v => { st.speed = +v; });
+seg('segWait', () => String(st.think), v => { st.think = +v; st.T = 0; });
+seg('segLook', () => st.look, v => { st.look = v; });
+seg('segDevice', () => st.device, v => { st.device = v; st.T = 0; });
+document.addEventListener('keydown', e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range') return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === ' ') { e.preventDefault(); setPaused(!st.paused); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); setPaused(true); st.T = Math.min(span(), st.T + 1 / 60); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); setPaused(true); st.T = Math.max(0, st.T - 1 / 60); }
+  else if (e.key === 'r' || e.key === 'R') { st.T = 0; setPaused(false); }
+});
+})();
+</script>
+</body>
+</html>

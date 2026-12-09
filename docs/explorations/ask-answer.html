@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Answer</title>
+<style>
+:root { --fg: var(--foreground, #161616); --bg: var(--background, #ffffff); --muted: var(--muted-foreground, #6b6b6b); --line: var(--border, rgba(127,127,127,.28)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); } }
+:root[data-theme="dark"] { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 76px 16px 24px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; align-items: start; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; gap: 20px; } aside { order: 2; } }
+aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 12px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.rule { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+.vname { font-size: 15px; font-weight: 600; margin: 4px 0 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.btn.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); min-width: 70px; }
+.seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 9px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.scrub { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.scrub input { flex: 1; accent-color: var(--fg); }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.stagecol { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.phonebox { position: relative; }
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 62px; background: #0a0a0a; padding: 10px; transform-origin: top left;
+  box-shadow: 0 30px 60px rgba(0,0,0,.25), inset 0 0 0 1.5px #2a2a2a;
+  --glass: rgba(255,255,255,.07); --spec: rgba(255,255,255,.5); --spec2: rgba(255,255,255,.22); --page: #000; --card: #1c1c1c; --control: #292929; --ink: #f5f5f5; --ink2: #ccc; --ink3: #999; --ink4: #6b6b6b; }
+.phone[data-look="light"] { --glass: rgba(255,255,255,.55); --spec: rgba(255,255,255,.95); --spec2: rgba(255,255,255,.6); --page: #f6f6f6; --card: #e4e4e4; --control: #d5d5d5; --ink: #121212; --ink2: #333; --ink3: #595959; --ink4: #808080; }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 52px; overflow: hidden; background: var(--page); color: var(--ink); isolation: isolate; user-select: none; -webkit-user-select: none; }
+canvas.fx { position: absolute; left: 0; top: 0; width: 375px; height: 812px; pointer-events: none; }
+#band { z-index: 1; }
+.sb { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 4px 36px 0 48px; font-size: 16px; font-weight: 600; z-index: 20; color: #f5f5f5; }
+.phone[data-device="notch"] .sb { height: 44px; padding: 0 22px 0 34px; font-size: 15px; }
+.sb .bat { width: 25px; height: 12px; border-radius: 4px; border: 1px solid rgba(245,245,245,.45); position: relative; }
+.sb .bat::after { content: ""; position: absolute; inset: 1.5px; right: 5px; border-radius: 2px; background: #f5f5f5; }
+#notch { position: absolute; left: 0; top: 0; width: 375px; height: 32px; z-index: 30; pointer-events: none; display: none; }
+.phone[data-device="notch"] #notch { display: block; }
+.phone[data-device="notch"] #pill { display: none; }
+#pill { position: absolute; left: 50%; background: #000; z-index: 21; overflow: hidden; }
+.iw { position: absolute; font-size: 15px; line-height: 18px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; color: #e6e6e6; transform: translate(-50%, -50%); }
+.think { display: flex; align-items: center; gap: 6px; }
+.think svg { width: 14px; height: 14px; overflow: visible; flex: none; }
+.think span { color: transparent; -webkit-background-clip: text; background-clip: text; }
+#nword, #nthink { z-index: 21; display: none; }
+.phone[data-device="notch"] #nword, .phone[data-device="notch"] #nthink { display: flex; }
+#card { position: absolute; left: 24px; top: 150px; width: 327px; height: 458px; border-radius: 28px; background-color: #000; z-index: 5; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+#panel { position: absolute; left: 0; right: 0; z-index: 3; }
+#presets { position: absolute; left: 44px; right: 44px; top: 24px; display: flex; flex-direction: column; gap: 26px; }
+.preset { font-size: 20px; font-weight: 500; line-height: 25px; color: var(--ink3); text-align: center; letter-spacing: -.3px; }
+#q { position: absolute; left: 36px; right: 36px; top: 32px; font-size: 24px; font-weight: 600; line-height: 29px; letter-spacing: -.4px; opacity: 0; }
+#ans { position: absolute; left: 36px; right: 36px; top: 117px; font-size: 20px; font-weight: 500; line-height: 28px; letter-spacing: -.3px; color: var(--ink2); }
+#ans span { opacity: 0; display: inline-block; white-space: pre; }
+#fups { position: absolute; left: 16px; right: 0; bottom: 178px; display: flex; gap: 8px; overflow: hidden; }
+.fup { flex: none; width: 150px; padding: 12px 14px; border-radius: 16px; background: var(--card); font-size: 15px; font-weight: 500; line-height: 19px; color: var(--ink2); opacity: 0; }
+#ans b { font-weight: 600; color: var(--ink); }
+.comp { position: absolute; left: 16px; right: 16px; bottom: 42px; height: 121px; padding: 14px 12px 12px; }
+.comp .field { font-size: 22px; font-weight: 600; line-height: 27px; letter-spacing: -.3px; color: var(--ink4); text-align: center; padding: 6px 8px 0; height: 33px; }
+.comp .keys { display: flex; align-items: center; margin-top: 14px; }
+.comp .key { position: relative; width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; color: var(--ink);
+  background: var(--glass); -webkit-backdrop-filter: blur(6px) saturate(1.8) brightness(1.12); backdrop-filter: blur(6px) saturate(1.8) brightness(1.12);
+  box-shadow: inset 0 0 6px rgba(255,255,255,.05), 0 2px 10px rgba(0,0,0,.18); }
+.comp .key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(135deg, var(--spec) 0%, rgba(255,255,255,.06) 38%, rgba(255,255,255,.03) 62%, var(--spec2) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.comp .key.send { margin-left: auto; }
+.home { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--ink); z-index: 20; }
+body.embed { padding: 0; overflow: hidden; background: transparent; }
+body.embed main { display: block; max-width: none; }
+body.embed aside, body.embed .proto-picker { display: none; }
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+.proto-picker-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+</style>
+</head>
+<body>
+<nav class="proto-picker" aria-label="Answer options" data-position="top">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Now</button>
+  <button class="proto-picker-item">Out</button>
+  <button class="proto-picker-item">Follow</button>
+  <button class="proto-picker-item">Home</button>
+  <button class="proto-picker-item">Ink</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+<main>
+<aside>
+  <div class="num">Ask AI · Answer</div>
+  <h1 class="vname" id="vname"></h1>
+  <p class="rule" id="rule"></p>
+  <div class="row"><button class="btn primary" id="pp">Pause</button><button class="btn" id="replay">Replay</button></div>
+  <div class="seg" id="segSpeed"><button data-v="1">1×</button><button data-v="0.5">0.5×</button><button data-v="0.25">0.25×</button><button data-v="0.1">0.1×</button></div>
+  <div class="scrub"><input type="range" id="scrub" min="0" max="6" step="0.001" value="0" aria-label="Time"><span id="tlab">0.00s</span></div>
+  <details class="more"><summary>More</summary><div class="inner">
+    <div class="seg" id="segLook"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+    <div class="seg" id="segDevice"><button data-v="di">Dynamic Island</button><button data-v="notch">Notch</button></div>
+    <div class="rule">Space pause · ←/→ step a frame · 1–5 switch</div>
+  </div></details>
+</aside>
+<div class="stagecol">
+  <div class="phonebox" id="phonebox">
+    <div class="phone" id="phone" data-look="dark" data-device="di">
+      <div class="screen" id="screen">
+        <canvas class="fx" id="band" width="750" height="1624"></canvas>
+        <div class="sb"><span>9:41</span><span class="bat"></span></div>
+        <div id="panel">
+          <div id="presets">
+            <div class="preset">How would I use it in conversation?</div>
+            <div class="preset" id="picked">How is it different from its closest synonyms?</div>
+            <div class="preset">Give me three sentences that use it well.</div>
+            <div class="preset">Quiz me on it.</div>
+          </div>
+          <div id="q">How is it different from its closest synonyms?</div>
+          <div id="ans"></div>
+          <div id="fups"><div class="fup">Use buoyant in a sentence</div><div class="fup">Which of these is most formal?</div><div class="fup">Quiz me on these</div></div>
+          <div class="comp">
+            <div class="field">Ask anything…</div>
+            <div class="keys">
+              <div class="key"><svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5"/><path d="M3 8a5 5 0 0 0 10 0M8 13v2"/></svg></div>
+              <div class="key send"><svg width="21" height="21" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5V2.5M3.5 7L8 2.5 12.5 7"/></svg></div>
+            </div>
+          </div>
+        </div>
+        <div id="card"></div>
+        <div id="pill"><span class="iw" id="iword">sanguine</span><span class="iw think" id="ithink"></span></div>
+        <span class="iw" id="nword">sanguine</span>
+        <span class="iw think" id="nthink"></span>
+        <svg id="notch" viewBox="0 0 375 32"><path fill="#000" d="M76 0h223c-3.5 0-5.5 2-5.5 5.5v2C293.5 21 285 30 271 30H104C90 30 81.5 21 81.5 7.5v-2C81.5 2 79.5 0 76 0z"/></svg>
+        <div class="home"></div>
+      </div>
+    </div>
+  </div>
+</div>
+</main>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const S = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const lerp = (a, b, t) => a + (b - a) * t;
+function bezier(x1, y1, x2, y2) {
+  const f = (a, b, u) => 3 * (1 - u) * (1 - u) * u * a + 3 * (1 - u) * u * u * b + u * u * u;
+  return t => { if (t <= 0) return 0; if (t >= 1) return 1; let lo = 0, hi = 1, u = t;
+    for (let i = 0; i < 24; i++) { u = (lo + hi) / 2; if (f(x1, x2, u) < t) lo = u; else hi = u; } return f(y1, y2, u); };
+}
+const out = bezier(.23, 1, .32, 1), inOut = bezier(.42, 0, .58, 1);
+
+const NAMES = ['Now', 'Out', 'Follow', 'Home', 'Ink'];
+const RULES = [
+  'The glow eases down from its breath to a low rest while the answer streams.',
+  'The glow fades out as the first word appears, leaving nothing on screen but the text.',
+  'The glow keeps breathing while words stream, then fades as the last word settles.',
+  'The glow gathers up into the island and goes out as the word returns.',
+  'The glow fades; each new word lands a little brighter, then settles into the text colour.'];
+const NOW = 0, OUT = 1, FOLLOW = 2, HOME = 3, INK = 4;
+const TAP = -1.2, BREATH = 2.4, THINK = 2.4, ANS = 1.2, STEP = .02, RISE = .5;
+let END = 6.2;
+const ANSWER = 'Sanguine is hopeful in a calm, steady way. <b>Optimistic</b> is the plain everyday word; <b>buoyant</b> adds lightness that bounces back; <b>upbeat</b> is casual and chatty. Sanguine sounds measured, a little formal, and often hints that the hope persists despite the odds.';
+const WORDS = ANSWER.split(' ');
+$('ans').innerHTML = ANSWER.replace(/<b>/g, '\u0001').replace(/<\/b>/g, '\u0002').split(' ').map(w => {
+  const bold = w.includes('\u0001') || w.includes('\u0002'); const t = w.replace(/[\u0001\u0002]/g, '');
+  return bold ? `<span><b>${t}</b> </span>` : `<span>${t} </span>`; }).join('');
+const spans = [...$('ans').children];
+
+const st = { v: 0, look: 'dark', device: 'di', T: 0, speed: 1, paused: false };
+let G = null, PARK = 505;
+function setGeo() {
+  const di = st.device === 'di';
+  G = { di, safeTop: di ? 59 : 44, rest: di ? { y: 11, w: 126, h: 37 } : { y: 3, w: 120, h: 24 } };
+  PARK = 608 - G.safeTop - 44;
+  $('panel').style.top = (G.safeTop + 56) + 'px'; $('panel').style.height = 812 - G.safeTop - 56 + 'px';
+  $('card').style.transform = `translateY(${-PARK}px)`;
+  $('phone').dataset.device = st.device;
+}
+
+function sparklePath(cx, cy, size, rot) {
+  const c = 24, reach = 21, radius = reach * 1.2, pts = [[c, c - reach], [c + reach, c], [c, c + reach], [c - reach, c]];
+  const pts2 = [];
+  for (let k = 0; k < 4; k++) {
+    const a = pts[k], b = pts[(k + 1) % 4], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const half = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2, o = [mid[0] - c, mid[1] - c], len = Math.hypot(o[0], o[1]);
+    const h = Math.sqrt(radius * radius - half * half), ce = [mid[0] + o[0] / len * h, mid[1] + o[1] / len * h];
+    const a0 = Math.atan2(a[1] - ce[1], a[0] - ce[0]);
+    let d = Math.atan2(b[1] - ce[1], b[0] - ce[0]) - a0; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI;
+    for (let i = 0; i <= 20; i++) { const t = a0 + d * i / 20; pts2.push([ce[0] + Math.cos(t) * radius, ce[1] + Math.sin(t) * radius]); }
+  }
+  const s = size / 48, cr = Math.cos(rot), sr = Math.sin(rot);
+  return pts2.map((q, i) => { const x = (q[0] - 24) * s, y = (q[1] - 24) * s; return `${i ? 'L' : 'M'}${(cx + x * cr - y * sr).toFixed(2)} ${(cy + x * sr + y * cr).toFixed(2)}`; }).join('') + 'Z';
+}
+const THINK_HTML = `<svg viewBox="-8 -8 16 16"><defs><linearGradient id="sgX" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E8D5FF"/><stop offset="1" stop-color="#9D6EDD"/></linearGradient></defs><path fill="url(#sgX)" d="${sparklePath(0, 0, 16, 0)}"/></svg><span>Thinking</span>`;
+$('ithink').innerHTML = THINK_HTML; $('nthink').innerHTML = THINK_HTML.replace('sgX', 'sgY').replace('url(#sgX)', 'url(#sgY)');
+const WW = () => $('iword').offsetWidth || 70, TW = () => $('ithink').offsetWidth || 96;
+
+const pal = () => st.look === 'light'
+  ? { hi: [180, 136, 242], mid: [157, 110, 221], low: [157, 110, 221], peak: .5 }
+  : { hi: [232, 213, 255], mid: [180, 136, 242], low: [157, 110, 221], peak: .62 };
+const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * clamp(t)));
+
+const REVEAL_END = () => spans.length * STEP + RISE;
+const BREATH_LOW = .19 / .45;
+function breathOp(t) { const c = ((t % 2.4) + 2.4) % 2.4, x = c < 1.2 ? c / 1.2 : 2 - c / 1.2; return 1 - (1 - BREATH_LOW) * inOut(x); }
+function breathLevel(from, x) { return x < .5 ? lerp(from, .45, S(x / .5)) : .45 * breathOp(x - .5); }
+function scene(T) {
+  const v = st.v, u = T - TAP, ua = T - ANS, edge0 = 608 - PARK;
+  const breath = x => breathLevel(.55, x);
+  const g = { level: breath(u), edge: edge0, H: 300 };
+  if (ua >= 0) {
+    const at = breath(THINK);
+    if (v === NOW) g.level = lerp(at, .22, S(ua / .5));
+    if (v === OUT) g.level = lerp(at, 0, S(ua / .6));
+    if (v === FOLLOW) { const e = REVEAL_END(); g.level = ua < e ? breath(u) : lerp(breath(ANS - TAP + e), 0, S((ua - e) / .8)); }
+    if (v === HOME) { const k = S(ua / .6); g.level = at * (1 - k); g.edge = edge0 - 50 * k; g.H = 300 * (1 - .8 * k); }
+    if (v === INK) g.level = lerp(at, 0, S(ua / .6));
+  }
+  const tk = ua < 0 ? S(u / .5) : 1 - S(ua / .5);
+  return { u, ua, g, tk };
+}
+
+const bctx = $('band').getContext('2d');
+const GW = 125, GH = 271, gcan = document.createElement('canvas'); gcan.width = GW; gcan.height = GH;
+const gctx = gcan.getContext('2d'), gimg = gctx.createImageData(GW, GH);
+let grain = null;
+(function () { const c = document.createElement('canvas'); c.width = 750; c.height = 1624; const x = c.getContext('2d'), im = x.createImageData(750, 1624);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 3; i < im.data.length; i += 4) im.data[i] = rnd() * 255; x.putImageData(im, 0, 0); grain = c; })();
+function drawGlow(g) {
+  const P = pal(), strength = P.peak * g.level;
+  bctx.setTransform(2, 0, 0, 2, 0, 0); bctx.clearRect(0, 0, 375, 812);
+  if (strength <= .002) return;
+  const lat = g.lat;
+  const ab = strength * .8, e = Math.max(1, g.edge), H = Math.max(1e-3, g.H), r = 28, sx = 375 / GW, sy = 812 / GH, px = gimg.data;
+  const tone = t => t < .4 ? mix(P.hi, P.mid, t / .4) : mix(P.mid, P.low, (t - .4) / .6);
+  for (let j = 0; j < GH; j++) {
+    const y = (j + .5) * sy, up = S(y / e), V = .5625 + .4375 * up, top = mix(P.mid, P.hi, up), qy = y - (e - r);
+    for (let i = 0; i < GW; i++) {
+      const x = (i + .5) * sx, qx = Math.abs(x - 187.5) - (163.5 - r);
+      const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+      let c = top, a = V;
+      if (d > 0) { const t = d / H; c = tone(Math.min(1, t)); a = t >= 1 ? 0 : V * Math.exp(-3.2 * t * t) * (1 - S((t - .75) / .25)); }
+      if (lat) a *= lerp(1, .45 + .85 * Math.exp(-Math.pow((x - lat.c) / 130, 2)), lat.k);
+      const k = (j * GW + i) * 4;
+      px[k] = c[0]; px[k + 1] = c[1]; px[k + 2] = c[2]; px[k + 3] = Math.round(255 * clamp(ab * a));
+    }
+  }
+  gctx.putImageData(gimg, 0, 0);
+  bctx.save(); bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.imageSmoothingQuality = 'high'; bctx.drawImage(gcan, 0, 0, 750, 1624);
+  const sh = g.grainShift || 0, ox = (sh * 173) % 750, oy = (sh * 97) % 1624;
+  bctx.globalCompositeOperation = 'destination-out'; bctx.globalAlpha = g.grain ?? .1;
+  bctx.drawImage(grain, -ox, -oy); bctx.drawImage(grain, 750 - ox, -oy); bctx.drawImage(grain, -ox, 1624 - oy); bctx.drawImage(grain, 750 - ox, 1624 - oy);
+  bctx.restore();
+}
+
+function shimmer(T, base, hi) {
+  const ph = ((((T - TAP) - .5 + 1.2) % 2.4) + 2.4) % 2.4 / 2.4, x = ph * 160 - 30;
+  return `linear-gradient(100deg, ${base} ${x - 30}%, ${hi} ${x}%, ${base} ${x + 30}%)`;
+}
+function render(T) {
+  const sc = scene(T), u = sc.u, ua = sc.ua;
+  drawGlow(sc.g);
+  $('presets').style.opacity = 0;
+  $('q').style.opacity = 1; $('q').style.transform = 'none';
+  const P = st.look === 'light' ? { ink: [18, 18, 18], ink2: [51, 51, 51] } : { ink: [245, 245, 245], ink2: [204, 204, 204] };
+  spans.forEach((sp, i) => {
+    const born = ANS + (i + 1) * STEP, t = clamp((T - born) / RISE), p = 1 - Math.pow(1 - t, 3);
+    sp.style.opacity = p.toFixed(3);
+    sp.style.transform = `translateY(${(6 * (1 - p)).toFixed(2)}px)`;
+    sp.style.filter = p > 0 && p < .999 ? `blur(${(5 * (1 - p)).toFixed(2)}px)` : '';
+    if (st.v === INK) { const k = S((T - born) / .9); sp.style.color = `rgb(${mix(P.ink, P.ink2, k).join(',')})`; } else sp.style.color = '';
+  });
+  const fu0 = ANS + REVEAL_END() + .15, delays = [0, .06, .11];
+  document.querySelectorAll('.fup').forEach((el, i) => { const k = out((T - fu0 - delays[i]) / .42);
+    el.style.opacity = k.toFixed(3); el.style.transform = `translateY(${(10 * (1 - k)).toFixed(2)}px)`; el.style.filter = k > 0 && k < .999 ? `blur(${(6 * (1 - k)).toFixed(2)}px)` : ''; });
+
+  const R = G.rest, tk = sc.tk, ww = WW(), tw = TW();
+  const wordW = Math.max(156, ww + 56), thinkW = Math.max(156, tw + 48);
+  const pw = lerp(wordW, thinkW, inOut(tk)), ph = R.h + 32;
+  const pill = $('pill');
+  pill.style.top = R.y + 'px'; pill.style.width = pw.toFixed(2) + 'px'; pill.style.height = ph + 'px';
+  pill.style.marginLeft = (-pw / 2).toFixed(2) + 'px'; pill.style.borderRadius = Math.min(ph / 2, 24) + 'px';
+  const u0 = T - TAP, a0 = T - ANS;
+  const wordA = u0 < 0 ? 1 : a0 < 0 ? 1 - out(u0 / .12) : out((a0 - .08) / .2);
+  const thinkA = u0 < 0 ? 0 : a0 < 0 ? out((u0 - .08) / .2) : 1 - out(a0 / .12);
+  const rowY = R.h + (ph - R.h) / 2;
+  [['iword', wordA], ['ithink', thinkA]].forEach(([id, a]) => { const el = $(id); el.style.left = (pw / 2) + 'px'; el.style.top = rowY + 'px';
+    el.style.opacity = a.toFixed(3); el.style.filter = a < .999 ? `blur(${(3 * (1 - a)).toFixed(2)}px)` : ''; });
+  const peek = 608 - PARK, ny = (32 + peek) / 2;
+  [['nword', wordA], ['nthink', thinkA]].forEach(([id, a]) => { const el = $(id); el.style.left = '187.5px'; el.style.top = ny + 'px';
+    el.style.opacity = a.toFixed(3); el.style.filter = a < .999 ? `blur(${(3 * (1 - a)).toFixed(2)}px)` : ''; });
+  const sh = shimmer(T, '#8a8a8a', '#f0f0f0');
+  document.querySelectorAll('.think span').forEach(s => s.style.backgroundImage = sh);
+  $('tlab').textContent = T.toFixed(2) + 's'; $('scrub').value = T.toFixed(3);
+}
+
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+if (EMBED) document.body.classList.add('embed');
+function fit() {
+  const box = $('phonebox'), avail = Math.min(box.parentElement.clientWidth, 520), h = innerHeight - 140;
+  const s = EMBED ? Math.min(innerWidth / 395, innerHeight / 832) : Math.min(1, avail / 395, Math.max(.5, h / 832));
+  $('phone').style.transform = `scale(${s})`; box.style.width = 395 * s + 'px'; box.style.height = 832 * s + 'px';
+}
+addEventListener('resize', fit); fit();
+
+const params = new URLSearchParams(location.search);
+if (params.get('device') === 'notch') st.device = 'notch';
+if (params.get('look') === 'light') st.look = 'light';
+$('phone').dataset.look = st.look;
+setGeo();
+$('scrub').max = END;
+
+function setPaused(p) { st.paused = p; $('pp').textContent = p ? 'Play' : 'Pause'; }
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (!st.paused) { st.T += dt * st.speed; if (st.T > END) st.T = 0; }
+  render(st.T); requestAnimationFrame(frame);
+}
+if (EMBED) {
+  addEventListener('message', e => {
+    const m = e.data || {};
+    if (m.look && m.look !== st.look) { st.look = m.look; $('phone').dataset.look = m.look; }
+    if (m.device && m.device !== st.device) { st.device = m.device; setGeo(); }
+    if (m.T != null) render(m.T);
+  });
+}
+function seg(id, get, set) {
+  const el = $(id), sync = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === get())));
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); sync(); render(st.T); }); sync();
+}
+seg('segSpeed', () => String(st.speed), v => { st.speed = +v; });
+seg('segLook', () => st.look, v => { st.look = v; $('phone').dataset.look = v; });
+seg('segDevice', () => st.device, v => { st.device = v; setGeo(); });
+$('pp').onclick = () => setPaused(!st.paused);
+$('replay').onclick = () => { st.T = 0; setPaused(false); };
+$('scrub').addEventListener('input', () => { setPaused(true); st.T = +$('scrub').value; render(st.T); });
+
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+function mount(i) { st.v = i; $('vname').textContent = NAMES[i]; $('rule').textContent = RULES[i]; render(st.T); }
+function setActive(i) {
+  if (i < 0 || i >= NAMES.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  if (!EMBED) { const url = new URL(location); url.searchParams.set('v', i + 1); history.replaceState(null, '', url); }
+  mount(i);
+}
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => { st.T = 0; setPaused(false); });
+window.addEventListener('resize', moveHighlight);
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range') return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= NAMES.length) setActive(num - 1);
+  else if (e.key === ' ') { e.preventDefault(); setPaused(!st.paused); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); setPaused(true); st.T = Math.min(END, st.T + 1 / 60); render(st.T); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); setPaused(true); st.T = Math.max(0, st.T - 1 / 60); render(st.T); }
+  else if (e.key === 'r' || e.key === 'R') { st.T = 0; setPaused(false); }
+});
+const requested = parseInt(params.get('v'), 10);
+setActive(requested >= 1 && requested <= NAMES.length ? requested - 1 : 0);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+if (params.get('T') != null) { st.T = +params.get('T'); setPaused(true); }
+if (EMBED) render(0); else requestAnimationFrame(frame);
+if (EMBED) parent.postMessage({ ready: st.v }, '*');
+})();
+</script>
+</body>
+</html>
