@@ -23,6 +23,8 @@ struct SheetPark {
     var pull: (CGFloat) -> Void
     var release: (_ translation: CGFloat, _ velocity: CGFloat) -> Void
     var close: () -> Void
+    var onThinking: ((Bool) -> Void)? = nil
+    var onSettled: ((Bool) -> Void)? = nil
 }
 
 extension View {

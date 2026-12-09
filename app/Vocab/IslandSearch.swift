@@ -33,6 +33,9 @@ struct IslandGeometry: Equatable {
         return make(size: window.size, insets: window.insets)
     }
     var parkTravel: CGFloat { max(1, open.height - parkedHeight) }
+    var parkInset: CGFloat { max(0, Self.cardInset - open.minX) }
+    var parkedSpan: ClosedRange<CGFloat> { (open.minX + parkInset)...(open.maxX - parkInset) }
+    static let cardInset: CGFloat = 24
     var restRadius: CGFloat { rest.height / 2 }
     var keyCover: (start: CGFloat, end: CGFloat) {
         let travel = max(1, open.maxX - rest.maxX)
@@ -102,10 +105,11 @@ extension EnvironmentValues {
 extension View {
     func islandSearch<Panel: View, Under: View>(isPresented: Binding<Bool>, parked: Binding<Bool>,
                                                 closesInstantly: Bool = false,
+                                                askWord: String = "",
                                                 @ViewBuilder content: @escaping () -> Panel,
                                                 @ViewBuilder under: @escaping (SheetPark) -> Under) -> some View {
         modifier(IslandSearchHost(isPresented: isPresented, parked: parked, panel: content,
-                                  closesInstantly: closesInstantly, under: under))
+                                  closesInstantly: closesInstantly, under: under, askWord: askWord))
     }
 }
 
@@ -122,6 +126,7 @@ private struct IslandSearchHost<Panel: View, Under: View>: ViewModifier {
     let panel: () -> Panel
     let closesInstantly: Bool
     let under: (SheetPark) -> Under
+    let askWord: String
 
     @State private var mounted = false
     @State private var progress: CGFloat = 0
@@ -180,23 +185,31 @@ private struct IslandSearchHost<Panel: View, Under: View>: ViewModifier {
                 .allowsHitTesting(false)
                 .ignoresSafeArea()
 
-            if askMounted && !PerfProbe.on("-perfNoAsk") { askLayer(g) }
+            AskStage(progress: Double(min(1, max(0, park))), lift: reduceMotion ? 0 : g.parkTravel * (1 - park),
+                     open: parked, opening: .tap,
+                     card: AskCard(span: g.parkedSpan, restBottom: g.open.maxY, parkDistance: g.parkTravel),
+                     word: askWord, inSheet: true) { hooks in
+                if askMounted && !PerfProbe.on("-perfNoAsk") { askLayer(g, hooks: hooks) }
+            } content: {
+                ZStack(alignment: .topLeading) {
+                    Group { if PerfProbe.on("-perfNoPanel") { Color.clear } else { panel() } }
+                        .environment(\.islandGeometry, g)
+                        .environment(\.islandPark, park)
+                        .environment(\.islandClosing, closing)
+                        .environment(\.sheetDismiss) { isPresented = false }
+                        .environment(\.colorScheme, .dark)
+                        .modifier(IslandMorph(progress: reduceMotion ? 1 : progress, park: park, geometry: g,
+                                              closing: closing,
+                                              surface: IslandSurface(rawValue: surfaceRaw) ?? .grainHairline))
+                        .opacity(reduceMotion ? Double(progress) : 1)
+                        .ignoresSafeArea(.keyboard)
 
-            Group { if PerfProbe.on("-perfNoPanel") { Color.clear } else { panel() } }
-                .environment(\.islandGeometry, g)
-                .environment(\.islandPark, park)
-                .environment(\.islandClosing, closing)
-                .environment(\.sheetDismiss) { isPresented = false }
-                .environment(\.colorScheme, .dark)
-                .modifier(IslandMorph(progress: reduceMotion ? 1 : progress, park: park, geometry: g, closing: closing,
-                                      surface: IslandSurface(rawValue: surfaceRaw) ?? .grainHairline))
-                .opacity(reduceMotion ? Double(progress) : 1)
-                .ignoresSafeArea(.keyboard)
-
-            IslandKey(progress: progress, park: park, geometry: g, reduceMotion: reduceMotion) {
-                isPresented = false
+                    IslandKey(progress: progress, park: park, geometry: g, reduceMotion: reduceMotion) {
+                        isPresented = false
+                    }
+                    .allowsHitTesting(!parked && !closing)
+                }
             }
-            .allowsHitTesting(!parked && !closing)
 
             if IslandGeometry.fakeIsland {
                 Capsule()
@@ -210,17 +223,16 @@ private struct IslandSearchHost<Panel: View, Under: View>: ViewModifier {
         .ignoresSafeArea(.container)
     }
 
-    private func askLayer(_ g: IslandGeometry) -> some View {
-        under(SheetPark(revealed: parked, pull: pull, release: release, close: { parked = false }))
+    private func askLayer(_ g: IslandGeometry, hooks: AskHooks) -> some View {
+        under(SheetPark(revealed: parked, pull: pull, release: release, close: { parked = false },
+                        onThinking: hooks.thinking, onSettled: hooks.settled))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.top, g.open.minY + g.parkedHeight + 12)
             .padding(.bottom, keyboard > 0 ? 0 : bottomInset)
-            .modifier(ParkReveal(park: park, travel: reduceMotion ? 0 : g.parkTravel))
-            .allowsHitTesting(parked)
-            .accessibilityHidden(!parked)
     }
 
     private var parkTravel: CGFloat { geometry?.parkTravel ?? 1 }
+
 
     private func pull(_ dy: CGFloat) {
         var tx = Transaction()
@@ -296,6 +308,7 @@ private struct IslandMorph: ViewModifier, Animatable {
     let geometry: IslandGeometry
     let closing: Bool
     let surface: IslandSurface
+    @Environment(\.askShade) private var shade
 
     var animatableData: AnimatablePair<CGFloat, CGFloat> {
         get { AnimatablePair(progress, park) }
@@ -304,12 +317,14 @@ private struct IslandMorph: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         let g = geometry, p = progress
-        let w = g.width(at: p)
+        let k = min(1, max(0, park)) * min(1, max(0, p))
+        let w = g.width(at: p) - 2 * g.parkInset * k
         let h = g.height(at: p)
         let midX = lerp(g.rest.midX, g.open.midX, p)
         let top = lerp(g.rest.minY, g.open.minY, p) - g.parkTravel * park * p
         let topRadius = min(lerp(g.restRadius, g.topRadius, p), h / 2)
-        let bottomRadius = min(lerp(g.restRadius, IslandGeometry.bottomRadius, p), h / 2)
+        let bottomRadius = min(lerp(lerp(g.restRadius, IslandGeometry.bottomRadius, p),
+                                    Theme.cardShape.cornerSize.width, k), h / 2)
         let shape = UnevenRoundedRectangle(topLeadingRadius: topRadius, bottomLeadingRadius: bottomRadius,
                                            bottomTrailingRadius: bottomRadius, topTrailingRadius: topRadius,
                                            style: .continuous)
@@ -317,7 +332,8 @@ private struct IslandMorph: ViewModifier, Animatable {
         ZStack(alignment: .top) {
             shape.fill(.black)
             ZStack(alignment: .top) {
-                IslandFinish(surface: surface, shape: g.openShape, contentTop: g.contentTop)
+                IslandFinish(surface: surface, shape: g.openShape, contentTop: g.contentTop,
+                             shade: shade, fill: k)
                     .allowsHitTesting(false)
                 content
             }
@@ -355,6 +371,8 @@ private struct IslandFinish: View {
     let surface: IslandSurface
     let shape: UnevenRoundedRectangle
     let contentTop: CGFloat
+    var shade = 0.0
+    var fill: CGFloat = 0
     @AppStorage("paperSplit") private var split = "tabs"
     @AppStorage("paperSplitStyle") private var splitStyle = "inset"
     @AppStorage("paperFade") private var fadeEnd = 1.0
@@ -400,15 +418,19 @@ private struct IslandFinish: View {
     }
 
     private var cardPaper: some View {
-        Color(white: Theme.cardDark)
+        ZStack {
+            Color(white: Theme.cardDark)
+            Color.black.opacity(shade)
+        }
     }
 
     @ViewBuilder private var splitSurface: some View {
         if splitStyle == "inset" {
+            let inner = RoundedRectangle(cornerRadius: IslandGeometry.bottomRadius - 8, style: .continuous)
             cardPaper
-                .clipShape(RoundedRectangle(cornerRadius: IslandGeometry.bottomRadius - 8, style: .continuous))
-                .padding(.horizontal, 8)
-                .padding(.bottom, 8)
+                .clipShape(inner)
+                .padding(.horizontal, 8 * (1 - fill))
+                .padding(.bottom, 8 * (1 - fill))
                 .padding(.top, splitY)
         } else {
             cardPaper
@@ -447,22 +469,6 @@ struct LaunchWarmup: View {
                 try? await Task.sleep(for: .seconds(1))
                 forming = true
             }
-    }
-}
-
-private struct ParkReveal: ViewModifier, Animatable {
-    var park: CGFloat
-    let travel: CGFloat
-
-    var animatableData: CGFloat {
-        get { park }
-        set { park = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .offset(y: (1 - park) * travel)
-            .opacity(Double(min(1, max(0, (park - 0.1) / 0.6))))
     }
 }
 

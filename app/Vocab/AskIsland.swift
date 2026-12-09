@@ -10,6 +10,7 @@ struct AskIsland: View {
     let landed: Int
     let away: Double
     let thinking: Bool
+    var inSheet = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stage = Stage.rest
@@ -72,7 +73,7 @@ struct AskIsland: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .statusBarHidden(geometry.hasIsland && stage == .invite)
+        .statusBarHidden(geometry.hasIsland && (inSheet || stage == .invite))
         .onChange(of: inviting) { _, now in
             guard !open else { return }
             invite(now)
@@ -116,7 +117,7 @@ struct AskIsland: View {
 
     private static var thinkingWidth: CGFloat { sparkle + 6 + width(thinkingLabel, large) }
 
-    private var contentStage: Stage { thinking ? .thinking : .word }
+    private var contentStage: Stage { thinking ? .thinking : word.isEmpty ? .rest : .word }
 
     private var thinkingRow: some View {
         HStack(spacing: 6) {
@@ -146,7 +147,7 @@ struct AskIsland: View {
                 if on { wordShown = false } else { thinkShown = false }
             }
             if geometry.hasIsland {
-                withAnimation(.spring(duration: 0.5, bounce: reduceMotion ? 0 : 0.18)) { stage = on ? .thinking : .word }
+                withAnimation(.spring(duration: 0.5, bounce: reduceMotion ? 0 : 0.18)) { stage = contentStage }
             }
             guard await pause(0.08) else { return }
             showContent()

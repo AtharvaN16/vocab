@@ -18,6 +18,8 @@ struct AskGlow: View {
     let parkDistance: CGFloat
     let island: IslandGeometry
     let cardSpan: ClosedRange<CGFloat>
+    var corner: CGFloat = Theme.cardShape.cornerSize.width
+    var settled = false
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -157,7 +159,7 @@ struct AskGlow: View {
             .fill(.white)
             .colorEffect(ShaderLibrary.askHalo(
                 .float2((cardSpan.lowerBound + cardSpan.upperBound) / 2, (cardSpan.upperBound - cardSpan.lowerBound) / 2),
-                .float(edge), .float(height), .float(Theme.cardShape.cornerSize.width), .float(strength),
+                .float(edge), .float(height), .float(corner), .float(strength),
                 .float3(palette.hi.r, palette.hi.g, palette.hi.b),
                 .float3(palette.mid.r, palette.mid.g, palette.mid.b),
                 .float3(palette.low.r, palette.low.g, palette.low.b),
@@ -167,7 +169,7 @@ struct AskGlow: View {
 
     private func sides(_ now: Date) -> [Gradient.Stop] {
         let tO = now.timeIntervalSince(openedAt)
-        let spread = open && phase == .idle && !reduceMotion ? Self.smooth((tO - 0.05) / (Self.settle + 0.25)) : 1
+        let spread = open && phase == .idle && !reduceMotion && !settled ? Self.smooth((tO - 0.05) / (Self.settle + 0.25)) : 1
         return (0...12).map { i -> Gradient.Stop in
             let x = abs(Double(i) / 6 - 1)
             return .init(color: .black.opacity(spread + (1 - spread) * Self.smooth(pow(x, 0.8))), location: Double(i) / 12)
@@ -180,7 +182,7 @@ struct AskGlow: View {
 
     private func rimLight(now: Date, size: CGSize, palette: Palette) -> some View {
         let light = scheme == .light
-        let a = rim.value(now, rise: Self.rimIn, fall: Self.rimOut) * palette.peak / 0.62 * (light ? 0.7 : 1)
+        let a = settled ? 0 : rim.value(now, rise: Self.rimIn, fall: Self.rimOut) * palette.peak / 0.62 * (light ? 0.7 : 1)
         let settle = Self.settle
         let tO = now.timeIntervalSince(openedAt)
         let radius: CGFloat = island.hasIsland ? 55 : 39
@@ -244,6 +246,8 @@ struct AskGlow: View {
         let t = min(1, max(0, now.timeIntervalSince(phaseAt)) / Self.failFade)
         return Self.failDrop * CGFloat(Self.strongOut.value(at: t))
     }
+    private static let rest = 0.55
+    private static let settledIn = 0.65
 
     private var breathing: Bool { phase == .thinking || phase == .writing }
 
@@ -259,6 +263,7 @@ struct AskGlow: View {
             return phaseFrom + (0.22 - phaseFrom) * Self.strongOut.value(at: min(1, since / Self.settleToDim))
         case .idle:
             let tO = now.timeIntervalSince(openedAt), settle = Self.settle
+            if settled { return Self.rest * Self.smooth(tO / Self.settledIn) }
             return Self.smooth(tO / (settle + 0.3)) * (1 - 0.45 * Self.smooth((tO - settle - 0.4) / 0.8))
         }
     }

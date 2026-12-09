@@ -18,6 +18,7 @@ struct AskView: View {
     var minimumWait = 0.0
     var underlap: CGFloat = 0
     var underEdge: CGFloat = 0
+    var openingWaits = false
 
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
     @AppStorage(AIConfig.providerKey) private var aiProvider = Provider.openai.rawValue
@@ -636,7 +637,8 @@ struct AskView: View {
         let find = word == nil && (FindWordPrompt.matches(q) || (previous != nil && isFind))
 
         let fromPresets = asked == nil
-        let exitTime = fromPresets && (presetsIn == 0 || keyboardHidesPresets) ? 0.2 : reduceMotion ? 0.25 : 0.85
+        let quick = fromPresets && (presetsIn == 0 || keyboardHidesPresets) && !(fresh && openingWaits)
+        let exitTime = quick ? 0.2 : reduceMotion ? 0.25 : 0.85
         let floor = Date.now.addingTimeInterval(max(minimumWait, exitTime + (reduceMotion ? 0 : 0.65)))
         var pending: [RevealToken] = []
         var pendingFound: [FindWordPrompt.Candidate] = []
@@ -1290,6 +1292,7 @@ struct AskPanel: View, Equatable {
     var minimumWait = 0.0
     var underlap: CGFloat = 0
     var underEdge: CGFloat = 0
+    var openingWaits = false
 
     static func == (a: Self, b: Self) -> Bool {
         a.word == b.word && a.subject == b.subject && a.opening == b.opening
@@ -1300,7 +1303,7 @@ struct AskPanel: View, Equatable {
         AskView(word: word, subject: subject, onPull: onPull, onPullEnd: onPullEnd, onClose: onClose,
                 revealed: revealed, opening: opening, onPick: onPick, warm: warm,
                 clearBackground: clearBackground, onThinking: onThinking, onSettled: onSettled, onAddKey: onAddKey,
-                minimumWait: minimumWait, underlap: underlap, underEdge: underEdge)
+                minimumWait: minimumWait, underlap: underlap, underEdge: underEdge, openingWaits: openingWaits)
             .id(word?.text ?? subject.map { "about:" + $0 } ?? "")
     }
 }
