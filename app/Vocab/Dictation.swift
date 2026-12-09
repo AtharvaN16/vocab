@@ -6,6 +6,7 @@ final class Dictation {
     private(set) var isRecording = false
     private(set) var transcript = ""
     private(set) var error: String?
+    private(set) var level: Float = 0
 
     private let engine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -36,7 +37,11 @@ final class Dictation {
             request.addsPunctuation = true
             self.request = request
 
-            Self.installTap(on: engine.inputNode, feeding: request)
+            level = 0
+            Self.installTap(on: engine.inputNode, feeding: request) { [weak self] heard in
+                guard let self, self.isRecording else { return }
+                self.level += (heard - self.level) * (heard > self.level ? 0.6 : 0.2)
+            }
             engine.prepare()
             try engine.start()
 
@@ -62,15 +67,28 @@ final class Dictation {
         request = nil
         recognition = nil
         isRecording = false
+        level = 0
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     nonisolated private static func installTap(on input: AVAudioInputNode,
-                                               feeding request: SFSpeechAudioBufferRecognitionRequest) {
+                                               feeding request: SFSpeechAudioBufferRecognitionRequest,
+                                               level: @escaping @MainActor (Float) -> Void) {
         let format = input.outputFormat(forBus: 0)
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             request.append(buffer)
+            let heard = loudness(buffer)
+            Task { @MainActor in level(heard) }
         }
+    }
+
+    nonisolated private static func loudness(_ buffer: AVAudioPCMBuffer) -> Float {
+        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
+        let count = Int(buffer.frameLength)
+        var sum: Float = 0
+        for i in 0..<count { sum += samples[i] * samples[i] }
+        let decibels = 20 * log10(max(sqrt(sum / Float(count)), 1e-6))
+        return min(1, max(0, (decibels + 50) / 35))
     }
 
     nonisolated private static func recognize(

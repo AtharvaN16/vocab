@@ -1,11 +1,17 @@
 import SwiftUI
 
+enum StudyMode {
+    case cards, quiz
+}
+
 struct StudySession {
     let scope: DeckScope
     var queue: [Word]
     var total: Int
     var reviewed = 0
+    var dropped = 0
     let returnIndex: Int
+    var mode: StudyMode = .cards
 
     var progress: Double { total == 0 ? 1 : 1 - Double(queue.count) / Double(total) }
 

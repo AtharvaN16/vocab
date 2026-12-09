@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Glow Drag</title>
+<style>
+:root {
+  --fg: var(--foreground, #161616); --bg: var(--background, #ffffff);
+  --muted: var(--muted-foreground, #6b6b6b); --line: var(--border, rgba(127,127,127,.28));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); }
+}
+:root[data-theme="dark"] { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 8px 16px 56px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px; align-items: start; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; gap: 24px; } .stagecol { order: -1; } }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; margin: 8px 0 6px; }
+h1 { font-size: 30px; letter-spacing: -.02em; margin: 0 0 10px; }
+h2 { font-size: 22px; letter-spacing: -.015em; margin: 4px 0 8px; }
+p { font-size: 15px; line-height: 1.55; margin: 0 0 12px; max-width: 580px; }
+.muted { color: var(--muted); }
+h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; margin: 26px 0 8px; }
+ul { margin: 0 0 12px; padding-left: 18px; max-width: 580px; }
+li { font-size: 14.5px; line-height: 1.55; margin-bottom: 4px; }
+.tablewrap { overflow-x: auto; max-width: 620px; }
+table { border-collapse: collapse; font-size: 13px; width: 100%; }
+th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600;
+  padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.4; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+tr.beat td { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; padding-top: 14px; }
+code { font-family: ui-monospace, "SF Mono", monospace; font-size: 12.5px; }
+
+.opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 620px; margin: 14px 0 6px; }
+.opt { text-align: left; font: inherit; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 14px;
+  padding: 12px 14px; cursor: pointer; }
+.opt[aria-pressed="true"] { border-color: var(--fg); }
+.opt b { display: block; font-size: 15px; margin-bottom: 3px; }
+.opt span { font-size: 13px; color: var(--muted); line-height: 1.4; display: block; }
+.opt .where { display: inline-block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+
+.stagecol { position: sticky; top: 8px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 10px; justify-content: center; max-width: 420px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0;
+  padding: 6px 11px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.btn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line);
+  border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.btn.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.hint { font-size: 12px; color: var(--muted); text-align: center; max-width: 400px; }
+.slider { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.slider input { width: 140px; accent-color: var(--fg); }
+
+.phonebox { position: relative; touch-action: none; }
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 62px; background: #0a0a0a;
+  padding: 10px; transform-origin: top left; box-shadow: 0 30px 60px rgba(0,0,0,.18), inset 0 0 0 1.5px #2a2a2a; }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 52px; overflow: hidden; background: var(--page);
+  color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; isolation: isolate; cursor: grab; user-select: none; -webkit-user-select: none; }
+.screen.dragging { cursor: grabbing; }
+.phone[data-theme="light"] {
+  --page: #f6f6f6; --card: #e4e4e4; --sheet: #ffffff; --control: #d5d5d5;
+  --ink: #121212; --ink2: #333333; --ink3: #595959; --ink4: #808080; --ink5: #adadad; --shadow: rgba(0,0,0,.08);
+}
+.phone[data-theme="dark"] {
+  --page: #000000; --card: #1c1c1c; --sheet: #1c1c1c; --control: #292929;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --ink5: #424242; --shadow: rgba(0,0,0,.5);
+}
+#glow { position: absolute; left: 0; top: 0; width: 375px; height: 812px; image-rendering: auto; z-index: 1; pointer-events: none; }
+.sb { position: absolute; top: 0; left: 0; right: 0; height: 50px; display: flex; justify-content: space-between; align-items: center;
+  padding: 0 34px 0 44px; font-size: 16px; font-weight: 600; letter-spacing: -.2px; color: var(--ink); z-index: 20; }
+.sb .icons { display: flex; gap: 6px; align-items: center; }
+.sb .bat { width: 25px; height: 12px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent); position: relative; }
+.sb .bat::after { content: ""; position: absolute; inset: 1.5px; right: 5px; border-radius: 2px; background: var(--ink); }
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; z-index: 21; }
+.home { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--ink); z-index: 20; }
+
+#chrome { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.circ { position: absolute; width: 44px; height: 44px; border-radius: 22px; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.study { position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); height: 52px; padding: 0 28px; border-radius: 26px;
+  background: var(--control); display: flex; align-items: center; font-size: 17px; font-weight: 600; letter-spacing: -.2px; color: var(--ink); }
+
+#card { position: absolute; left: 24px; top: 150px; width: 327px; height: 458px; border-radius: 28px; background: var(--card); z-index: 4; padding: 32px; }
+#card .w { font-size: 44px; font-weight: 700; letter-spacing: -.6px; line-height: 50px; margin-bottom: 6px; }
+#card .d { font-size: 30px; font-weight: 500; letter-spacing: -.3px; line-height: 36px; color: var(--ink3); }
+#card .heart { position: absolute; right: 28px; bottom: 28px; width: 44px; height: 44px; color: var(--ink4); }
+
+#panel { position: absolute; left: 0; right: 0; top: 106px; height: 706px; z-index: 3; }
+#presets { position: absolute; left: 44px; right: 44px; top: 40px; display: flex; flex-direction: column; gap: 26px; }
+.preset { font-size: 20px; font-weight: 500; line-height: 25px; color: var(--ink3); text-align: center; letter-spacing: -.3px; cursor: pointer; will-change: transform, opacity, filter; }
+#q { position: absolute; left: 36px; right: 36px; top: 32px; font-size: 24px; font-weight: 600; line-height: 29px; letter-spacing: -.4px; color: var(--ink); will-change: transform, opacity, filter; }
+#ans { position: absolute; left: 36px; right: 36px; font-size: 20px; font-weight: 500; line-height: 28px; letter-spacing: -.3px; color: var(--ink2); }
+#ans span { display: inline-block; white-space: pre; opacity: 0; }
+#ans span.hl { color: var(--ink); font-weight: 600; }
+#lines { position: absolute; left: 36px; right: 36px; display: flex; flex-direction: column; gap: 16px; padding-top: 6px; }
+#lines .l { height: 12px; border-radius: 6px; background: var(--control); position: relative; overflow: hidden; }
+#lines .l i { position: absolute; top: 0; bottom: 0; width: 50%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 7%, transparent), transparent); }
+#composer { position: absolute; left: 16px; right: 16px; bottom: 42px; border-radius: 28px; background: var(--sheet);
+  box-shadow: 0 6px 18px var(--shadow); padding: 14px 12px 12px; }
+#composer .field { font-size: 17px; color: var(--ink4); padding: 6px 8px 0; height: 28px; }
+#composer .row { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.model { height: 38px; padding: 0 14px; border-radius: 19px; background: var(--control); display: flex; align-items: center; gap: 6px;
+  font-size: 15px; font-weight: 500; color: var(--ink); }
+.model svg { color: var(--ink3); }
+.round { width: 38px; height: 38px; border-radius: 19px; background: var(--control); display: grid; place-items: center; color: var(--ink); flex: none; }
+.round.send { color: var(--ink4); }
+.sp { flex: 1; }
+</style>
+</head>
+<body>
+<main>
+<section>
+  <div class="num">Ask AI · glow round 2 · 2026-12-08</div>
+  <h1>A whole-page sweep, driven by the card</h1>
+  <p>Round 1 picks: <b>D's whole-page sweep</b> and <b>C's glow behind the composer</b>. Each option here uses both. The glow lives behind the composer, and dragging the card up sends a sweep across the whole page. The three options differ only in how the drag drives that sweep.</p>
+  <p class="muted">Drag the card slowly and stop halfway: E and F are scrubbed by the card's position, so they hold wherever your finger does. G waits for you to let go. After it opens, tap a question. Thinking and the answer are the same in all three: the composer glow, then D's flare.</p>
+  <div class="opts" id="opts"></div>
+
+  <div id="detail"></div>
+
+  <h3>Same in every option</h3>
+  <ul>
+    <li>The resting place is always behind the composer (C), so the drag ends where thinking starts and there's no jump between them.</li>
+    <li>Thinking: the composer glow comes in on the slow 1.1s smoothstep. Answer: the lobes leave the composer, gather mid-page and swell into D's screen-wide flare, then the words stream under it.</li>
+    <li><b>Rest</b> decides what an open, idle panel shows. <b>Ebb</b> fades the glow 0.3s after the card settles, so the page sits clean. <b>Stay faint</b> keeps it at 35% behind the composer, and thinking brightens from there.</li>
+    <li>Dragging down plays E and F backwards. G only flares on opening.</li>
+    <li>With Reduce Motion on, nothing sweeps. The composer glow fades with the lift, and the flare becomes a 0.25s fade.</li>
+  </ul>
+</section>
+
+<div class="stagecol">
+  <div class="controls">
+    <div class="seg" id="segOpt"></div>
+    <div class="seg" id="segTheme"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+  </div>
+  <div class="controls">
+    <button class="btn primary" id="play">Play</button>
+    <button class="btn" id="slide">Slide up</button>
+    <button class="btn" id="ask">Ask</button>
+    <button class="btn" id="reset">Reset</button>
+  </div>
+  <div class="controls">
+    <div class="seg" id="segSpeed"><button data-v="1">1×</button><button data-v="0.5">0.5×</button><button data-v="0.25">0.25×</button></div>
+    <div class="seg" id="segRest"><button data-v="off">Rest: ebb</button><button data-v="faint">Stay faint</button></div>
+    <div class="seg" id="segLines"><button data-v="off">No lines</button><button data-v="on">Lines</button></div>
+    <div class="seg" id="segRM"><button data-v="off">Motion</button><button data-v="on">Reduce</button></div>
+  </div>
+  <div class="slider">Thinking <input type="range" id="think" min="0.8" max="5" step="0.1" value="2.4"><output id="thinkOut">2.4s</output></div>
+  <div class="phonebox" id="phonebox">
+    <div class="phone" id="phone" data-theme="light">
+      <div class="screen" id="screen">
+        <canvas id="glow"></canvas>
+        <div class="sb"><span>9:41</span><span class="icons">
+          <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor"/></svg>
+          <span class="bat"></span></span></div>
+        <div class="island"></div>
+        <div id="chrome">
+          <div class="circ" style="left:16px;top:58px"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg></div>
+          <div class="circ" style="right:16px;top:58px"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg></div>
+          <div class="study">Study</div>
+        </div>
+        <div id="card">
+          <div class="w">sanguine</div>
+          <div class="d">optimistic, especially in a difficult situation</div>
+          <svg class="heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.9 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.9 1.2-1.8 2.8-2.9 4.8-2.9 3.3 0 5.6 3.1 4.4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>
+        </div>
+        <div id="panel">
+          <div id="presets"></div>
+          <div id="q"></div>
+          <div id="lines"><div class="l" style="width:100%"><i></i></div><div class="l" style="width:90%"><i></i></div><div class="l" style="width:55%"><i></i></div></div>
+          <div id="ans"></div>
+          <div id="composer">
+            <div class="field">Ask anything…</div>
+            <div class="row">
+              <div class="model">GPT-5 mini (auto)<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5l3 3 3-3"/></svg></div>
+              <div class="sp"></div>
+              <div class="round"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5"/><path d="M3 8a5 5 0 0 0 10 0M8 13v2"/></svg></div>
+              <div class="round send"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5V2.5M3.5 7L8 2.5 12.5 7"/></svg></div>
+            </div>
+          </div>
+        </div>
+        <div class="home"></div>
+      </div>
+    </div>
+  </div>
+  <div class="hint" id="hint">Drag the card up or down. Tap a question to ask it.</div>
+</div>
+</main>
+
+<script>
+(() => {
+const DEEP = '#6C34AE', ROSE = '#DD89BC', PEACH = '#E6A989', CORE = '#FBE3EE';
+const LOBES = [[0.2, DEEP, 0.95], [0.5, ROSE, 0.9], [0.8, PEACH, 0.9]];
+const SAFE_TOP = 50, PEEK = 44, GAP = 12, CARD_TOP = 150, CARD_H = 458;
+const PARK = CARD_TOP + CARD_H - SAFE_TOP - PEEK;
+const PRESETS = ['How would I use it in conversation?', 'How is it different from its closest synonyms?',
+  'Give me three sentences that use it well.', 'Quiz me on it.'];
+const ANSWER = 'Use sanguine when someone stays hopeful in a situation that could go either way. “She was sanguine about the interview, even after the first round ran long.” It sounds measured rather than gushing, so it suits work chats and slightly formal talk.';
+
+const SHARED_ROWS = [['beat', 'Thinking'], ['Question', 'Lead', '0ms', '0.45s', 'rise 24pt, blur 8 → 0', '—'],
+  ['Glow', 'Support', '+50ms', '1.1s', 'behind the composer: smoothstep in, rise 60pt, sway ±70pt', 'Overlaps question'],
+  ['beat', 'Answer'], ['Flare', 'Lead', '0ms', '0.55s', 'lobes leave the composer, gather mid-page and swell to a screen-wide wash, then fade (D)', '—'],
+  ['Words', 'Support', '+0.25s', '0.5s each', 'rise + unblur under the flare, 45ms apart', 'Overlap: the flare is the entrance']];
+const OPTIONS = {
+  E: { name: 'Pour from the card', where: 'Scrubbed by the drag', stream: 0.25,
+    short: 'Light pours out from under the card as you lift it. It spreads down the whole page by halfway, then drains into the composer as the card parks.',
+    why: 'The light comes from the thing your finger is moving. Its top edge is always the card\'s bottom edge, so it can never lag or lead the gesture. It runs backwards exactly when you drag down. The sweep goes down the page while the card goes up, which reads as uncovering something underneath.',
+    rows: [['beat', 'Drag'], ['Wash', 'Lead', 'with finger', 'live', 'starts under the card\'s edge, fans down the page (widest at 50%), drains into the composer from 60% to 100%', 'Carried by the card'],
+      ['Rest', 'Decoration', '+0.3s after settle', '0.9s', 'ebbs to the Rest level behind the composer', 'Sequence']].concat(SHARED_ROWS) },
+  F: { name: 'Rising tide', where: 'Scrubbed by the drag', stream: 0.25,
+    short: 'A wave rises from the bottom edge as the card goes up. It crests across the whole page halfway through the drag, then sinks back behind the composer.',
+    why: 'The light moves in the same direction as the card (up) and then falls back to where the composer lands, so one drag makes one full sweep up the page and back. It is scrubbed by the card position, so a slow drag shows a slow wave and a flick shows a quick one, and dragging down plays it backwards.',
+    rows: [['beat', 'Drag'], ['Wave', 'Lead', 'with finger', 'live', 'rises from below the screen to mid-page at 50% (lobes grow to 320pt), sinks to the composer by 100%', 'Follows the card position'],
+      ['Rest', 'Decoration', '+0.3s after settle', '0.9s', 'ebbs to the Rest level behind the composer', 'Sequence']].concat(SHARED_ROWS) },
+  G: { name: 'Flare on release', where: 'Drag, then release', stream: 0.25,
+    short: 'While you drag, the glow rides up with the composer and brightens with the lift. Let go past the threshold and it flares across the whole page once, then settles back behind the composer.',
+    why: 'The drag stays quiet and the commitment gets the big moment: the D sweep fires the instant you let go, which is the decision point. A cancelled drag never flares, and closing has no flare because exits stay simpler than entries. It is the only option where the sweep runs on time rather than on your finger.',
+    rows: [['beat', 'Drag'], ['Glow', 'Support', 'with finger', 'live', 'behind the composer, opacity follows lift', 'Together with the panel'],
+      ['Flare', 'Lead', 'on release', '1.0s', 'quick swell to a screen-wide wash (strong ease-out), slow sink back to the composer', 'Triggered by the commit'],
+      ['Rest', 'Decoration', '+0.3s after flare', '0.9s', 'ebbs to the Rest level', 'Sequence']].concat(SHARED_ROWS) },
+};
+
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const S = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const lerp = (a, b, t) => a + (b - a) * t;
+function bez(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = t => ((ax * t + bx) * t + cx) * t, Y = t => ((ay * t + by) * t + cy) * t, dX = t => (3 * ax * t + 2 * bx) * t + cx;
+  return x => { x = clamp(x); let t = x; for (let i = 0; i < 8; i++) { const d = dX(t); if (Math.abs(d) < 1e-6) break; t -= (X(t) - x) / d; } return Y(clamp(t)); };
+}
+const EO = bez(.23, 1, .32, 1), EIO = bez(.77, 0, .175, 1);
+const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+const store = { get(k, d) { try { return localStorage.getItem('askglow2.' + k) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('askglow2.' + k, v); } catch {} } };
+
+const sysRM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const st = { opt: ['E', 'F', 'G'].includes(store.get('opt', 'E')) ? store.get('opt', 'E') : 'E', theme: store.get('theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+  speed: 1, rest: 'off', flareAt: null, lines: false, rm: sysRM, think: 2.4,
+  p: 0, v: 0, target: 0, dragging: false, lastMove: -10, revealedAt: null, closeAt: null,
+  exitAt: null, tapped: -1, askedAt: null, answerAt: null, queue: [] };
+let clock = 0;
+
+const presetsEl = $('presets');
+PRESETS.forEach((t, i) => { const d = document.createElement('div'); d.className = 'preset'; d.textContent = t; d.dataset.i = i; presetsEl.appendChild(d); });
+const presetEls = [...presetsEl.children];
+const ansEl = $('ans');
+const words = ANSWER.split(/(\s+)/).filter(Boolean);
+const wordEls = [];
+let wi = 0;
+for (const w of words) {
+  if (/^\s+$/.test(w)) { ansEl.appendChild(document.createTextNode(' ')); continue; }
+  const s = document.createElement('span'); s.textContent = w; if (/^sanguine/i.test(w)) s.className = 'hl';
+  s.dataset.k = wi++; ansEl.appendChild(s); wordEls.push(s);
+}
+
+function seg(id, values, get, set) {
+  const el = $(id);
+  if (values) values.forEach(v => { const b = document.createElement('button'); b.dataset.v = v; b.textContent = v; el.appendChild(b); });
+  const sync = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(get()))));
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); sync(); });
+  sync(); return sync;
+}
+const syncOptSeg = seg('segOpt', Object.keys(OPTIONS), () => st.opt, v => pick(v));
+seg('segTheme', null, () => st.theme, v => { st.theme = v; store.set('theme', v); $('phone').dataset.theme = v; });
+seg('segSpeed', null, () => st.speed, v => { st.speed = +v; });
+seg('segRest', null, () => st.rest, v => { st.rest = v; kick(); });
+seg('segLines', null, () => st.lines ? 'on' : 'off', v => { st.lines = v === 'on'; });
+seg('segRM', null, () => st.rm ? 'on' : 'off', v => { st.rm = v === 'on'; });
+$('phone').dataset.theme = st.theme;
+$('think').addEventListener('input', e => { st.think = +e.target.value; $('thinkOut').textContent = st.think.toFixed(1) + 's'; });
+
+const optsEl = $('opts');
+for (const [k, o] of Object.entries(OPTIONS)) {
+  const b = document.createElement('button'); b.className = 'opt'; b.dataset.k = k;
+  b.innerHTML = `<span class="where">${k} · ${o.where}</span><b>${o.name}</b><span>${o.short}</span>`;
+  b.onclick = () => pick(k); optsEl.appendChild(b);
+}
+function pick(k) {
+  st.opt = k; store.set('opt', k);
+  optsEl.querySelectorAll('.opt').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
+  syncOptSeg();
+  const o = OPTIONS[k];
+  let rows = '';
+  for (const r of o.rows) rows += r[0] === 'beat' ? `<tr class="beat"><td colspan="6">${r[1]}</td></tr>` : `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`;
+  $('detail').innerHTML = `<div class="num">Option ${k} · ${o.where}</div><h2>${o.name}</h2><p>${o.short}</p><p class="muted">${o.why}</p>
+    <h3>Timeline</h3><div class="tablewrap"><table><thead><tr><th>Element</th><th>Role</th><th>Starts</th><th>Duration</th><th>Motion</th><th>Relationship</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+pick(st.opt);
+
+function resetConversation() { st.exitAt = null; st.tapped = -1; st.askedAt = null; st.answerAt = null; }
+function reset() { st.queue = []; resetConversation(); st.p = 0; st.v = 0; st.target = 0; st.revealedAt = null; st.closeAt = null; st.lastMove = -10; }
+function open() { st.target = 1; st.revealedAt = clock; st.closeAt = null; if (st.opt === 'G' && !st.rm && st.p < 0.98) st.flareAt = clock; }
+function close() { st.target = 0; st.closeAt = clock; st.flareAt = null; }
+function ask(i) {
+  if (st.exitAt != null || st.p < 0.98) return;
+  st.tapped = i; st.exitAt = clock; st.askedAt = clock + 0.32; st.answerAt = st.askedAt + st.think;
+  $('q').textContent = PRESETS[i];
+  qHeight = $('q').offsetHeight || 29;
+}
+let qHeight = 29;
+const lineEls = [...$('lines').querySelectorAll('.l')];
+const lineWidths = [1, .9, .55];
+$('reset').onclick = reset;
+$('slide').onclick = () => { if (st.target === 1) close(); else open(); };
+$('ask').onclick = () => { if (st.p < 0.98) { open(); st.queue.push({ at: clock + 1.0, fn: () => ask(0) }); } else ask(0); };
+$('play').onclick = () => { reset(); const t = clock; st.queue.push({ at: t + 0.4, fn: open }, { at: t + 1.9, fn: () => ask(0) }); };
+
+const screen = $('screen');
+let drag = null;
+screen.addEventListener('pointerdown', e => {
+  const sc = screen.getBoundingClientRect().height / 812;
+  drag = { y: e.clientY, p0: st.p, sc, moved: false, lastY: e.clientY, lastT: performance.now(), vel: 0, target: e.target };
+  screen.setPointerCapture(e.pointerId);
+});
+screen.addEventListener('pointermove', e => {
+  if (!drag) return;
+  kick();
+  const dy = (e.clientY - drag.y) / drag.sc;
+  if (!drag.moved && Math.abs(dy) < 6) return;
+  if (!drag.moved && st.exitAt != null && st.p > 0.98 && dy < 0) return;
+  drag.moved = true; st.dragging = true; screen.classList.add('dragging');
+  let p = drag.p0 - dy / PARK;
+  if (p > 1) p = 1 + (p - 1) * 0.15; if (p < 0) p = p * 0.15;
+  st.p = p; st.v = 0;
+  const now = performance.now(), dt = Math.max(1, now - drag.lastT);
+  drag.vel = -((e.clientY - drag.lastY) / drag.sc / PARK) / (dt / 1000); drag.lastY = e.clientY; drag.lastT = now;
+});
+screen.addEventListener('pointerup', e => {
+  if (!drag) return;
+  if (!drag.moved) {
+    const pr = drag.target.closest && drag.target.closest('.preset');
+    if (pr) ask(+pr.dataset.i);
+    else if (st.p < 0.02) open();
+  } else {
+    st.dragging = false; screen.classList.remove('dragging');
+    const go = st.p + drag.vel * 0.15 > 0.5;
+    st.v = drag.vel;
+    if (go) { if (st.target !== 1 || st.revealedAt == null) open(); else st.target = 1; } else close();
+  }
+  drag = null;
+});
+screen.addEventListener('pointercancel', () => { drag = null; st.dragging = false; screen.classList.remove('dragging'); close(); });
+
+const canvas = $('glow'), ctx = canvas.getContext('2d');
+const RES = 0.5;
+canvas.width = 375 * RES; canvas.height = 812 * RES;
+let glowDrawn = true;
+
+function blob(x, y, rx, ry, hex, a) {
+  if (rx < 1 || ry < 1 || a <= .002) return;
+  const [r, g, b] = rgb(hex);
+  ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx);
+  const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+  gr.addColorStop(0, `rgba(${r},${g},${b},${a})`);
+  gr.addColorStop(.5, `rgba(${r},${g},${b},${a * .82})`);
+  gr.addColorStop(.8, `rgba(${r},${g},${b},${a * .32})`);
+  gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
+
+function restK() {
+  const flaring = st.flareAt != null && clock - st.flareAt < 1.0;
+  const moving = st.dragging || Math.abs(st.target - st.p) > 0.002 || Math.abs(st.v) > 0.01 || flaring;
+  if (moving) st.lastMove = clock;
+  return S((clock - st.lastMove - 0.3) / 0.9);
+}
+const restLevel = () => st.rest === 'faint' ? 0.35 : 0;
+
+function thinkState() {
+  if (st.askedAt == null || clock < st.askedAt) return null;
+  const t = clock - st.askedAt;
+  const e = st.rm ? EO(t / 0.3) : S((t - 0.05) / 1.1);
+  const s = st.answerAt != null && clock >= st.answerAt ? clock - st.answerAt : -1;
+  return { t, e, s };
+}
+
+const CX = f => 16 + 343 * f;
+const SW = [1, -.6, .4];
+const FLARE = [900, 650, 700];
+
+function dragLobes(p, off, cardBottom, sway) {
+  const base = 664 + off + 46, o = st.opt, out = [];
+  if (st.rm) {
+    LOBES.forEach((l, i) => out.push([CX(l[0]), base + (i === 1 ? 10 : 0), i === 1 ? 240 : 230, 150, l[1], l[2] * .85 * S(p)]));
+    return out;
+  }
+  if (o === 'E') {
+    const w = Math.sin(Math.PI * clamp(p)), k = S((p - .6) / .4);
+    LOBES.forEach((l, i) => {
+      const y0 = cardBottom + 90 + i * 210 * w;
+      out.push([CX(l[0]) + SW[i] * sway * 50, lerp(y0, base + (i === 1 ? 10 : 0), k), lerp(300, i === 1 ? 240 : 230, k), lerp(240, 150, k), l[1], l[2] * .85 * S(p / .3)]);
+    });
+  } else if (o === 'F') {
+    const w = Math.sin(Math.PI * clamp(p));
+    const y = p < .5 ? lerp(950, 330, S(p / .5)) : lerp(330, base, S((p - .5) / .5));
+    LOBES.forEach((l, i) => out.push([CX(l[0]) + SW[i] * sway * 50, y + (i === 1 ? 10 : 0) + [0, 40, -20][i] * w,
+      lerp(i === 1 ? 240 : 230, 320, w), lerp(150, 320, w), l[1], l[2] * .85 * S(p / .25)]));
+  } else {
+    LOBES.forEach((l, i) => out.push([CX(l[0]) + SW[i] * sway * 70, base + (i === 1 ? 10 : 0), i === 1 ? 240 : 230, 150, l[1], l[2] * .6 * S(p)]));
+    if (st.flareAt != null) {
+      const s = clock - st.flareAt;
+      if (s >= 0 && s < 1.0) {
+        const g = Math.sin(Math.PI * EO(s / 1.0));
+        out.forEach((b, i) => {
+          b[0] = lerp(b[0], 187.5 + (i - 1) * 60, g); b[1] = lerp(b[1], 430, g);
+          b[2] = lerp(b[2], FLARE[i], g); b[3] = lerp(b[3], FLARE[i], g);
+          b[5] = lerp(b[5], .7 * LOBES[i][2], g);
+        });
+        out.push([187.5, 430, lerp(80, 400, g), lerp(70, 400, g), CORE, .6 * g]);
+      }
+    }
+  }
+  return out;
+}
+
+function drawGlow() {
+  ctx.setTransform(RES, 0, 0, RES, 0, 0);
+  const T = st.rm ? 0 : clock;
+  const k = restK(), R = restLevel();
+  const th = thinkState();
+  const p = st.p, off = PARK * (1 - p);
+  const cardBottom = CARD_TOP + CARD_H - PARK * p;
+  const base = 664 + off + 46;
+  const live = th ? 1 : 1 - k;
+  const sway = Math.sin(T * 1.05) * (st.rm ? 0 : live);
+  const restA = lerp(1, R / .85, k);
+  const any = th || (S(p) > 0.002 && restA > 0.002);
+  if (!any) { if (glowDrawn) { ctx.clearRect(0, 0, 375, 812); glowDrawn = false; } return; }
+  ctx.clearRect(0, 0, 375, 812);
+  glowDrawn = true;
+
+  if (!th) {
+    for (const b of dragLobes(p, off, cardBottom, sway)) blob(b[0], b[1], b[2], b[3], b[4], b[5] * restA);
+    return;
+  }
+  const carry = R;
+  const e = Math.max(th.e, carry);
+  if (th.s < 0) {
+    const y = base + (st.rm ? 0 : (1 - th.e) * 60 * (1 - carry));
+    LOBES.forEach((l, i) => blob(CX(l[0]) + SW[i] * sway * 70, y + (i === 1 ? 10 : 0), i === 1 ? 240 : 230, 150, l[1], e * l[2]));
+    return;
+  }
+  if (st.rm) {
+    const f = 1 - EO(th.s / .25);
+    LOBES.forEach((l, i) => blob(CX(l[0]), base + (i === 1 ? 10 : 0), i === 1 ? 240 : 230, 150, l[1], e * f * l[2]));
+  } else {
+    const g = 1 - Math.pow(1 - clamp(th.s / .5), 3);
+    const a = e * lerp(1, .7, g) * Math.pow(1 - clamp((th.s - .15) / .4), 1.4);
+    LOBES.forEach((l, i) => blob(lerp(CX(l[0]) + SW[i] * sway * 70 * (1 - g), 187.5 + (i - 1) * 60, g), lerp(base + (i === 1 ? 10 : 0), 430, g),
+      lerp(i === 1 ? 240 : 230, FLARE[i], g), lerp(150, FLARE[i], g), l[1], a * l[2]));
+    blob(187.5, 430, lerp(80, 400, g), lerp(70, 400, g), CORE, a * clamp(th.s / .1) * .9);
+  }
+  if (R > 0) {
+    const back = S((th.s - .55) / .6);
+    LOBES.forEach((l, i) => blob(CX(l[0]), base + (i === 1 ? 10 : 0), i === 1 ? 240 : 230, 150, l[1], R * back * l[2]));
+  }
+}
+
+const ARRIVE = [0.16, 0.23, 0.29, 0.33], RISE = [14, 11, 9, 8], WAVE = [0, .05, .09, .12];
+function fx(el, op, y, blur, scale = 1) {
+  const o = op.toFixed(3), t = `translateY(${y.toFixed(1)}px)` + (scale !== 1 ? ` scale(${scale.toFixed(4)})` : ''),
+    f = blur > 0.1 ? `blur(${blur.toFixed(1)}px)` : 'none';
+  const c = el._fx || (el._fx = {});
+  if (c.o !== o) { el.style.opacity = o; c.o = o; }
+  if (c.t !== t) { el.style.transform = t; c.t = t; }
+  if (c.f !== f) { el.style.filter = f; c.f = f; }
+}
+function setStyle(el, prop, v) { const c = el._st || (el._st = {}); if (c[prop] !== v) { el.style[prop] = v; c[prop] = v; } }
+
+function layout() {
+  const p = st.p, off = PARK * (1 - p);
+  setStyle($('card'), 'transform', `translateY(${(-PARK * p).toFixed(1)}px)`);
+  setStyle($('chrome'), 'opacity', (1 - clamp(p)).toFixed(3));
+  const panel = $('panel');
+  setStyle(panel, 'transform', `translateY(${off.toFixed(1)}px)`);
+  setStyle(panel, 'opacity', clamp((p - 0.1) / 0.6).toFixed(3));
+
+  const shownAt = st.revealedAt;
+  presetEls.forEach((el, i) => {
+    let op = 0, y = RISE[Math.min(i, 3)], blur = 6, sc = 1;
+    if (shownAt != null) {
+      const t = clock - shownAt - (st.rm ? 0.15 : ARRIVE[i]);
+      const k = st.rm ? clamp(t / .25) : EO(t / .55);
+      op = k; y = st.rm ? 0 : (1 - k) * RISE[Math.min(i, 3)]; blur = st.rm ? 0 : (1 - k) * 6;
+    }
+    if (st.closeAt != null && clock - st.closeAt > 0.5) { op = 0; }
+    if (st.exitAt != null) {
+      const tapped = i === st.tapped;
+      const last = WAVE[3];
+      const d = st.rm ? 0 : tapped ? last + .16 : WAVE[i], dur = st.rm ? .25 : tapped ? .42 : .4;
+      const k = EO((clock - st.exitAt - d) / dur);
+      op *= 1 - k;
+      if (!st.rm) { blur += (tapped ? 7 : 5) * k; y += tapped ? 0 : -12 * k; sc = tapped ? lerp(1, .98, k) : 1; }
+    }
+    fx(el, op, y, blur, sc);
+  });
+
+  const q = $('q');
+  if (st.askedAt != null && clock >= st.askedAt) {
+    const t = clock - st.askedAt;
+    const k = EO(t / .45), ky = st.rm ? 1 : EO(t / .65);
+    fx(q, st.rm ? clamp(t / .25) : k, (1 - ky) * 24 * (st.rm ? 0 : 1), st.rm ? 0 : (1 - k) * 8);
+  } else fx(q, 0, 24, 0);
+
+  const slot = 32 + qHeight + 28;
+  setStyle($('lines'), 'top', slot + 'px');
+  setStyle(ansEl, 'top', slot + 'px');
+  const th = thinkState();
+  const linesOn = st.lines && th && th.s < 0;
+  setStyle($('lines'), 'opacity', linesOn ? Math.min(1, th.t / .3).toFixed(3) : '0');
+  if (linesOn && !st.rm) {
+    const ph = (clock % 1.6) / 1.6;
+    lineEls.forEach((l, i) => setStyle(l.firstElementChild, 'transform', `translateX(${((ph * 2 - 0.5) / lineWidths[i] * 100).toFixed(1)}%)`));
+  }
+  const start = th && th.s >= 0 ? st.answerAt + (st.rm ? 0.1 : OPTIONS[st.opt].stream) : null;
+  wordEls.forEach((el, i) => {
+    if (start == null) { fx(el, 0, 0, 0); return; }
+    const t = clamp((clock - start - i * 0.045) / 0.5), k = 1 - Math.pow(1 - t, 3);
+    fx(el, k, st.rm ? 0 : (1 - k) * 8, st.rm ? 0 : (1 - k) * 5);
+  });
+
+  const hint = st.p < 0.5 ? 'Drag the card up, or press Play.' : st.exitAt == null ? 'Tap a question to ask it. Drag down to close.'
+    : th && th.s < 0 ? 'Thinking…' : th ? 'Answer landed. Drag down to close, or Reset.' : '';
+  if ($('hint')._t !== hint) { $('hint').textContent = hint; $('hint')._t = hint; }
+}
+
+function stepSpring(dt) {
+  if (st.dragging) return;
+  const w = 2 * Math.PI / 0.5;
+  if (!(dt > 0)) return;
+  let n = Math.max(1, Math.ceil(dt / 0.004));
+  const h = dt / n;
+  while (n--) { const a = -2 * w * st.v - w * w * (st.p - st.target); st.v += a * h; st.p += st.v * h; }
+  if (Math.abs(st.p - st.target) < 0.0005 && Math.abs(st.v) < 0.005) { st.p = st.target; st.v = 0; }
+  if (st.target === 0 && st.closeAt != null && clock - st.closeAt > 0.5 && st.exitAt != null) { resetConversation(); st.revealedAt = null; }
+}
+
+function fit() {
+  const box = $('phonebox'), col = box.parentElement;
+  const avail = Math.min(col.clientWidth || 395, innerWidth - 32);
+  const above = box.getBoundingClientRect().top - col.getBoundingClientRect().top;
+  const room = innerHeight - 8 - above - 44;
+  const sc = Math.min(1, avail / 395, Math.max(0.42, room / 832));
+  $('phone').style.transform = `scale(${sc})`;
+  box.style.width = 395 * sc + 'px'; box.style.height = 832 * sc + 'px';
+}
+addEventListener('resize', fit); fit();
+
+function busy() {
+  if (st.dragging || st.queue.length || st.p !== st.target || st.v !== 0) return true;
+  if (clock - st.lastMove < 1.4) return true;
+  if (st.flareAt != null && clock - st.flareAt < 1.1) return true;
+  if (st.revealedAt != null && clock - st.revealedAt < 1.2) return true;
+  if (st.closeAt != null && clock - st.closeAt < 0.8) return true;
+  if (st.exitAt != null) {
+    if (st.answerAt == null) return true;
+    if (clock < st.answerAt + 1.2 + wordEls.length * 0.045 + 0.6) return true;
+  }
+  return false;
+}
+let last = performance.now(), running = false;
+function frame(now) {
+  const dt = clamp((now - last) / 1000, 0, 0.05) * st.speed; last = Math.max(last, now);
+  clock += dt;
+  st.queue = st.queue.filter(q => { if (clock >= q.at) { q.fn(); return false; } return true; });
+  stepSpring(dt);
+  layout();
+  drawGlow();
+  if (busy()) requestAnimationFrame(frame); else running = false;
+}
+function kick() { if (running) return; running = true; last = performance.now(); requestAnimationFrame(frame); }
+document.addEventListener('pointerdown', kick, true);
+document.addEventListener('click', () => setTimeout(kick), true);
+document.addEventListener('input', kick, true);
+layout(); drawGlow();
+const hp = new URLSearchParams(location.hash.slice(1));
+if (hp.has('opt')) pick(hp.get('opt'));
+if (hp.get('theme')) { st.theme = hp.get('theme'); $('phone').dataset.theme = st.theme; }
+if (hp.get('state') === 'slide') { st.p = st.target = +(hp.get('p') || .6); st.lastMove = clock = 10; }
+if (hp.get('state') === 'think' || hp.get('state') === 'answer') {
+  clock = 10; st.p = st.target = 1; st.revealedAt = 0; ask(0);
+  const t = +(hp.get('t') || 1.5);
+  clock = hp.get('state') === 'think' ? st.askedAt + t : st.answerAt + t;
+  st.exitAt -= 0; st.lastMove = -10;
+}
+if (hp.has('flare')) { st.opt = 'G'; st.flareAt = clock - +hp.get('flare'); }
+if (hp.has('state')) { layout(); drawGlow(); }
+if (/play/.test(location.hash)) $('play').click();
+})();
+</script>
+</body>
+</html>

@@ -27,7 +27,7 @@ struct PronunciationLine: View {
     }
 
     private func line(lit: Bool) -> some View {
-        HStack(spacing: 0) {
+        FlowLayout(spacing: 0, lineSpacing: 2) {
             ForEach(Array(respelling.syllables.enumerated()), id: \.offset) { i, s in
                 syllable(s, i, lit: lit)
                     .modifier(WriteIn(shown: shown, index: i, reduceMotion: reduceMotion))
@@ -35,7 +35,7 @@ struct PronunciationLine: View {
         }
         .font(.system(size: Self.fontSize, weight: .medium))
         .lineLimit(1)
-        .fixedSize()
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func syllable(_ s: String, _ i: Int, lit: Bool) -> some View {

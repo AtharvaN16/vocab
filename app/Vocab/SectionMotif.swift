@@ -1,7 +1,6 @@
 import SwiftUI
 
 extension EnvironmentValues {
-    @Entry var motifActive: Bool? = nil
     @Entry var motifSkipEntrance = false
     @Entry var motifStandIn = false
 }
@@ -24,11 +23,10 @@ struct SectionMotif: View {
     @State private var visible = false
     @State private var idleStart: Task<Void, Never>?
     @Environment(\.pageObscured) private var obscured
-    @Environment(\.motifActive) private var active
     @Environment(\.motifSkipEntrance) private var skipEntrance
     @Environment(\.motifStandIn) private var standIn
 
-    private var mayLoop: Bool { visible && !obscured && !grey && !reduceMotion && !standIn && active != false }
+    private var mayLoop: Bool { visible && !obscured && !grey && !reduceMotion && !standIn }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -56,17 +54,7 @@ struct SectionMotif: View {
         .geometryGroup()
             .onScrollVisibilityChange(threshold: 0.6) { isVisible in
                 visible = isVisible
-                if isVisible { if active != false { appear() } } else if shown { stopIdle() }
-            }
-            .onChange(of: active) { _, now in
-                guard let now else { return }
-                if now {
-                    if visible { appear() }
-                } else {
-                    building = false
-                    stopIdle()
-                    shown = false
-                }
+                if isVisible { appear() } else if shown { stopIdle() }
             }
             .onChange(of: mayLoop) { _, may in
                 if may { startIdle() } else { stopIdle() }
@@ -247,8 +235,14 @@ struct SectionMotif: View {
         }
     }
 
-    private var palette: Fills {
-        let dark = scheme == .dark
+    private var palette: Fills { fills(dark: scheme == .dark) }
+
+    static func pinkHeart(dark: Bool) -> (deep: LinearGradient, middle: LinearGradient, light: LinearGradient) {
+        let f = SectionMotif(kind: .favorites).fills(dark: dark)
+        return (f.deep, f.middle, f.light)
+    }
+
+    private func fills(dark: Bool) -> Fills {
         if kind == .collections {
             let ink = Self.inkHeart(dark: dark)
             return Fills(deep: ink.deep, middle: ink.middle, light: ink.light)
@@ -267,6 +261,16 @@ struct SectionMotif: View {
         let light = Self.color(a, lift: 0), middle = Self.color(m, lift: 0), deep = Self.color(b, lift: 0)
         let pale = Self.color(a, lift: 0.45)
         return Fills(deep: sweep(light, deep), middle: sweep(light, middle), light: sweep(pale, light))
+    }
+
+    static func tone(_ kind: Kind) -> Color {
+        let m = SectionMotif(kind: kind)
+        let light = m.lightTones.2, dark = m.darkTones.1
+        func ui(_ v: UInt32) -> UIColor {
+            UIColor(red: CGFloat(v >> 16 & 0xFF) / 255, green: CGFloat(v >> 8 & 0xFF) / 255,
+                    blue: CGFloat(v & 0xFF) / 255, alpha: 1)
+        }
+        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? ui(dark) : ui(light) })
     }
 
     static func inkHeart(dark: Bool) -> (deep: LinearGradient, middle: LinearGradient, light: LinearGradient) {

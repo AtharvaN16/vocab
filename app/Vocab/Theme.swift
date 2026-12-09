@@ -402,6 +402,11 @@ struct CardFace: View {
                     } action: { y in
                         if abs(y - heartTop) > 0.5 { heartTop = y }
                     }
+                } else if word != nil {
+                    Text("No definition yet")
+                        .font(.system(size: definitionSize, weight: .semibold))
+                        .tracking(Theme.definitionTracking)
+                        .foregroundStyle(.ink4)
                 }
             }
             .frame(maxHeight: letteredMode ? .infinity : nil, alignment: .topLeading)
@@ -618,7 +623,7 @@ struct CardTitle: View {
     var body: some View {
         let s = scale ?? Self.scale(for: text, width: width)
         let oneLine = !text.contains(" ") && s > Theme.cardWordMinScale + 0.001
-        Text(text.capitalizedFirst)
+        Text(oneLine || text.contains(" ") ? text.capitalizedFirst : text.capitalizedFirst.softHyphenated)
             .font(.system(size: Theme.cardWordSize * s, weight: .bold))
             .tracking(Theme.wordTracking * s)
             .lineLimit(oneLine ? 1 : nil)
@@ -713,6 +718,38 @@ struct PressStyle: ButtonStyle {
 }
 
 
+enum TextLimit {
+    static let collectionName = 60
+    static let relatedWord = 40
+    static let entry = 500
+}
+
+extension View {
+    func capped(_ text: Binding<String>, at limit: Int) -> some View {
+        onChange(of: text.wrappedValue) { _, t in
+            if t.count > limit { text.wrappedValue = String(t.prefix(limit)) }
+        }
+    }
+}
+
 extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+
+    var softHyphenated: String {
+        let cf = self as CFString
+        let length = CFStringGetLength(cf)
+        let locale = Locale(identifier: "en_US") as CFLocale
+        guard length > 6, CFStringIsHyphenationAvailableForLocale(locale) else { return self }
+        var points: [Int] = []
+        var index = length
+        while index > 0 {
+            let p = CFStringGetHyphenationLocationBeforeIndex(cf, index, CFRange(location: 0, length: length), 0, locale, nil)
+            guard p != kCFNotFound, p > 1, p < index else { break }
+            if p < length - 1 { points.append(p) }
+            index = p
+        }
+        let out = NSMutableString(string: self)
+        for p in points { out.insert("\u{00AD}", at: p) }
+        return out as String
+    }
 }

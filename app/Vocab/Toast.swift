@@ -76,6 +76,7 @@ private struct ToastView: View {
             Image(systemName: "checkmark")
                 .font(.system(size: 14, weight: .bold))
             Text(text)
+                .lineLimit(2)
                 .contentTransition(.opacity)
             if let undo {
                 Button {
@@ -89,15 +90,18 @@ private struct ToastView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .fixedSize()
                 .padding(.trailing, -12)
             }
         }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(Theme.page)
         .padding(.horizontal, 18)
-        .frame(height: 44)
+        .padding(.vertical, 4)
+        .frame(minHeight: 44)
         .background(Color.ink, in: Theme.cardActionShape)
         .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
+        .padding(.horizontal, 16)
         .padding(.top, 8)
         .contentShape(Theme.cardActionShape)
         .onTapGesture(perform: onDismiss)

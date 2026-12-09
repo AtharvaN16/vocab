@@ -55,6 +55,9 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 
 ### Streaming answer
 
+- **General answers bracket the words they suggest (2026-12-08).** `GeneralPrompt` asks the model to write each word it suggests as `[[word]]` once, so a suggestion in a free-form answer becomes the same inline add pill as in template answers; an unclosed `[[` at the end of a streaming line hides the rest of that line until it closes, so brackets never flash. (`GeneralPrompt.instructions`, `AnswerLines.block`)
+- **Find-a-word questions are recognised by a list of cues (2026-12-08).** "a single word", "word or phrase", "synonym", "another way to say" and the like now get the candidate list, not a plain answer; "is X a word" stays general. (`FindWordPrompt.cues`)
+
 - **Each question gets a fresh StreamingAnswer with animations stripped.** The words animate themselves through `RevealRenderer`; `.id(asked)` plus `.transaction { $0.animation = nil }` stops any outer animation from crossfading the old answer's text into the new one. (`AskView.body`)
 - **An answer that is already here still streams in.** When the question enters, `contentOut` and the pending tokens are switched on without animation: the question carries its own entrance, and an answer that arrived early (templates, a fast model) reveals word by word through its scheduled tokens instead of fading in as one block. (`AskView.ask(_:fresh:)`)
 - **Answers reveal at a steady reading pace, capped at ~3.5s.** Every answer, even one that arrives all at once (cloud, dictionary), is split into words revealed 0.02s apart; only very long answers speed up (down to 0.01s) so the reveal never runs past about 3.5s. (`RevealToken.schedule(_:after:instant:)`)

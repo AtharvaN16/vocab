@@ -15,35 +15,34 @@ extension Explainer {
 }
 
 enum Engine: String, CaseIterable, Identifiable {
-    case automatic, apple, groq, templates
+    case automatic, cloud = "groq", apple, templates
     var id: String { rawValue }
     var title: String {
         switch self {
         case .automatic: "Automatic"
+        case .cloud: "Your API key"
         case .apple: "Apple (on-device)"
-        case .groq: "Groq (cloud, testing)"
         case .templates: "Templates (no AI)"
         }
     }
 
-    static func resolve(_ choice: Engine, groqKey: String, groqModel: String) -> any Explainer {
+    static func resolve(_ choice: Engine) -> any Explainer {
         switch choice {
         case .apple: return AppleExplainer()
-        case .groq: return GroqExplainer(key: GroqExplainer.effectiveKey(groqKey), model: groqModel)
+        case .cloud:
+            return AIConfig.userExplainer ?? AIConfig.bundledGroq
+                ?? CloudExplainer(provider: AIConfig.provider, key: "", model: AIConfig.model(for: AIConfig.provider))
         case .templates: return TemplateExplainer()
         case .automatic:
+            if let mine = AIConfig.userExplainer { return mine }
             if AppleExplainer.isAvailable { return AppleExplainer() }
-            #if DEBUG
-            let key = GroqExplainer.effectiveKey(groqKey)
-            if !key.isEmpty { return GroqExplainer(key: key, model: groqModel) }
-            #endif
+            if let bundled = AIConfig.bundledGroq { return bundled }
             return TemplateExplainer()
         }
     }
 
-    static func cloud(groqKey: String, groqModel: String) -> GroqExplainer? {
-        let key = GroqExplainer.effectiveKey(groqKey)
-        return key.isEmpty ? nil : GroqExplainer(key: key, model: groqModel)
+    static func cloud() -> CloudExplainer? {
+        AIConfig.userExplainer ?? AIConfig.bundledGroq
     }
 }
 
@@ -71,6 +70,9 @@ enum GeneralPrompt {
     literary words. Answer the question plainly and briefly, under 150 words, with \
     no preamble. Use plain text only: no markdown, asterisks, pound signs or backticks. \
     Put each example sentence or list item on its own line, separated by a blank line. \
+    Whenever you suggest an English word or short set phrase the reader could learn, \
+    write it inside double square brackets, like [[inquisitive]], only the first time \
+    you name it, and never bracket words inside example sentences. \
     If you are unsure of a fact, say so rather than guess.
     """
 
@@ -94,9 +96,15 @@ enum FindWordPrompt {
 
     static func matches(_ text: String) -> Bool {
         let t = text.lowercased()
-        return t.contains("word for") || t.contains("word that") || t.contains("word meaning")
-            || t.contains("words for") || t.contains("what do you call") || t.contains("term for")
+        return cues.contains { t.contains($0) }
     }
+
+    private static let cues = [
+        "word for", "words for", "word that", "words that", "word which", "words which",
+        "word meaning", "word to describe", "word to say", "single word", "one word",
+        "word or phrase", "words or phrases", "phrase for", "phrase that", "term for",
+        "what do you call", "synonym", "another way to say", "better way to say",
+    ]
 
     struct Candidate: Hashable {
         var word: String
@@ -141,64 +149,6 @@ struct AppleExplainer: Explainer {
                     for try await snapshot in stream {
                         continuation.yield(snapshot.content)
                     }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
-    }
-}
-
-struct GroqExplainer: Explainer {
-    static let defaultModel = "openai/gpt-oss-20b"
-
-    static var bundledKey: String {
-        #if DEBUG
-        (Bundle.main.object(forInfoDictionaryKey: "GroqAPIKey") as? String ?? "")
-            .trimmingCharacters(in: .whitespaces)
-        #else
-        ""
-        #endif
-    }
-
-    static func effectiveKey(_ typed: String) -> String {
-        let typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        return typed.isEmpty ? bundledKey : typed
-    }
-
-    let key: String
-    let model: String
-    var label: String { "Groq · \(model) · cloud" }
-
-    func respond(instructions: String, prompt: String) -> AsyncThrowingStream<String, Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    guard !key.isEmpty else { throw ExplainerError.unavailable("Add GROQ_API_KEY to app/.env, or a key in Settings.") }
-                    var req = URLRequest(url: URL(string: "https://api.groq.com/openai/v1/chat/completions")!)
-                    req.httpMethod = "POST"
-                    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                    req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-                    let body: [String: Any] = [
-                        "model": model,
-                        "stream": false,
-                        "messages": [
-                            ["role": "system", "content": instructions],
-                            ["role": "user", "content": prompt],
-                        ],
-                    ]
-                    req.httpBody = try JSONSerialization.data(withJSONObject: body)
-                    let (data, response) = try await URLSession.shared.data(for: req)
-                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-                    guard status == 200 else {
-                        let detail = String(data: data, encoding: .utf8)?.prefix(300) ?? ""
-                        throw ExplainerError.unavailable("Groq returned \(status). \(detail)")
-                    }
-                    let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-                    let message = (json?["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any]
-                    continuation.yield((message?["content"] as? String ?? "(empty response)").trimmingCharacters(in: .whitespacesAndNewlines))
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)

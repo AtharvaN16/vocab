@@ -195,9 +195,11 @@ struct CollectionEditor: View {
     }
 
     static let rowShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-    private static let rowHeight: CGFloat = 60
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var rowHeight: CGFloat { typeSize.isAccessibilitySize ? 96 : 60 }
+    private var nameLines: Int { typeSize.isAccessibilitySize ? 2 : 1 }
     private static let rowGap: CGFloat = 8
-    private static var rowPitch: CGFloat { rowHeight + rowGap }
+    private var rowPitch: CGFloat { rowHeight + Self.rowGap }
 
     private func editRow(_ c: WordCollection) -> some View {
         let editing = renaming?.persistentModelID == c.persistentModelID
@@ -206,6 +208,7 @@ struct CollectionEditor: View {
             colorButton(for: c)
             if editing {
                 TextField("Name", text: $renameText)
+                    .capped($renameText, at: TextLimit.collectionName)
                     .font(.headline)
                     .foregroundStyle(.ink)
                     .focused($renameFocused)
@@ -216,7 +219,7 @@ struct CollectionEditor: View {
                     Text(c.name)
                         .font(.headline)
                         .foregroundStyle(.ink)
-                        .lineLimit(1)
+                        .lineLimit(nameLines)
                         .padding(.bottom, 3)
                         .overlay(alignment: .bottom) { DashedUnderline() }
                 }
@@ -236,7 +239,7 @@ struct CollectionEditor: View {
         }
         .padding(.leading, 16)
         .padding(.trailing, 4)
-        .frame(height: Self.rowHeight)
+        .frame(height: rowHeight)
         .background(Theme.row, in: Self.rowShape)
     }
 
@@ -250,7 +253,7 @@ struct CollectionEditor: View {
                         .strokeBorder(Color.ink, lineWidth: 1.5)
                         .opacity(on ? 1 : 0)
                 }
-                .frame(width: 28, height: Self.rowHeight)
+                .frame(width: 28, height: rowHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -261,7 +264,7 @@ struct CollectionEditor: View {
     private func dragHandle(for c: WordCollection) -> some View {
         GripDots()
             .foregroundStyle(.ink4)
-            .frame(width: 24, height: Self.rowHeight)
+            .frame(width: 24, height: rowHeight)
             .contentShape(Rectangle())
             .highPriorityGesture(
                 HoldToDrag.gesture(onLift: { lift(c) }, onChanged: { value in
@@ -269,7 +272,7 @@ struct CollectionEditor: View {
                         var t = Transaction()
                         t.disablesAnimations = true
                         withTransaction(t) { dragY = value.translation.height }
-                        let slot = dragStart + Int((dragY / Self.rowPitch).rounded())
+                        let slot = dragStart + Int((dragY / rowPitch).rounded())
                         let target = min(max(slot, 0), editOrder.count - 1)
                         if target != dragTarget {
                             withAnimation(.smooth(duration: 0.2)) { dragTarget = target }
@@ -302,8 +305,8 @@ struct CollectionEditor: View {
 
     private func shift(for i: Int) -> CGFloat {
         guard dragging != nil else { return 0 }
-        if dragStart < dragTarget, i > dragStart, i <= dragTarget { return -Self.rowPitch }
-        if dragTarget < dragStart, i >= dragTarget, i < dragStart { return Self.rowPitch }
+        if dragStart < dragTarget, i > dragStart, i <= dragTarget { return -rowPitch }
+        if dragTarget < dragStart, i >= dragTarget, i < dragStart { return rowPitch }
         return 0
     }
 
@@ -316,7 +319,7 @@ struct CollectionEditor: View {
             if to != from {
                 editOrder.move(fromOffsets: [from], toOffset: to > from ? to + 1 : to)
             }
-            dragY -= CGFloat(to - from) * Self.rowPitch
+            dragY -= CGFloat(to - from) * rowPitch
             dragStart = to
         }
         saveEditOrder()
@@ -364,6 +367,7 @@ struct CollectionEditor: View {
 
     private var nameField: some View {
         TextField("", text: $newName, prompt: Text("Collection name").foregroundStyle(.ink4))
+            .capped($newName, at: TextLimit.collectionName)
             .font(.title2.weight(.semibold))
             .multilineTextAlignment(.center)
             .submitLabel(.done)

@@ -56,6 +56,8 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 ### Collections editor
 
 - **An in-place rename only commits explicitly once changed.** If the name is unchanged, losing focus just closes the field; a changed name waits for Done or Cancel in the bottom bar, so an accidental blur never discards or saves an edit. (`CollectionEditor.body`)
+- **Typed text has limits:** collection names 60 characters, similar/opposite words 40, definitions and examples 500. Limits are applied as the user types. (`TextLimit`, `View.capped`)
+- **Rows grow at accessibility text sizes.** Editor rows are 96 pt with two-line names (drag pitch follows), and collection rows stack the count under a name of up to three lines. (`CollectionEditor.rowHeight`, `WordsEditor.rowHeight`, `CountedName`)
 
 ## Consequences
 

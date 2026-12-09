@@ -15,6 +15,7 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
     @State private var target = 0
     @State private var pickups = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.fogPace) private var pace
 
     private static var slide: Animation { .spring(duration: 0.3, bounce: 0) }
 
@@ -33,14 +34,14 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
                     RaisedPlate()
                         .opacity(lifted ? 1 : 0)
                 }
-                .opacity(quiet && item.id != focus ? WordDetailView.dim : 1)
+                .backdropFaded(quiet && item.id != focus ? 1 : 0)
                 .allowsHitTesting(!quiet || item.id == focus)
-                .animation(.strongEaseOut(0.2), value: quiet)
+                .animation(pace.animation(quiet), value: quiet)
                 .scaleEffect(lifted && !reduceMotion ? 1.02 : 1)
                 .animation(.strongEaseOut(0.2), value: lifted)
                 .offset(y: lifted ? dy : make(way: i))
                 .animation(lifted ? nil : Self.slide, value: target)
-                .zIndex(lifted ? 1 : 0)
+                .zIndex(lifted || (quiet && item.id == focus) ? 1 : 0)
                 .accessibilityElement(children: .contain)
                 .accessibilityAction(named: "Move up") { if i > 0 { onMove(i, i - 1) } }
                 .accessibilityAction(named: "Move down") { if i < items.count - 1 { onMove(i, i + 1) } }

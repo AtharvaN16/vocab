@@ -12,6 +12,7 @@ struct SwipeCard<Content: View>: View {
     var tilt = false
     var park: [SwipeDirection: CGFloat] = [:]
     var armHaptic: Set<SwipeDirection> = []
+    var quietPark: Set<SwipeDirection> = []
     var onArmChange: ((Bool) -> Void)? = nil
     var parked = false
     var onUnpark: (() -> Void)? = nil
@@ -182,7 +183,7 @@ struct SwipeCard<Content: View>: View {
                     }
                 } else if committed, let stop = park[dir] {
                     let target = raw < 0 ? -stop : stop
-                    commits += 1
+                    if !(quietPark.contains(dir) && abs(raw) > threshold) { commits += 1 }
                     onSwipe(dir)
                     withAnimation(.interpolatingSpring(duration: 0.45, bounce: 0,
                                                        initialVelocity: relative(cardVelocity, from: current, to: target))) {
@@ -221,9 +222,9 @@ struct SwipeCard<Content: View>: View {
         return Double(velocity / remaining)
     }
 
-    private let parkFriction: CGFloat = 0.5
-    private let parkThreshold: CGFloat = 170
-    private let parkFlick: CGFloat = 1200
+    private let parkFriction = SwipePark.friction
+    private let parkThreshold = SwipePark.threshold
+    private let parkFlick = SwipePark.flick
 
     private func resisted(_ x: CGFloat, stop: CGFloat) -> CGFloat {
         let sign: CGFloat = x < 0 ? -1 : 1
@@ -270,5 +271,16 @@ struct Veil: ViewModifier, Animatable {
         content.overlay {
             Theme.cardShape.fill(Theme.page.opacity(amount)).allowsHitTesting(false)
         }
+    }
+}
+
+enum SwipePark {
+    static let friction: CGFloat = 0.5
+    static let threshold: CGFloat = 170
+    static let flick: CGFloat = 1200
+
+    static func commitProgress(stop: CGFloat) -> Double {
+        guard stop > 0 else { return 1 }
+        return Double(1 - 1 / (threshold * friction / stop + 1))
     }
 }

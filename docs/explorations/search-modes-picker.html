@@ -1,0 +1,302 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Search Modes</title>
+<style>
+:root{
+  --page:#f6f6f6;--card:#e4e4e4;--control:#d5d5d5;--row:#eeeeee;--sheet:#ffffff;--editCard:#f0f0f0;--highlight:#cbcbcb;
+  --ink:#121212;--ink2:#333333;--ink3:#595959;--ink4:#808080;--ink5:#adadad;
+  --sp1:#B488F2;--sp2:#62259F;--kb:#d1d4db;--key:#ffffff;--key2:#aeb3be;--keyInk:#121212;
+  --shadow:rgba(0,0,0,.18);
+}
+:root[data-theme="dark"]{
+  --page:#000000;--card:#1c1c1c;--control:#292929;--row:#292929;--sheet:#1c1c1c;--editCard:#2a2a2a;--highlight:#363636;
+  --ink:#f5f5f5;--ink2:#cccccc;--ink3:#999999;--ink4:#6b6b6b;--ink5:#424242;
+  --sp1:#E8D5FF;--sp2:#9D6EDD;--kb:#262628;--key:#5c5c5f;--key2:#3b3b3d;--keyInk:#f5f5f5;
+  --shadow:rgba(0,0,0,.6);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--page);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+button{font-family:inherit;color:inherit}
+.wrap{max-width:980px;margin:0 auto;padding:18px 16px 40px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.count{color:var(--ink4);font-weight:600;font-variant-numeric:tabular-nums}
+.cap{border:0;border-radius:999px;background:var(--control);color:var(--ink);font:600 15px -apple-system,system-ui;height:44px;padding:0 18px;cursor:pointer}
+.stage{display:flex;gap:28px;align-items:flex-start;margin-top:12px}
+.info{flex:1;min-width:0;padding-top:8px}
+h1{font-size:28px;margin:0 0 8px;letter-spacing:-.4px}
+.desc{color:var(--ink3);margin:0 0 12px;font-size:16px}
+.built{color:var(--ink4);font-size:14px;margin:0 0 16px}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.seg{display:inline-flex;padding:4px;background:var(--row);border-radius:999px}
+.seg button{border:0;background:none;height:34px;padding:0 14px;border-radius:999px;font:600 14px -apple-system,system-ui;color:var(--ink3);cursor:pointer}
+.seg button.on{background:var(--sheet);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.rate{display:flex;gap:10px;margin:16px 0 6px}
+.rate button{font-size:28px;width:54px;height:54px;border-radius:999px;border:0;background:var(--control);cursor:pointer;opacity:.5}
+.rate button.on{opacity:1;outline:3px solid var(--ink)}
+.nav{display:flex;gap:10px;align-items:center;margin-top:12px}
+.arrow{width:56px;font-size:20px}
+textarea{width:100%;margin-top:12px;min-height:64px;border-radius:16px;border:0;background:var(--card);color:var(--ink);padding:12px;font:15px -apple-system,system-ui;resize:vertical}
+.toast{color:var(--ink4);font-size:14px;height:20px;margin-top:6px}
+.phoneBox{flex:0 0 auto}
+@media (max-width:760px){.stage{flex-direction:column;align-items:center}.info{width:100%}}
+
+/* phone */
+.phone{width:390px;height:844px;position:relative;overflow:hidden;border-radius:54px;background:var(--page);box-shadow:0 0 0 10px #0b0b0b,0 0 0 11px #333,0 20px 60px rgba(0,0,0,.25);transform-origin:top left}
+.scaler{position:relative}
+.status{position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:6px 34px 0 46px;font:600 17px -apple-system,system-ui;z-index:1}
+.island{position:absolute;top:11px;left:50%;width:124px;height:36px;margin-left:-62px;border-radius:20px;background:#000;z-index:2}
+.deck{position:absolute;left:24px;right:24px;top:110px;height:520px;border-radius:28px;background:var(--card)}
+.deckWord{position:absolute;left:28px;top:36px;font:700 44px -apple-system,system-ui;letter-spacing:-.6px;color:var(--ink)}
+.fog{position:absolute;inset:0;background:var(--page);opacity:.7;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.sheet{position:absolute;left:8px;right:8px;bottom:344px;height:430px;border-radius:32px;background:var(--sheet);box-shadow:0 8px 24px var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.grab{height:24px;flex:0 0 24px;display:flex;align-items:center;justify-content:center}
+.grab i{width:36px;height:5px;border-radius:3px;background:var(--ink5);opacity:.7}
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:0 10px;margin-top:-8px;height:44px;flex:0 0 44px;gap:4px}
+.circ{width:44px;height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:0;cursor:pointer}
+.circ span{width:32px;height:32px;border-radius:50%;background:var(--control);display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.body{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.field{font:700 26px/1.2 -apple-system,system-ui;letter-spacing:-.2px;color:var(--ink);display:flex;align-items:center}
+.field.ph{color:var(--ink4)}
+.caret{display:inline-block;width:2.5px;height:30px;background:#0a84ff;margin-left:1px;border-radius:2px;animation:blink 1s steps(1) infinite;vertical-align:middle}
+.field.ph .caret{margin:0 2px 0 0}
+@keyframes blink{50%{opacity:0}}
+.hint{font:500 15px -apple-system,system-ui;color:var(--ink4)}
+.cap2{font:500 15px -apple-system,system-ui;color:var(--ink4)}
+.fade{animation:fadeIn .22s cubic-bezier(.23,1,.32,1)}
+@keyframes fadeIn{from{opacity:0;filter:blur(4px)}to{opacity:1;filter:none}}
+.thumbAnim{transition:transform .3s cubic-bezier(.2,.9,.3,1),width .3s cubic-bezier(.2,.9,.3,1)}
+
+/* keyboard */
+.kb{position:absolute;left:0;right:0;bottom:0;height:336px;background:var(--kb);padding:6px 3px 0}
+.pred{height:44px;display:flex;align-items:center;justify-content:space-around;font:400 16px -apple-system,system-ui;color:var(--keyInk)}
+.pred span{flex:1;text-align:center}
+.pred span+span{border-left:1px solid var(--key2)}
+.krow{display:flex;justify-content:center;gap:6px;margin:0 0 11px}
+.k{height:43px;flex:0 0 32px;border-radius:7px;background:var(--key);box-shadow:0 1px 0 rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font:400 22px -apple-system,system-ui;color:var(--keyInk)}
+.k.mod{background:var(--key2);flex-basis:44px;font-size:16px}
+.k.space{flex:1 1 auto;font-size:16px}
+.k.ret{flex-basis:92px;font-size:16px;background:#0a84ff;color:#fff}
+.home{position:absolute;bottom:8px;left:50%;width:140px;margin-left:-70px;height:5px;border-radius:3px;background:var(--keyInk);opacity:.85}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="spk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--sp1)"/><stop offset="1" style="stop-color:var(--sp2)"/></linearGradient></defs></svg>
+<div class="wrap">
+  <div class="top"><span class="count" id="count"></span><button class="cap" id="theme">Dark</button></div>
+  <div class="stage">
+    <div class="phoneBox"><div class="scaler" id="scaler"><div class="phone" id="phone"></div></div></div>
+    <div class="info">
+      <h1 id="title"></h1>
+      <p class="desc" id="desc"></p>
+      <p class="built" id="built"></p>
+      <div class="ctrls">
+        <div class="seg" id="modeSeg"></div>
+        <div class="seg" id="typedSeg"></div>
+      </div>
+      <p class="built">Tap the selector inside the phone too. The typed text stays put when you switch modes.</p>
+      <div class="rate" id="rate"></div>
+      <div class="nav"><button class="cap arrow" id="prev">←</button><button class="cap" id="copy">Copy my response</button><button class="cap arrow" id="next">→</button></div>
+      <textarea id="note" placeholder="Notes on this layout (optional)"></textarea>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+</div>
+<script>
+const MODES=[{k:'mine',t:'My words'},{k:'dict',t:'Dictionary'},{k:'ai',t:'Ask AI'}];
+const Q='laconic';
+const PH={mine:'Search your words',dict:'Look up a word',ai:'Ask anything…'};
+const DATA={
+  mine:{typed:{main:[{w:'laconic',d:'using very few words'}],close:[{w:'terse',d:'brief, almost rude'},{w:'pithy',d:'short and full of meaning'}]},
+        empty:{cap:'Recently saved',list:[{w:'lachrymose',d:'tearful'},{w:'sanguine',d:'hopeful, confident'},{w:'petrichor',d:'the smell after rain'}]}},
+  dict:{typed:['laconic','laconically','laconism','laconicism'],empty:'Type a word to look it up.'},
+  ai:{typed:['Use laconic in a sentence','Laconic vs terse','Where does laconic come from?'],
+      empty:['A word for someone who talks too much','Affect vs effect','Quiz me on this week’s words']}
+};
+let st={i:0,mode:'dict',typed:true,theme:'light',ratings:{},notes:{}};
+try{Object.assign(st,JSON.parse(localStorage.getItem('searchModes')||'{}'))}catch(e){}
+function save(){try{localStorage.setItem('searchModes',JSON.stringify(st))}catch(e){}}
+
+function sparklePath(){
+  const c=24,reach=21,radius=reach*1.2;const P=[[c,c-reach],[c+reach,c],[c,c+reach],[c-reach,c]];
+  let d=`M${P[0][0]} ${P[0][1]}`;
+  for(let k=0;k<4;k++){const a=P[k],b=P[(k+1)%4];const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    const half=Math.hypot(b[0]-a[0],b[1]-a[1])/2;const out=[mid[0]-c,mid[1]-c],len=Math.hypot(out[0],out[1]);
+    const h=Math.sqrt(radius*radius-half*half);const ce=[mid[0]+out[0]/len*h,mid[1]+out[1]/len*h];
+    const a0=Math.atan2(a[1]-ce[1],a[0]-ce[0]);let dl=Math.atan2(b[1]-ce[1],b[0]-ce[0])-a0;
+    if(dl>Math.PI)dl-=2*Math.PI;else if(dl<-Math.PI)dl+=2*Math.PI;
+    for(let i=1;i<=20;i++){const t=a0+dl*i/20;d+=`L${(ce[0]+Math.cos(t)*radius).toFixed(2)} ${(ce[1]+Math.sin(t)*radius).toFixed(2)}`}}
+  return d+'Z';
+}
+const SP=sparklePath();
+const spark=(s,muted)=>`<svg width="${s}" height="${s}" viewBox="0 0 48 48" style="flex:0 0 ${s}px;display:block"><path d="${SP}" fill="${muted?'var(--ink3)':'url(#spk)'}"/></svg>`;
+const xmark=`<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 2L10 10M10 2L2 10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+const clock=`<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="8" cy="8" r="6.6"/><path d="M8 4.4V8l2.4 1.6"/></svg>`;
+const closeBtn=`<button class="circ" aria-label="Close"><span>${xmark}</span></button>`;
+const clockBtn=`<button class="circ" aria-label="History"><span>${clock}</span></button>`;
+const sendIcon=`<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12V2M2.5 6.5L7 2l4.5 4.5"/></svg>`;
+
+function field(align,size){
+  const typed=st.typed;const txt=typed?Q:PH[st.mode];
+  const s=size?`font-size:${size}px;`:'';
+  return `<div class="field ${typed?'':'ph'}" style="${s}justify-content:${align==='center'?'center':'flex-start'}">${typed?txt+'<span class="caret"></span>':'<span class="caret"></span>'+txt}</div>`;
+}
+function tabsAttr(m){return `data-mode="${m}"`}
+
+/* ---------- Option A: text tabs, like the reference ---------- */
+function optA(){
+  const m=st.mode;
+  const tabs=MODES.map(o=>`<button ${tabsAttr(o.k)} style="border:0;cursor:pointer;white-space:nowrap;height:32px;padding:0 10px;border-radius:999px;font:600 15px -apple-system,system-ui;background:${o.k===m?'var(--row)':'transparent'};color:${o.k===m?'var(--ink)':'var(--ink4)'};transition:background .3s,color .3s">${o.t}</button>`).join('');
+  let list='',bottom='';
+  if(m==='mine'){
+    if(st.typed){const r=DATA.mine.typed;
+      list=`<div style="display:flex;flex-direction:column;gap:12px">${r.main.map(x=>row(x.w,x.d,true)).join('')}<div class="cap2" style="margin-top:6px">Close in meaning</div>${r.close.map(x=>row(x.w,x.d,false)).join('')}</div>`;
+    } else {const r=DATA.mine.empty;list=`<div class="cap2" style="margin-bottom:10px">${r.cap}</div><div style="display:flex;flex-direction:column;gap:12px">${r.list.map(x=>row(x.w,x.d,false)).join('')}</div>`}
+    bottom=action(st.typed?'Open laconic':'Open',!st.typed);
+  } else if(m==='dict'){
+    if(st.typed){list=`<div style="display:flex;flex-direction:column;gap:10px">${DATA.dict.typed.slice(0,3).map((w,i)=>`<div style="font:500 18px -apple-system,system-ui;color:${i?'var(--ink3)':'var(--ink)'}">${w}</div>`).join('')}</div>`;
+      bottom=`<div style="padding:0 24px 10px"><div class="cap2" style="font-size:13px;display:flex;align-items:center;gap:6px;margin-bottom:6px">Already in My words</div>
+        <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div style="font:600 17px -apple-system,system-ui;color:var(--ink2)">laconic</div><div style="font:500 14px -apple-system,system-ui;color:var(--ink4)">using very few words</div></div>
+        <div style="height:36px;padding:0 16px;border-radius:999px;background:var(--control);display:flex;align-items:center;font:600 15px -apple-system,system-ui">Open</div>
+        <div style="width:36px;height:36px;border-radius:50%;background:var(--row);display:flex;align-items:center;justify-content:center;color:var(--ink3)">${xmark}</div></div></div>`+action('Look up laconic',false,true);
+    } else {list=`<div class="hint">${DATA.dict.empty}</div>`;bottom=action('Look up',true)}
+  } else {
+    const arr=st.typed?DATA.ai.typed:DATA.ai.empty;
+    list=`<div class="cap2" style="display:flex;align-items:center;gap:6px;margin-bottom:10px">${spark(14,true)}${st.typed?'Suggested':'Try asking'}</div><div style="display:flex;flex-direction:column;gap:12px">${arr.map(s=>`<div style="font:500 17px -apple-system,system-ui;color:var(--ink3)">${s}</div>`).join('')}</div>`;
+    bottom=action(st.typed?'Ask about laconic':'Ask',!st.typed,false,true);
+  }
+  return `<div class="grab"><i></i></div><div class="hdr">${closeBtn}<div style="display:flex;gap:2px">${tabs}</div>${clockBtn}</div>
+  <div class="body"><div style="padding:18px 24px 0">${field('left')}</div>
+  <div class="fade" style="padding:16px 24px 0;flex:1;min-height:0;overflow:hidden">${list}</div>${bottom}</div>`;
+  function row(w,d,lead){return `<div><div style="font:500 18px -apple-system,system-ui;color:${lead?'var(--ink)':'var(--ink3)'}">${w}</div><div style="font:500 14px -apple-system,system-ui;color:var(--ink4)">${d}</div></div>`}
+}
+function action(label,disabled,small,ai){
+  return `<div style="padding:0 10px 10px"><div style="height:52px;border-radius:999px;background:${disabled?'var(--row)':'var(--control)'};display:flex;align-items:center;justify-content:center;gap:8px;font:600 17px -apple-system,system-ui;color:${disabled?'var(--ink5)':'var(--ink)'}">${ai?spark(18,disabled):''}${label}</div></div>`;
+}
+
+/* ---------- Option B: today's sheet + Settings segmented control ---------- */
+function optB(){
+  const m=st.mode;const idx=MODES.findIndex(o=>o.k===m);
+  const seg=`<div style="position:relative;flex:1;max-width:268px;height:40px;padding:4px;border-radius:999px;background:var(--row);display:flex">
+    <div class="thumbAnim" style="position:absolute;top:4px;left:4px;height:32px;width:calc((100% - 8px)/3);border-radius:999px;background:var(--sheet);box-shadow:0 1px 4px rgba(0,0,0,.08);transform:translateX(${idx*100}%)"></div>
+    ${MODES.map(o=>`<div ${tabsAttr(o.k)} style="cursor:pointer;position:relative;flex:1;display:flex;align-items:center;justify-content:center;gap:5px;font:600 14px -apple-system,system-ui;color:${o.k===m?'var(--ink)':'var(--ink3)'};transition:color .3s">${o.k==='ai'?spark(13,o.k!==m):''}${o.t}</div>`).join('')}</div>`;
+  let list='',corner='';
+  if(m==='mine'){
+    list=st.typed?`<div style="display:flex;flex-direction:column;gap:16px;align-items:center">${[...DATA.mine.typed.main,...DATA.mine.typed.close].map((x,i)=>`<div style="text-align:center"><div style="font:500 18px -apple-system,system-ui;color:${i?'var(--ink3)':'var(--ink)'}">${x.w}</div><div style="font:500 13px -apple-system,system-ui;color:var(--ink4)">${x.d}</div></div>`).join('')}</div>`
+      :`<div class="hint" style="text-align:center">Search the 124 words you’ve saved.</div>`;
+  } else if(m==='dict'){
+    list=st.typed?`<div style="display:flex;flex-direction:column;gap:18px;align-items:center">${DATA.dict.typed.map((w,i)=>`<div style="font:500 18px -apple-system,system-ui;color:${i?'var(--ink3)':'var(--ink)'}">${w}</div>`).join('')}</div>`
+      :`<div class="hint" style="text-align:center">${DATA.dict.empty}</div>`;
+  } else {
+    list=st.typed?`<div style="display:flex;flex-direction:column;gap:18px;align-items:center">${DATA.ai.typed.map(s=>`<div style="font:500 17px -apple-system,system-ui;color:var(--ink3)">${s}</div>`).join('')}</div>`
+      :`<div class="hint" style="text-align:center">Ask anything about words.</div>`;
+    corner=`<div style="position:absolute;right:10px;bottom:10px;height:44px;padding:0 18px;border-radius:999px;background:var(--control);display:flex;align-items:center;gap:7px;font:600 15px -apple-system,system-ui;opacity:${st.typed?1:.45}">${spark(18)}Ask</div>`;
+  }
+  return `<div class="grab"><i></i></div><div class="hdr">${closeBtn}${seg}${clockBtn}</div>
+  <div class="body"><div style="padding:26px 28px 0">${field('center')}</div>
+  <div class="fade" style="padding:24px 28px 0">${list}</div>${corner}</div>`;
+}
+
+/* ---------- Option C: big type tabs, rows as rounded rects ---------- */
+function optC(){
+  const m=st.mode;
+  const tabs=MODES.map(o=>`<span ${tabsAttr(o.k)} style="cursor:pointer;font:600 22px -apple-system,system-ui;letter-spacing:-.3px;color:${o.k===m?'var(--ink)':'var(--ink5)'};transition:color .3s">${o.t}</span>`).join('');
+  let rows='';
+  const r=(main,sub,lead,icon)=>`<div style="min-height:52px;padding:8px 16px;border-radius:16px;background:var(--row);display:flex;align-items:center;gap:10px">${icon||''}<div style="flex:1;min-width:0"><div style="font:600 17px -apple-system,system-ui;color:${lead?'var(--ink)':'var(--ink2)'}">${main}</div>${sub?`<div style="font:500 14px -apple-system,system-ui;color:var(--ink4)">${sub}</div>`:''}</div></div>`;
+  if(m==='mine'){
+    rows=st.typed?[...DATA.mine.typed.main,...DATA.mine.typed.close].map((x,i)=>r(x.w,x.d,!i)).join(''):DATA.mine.empty.list.map(x=>r(x.w,x.d)).join('');
+  } else if(m==='dict'){
+    rows=st.typed?DATA.dict.typed.slice(0,3).map((w,i)=>r(w,null,!i)).join(''):`<div class="hint" style="padding:4px 4px">${DATA.dict.empty}</div>`;
+  } else {
+    rows=(st.typed?DATA.ai.typed:DATA.ai.empty).map(s=>r(s,null,false,spark(16))).join('');
+  }
+  return `<div class="grab"><i></i></div>
+  <div style="display:flex;align-items:center;padding:0 10px 0 20px;margin-top:-8px;height:44px"><div style="flex:1;display:flex;gap:16px;align-items:baseline">${tabs}</div>${closeBtn}</div>
+  <div class="body"><div style="padding:12px 20px 0">${field('left',30)}</div>
+  <div class="fade" style="padding:14px 12px 0;display:flex;flex-direction:column;gap:8px">${rows}</div></div>`;
+}
+
+/* ---------- Option D: field first, tabs with counts, swipeable result cards ---------- */
+function optD(){
+  const m=st.mode;const idx=MODES.findIndex(o=>o.k===m);
+  const counts={mine:st.typed?3:124,dict:st.typed?4:null,ai:null};
+  const tabs=MODES.map(o=>`<div ${tabsAttr(o.k)} style="cursor:pointer;white-space:nowrap;height:32px;padding:0 12px;border-radius:999px;display:flex;align-items:center;gap:5px;background:${o.k===m?'var(--row)':'transparent'};font:600 15px -apple-system,system-ui;color:${o.k===m?'var(--ink)':'var(--ink4)'};transition:background .3s,color .3s">${o.t}${counts[o.k]!=null?`<span style="font:600 11px -apple-system,system-ui;color:var(--ink5)">${counts[o.k]}</span>`:''}</div>`).join('');
+  const card=(k)=>{
+    let inner='';
+    if(k==='mine'){inner=(st.typed?[...DATA.mine.typed.main,...DATA.mine.typed.close]:DATA.mine.empty.list).map((x,i)=>`<div><div style="font:600 18px -apple-system,system-ui;color:${i?'var(--ink3)':'var(--ink)'}">${x.w}</div><div style="font:500 14px -apple-system,system-ui;color:var(--ink4)">${x.d}</div></div>`).join('')}
+    else if(k==='dict'){inner=st.typed?DATA.dict.typed.map((w,i)=>`<div style="font:600 18px -apple-system,system-ui;color:${i?'var(--ink3)':'var(--ink)'}">${w}</div>`).join(''):`<div class="hint">${DATA.dict.empty}</div>`}
+    else {inner=`<div style="display:flex;align-items:center;gap:6px" class="cap2">${spark(14)}${st.typed?'Ask about laconic':'Ask anything'}</div>`+(st.typed?DATA.ai.typed:DATA.ai.empty).map(s=>`<div style="font:500 17px -apple-system,system-ui;color:var(--ink3)">${s}</div>`).join('')}
+    return `<div style="flex:0 0 318px;height:100%;border-radius:28px;background:var(--editCard);padding:20px 22px;display:flex;flex-direction:column;gap:12px;overflow:hidden">${inner}</div>`;
+  };
+  const dots=MODES.map((o,i)=>`<i style="width:${i===idx?16:6}px;height:6px;border-radius:3px;background:${i===idx?'var(--ink3)':'var(--ink5)'};transition:width .3s"></i>`).join('');
+  return `<div class="grab"><i></i></div><div class="hdr">${closeBtn}<div></div>${clockBtn}</div>
+  <div class="body"><div style="padding:0 28px">${field('center')}</div>
+  <div style="display:flex;justify-content:center;gap:2px;margin:14px 0 12px">${tabs}</div>
+  <div style="flex:1;min-height:0;overflow:hidden;padding:0 0 6px"><div class="thumbAnim" style="display:flex;gap:10px;height:100%;padding-left:28px;transform:translateX(${-idx*328}px)">${MODES.map(o=>card(o.k)).join('')}</div></div>
+  <div style="display:flex;justify-content:center;gap:5px;padding:4px 0 12px">${dots}</div></div>`;
+}
+
+const OPTIONS=[
+  {t:'A. Text tabs, like the reference',fn:optA,
+   d:'Three plain words between Close and History; the active one sits in a soft row-grey capsule, as in the screenshot. The text is left-aligned and the sheet gains a full-width action button, so return and tap do the same thing. Dictionary mode shows an “Already in My words” suggestion row, the same idea as the reference’s Apple Intelligence row.',
+   b:'Built from: SheetHeader (✕, clock), Theme.row capsule as the active tab, 26 pt bold field, 18 pt medium suggestions, a 52 pt capsule action, AISparkle (muted ink3 for “Suggested”).'},
+  {t:'B. Today’s sheet + Settings segmented control',fn:optB,
+   d:'Smallest change: today’s centred field and centred suggestion list stay exactly as they are. The Settings segmented control (sliding white thumb) replaces the empty space between Close and History. The bottom-right Ask AI button only appears in Ask AI mode, where it becomes the send button.',
+   b:'Built from: MenuView.segmented (Theme.row track, Theme.sheet thumb, 0.3 s snappy slide), today’s SearchView field and list, the Ask AI capsule (Theme.control, AISparkle 18).'},
+  {t:'C. Big type tabs, results as rows',fn:optC,
+   d:'The selector is the title: three 22 pt words, the active one in ink and the others in ink5, with Close on the right and History moved into My words. Results are tappable rounded rows, so each mode looks like a list of choices rather than a list of text.',
+   b:'Built from: 22 pt semibold page type, ink/ink5 for on/off, Theme.row rounded rects (16 pt corners) like edit-mode rows, a 30 pt bold field, AISparkle on Ask rows.'},
+  {t:'D. Field first, tabs with counts, swipeable cards',fn:optD,
+   d:'The field stays at the top as it is today; the selector sits just under it and shows tiny faint match counts, so you can see that My words has 3 hits before you switch. Each mode’s results live on a card, and you swipe sideways between the cards (or tap a tab), with PageIndicator dots underneath.',
+   b:'Built from: today’s centred 26 pt field, Theme.row capsule tab, tiny faint counts, Theme.editCard cards with 28 pt corners like the word page, t2s_reader-style PageIndicator dots.'},
+];
+
+function keyboard(){
+  const rows=['qwertyuiop','asdfghjkl','zxcvbnm'];
+  const pred=st.typed?(st.mode==='ai'?['“laconic”','laconic','laconically']:['“laconic”','laconically','laconism']):['I','The','I’m'];
+  const ret=st.mode==='ai'?'send':'search';
+  return `<div class="kb"><div class="pred">${pred.map(p=>`<span>${p}</span>`).join('')}</div>
+  <div class="krow">${[...rows[0]].map(c=>`<div class="k">${c}</div>`).join('')}</div>
+  <div class="krow">${[...rows[1]].map(c=>`<div class="k">${c}</div>`).join('')}</div>
+  <div class="krow"><div class="k mod">⇧</div><div style="width:4px"></div>${[...rows[2]].map(c=>`<div class="k">${c}</div>`).join('')}<div style="width:4px"></div><div class="k mod">⌫</div></div>
+  <div class="krow"><div class="k mod" style="flex-basis:92px">123</div><div class="k space">space</div><div class="k ret">${ret}</div></div>
+  <div class="home"></div></div>`;
+}
+
+function render(){
+  document.documentElement.dataset.theme=st.theme;
+  document.getElementById('theme').textContent=st.theme==='light'?'Dark':'Light';
+  const o=OPTIONS[st.i];
+  document.getElementById('count').textContent=`${st.i+1} / ${OPTIONS.length}`;
+  document.getElementById('title').textContent=o.t;
+  document.getElementById('desc').textContent=o.d;
+  document.getElementById('built').textContent=o.b;
+  document.getElementById('phone').innerHTML=`<div class="status"><span>9:41</span><span style="font-size:15px">●●● ◔ ▭</span></div><div class="island"></div>
+    <div class="deck"><div class="deckWord">ebullient</div></div><div class="fog"></div>
+    <div class="sheet">${o.fn()}</div>${keyboard()}`;
+  document.querySelectorAll('#phone [data-mode]').forEach(el=>el.addEventListener('click',()=>{st.mode=el.dataset.mode;save();render()}));
+  document.getElementById('modeSeg').innerHTML=MODES.map(m=>`<button data-m="${m.k}" class="${m.k===st.mode?'on':''}">${m.t}</button>`).join('');
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{st.mode=b.dataset.m;save();render()});
+  document.getElementById('typedSeg').innerHTML=[['1','Typed “laconic”'],['0','Empty']].map(([v,t])=>`<button data-v="${v}" class="${(st.typed?'1':'0')===v?'on':''}">${t}</button>`).join('');
+  document.querySelectorAll('#typedSeg button').forEach(b=>b.onclick=()=>{st.typed=b.dataset.v==='1';save();render()});
+  const R=['😡','👎','😐','👍','😍'];
+  document.getElementById('rate').innerHTML=R.map(e=>`<button class="${st.ratings[st.i]===e?'on':''}">${e}</button>`).join('');
+  document.querySelectorAll('#rate button').forEach((b,j)=>b.onclick=()=>{st.ratings[st.i]=st.ratings[st.i]===R[j]?undefined:R[j];save();render()});
+  const n=document.getElementById('note');n.value=st.notes[st.i]||'';
+  fit();
+}
+function fit(){
+  const avail=Math.min(window.innerHeight-90,844),s=Math.max(.5,Math.min(1,avail/844,(window.innerWidth-40)/390));
+  const p=document.getElementById('phone');p.style.transform=`scale(${s})`;
+  const sc=document.getElementById('scaler');sc.style.width=390*s+'px';sc.style.height=844*s+'px';
+}
+window.addEventListener('resize',fit);
+document.getElementById('note').addEventListener('input',e=>{st.notes[st.i]=e.target.value;save()});
+document.getElementById('prev').onclick=()=>{st.i=(st.i+OPTIONS.length-1)%OPTIONS.length;save();render()};
+document.getElementById('next').onclick=()=>{st.i=(st.i+1)%OPTIONS.length;save();render()};
+document.getElementById('theme').onclick=()=>{st.theme=st.theme==='light'?'dark':'light';save();render()};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowRight')document.getElementById('next').click();if(e.key==='ArrowLeft')document.getElementById('prev').click()});
+document.getElementById('copy').onclick=async()=>{
+  const lines=OPTIONS.map((o,i)=>`${o.t}: ${st.ratings[i]||'—'}${st.notes[i]?' — '+st.notes[i]:''}`);
+  const text='Search modes picker\n'+lines.join('\n');
+  try{await navigator.clipboard.writeText(text);msg('Copied')}catch(e){const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();msg('Copied')}
+};
+function msg(t){const el=document.getElementById('toast');el.textContent=t;setTimeout(()=>el.textContent='',1600)}
+render();
+</script></body></html>

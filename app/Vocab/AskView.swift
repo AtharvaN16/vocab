@@ -11,10 +11,12 @@ struct AskView: View {
     var opening: String? = nil
     var onPick: ((SearchPick) -> Void)? = nil
     var warm = false
+    var clearBackground = false
+    var onThinking: ((Bool) -> Void)? = nil
 
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
-    @AppStorage("groqKey") private var groqKey = ""
-    @AppStorage("groqModel") private var groqModel = GroqExplainer.defaultModel
+    @AppStorage(AIConfig.providerKey) private var aiProvider = Provider.openai.rawValue
+    @AppStorage(AIConfig.revisionKey) private var aiRevision = 0
 
     @State private var question = ""
     @State private var asked: String?
@@ -22,12 +24,14 @@ struct AskView: View {
     @State private var revealEnd = Date.distantPast
     @State private var error: String?
     @State private var exiting = false
+    @State private var keyboardHidesPresets = false
+    @State private var sendingFromKeyboard = false
     @State private var tapped: String?
     @State private var contentOut = false
     @State private var followUpsLeaving = false
     @State private var waiting = false
     @State private var answering = false
-    @State private var interrupted = false
+    @State private var stale = false
     @State private var askCount = 0
     @State private var pillStates: [String: PillState] = [:]
     @State private var job: GenerateJob?
@@ -96,18 +100,20 @@ struct AskView: View {
     private var engine: Engine { Engine(rawValue: engineRaw) ?? .automatic }
 
     private var explainer: any Explainer {
-        Engine.resolve(engine, groqKey: groqKey, groqModel: groqModel)
+        _ = (aiProvider, aiRevision)
+        return Engine.resolve(engine)
     }
 
     private var modelName: String {
         let name = switch explainer {
         case is AppleExplainer: "Apple Intelligence"
-        case let cloud as GroqExplainer:
-            String(cloud.model.split(separator: "/").last ?? "")
+        case let cloud as CloudExplainer: cloud.shortModel
         default: "Dictionary"
         }
         return engine == .automatic ? "\(name) (auto)" : name
     }
+
+    private var thinking: Bool { answering && tokens.isEmpty && candidates.isEmpty && error == nil }
 
     private var canSend: Bool { !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -135,7 +141,7 @@ struct AskView: View {
                                     StreamingAnswer(tokens: tokens, highlight: word?.text ?? subject ?? "", pills: pillContext)
                                         .id(asked)
                                         .transaction { $0.animation = nil }
-                                } else if waiting {
+                                } else if waiting && !clearBackground {
                                     ThinkingLines()
                                         .transition(.blurFade)
                                 }
@@ -160,10 +166,15 @@ struct AskView: View {
                 $0.contentOffset.y + $0.contentInsets.top <= 1
             } action: { _, top in atTop = top }
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { scrollBottom = $0 }
-            .overlay(alignment: .bottom) {
-                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 40)
-                    .allowsHitTesting(false)
+            .mask {
+                VStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.84), location: 0.25),
+                                           .init(color: .black.opacity(0.5), location: 0.5), .init(color: .black.opacity(0.16), location: 0.75),
+                                           .init(color: .clear, location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: 40)
+                }
             }
             .overlay(alignment: .top) {
                 LinearGradient(colors: [Theme.page, Theme.page.opacity(0)], startPoint: .top, endPoint: .bottom)
@@ -179,7 +190,8 @@ struct AskView: View {
             composer
                 .padding(.horizontal, 16)
         }
-        .background(Theme.page.ignoresSafeArea(edges: .bottom))
+        .background((clearBackground ? Color.clear : Theme.page).ignoresSafeArea(edges: .bottom))
+        .onChange(of: thinking) { _, now in onThinking?(now) }
         .pageOverlay(item: job) { job in
             GenerateStage(job: job,
                           onLanded: {
@@ -197,12 +209,14 @@ struct AskView: View {
         .sensoryFeedback(.success, trigger: landedCount)
         .onDisappear { task?.cancel(); choreo?.cancel(); arrival?.cancel(); dictation.stop() }
         .onChange(of: revealed, initial: true) { _, open in
-            if open, interrupted { resetConversation() }
-            if !open, answering {
-                task?.cancel()
-                choreo?.cancel()
-                answering = false
-                interrupted = true
+            if open, stale { resetConversation() }
+            if !open {
+                stale = true
+                if answering {
+                    task?.cancel()
+                    choreo?.cancel()
+                    answering = false
+                }
             }
             if open, subject == nil, let opening, opening != askedOpening {
                 askedOpening = opening
@@ -264,10 +278,17 @@ struct AskView: View {
                 .scaleEffect(exiting ? exit.scale : 1)
                 .offset(y: exiting ? exit.drift : 0)
                 .animation(.strongEaseOut(exit.duration).delay(exit.delay), value: exiting)
+                .opacity(keyboardHidesPresets ? 0 : 1)
+                .blur(radius: keyboardHidesPresets && !reduceMotion ? 6 : 0)
+                .offset(y: keyboardHidesPresets && !reduceMotion ? rise : 0)
+                .animation(keyboardWave(for: i), value: keyboardHidesPresets)
             }
         }
         .padding(.horizontal, 20)
-        .allowsHitTesting(!exiting)
+        .allowsHitTesting(!exiting && !keyboardHidesPresets)
+        .onChange(of: focused, initial: true) { _, keyboardUp in
+            if keyboardUp { keyboardHidesPresets = true } else if !sendingFromKeyboard { keyboardHidesPresets = false }
+        }
     }
 
     private func subjectHeading(_ subject: String) -> some View {
@@ -287,6 +308,17 @@ struct AskView: View {
     }
 
     private static let arrivalStarts: [Double] = [0.16, 0.23, 0.29, 0.33]
+    private static let keyboardHideDelays: [Double] = [0, 0.035, 0.065, 0.085]
+
+    private func keyboardWave(for i: Int) -> Animation {
+        if reduceMotion { return .easeOut(duration: 0.2) }
+        if keyboardHidesPresets {
+            let fromBottom = presets.count - 1 - i
+            return .spring(duration: 0.3, bounce: 0).delay(Self.keyboardHideDelays[min(max(fromBottom, 0), 3)])
+        }
+        let step = Self.arrivalStarts[min(i, 3)] - Self.arrivalStarts[0]
+        return .spring(duration: 0.55, bounce: 0).delay(step)
+    }
     private static let arrivalRise: [CGFloat] = [14, 11, 9, 8]
 
     private func stagePresets(_ open: Bool) {
@@ -318,13 +350,13 @@ struct AskView: View {
                 var plain = Transaction()
                 plain.disablesAnimations = true
                 withTransaction(plain) { presetsIn = 0 }
-                if interrupted { resetConversation() }
+                if stale { resetConversation() }
             }
         }
     }
 
     private func resetConversation() {
-        interrupted = false
+        stale = false
         var plain = Transaction()
         plain.disablesAnimations = true
         withTransaction(plain) {
@@ -338,11 +370,15 @@ struct AskView: View {
             waiting = false
             contentOut = false
             exiting = false
+            keyboardHidesPresets = false
+            sendingFromKeyboard = false
             tapped = nil
             followUpsLeaving = false
             showSuggestions = false
             answerText = ""
             askedOpening = nil
+            question = ""
+            pillStates = [:]
         }
     }
 
@@ -417,12 +453,13 @@ struct AskView: View {
                       prompt: Text("Ask anything…").foregroundStyle(.ink4),
                       axis: .vertical)
                 .focused($focused)
-                .font(.body)
+                .font(.system(size: 22, weight: .semibold))
+                .multilineTextAlignment(.center)
                 .lineLimit(1...5)
                 .onSubmit { ask(question) }
                 .padding(.horizontal, 8)
                 .padding(.top, 6)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .center)
                 .contentShape(Rectangle())
                 .onTapGesture { focused = true }
 
@@ -431,67 +468,30 @@ struct AskView: View {
             }
 
             HStack(spacing: 12) {
-                HStack(spacing: 6) {
-                    Text(modelName)
-                        .lineLimit(1)
-                        .hidden()
-                        .overlay(alignment: .leading) {
-                            ZStack(alignment: .leading) {
-                                Text(modelName)
-                                    .lineLimit(1)
-                                    .id(modelName)
-                                    .transition(.asymmetric(
-                                        insertion: .blurFade.animation(.strongEaseOut(0.3).delay(0.1)),
-                                        removal: .blurFade.animation(.strongEaseOut(0.15))))
-                            }
-                        }
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.ink3)
-                }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.ink)
-                .padding(.horizontal, 14)
-                .frame(height: 38)
-                .background(Theme.control, in: Capsule())
-                .clipShape(Capsule())
-                .geometryGroup()
-                .overlay {
-                    Menu {
-                        Picker("Model", selection: $engineRaw.animation(.spring(duration: 0.4, bounce: 0))) {
-                            ForEach(Engine.allCases) { Text($0.title).tag($0.rawValue) }
-                        }
-                    } label: {
-                        Color.clear
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .contentShape(Capsule())
-                    }
-                    .tint(.primary)
-                }
-                .accessibilityLabel("Model, \(modelName)")
-
-                Spacer(minLength: 0)
 
                 Button {
                     if !dictation.isRecording { dictationBase = question.trimmingCharacters(in: .whitespaces) }
                     Task { await dictation.toggle() }
                 } label: {
                     Image(systemName: dictation.isRecording ? "waveform" : "mic")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 20, weight: .semibold))
                         .symbolEffect(.variableColor.iterative, isActive: dictation.isRecording)
                         .contentTransition(.symbolEffect(.replace))
-                        .frame(width: 38, height: 38)
-                        .background(Theme.control, in: Circle())
+                        .frame(width: 48, height: 48)
+                        .glassEffect(.regular, in: Circle())
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel(dictation.isRecording ? "Stop dictation" : "Dictate")
 
+                Spacer(minLength: 0)
+
                 Button { ask(question) } label: {
                     Image(systemName: "arrow.up")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(canSend ? Theme.page : Color.ink4)
-                        .frame(width: 38, height: 38)
-                        .background(canSend ? Color.ink : Theme.control, in: Circle())
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(canSend ? Theme.page : Color.ink)
+                        .frame(width: 48, height: 48)
+                        .background(canSend ? Color.ink : .clear, in: Circle())
+                        .glassEffect(canSend ? .identity : .regular, in: Circle())
                         .animation(.easeOut(duration: 0.15), value: canSend)
                 }
                 .buttonStyle(PressStyle())
@@ -501,8 +501,12 @@ struct AskView: View {
         }
         .padding(.top, 14)
         .padding([.horizontal, .bottom], 12)
-        .background(Theme.sheet, in: Theme.cardShape)
-        .shadow(color: .black.opacity(colorScheme == .dark ? 0.5 : 0.08), radius: 18, y: 6)
+        .background {
+            Theme.cardShape
+                .fill(LinearGradient(colors: [.black, Color(white: 0.26)], startPoint: .top, endPoint: .bottom))
+                .blendMode(.colorDodge)
+                .allowsHitTesting(false)
+        }
         .padding(.top, 8)
         .padding(.bottom, 8)
     }
@@ -557,6 +561,7 @@ struct AskView: View {
         task?.cancel()
         choreo?.cancel()
         dictation.stop()
+        sendingFromKeyboard = keyboardHidesPresets
         question = ""
         dictationBase = ""
         focused = false
@@ -565,7 +570,7 @@ struct AskView: View {
         let find = word == nil && (FindWordPrompt.matches(q) || (previous != nil && isFind))
 
         let fromPresets = asked == nil
-        let exitTime = fromPresets && presetsIn == 0 ? 0.2 : reduceMotion ? 0.25 : 0.85
+        let exitTime = fromPresets && (presetsIn == 0 || keyboardHidesPresets) ? 0.2 : reduceMotion ? 0.25 : 0.85
         let floor = Date.now.addingTimeInterval(exitTime + (reduceMotion ? 0 : 0.65))
         var pending: [RevealToken] = []
         var pendingFound: [FindWordPrompt.Candidate] = []
@@ -807,6 +812,11 @@ extension Animation {
     }
 }
 
+extension UnitCurve {
+    static let strongEaseOut = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.23, y: 1), endControlPoint: UnitPoint(x: 0.32, y: 1))
+    static let strongEaseInOut = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.77, y: 0), endControlPoint: UnitPoint(x: 0.175, y: 1))
+}
+
 struct RiseIn: ViewModifier {
     let shown: Bool
     func body(content: Content) -> some View {
@@ -1025,6 +1035,7 @@ enum AnswerFormat {
             let c = chars[i]
             let next: Character? = i + 1 < end ? chars[i + 1] : nil
             let prev: Character? = i > range.lowerBound ? chars[i - 1] : nil
+            if c == "[", next == "[", closing("]]", from: i + 2) == nil { break }
             if c == "[", next == "[", let close = closing("]]", from: i + 2) {
                 let w = String(chars[(i + 2)..<close]).trimmingCharacters(in: .whitespaces)
                 if !w.isEmpty {
@@ -1112,7 +1123,7 @@ private struct RevealRenderer: TextRenderer {
     let now: Date
     let rise: CGFloat
 
-    var displayPadding: EdgeInsets { EdgeInsets(top: 6, leading: 6, bottom: rise + 6, trailing: 6) }
+    var displayPadding: EdgeInsets { EdgeInsets(top: 6, leading: 0, bottom: rise + 6, trailing: 0) }
 
     func draw(layout: Text.Layout, in ctx: inout GraphicsContext) {
         for line in layout {
@@ -1163,15 +1174,18 @@ struct AskPanel: View, Equatable {
     let onClose: () -> Void
     var onPick: ((SearchPick) -> Void)? = nil
     var warm = false
+    var clearBackground = false
+    var onThinking: ((Bool) -> Void)? = nil
 
     static func == (a: Self, b: Self) -> Bool {
         a.word == b.word && a.subject == b.subject && a.opening == b.opening
-            && a.revealed == b.revealed && a.warm == b.warm
+            && a.revealed == b.revealed && a.warm == b.warm && a.clearBackground == b.clearBackground
     }
 
     var body: some View {
         AskView(word: word, subject: subject, onPull: onPull, onPullEnd: onPullEnd, onClose: onClose,
-                revealed: revealed, opening: opening, onPick: onPick, warm: warm)
+                revealed: revealed, opening: opening, onPick: onPick, warm: warm,
+                clearBackground: clearBackground, onThinking: onThinking)
             .id(word?.text ?? subject.map { "about:" + $0 } ?? "")
     }
 }

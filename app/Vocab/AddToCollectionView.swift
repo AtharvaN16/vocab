@@ -116,27 +116,25 @@ struct AddToCollectionView: View {
 private struct CollectionRow<Trailing: View>: View {
     let collection: WordCollection
     @ViewBuilder var trailing: () -> Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 12) {
             Group {
                 if collection.isFavorites {
-                    Image(systemName: "heart").font(.body).foregroundStyle(.ink3)
+                    CardHeart(size: 24, arriving: false, pink: true)
                 } else {
                     CollectionMark(color: collection.color)
                 }
             }
             .frame(width: 24)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(collection.name).font(.headline).foregroundStyle(.ink)
-                Text("\(collection.words.count)").font(.body).foregroundStyle(.ink3)
-            }
-            .lineLimit(1)
+            CountedName(name: collection.name, count: collection.words.count)
             Spacer(minLength: 8)
             trailing()
         }
         .padding(.horizontal, 16)
-        .frame(height: 60)
+        .frame(minHeight: 60)
+        .padding(.vertical, typeSize.isAccessibilitySize ? 10 : 0)
         .contentShape(Rectangle())
     }
 }

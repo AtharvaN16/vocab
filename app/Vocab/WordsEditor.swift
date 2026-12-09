@@ -20,9 +20,11 @@ struct WordsEditor: View {
     @State private var lifts = 0
 
     private static let change = Animation.smooth(duration: 0.3)
-    private static let rowHeight: CGFloat = 60
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var rowHeight: CGFloat { typeSize.isAccessibilitySize ? 96 : 60 }
+    private var nameLines: Int { typeSize.isAccessibilitySize ? 2 : 1 }
     private static let rowGap: CGFloat = 8
-    private static var rowPitch: CGFloat { rowHeight + rowGap }
+    private var rowPitch: CGFloat { rowHeight + Self.rowGap }
     private static let bottomFade: CGFloat = 140
     private static let bottomFadeStops: [Gradient.Stop] = [
         .init(color: .black, location: 0),
@@ -107,7 +109,7 @@ struct WordsEditor: View {
 
     private var list: some View {
         ScrollView {
-            VStack(spacing: Self.rowGap) {
+            LazyVStack(spacing: Self.rowGap) {
                 ForEach(Array(shown.enumerated()), id: \.element.persistentModelID) { i, word in
                     let lifted = dragging == word.persistentModelID
                     row(word)
@@ -143,7 +145,7 @@ struct WordsEditor: View {
             Text(word.text)
                 .font(.headline)
                 .foregroundStyle(.ink)
-                .lineLimit(1)
+                .lineLimit(nameLines)
             Spacer(minLength: 8)
             Image(systemName: "checkmark")
                 .font(.system(size: 15, weight: .bold))
@@ -154,7 +156,7 @@ struct WordsEditor: View {
         }
         .padding(.leading, 16)
         .padding(.trailing, 4)
-        .frame(height: Self.rowHeight)
+        .frame(height: rowHeight)
         .background(on ? Theme.highlight : Theme.row, in: CollectionEditor.rowShape)
         .contentShape(CollectionEditor.rowShape)
         .onTapGesture { toggle(word) }
@@ -273,7 +275,7 @@ struct WordsEditor: View {
     private func grip(for word: Word) -> some View {
         GripDots()
             .foregroundStyle(.ink4)
-            .frame(width: 24, height: Self.rowHeight)
+            .frame(width: 24, height: rowHeight)
             .contentShape(Rectangle())
             .highPriorityGesture(
                 HoldToDrag.gesture(onLift: { lift(word) }, onChanged: { value in
@@ -281,7 +283,7 @@ struct WordsEditor: View {
                         var t = Transaction()
                         t.disablesAnimations = true
                         withTransaction(t) { dragY = value.translation.height }
-                        let slot = dragStart + Int((dragY / Self.rowPitch).rounded())
+                        let slot = dragStart + Int((dragY / rowPitch).rounded())
                         let target = min(max(slot, 0), rows.count - 1)
                         if target != dragTarget {
                             withAnimation(.smooth(duration: 0.2)) { dragTarget = target }
@@ -305,8 +307,8 @@ struct WordsEditor: View {
 
     private func shift(for i: Int) -> CGFloat {
         guard dragging != nil else { return 0 }
-        if dragStart < dragTarget, i > dragStart, i <= dragTarget { return -Self.rowPitch }
-        if dragTarget < dragStart, i >= dragTarget, i < dragStart { return Self.rowPitch }
+        if dragStart < dragTarget, i > dragStart, i <= dragTarget { return -rowPitch }
+        if dragTarget < dragStart, i >= dragTarget, i < dragStart { return rowPitch }
         return 0
     }
 
@@ -319,7 +321,7 @@ struct WordsEditor: View {
             if to != from {
                 rows.move(fromOffsets: [from], toOffset: to > from ? to + 1 : to)
             }
-            dragY -= CGFloat(to - from) * Self.rowPitch
+            dragY -= CGFloat(to - from) * rowPitch
             dragStart = to
         }
         if to != from { withAnimation(Self.change) { scope.setCustomOrder(rows.map(\.text)) } }

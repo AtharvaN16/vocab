@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glow Review</title>
+<style>
+.app {
+  --page: #f6f6f6; --card: #e4e4e4; --control: #d5d5d5; --sheet: #ffffff; --row: #eeeeee;
+  --ink: #121212; --ink2: #333333; --ink3: #595959; --ink4: #808080; --ink5: #adadad;
+  --skel: rgba(0,0,0,.09); --fogc: 246,246,246; --bezel: #1a1a1a;
+}
+.app[data-theme="dark"] {
+  --page: #000000; --card: #1c1c1c; --control: #292929; --sheet: #1c1c1c; --row: #292929;
+  --ink: #f5f5f5; --ink2: #cccccc; --ink3: #999999; --ink4: #6b6b6b; --ink5: #424242;
+  --skel: rgba(255,255,255,.09); --fogc: 0,0,0; --bezel: #3a3a3a;
+}
+:root { --fg: var(--foreground, #161616); --bg: var(--background, #ffffff); --muted: var(--muted-foreground, #6b6b6b); --line: rgba(127,127,127,.28); --warn: #b0303a; --ok: #2f7d4f; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); --warn: #ff7a83; --ok: #6fd39a; }
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0; padding: 0 0 48px; color: var(--fg); background: var(--bg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+main { max-width: 1080px; margin: 0 auto; }
+h1 { font-size: 30px; letter-spacing: -.02em; margin: 18px 0 8px; }
+.lede { font-size: 15px; line-height: 1.55; color: var(--muted); max-width: 700px; margin: 0 0 18px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; position: sticky; top: 0;
+  background: var(--bg); padding: 10px 0; z-index: 10; border-bottom: 1px solid var(--line); }
+.tool { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 0;
+  padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+
+table.sum { width: 100%; border-collapse: collapse; font-size: 14px; margin: 18px 0 8px; }
+.sum th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted);
+  font-weight: 600; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); }
+.sum td { padding: 10px 10px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.4; }
+.sum a { color: inherit; }
+.tablewrap { overflow-x: auto; }
+.chip { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--line); white-space: nowrap; vertical-align: middle; }
+.chip.bug { color: var(--warn); border-color: currentColor; }
+.chip.done { color: var(--ok); border-color: currentColor; }
+
+section.demo { padding: 40px 0 8px; border-top: 1px solid var(--line); margin-top: 32px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; margin: 0 0 6px; }
+.demo h2 { font-size: 24px; letter-spacing: -.015em; margin: 0 0 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: start; }
+@media (max-width: 900px) { .cols { grid-template-columns: 1fr; gap: 20px; } }
+.label { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; margin: 14px 0 6px; }
+.label:first-child { margin-top: 0; }
+.demo p { font-size: 14.5px; line-height: 1.55; margin: 0 0 10px; max-width: 540px; }
+.spec { font-family: ui-monospace, "SF Mono", monospace; font-size: 12px; line-height: 1.6; color: var(--muted);
+  background: rgba(127,127,127,.08); border-radius: 10px; padding: 10px 12px; max-width: 540px; white-space: pre-wrap; margin-top: 12px; }
+.hint { font-size: 13px; color: var(--muted); max-width: 540px; }
+
+.phones { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
+.phonecol { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.cap { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.cap.prop { color: var(--fg); }
+.phone { width: 220px; height: 476px; border-radius: 38px; overflow: hidden; position: relative;
+  background: var(--page); box-shadow: 0 0 0 5px var(--bezel); }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(calc(220 / 375));
+  transform-origin: 0 0; color: var(--ink); font-family: -apple-system, system-ui, sans-serif; }
+.scr canvas { position: absolute; left: 0; top: 0; width: 375px; height: 812px; pointer-events: none; }
+.abs { position: absolute; }
+.island { left: 126px; top: 11px; width: 123px; height: 36px; border-radius: 20px; background: #000; z-index: 20; }
+
+.hz { position: absolute; inset: 0; z-index: 1; }
+.qtop { left: 24px; top: 70px; width: 120px; height: 14px; border-radius: 7px; background: var(--ink5); }
+.qcard { left: 16px; top: 112px; width: 343px; border-radius: 30px; background: var(--card); overflow: hidden; }
+.qcard .old, .qcard .new, .qcard .skel { position: absolute; left: 32px; right: 32px; top: 36px; }
+.word { font-size: 40px; font-weight: 700; letter-spacing: -.02em; margin-bottom: 18px; }
+.ln { height: 14px; border-radius: 7px; background: var(--ink4); opacity: .55; margin: 0 0 12px; }
+.ln.big { height: 20px; border-radius: 10px; background: var(--ink2); opacity: .7; margin-bottom: 16px; }
+.gap { display: inline-block; height: 20px; width: 90px; border-bottom: 3px solid var(--ink3); vertical-align: top; }
+.skel .ln { background: var(--skel); opacity: 1; height: 20px; border-radius: 10px; margin-bottom: 16px; }
+.tiles { left: 16px; top: 508px; width: 343px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { height: 66px; border-radius: 20px; background: var(--card); display: flex; align-items: center; padding: 0 18px; }
+.tile i { display: block; height: 12px; width: 70%; border-radius: 6px; background: var(--ink4); opacity: .6; }
+.sheet { left: 0; top: 520px; width: 375px; height: 292px; background: var(--sheet); border-radius: 30px 30px 0 0;
+  padding: 12px 20px 0; box-shadow: 0 -1px 0 rgba(127,127,127,.18); }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--ink5); margin: 0 auto 18px; }
+.sheet h4 { margin: 0 0 14px 4px; font-size: 22px; letter-spacing: -.01em; }
+.srow { height: 62px; border-radius: 18px; background: var(--row); margin-bottom: 10px; display: flex; align-items: center;
+  padding: 0 18px; font-size: 17px; font-weight: 600; }
+.fog { position: absolute; inset: 0; pointer-events: none; }
+.status { left: 0; width: 375px; text-align: center; top: 572px; font-size: 17px; font-weight: 700; letter-spacing: -.3px;
+  color: var(--ink3); z-index: 3; }
+.tapring { width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 3px solid var(--ink2);
+  z-index: 15; opacity: 0; }
+
+.ghdr { left: 24px; top: 72px; z-index: 2; }
+.ghdr .word { font-size: 36px; margin: 0; }
+.gcard { left: 16px; top: 150px; width: 335px; height: 530px; border-radius: 30px; background: var(--card); z-index: 2;
+  padding: 26px 26px 0; display: flex; flex-direction: column; }
+.gcard .ttl { font-size: 13px; font-weight: 600; color: var(--ink3); margin-bottom: 16px; letter-spacing: .01em; }
+.drow { display: flex; gap: 10px; margin-bottom: 14px; }
+.lt { font-size: 17px; font-weight: 600; color: var(--ink3); width: 18px; flex: none; line-height: 18px; }
+.lines { flex: 1; }
+.lines .ln { margin-bottom: 9px; }
+.nrow { overflow: hidden; }
+.nrow .in { display: flex; gap: 10px; padding-bottom: 14px; }
+.words { display: flex; flex-wrap: wrap; gap: 9px 7px; flex: 1; }
+.words b { display: block; height: 14px; border-radius: 7px; background: var(--ink2); opacity: .6; }
+.gbtn { align-self: flex-start; height: 44px; border-radius: 22px; background: var(--control); display: flex; align-items: center;
+  gap: 7px; padding: 0 18px 0 14px; font-size: 16px; font-weight: 600; margin-top: 4px; }
+.spk { color: #8e44d6; font-size: 15px; }
+.app[data-theme="dark"] .spk { color: #c08cff; }
+.lbs { position: relative; width: 106px; height: 20px; }
+.lbs span { position: absolute; left: 0; top: 0; white-space: nowrap; }
+.dots { left: 0; width: 375px; top: 736px; display: flex; justify-content: center; gap: 8px; z-index: 2; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink5); }
+.dots i.on { background: var(--ink2); }
+.earlier { left: 16px; top: 692px; width: 335px; font-size: 13px; color: var(--ink3); z-index: 2; text-align: center; }
+.earlier b { color: var(--ink2); }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { height: 38px; border-radius: 19px; background: var(--control); display: flex; align-items: center; padding: 0 16px; }
+.pill i { display: block; height: 11px; border-radius: 6px; background: var(--ink3); opacity: .65; }
+
+.player { margin-top: 18px; }
+.prow { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.play { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line);
+  border-radius: 999px; padding: 6px 14px; cursor: pointer; min-width: 84px; }
+.clock { font-family: ui-monospace, "SF Mono", monospace; font-size: 12px; color: var(--muted); }
+.track { position: relative; user-select: none; touch-action: none; cursor: ew-resize; }
+.lane { display: grid; grid-template-columns: 76px 1fr; align-items: center; height: 30px; }
+.lane .nm { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.lane .bar { position: relative; height: 24px; border-radius: 6px; background: rgba(127,127,127,.07); }
+.beat { position: absolute; top: 3px; height: 18px; border-radius: 5px; background: rgba(127,127,127,.28);
+  font-size: 10.5px; line-height: 18px; padding: 0 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg); }
+.beat.warn { background: transparent; border: 1.5px dashed var(--warn); color: var(--warn); line-height: 15px; }
+.beat.good { background: rgba(127,127,127,.45); }
+.beat.mark { width: 3px !important; padding: 0; border-radius: 2px; background: var(--fg); overflow: visible; }
+.ruler { display: grid; grid-template-columns: 76px 1fr; height: 18px; }
+.ruler .ticks { position: relative; }
+.ruler span { position: absolute; top: 2px; font-size: 10px; color: var(--muted); transform: translateX(-50%); font-family: ui-monospace, monospace; }
+.head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--fg); pointer-events: none; }
+.headwrap { position: absolute; top: 0; bottom: 0; left: 76px; right: 0; pointer-events: none; }
+
+.curve { display: block; margin-top: 12px; border-radius: 10px; background: rgba(127,127,127,.06); max-width: 100%; }
+.legend { font-size: 12px; color: var(--muted); display: flex; gap: 16px; margin-top: 6px; }
+.legend span::before { content: ""; display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--fg); margin-right: 6px; vertical-align: middle; }
+.legend span.dash::before { border-top-style: dashed; opacity: .6; }
+
+.diags { display: flex; gap: 28px; flex-wrap: wrap; justify-content: center; }
+.diag { position: relative; width: 250px; height: 300px; }
+.diag .screen { position: absolute; border-radius: 12px; border: 2px solid var(--fg); background: rgba(127,127,127,.06); }
+.diag .dcard { position: absolute; border-radius: 6px; background: rgba(127,127,127,.3); }
+.diag .area { position: absolute; border: 2px dashed var(--warn); border-radius: 4px; }
+.diag .area.ok { border-color: var(--ok); }
+.diag .dl { position: absolute; font-size: 11px; font-weight: 600; }
+ul.hood { padding-left: 18px; max-width: 720px; }
+ul.hood li { font-size: 14.5px; line-height: 1.55; margin-bottom: 8px; }
+code { font-family: ui-monospace, "SF Mono", monospace; font-size: .9em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Quiz &amp; Generate glows: what happens now, what I'd change</h1>
+<p class="lede">Grey lo-fi phones running the real timings from the code. Each section shows <b>Now</b> next to <b>Proposed</b>, with a timeline underneath. Drag on the timeline to scrub, or slow it down to 0.25× to see the moment that goes wrong. Only the glow and its timing are real; the screens are placeholders.</p>
+
+<div class="tools">
+  <div class="tool">Speed
+    <div class="seg" id="speed"><button aria-pressed="true" data-v="1">1×</button><button aria-pressed="false" data-v="0.5">0.5×</button><button aria-pressed="false" data-v="0.25">0.25×</button></div>
+  </div>
+  <div class="tool">Phone
+    <div class="seg" id="theme"><button aria-pressed="true" data-v="light">Light</button><button aria-pressed="false" data-v="dark">Dark</button></div>
+  </div>
+</div>
+
+<div class="tablewrap">
+<table class="sum">
+  <thead><tr><th>#</th><th>Where</th><th>Problem</th><th>Status</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Generate</td><td><a href="#g1">A success can play the failure exit</a></td><td><span class="chip done">Fixed</span></td></tr>
+    <tr><td>2</td><td>Quiz</td><td><a href="#q1">Opens onto a skeleton</a></td><td><span class="chip done">Fixed, on your phone</span></td></tr>
+    <tr><td>3</td><td>Generate</td><td><a href="#g4">Reduce Motion shows no glow</a></td><td><span class="chip done">Built</span></td></tr>
+    <tr><td>4</td><td>Generate</td><td><a href="#g6">Draws a huge invisible area every frame</a></td><td><span class="chip done">Built</span></td></tr>
+    <tr><td>5</td><td>Quiz</td><td><a href="#q2">Haze lifts after the fill is gone</a></td><td><span class="chip done">Built</span></td></tr>
+    <tr><td>6</td><td>Generate</td><td><a href="#g2">New row opens into a blank gap</a></td><td><span class="chip done">Built</span></td></tr>
+    <tr><td>7</td><td>Quiz</td><td><a href="#q2">Card still morphing under the fill</a></td><td><span class="chip done">Built</span></td></tr>
+    <tr><td>8</td><td>Generate</td><td><a href="#g3">Entry starts slowly</a></td><td><span class="chip">Kept: slow feels premium</span></td></tr>
+    <tr><td>9</td><td>Both</td><td><a href="#hood">Glow curves → the app's curves</a></td><td><span class="chip done">Built</span></td></tr>
+    <tr><td>10</td><td>Quiz</td><td><a href="#q3">Entry and cancel don't mirror</a></td><td><span class="chip done">Built</span></td></tr>
+    <tr><td>11</td><td>Generate</td><td><a href="#g5">Pills tick like a metronome</a></td><td><span class="chip done">Built</span></td></tr>
+    <tr><td>12</td><td>Quiz</td><td><a href="#hood">"Generating quiz" redrawn 60×/s</a></td><td><span class="chip done">Built</span></td></tr>
+  </tbody>
+</table>
+</div>
+
+<section class="demo" id="q1" data-scene="q1">
+  <div class="num">Quiz · #2</div>
+  <h2>Opens onto a skeleton <span class="chip done">Fixed, on your phone</span></h2>
+  <div class="cols">
+    <div>
+      <div class="label">Now (before the fix)</div>
+      <p>The glow ended as soon as <i>any</i> word in the queue had a question. Questions saved from earlier load instantly, so if one sat further down the queue, the sweep fired at the 1-second minimum. But the quiz opens on the <i>first</i> word, whose question was still being written, so you got a skeleton for a couple of seconds.</p>
+      <div class="label">Change</div>
+      <p>The glow waits for the first word's question (skipping words that failed), so the sweep reveals a real question. Already built and installed.</p>
+    </div>
+    <div class="phones" data-phones></div>
+  </div>
+  <div class="player" data-player></div>
+</section>
+
+<section class="demo" id="q2" data-scene="q2">
+  <div class="num">Quiz · #5 and #7</div>
+  <h2>The exit ends twice <span class="chip done">Built</span></h2>
+  <div class="cols">
+    <div>
+      <div class="label">Now</div>
+      <p>The fill lasts 0.55s. Under it, the card morphs into the quiz card (a 0.3s spring), then the haze lifts from 0.35s to 0.65s. The fill is gone at 0.55s, so for the last 0.1s you watch a blurry quiz sharpen with nothing covering it, and the card's morph is still settling as the fill thins.</p>
+      <div class="label">Change</div>
+      <p>The card swaps instantly under the fill, because the fill <i>is</i> the entrance. The haze lifts from 0.25s to 0.55s, so it finishes exactly as the fill disappears. One ending instead of two.</p>
+      <p class="hint">Set 0.25× and watch the right end of the "haze lift" bar.</p>
+    </div>
+    <div class="phones" data-phones></div>
+  </div>
+  <div class="player" data-player></div>
+</section>
+
+<section class="demo" id="q3" data-scene="q3">
+  <div class="num">Quiz · #10</div>
+  <h2>Entry and cancel don't mirror <span class="chip done">Built</span></h2>
+  <div class="cols">
+    <div>
+      <div class="label">Now</div>
+      <p>The glow fades in where it sits, but when you tap to cancel it sinks 60pt as it fades. It leaves by a route it never arrived on.</p>
+      <div class="label">Change</div>
+      <p>It rises 60pt as it fades in, so cancelling reverses the entry. Generate already works this way (rises 90pt in, sinks 60pt on failure).</p>
+    </div>
+    <div class="phones" data-phones></div>
+  </div>
+  <div class="player" data-player></div>
+</section>
+
+<section class="demo" id="g1" data-scene="g1">
+  <div class="num">Generate · #1</div>
+  <h2>A success can play the failure exit <span class="chip done">Fixed</span></h2>
+  <div class="cols">
+    <div>
+      <div class="label">Now</div>
+      <p>The glow picks its exit by checking whether <i>any</i> section is in a failed state. A failure stays on its section until you retry it. So if Examples failed earlier, a <i>successful</i> definitions run makes the glow sink and fade like an error, while the new definition writes itself in anyway.</p>
+      <div class="label">Change</div>
+      <p>Only the section that was generating decides. A success always sweeps up.</p>
+      <div class="spec">WordDetailView.swift:1558
+now:      failed = any section failed
+proposed: failed = a section that was generating in this run failed</div>
+    </div>
+    <div class="phones" data-phones></div>
+  </div>
+  <div class="player" data-player></div>
+</section>
+
+<section class="demo" id="g2" data-scene="g2">
+  <div class="num">Generate · #6</div>
+  <h2>New row opens into a blank gap <span class="chip done">Built</span></h2>
+  <div class="cols">
+    <div>
+      <div class="label">Now</div>
+      <p>When the answer lands, three things happen at once under the sweep: the button flips back to "Generate", and the new row opens <i>empty</i>, pushing the button down. The words only start 0.8s later, so the row sits blank for about half a second.</p>
+      <div class="label">Change</div>
+      <p>When the answer lands, only the sweep moves. At 0.8s the row opens, its words stream in and the button flips back, all together. The space and its words are one thing, so they arrive as one.</p>
+    </div>
+    <div class="phones" data-phones></div>
+  </div>
+  <div class="player" data-player></div>
+</section>
+
+<section class="demo" id="g3" data-scene="g3">
+  <div class="num">Generate · #8</div>
+  <h2>Entry starts slowly <span class="chip">Kept: slow feels premium</span></h2>
+  <div class="cols">
+    <div>
+      <div class="label">Now</div>
+      <p>The glow waits 50ms, then rises over 1.1s on a smoothstep curve. Smoothstep starts slowly as well as ending slowly: 150ms after your press the glow is barely 5% there.</p>
+      <div class="label">Change</div>
+      <p>Same 1.1s, same 90pt rise, on the app's strong ease-out (.23, 1, .32, 1). Still gentle, but it starts moving the moment you press. This one is a feel call, so compare them at 0.25×.</p>
+      <div class="label">Decision</div>
+      <p><b>Not changing.</b> Slow feels premium; the Now version stays. The button label already answers the press.</p>
+      <canvas class="curve" width="520" height="220" data-curve style="width:260px;height:110px"></canvas>
+      <div class="legend"><span class="dash">Now (smoothstep)</span><span>Proposed (ease-out)</span></div>
+    </div>
+    <div class="phones" data-phones></div>
+  </div>
+  <div class="player" data-player></div>
+</section>
+
+<section class="demo" id="g4" data-scene="g4">
+  <div class="num">Generate · #3</div>
+  <h2>Reduce Motion shows no glow <span class="chip done">Built</span></h2>
+  <div class="cols">
+    <div>
+      <div class="label">Now (Reduce Motion on)</div>
+      <p>The glow draws nothing at all. The button label is the only sign that anything is happening.</p>
+      <div class="label">Change</div>
+      <p>The glow appears without moving: it fades in over 0.3s, holds still, and fades out over 0.25s when the answer lands. Reduce Motion should mean gentler, not gone.</p>
+    </div>
+    <div class="phones" data-phones></div>
+  </div>
+  <div class="player" data-player></div>
+</section>
+
+<section class="demo" id="g5" data-scene="g5">
+  <div class="num">Generate · #11</div>
+  <h2>Pills tick like a metronome <span class="chip done">Built</span></h2>
+  <div class="cols">
+    <div>
+      <div class="label">Now</div>
+      <p>Each new synonym or antonym pill arrives exactly 70ms after the last. Equal gaps read as mechanical.</p>
+      <div class="label">Change</div>
+      <p>The gaps shrink (70, 55, 45, then 40ms), so the group lands as one wave and six pills finish 100ms sooner.</p>
+      <p class="hint">In the app the pills start 0.8s after the answer lands; the demo starts them at 0.2s.</p>
+    </div>
+    <div class="phones" data-phones></div>
+  </div>
+  <div class="player" data-player></div>
+</section>
+
+<section class="demo" id="g6">
+  <div class="num">Generate · #4</div>
+  <h2>Draws a huge invisible area every frame <span class="chip done">Built</span></h2>
+  <div class="cols">
+    <div>
+      <div class="label">Now</div>
+      <p>The glow's drawing area reaches 220pt past the card's page on every side and is redrawn every frame. Everything outside the screen is never seen. At your iPhone 11 Pro's 3× scale that's roughly 7 million pixels a frame.</p>
+      <div class="label">Change</div>
+      <p>Clip the drawing area to the screen: about 2.7 million pixels, under half. The glow looks identical. These are estimates from the code; a phone trace will confirm the saving.</p>
+    </div>
+    <div class="diags">
+      <div class="phonecol"><div class="cap">Now</div><div class="diag" id="diagNow"></div></div>
+      <div class="phonecol"><div class="cap prop">Proposed</div><div class="diag" id="diagProp"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="demo" id="hood">
+  <div class="num">Both · #9 and #12</div>
+  <h2>Under the hood (no visible change)</h2>
+  <ul class="hood">
+    <li><b>#9 Curves.</b> The glows' timing uses hand-written cubic curves, weaker than the rest of the app. Switch them to the app's strong ease-out (.23, 1, .32, 1) for entries and fades, and strong ease-in-out (.77, 0, .175, 1) for the Generate sweep.</li>
+    <li><b>#12 "Generating quiz".</b> The label is rebuilt 60 times a second inside the glow's frame loop, long after it has settled. Move it out to a normal SwiftUI transition (blur-replace in, 0.12s out).</li>
+    <li><b>Main thread, measure first.</b> Both glows redraw on the main thread. The quiz saves each new question there too, and the quiz screen is built 80ms into the fill. That's when frames are most likely to drop. I'll run a hitch trace on the phone before changing anything here.</li>
+  </ul>
+</section>
+</main>
+
+<script>
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const cubicOut = x => 1 - Math.pow(1 - clamp(x), 3);
+const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const inOut3 = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+function bez(x1, y1, x2, y2) {
+  const f = (a, b, t) => 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t;
+  return x => {
+    x = clamp(x); if (x === 0 || x === 1) return x;
+    let lo = 0, hi = 1, t = .5;
+    for (let i = 0; i < 26; i++) { t = (lo + hi) / 2; if (f(x1, x2, t) < x) lo = t; else hi = t; }
+    return f(y1, y2, t);
+  };
+}
+const so = bez(.23, 1, .32, 1);
+const C = { deep: '108,52,174', rose: '221,137,188', peach: '230,169,137', core: '251,227,238' };
+
+function blob(ctx, x, y, rx, ry, rgb, a) {
+  if (a <= .002 || rx < 1 || ry < 1) return;
+  ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+  g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(.5, `rgba(${rgb},${a * .82})`);
+  g.addColorStop(.8, `rgba(${rgb},${a * .32})`); g.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
+
+function quizGlow(ctx, g) {
+  const t = g.t, s = g.s, entry = cubicOut((t - .12) / .5);
+  if (s < 0 || g.cancel) {
+    const fade = s < 0 ? 1 : Math.pow(1 - clamp(s / .35), 1.4);
+    const sink = s < 0 ? 0 : cubicOut(s / .35) * 60;
+    const lift = g.rise ? (1 - entry) * 60 : 0;
+    const a0 = entry * .9 * fade;
+    [[67.5, 760, 200, 150, C.deep, 1], [187.5, 770, 210, 140, C.rose, .9], [307.5, 765, 190, 145, C.peach, .9]].forEach((l, i) => {
+      const x = l[0] + Math.sin(t * (.7 + i * .23) + i * 2) * 42;
+      const y = l[1] + Math.cos(t * (.9 + i * .17) + i) * 26 + sink + lift;
+      blob(ctx, x, y, l[2] * (1 + .12 * Math.sin(t * 1.3 + i)), l[3] * (1 + .16 * Math.cos(t * 1.1 + i * 1.7)), l[4], a0 * l[5]);
+    });
+    return;
+  }
+  const gg = cubicOut(s / .5), a = Math.pow(1 - clamp(s / .55), 1.5), d = Math.sin(t * 1.05) * 26 * (1 - gg), cy = lerp(765, 420, gg);
+  blob(ctx, 187.5 - 120 * (1 - gg) + d, cy, lerp(200, 900, gg), lerp(150, 900, gg), C.deep, a * .85);
+  blob(ctx, 187.5 - d * .6, cy, lerp(210, 650, gg), lerp(140, 650, gg), C.rose, a * .85);
+  blob(ctx, 187.5 + 120 * (1 - gg) + d * .4, cy, lerp(190, 700, gg), lerp(145, 700, gg), C.peach, a * .75);
+  blob(ctx, 187.5, cy, lerp(80, 400, gg), lerp(70, 400, gg), C.core, a * clamp(s / .1));
+}
+
+const CARD = { x: 16, y: 150, w: 335, h: 530 };
+function genGlow(ctx, g) {
+  const c = CARD, maxY = c.y + c.h, minY = c.y;
+  const L = [[.2, C.deep, .95], [.5, C.rose, .9], [.8, C.peach, .9]];
+  if (g.still != null) {
+    L.forEach((l, i) => blob(ctx, c.x + c.w * l[0], maxY - 30 + (i == 1 ? 10 : 0), i == 1 ? 240 : 230, i == 1 ? 190 : 200, l[1], g.still * l[2]));
+    return;
+  }
+  const t = g.t, entry = g.mode === 'out' ? so(t / 1.1) : smooth((t - .05) / 1.1), sw = Math.sin(t * 1.05) * 70;
+  if (g.s == null) {
+    const by = maxY - 30 + (1 - entry) * 90;
+    L.forEach((l, i) => blob(ctx, c.x + c.w * l[0] + [sw, -sw * .6, sw * .4][i], by + (i == 1 ? 10 : 0), i == 1 ? 240 : 230, i == 1 ? 190 : 200, l[1], entry * l[2]));
+    return;
+  }
+  const s = g.s;
+  if (g.failed) {
+    const fade = Math.pow(1 - clamp(s / .35), 1.4), by = maxY - 30 + (1 - entry) * 90 + cubicOut(s / .35) * 60;
+    L.forEach((l, i) => blob(ctx, c.x + c.w * l[0] + sw * [1, -.6, .4][i], by, 230, 200, l[1], entry * l[2] * fade));
+    return;
+  }
+  const k = inOut3(s / .55), y = lerp(maxY - 30, minY - 60, k), fade = Math.pow(1 - clamp((s - .35) / .5), 1.4);
+  const spread = lerp(1, .8, k), ry = lerp(200, 260, Math.sin(Math.PI * clamp(s / .55)));
+  L.forEach((l, i) => blob(ctx, c.x + c.w * l[0] + [sw * (1 - k), 0, sw * .4 * (1 - k)][i], y + (i == 1 ? 10 : 0), (i == 1 ? 240 : 230) * spread, ry, l[1], entry * l[2] * fade));
+}
+
+const tapAlpha = (t, at) => t < at ? 0 : 1 - clamp((t - at) / 450);
+
+const QUIZ_DOM = `
+<div class="abs island"></div>
+<div class="hz">
+  <div class="abs qtop"></div>
+  <div class="abs qcard">
+    <div class="old"><div class="word">abate</div><div class="ln" style="width:88%"></div><div class="ln" style="width:72%"></div><div class="ln" style="width:80%"></div></div>
+    <div class="new"><div class="ln big" style="width:96%"></div><div class="ln big" style="width:40%;display:inline-block;margin-right:8px"></div><span class="gap"></span><div class="ln big" style="width:84%;margin-top:16px"></div><div class="ln big" style="width:58%"></div></div>
+    <div class="skel"><div class="ln" style="width:94%"></div><div class="ln" style="width:78%"></div><div class="ln" style="width:86%"></div><div class="ln" style="width:52%"></div></div>
+  </div>
+  <div class="abs tiles"><div class="tile"><i></i></div><div class="tile"><i style="width:55%"></i></div><div class="tile"><i style="width:62%"></i></div><div class="tile"><i style="width:48%"></i></div></div>
+  <div class="abs sheet"><div class="grab"></div><h4>Study</h4><div class="srow">Flashcards</div><div class="srow">Quiz</div></div>
+  <div class="fog"></div>
+</div>
+<canvas width="375" height="812" style="z-index:2"></canvas>
+<div class="abs status">Generating quiz</div>
+<div class="abs tapring"></div>`;
+
+const WORDS = [54, 38, 72, 30, 60, 44, 66, 34, 50, 76, 40, 58, 46];
+const GEN_DOM = (opts = {}) => `
+<div class="abs island"></div>
+<canvas width="375" height="812" style="z-index:1"></canvas>
+<div class="abs ghdr"><div class="word">abate</div></div>
+<div class="abs gcard">
+  <div class="ttl">${opts.title || 'Definitions'}</div>
+  ${opts.pills ? `<div class="pills old"><div class="pill"><i style="width:44px"></i></div><div class="pill"><i style="width:60px"></i></div></div><div class="pills new" style="margin-top:8px">${[52, 40, 66, 48, 58, 36].map(w => `<div class="pill"><i style="width:${w}px"></i></div>`).join('')}</div>` : `
+  <div class="drow"><span class="lt">a.</span><div class="lines"><div class="ln" style="width:96%"></div><div class="ln" style="width:64%"></div></div></div>
+  <div class="nrow"><div class="in"><span class="lt">b.</span><div class="words">${WORDS.map(w => `<b style="width:${w}px"></b>`).join('')}</div></div></div>
+  <div class="gbtn"><span class="spk">✦</span><span class="lbs"><span class="l1">Generate</span><span class="l2">Generating…</span></span></div>`}
+</div>
+<div class="abs dots"><i class="on"></i><i></i><i></i><i></i></div>
+${opts.earlier ? `<div class="abs earlier">Earlier: <b>Examples</b> · “Couldn’t generate any.”</div>` : ''}
+<div class="abs tapring"></div>`;
+
+function setupQuiz(scr) {
+  scr.innerHTML = QUIZ_DOM;
+  const q = s => scr.querySelector(s);
+  return { kind: 'quiz', ctx: q('canvas').getContext('2d'), hz: q('.hz'), fog: q('.fog'), card: q('.qcard'), old: q('.old'), neu: q('.new'),
+    skel: q('.skel'), tiles: q('.tiles'), sheet: q('.sheet'), status: q('.status'), tap: q('.tapring') };
+}
+function renderQuiz(P, st) {
+  P.hz.style.filter = st.haze > .001 ? `blur(${(st.haze * 8).toFixed(2)}px)` : 'none';
+  P.fog.style.background = `rgba(var(--fogc),${(st.haze * .7).toFixed(3)})`;
+  P.sheet.style.opacity = st.sheet;
+  P.sheet.style.visibility = st.sheet < .01 ? 'hidden' : 'visible';
+  const m = st.m;
+  P.card.style.height = lerp(392, 380, m) + 'px';
+  P.old.style.opacity = 1 - m;
+  P.neu.style.opacity = m * st.q;
+  P.skel.style.opacity = m * (1 - st.q);
+  P.tiles.style.opacity = m;
+  P.tiles.style.transform = `translateY(${(1 - m) * 18}px)`;
+  P.status.style.opacity = st.status;
+  P.status.style.filter = `blur(${(4 * (1 - st.status)).toFixed(2)}px)`;
+  P.tap.style.left = st.tap.x + 'px'; P.tap.style.top = st.tap.y + 'px'; P.tap.style.opacity = st.tap.a;
+  P.tap.style.transform = `scale(${1 + (1 - st.tap.a) * .5})`;
+  P.ctx.clearRect(0, 0, 375, 812);
+  if (st.glow) quizGlow(P.ctx, st.glow);
+}
+
+function setupGen(scr, opts) {
+  scr.innerHTML = GEN_DOM(opts);
+  const q = s => scr.querySelector(s), P = { kind: 'gen', ctx: q('canvas').getContext('2d'), tap: q('.tapring') };
+  if (opts.pills) { P.pills = [...scr.querySelectorAll('.pills.new .pill')]; return P; }
+  P.nrow = q('.nrow'); P.words = [...scr.querySelectorAll('.words b')]; P.l1 = q('.l1'); P.l2 = q('.l2'); P.spk = q('.spk');
+  P.rowH = 0;
+  return P;
+}
+function renderGen(P, st, ms) {
+  P.ctx.clearRect(0, 0, 375, 812);
+  if (st.glow) genGlow(P.ctx, st.glow);
+  P.tap.style.left = st.tap.x + 'px'; P.tap.style.top = st.tap.y + 'px'; P.tap.style.opacity = st.tap.a;
+  P.tap.style.transform = `scale(${1 + (1 - st.tap.a) * .5})`;
+  if (P.pills) {
+    P.pills.forEach((el, i) => {
+      const p = so((ms - st.pillAt[i]) / 250);
+      el.style.opacity = p; el.style.transform = `scale(${lerp(.9, 1, p)})`; el.style.filter = `blur(${((1 - p) * 2).toFixed(2)}px)`;
+    });
+    return;
+  }
+  if (!P.rowH) P.rowH = P.nrow.scrollHeight;
+  P.nrow.style.height = (P.rowH * st.open) + 'px';
+  P.nrow.style.opacity = st.rowFade == null ? 1 : st.rowFade;
+  P.words.forEach((el, i) => {
+    const p = st.wordsAt == null ? 1 : cubicOut((ms - st.wordsAt - i * 20) / 500);
+    el.style.opacity = (p * .6).toFixed(3);
+    el.style.transform = `translateY(${((1 - p) * 6).toFixed(2)}px)`;
+    el.style.filter = p < 1 ? `blur(${((1 - p) * 5).toFixed(2)}px)` : 'none';
+  });
+  const lab = st.label;
+  P.l1.style.opacity = lab; P.l1.style.filter = `blur(${((1 - lab) * 3).toFixed(2)}px)`;
+  P.l2.style.opacity = 1 - lab; P.l2.style.filter = `blur(${(lab * 3).toFixed(2)}px)`;
+  P.spk.style.opacity = st.working ? .55 + .45 * Math.cos(ms / 220) : 1;
+}
+
+const labelAt = (ms, tapAt, backAt) => ms < tapAt ? 1 : (backAt != null && ms >= backAt) ? so((ms - backAt) / 200) : 1 - so((ms - tapAt) / 200);
+const QUIZ_TAP = { x: 187, y: 704 }, GEN_TAP = { x: 104, y: 358 };
+
+const SCENES = {
+  q1: {
+    T: 4300, setup: setupQuiz, render: renderQuiz,
+    beats: {
+      now: [[0, 1000, 'glow waits'], [1000, 1550, 'fill'], [1080, 3200, 'skeleton showing', 'warn'], [3200, 3500, 'question']],
+      prop: [[0, 3200, 'glow waits for word 1'], [3200, 3750, 'fill', 'good'], [3280, 3290, '', 'mark']]
+    },
+    state(v, ms) {
+      const end = v === 'now' ? 1000 : 3200, s = ms < end ? -1 : (ms - end) / 1000;
+      const lift = end + 350;
+      return {
+        haze: ms < end ? so(ms / 350) : 1 - so((ms - lift) / 300),
+        sheet: ms < end ? 1 : 1 - so((ms - end) / 120),
+        m: ms < end + 80 ? 0 : so((ms - end - 80) / 300),
+        q: v === 'now' ? smooth((ms - 3200) / 300) : 1,
+        status: ms < end ? cubicOut((ms - 200) / 300) : 1 - cubicOut((ms - end) / 120),
+        glow: s > .6 ? null : { t: ms / 1000, s },
+        tap: { ...QUIZ_TAP, a: tapAlpha(ms, 0) }
+      };
+    }
+  },
+  q2: {
+    T: 1400, setup: setupQuiz, render: renderQuiz,
+    beats: {
+      now: [[300, 850, 'fill'], [380, 680, 'card morph'], [650, 950, 'haze lift'], [850, 950, 'blur, no cover', 'warn']],
+      prop: [[300, 850, 'fill'], [380, 390, '', 'mark'], [550, 850, 'haze lift', 'good']]
+    },
+    state(v, ms) {
+      const f = 300, s = ms < f ? -1 : (ms - f) / 1000;
+      const liftAt = v === 'now' ? f + 350 : f + 250;
+      return {
+        haze: ms < liftAt ? 1 : 1 - so((ms - liftAt) / 300),
+        sheet: ms < f ? 1 : 1 - so((ms - f) / 120),
+        m: v === 'now' ? (ms < f + 80 ? 0 : so((ms - f - 80) / 300)) : (ms < f + 80 ? 0 : 1),
+        q: 1,
+        status: ms < f ? 1 : 1 - cubicOut((ms - f) / 120),
+        glow: s > .6 ? null : { t: 3 + ms / 1000, s },
+        tap: { ...QUIZ_TAP, a: 0 }
+      };
+    }
+  },
+  q3: {
+    T: 2300, setup: setupQuiz, render: renderQuiz,
+    beats: {
+      now: [[120, 620, 'fades in place'], [1500, 1850, 'cancel: sinks 60pt', 'warn']],
+      prop: [[120, 620, 'rises 60pt + fades in', 'good'], [1500, 1850, 'cancel: sinks 60pt']]
+    },
+    state(v, ms) {
+      const c = 1500, s = ms < c ? -1 : (ms - c) / 1000;
+      return {
+        haze: ms < c ? so(ms / 350) : 1 - so((ms - c) / 350),
+        sheet: 1, m: 0, q: 1,
+        status: ms < c ? cubicOut((ms - 200) / 300) : 1 - cubicOut((ms - c) / 120),
+        glow: s > .4 ? null : { t: ms / 1000, s, cancel: s >= 0, rise: v === 'prop' },
+        tap: ms < c ? { ...QUIZ_TAP, a: tapAlpha(ms, 0) } : { x: 187, y: 330, a: tapAlpha(ms, c) }
+      };
+    }
+  },
+  g1: {
+    T: 3800, setup: s => setupGen(s, { earlier: true }), render: renderGen,
+    beats: {
+      now: [[0, 1800, 'glow waits'], [1800, 2150, 'sinks like an error', 'warn'], [1800, 2050, 'row opens'], [2600, 3320, 'words']],
+      prop: [[0, 1800, 'glow waits'], [1800, 2650, 'sweeps up', 'good'], [1800, 2050, 'row opens'], [2600, 3320, 'words']]
+    },
+    state(v, ms) {
+      const land = 1800, s = ms < land ? null : (ms - land) / 1000;
+      return {
+        glow: s != null && s > .9 ? null : { t: ms / 1000, s, failed: v === 'now' },
+        open: ms < land ? 0 : so((ms - land) / 250), wordsAt: ms < land ? 1e9 : land + 800,
+        label: labelAt(ms, 0, land), working: ms < land, tap: { ...GEN_TAP, a: tapAlpha(ms, 0) }
+      };
+    }
+  },
+  g2: {
+    T: 2500, setup: s => setupGen(s, {}), render: renderGen,
+    beats: {
+      now: [[400, 1250, 'sweep'], [400, 600, 'label'], [400, 650, 'row opens'], [650, 1200, 'blank gap', 'warn'], [1200, 1920, 'words']],
+      prop: [[400, 1250, 'sweep'], [1200, 1920, 'row opens + words + label', 'good']]
+    },
+    state(v, ms) {
+      const land = 400, s = ms < land ? null : (ms - land) / 1000, at = v === 'now' ? land : land + 800;
+      return {
+        glow: s != null && s > .9 ? null : { t: 2 + ms / 1000, s, mode: 'smooth', _offset: 2 },
+        open: ms < at ? 0 : so((ms - at) / 250), wordsAt: land + 800,
+        label: labelAt(ms, -1000, at), working: ms < at, tap: { ...GEN_TAP, a: 0 }
+      };
+    }
+  },
+  g3: {
+    T: 1700, setup: s => setupGen(s, {}), render: renderGen, curve: true,
+    beats: {
+      now: [[0, 50, '', 'mark'], [50, 1150, 'smoothstep 1.1s (slow start)']],
+      prop: [[0, 1100, 'strong ease-out 1.1s', 'good']]
+    },
+    state(v, ms) {
+      return {
+        glow: { t: ms / 1000, s: null, mode: v === 'now' ? 'smooth' : 'out' },
+        open: 0, wordsAt: 1e9, label: labelAt(ms, 0, null), working: true, tap: { ...GEN_TAP, a: tapAlpha(ms, 0) }
+      };
+    }
+  },
+  g4: {
+    T: 2500, setup: s => setupGen(s, {}), render: renderGen,
+    beats: {
+      now: [[0, 1600, 'no glow, label only', 'warn'], [1600, 1850, 'row appears']],
+      prop: [[0, 300, 'fade in', 'good'], [300, 1600, 'still glow'], [1600, 1850, 'fade out + row']]
+    },
+    state(v, ms) {
+      const land = 1600;
+      const still = v === 'now' ? null : (ms < land ? so(ms / 300) : 1 - so((ms - land) / 250));
+      return {
+        glow: still == null ? null : { still },
+        open: ms < land ? 0 : so((ms - land) / 250), rowFade: ms < land ? 0 : so((ms - land) / 250), wordsAt: null,
+        label: labelAt(ms, 0, land), working: false, tap: { ...GEN_TAP, a: tapAlpha(ms, 0) }
+      };
+    }
+  },
+  g5: {
+    T: 1000, setup: s => setupGen(s, { pills: true, title: 'Synonyms' }), render: renderGen,
+    beats: {
+      now: [0, 70, 140, 210, 280, 350].map(d => [200 + d, 200 + d + 6, '', 'mark']),
+      prop: [0, 70, 125, 170, 210, 250].map(d => [200 + d, 200 + d + 6, '', 'mark'])
+    },
+    state(v, ms) {
+      const gaps = v === 'now' ? [0, 70, 140, 210, 280, 350] : [0, 70, 125, 170, 210, 250];
+      return { glow: null, pillAt: gaps.map(d => 200 + d), tap: { x: 0, y: 0, a: 0 } };
+    }
+  }
+};
+
+let speed = 1, theme = 'light';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const live = [];
+
+document.querySelectorAll('[data-scene]').forEach(sec => {
+  const def = SCENES[sec.dataset.scene];
+  const phonesEl = sec.querySelector('[data-phones]');
+  const P = {};
+  ['now', 'prop'].forEach(v => {
+    const col = document.createElement('div'); col.className = 'phonecol';
+    col.innerHTML = `<div class="cap ${v === 'prop' ? 'prop' : ''}">${v === 'now' ? 'Now' : 'Proposed'}</div><div class="phone app" data-theme="${theme}"><div class="scr"></div></div>`;
+    phonesEl.appendChild(col);
+    P[v] = def.setup(col.querySelector('.scr'));
+  });
+  const player = sec.querySelector('[data-player]');
+  const lanes = ['now', 'prop'].map(v => {
+    const ends = [];
+    const placed = [...def.beats[v]].sort((x, y) => x[0] - y[0]).map(bt => {
+      const [a, b, lab, cls] = bt, span = cls === 'mark' ? 0 : b;
+      let r = ends.findIndex(e => e <= a + 1);
+      if (cls === 'mark') r = 0;
+      if (r < 0) { r = ends.length; ends.push(span); } else ends[r] = Math.max(ends[r], span);
+      return `<div class="beat ${cls || ''}" style="left:${a / def.T * 100}%;width:${(b - a) / def.T * 100}%;top:${3 + r * 21}px" title="${lab}">${lab}</div>`;
+    });
+    const rows = Math.max(1, ends.length);
+    return `<div class="lane" style="height:${rows * 21 + 10}px"><div class="nm">${v === 'now' ? 'Now' : 'Proposed'}</div><div class="bar" style="height:${rows * 21 + 3}px">${placed.join('')}</div></div>`;
+  }).join('');
+  const ticks = [];
+  for (let x = 0; x <= def.T; x += def.T > 2000 ? 500 : 250) ticks.push(`<span style="left:${x / def.T * 100}%">${(x / 1000).toFixed(x % 500 ? 2 : 1)}s</span>`);
+  player.innerHTML = `<div class="prow"><button class="play">Pause</button><span class="clock">0.00s</span></div>
+    <div class="track">${lanes}<div class="ruler"><div></div><div class="ticks">${ticks.join('')}</div></div><div class="headwrap"><div class="head"></div></div></div>`;
+  const sc = { def, P, t: 0, playing: !reduce, visible: false, sec, head: player.querySelector('.head'),
+    clock: player.querySelector('.clock'), btn: player.querySelector('.play'), curve: sec.querySelector('[data-curve]') };
+  sc.btn.textContent = sc.playing ? 'Pause' : 'Play';
+  sc.btn.onclick = () => {
+    sc.playing = !sc.playing;
+    if (sc.playing && sc.t >= def.T) sc.t = 0;
+    sc.btn.textContent = sc.playing ? 'Pause' : 'Play';
+  };
+  const track = player.querySelector('.track'), wrap = player.querySelector('.headwrap');
+  const scrub = e => {
+    const r = wrap.getBoundingClientRect();
+    sc.t = clamp((e.clientX - r.left) / r.width) * def.T;
+    draw(sc);
+  };
+  track.addEventListener('pointerdown', e => {
+    track.setPointerCapture(e.pointerId); sc.playing = false; sc.btn.textContent = 'Play'; scrub(e);
+    const move = ev => scrub(ev);
+    const up = () => { track.removeEventListener('pointermove', move); track.removeEventListener('pointerup', up); };
+    track.addEventListener('pointermove', move); track.addEventListener('pointerup', up);
+  });
+  live.push(sc);
+  draw(sc);
+});
+
+function drawCurve(sc, ms) {
+  const cv = sc.curve, ctx = cv.getContext('2d'), W = cv.width, H = cv.height, pad = 24;
+  const fg = getComputedStyle(document.body).color;
+  ctx.clearRect(0, 0, W, H);
+  ctx.lineWidth = 3; ctx.strokeStyle = fg;
+  const X = t => pad + t / 1.2 * (W - 2 * pad), Y = v => H - pad - v * (H - 2 * pad);
+  const now = t => smooth((t - .05) / 1.1), prop = t => so(t / 1.1);
+  [[now, true], [prop, false]].forEach(([f, dash]) => {
+    ctx.setLineDash(dash ? [8, 8] : []); ctx.globalAlpha = dash ? .55 : 1; ctx.beginPath();
+    for (let i = 0; i <= 120; i++) { const t = i / 100; i ? ctx.lineTo(X(t), Y(f(t))) : ctx.moveTo(X(t), Y(f(t))); }
+    ctx.stroke();
+  });
+  ctx.setLineDash([]); ctx.globalAlpha = 1;
+  const t = Math.min(ms / 1000, 1.2);
+  [[now, .55], [prop, 1]].forEach(([f, a]) => { ctx.globalAlpha = a; ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(X(t), Y(f(t)), 7, 0, Math.PI * 2); ctx.fill(); });
+  ctx.globalAlpha = .5; ctx.fillRect(X(.15), pad, 2, H - 2 * pad);
+  ctx.font = '600 20px -apple-system, system-ui'; ctx.fillText('150ms', X(.15) + 8, pad + 18); ctx.globalAlpha = 1;
+}
+
+function draw(sc) {
+  const ms = Math.min(sc.t, sc.def.T);
+  ['now', 'prop'].forEach(v => sc.def.render(sc.P[v], sc.def.state(v, ms), ms));
+  sc.head.style.left = (ms / sc.def.T * 100) + '%';
+  sc.clock.textContent = (ms / 1000).toFixed(2) + 's';
+  if (sc.curve) drawCurve(sc, ms);
+}
+
+const io = new IntersectionObserver(es => es.forEach(e => { const sc = live.find(s => s.sec === e.target); if (sc) sc.visible = e.isIntersecting; }), { rootMargin: '100px' });
+live.forEach(sc => io.observe(sc.sec));
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(now - last, 64); last = now;
+  live.forEach(sc => {
+    if (!sc.playing || !sc.visible) return;
+    sc.t += dt * speed;
+    if (sc.t > sc.def.T + 900) sc.t = 0;
+    draw(sc);
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function seg(id, cb) {
+  const el = document.getElementById(id);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    cb(b.dataset.v);
+  });
+}
+seg('speed', v => speed = +v);
+seg('theme', v => { theme = v; document.querySelectorAll('.phone.app').forEach(p => p.dataset.theme = v); live.forEach(draw); });
+
+function diagram(el, prop) {
+  const k = .28, ox = 220 * k + 4, oy = 70 * k + 4;
+  const box = (cls, x, y, w, h) => `<div class="${cls}" style="left:${ox + x * k}px;top:${oy + y * k}px;width:${w * k}px;height:${h * k}px"></div>`;
+  let html = box('screen', 0, 0, 375, 812) + box('dcard', 16, 150, 335, 530);
+  if (prop) html += box('area ok', 0, 0, 375, 812) + `<div class="dl" style="left:${ox}px;top:${oy + 812 * k + 8}px;color:var(--ok)">≈2.7M px / frame</div>`;
+  else html += box('area', -220, -70, 815, 970) + `<div class="dl" style="left:4px;top:${oy + 900 * k + 8}px;color:var(--warn)">≈7.1M px / frame</div>`;
+  el.innerHTML = html;
+}
+diagram(document.getElementById('diagNow'), false);
+diagram(document.getElementById('diagProp'), true);
+</script>
+</body>
+</html>

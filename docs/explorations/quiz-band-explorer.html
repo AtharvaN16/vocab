@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz Band Explorer</title>
+<style>
+:root { --fg: #161616; --bg: #ffffff; --muted: #6b6b6b; --line: rgba(127,127,127,.28); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; } }
+:root[data-theme="dark"] { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 12px 16px 48px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1040px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px; align-items: start; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; gap: 20px; } .stagecol { order: -1; } }
+.kicker { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; margin: 8px 0 6px; }
+h1 { font-size: 28px; letter-spacing: -.02em; margin: 0 0 16px; }
+.group { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; margin: 14px 0 6px; }
+.opts { display: flex; flex-direction: column; gap: 6px; }
+.opt { display: flex; gap: 12px; align-items: baseline; text-align: left; font: inherit; color: var(--fg); background: none;
+  border: 1px solid var(--line); border-radius: 14px; padding: 11px 14px; cursor: pointer; }
+.opt b { font-size: 16px; min-width: 20px; }
+.opt span { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.opt em { font-style: normal; font-size: 13px; color: var(--muted); margin-left: auto; text-align: right; }
+.opt i { font-style: normal; font-size: 13px; }
+.opt[aria-pressed="true"] { border-color: var(--fg); }
+.row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 10px 0; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 11px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.btn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.lbl { font-size: 12px; color: var(--muted); min-width: 64px; }
+.rate { display: inline-flex; gap: 5px; }
+.rate button { font-size: 19px; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: none; cursor: pointer; padding: 0; }
+.rate button[aria-pressed="true"] { border-color: var(--fg); background: var(--line); }
+textarea { font: inherit; font-size: 13.5px; width: 100%; max-width: 480px; min-height: 40px; border-radius: 12px; border: 1px solid var(--line);
+  background: transparent; color: var(--fg); padding: 8px 10px; resize: vertical; }
+.more { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.more[hidden], .row[hidden] { display: none; }
+.hint { font-size: 12px; color: var(--muted); }
+.stagecol { position: sticky; top: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+.phonebox { position: relative; }
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 62px; background: #0a0a0a; padding: 10px;
+  transform-origin: top left; box-shadow: 0 30px 60px rgba(0,0,0,.18), inset 0 0 0 1.5px #2a2a2a; }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 52px; overflow: hidden; background: var(--page); color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; isolation: isolate; cursor: pointer; }
+.phone[data-theme="light"] { --page: #f6f6f6; --card: #e4e4e4; --row: #eeeeee; --sheet: #ffffff; --ctl: #d5d5d5; --ink: #121212; --ink3: #595959; --ink4: #808080; --fogc: rgba(246,246,246,.7); --skel: rgba(18,18,18,.08); }
+.phone[data-theme="dark"]  { --page: #000000; --card: #1c1c1c; --row: #292929; --sheet: #1c1c1c; --ctl: #383838; --ink: #ededed; --ink3: #999999; --ink4: #6b6b6b; --fogc: rgba(0,0,0,.7); --skel: rgba(237,237,237,.08); }
+.layer { position: absolute; inset: 0; }
+.abs { position: absolute; }
+.fog { position: absolute; inset: 0; background: var(--fogc); pointer-events: none; }
+.bar { position: absolute; left: 24px; width: 327px; height: 44px; display: flex; align-items: center; justify-content: space-between; }
+.bar .mid { position: absolute; left: 0; right: 0; text-align: center; font-size: 20px; font-weight: 700; letter-spacing: -.2px; }
+.count { font-size: 34px; font-weight: 700; letter-spacing: -.4px; line-height: 1; font-variant-numeric: tabular-nums; }
+.count i { font-style: normal; color: var(--ink3); }
+.cap { height: 64px; padding: 0 28px; border-radius: 32px; background: var(--ctl); font-size: 18px; font-weight: 600; display: flex; align-items: center; }
+.card { position: absolute; background: var(--card); border-radius: 28px; }
+.word { font-size: 44px; font-weight: 700; letter-spacing: -.6px; line-height: 1.1; margin-bottom: 14px; }
+.def { font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 1.2; }
+.sheet { position: absolute; left: 8px; top: 588px; width: 359px; height: 216px; border-radius: 32px; background: var(--sheet); }
+.stitle { position: absolute; left: 0; right: 0; top: 607px; text-align: center; font-size: 17px; font-weight: 600; }
+.tile { position: absolute; top: 646px; width: 166.5px; height: 132px; border-radius: 24px; background: var(--row);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: 18px; font-weight: 600; }
+.qtile { position: absolute; width: 158.5px; height: 92px; border-radius: 22px; background: var(--card);
+  display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; letter-spacing: -.4px; }
+.blank { display: inline-block; width: 96px; height: 3px; border-radius: 2px; background: var(--ink4); vertical-align: baseline; }
+.progress { position: absolute; left: 50%; top: 19px; width: 56px; height: 6px; margin-left: -28px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.glabel { font-size: 26px; font-weight: 600; letter-spacing: -.3px; margin-bottom: 18px; }
+.gline { font-size: 22px; font-weight: 500; line-height: 1.3; }
+.skel i { display: block; height: 22px; border-radius: 11px; background: var(--skel); margin-bottom: 14px; }
+.pill { position: absolute; left: 50%; top: 712px; transform: translateX(-50%); height: 52px; padding: 0 24px; border-radius: 26px; background: var(--ctl);
+  display: flex; align-items: center; font-size: 17px; font-weight: 600; white-space: nowrap; }
+canvas#gc { position: absolute; left: 0; top: 0; width: 375px; height: 812px; pointer-events: none; }
+#status { position: absolute; left: 0; right: 0; top: 574px; text-align: center; font-size: 17px; font-weight: 700; letter-spacing: -.3px; color: var(--ink3); pointer-events: none; }
+.shim { color: transparent !important; -webkit-background-clip: text; background-clip: text; background-size: 300% 100%; background-repeat: no-repeat;
+  background-image: linear-gradient(90deg, var(--ink3) 0%, var(--ink3) 40%, var(--ink) 50%, var(--ink3) 60%, var(--ink3) 100%); }
+.shim.tint { background-image: linear-gradient(90deg, var(--ink3) 0%, var(--ink3) 38%, var(--p1) 44%, var(--p2) 50%, var(--p3) 56%, var(--ink3) 62%, var(--ink3) 100%); }
+.lit { color: transparent !important; -webkit-background-clip: text; background-clip: text; background-size: 300% 100%;
+  background-image: linear-gradient(90deg, var(--p1), var(--p2), var(--p3), var(--p2), var(--p1), var(--p2), var(--p3), var(--p2), var(--p1)); }
+.litwrap { position: relative; display: inline-block; }
+.litglow { position: absolute; inset: -6px -10px; filter: blur(14px); opacity: .55; pointer-events: none; border-radius: 20px;
+  background-size: 300% 100%; background-image: linear-gradient(90deg, var(--p1), var(--p2), var(--p3), var(--p2), var(--p1), var(--p2), var(--p3), var(--p2), var(--p1)); }
+.sb { position: absolute; top: 0; left: 0; right: 0; height: 44px; display: flex; justify-content: space-between; align-items: center;
+  padding: 0 30px 0 34px; font-size: 15px; font-weight: 600; color: var(--ink); z-index: 20; pointer-events: none; }
+.notch { position: absolute; top: 0; left: 50%; width: 210px; height: 30px; margin-left: -105px; background: #0a0a0a; border-radius: 0 0 20px 20px; z-index: 21; }
+.home { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--ink); z-index: 20; }
+</style>
+</head>
+<body>
+<main>
+<div>
+  <p class="kicker">AI loading glow · round 2</p>
+  <h1>One light, not three blobs</h1>
+
+  <div class="row"><span class="lbl">Screen</span><span class="seg" id="screenSel"><button data-v="quiz">Quiz loading</button><button data-v="gen">Generate (word page)</button></span></div>
+
+  <div class="row"><span class="lbl">Colour</span><span class="seg" id="palSel"><button data-v="pin3">Pin 3 · today</button><button data-v="dusk">Dusk</button><button data-v="sparkle">Sparkle purple</button><button data-v="pin1">Pin 1</button><button data-v="pin2">Pin 2</button><button data-v="lagoon">Lagoon</button><button data-v="neutral">Neutral</button></span></div>
+
+  <div class="group">Your pick</div>
+  <div class="opts" id="optsA"></div>
+  <div class="row"><span class="lbl">Text shimmer</span><span class="seg" id="ts"><button data-v="off">Off</button><button data-v="ink">Ink</button><button data-v="colour">Colour</button></span><span class="seg" id="tsp"><button data-v="1.4">Quick</button><button data-v="2">Calm</button><button data-v="2.8">Slow</button></span></div>
+  <div class="row" id="hmRow"><span class="lbl">Horizon motion</span><span class="seg" id="hm"><button data-v="flow">Flow</button><button data-v="breathe">Breathe</button><button data-v="shimmer">Shimmer</button><button data-v="still">Still</button></span></div>
+  <div class="row" id="genNote" hidden><span class="hint">Generate keeps today's motion: the colours sway side to side (±70pt), fade in over 1.1s rising 90pt, and sweep up behind the card on finish. Only the look changes.</span></div>
+  <div class="row" id="hmsRow"><span class="lbl">Motion speed</span><span class="seg" id="hms"><button data-v="0.5">Slow</button><button data-v="1">Normal</button><button data-v="1.7">Fast</button></span></div>
+  <div class="group">New</div>
+  <div class="opts" id="optsN"></div>
+  <div class="group">Round 1 and today</div>
+  <div class="opts" id="optsO"></div>
+
+  <div class="row" style="margin-top:16px"><span class="rate" id="rate"><button data-v="😡">😡</button><button data-v="👎">👎</button><button data-v="😐">😐</button><button data-v="👍">👍</button><button data-v="😍">😍</button></span></div>
+  <div class="row"><textarea id="note" placeholder="Note for this option (optional)"></textarea></div>
+  <div class="row">
+    <span class="seg" id="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button></span>
+    <button class="btn" id="replay">Replay</button>
+    <button class="btn" id="finish">Play exit</button>
+    <button class="btn" id="copy">Copy my response</button>
+    <button class="btn" id="moreBtn" aria-expanded="false">More</button>
+    <span class="hint" id="copied"></span>
+  </div>
+
+  <div class="more" id="more" hidden>
+    <div class="row"><span class="lbl">Ready after</span><span class="seg" id="ready"><button data-v="1">1s</button><button data-v="3">3s</button><button data-v="6">6s</button><button data-v="hold">Hold</button></span></div>
+    <div class="row"><span class="lbl">Speed</span><span class="seg" id="speed"><button data-v="1">1×</button><button data-v="0.5">½×</button><button data-v="0.25">¼×</button></span></div>
+    <div class="row"><span class="lbl">Texture</span><span class="seg" id="tex"><button data-v="auto">Auto</button><button data-v="smooth">Smooth</button><button data-v="grain">Grain</button><button data-v="halftone">Halftone</button></span></div>
+    <div class="row"><span class="lbl">Motion</span><span class="seg" id="rm"><button data-v="0">Full</button><button data-v="1">Reduce Motion</button></span></div>
+    <div class="row"><span class="hint">Quiz: tap the phone while it's generating to cancel.</span></div>
+  </div>
+</div>
+
+<div class="stagecol">
+  <div class="phonebox" id="phonebox">
+    <div class="phone" id="phone" data-theme="dark">
+      <div class="screen" id="screen">
+        <div class="layer" id="deck">
+          <div class="bar" style="top:52px"><span style="font-size:22px;font-weight:600">‹</span><span class="mid">GRE</span><span></span></div>
+          <div class="card" style="left:24px;top:172px;width:327px;height:458px;padding:32px"><div class="word">Laconic</div><div class="def">Using very few words.</div></div>
+          <div class="bar" style="top:706px;height:64px"><span class="count">3<i>/24</i></span><span class="cap">Study</span></div>
+        </div>
+        <div class="fog" id="fog1"></div>
+        <div class="layer" id="sheetL">
+          <div class="sheet"></div>
+          <div class="stitle">Study GRE</div>
+          <div class="tile" style="left:16px">Flashcards</div>
+          <div class="tile" style="left:192.5px">Quiz</div>
+        </div>
+        <div class="layer" id="quizL" style="visibility:hidden">
+          <div class="bar" style="top:52px"><span style="font-size:22px;font-weight:500">✕</span><span class="progress"></span><span class="count" style="font-size:20px">1<i>/10</i></span></div>
+          <div class="card" style="left:24px;top:110px;width:327px;height:404px"></div>
+          <div class="abs def" style="left:56px;top:146px;width:263px;line-height:36px">Her <span class="blank"></span> reply ended the debate before it began.</div>
+          <div class="qtile" style="left:24px;top:532px">Verbose</div>
+          <div class="qtile" style="left:192.5px;top:532px">Laconic</div>
+          <div class="qtile" style="left:24px;top:634px">Florid</div>
+          <div class="qtile" style="left:192.5px;top:634px">Candid</div>
+        </div>
+        <div class="fog" id="fog2" style="opacity:0"></div>
+        <canvas id="gc"></canvas>
+        <div class="layer" id="genL" style="visibility:hidden">
+          <div class="bar" style="top:52px"><span style="font-size:22px;font-weight:600">‹</span><span class="mid">Laconic</span><span style="font-size:17px;font-weight:600">Done</span></div>
+          <div class="card" style="left:24px;top:150px;width:327px;height:440px;padding:30px">
+            <div class="glabel">Examples</div>
+            <div class="skel" id="gSkel"><i style="width:250px"></i><i style="width:215px"></i><i style="width:160px"></i><i style="width:232px;margin-top:26px"></i><i style="width:120px"></i></div>
+            <div id="gText" style="display:none"><div class="gline">His laconic reply ended the meeting early.</div><div class="gline" style="margin-top:22px">A laconic note: “Back soon.”</div></div>
+          </div>
+          <div class="pill"><span class="litwrap"><span class="litglow" id="pillGlow" style="opacity:0"></span><span id="pillTx" style="position:relative">Generating…</span></span></div>
+        </div>
+        <div id="status" style="opacity:0"><span class="litwrap"><span class="litglow" id="stGlow" style="opacity:0"></span><span id="stTx" style="position:relative">Generating quiz</span></span></div>
+        <div class="notch"></div>
+        <div class="sb"><span>9:41</span><span>●●● ▭</span></div>
+        <div class="home"></div>
+      </div>
+    </div>
+  </div>
+  <div class="hint" id="cta"></div>
+</div>
+</main>
+
+<script>
+const W = 375, H = 812, LS = 3, LW = 125, LH = 271;
+const CARD = { x: 24, y: 150, w: 327, h: 440, r: 28 };
+const $ = id => document.getElementById(id);
+const cl = x => x < 0 ? 0 : x > 1 ? 1 : x;
+const lerp = (a, b, t) => a + (b - a) * t;
+const sstep = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+function bez(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  return x => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 10; i++) { const e = ((ax * t + bx) * t + cx) * t - x, d = (3 * ax * t + 2 * bx) * t + cx; if (Math.abs(e) < 1e-5 || Math.abs(d) < 1e-6) break; t = cl(t - e / d); }
+    return ((ay * t + by) * t + cy) * t;
+  };
+}
+const strong = bez(.23, 1, .32, 1), strongInOut = bez(.77, 0, .175, 1);
+
+const C = { deep: [108, 52, 174], rose: [221, 137, 188], peach: [230, 169, 137], core: [251, 227, 238] };
+const RING = [C.deep, C.rose, C.peach, C.rose];
+const PALS = {
+  pin3: ['#6c34ae', '#dd89bc', '#e6a989', '#fbe3ee'], dusk: ['#3b2a8c', '#c2479b', '#f2a86b', '#ffe9d6'],
+  sparkle: ['#62259f', '#9d6edd', '#c9a6f7', '#f3eaff'], pin1: ['#3552c9', '#a9cdf0', '#f0dd9e', '#fff6dc'],
+  pin2: ['#5b2bd6', '#5a8cf0', '#dfe8ff', '#ffffff'], lagoon: ['#1d6f8a', '#5fc4b8', '#b9a3f0', '#effff8'],
+  neutral: ['#8b93a6', '#cfcfd6', '#ddd3c4', '#ffffff']
+};
+const hexRGB = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+function setPalette(id) {
+  const P = PALS[id] || PALS.pin3;
+  [C.deep, C.rose, C.peach, C.core].forEach((arr, i) => { const v = hexRGB(P[i]); arr[0] = v[0]; arr[1] = v[1]; arr[2] = v[2]; });
+  const ph = document.getElementById('phone');
+  if (ph) { ph.style.setProperty('--p1', P[0]); ph.style.setProperty('--p2', P[1]); ph.style.setProperty('--p3', P[2]); }
+}
+function pal(u, out) {
+  u -= Math.floor(u);
+  const f = u * RING.length, i = Math.floor(f), k = f - i, s = k * k * (3 - 2 * k), a = RING[i], b = RING[(i + 1) % RING.length];
+  out[0] = a[0] + (b[0] - a[0]) * s; out[1] = a[1] + (b[1] - a[1]) * s; out[2] = a[2] + (b[2] - a[2]) * s;
+}
+const rgb = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('qband2.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('qband2.' + k, JSON.stringify(v)); } catch {} }
+};
+
+const OPTS = [
+  { k: 'horizon', g: 'A', l: 'a.', n: 'Horizon', d: 'one band, colour flows sideways', tex: 'grain' },
+  { k: 'aurora', g: 'N', l: 'd.', n: 'Aurora', d: 'the band, with slow curtain rays', tex: 'grain' },
+  { k: 'line', g: 'N', l: 'e.', n: 'Horizon line', d: 'a lit line, light falling below it', tex: 'grain' },
+  { k: 'eclipse', g: 'N', l: 'f.', n: 'Eclipse', d: 'rim light on a dark arc rising from below', tex: 'smooth' },
+  { k: 'ribbon', g: 'N', l: 'g.', n: 'Ribbon', d: 'one soft wave travelling across', tex: 'grain' },
+  { k: 'text', g: 'N', l: 'h.', n: 'Lit text', d: 'no band, the words carry the light', tex: 'smooth' },
+  { k: 'edge', g: 'O', l: 'b.', n: 'Edge light', d: 'round 1', tex: 'smooth' },
+  { k: 'mesh', g: 'O', l: 'c.', n: 'Mesh pool', d: 'round 1', tex: 'grain' },
+  { k: 'today', g: 'O', l: '·', n: 'Today', d: 'the app as built', tex: 'smooth' }
+];
+const OPT = Object.fromEntries(OPTS.map(o => [o.k, o]));
+const ui = {
+  opt: store.get('opt', 'horizon'), theme: store.get('theme', 'dark'), ready: 'hold', screenSel: store.get('screenSel', 'quiz'),
+  hm: store.get('hm', 'flow'), palSel: store.get('palSel', 'pin3'), hms: store.get('hms', '1'), ts: store.get('ts', 'ink'), tsp: store.get('tsp', '2'), speed: '1', tex: 'auto', rm: '0', ratings: store.get('ratings', {}), notes: store.get('notes', {})
+};
+if (!OPT[ui.opt]) ui.opt = 'horizon';
+
+const cv = $('gc'), dpr = Math.min(2, window.devicePixelRatio || 1);
+cv.width = W * dpr; cv.height = H * dpr;
+const ctx = cv.getContext('2d');
+const low = document.createElement('canvas'); low.width = LW; low.height = LH;
+const lctx = low.getContext('2d');
+const img = lctx.createImageData(LW, LH);
+const grain = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 192;
+  const g = c.getContext('2d'), d = g.createImageData(192, 192);
+  for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() < .5 ? 0 : 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 40 + Math.random() * 215; }
+  g.putImageData(d, 0, 0); return c;
+})();
+const grainPat = ctx.createPattern(grain, 'repeat');
+const lineCv = document.createElement('canvas'); lineCv.width = cv.width; lineCv.height = cv.height;
+const lineCtx = lineCv.getContext('2d');
+
+function sdRect(x, y, R) {
+  const r = R.r, hx = R.w / 2 - r, hy = R.h / 2 - r;
+  const qx = Math.abs(x - (R.x + R.w / 2)) - hx, qy = Math.abs(y - (R.y + R.h / 2)) - hy;
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+}
+const SCREEN = { x: 0, y: 0, w: W, h: H, r: 52 };
+
+const col = [0, 0, 0];
+function put(k, c, m, a) {
+  const d = img.data;
+  d[k] = lerp(c[0], C.core[0], m); d[k + 1] = lerp(c[1], C.core[1], m); d[k + 2] = lerp(c[2], C.core[2], m); d[k + 3] = 255 * cl(a);
+}
+let BELOW = .55;
+function vfall(dy, hgt, k) { const v = dy >= 0 ? dy / hgt : -dy / (hgt * BELOW); return Math.exp(-k * v * v); }
+
+function fieldHorizon(P) {
+  const m = P.hm, t = m === 'sway' ? P.t : P.t * parseFloat(ui.hms);
+  const sway = m === 'sway' && !P.rm ? Math.sin(P.t * 1.05) * 70 * P.swayK : 0;
+  const breath = 1 + (P.rm || m === 'still' ? 0 : m === 'breathe' ? .12 * Math.sin(2 * Math.PI * t / 3.6) : .05 * Math.sin(2 * Math.PI * t / 4.2));
+  const aBreath = m === 'breathe' && !P.rm ? .9 + .1 * Math.sin(2 * Math.PI * t / 3.6) : 1;
+  const flow = m === 'flow' ? t * .045 : m === 'shimmer' ? t * .015 : m === 'breathe' ? t * .012 : 0;
+  const sx = -120 + ((t % 3.2) / 3.2) * (W + 240);
+  const B = P.base + P.off;
+  for (let j = 0; j < LH; j++) {
+    const y = (j + .5) * LS;
+    for (let i = 0; i < LW; i++) {
+      const x = (i + .5) * LS, xn = (x - W / 2) / (W / 2), k = (j * LW + i) * 4;
+      const hgt = 150 * P.scale * (1 - .2 * xn * xn) * breath * P.grow, dy = B - y;
+      let I = vfall(dy, hgt, 1.6);
+      if (m === 'shimmer' && !P.rm) I *= .78 + .4 * Math.exp(-((x - sx) * (x - sx)) / 5000);
+      const edge = P.gen ? 0 : vfall(dy, 17 * P.grow, 1);
+      pal((x - sway) / W * .75 + flow, col);
+      put(k, col, cl(edge * .45 + P.core * .55), I * .92 * P.a * aBreath);
+    }
+  }
+}
+function fieldAurora(P) {
+  const t = P.rm ? 0 : P.t, B = P.base + P.off;
+  for (let i = 0; i < LW; i++) {
+    const x = (i + .5) * LS, xn = (x - W / 2) / (W / 2);
+    const rays = .5 * Math.sin(x * .045 + t * .35) + .3 * Math.sin(x * .083 - t * .27 + 1.3) + .2 * Math.sin(x * .13 + t * .5 + 2.1);
+    const hgt = 165 * P.scale * (1 - .2 * xn * xn) * (1 + .3 * rays) * P.grow;
+    pal(x / W * .75 + t * .03, col);
+    const c = [col[0], col[1], col[2]];
+    for (let j = 0; j < LH; j++) {
+      const y = (j + .5) * LS, dy = B - y, k = (j * LW + i) * 4;
+      put(k, c, cl((P.gen ? 0 : vfall(dy, 17 * P.grow, 1)) * .4 + P.core * .55), vfall(dy, hgt, 1.5) * (.82 + .18 * rays) * .92 * P.a);
+    }
+  }
+}
+function fieldLine(P) {
+  const t = P.rm ? 0 : P.t, L = lineY(P), br = 1 + (P.rm ? 0 : .06 * Math.sin(2 * Math.PI * t / 4));
+  for (let j = 0; j < LH; j++) {
+    const y = (j + .5) * LS, dy = y - L;
+    for (let i = 0; i < LW; i++) {
+      const x = (i + .5) * LS, k = (j * LW + i) * 4;
+      const env = Math.sin(Math.PI * cl(x / W)) ** .6;
+      const up = dy < 0 ? Math.exp(dy / (26 * br * P.grow)) * .55 : 0;
+      const down = dy >= 0 ? (.5 * Math.exp(-dy / (190 * br * P.grow)) + .12) : 0;
+      pal(x / W * .75 + t * .04, col);
+      put(k, col, cl(Math.exp(-Math.abs(dy) / 10) * .5 + P.core * .55), (up + down) * env * P.a);
+    }
+  }
+}
+function overlayLine(c2, P) {
+  const L = lineY(P), t = P.rm ? 0 : P.t;
+  const g = c2.createLinearGradient(0, 0, W, 0);
+  for (let s = 0; s <= 12; s++) { pal(s / 12 * .75 + t * .04, col); const e = Math.sin(Math.PI * s / 12) ** .8; g.addColorStop(s / 12, `rgba(${col[0] | 0},${col[1] | 0},${col[2] | 0},${e})`); }
+  c2.globalAlpha = P.lineA; c2.filter = 'blur(1px)'; c2.fillStyle = g; c2.fillRect(0, L - 1.6, W, 3.2);
+  const w = c2.createLinearGradient(0, 0, W, 0);
+  w.addColorStop(0, 'rgba(251,227,238,0)'); w.addColorStop(.5, 'rgba(251,227,238,.7)'); w.addColorStop(1, 'rgba(251,227,238,0)');
+  c2.filter = 'none'; c2.fillStyle = w; c2.fillRect(0, L - .5, W, 1);
+}
+function lineY(P) { return P.base + P.off + (P.gen ? 10 : -150); }
+function eclipseGeo(P) { const R = 560 * P.scale; return { R, cx: W / 2, cy: P.base + P.off + R + (P.gen ? 15 : -100) }; }
+function fieldEclipse(P) {
+  const t = P.rm ? 0 : P.t, { R, cx, cy } = eclipseGeo(P), br = 1 + (P.rm ? 0 : .07 * Math.sin(2 * Math.PI * t / 4));
+  for (let j = 0; j < LH; j++) {
+    const y = (j + .5) * LS;
+    for (let i = 0; i < LW; i++) {
+      const x = (i + .5) * LS, k = (j * LW + i) * 4;
+      const r = Math.hypot(x - cx, y - cy) - R;
+      const I = r > 0 ? .62 * Math.exp(-r / (34 * br * P.grow)) + .26 * Math.exp(-r / (150 * br * P.grow)) : .88 * Math.exp(r / 7);
+      pal((Math.atan2(y - cy, x - cx) + Math.PI / 2) * 1.2 + t * .04, col);
+      put(k, col, cl(.35 * Math.exp(-Math.abs(r) / 22) + P.core * .55), I * P.a);
+    }
+  }
+}
+function overlayEclipse(c2, P) {
+  const { R, cx, cy } = eclipseGeo(P), t = P.rm ? 0 : P.t, half = Math.asin(Math.min(1, (W / 2 + 20) / R));
+  const g = c2.createConicGradient(0, cx, cy);
+  for (let s = 0; s <= 24; s++) { const ang = s / 24 * Math.PI * 2; pal((ang + Math.PI / 2) * 1.2 + t * .04, col); g.addColorStop(s / 24, rgb(col)); }
+  c2.beginPath(); c2.arc(cx, cy, R, -Math.PI / 2 - half, -Math.PI / 2 + half);
+  c2.globalAlpha = P.lineA; c2.filter = 'blur(1.2px)'; c2.strokeStyle = g; c2.lineWidth = 3.5; c2.stroke();
+  c2.filter = 'none'; c2.globalAlpha = P.lineA * .6; c2.strokeStyle = rgb(C.core); c2.lineWidth = 1; c2.stroke();
+}
+function fieldRibbon(P) {
+  const t = P.rm ? 0 : P.t, B = P.base + P.off;
+  for (let i = 0; i < LW; i++) {
+    const x = (i + .5) * LS;
+    const yc = B + (P.gen ? -10 : -100) + 24 * Math.sin(x * .016 - t * .9) + 10 * Math.sin(x * .031 + t * .55);
+    pal(x / W * .75 + t * .03, col);
+    const c = [col[0], col[1], col[2]];
+    for (let j = 0; j < LH; j++) {
+      const y = (j + .5) * LS, dy = y - yc, k = (j * LW + i) * 4;
+      const th = 40 * P.grow;
+      const I = .85 * Math.exp(-(dy * dy) / (th * th)) + (dy > 0 ? .35 * Math.exp(-dy / (170 * P.grow)) : 0);
+      put(k, c, cl(Math.exp(-(dy * dy) / 1200) * .15 + P.core * .55), I * P.a);
+    }
+  }
+}
+function fieldEdge(P) {
+  const t = P.rm ? 0 : P.t, breath = 1 + (P.rm ? 0 : .08 * Math.sin(2 * Math.PI * t / 3.2));
+  const w1 = 24 * breath * P.grow, w2 = 120 * breath * P.grow;
+  for (let j = 0; j < LH; j++) {
+    const y = (j + .5) * LS, yy = y - P.off;
+    const wy = P.gen ? sstep(CARD.y + CARD.h * .35, CARD.y + CARD.h, yy) : lerp(sstep(H * .5, H * .93, yy), 1, cl((P.grow - 1) / 3));
+    for (let i = 0; i < LW; i++) {
+      const x = (i + .5) * LS, k = (j * LW + i) * 4;
+      const dd = P.gen ? Math.max(0, sdRect(x, yy, CARD)) : Math.max(0, -sdRect(x, yy, SCREEN));
+      const I = (.6 * Math.exp(-(dd * dd) / (w1 * w1)) + .32 * Math.exp(-dd / w2)) * wy;
+      pal(Math.atan2(yy - 430, x - W / 2) / (2 * Math.PI) + t * .05, col);
+      put(k, col, cl(P.core * .5), I * P.a);
+    }
+  }
+}
+function overlayEdge(c2, P) {
+  if (P.gen) return;
+  const y0 = H * .52 + P.off, r = 52, i = 1.6, yb = H - i + P.off, t = P.rm ? 0 : P.t;
+  c2.beginPath();
+  c2.moveTo(i, y0); c2.lineTo(i, yb - r + i); c2.arcTo(i, yb, r, yb, r - i);
+  c2.lineTo(W - r, yb); c2.arcTo(W - i, yb, W - i, yb - r, r - i); c2.lineTo(W - i, y0);
+  const g = c2.createConicGradient(Math.PI * 2 * (t * .05) + Math.PI, W / 2, 430 + P.off);
+  for (let s = 0; s <= 16; s++) { pal(s / 16 + .5, col); g.addColorStop(s / 16, rgb(col)); }
+  c2.lineCap = 'round'; c2.lineJoin = 'round';
+  c2.globalAlpha = P.lineA; c2.filter = 'blur(1.2px)'; c2.strokeStyle = g; c2.lineWidth = 4; c2.stroke();
+  c2.filter = 'none'; c2.globalAlpha = P.lineA * .55; c2.strokeStyle = rgb(C.core); c2.lineWidth = 1.2; c2.stroke();
+  const mask = c2.createLinearGradient(0, y0, 0, H * .9 + P.off);
+  mask.addColorStop(0, 'rgba(0,0,0,0)'); mask.addColorStop(1, 'rgba(0,0,0,1)');
+  c2.globalCompositeOperation = 'destination-in'; c2.globalAlpha = 1; c2.fillStyle = mask; c2.fillRect(0, 0, W, H + 100);
+}
+const MESH = [
+  { x: 30, y: 0, c: C.deep, f: .31, p: 0 }, { x: 130, y: -80, c: C.rose, f: .23, p: 1.7 },
+  { x: 240, y: -40, c: C.peach, f: .27, p: 3.1 }, { x: 345, y: -10, c: C.deep, f: .19, p: 4.4 }, { x: 190, y: 15, c: C.core, f: .21, p: 2.2 }
+];
+function fieldMesh(P) {
+  const t = P.rm ? 0 : P.t, breath = 1 + (P.rm ? 0 : .04 * Math.sin(2 * Math.PI * t / 5)), B = P.base + P.off;
+  const pts = MESH.map(m => ({ x: m.x + Math.sin(t * m.f * 2 + m.p) * 30, y: B + m.y * P.scale + Math.cos(t * m.f * 1.6 + m.p) * 18, c: m.c }));
+  for (let j = 0; j < LH; j++) {
+    const y = (j + .5) * LS;
+    for (let i = 0; i < LW; i++) {
+      const x = (i + .5) * LS, xn = (x - W / 2) / (W / 2), k = (j * LW + i) * 4;
+      let r = 0, g = 0, b = 0, ws = 0;
+      for (const p of pts) { const dx = x - p.x, dy = (y - p.y) * 1.4, w = 1 / (dx * dx + dy * dy + 900); r += p.c[0] * w; g += p.c[1] * w; b += p.c[2] * w; ws += w; }
+      col[0] = r / ws; col[1] = g / ws; col[2] = b / ws;
+      put(k, col, cl(P.core * .55), vfall(B - y, 250 * P.scale * (1 - .3 * xn * xn) * breath * P.grow, 2.1) * .9 * P.a);
+    }
+  }
+}
+const FIELDS = { horizon: fieldHorizon, aurora: fieldAurora, line: fieldLine, eclipse: fieldEclipse, ribbon: fieldRibbon, edge: fieldEdge, mesh: fieldMesh };
+const OVERLAYS = { line: overlayLine, eclipse: overlayEclipse, edge: overlayEdge };
+
+function blob(x, y, rx, ry, c, a) {
+  if (a <= .002 || rx < 1 || ry < 1) return;
+  ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx), s = c.join(',');
+  g.addColorStop(0, `rgba(${s},${a})`); g.addColorStop(.5, `rgba(${s},${a * .82})`); g.addColorStop(.8, `rgba(${s},${a * .32})`); g.addColorStop(1, `rgba(${s},0)`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
+function drawTodayQuiz(G) {
+  const t = G.rm ? 0 : G.t;
+  if (G.mode !== 'exit' || G.rm) {
+    const L = [[67.5, 760, 200, 150, C.deep, 1], [187.5, 770, 210, 140, C.rose, .9], [307.5, 765, 190, 145, C.peach, .9]];
+    L.forEach((l, i) => {
+      const x = l[0] + Math.sin(t * (.7 + i * .23) + i * 2) * 42, y = l[1] + Math.cos(t * (.9 + i * .17) + i) * 26 + G.off;
+      blob(x, y, l[2] * (1 + .12 * Math.sin(t * 1.3 + i)), l[3] * (1 + .16 * Math.cos(t * 1.1 + i * 1.7)), l[4], G.a * .9 * l[5]);
+    });
+    return;
+  }
+  const s = G.s, g = 1 - Math.pow(1 - cl(s / .5), 3), a = Math.pow(1 - cl(s / .55), 1.5), dd = Math.sin(G.t * 1.05) * 26 * (1 - g), cy = lerp(765, 420, g);
+  blob(187.5 - 120 * (1 - g) + dd, cy, lerp(200, 900, g), lerp(150, 900, g), C.deep, a * .85);
+  blob(187.5 - dd * .6, cy, lerp(210, 650, g), lerp(140, 650, g), C.rose, a * .85);
+  blob(187.5 + 120 * (1 - g) + dd * .4, cy, lerp(190, 700, g), lerp(145, 700, g), C.peach, a * .75);
+  blob(187.5, cy, lerp(80, 400, g), lerp(70, 400, g), C.core, a * cl(s / .1));
+}
+function drawTodayGen(G) {
+  const t = G.t, x = cl((t - .05) / 1.1), entry = G.rm ? G.a : x * x * (3 - 2 * x), sweep = G.rm ? 0 : Math.sin(t * 1.05) * 70;
+  const L = [[.2, C.deep, .95], [.5, C.rose, .9], [.8, C.peach, .9]], c = CARD, maxY = c.y + c.h;
+  if (G.mode !== 'exit' || G.rm) {
+    const by = maxY - 30 + (G.rm ? 0 : (1 - entry) * 90);
+    L.forEach((l, i) => blob(c.x + c.w * l[0] + [sweep, -sweep * .6, sweep * .4][i], by + (i === 1 ? 10 : 0), i === 1 ? 240 : 230, i === 1 ? 190 : 200, l[1], (G.rm ? G.a : entry) * l[2]));
+    return;
+  }
+  const s = G.s, k = strongInOut(s / .55), y = lerp(maxY - 30, c.y - 60, k), fade = Math.pow(1 - cl((s - .35) / .5), 1.4), spread = lerp(1, .8, k), ry = lerp(200, 260, Math.sin(Math.PI * cl(s / .55)));
+  L.forEach((l, i) => blob(c.x + c.w * l[0] + [sweep * (1 - k), 0, sweep * .4 * (1 - k)][i], y + (i === 1 ? 10 : 0), (i === 1 ? 240 : 230) * spread, ry, l[1], l[2] * fade));
+}
+
+function drawGlow(G) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const gen = ui.screenSel === 'gen';
+  if (ui.opt === 'today') { gen ? drawTodayGen(G) : drawTodayQuiz(G); return; }
+  if (ui.opt === 'text') return;
+  if (G.a <= .002 && G.mode !== 'exit') return;
+  let grow = 1, a = G.a, core = 0, lineA = G.a, off = G.off, swayK = 1;
+  if (G.mode === 'exit' && !G.rm) {
+    if (gen) {
+      const k = strongInOut(G.s / .55);
+      off = lerp(0, (CARD.y - 60) - (CARD.y + CARD.h + 40), k);
+      a = Math.pow(1 - cl((G.s - .35) / .5), 1.4);
+      lineA = a;
+      swayK = 1 - k;
+      grow = 1 + .3 * Math.sin(Math.PI * cl(G.s / .55));
+    } else {
+      const g = 1 - Math.pow(1 - cl(G.s / .5), 3);
+      grow = lerp(1, ui.opt === 'edge' ? 9 : 7, g);
+      a = Math.pow(1 - cl(G.s / .55), 1.5);
+      core = cl(G.s / .1) * a;
+      lineA = 1 - strong(G.s / .15);
+    }
+  }
+  const P = { t: G.t, rm: G.rm, off, a, grow, core, lineA, hm: gen ? 'sway' : ui.hm, swayK, gen,
+    base: gen ? CARD.y + CARD.h - 30 : H, scale: gen ? 1.4 : 1 };
+  BELOW = gen ? 1.45 : .55;
+  FIELDS[ui.opt](P);
+  const tex = ui.tex === 'auto' ? OPT[ui.opt].tex : ui.tex;
+  lctx.putImageData(img, 0, 0);
+  if (tex === 'halftone') {
+    const cell = 6, dd = img.data;
+    for (let y = cell / 2; y < H; y += cell) for (let x = cell / 2; x < W; x += cell) {
+      const i = Math.min(LW - 1, x / LS | 0), j = Math.min(LH - 1, y / LS | 0), k = (j * LW + i) * 4, al = dd[k + 3] / 255;
+      if (al < .02) continue;
+      ctx.fillStyle = `rgb(${dd[k]},${dd[k + 1]},${dd[k + 2]})`;
+      ctx.beginPath(); ctx.arc(x, y, cell * .56 * Math.sqrt(al), 0, Math.PI * 2); ctx.fill();
+    }
+  } else {
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(low, 0, 0, W, H);
+    if (tex === 'grain') {
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = ui.opt === 'mesh' ? .12 : .07;
+      ctx.fillStyle = grainPat; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
+    }
+  }
+  const ov = OVERLAYS[ui.opt];
+  if (ov && P.lineA > .003) {
+    lineCtx.save(); lineCtx.setTransform(1, 0, 0, 1, 0, 0); lineCtx.clearRect(0, 0, lineCv.width, lineCv.height);
+    lineCtx.setTransform(dpr, 0, 0, dpr, 0, 0); ov(lineCtx, P); lineCtx.restore();
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lineCv, 0, 0); ctx.restore();
+  }
+}
+
+const S = { phase: 'idle', t0: 0, f0: 0, c0: 0, i0: 0 };
+let clk = 0, last = performance.now();
+function start() { S.phase = 'wait'; S.t0 = clk; }
+function reset() { S.phase = 'idle'; S.i0 = clk; }
+$('screen').addEventListener('click', () => {
+  if (S.phase === 'wait' && ui.screenSel === 'quiz') { S.phase = 'cancel'; S.c0 = clk; }
+  else if (S.phase === 'idle') start();
+});
+
+function litText(on, tx, glow, o, t) {
+  tx.classList.toggle('lit', on); glow.classList.toggle('lit', false);
+  glow.style.opacity = on ? (.55 * o).toFixed(3) : 0;
+  if (on) { const p = `${(t * 9) % 100}% 0`; tx.style.backgroundPosition = p; glow.style.backgroundPosition = p; }
+}
+
+function shimmer(el, on, t) {
+  el.classList.toggle('shim', on); el.classList.toggle('tint', on && ui.ts === 'colour');
+  if (!on) { el.style.backgroundPosition = ''; return; }
+  const sweep = parseFloat(ui.tsp), rest = .7, ph = (t - .5) % (sweep + rest);
+  el.style.backgroundPosition = `${(100 - 100 * cl(ph / sweep)).toFixed(2)}% 0`;
+}
+
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  clk += dt * parseFloat(ui.speed);
+  const rm = ui.rm === '1', gen = ui.screenSel === 'gen';
+  let haze = 0, statusO = 0, sheetO = 1, quiz = false, done = false;
+  const G = { t: clk - S.t0, rm, a: 0, off: 0, mode: 'wait', s: 0 };
+  const lt = clk - S.t0;
+  const entryQ = strong((lt - .12) / .5), xg = cl((lt - .05) / 1.1), entryG = xg * xg * (3 - 2 * xg);
+  const entry = gen ? (rm ? strong(lt / .3) : entryG) : entryQ, rise = gen ? 90 : 60;
+
+  if (S.phase === 'idle' && clk - S.i0 > .9) start();
+  if (S.phase === 'wait') {
+    haze = gen ? 0 : strong(lt / .35);
+    statusO = strong((lt - .2) / .3);
+    G.a = entry; G.off = rm ? 0 : (1 - entry) * rise;
+    if (ui.ready !== 'hold' && lt >= parseFloat(ui.ready) && lt >= 1) { S.phase = 'fill'; S.f0 = clk; }
+  }
+  if (S.phase === 'fill') {
+    const s = clk - S.f0;
+    G.mode = 'exit'; G.s = s;
+    statusO = 1 - strong(s / .12);
+    sheetO = 1 - strong(s / .12);
+    quiz = s >= .08; done = true;
+    haze = gen ? 0 : s < .25 ? 1 : 1 - strong((s - .25) / .3);
+    if (rm) { G.a = Math.pow(1 - cl(s / (gen ? .25 : .35)), 1.4); G.mode = 'wait'; }
+    if (s > .55 + 1.8) reset();
+  }
+  if (S.phase === 'cancel') {
+    const c = clk - S.c0;
+    haze = 1 - strong(c / .35);
+    statusO = 1 - strong(c / .12);
+    G.a = entry * Math.pow(1 - cl(c / .35), 1.4);
+    G.off = rm ? 0 : strong(c / .35) * 60 + (1 - entry) * 60;
+    if (c > 1.2) reset();
+  }
+
+  const qs = !gen;
+  $('deck').style.visibility = qs && !quiz ? 'visible' : 'hidden';
+  $('deck').style.filter = `blur(${lerp(2, 8, haze).toFixed(2)}px)`;
+  $('fog1').style.visibility = qs && !quiz ? 'visible' : 'hidden';
+  $('sheetL').style.visibility = qs && !quiz ? 'visible' : 'hidden';
+  $('sheetL').style.opacity = sheetO;
+  $('sheetL').style.filter = `blur(${(8 * haze).toFixed(2)}px)`;
+  $('quizL').style.visibility = qs && quiz ? 'visible' : 'hidden';
+  $('quizL').style.filter = `blur(${(8 * haze).toFixed(2)}px)`;
+  $('fog2').style.opacity = qs ? haze : 0;
+  $('genL').style.visibility = gen ? 'visible' : 'hidden';
+  $('gSkel').style.display = done ? 'none' : 'block';
+  $('gText').style.display = done ? 'block' : 'none';
+  const lit = ui.opt === 'text';
+  const st = $('status');
+  st.style.visibility = qs ? 'visible' : 'hidden';
+  st.style.opacity = statusO; st.style.filter = rm ? '' : `blur(${(4 * (1 - statusO)).toFixed(2)}px)`;
+  litText(lit && qs, $('stTx'), $('stGlow'), statusO, rm ? 0 : lt);
+  shimmer($('stTx'), !lit && qs && ui.ts !== 'off' && !rm && S.phase === 'wait', lt);
+  const genWaiting = gen && S.phase === 'wait';
+  $('pillTx').textContent = genWaiting ? 'Generating…' : 'Write with AI';
+  litText(lit && genWaiting, $('pillTx'), $('pillGlow'), entry, rm ? 0 : lt);
+  drawGlow(G);
+  $('cta').textContent = S.phase === 'wait' ? (ui.ready === 'hold' ? 'Holding on the wait' : 'Generating') + (qs ? ' · tap to cancel' : '') : S.phase === 'fill' ? 'Ready' : S.phase === 'cancel' ? 'Cancelled' : '';
+  requestAnimationFrame(frame);
+}
+
+function seg(id, key, after) {
+  const el = $(id);
+  const sync = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === ui[key]));
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ui[key] = b.dataset.v; store.set(key, ui[key]); sync(); after && after(); });
+  sync();
+}
+for (const o of OPTS) {
+  const b = document.createElement('button');
+  b.className = 'opt'; b.dataset.v = o.k;
+  b.innerHTML = `<b>${o.l}</b><span>${o.n}</span><i class="rt"></i><em>${o.d}</em>`;
+  $({ A: 'optsA', N: 'optsN', O: 'optsO' }[o.g]).appendChild(b);
+  b.addEventListener('click', () => { ui.opt = o.k; store.set('opt', ui.opt); syncOpt(); start(); });
+}
+function syncOpt() {
+  document.querySelectorAll('.opt').forEach(b => { b.setAttribute('aria-pressed', b.dataset.v === ui.opt); b.querySelector('.rt').textContent = ui.ratings[b.dataset.v] || ''; });
+  document.querySelectorAll('#rate button').forEach(b => b.setAttribute('aria-pressed', ui.ratings[ui.opt] === b.dataset.v));
+  $('note').value = ui.notes[ui.opt] || '';
+  const g = ui.screenSel === 'gen';
+  $('hmRow').hidden = ui.opt !== 'horizon' || g;
+  $('hmsRow').hidden = ui.opt !== 'horizon' || g;
+  $('genNote').hidden = ui.opt !== 'horizon' || !g;
+}
+$('rate').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ui.ratings[ui.opt] = ui.ratings[ui.opt] === b.dataset.v ? undefined : b.dataset.v; store.set('ratings', ui.ratings); syncOpt(); });
+$('note').addEventListener('input', () => { ui.notes[ui.opt] = $('note').value; store.set('notes', ui.notes); });
+seg('theme', 'theme', () => { $('phone').dataset.theme = ui.theme; });
+seg('screenSel', 'screenSel', () => { syncOpt(); start(); });
+seg('palSel', 'palSel', () => setPalette(ui.palSel)); setPalette(ui.palSel);
+seg('hm', 'hm'); seg('hms', 'hms'); seg('ts', 'ts'); seg('tsp', 'tsp'); seg('ready', 'ready', start); seg('speed', 'speed'); seg('tex', 'tex'); seg('rm', 'rm', start);
+$('phone').dataset.theme = ui.theme;
+$('replay').addEventListener('click', start);
+$('finish').addEventListener('click', () => { if (S.phase === 'wait') { S.phase = 'fill'; S.f0 = clk; } });
+$('moreBtn').addEventListener('click', () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); });
+$('copy').addEventListener('click', async () => {
+  const lines = ['AI loading glow, round 2', `Colour: ${ui.palSel}`];
+  for (const o of OPTS) { const r = ui.ratings[o.k], n = (ui.notes[o.k] || '').trim(); if (r || n) lines.push(`${o.l} ${o.n}: ${r || '–'}${n ? ' — ' + n : ''}`); }
+  if (ui.ratings.horizon || ui.notes.horizon) lines.push(`Horizon motion last viewed: ${ui.hm}, speed ${ui.hms}×; text shimmer ${ui.ts}, ${ui.tsp}s`);
+  if (lines.length === 1) lines.push('(no ratings yet)');
+  try { await navigator.clipboard.writeText(lines.join('\n')); $('copied').textContent = 'Copied'; } catch { $('copied').textContent = lines.join(' · '); }
+});
+syncOpt();
+
+function fit() {
+  const avail = window.innerWidth <= 860 ? Math.min(window.innerWidth - 32, 395) / 395 : 1;
+  const s = Math.min(avail, (window.innerHeight - 60) / 832, 1);
+  $('phone').style.transform = `scale(${s})`;
+  $('phonebox').style.width = 395 * s + 'px'; $('phonebox').style.height = 832 * s + 'px';
+}
+addEventListener('resize', fit); fit();
+start();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

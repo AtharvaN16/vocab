@@ -5,9 +5,15 @@ enum Backdrop {
     static let blur: CGFloat = 2
 
     enum Depth: Comparable {
-        case standard, deep
+        case standard, hazy, deep
         var fog: Double { self == .deep ? 1 : Backdrop.fog }
-        var blur: CGFloat { self == .deep ? 0 : Backdrop.blur }
+        var blur: CGFloat {
+            switch self {
+            case .standard: Backdrop.blur
+            case .hazy: 8
+            case .deep: 0
+            }
+        }
     }
 }
 
@@ -20,17 +26,22 @@ struct Fogged: ViewModifier {
     var p: CGFloat
     var depth: Backdrop.Depth = .standard
     var obscured: Bool? = nil
+    var steppedBlur: Bool? = nil
 
     func body(content: Content) -> some View {
         ZStack {
-            content
-                .pageObscured(obscured ?? (p > 0))
-                .blur(radius: depth.blur * p)
+            page(content.pageObscured(obscured ?? (p > 0)))
             Theme.page.opacity(depth.fog * p)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
         }
         .background { Theme.page.ignoresSafeArea() }
+    }
+
+    private func page(_ v: some View) -> some View {
+        let stepped = steppedBlur != nil
+        let radius = steppedBlur.map { $0 ? depth.blur : 0 } ?? depth.blur * p
+        return v.transaction({ if stepped { $0.animation = nil } }) { $0.blur(radius: radius) }
     }
 }
 
@@ -92,19 +103,29 @@ extension View {
 private struct PageOverlayHost: ViewModifier {
     @State private var overlays = PageOverlays()
     @State private var depth = Backdrop.Depth.standard
+    @State private var blurOn = false
 
     func body(content: Content) -> some View {
         let covering = overlays.covering
+        let shown = covering ?? depth
         ZStack {
             content
-                .modifier(Fogged(p: covering == nil ? 0 : 1, depth: covering ?? depth))
+                .modifier(Fogged(p: covering == nil ? 0 : 1, depth: shown,
+                                 steppedBlur: shown == .hazy ? nil : blurOn))
             ForEach(overlays.items) { item in
                 item.view
                     .environment(\.pageCover) { [overlays] d in overlays.cover(item.id, d) }
                     .transition(.opacity)
             }
         }
-        .onChange(of: covering) { _, d in if let d { depth = d } }
+        .onChange(of: covering) { _, d in
+            if let d { depth = d }
+            if d != nil { blurOn = true; return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(450))
+                if overlays.covering == nil { blurOn = false }
+            }
+        }
         .environment(overlays)
     }
 }

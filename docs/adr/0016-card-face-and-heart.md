@@ -96,6 +96,8 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **Every sensor start takes a fresh level.** After a gap the phone is rarely held as it was, so the old level would show the card leaning. (`MotionLight.start`)
 - **Angle differences wrap with `remainder(_, 2π)`.** Face down, the forward-back angle passes plus or minus 180 degrees; a plain subtraction would then read a full-turn jump as a huge tilt. (`MotionLight.update`)
 - **Tilt is smoothed with a 0.08 s time constant.** That takes out the sensor's jitter without lagging the motion. (`MotionLight.update`)
+- **A single word too long for one line breaks at syllables with a hyphen.** Once the title is at its minimum scale, `CardTitle` inserts soft hyphens from Core Foundation's English hyphenation, so "pneumonoultramicroscopicsilicovolcanoconiosis" wraps as "Pneumonoultra-" rather than mid-syllable. Phrases and words that fit are untouched. (`CardTitle`, `String.softHyphenated`)
+- **A saved word with no definition says so.** The card shows a faint "No definition yet" instead of a bare title, on the deck and the study back. (`CardFace`)
 
 ## Consequences
 

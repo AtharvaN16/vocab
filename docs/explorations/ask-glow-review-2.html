@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Glow Review 2</title>
+<style>
+:root { --fg: var(--foreground, #161616); --bg: var(--background, #ffffff); --muted: var(--muted-foreground, #6b6b6b); --line: var(--border, rgba(127,127,127,.28)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 16px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; align-items: start; }
+@media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+aside { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 12px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+h1 { font-size: 22px; letter-spacing: -.015em; margin: 0; }
+.list { display: flex; flex-direction: column; gap: 6px; }
+.list button { text-align: left; font: inherit; font-size: 13.5px; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; cursor: pointer; }
+.list button[aria-pressed="true"] { border-color: var(--fg); }
+.list button small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.btn.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; color: var(--muted); background: none; border: 0; padding: 5px 10px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.scrub { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.scrub input { flex: 1; accent-color: var(--fg); }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+@media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
+.col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.tag { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.phone { position: relative; width: 220px; height: 460px; border-radius: 34px; background: #000; overflow: hidden; box-shadow: inset 0 0 0 6px #1d1d1d; }
+.card { position: absolute; left: 18px; right: 18px; height: 250px; border-radius: 18px; background: #2a2a2a; }
+.card i { position: absolute; left: 18px; top: 22px; width: 90px; height: 14px; border-radius: 4px; background: #555; }
+.card b { position: absolute; left: 18px; top: 48px; width: 130px; height: 9px; border-radius: 4px; background: #3c3c3c; }
+.panel { position: absolute; left: 0; right: 0; height: 460px; }
+.panel .pl { position: absolute; left: 30px; height: 8px; border-radius: 4px; background: #333; }
+.panel .comp { position: absolute; left: 12px; right: 12px; bottom: 30px; height: 62px; border-radius: 18px; border: 1px dashed #444; }
+.glow { position: absolute; left: -40px; right: -40px; bottom: -40px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(235,235,245,.95), rgba(200,200,215,.45) 55%, rgba(160,160,180,0) 100%); }
+.badge { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 600; color: #bbb; background: rgba(40,40,40,.85); border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
+.tap { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 700; color: #000; background: #fff; border-radius: 999px; padding: 3px 9px; opacity: 0; }
+.chart { width: 100%; max-width: 300px; height: 120px; }
+.legend { display: flex; gap: 12px; font-size: 11.5px; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; background: var(--c); }
+.note { font-size: 13px; line-height: 1.45; color: var(--muted); max-width: 300px; text-align: center; min-height: 38px; }
+</style>
+</head>
+<body>
+<main>
+<aside>
+  <div class="num">Review round 2 · lo-fi</div>
+  <h1>Ask glow: now vs proposed</h1>
+  <div class="list" id="scen"></div>
+  <div class="row"><button class="btn primary" id="play">Play</button><button class="btn" id="replay">Replay</button></div>
+  <div class="scrub">t <input type="range" id="t" min="0" max="1000" value="0"><output id="tOut">0.00s</output></div>
+  <details class="more"><summary>More</summary><div class="inner">
+    <div class="row"><div class="seg" id="speed"><button data-v="1">1×</button><button data-v="0.5">0.5×</button><button data-v="0.25">0.25×</button></div></div>
+  </div></details>
+</aside>
+<section>
+  <div class="pair">
+    <div class="col"><div class="tag">Now</div><div class="phone" id="pA"></div><canvas class="chart" id="cA"></canvas><div class="note" id="nA"></div></div>
+    <div class="col"><div class="tag">Proposed</div><div class="phone" id="pB"></div><canvas class="chart" id="cB"></canvas><div class="note" id="nB"></div></div>
+  </div>
+  <div class="legend" style="justify-content:center;margin-top:8px"><span style="--c:#8a8a8a">card pull</span><span style="--c:#e8e8f0">glow level</span><span style="--c:#d9a441">commit point</span></div>
+</section>
+</main>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const S = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const lerp = (a, b, t) => a + (b - a) * t;
+const COMMIT = 0.145, FULL = 0.31, REST = 0.15, PARK = 1;
+const W = 2 * Math.PI / 0.45;
+const spring = (x0, x1, t) => t <= 0 ? x0 : x1 + (x0 - x1) * (1 + W * t) * Math.exp(-W * t);
+
+const lv = p => FULL * Math.pow(clamp(p / COMMIT), 1.4);
+const restAt = p => REST * S(p / .5);
+const restClose = p => REST * S((p - .78) / .22);
+const v125 = spring(.19, 1, .25);
+const grabPull = t => t < 1 ? lerp(0, .19, S(t)) : t < 1.25 ? spring(.19, 1, t - 1) : t < 2.1 ? lerp(v125, .45, S((t - 1.25) / .85)) : spring(.45, 0, t - 2.1);
+const openPull = t => t < 1 ? lerp(0, .19, S(t)) : t < 1.2 ? .19 : spring(.19, 1, t - 1.2);
+const SCEN = [
+  { k: 'grab', name: 'Grab it while it settles', sub: 'Glow ignores the early grab', dur: 3.2,
+    now: 'Let go, grab the panel at once and drag down: the glow stays at full for the rest of the 0.47s hold.',
+    pro: 'The moment you grab it, the glow hands over to your finger (0.15s blend) and fades over the first ~110pt of the drag, gone exactly where letting go would close, mirroring the opening.',
+    pull: grabPull, taps: [.66], drag: t => t < 1 || (t >= 1.25 && t < 2.1),
+    now_l: t => { const p = grabPull(t); if (t < 1) return lv(p); if (t < 2.1) return lerp(FULL, restAt(p), S((t - 1 - .47) / .6)); return restAt(p); },
+    pro_l: t => { const p = grabPull(t); if (t < 1) return lv(p); if (t < 1.25) return FULL; if (t < 2.1) return lerp(FULL, restClose(p), S((t - 1.25) / .15)); return restClose(p); } },
+  { k: 'idle', name: 'Ask open, nothing happening', sub: 'Glow redraws every frame', dur: 6,
+    now: 'Sits at 0.15 but keeps drifting, so the full-screen glow redraws every frame while you read.',
+    pro: 'Holds perfectly still at 0.15. Nothing changes on screen, so it can stop redrawing. (Measure on the phone first.)',
+    pull: () => 1, drag: () => false, taps: [],
+    now_l: () => REST, pro_l: () => REST, drift: { now: true, pro: false },
+    badge: { now: () => 'redrawing every frame', pro: t => t < .4 ? 'redrawing' : 'still — no redraw' } },
+  { k: 'rm', name: 'Reduce Motion: pulling up', sub: 'Glow still grows in height', dur: 2.8,
+    now: 'With Reduce Motion on, the glow still rises taller as you pull: that is movement.',
+    pro: 'Height stays fixed; only brightness follows the pull, so it reads as a fade.',
+    pull: openPull, drag: t => t < 1.2, taps: [.66],
+    now_l: t => { const p = openPull(t); return t < 1.2 ? lv(p) : FULL; },
+    pro_l: t => { const p = openPull(t); return t < 1.2 ? lv(p) : FULL; }, fixedHeight: { pro: true } },
+  { k: 'frame', name: 'Composer frame appearing', sub: 'May pop on at 70%', dur: 2.8,
+    now: 'The frame can only light up once the panel is fully opaque, so it may appear all at once. Check on a recording first.',
+    pro: 'The frame lights up gradually with the panel fade, so it never pops.',
+    pull: openPull, drag: t => t < 1.2, taps: [.66],
+    now_l: t => { const p = openPull(t); return t < 1.2 ? lv(p) : FULL; },
+    pro_l: t => { const p = openPull(t); return t < 1.2 ? lv(p) : FULL; },
+    frame: { now: p => p >= .7 ? 1 : 0, pro: p => clamp((p - .1) / .6) } },
+];
+
+let cur = SCEN[0], playing = false, tNow = 0, speed = 1, last = 0;
+
+function simulate(sc, proposed) {
+  const out = [], f = proposed ? sc.pro_l : sc.now_l;
+  for (let t = 0; t <= sc.dur + 1e-9; t += 1 / 120) out.push({ t, p: sc.pull(t), level: f(t) });
+  return { out, taps: sc.taps, proposed };
+}
+
+let simA, simB;
+function load(sc) {
+  cur = sc; simA = simulate(sc, false); simB = simulate(sc, true);
+  $('nA').textContent = sc.now; $('nB').textContent = sc.pro;
+  tNow = 0; syncList(); render();
+}
+
+function phone(el) {
+  el.innerHTML = `<div class="glow"></div><div class="panel"><div class="pl" style="top:70px;width:120px"></div><div class="pl" style="top:90px;width:150px"></div><div class="pl" style="top:110px;width:90px"></div><div class="comp"></div></div><div class="card"><i></i><b></b></div><div class="tap">tap</div><div class="badge"></div>`;
+  return { glow: el.querySelector('.glow'), card: el.querySelector('.card'), panel: el.querySelector('.panel'), tap: el.querySelector('.tap'), badge: el.querySelector('.badge') };
+}
+const PA = phone($('pA')), PB = phone($('pB'));
+
+function frameAt(sim, t) { const i = Math.min(sim.out.length - 1, Math.round(t * 120)); return sim.out[i]; }
+function drawPhone(P, sim, t) {
+  const f = frameAt(sim, t), lift = f.p * 300, side = sim.proposed ? 'pro' : 'now';
+  P.card.style.transform = `translateY(${105 - lift}px)`;
+  P.panel.style.transform = `translateY(${460 - lift * 1.4 + 40}px)`;
+  P.panel.style.opacity = clamp((f.p - .1) / .6);
+  const k = f.level / FULL;
+  const fixed = cur.fixedHeight && cur.fixedHeight[side];
+  const drift = cur.drift && cur.drift[side] ? Math.sin(t * 1.3) * 14 : 0;
+  P.glow.style.height = `${60 + 150 * (fixed ? 1 : k)}px`;
+  P.glow.style.opacity = clamp(k * 1.1).toFixed(3);
+  P.glow.style.transform = `translateX(${drift.toFixed(1)}px)`;
+  const comp = P.panel.querySelector('.comp');
+  if (cur.frame) { const o = cur.frame[side](f.p); comp.style.borderColor = `rgba(230,230,240,${(.15 + .85 * o).toFixed(2)})`; comp.style.background = `rgba(230,230,240,${(.12 * o).toFixed(3)})`; comp.style.borderStyle = 'solid'; }
+  else { comp.style.borderColor = ''; comp.style.background = ''; comp.style.borderStyle = ''; }
+  P.badge.style.display = cur.badge ? '' : 'none';
+  if (cur.badge) P.badge.textContent = cur.badge[side](t);
+  const tap = sim.taps.find(x => t >= x && t - x < .5);
+  P.tap.style.opacity = tap != null ? (1 - (t - tap) / .5).toFixed(2) : 0;
+}
+function drawChart(cv, sim, t) {
+  const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const x = s => 4 + (w - 8) * s / cur.dur;
+  const yP = v => h - 6 - (h - 12) * clamp(v / .35);
+  const yL = v => h - 6 - (h - 12) * clamp(v / .35);
+  c.strokeStyle = 'rgba(127,127,127,.25)'; c.lineWidth = 1; c.strokeRect(.5, .5, w - 1, h - 1);
+  c.setLineDash([4, 4]); c.strokeStyle = '#d9a441'; c.beginPath(); c.moveTo(0, yP(COMMIT)); c.lineTo(w, yP(COMMIT)); c.stroke(); c.setLineDash([]);
+  c.strokeStyle = '#8a8a8a'; c.lineWidth = 1.5; c.beginPath();
+  sim.out.forEach((f, i) => { const yy = yP(Math.min(f.p, .35)); i ? c.lineTo(x(f.t), yy) : c.moveTo(x(f.t), yy); }); c.stroke();
+  c.strokeStyle = getComputedStyle(document.body).color; c.lineWidth = 2.2; c.beginPath();
+  sim.out.forEach((f, i) => { const yy = yL(f.level); i ? c.lineTo(x(f.t), yy) : c.moveTo(x(f.t), yy); }); c.stroke();
+  c.fillStyle = '#d9a441'; sim.taps.forEach(tp => { c.beginPath(); c.arc(x(tp), 8, 3.5, 0, Math.PI * 2); c.fill(); });
+  c.strokeStyle = 'rgba(127,127,127,.7)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x(t), 0); c.lineTo(x(t), h); c.stroke();
+}
+function render() {
+  drawPhone(PA, simA, tNow); drawPhone(PB, simB, tNow);
+  drawChart($('cA'), simA, tNow); drawChart($('cB'), simB, tNow);
+  $('t').value = Math.round(tNow / cur.dur * 1000); $('tOut').textContent = tNow.toFixed(2) + 's';
+}
+function loop(ts) {
+  if (!playing) return;
+  const dt = Math.min(.05, (ts - last) / 1000) * speed; last = ts;
+  tNow = Math.min(cur.dur, tNow + Math.max(0, dt));
+  render();
+  if (tNow >= cur.dur) { playing = false; return; }
+  requestAnimationFrame(loop);
+}
+function play() { if (tNow >= cur.dur) tNow = 0; playing = true; last = performance.now(); requestAnimationFrame(loop); }
+
+const list = $('scen');
+SCEN.forEach(sc => { const b = document.createElement('button'); b.innerHTML = `${sc.name}<small>${sc.sub}</small>`; b.onclick = () => { playing = false; load(sc); play(); }; b.dataset.k = sc.k; list.appendChild(b); });
+function syncList() { list.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === cur.k))); }
+$('play').onclick = () => { playing ? (playing = false) : play(); };
+$('replay').onclick = () => { tNow = 0; play(); };
+$('t').addEventListener('input', e => { playing = false; tNow = cur.dur * e.target.value / 1000; render(); });
+const sp = $('speed');
+sp.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; speed = +b.dataset.v; sp.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+sp.querySelector('button').setAttribute('aria-pressed', 'true');
+addEventListener('resize', render);
+load(SCEN[0]);
+})();
+</script>
+</body>
+</html>

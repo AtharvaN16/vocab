@@ -1,0 +1,559 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vocab AI Flow Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: six left-to-right stages (entry → grounding → intent → routing → output → where it lands), measured DOM nodes with SVG edges, detail panel beside. */
+:root {
+  --page: #F6F6F6; --card: #FFFFFF; --control: #E4E4E4; --line: #D2D2D2;
+  --ink: #000; --ink2: rgba(60,60,67,.78); --ink3: rgba(60,60,67,.55); --ink4: rgba(60,60,67,.28);
+  --gap: #C27A00; --gapSoft: rgba(194,122,0,.12); --ai: #7A5AF0;
+  --text: -apple-system, "SF Pro Text", system-ui, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --page: #000; --card: #1C1C1C; --control: #292929; --line: #333;
+  --ink: #fff; --ink2: rgba(235,235,245,.78); --ink3: rgba(235,235,245,.5); --ink4: rgba(235,235,245,.22);
+  --gap: #FFB340; --gapSoft: rgba(255,179,64,.12); --ai: #A48BFF; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --page: #000; --card: #1C1C1C; --control: #292929; --line: #333;
+  --ink: #fff; --ink2: rgba(235,235,245,.78); --ink3: rgba(235,235,245,.5); --ink4: rgba(235,235,245,.22);
+  --gap: #FFB340; --gapSoft: rgba(255,179,64,.12); --ai: #A48BFF; color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--ink); font: 15px/1.45 var(--text); -webkit-font-smoothing: antialiased; }
+.wrap { padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1880px; margin: 0 auto; }
+h1 { font-size: 30px; font-weight: 700; letter-spacing: -.02em; margin: 0; text-wrap: balance; }
+.lede { color: var(--ink2); max-width: 70ch; margin: 8px 0 0; }
+.lede b { color: var(--ink); font-weight: 600; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin: 22px 0 14px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--ink2); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sw { width: 26px; height: 0; border-top: 2px solid var(--ink3); }
+.sw.g { border-top: 2px dashed var(--gap); }
+.sw.p { border-top: 2px dotted var(--ink4); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: 500 13px var(--text); padding: 7px 13px; border-radius: 99px; border: 0; background: var(--control); color: var(--ink); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+.chip:focus-visible, .node:focus-visible, .jr:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
+
+.journeys { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; scrollbar-width: thin; }
+.jr { flex: none; text-align: left; border: 0; background: var(--card); color: var(--ink); border-radius: 16px; padding: 10px 14px; cursor: pointer; width: 230px; font: inherit; }
+.jr b { display: block; font-size: 14px; font-weight: 600; }
+.jr small { display: block; color: var(--ink3); font-size: 12px; margin-top: 2px; }
+.jr .st { font: 600 10.5px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--ink3); }
+.jr .st.g { color: var(--gap); }
+.jr[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+
+.main { display: flex; flex-direction: column; gap: 12px; }
+
+.viewport { overflow: auto; background: var(--card); border-radius: 28px; max-height: 640px; min-width: 0; overscroll-behavior: contain; }
+.canvas { position: relative; display: grid; grid-template-columns: repeat(6, 178px); column-gap: 44px; padding: 20px 24px 30px; width: max-content; }
+svg.edges { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.col { display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1; }
+.colhead { position: sticky; top: 0; z-index: 3; background: var(--card); padding: 2px 0 10px; margin-bottom: 2px; }
+.colhead .n { font: 600 11px var(--mono); color: var(--ink3); letter-spacing: .06em; }
+.colhead h2 { font-size: 17px; font-weight: 700; margin: 2px 0 0; letter-spacing: -.01em; }
+.colhead p { font-size: 12px; color: var(--ink3); margin: 2px 0 0; line-height: 1.35; }
+.group { font: 600 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); margin: 10px 0 0; }
+
+.node { text-align: left; font: inherit; color: var(--ink); background: var(--page); border: 1.5px solid transparent; border-radius: 14px; padding: 9px 12px 10px; cursor: pointer; transition: opacity .2s, border-color .2s, background .2s; position: relative; }
+.node b { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.25; }
+.node small { display: block; font-size: 11.5px; color: var(--ink3); margin-top: 2px; line-height: 1.3; }
+.node.s-gap::after { content: ""; position: absolute; top: 10px; right: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--gap); }
+.node.s-gap b { padding-right: 12px; }
+.node.s-proposed { background: transparent; border: 1.5px dashed var(--ink4); }
+.node.s-proposed b { color: var(--ink2); }
+.focus .node { opacity: .22; }
+.focus .node.on { opacity: 1; }
+.node.sel { border-color: var(--ink); border-style: solid; }
+.hideP .node.s-proposed { display: none; }
+
+path.e { fill: none; stroke-width: 1.4; transition: opacity .2s, stroke-width .2s; }
+path.e.b { stroke: var(--ink4); }
+path.e.g { stroke: var(--gap); stroke-dasharray: 5 4; opacity: .75; }
+path.e.p { stroke: var(--ink4); stroke-dasharray: 1.5 4; stroke-linecap: round; }
+.focus path.e { opacity: .06; }
+.focus path.e.on { opacity: 1; stroke-width: 2.2; }
+.focus path.e.b.on { stroke: var(--ink); }
+.focus path.e.p.on { stroke: var(--ink2); }
+
+.panel { background: var(--card); border-radius: 28px; padding: 18px 22px 20px; min-width: 0; min-height: 196px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 0 32px; }
+@media (max-width: 760px) { .panel { grid-template-columns: minmax(0, 1fr); } }
+.panel > div { min-width: 0; }
+.panel .pb > .sec:first-child { margin-top: 0; }
+.panel .k { font: 600 11px var(--mono); color: var(--ink3); letter-spacing: .06em; text-transform: uppercase; }
+.panel h3 { font-size: 21px; font-weight: 700; letter-spacing: -.015em; margin: 4px 0 8px; text-wrap: balance; }
+.pill { display: inline-block; font: 600 11px var(--mono); padding: 3px 9px; border-radius: 99px; background: var(--control); color: var(--ink2); letter-spacing: .03em; }
+.pill.gap { background: var(--gapSoft); color: var(--gap); }
+.panel p { margin: 10px 0 0; color: var(--ink2); font-size: 14px; }
+.panel .sec { margin-top: 16px; }
+.panel ul { margin: 6px 0 0; padding-left: 18px; color: var(--ink2); font-size: 14px; }
+.panel li { margin: 4px 0; }
+.panel code { font: 12px var(--mono); background: var(--control); padding: 1px 5px; border-radius: 5px; color: var(--ink); overflow-wrap: anywhere; }
+.links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.links button { font: 500 12.5px var(--text); border: 0; border-radius: 99px; background: var(--page); color: var(--ink); padding: 5px 11px; cursor: pointer; }
+
+.findings { margin-top: 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.findings h2 { grid-column: 1 / -1; font-size: 22px; margin: 0 0 2px; letter-spacing: -.015em; }
+.f { background: var(--card); border-radius: 22px; padding: 16px 18px 18px; min-width: 0; }
+.f .t { display: flex; gap: 8px; align-items: baseline; }
+.f .t span { font: 600 12px var(--mono); color: var(--ink3); }
+.f h4 { margin: 0; font-size: 16px; font-weight: 650; }
+.f p { margin: 6px 0 0; color: var(--ink2); font-size: 14px; }
+.f p.q { color: var(--ink); font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .node, path.e { transition: none; } }
+</style>
+
+<div class="wrap">
+  <h1>Ask AI, end to end</h1>
+  <p class="lede">Every place AI starts in Vocab, what it gets to read, what it is asked to do, which engine answers, what comes out, and where that output ends up in your words. <b>Tap any box</b> to trace its paths and read the details, or pick a journey below. Solid paths are built today, amber dashed ones are built but leak or lack grounding, and dotted boxes are proposals to explore.</p>
+
+  <div class="toolbar">
+    <div class="legend">
+      <span><i class="sw"></i>Built</span>
+      <span><i class="sw g"></i>Built, with a gap</span>
+      <span><i class="sw p"></i>Proposed</span>
+    </div>
+    <div class="chips">
+      <button class="chip" id="tProposed" aria-pressed="true">Show proposals</button>
+      <button class="chip" id="tClear" aria-pressed="false">Clear selection</button>
+    </div>
+  </div>
+
+  <div class="journeys" id="journeys" aria-label="Journeys"></div>
+
+  <div class="main">
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+    <div class="viewport" id="viewport">
+      <div class="canvas" id="canvas">
+        <svg class="edges" id="edges" aria-hidden="true"></svg>
+      </div>
+    </div>
+  </div>
+
+  <section class="findings">
+    <h2>What the map shows</h2>
+    <div class="f"><div class="t"><span>1</span><h4>Ask's answers go nowhere</h4></div>
+      <p>Every Ask answer is discarded when the panel closes. The word and example pills play the "added" landing, but I found no code that saves them: <code>GenerateStage.onLanded</code> only marks the pill as added.</p>
+      <p class="q">Where should a kept sentence, a tapped word and a good answer each land?</p></div>
+    <div class="f"><div class="t"><span>2</span><h4>Pills only come from templates</h4></div>
+      <p>The <code>[[word]]</code> and <code>{{add}}</code> markup is written by <code>TemplateAnswers</code>. The on-device and cloud prompts ask for plain text, so real model answers never show a pill to keep.</p>
+      <p class="q">Should models emit the markup, or should the app find sentences and words in the answer itself?</p></div>
+    <div class="f"><div class="t"><span>3</span><h4>Grounding stops at saved words</h4></div>
+      <p>A saved word sends its definitions and usage notes as facts. A searched, unsaved word sends only its name, and find-a-word shows glosses written by the model. Wiktionary is only consulted after you tap.</p>
+      <p class="q">Look up the unsaved word and every named word before showing them?</p></div>
+    <div class="f"><div class="t"><span>4</span><h4>Two AI surfaces, two routing rules</h4></div>
+      <p>Ask uses the selected engine (templates if there is no model). Write with AI escalates to the cloud on a retry and always for origins. Find-a-word is chosen by a keyword match.</p>
+      <p class="q">One router in front of both, picking template, on-device or cloud by intent?</p></div>
+    <div class="f"><div class="t"><span>5</span><h4>AI never touches review</h4></div>
+      <p>"Quiz me" is a one-shot text answer. Nothing you do in Ask changes a word's schedule, and the deck never offers AI while you review.</p>
+      <p class="q">Should a graded quiz or a sentence you wrote count as a review?</p></div>
+    <div class="f"><div class="t"><span>6</span><h4>Active use is missing</h4></div>
+      <p>The target reader wants words in their own speech and writing. No path takes a sentence you wrote, checks your use of a word, or sharpens your prose with words you are learning.</p>
+      <p class="q">Is "check my sentence" the next AI use case to build?</p></div>
+  </section>
+</div>
+
+<script>
+const COLS = [
+  { n: "01", t: "Entry points", d: "Where you start" },
+  { n: "02", t: "Grounding", d: "What the AI gets to read" },
+  { n: "03", t: "Use cases", d: "What it is asked to do" },
+  { n: "04", t: "Routing", d: "Which engine answers" },
+  { n: "05", t: "Outputs", d: "What comes back" },
+  { n: "06", t: "Where it lands", d: "How it returns to your words" },
+];
+
+const N = [
+  // 01 entry points
+  { id:"e_swipe", c:0, s:"built", t:"Swipe up on a card", u:"Deck",
+    d:"The card parks at the top and Ask rises under it, about that card's word. Opens on four preset questions.",
+    code:"DeckView.askPanel, AskView.wordPresets" },
+  { id:"e_pageSpark", c:0, s:"built", t:"Sparkle on a word page", u:"Word page bar",
+    d:"Closes the page and opens Ask about the page's word, which may not be the deck's top card (askWord).",
+    code:"WordDetailView.topBar, DeckView.askWord" },
+  { id:"e_searchAsk", c:0, s:"built", t:"Ask AI in Search", u:"Typed question",
+    d:"Anything typed in Search can be sent to Ask with the Ask AI button. The question is also kept in search history. A typed question clears any word subject.",
+    code:"SearchView.ask(_:), DeckView.searchQuestion" },
+  { id:"e_searchCard", c:0, s:"built", t:"Ask on a searched word", u:"Unsaved word's card",
+    d:"From a searched word's card, Ask opens on questions phrased about that word, with nothing asked yet.",
+    code:"AskPanel(subject:), AskView.subjectPresets" },
+  { id:"e_followup", c:0, s:"built", t:"Follow-up cards", u:"Inside Ask",
+    d:"After an answer, the remaining presets (or, after find-a-word, refinements) appear as a row of cards above the text box. A typed follow-up carries one earlier question and answer.",
+    code:"FollowUps, AskView.followUps" },
+  { id:"e_pageGenerate", c:0, s:"built", t:"Generate on an empty section", u:"Word page, reading",
+    d:"An empty section reads “No examples yet. Generate an example or add your own”. Generate fills it in place.",
+    code:"WordDetailView.emptyReadingSection, InlineGenerate" },
+  { id:"e_editWrite", c:0, s:"built", t:"Write with AI", u:"Word page, edit mode",
+    d:"Each edit card (definitions, examples, similar, opposite, origin) has Write with AI. Suggested words wait for Done.",
+    code:"WordDetailView.writeWithAI(_:)" },
+  { id:"e_select", c:0, s:"proposed", t:"Select text, then Ask", u:"Any definition or answer",
+    d:"Select a phrase in a definition, example or answer and ask about just that phrase.",
+    q:["Does this open Ask, or answer inline in a small card?"] },
+  { id:"e_review", c:0, s:"proposed", t:"While reviewing", u:"After grading a card",
+    d:"After Again or Hard, offer “Why do I keep missing this?” or “Use it in a sentence”.",
+    q:["Is AI during review a distraction from the swipe rhythm?"] },
+  { id:"e_collection", c:0, s:"proposed", t:"From a collection", u:"Collections sheet",
+    d:"“Quiz me on my Literary words” or “Find more words like these”.",
+    q:["Collection-level Ask needs a list of words as context. How many fit?"] },
+  { id:"e_share", c:0, s:"proposed", t:"Share or paste a sentence", u:"Another app",
+    d:"Send a sentence from Mail or Notes to Vocab to sharpen it, or find the word you were reaching for." },
+  { id:"e_emptyDeck", c:0, s:"proposed", t:"Front-door Ask", u:"Empty deck / third button",
+    d:"Concept B in docs/design/2026-11-20-general-ask.html: Ask without any word, reachable even with an empty deck." },
+
+  // 02 grounding
+  { id:"c_saved", c:1, s:"built", t:"Saved word + facts", u:"Word.facts",
+    d:"The shown definitions (up to 8, one example each) and Wiktionary usage notes capped at 700 characters. The tutor prompt is told to base every claim on these facts.",
+    code:"Word.facts, TutorPrompt" },
+  { id:"c_unsaved", c:1, s:"gap", t:"Unsaved word, name only", u:"No facts sent",
+    d:"Questions about a searched word send only “WORD: x”. The model answers from memory, which small models get wrong for rare words.",
+    code:"GeneralPrompt.user(question:previous:about:)",
+    q:["Fetch the Wiktionary entry (Search already has it) and send it as facts?"] },
+  { id:"c_none", c:1, s:"built", t:"No subject", u:"Open question",
+    d:"Nothing but the question itself.", code:"GeneralPrompt" },
+  { id:"c_prev", c:1, s:"built", t:"One earlier turn", u:"Previous Q + A",
+    d:"A follow-up sends exactly one earlier question and answer. There is no longer conversation memory.",
+    code:"GeneralPrompt.user(previous:)",
+    q:["Is one turn enough, or do refinements need the whole thread?"] },
+  { id:"c_page", c:1, s:"built", t:"The section's current rows", u:"Word page",
+    d:"Write with AI works on the page's current list, so it can add to what is there rather than repeat it.",
+    code:"WordDetailView.editList" },
+  { id:"c_etym", c:1, s:"built", t:"Wiktionary etymology", u:"Origin only",
+    d:"The origin prompt gets Wiktionary's etymology. On a retry it may only retell that history.",
+    code:"OriginPrompt, OriginPrompt.retellInstructions" },
+  { id:"c_userSentence", c:1, s:"proposed", t:"Your own sentence", u:"Typed, pasted or shared",
+    d:"A sentence you wrote, as the thing to improve or to check." },
+  { id:"c_collection", c:1, s:"proposed", t:"A collection's words", u:"Names + one-line glosses",
+    d:"The words in a collection, so the AI can quiz across them or find neighbours." },
+  { id:"c_reviewHist", c:1, s:"proposed", t:"Review history", u:"FSRS state, misses",
+    d:"Which words you keep missing and how stable each one is." },
+
+  // 03 use cases
+  { id:"i_convo", c:2, g:"Ask about a word", s:"built", t:"Use it in conversation", u:"Preset",
+    d:"“How would I use it in conversation?”", code:"AskView.wordPresets" },
+  { id:"i_compare", c:2, s:"built", t:"Compare with synonyms", u:"Preset",
+    d:"“How is it different from its closest synonyms?”" },
+  { id:"i_sentences", c:2, s:"built", t:"Three example sentences", u:"Preset",
+    d:"“Give me three sentences that use it well.” With templates, each sentence ends in an Add pill." },
+  { id:"i_quizText", c:2, s:"built", t:"Quiz me", u:"Preset, one-shot text",
+    d:"Returns quiz questions as text. Nothing is graded and nothing reaches the schedule." },
+  { id:"i_origin_ask", c:2, s:"built", t:"Where does it come from?", u:"Searched word preset",
+    d:"Only offered for a searched word. For a saved word, origin lives on the page." },
+  { id:"i_free", c:2, s:"built", t:"Your own question", u:"Composer",
+    d:"Anything typed in the composer about the word." },
+  { id:"i_find", c:2, g:"Open questions", s:"built", t:"Find a word for…", u:"Reverse dictionary",
+    d:"Detected by keywords (“word for”, “term for”, “what do you call”). The answer is 4–6 lines of “word | gloss”, parsed while it streams.",
+    code:"FindWordPrompt.matches, FindWordPrompt.parse" },
+  { id:"i_refine", c:2, s:"built", t:"Refine the words", u:"More literary, One word only…",
+    d:"After find-a-word, the follow-ups become refinements: More literary, One word only, Less harsh, More formal.",
+    code:"AskView.refinements" },
+  { id:"i_openQ", c:2, s:"built", t:"General question", u:"“Sound confident without bragging”",
+    d:"Open presets and anything else that is not a find. Plain answer, under 150 words." },
+  { id:"i_writeDefs", c:2, g:"Write with AI", s:"built", t:"Write definitions", u:"Generated",
+    d:"Sentences are generated; words and origins are found.", code:"DefinitionPrompt" },
+  { id:"i_writeEx", c:2, s:"built", t:"Write examples", u:"Generated", code:"ExamplePrompt",
+    d:"New example rows stream in like Ask's answers." },
+  { id:"i_findRel", c:2, s:"built", t:"Find similar / opposite", u:"Found", code:"RelatedPrompt",
+    d:"In edit mode, suggestions show with a sparkle and wait for Done; in reading mode they go straight in." },
+  { id:"i_lookupOrigin", c:2, s:"built", t:"Look up origin", u:"Found",
+    d:"Writes a sentence or two with *root* words plus same-root words. Refusals and empty roots discard the whole answer.",
+    code:"OriginPrompt.parse, OriginPrompt.isRefusal" },
+  { id:"i_sharpen", c:2, g:"Proposed", s:"proposed", t:"Sharpen my sentence", u:"Rewrite with better words",
+    d:"“Make this sharper”, preferring words already in your deck. In the general-ask design doc as concept B, step 3." },
+  { id:"i_check", c:2, s:"proposed", t:"Check my use of the word", u:"You write, AI judges",
+    d:"You write a sentence with the word and get a verdict on meaning, register and collocation, with one fix.",
+    q:["Can the on-device model judge reliably? Needs a fixed test set before building."] },
+  { id:"i_quizLive", c:2, s:"proposed", t:"Graded quiz", u:"Multi-turn",
+    d:"Ask, wait for your answer, grade it, move on. Results could become reviews." },
+  { id:"i_register", c:2, s:"proposed", t:"Register & collocations", u:"Formal? What does it pair with?",
+    d:"Short structured facts about tone and the words it usually goes with, possibly saved on the page." },
+  { id:"i_suggestColl", c:2, s:"proposed", t:"Suggest words for a collection", u:"“More like these”",
+    d:"Given a collection, propose words that fit it and aren't saved yet." },
+
+  // 04 routing
+  { id:"r_selected", c:3, s:"built", t:"Selected engine", u:"Apple on device (Automatic)",
+    d:"Ask and first-try Write with AI use the engine picked in the model pill. Automatic means Apple Foundation Models, falling back to Groq only in Debug.",
+    code:"Engine.resolve(_:groqKey:groqModel:)" },
+  { id:"r_templates", c:3, s:"built", t:"Templates", u:"No model",
+    d:"Answers the four word presets only from Wiktionary senses and relations, matched by keyword. Write with AI fails immediately on templates. The only engine that writes pill markup.",
+    code:"TemplateAnswers.kind(for:)" },
+  { id:"r_keyword", c:3, s:"built", t:"Keyword intent match", u:"Find-a-word prompt",
+    d:"A phrase check picks FindWordPrompt instead of GeneralPrompt, then runs on the selected engine. This is already a small router.",
+    code:"FindWordPrompt.matches" },
+  { id:"r_cloud", c:3, s:"built", t:"Cloud escalation", u:"Groq, needs a key",
+    d:"Used for origins always and for any Write with AI retry. Without a key everything stays on the selected engine. No key ships in Release.",
+    code:"Engine.cloud(groqKey:groqModel:)" },
+  { id:"r_verify", c:3, s:"proposed", t:"Wiktionary check", u:"Before showing named words",
+    d:"Today Wiktionary is consulted only after a tap (the forming card, the word sheet). Checking each candidate before it is shown would replace the model's glosses with real ones and drop invented words.",
+    q:["Show candidates as they stream and correct them, or wait for the check?"] },
+  { id:"r_router", c:3, s:"proposed", t:"Intent router", u:"Cheapest engine that can answer",
+    d:"The parked cost-routing idea: classify the intent, send fact questions to templates or on device and only open-ended ones to the cloud. One rule set for Ask and Write with AI.",
+    q:["Measure accuracy per intent on a fixed question set before and after."] },
+
+  // 05 outputs
+  { id:"a_answer", c:4, s:"built", t:"Streamed answer", u:"Plain text, revealed word by word",
+    d:"Revealed at a reading pace, selectable after the last word settles.", code:"StreamingAnswer" },
+  { id:"a_wordPill", c:4, s:"built", t:"Word pill", u:"[[word]] in an answer",
+    d:"Tapping it forms a card from Wiktionary's primary sense and plays the landing into the deck.",
+    code:"AskView.tapPill(_:), GenerateStage" },
+  { id:"a_examplePill", c:4, s:"built", t:"Example pill", u:"{{add}} after a sentence",
+    d:"Labelled “Add this example”, then “Example added”. Plays the forming card with the sentence as its body.",
+    code:"WordPills, GenerateJob(.example)" },
+  { id:"a_candidates", c:4, s:"built", t:"Word candidates", u:"word | gloss list",
+    d:"Each row shows the word and the model's gloss, with Saved if it is already in the deck. Tapping opens the word sheet." },
+  { id:"a_defRows", c:4, s:"built", t:"Definition rows", u:"Streamed into the page" },
+  { id:"a_exRows", c:4, s:"built", t:"Example rows", u:"Streamed into the page" },
+  { id:"a_relWords", c:4, s:"built", t:"Similar / opposite words", u:"Dealt in left to right" },
+  { id:"a_origin", c:4, s:"built", t:"Origin + same-root words", u:"*root* markup" },
+  { id:"a_verdict", c:4, s:"proposed", t:"Feedback on your sentence", u:"Verdict + one fix" },
+  { id:"a_quizResult", c:4, s:"proposed", t:"Quiz result", u:"Per-word right / wrong" },
+
+  // 06 destinations
+  { id:"d_newWord", c:5, s:"built", t:"A new word in the deck", u:"Word sheet → Add",
+    d:"Candidates open the word sheet, which looks the word up in Wiktionary and saves it. This is the only Ask path that saves anything today.",
+    code:"WordSheet (context.insert)" },
+  { id:"d_defs", c:5, s:"built", t:"Curated definitions", u:"Word.curated",
+    d:"The first change turns the page snapshot into the word's own curated list. AI-written definitions have an empty part of speech.",
+    code:"Curated, CuratedSense" },
+  { id:"d_examples", c:5, s:"built", t:"Curated examples", u:"Word.curated.examples", code:"CuratedExample" },
+  { id:"d_userAdded", c:5, s:"built", t:"User-added similar / opposite", u:"WordDetails.userAdded",
+    d:"Always shown, unlike the dictionary's capped lists." },
+  { id:"d_originStore", c:5, s:"built", t:"Origin + same-root words", u:"Origin section" },
+  { id:"d_void", c:5, s:"gap", t:"Nowhere", u:"Cleared when Ask closes",
+    d:"Answers, and kept pills, are gone once the panel closes or the card changes. The pills show “added” but nothing is written.",
+    q:["Keep a per-word “Asked” history on the page?","Should closing mid-answer keep the half answer?"] },
+  { id:"d_links", c:5, s:"proposed", t:"Word links", u:"Word.linksOut",
+    d:"Two-way links exist for words a page links. A word pill tapped inside a word's answer could link the two." },
+  { id:"d_notes", c:5, s:"proposed", t:"Notes on the word", u:"A kept answer",
+    d:"Keep a useful answer on the word's page, like a margin note." },
+  { id:"d_mySentences", c:5, s:"proposed", t:"Your sentences", u:"Separate from examples",
+    d:"Sentences you wrote, kept apart from dictionary and AI examples, as proof you have used the word." },
+  { id:"d_fsrs", c:5, s:"proposed", t:"Review schedule", u:"FSRS stability / due",
+    d:"A good sentence or a correct quiz answer counts as a review." },
+];
+
+const E = `
+e_swipe c_saved b|e_pageSpark c_saved b|e_searchAsk c_none b|e_searchCard c_unsaved b|e_followup c_prev b
+e_pageGenerate c_page b|e_pageGenerate c_etym b|e_editWrite c_page b|e_editWrite c_etym b
+e_select c_saved p|e_select c_prev p|e_review c_saved p|e_review c_reviewHist p|e_collection c_collection p
+e_share c_userSentence p|e_emptyDeck c_none p|e_emptyDeck c_collection p
+c_saved i_convo b|c_saved i_compare b|c_saved i_sentences b|c_saved i_quizText b|c_saved i_free b|c_saved i_check p|c_saved i_register p
+c_unsaved i_convo g|c_unsaved i_compare g|c_unsaved i_sentences g|c_unsaved i_origin_ask g|c_unsaved i_free g
+c_none i_find b|c_none i_openQ b|c_none i_sharpen p|c_prev i_refine b|c_prev i_free b
+c_page i_writeDefs b|c_page i_writeEx b|c_page i_findRel b|c_etym i_lookupOrigin b
+c_userSentence i_sharpen p|c_userSentence i_check p|c_collection i_suggestColl p|c_collection i_quizLive p|c_reviewHist i_quizLive p|c_reviewHist i_check p
+i_convo r_selected b|i_compare r_selected b|i_sentences r_selected b|i_quizText r_selected b
+i_convo r_templates b|i_compare r_templates b|i_sentences r_templates b|i_quizText r_templates b
+i_origin_ask r_selected b|i_free r_selected b|i_openQ r_selected b|i_find r_keyword b|i_find r_verify p|i_refine r_keyword b
+i_writeDefs r_selected b|i_writeEx r_selected b|i_findRel r_selected b|i_writeDefs r_cloud b|i_writeEx r_cloud b|i_findRel r_cloud b|i_lookupOrigin r_cloud b
+i_sharpen r_router p|i_check r_router p|i_quizLive r_router p|i_register r_router p|i_suggestColl r_router p
+r_selected a_answer b|r_selected a_wordPill p|r_selected a_examplePill p|r_selected a_defRows b|r_selected a_exRows b|r_selected a_relWords b
+r_templates a_answer b|r_templates a_wordPill b|r_templates a_examplePill b
+r_cloud a_defRows b|r_cloud a_exRows b|r_cloud a_relWords b|r_cloud a_origin b|r_keyword a_candidates b|r_verify a_candidates p
+r_router a_answer p|r_router a_wordPill p|r_router a_verdict p|r_router a_quizResult p
+a_answer d_void g|a_answer d_notes p|a_wordPill d_newWord g|a_wordPill d_links p|a_examplePill d_examples g|a_candidates d_newWord b
+a_defRows d_defs b|a_exRows d_examples b|a_relWords d_userAdded b|a_origin d_originStore b
+a_verdict d_mySentences p|a_verdict d_fsrs p|a_quizResult d_fsrs p`
+  .split(/[|\n]/).map(s => s.trim()).filter(Boolean).map(s => { const [f, t, k] = s.split(" "); return { f, t, k }; });
+
+const EDGE_NOTE = {
+  "r_selected>a_wordPill": "Proposed: on-device and cloud prompts ask for plain text, so model answers never carry pill markup today.",
+  "r_selected>a_examplePill": "Proposed: only TemplateAnswers writes {{add}}.",
+  "a_wordPill>d_newWord": "Gap: the card lands into the deck visually, but no Word is saved.",
+  "a_examplePill>d_examples": "Gap: shows “Example added”, but nothing is written to the word.",
+  "a_answer>d_void": "Gap: every answer is discarded on close.",
+};
+
+const J = [
+  { name:"Find a word, keep it", st:"built", path:["e_searchAsk","c_none","i_find","r_keyword","a_candidates","d_newWord"],
+    note:"The one Ask path that ends in saved data." },
+  { name:"Keep a sentence from Ask", st:"gap", path:["e_swipe","c_saved","i_sentences","r_templates","a_examplePill","d_examples"],
+    note:"Pill only appears with templates, and Add saves nothing." },
+  { name:"Fill an empty Examples section", st:"built", path:["e_pageGenerate","c_page","i_writeEx","r_selected","a_exRows","d_examples"],
+    note:"Write with AI writes straight into the word." },
+  { name:"Look up an origin", st:"built", path:["e_editWrite","c_etym","i_lookupOrigin","r_cloud","a_origin","d_originStore"],
+    note:"Cloud first, retell-only retry." },
+  { name:"Ask about a searched word", st:"gap", path:["e_searchCard","c_unsaved","i_compare","r_selected","a_answer","d_void"],
+    note:"Ungrounded, and the answer is lost." },
+  { name:"Practise using a word", st:"proposed", path:["e_review","c_reviewHist","i_check","r_router","a_verdict","d_fsrs"],
+    note:"Your sentence becomes a review." },
+  { name:"Sharpen a sentence from Mail", st:"proposed", path:["e_share","c_userSentence","i_sharpen","r_router","a_wordPill","d_newWord"],
+    note:"Writing help that feeds the deck." },
+];
+
+const byId = Object.fromEntries(N.map(n => [n.id, n]));
+const canvas = document.getElementById("canvas");
+const svg = document.getElementById("edges");
+const panel = document.getElementById("panel");
+const viewport = document.getElementById("viewport");
+let showProposed = true, selected = null, journey = null, hover = null;
+
+COLS.forEach((col, ci) => {
+  const el = document.createElement("div");
+  el.className = "col";
+  el.innerHTML = `<div class="colhead"><div class="n">${col.n}</div><h2>${col.t}</h2><p>${col.d}</p></div>`;
+  let lastG = null;
+  N.filter(n => n.c === ci).forEach(n => {
+    if (n.g && n.g !== lastG) {
+      const g = document.createElement("div");
+      g.className = "group"; g.textContent = n.g; g.dataset.g = n.g;
+      if (n.s === "proposed") g.classList.add("gP");
+      el.appendChild(g); lastG = n.g;
+    }
+    const b = document.createElement("button");
+    b.className = `node s-${n.s}`;
+    b.id = "n-" + n.id;
+    b.dataset.id = n.id;
+    b.innerHTML = `<b>${esc(n.t)}</b>${n.u ? `<small>${esc(n.u)}</small>` : ""}`;
+    b.addEventListener("click", ev => { ev.stopPropagation(); select(n.id); });
+    b.addEventListener("mouseenter", () => { hover = n.id; if (!selected && !journey) render(); });
+    b.addEventListener("mouseleave", () => { hover = null; if (!selected && !journey) render(); });
+    el.appendChild(b);
+  });
+  canvas.appendChild(el);
+});
+
+const jWrap = document.getElementById("journeys");
+J.forEach((j, i) => {
+  const b = document.createElement("button");
+  b.className = "jr"; b.setAttribute("aria-pressed", "false");
+  b.innerHTML = `<span class="st ${j.st === "gap" ? "g" : ""}">${j.st === "gap" ? "Built, with a gap" : j.st}</span><b>${esc(j.name)}</b><small>${esc(j.note)}</small>`;
+  b.addEventListener("click", () => { journey = journey === i ? null : i; selected = null; render(); });
+  jWrap.appendChild(b);
+});
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c])); }
+function visible(id) { return showProposed || byId[id].s !== "proposed"; }
+function liveEdges() { return E.filter(e => visible(e.f) && visible(e.t) && (showProposed || e.k !== "p")); }
+
+function reach(id) {
+  const edges = liveEdges(), nodes = new Set([id]), on = new Set();
+  const walk = (dir) => {
+    const q = [id], seen = new Set([id]);
+    while (q.length) {
+      const cur = q.shift();
+      edges.forEach((e, i) => {
+        const [a, b] = dir ? [e.f, e.t] : [e.t, e.f];
+        if (a === cur) { on.add(E.indexOf(e)); nodes.add(b); if (!seen.has(b)) { seen.add(b); q.push(b); } }
+      });
+    }
+  };
+  walk(true); walk(false);
+  return { nodes, on };
+}
+
+function journeySet(i) {
+  const p = J[i].path, nodes = new Set(p), on = new Set();
+  for (let k = 0; k < p.length - 1; k++) {
+    const idx = E.findIndex(e => e.f === p[k] && e.t === p[k + 1]);
+    if (idx >= 0) on.add(idx);
+  }
+  return { nodes, on };
+}
+
+function draw(hl) {
+  const base = canvas.getBoundingClientRect();
+  svg.setAttribute("width", canvas.scrollWidth);
+  svg.setAttribute("height", canvas.scrollHeight);
+  const out = [];
+  const order = liveEdges().map(e => E.indexOf(e)).sort((a, b) => (hl && hl.on.has(a)) - (hl && hl.on.has(b)));
+  order.forEach(i => {
+    const e = E[i];
+    const a = document.getElementById("n-" + e.f), b = document.getElementById("n-" + e.t);
+    if (!a || !b || !a.offsetParent || !b.offsetParent) return;
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    const x1 = ra.right - base.left, y1 = ra.top + ra.height / 2 - base.top;
+    const x2 = rb.left - base.left, y2 = rb.top + rb.height / 2 - base.top;
+    const dx = Math.max(28, (x2 - x1) * 0.5);
+    const cls = `e ${e.k}${hl && hl.on.has(i) ? " on" : ""}`;
+    out.push(`<path class="${cls}" d="M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}"/>`);
+  });
+  svg.innerHTML = out.join("");
+}
+
+function render() {
+  canvas.classList.toggle("hideP", !showProposed);
+  document.querySelectorAll(".group.gP").forEach(g => g.hidden = !showProposed);
+  const focusId = selected || hover;
+  const hl = journey !== null ? journeySet(journey) : focusId ? reach(focusId) : null;
+  canvas.classList.toggle("focus", !!hl);
+  document.querySelectorAll(".node").forEach(el => {
+    el.classList.toggle("on", !!hl && hl.nodes.has(el.dataset.id));
+    el.classList.toggle("sel", el.dataset.id === selected);
+  });
+  [...jWrap.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === journey)));
+  document.getElementById("tClear").setAttribute("aria-pressed", "false");
+  draw(hl);
+  if (selected) showNode(selected);
+  else if (journey !== null) showJourney(journey);
+  else showIntro();
+}
+
+function select(id) {
+  journey = null;
+  selected = selected === id ? null : id;
+  render();
+}
+
+const STATUS = { built: "Built", gap: "Built, with a gap", proposed: "Proposed" };
+function showNode(id) {
+  const n = byId[id];
+  const ins = liveEdges().filter(e => e.t === id), outs = liveEdges().filter(e => e.f === id);
+  const notes = [...ins, ...outs].map(e => EDGE_NOTE[e.f + ">" + e.t]).filter(Boolean);
+  const link = e => { const o = byId[e.f === id ? e.t : e.f]; return `<button data-go="${o.id}">${esc(o.t)}${e.k === "g" ? " ⚠︎" : e.k === "p" ? " · proposed" : ""}</button>`; };
+  panel.innerHTML = `<div class="pa">
+    <div class="k">${COLS[n.c].n} · ${COLS[n.c].t}</div>
+    <h3>${esc(n.t)}</h3>
+    <span class="pill ${n.s === "gap" ? "gap" : ""}">${STATUS[n.s]}</span>
+    ${n.d ? `<p>${esc(n.d)}</p>` : ""}</div><div class="pb">
+    ${n.code ? `<div class="sec"><div class="k">In code</div><p><code>${esc(n.code)}</code></p></div>` : ""}
+    ${notes.length ? `<div class="sec"><div class="k">Path notes</div><ul>${notes.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
+    ${n.q ? `<div class="sec"><div class="k">To decide</div><ul>${n.q.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
+    ${ins.length ? `<div class="sec"><div class="k">Comes from</div><div class="links">${ins.map(link).join("")}</div></div>` : ""}
+    ${outs.length ? `<div class="sec"><div class="k">Leads to</div><div class="links">${outs.map(link).join("")}</div></div>` : ""}</div>`;
+  panel.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
+    select(b.dataset.go);
+    document.getElementById("n-" + b.dataset.go).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  }));
+}
+
+function showJourney(i) {
+  const j = J[i];
+  panel.innerHTML = `<div class="pa">
+    <div class="k">Journey</div>
+    <h3>${esc(j.name)}</h3>
+    <span class="pill ${j.st === "gap" ? "gap" : ""}">${STATUS[j.st]}</span>
+    <p>${esc(j.note)}</p></div><div class="pb">
+    <div class="sec"><div class="k">Steps</div><ul>${j.path.map(id => {
+      const n = byId[id];
+      return `<li><b style="color:var(--ink);font-weight:600">${esc(n.t)}</b>${n.u ? ` <span style="color:var(--ink3)">· ${esc(n.u)}</span>` : ""}</li>`;
+    }).join("")}</ul></div></div>`;
+}
+
+function showIntro() {
+  const count = s => N.filter(n => n.s === s).length;
+  panel.innerHTML = `<div class="pa">
+    <div class="k">Overview</div>
+    <h3>${N.length} pieces, ${E.length} paths</h3>
+    <p>${count("built")} built, ${count("gap")} built with a gap, ${count("proposed")} proposed.</p>
+    <p>Read left to right. Every path that reaches the last column is AI output finding its way back into a word. Today most Ask paths end at <b style="color:var(--ink)">Nowhere</b>, and only Write with AI and find-a-word write anything.</p></div><div class="pb">
+    <div class="sec"><div class="k">Start here</div><div class="links">
+      <button data-go="d_void">Nowhere</button><button data-go="a_examplePill">Example pill</button><button data-go="c_unsaved">Unsaved word</button><button data-go="r_router">Intent router</button></div></div></div>`;
+  panel.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => select(b.dataset.go)));
+}
+
+document.getElementById("tProposed").addEventListener("click", e => {
+  showProposed = !showProposed;
+  e.currentTarget.setAttribute("aria-pressed", String(showProposed));
+  if (selected && !visible(selected)) selected = null;
+  if (journey !== null && J[journey].st === "proposed" && !showProposed) journey = null;
+  render();
+});
+document.getElementById("tClear").addEventListener("click", () => { selected = null; journey = null; hover = null; render(); });
+canvas.addEventListener("click", () => { if (selected || journey !== null) { selected = null; journey = null; render(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { selected = null; journey = null; render(); } });
+new ResizeObserver(() => render()).observe(canvas);
+render();
+</script>

@@ -2,11 +2,11 @@
 
 - Status: Accepted
 - Date: 2026-12-02
-- Code: `app/Vocab/Explainers.swift`, `app/Vocab/Origin.swift`, `app/Vocab/TemplateAnswers.swift`, `app/Vocab/WordDetailView.swift`
+- Code: `app/Vocab/Explainers.swift`, `app/Vocab/AIProviders.swift`, `app/Vocab/MenuView.swift`, `app/Vocab/Origin.swift`, `app/Vocab/TemplateAnswers.swift`, `app/Vocab/WordDetailView.swift`
 
 ## Context
 
-AI answers come from one `Explainer` interface with three engines: Apple Foundation Models on device, a cloud model when a key is set, and templates. The product must stay free to run and work offline, and small models need guarding against refusals and invented facts.
+AI answers come from one `Explainer` interface with three engines: the user's own cloud API key, Apple Foundation Models on device, and templates. The product must stay free to run and work offline, and small models need guarding against refusals and invented facts. A blind benchmark on 2026-12-04 (262 answers per engine, graded against Wiktionary) found Apple's on-device model usable 64% of the time against 94% for a small cloud model (Groq gpt-oss-20b). It did worst at find-a-word (31%) and origins (43%).
 
 Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-source.md).
 
@@ -14,11 +14,17 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 
 ### AI explainers
 
-- **AI is one interface with swappable engines.** `Explainer` hides Apple Foundation Models (the shipping, on-device engine), Groq (cloud, testing) and templates (no AI) behind one streaming API, so engines compare like for like on the same prompts. (`Explainer`, `Engine.resolve(_:groqKey:groqModel:)`)
-- **Find-a-word uses a plain `word | gloss` line format, not a schema.** Every engine (Apple, Groq, any future one) can produce it without structured-output support, and complete lines can be parsed while the answer still streams. (`FindWordPrompt`, `FindWordPrompt.parse(_:complete:)`)
-- **Groq is for testing only; no API key ships in an app.** The bundled key comes from app/.env through Base.xcconfig into Info.plist and is read only under `#if DEBUG` (Release blanks it), and Automatic falls back to Groq only in Debug builds. (`GroqExplainer`, `GroqExplainer.bundledKey`, `Engine.resolve(_:groqKey:groqModel:)`)
-- **Testing with Groq stays free.** Groq's free tier covers its whole catalogue, rate-limited per model, so any model can be picked for testing at no cost; the default is `openai/gpt-oss-20b`. (`GroqExplainer.defaultModel`)
-- **The cloud model is an escalation, available whenever there is a key.** `Engine.cloud` returns Groq when a key exists: one typed in Settings (any build) or, in Debug, the bundled one. Unlike `Engine.resolve`, whose Automatic fallback to Groq is Debug-only, it is not gated on `#if DEBUG`; it is used only for asks that need more than the on-device model knows (word origins, and retries after a failure) and returns nil otherwise, so those asks stay with the selected engine. (`Engine.cloud(groqKey:groqModel:)`, `WordDetailView.writeWithAI(_:)`)
+- **AI is one interface with swappable engines.** `Explainer` hides the user's cloud key (`CloudExplainer`), Apple Foundation Models (on device) and templates (no AI) behind one streaming API, so engines compare like for like on the same prompts. (`Explainer`, `Engine.resolve(_:)`)
+- **Bring your own key comes first; on-device is the fallback.** Automatic uses the user's API key when one is saved, then Apple's on-device model, then (Debug only) the bundled Groq key, then templates. The order follows the 2026-12-04 benchmark: the on-device model is too weak to be the main engine, but it beats templates for people with no key. (`Engine.resolve(_:)`)
+- **Five providers behind one `CloudExplainer`.** OpenAI, Google Gemini, Groq and OpenRouter share the OpenAI chat-completions format (Gemini through its OpenAI-compatible endpoint). Anthropic uses its Messages API with `x-api-key` and `anthropic-version`. Answers are fetched whole, not streamed, because Ask reveals words on its own schedule anyway. (`Provider`, `CloudExplainer.respond(instructions:prompt:)`)
+- **Models come from the provider, not a hard-coded list.** Once a key is entered, Settings fetches the provider's model list, drops non-chat models (audio, image, embedding, guard and so on) and picks a cheap, fast default (a "mini", "haiku" or "flash" model, or gpt-oss-20b). Hard-coded defaults go stale as providers retire models; `Provider.fallbackModel` is used only before a list has loaded. (`AIConfig.models(_:key:)`, `Provider.preferred(in:)`)
+- **Long model lists get a search page, short ones a menu.** OpenRouter (hundreds of models), and any provider with more than 20, opens a Settings page with a search field and a lazy list; shorter lists stay in a system menu on the Model row. The fetched list lives in `ModelCatalog`, owned by `MenuView`, so leaving for the search page and coming back doesn't fetch it again. (`MenuView.modelsPage`, `APIKeySection`, `ModelCatalog`)
+- **Keys live in the Keychain, one per provider.** Saved with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, so they don't sync or restore to another device. Switching provider keeps each key. A key saved under the old UserDefaults `groqKey` moves to the Keychain on first read. (`KeyStore`)
+- **The engine's stored raw value stays `groq`.** `Engine.cloud` keeps the raw value `"groq"` so existing settings and the UI tests' `-engine groq` launch argument still pick the cloud engine. (`Engine`)
+- **A rejected key is named as such.** 401, 403, and Gemini's 400 "API key not valid" all say the provider didn't accept the key; 429 says it is rate-limited. (`CloudExplainer.check(_:data:provider:)`)
+- **Find-a-word uses a plain `word | gloss` line format, not a schema.** Every engine can produce it without structured-output support, and complete lines can be parsed while the answer still streams. (`FindWordPrompt`, `FindWordPrompt.parse(_:complete:)`)
+- **No API key ships in an app.** The bundled Groq key comes from app/.env through Base.xcconfig into Info.plist and is read only under `#if DEBUG` (Release blanks it). (`AIConfig.bundledGroq`)
+- **The cloud model is an escalation whenever there is a key.** `Engine.cloud()` returns the user's key, or in Debug the bundled one. It is used for asks that need more than the on-device model knows (word origins, and retries after a failure) and returns nil otherwise, so those asks stay with the selected engine. (`Engine.cloud()`, `WordDetailView.writeWithAI(_:)`)
 
 ### Template answers
 

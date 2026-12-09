@@ -15,7 +15,7 @@ Add or extend a record in the same commit as the code it explains.
 | 0007 | [AI explainers, templates and word origins](0007-ai-explainers.md) | 17 |
 | 0008 | [Data model and backfill](0008-data-model.md) | 22 |
 | 0009 | [Dictionary lookups, inflections and sense ranking](0009-dictionary-lookups.md) | 41 |
-| 0010 | [Search sheet, Search key and dictation](0010-search-and-dictation.md) | 20 |
+| 0010 | [Island search, Search key and dictation](0010-search-and-dictation.md) | 22 |
 | 0011 | [Reordering, menu and editors](0011-reordering-and-editors.md) | 27 |
 | 0012 | [Pills, buttons, icons, sparkle and toasts](0012-pills-buttons-icons.md) | 31 |
 | 0013 | [Forming card, dust and grain effects](0013-shaders.md) | 50 |
@@ -27,3 +27,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0019 | [Theme, colour and type](0019-theme-and-type.md) | 26 |
 | 0020 | [Section motifs](0020-section-motifs.md) | 24 |
 | 0021 | [Pronunciation and respelling](0021-pronunciation.md) | 19 |
+| 0022 | [Quiz: "which word fits" from your own words](0022-quiz.md) | 14 |

@@ -1,0 +1,234 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Search Modes C</title>
+<style>
+:root{
+  --page:#f6f6f6;--card:#e4e4e4;--control:#d5d5d5;--row:#eeeeee;--sheet:#ffffff;
+  --ink:#121212;--ink2:#333333;--ink3:#595959;--ink4:#808080;--ink5:#adadad;
+  --sp1:#B488F2;--sp2:#62259F;--kb:#d1d4db;--key:#ffffff;--key2:#aeb3be;--keyInk:#121212;--shadow:rgba(0,0,0,.18);
+}
+:root[data-theme="dark"]{
+  --page:#000000;--card:#1c1c1c;--control:#292929;--row:#292929;--sheet:#1c1c1c;
+  --ink:#f5f5f5;--ink2:#cccccc;--ink3:#999999;--ink4:#6b6b6b;--ink5:#424242;
+  --sp1:#E8D5FF;--sp2:#9D6EDD;--kb:#262628;--key:#5c5c5f;--key2:#3b3b3d;--keyInk:#f5f5f5;--shadow:rgba(0,0,0,.6);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--page);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+button{font-family:inherit;color:inherit}
+.wrap{max-width:1000px;margin:0 auto;padding:18px 16px 40px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.count{color:var(--ink4);font-weight:600;font-variant-numeric:tabular-nums}
+.cap{border:0;border-radius:999px;background:var(--control);color:var(--ink);font:600 15px -apple-system,system-ui;height:44px;padding:0 18px;cursor:pointer}
+.stage{display:flex;gap:28px;align-items:flex-start;margin-top:12px}
+.info{flex:1;min-width:0;padding-top:8px}
+h1{font-size:28px;margin:0 0 8px;letter-spacing:-.4px}
+.desc{color:var(--ink3);margin:0 0 12px;font-size:16px}
+.built{color:var(--ink4);font-size:14px;margin:0 0 14px}
+.lbl{color:var(--ink4);font:600 13px -apple-system,system-ui;margin:0 0 4px 4px}
+.ctrls{display:flex;flex-direction:column;gap:10px;margin:0 0 6px}
+.seg{display:inline-flex;padding:4px;background:var(--row);border-radius:999px;flex-wrap:wrap}
+.seg button{border:0;background:none;height:34px;padding:0 14px;border-radius:999px;font:600 14px -apple-system,system-ui;color:var(--ink3);cursor:pointer}
+.seg button.on{background:var(--sheet);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.rate{display:flex;gap:10px;margin:16px 0 6px}
+.rate button{font-size:28px;width:54px;height:54px;border-radius:999px;border:0;background:var(--control);cursor:pointer;opacity:.5}
+.rate button.on{opacity:1;outline:3px solid var(--ink)}
+.nav{display:flex;gap:10px;align-items:center;margin-top:12px}
+.arrow{width:56px;font-size:20px}
+textarea{width:100%;margin-top:12px;min-height:64px;border-radius:16px;border:0;background:var(--card);color:var(--ink);padding:12px;font:15px -apple-system,system-ui;resize:vertical}
+.toast{color:var(--ink4);font-size:14px;height:20px;margin-top:6px}
+@media (max-width:760px){.stage{flex-direction:column;align-items:center}.info{width:100%}}
+
+.phone{width:390px;height:844px;position:relative;overflow:hidden;border-radius:54px;background:var(--page);box-shadow:0 0 0 10px #0b0b0b,0 0 0 11px #333,0 20px 60px rgba(0,0,0,.25);transform-origin:top left}
+.status{position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:6px 34px 0 46px;font:600 17px -apple-system,system-ui;z-index:1}
+.island{position:absolute;top:11px;left:50%;width:124px;height:36px;margin-left:-62px;border-radius:20px;background:#000;z-index:2}
+.deck{position:absolute;left:24px;right:24px;top:110px;height:520px;border-radius:28px;background:var(--card)}
+.deckWord{position:absolute;left:28px;top:36px;font:700 44px -apple-system,system-ui;letter-spacing:-.6px}
+.fog{position:absolute;inset:0;background:var(--page);opacity:.7;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.sheet{position:absolute;left:8px;right:8px;bottom:344px;height:430px;border-radius:32px;background:var(--sheet);box-shadow:0 8px 24px var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.grab{height:24px;flex:0 0 24px;display:flex;align-items:center;justify-content:center}
+.grab i{width:36px;height:5px;border-radius:3px;background:var(--ink5);opacity:.7}
+.circ{width:44px;height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:0;cursor:pointer}
+.circ span{width:32px;height:32px;border-radius:50%;background:var(--control);display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.tabs{display:flex;align-items:baseline;flex:1;min-width:0;white-space:nowrap}
+.tab{cursor:pointer;font-weight:600;letter-spacing:-.2px;transition:color .3s cubic-bezier(.2,.9,.3,1)}
+.box{background:var(--row);border-radius:18px;padding:13px 16px;display:flex;align-items:flex-start;gap:10px}
+.boxText{flex:1;min-width:0;font-weight:700;color:var(--ink);letter-spacing:-.2px;overflow:hidden}
+.boxText.ph{color:var(--ink4)}
+.caret{display:inline-block;width:2.5px;height:1.05em;background:#0a84ff;margin:0 1px;border-radius:2px;vertical-align:-.15em;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.res{flex:1;min-height:0;overflow:hidden;position:relative}
+.res.fadeBottom{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
+.group{font:500 13px -apple-system,system-ui;color:var(--ink4);display:flex;align-items:center;gap:6px}
+.w{font:500 17px -apple-system,system-ui;color:var(--ink);line-height:32px}
+.w.dim{color:var(--ink3)}
+.p{font:500 15px -apple-system,system-ui;color:var(--ink3);line-height:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hint{font:500 15px -apple-system,system-ui;color:var(--ink4)}
+.n{font:600 11px -apple-system,system-ui;color:var(--ink5);margin-left:4px}
+.in{animation:in .22s cubic-bezier(.23,1,.32,1)}
+@keyframes in{from{opacity:0;filter:blur(3px)}to{opacity:1;filter:none}}
+
+.kb{position:absolute;left:0;right:0;bottom:0;height:336px;background:var(--kb);padding:6px 3px 0}
+.pred{height:44px;display:flex;align-items:center;font:400 16px -apple-system,system-ui;color:var(--keyInk)}
+.pred span{flex:1;text-align:center}
+.pred span+span{border-left:1px solid var(--key2)}
+.krow{display:flex;justify-content:center;gap:6px;margin:0 0 11px}
+.k{height:43px;flex:0 0 32px;border-radius:7px;background:var(--key);box-shadow:0 1px 0 rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font:400 22px -apple-system,system-ui;color:var(--keyInk)}
+.k.mod{background:var(--key2);flex-basis:44px;font-size:16px}
+.k.space{flex:1 1 auto;font-size:16px}
+.k.ret{flex-basis:92px;font-size:16px;background:#0a84ff;color:#fff}
+.home{position:absolute;bottom:8px;left:50%;width:140px;margin-left:-70px;height:5px;border-radius:3px;background:var(--keyInk);opacity:.85}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="spk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--sp1)"/><stop offset="1" style="stop-color:var(--sp2)"/></linearGradient></defs></svg>
+<div class="wrap">
+  <div class="top"><span class="count" id="count"></span><button class="cap" id="theme">Dark</button></div>
+  <div class="stage">
+    <div><div id="scaler" style="position:relative"><div class="phone" id="phone"></div></div></div>
+    <div class="info">
+      <h1 id="title"></h1>
+      <p class="desc" id="desc"></p>
+      <p class="built" id="built"></p>
+      <div class="ctrls">
+        <div><div class="lbl">Mode (or tap the tabs in the phone)</div><div class="seg" id="modeSeg"></div></div>
+        <div><div class="lbl">State</div><div class="seg" id="stateSeg"></div></div>
+        <div><div class="lbl">First tab is called</div><div class="seg" id="nameSeg"></div></div>
+        <div><div class="lbl">Tab size</div><div class="seg" id="sizeSeg"></div></div>
+      </div>
+      <div class="rate" id="rate"></div>
+      <div class="nav"><button class="cap arrow" id="prev">←</button><button class="cap" id="copy">Copy my response</button><button class="cap arrow" id="next">→</button></div>
+      <textarea id="note" placeholder="Notes on this variant (optional)"></textarea>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+</div>
+<script>
+const NAMES=['My words','In deck','Saved'];
+const MODES=[{k:'mine'},{k:'dict',t:'Dictionary'},{k:'ai',t:'Ask AI'}];
+const STATES=[['empty','Empty'],['typed','Typed'],['long','Long question']];
+const LONG='What’s a single word for missing a time or place you never actually lived through, like feeling nostalgic for the 1920s from old films and books?';
+const TEXT={mine:'lac',dict:'lac',ai:'A word for brief speech'};
+const PH={mine:'Search your words',dict:'Look up a word',ai:'Ask anything…'};
+const COLL={periwinkle:'#5B6BFF',mint:'#00C27A',butter:'#FFBB00',peach:'#FF7A33'};
+const COLL_D={periwinkle:'#7381FF',mint:'#1FD18E',butter:'#FFC61A',peach:'#FF8A4A'};
+const GROUPS=[{name:'Favorites',fav:true,words:['lackadaisical']},{name:'Rhetoric',c:'periwinkle',words:['laconic']},{name:'GRE week 3',c:'mint',words:['lacuna','lachrymose']}];
+const COLLS=[{name:'Favorites',fav:true,n:18},{name:'Rhetoric',c:'periwinkle',n:24},{name:'GRE week 3',c:'mint',n:40},{name:'From books',c:'butter',n:31}];
+const DICT=['lack','lacquer','laconic','lacrosse'];
+const RECENT_DICT=['petrichor','sanguine','obdurate'];
+const RECENT_AI=['Affect vs effect','A word for a short, sharp reply'];
+const STARTERS=['Use it in a sentence','Laconic vs terse','Where does it come from?'];
+const STARTERS_AI=['A single word for this','Make it more formal'];
+
+let st={i:0,mode:'mine',state:'typed',name:0,size:19,theme:'light',ratings:{},notes:{}};
+try{Object.assign(st,JSON.parse(localStorage.getItem('searchModesC')||'{}'))}catch(e){}
+function save(){try{localStorage.setItem('searchModesC',JSON.stringify(st))}catch(e){}}
+
+function sparklePath(){const c=24,reach=21,radius=reach*1.2;const P=[[c,c-reach],[c+reach,c],[c,c+reach],[c-reach,c]];let d=`M${P[0][0]} ${P[0][1]}`;
+  for(let k=0;k<4;k++){const a=P[k],b=P[(k+1)%4];const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];const half=Math.hypot(b[0]-a[0],b[1]-a[1])/2;const out=[mid[0]-c,mid[1]-c],len=Math.hypot(out[0],out[1]);const h=Math.sqrt(radius*radius-half*half);const ce=[mid[0]+out[0]/len*h,mid[1]+out[1]/len*h];const a0=Math.atan2(a[1]-ce[1],a[0]-ce[0]);let dl=Math.atan2(b[1]-ce[1],b[0]-ce[0])-a0;if(dl>Math.PI)dl-=2*Math.PI;else if(dl<-Math.PI)dl+=2*Math.PI;for(let i=1;i<=20;i++){const t=a0+dl*i/20;d+=`L${(ce[0]+Math.cos(t)*radius).toFixed(2)} ${(ce[1]+Math.sin(t)*radius).toFixed(2)}`}}return d+'Z'}
+const SP=sparklePath();
+const spark=(s,muted)=>`<svg width="${s}" height="${s}" viewBox="0 0 48 48" style="flex:0 0 ${s}px;display:inline-block;vertical-align:middle"><path d="${SP}" fill="${muted?'var(--ink4)':'url(#spk)'}"/></svg>`;
+const xmark=`<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 2L10 10M10 2L2 10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+const heart=`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--ink4)" stroke-width="2.4" stroke-linejoin="round"><path d="M12 20.5S3.5 15.2 3.5 9.2A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8.5 2.6c0 6-8.5 11.3-8.5 11.3z"/></svg>`;
+const up=`<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12V2M2.5 6.5L7 2l4.5 4.5"/></svg>`;
+function mix(h,t,k){const a=parseInt(h.slice(1),16),b=parseInt(t.slice(1),16);const ch=(v,s)=>v>>s&255;const m=s=>Math.round(ch(a,s)*(1-k)+ch(b,s)*k);return `rgb(${m(16)},${m(8)},${m(0)})`}
+function mark(c,s){if(!c)return heart;const dark=st.theme==='dark';const base=(dark?COLL_D:COLL)[c];
+  const light=mix(base,'#ffffff',dark?.66:.35),middle=dark?mix(base,'#ffffff',.12):base,deep=mix(base,dark?'#ffffff':'#000000',dark?.1:.22),pale=mix(base,'#ffffff',dark?.8:.64);
+  const T=[[10,24],[24,4],[38,24],[24,44]],F=[pale,light,deep,middle];
+  return `<svg width="${s}" height="${s}" viewBox="0 0 48 48" style="flex:0 0 ${s}px">${F.map((f,i)=>`<path d="M24 24L${T[i][0]} ${T[i][1]}L${T[(i+1)%4][0]} ${T[(i+1)%4][1]}Z" fill="${f}"/>`).join('')}</svg>`}
+const closeBtn=`<button class="circ" aria-label="Close"><span>${xmark}</span></button>`;
+
+function tabs(){return MODES.map(o=>`<span class="tab" data-mode="${o.k}" style="font-size:${st.size}px;margin-right:${Math.round(st.size*.7)}px;color:${o.k===st.mode?'var(--ink)':'var(--ink5)'}">${o.k==='mine'?NAMES[st.name]:o.t}</span>`).join('')}
+function boxText(){const long=st.mode==='ai'&&st.state==='long';
+  if(st.state==='empty')return {html:`<span class="caret"></span>${PH[st.mode]}`,ph:true,size:24};
+  return {html:(long?LONG:TEXT[st.mode])+'<span class="caret"></span>',ph:false,size:long?20:24,lh:long?1.25:1.2};}
+function box(extra){const b=boxText();return `<div class="box"><div class="boxText ${b.ph?'ph':''}" style="font-size:${b.size}px;line-height:${b.lh||1.2}">${b.html}</div>${extra||''}</div>`}
+
+function results(opts){
+  const m=st.mode,s=st.state;opts=opts||{};
+  if(m==='mine'){
+    if(s==='empty')return `<div class="group" style="margin-bottom:2px">Collections</div>`+COLLS.map(c=>`<div class="w dim" style="display:flex;align-items:center;gap:8px">${mark(c.c,16)}${c.name}<span class="n">${c.n}</span></div>`).join('');
+    if(opts.inline)return GROUPS.map(g=>`<div style="display:flex;align-items:baseline;gap:10px;margin-bottom:6px"><span class="group" style="flex:0 0 auto;transform:translateY(-1px)">${mark(g.c,13)}${g.name}</span><span class="w">${g.words.join('<span style="color:var(--ink5)"> · </span>')}</span></div>`).join('');
+    return GROUPS.map((g,i)=>`<div class="group" style="margin:${i?10:0}px 0 0">${mark(g.c,13)}${g.name}</div>${g.words.map(w=>`<div class="w">${w}</div>`).join('')}`).join('');
+  }
+  if(m==='dict'){
+    if(s==='empty')return `<div class="group" style="margin-bottom:2px">Recent</div>`+RECENT_DICT.map(w=>`<div class="w dim">${w}</div>`).join('');
+    if(opts.inline)return `<div class="w" style="line-height:30px">${DICT.map((w,i)=>`<span style="color:${i?'var(--ink3)':'var(--ink)'}">${w}</span>`).join('<span style="color:var(--ink5)"> · </span>')}</div>`;
+    return DICT.map((w,i)=>`<div class="w ${i?'dim':''}">${w}</div>`).join('');
+  }
+  if(s==='empty')return `<div class="group" style="margin-bottom:2px">Recent</div>`+RECENT_AI.map(q=>`<div class="p">${q}</div>`).join('');
+  if(s==='long')return '';
+  return STARTERS_AI.concat(['Use it in a sentence']).map(q=>`<div class="p" style="display:flex;align-items:center;gap:7px">${spark(12,true)}${q}</div>`).join('');
+}
+function askBtn(){if(st.mode!=='ai'||st.state==='empty')return '';
+  return `<div style="position:absolute;right:10px;bottom:10px;height:44px;padding:0 18px;border-radius:999px;background:var(--control);display:flex;align-items:center;gap:7px;font:600 15px -apple-system,system-ui;color:var(--ink)">${spark(18)}Ask</div>`}
+
+function v1(){
+  return `<div class="grab"><i></i></div>
+  <div style="display:flex;align-items:center;padding:0 10px 0 20px;margin-top:-8px;height:44px"><div class="tabs">${tabs()}</div>${closeBtn}</div>
+  <div style="padding:8px 10px 0">${box()}</div>
+  <div class="res fadeBottom in" style="padding:14px 26px 0">${results()}</div>${askBtn()}`;
+}
+function v2(){
+  return `<div class="grab"><i></i></div>
+  <div style="display:flex;align-items:center;padding:0 10px 0 20px;margin-top:-8px;height:44px"><div class="tabs">${tabs()}</div>${closeBtn}</div>
+  <div style="padding:8px 10px 0">${box()}</div>
+  <div class="res fadeBottom in" style="padding:16px 26px 0">${results({inline:true})}</div>${askBtn()}`;
+}
+function v3(){
+  const send=st.mode==='ai'&&st.state!=='empty'?`<div style="flex:0 0 32px;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--sheet);display:flex;align-items:center;justify-content:center;align-self:flex-end">${up}</div>`:'';
+  return `<div class="grab"><i></i></div>
+  <div style="display:flex;align-items:center;padding:0 10px 0 20px;margin-top:-8px;height:44px"><div class="tabs">${tabs()}</div>${closeBtn}</div>
+  <div class="res fadeBottom in" style="padding:8px 26px 0">${results()}</div>
+  <div style="padding:8px 10px 10px"><div style="border-radius:22px;overflow:hidden">${box(send).replace('border-radius:18px','')}</div></div>`;
+}
+const OPTIONS=[
+  {t:'C1. Search box under the tabs, plain list',fn:v1,
+   d:'Smaller tabs. The rounded row is now the search box, and the results are plain 17 pt text with no row backgrounds. My words groups the hits under their collections, with no meanings. Ask AI shows two or three small 15 pt starters; a long question grows the box and the starters step aside.',
+   b:'Built from: Theme.row box (18 pt corners), 24 pt bold text (20 pt once a question is long), 13 pt ink4 collection captions with CollectionMark, 15 pt ink3 starters with a muted sparkle, today’s Ask capsule in the corner.'},
+  {t:'C2. Search box under the tabs, results on one line',fn:v2,
+   d:'Same top as C1, but the results are even quieter: each collection is a single line (“Rhetoric  laconic”), and dictionary matches run together separated by “·”. More results fit, and the sheet stays almost empty.',
+   b:'Built from: the same Theme.row box, “·” separators as in the app’s labels, CollectionMark at 13 pt, 17 pt medium words.'},
+  {t:'C3. Search box at the bottom, like a composer',fn:v3,
+   d:'Tabs stay at the top, but the search box sits at the bottom of the sheet, right above the keyboard and close to your thumbs, the way the Ask panel’s composer does. A long question grows upward; in Ask AI a round send button appears inside the box.',
+   b:'Built from: a Theme.row box inset 10 pt so its 22 pt corners sit concentric with the sheet’s 32 pt corners, the same plain grouped list, a filled ink send circle.'},
+];
+
+function keyboard(){
+  const rows=['qwertyuiop','asdfghjkl','zxcvbnm'];
+  const pred=st.state==='empty'?['I','The','I’m']:st.mode==='ai'?['books','films','novels']:['lace','lack','lacy'];
+  return `<div class="kb"><div class="pred">${pred.map(p=>`<span>${p}</span>`).join('')}</div>
+  ${rows.slice(0,2).map(r=>`<div class="krow">${[...r].map(c=>`<div class="k">${c}</div>`).join('')}</div>`).join('')}
+  <div class="krow"><div class="k mod">⇧</div><div style="width:4px"></div>${[...rows[2]].map(c=>`<div class="k">${c}</div>`).join('')}<div style="width:4px"></div><div class="k mod">⌫</div></div>
+  <div class="krow"><div class="k mod" style="flex-basis:92px">123</div><div class="k space">space</div><div class="k ret">${st.mode==='ai'?'send':'search'}</div></div><div class="home"></div></div>`;
+}
+function segHTML(id,items,cur,cb){const el=document.getElementById(id);el.innerHTML=items.map(([v,t])=>`<button class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('');[...el.children].forEach((b,j)=>b.onclick=()=>{cb(items[j][0]);save();render()})}
+function render(){
+  document.documentElement.dataset.theme=st.theme;
+  document.getElementById('theme').textContent=st.theme==='light'?'Dark':'Light';
+  if(st.state==='long'&&st.mode!=='ai')st.mode='ai';
+  const o=OPTIONS[st.i];
+  document.getElementById('count').textContent=`${st.i+1} / ${OPTIONS.length}`;
+  document.getElementById('title').textContent=o.t;document.getElementById('desc').textContent=o.d;document.getElementById('built').textContent=o.b;
+  document.getElementById('phone').innerHTML=`<div class="status"><span>9:41</span><span style="font-size:15px">●●● ◔ ▭</span></div><div class="island"></div><div class="deck"><div class="deckWord">ebullient</div></div><div class="fog"></div><div class="sheet">${o.fn()}</div>${keyboard()}`;
+  document.querySelectorAll('#phone [data-mode]').forEach(el=>el.addEventListener('click',()=>{st.mode=el.dataset.mode;if(st.mode!=='ai'&&st.state==='long')st.state='typed';save();render()}));
+  segHTML('modeSeg',[['mine',NAMES[st.name]],['dict','Dictionary'],['ai','Ask AI']],st.mode,v=>{st.mode=v;if(v!=='ai'&&st.state==='long')st.state='typed'});
+  segHTML('stateSeg',STATES,st.state,v=>{st.state=v;if(v==='long')st.mode='ai'});
+  segHTML('nameSeg',NAMES.map((n,i)=>[i,n]),st.name,v=>st.name=v);
+  segHTML('sizeSeg',[[17,'17 pt'],[19,'19 pt'],[22,'22 pt (round 1)']],st.size,v=>st.size=v);
+  const R=['😡','👎','😐','👍','😍'];
+  document.getElementById('rate').innerHTML=R.map(e=>`<button class="${st.ratings[st.i]===e?'on':''}">${e}</button>`).join('');
+  document.querySelectorAll('#rate button').forEach((b,j)=>b.onclick=()=>{st.ratings[st.i]=st.ratings[st.i]===R[j]?undefined:R[j];save();render()});
+  document.getElementById('note').value=st.notes[st.i]||'';
+  fit();
+}
+function fit(){const s=Math.max(.5,Math.min(1,(window.innerHeight-90)/844,(window.innerWidth-40)/390));const p=document.getElementById('phone');p.style.transform=`scale(${s})`;const sc=document.getElementById('scaler');sc.style.width=390*s+'px';sc.style.height=844*s+'px'}
+window.addEventListener('resize',fit);
+document.getElementById('note').addEventListener('input',e=>{st.notes[st.i]=e.target.value;save()});
+document.getElementById('prev').onclick=()=>{st.i=(st.i+OPTIONS.length-1)%OPTIONS.length;save();render()};
+document.getElementById('next').onclick=()=>{st.i=(st.i+1)%OPTIONS.length;save();render()};
+document.getElementById('theme').onclick=()=>{st.theme=st.theme==='light'?'dark':'light';save();render()};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowRight')next.click();if(e.key==='ArrowLeft')prev.click()});
+document.getElementById('copy').onclick=async()=>{
+  const lines=OPTIONS.map((o,i)=>`${o.t}: ${st.ratings[i]||'—'}${st.notes[i]?' — '+st.notes[i]:''}`);
+  const text=`Search modes C, round 2\nFirst tab: ${NAMES[st.name]} · Tab size: ${st.size} pt\n`+lines.join('\n');
+  try{await navigator.clipboard.writeText(text)}catch(e){const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove()}
+  const el=document.getElementById('toast');el.textContent='Copied';setTimeout(()=>el.textContent='',1600)};
+render();
+</script></body></html>

@@ -4,21 +4,23 @@ import SwiftUI
 struct CardHeart: View {
     var size: CGFloat = 44
     let arriving: Bool
+    var pink = false
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown: Bool
 
-    init(size: CGFloat = 44, arriving: Bool) {
+    init(size: CGFloat = 44, arriving: Bool, pink: Bool = false) {
         self.size = size
         self.arriving = arriving
+        self.pink = pink
         _shown = State(initialValue: !arriving)
     }
 
     private static let entrance = Animation.spring(duration: 0.55, bounce: 0)
 
     var body: some View {
-        let ink = SectionMotif.inkHeart(dark: scheme == .dark)
+        let ink = pink ? SectionMotif.pinkHeart(dark: scheme == .dark) : SectionMotif.inkHeart(dark: scheme == .dark)
         ZStack(alignment: .topLeading) {
             ForEach(HeartCell.cells, id: \.self) { cell in
                 let (row, column) = (cell / 5, cell % 5)

@@ -6,7 +6,24 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		741D0F77F658C815C010EA50 /* VoiceGlowKit in Frameworks */ = {isa = PBXBuildFile; productRef = 8C845466965C3342A5672820 /* VoiceGlowKit */; };
+		FCAAFCBD421A983D8A31CF85 /* AskAIFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A00E3A63EA18A331CA99B85 /* AskAIFlowTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		50605038C2A8ED7F2302A446 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9B00E138640B22499769B856 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 342A44BB17A3C3C83ED69A3B;
+			remoteInfo = Vocab;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
+		26EEE92DA79997D044467F98 /* VocabUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VocabUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		2A00E3A63EA18A331CA99B85 /* AskAIFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskAIFlowTests.swift; sourceTree = "<group>"; };
 		6156A7C671825C619B1A3676 /* Vocab.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Vocab.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CDDBEE888570828338F528CF /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -23,12 +40,32 @@
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
+/* Begin PBXFrameworksBuildPhase section */
+		25919A85CAD6A7DC8CB1E4B7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				741D0F77F658C815C010EA50 /* VoiceGlowKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
 /* Begin PBXGroup section */
+		10FE520324A9FD9C727C60FC /* VocabUITests */ = {
+			isa = PBXGroup;
+			children = (
+				2A00E3A63EA18A331CA99B85 /* AskAIFlowTests.swift */,
+			);
+			path = VocabUITests;
+			sourceTree = "<group>";
+		};
 		5C8D43C86D2F688452D1D91B = {
 			isa = PBXGroup;
 			children = (
 				C81DB06DEB3C8AAD21F9A222 /* Config */,
 				5790DD1953A53B240B0FFA08 /* Vocab */,
+				10FE520324A9FD9C727C60FC /* VocabUITests */,
 				A54B523C48E92EC2C3357778 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -37,6 +74,7 @@
 			isa = PBXGroup;
 			children = (
 				6156A7C671825C619B1A3676 /* Vocab.app */,
+				26EEE92DA79997D044467F98 /* VocabUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -58,6 +96,7 @@
 			buildPhases = (
 				0B15E44CA269FAEA9A98282B /* Sources */,
 				2119FC898E4EAEFB431F1559 /* Resources */,
+				25919A85CAD6A7DC8CB1E4B7 /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -68,10 +107,29 @@
 			);
 			name = Vocab;
 			packageProductDependencies = (
+				8C845466965C3342A5672820 /* VoiceGlowKit */,
 			);
 			productName = Vocab;
 			productReference = 6156A7C671825C619B1A3676 /* Vocab.app */;
 			productType = "com.apple.product-type.application";
+		};
+		C61720E7090CD5F0C27B1498 /* VocabUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 65D71B5438F38286F4136A90 /* Build configuration list for PBXNativeTarget "VocabUITests" */;
+			buildPhases = (
+				18E4682D11CF8C49557ACFE0 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AB4ED65810661F605FFC9DD3 /* PBXTargetDependency */,
+			);
+			name = VocabUITests;
+			packageProductDependencies = (
+			);
+			productName = VocabUITests;
+			productReference = 26EEE92DA79997D044467F98 /* VocabUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
 
@@ -86,6 +144,11 @@
 						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 					};
+					C61720E7090CD5F0C27B1498 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+						TestTargetID = 342A44BB17A3C3C83ED69A3B;
+					};
 				};
 			};
 			buildConfigurationList = A33E20913C61BF111769DEFA /* Build configuration list for PBXProject "Vocab" */;
@@ -97,12 +160,16 @@
 			);
 			mainGroup = 5C8D43C86D2F688452D1D91B;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				519E8996E7C1420A65E6FF2F /* XCRemoteSwiftPackageReference "Libraries.dev" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A54B523C48E92EC2C3357778 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				342A44BB17A3C3C83ED69A3B /* Vocab */,
+				C61720E7090CD5F0C27B1498 /* VocabUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -125,7 +192,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		18E4682D11CF8C49557ACFE0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FCAAFCBD421A983D8A31CF85 /* AskAIFlowTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		AB4ED65810661F605FFC9DD3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 342A44BB17A3C3C83ED69A3B /* Vocab */;
+			targetProxy = 50605038C2A8ED7F2302A446 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		15C972BF9CC01CD4E0793989 /* Release */ = {
@@ -232,6 +315,46 @@
 			};
 			name = Debug;
 		};
+		59980A6B808C8552C13AF6F4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CDDBEE888570828338F528CF /* Base.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.atharvan16.vocab.uitests;
+				SDKROOT = iphoneos;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Vocab;
+			};
+			name = Debug;
+		};
+		AE70CD3F4D5505E0E0B64593 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CDDBEE888570828338F528CF /* Base.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.atharvan16.vocab.uitests;
+				SDKROOT = iphoneos;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Vocab;
+			};
+			name = Release;
+		};
 		FCB949E0FA6A086EBFC93B39 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -309,6 +432,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		65D71B5438F38286F4136A90 /* Build configuration list for PBXNativeTarget "VocabUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				59980A6B808C8552C13AF6F4 /* Debug */,
+				AE70CD3F4D5505E0E0B64593 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		A33E20913C61BF111769DEFA /* Build configuration list for PBXProject "Vocab" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -319,6 +451,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		519E8996E7C1420A65E6FF2F /* XCRemoteSwiftPackageReference "Libraries.dev" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Jakubantalik/Libraries.dev";
+			requirement = {
+				branch = main;
+				kind = branch;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		8C845466965C3342A5672820 /* VoiceGlowKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 519E8996E7C1420A65E6FF2F /* XCRemoteSwiftPackageReference "Libraries.dev" */;
+			productName = VoiceGlowKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 9B00E138640B22499769B856 /* Project object */;
 }

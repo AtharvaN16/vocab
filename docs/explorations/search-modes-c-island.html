@@ -1,0 +1,284 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Search From Island</title>
+<style>
+:root{
+  --page:#f6f6f6;--card:#e4e4e4;--control:#d5d5d5;--row:#eeeeee;--sheet:#ffffff;
+  --ink:#121212;--ink2:#333333;--ink3:#595959;--ink4:#808080;--ink5:#adadad;
+  --sp1:#B488F2;--sp2:#62259F;--kb:#d1d4db;--key:#ffffff;--key2:#aeb3be;--keyInk:#121212;--shadow:rgba(0,0,0,.18);
+}
+:root[data-theme="dark"]{
+  --page:#000000;--card:#1c1c1c;--control:#292929;--row:#292929;--sheet:#1c1c1c;
+  --ink:#f5f5f5;--ink2:#cccccc;--ink3:#999999;--ink4:#6b6b6b;--ink5:#424242;
+  --sp1:#E8D5FF;--sp2:#9D6EDD;--kb:#262628;--key:#5c5c5f;--key2:#3b3b3d;--keyInk:#f5f5f5;--shadow:rgba(0,0,0,.6);
+}
+.island-ink{--ink:#f5f5f5;--ink2:#cccccc;--ink3:#999999;--ink4:#6b6b6b;--ink5:#4a4a4a;--row:rgba(255,255,255,.14);--control:rgba(255,255,255,.14);--sp1:#E8D5FF;--sp2:#9D6EDD}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--page);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+button{font-family:inherit;color:inherit}
+.wrap{max-width:1000px;margin:0 auto;padding:18px 16px 40px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.count{color:var(--ink4);font-weight:600;font-variant-numeric:tabular-nums}
+.cap{border:0;border-radius:999px;background:var(--control);color:var(--ink);font:600 15px -apple-system,system-ui;height:44px;padding:0 18px;cursor:pointer}
+.stage{display:flex;gap:28px;align-items:flex-start;margin-top:12px}
+.info{flex:1;min-width:0;padding-top:8px}
+h1{font-size:28px;margin:0 0 8px;letter-spacing:-.4px}
+.desc{color:var(--ink3);margin:0 0 12px;font-size:16px}
+.built{color:var(--ink4);font-size:14px;margin:0 0 14px}
+.lbl{color:var(--ink4);font:600 13px -apple-system,system-ui;margin:0 0 4px 4px}
+.ctrls{display:flex;flex-direction:column;gap:10px;margin:0 0 6px}
+.seg{display:inline-flex;padding:4px;background:var(--row);border-radius:999px;flex-wrap:wrap}
+.seg button{border:0;background:none;height:34px;padding:0 14px;border-radius:999px;font:600 14px -apple-system,system-ui;color:var(--ink3);cursor:pointer}
+.seg button.on{background:var(--sheet);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.rate{display:flex;gap:10px;margin:16px 0 6px}
+.rate button{font-size:28px;width:54px;height:54px;border-radius:999px;border:0;background:var(--control);cursor:pointer;opacity:.5}
+.rate button.on{opacity:1;outline:3px solid var(--ink)}
+.nav{display:flex;gap:10px;align-items:center;margin-top:12px}
+.arrow{width:56px;font-size:20px}
+textarea{width:100%;margin-top:12px;min-height:64px;border-radius:16px;border:0;background:var(--card);color:var(--ink);padding:12px;font:15px -apple-system,system-ui;resize:vertical}
+.toast{color:var(--ink4);font-size:14px;height:20px;margin-top:6px}
+@media (max-width:760px){.stage{flex-direction:column;align-items:center}.info{width:100%}}
+
+.phone{width:390px;height:844px;position:relative;overflow:hidden;border-radius:54px;background:var(--page);box-shadow:0 0 0 10px #0b0b0b,0 0 0 11px #333,0 20px 60px rgba(0,0,0,.25);transform-origin:top left}
+.status{position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:6px 34px 0 46px;font:600 17px -apple-system,system-ui;z-index:1}
+.status.notch{height:44px;padding:4px 30px 0 40px;font-size:15px}
+.island{position:absolute;top:11px;left:133px;width:124px;height:36px;border-radius:18px;background:#000;z-index:2}
+.notchShape{position:absolute;top:0;left:83px;width:224px;height:31px;background:#000;border-radius:0 0 22px 22px;z-index:6}
+.deck{position:absolute;left:24px;right:24px;top:110px;height:520px;border-radius:28px;background:var(--card)}
+.deckWord{position:absolute;left:28px;top:36px;font:700 44px -apple-system,system-ui;letter-spacing:-.6px}
+.fog{position:absolute;inset:0;background:var(--page);opacity:0;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.panel{position:absolute;z-index:5;overflow:hidden;will-change:left,top,width,height}
+.panel .bgBlack{position:absolute;inset:0}
+.panel .bgSheet{position:absolute;inset:0;background:var(--sheet)}
+.panel .inner{position:absolute;left:0;top:0;width:374px}
+.circ{width:44px;height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:0;cursor:pointer}
+.circ span{width:32px;height:32px;border-radius:50%;background:var(--control);display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.tab{cursor:pointer;font-weight:600;letter-spacing:-.2px;height:34px;padding:0 12px;border-radius:999px;display:flex;align-items:center;white-space:nowrap;transition:background .3s cubic-bezier(.2,.9,.3,1),color .3s cubic-bezier(.2,.9,.3,1)}
+.field{font-weight:700;color:var(--ink);letter-spacing:-.2px}
+.field.ph{color:var(--ink4)}
+.caret{display:inline-block;width:2.5px;height:1.05em;background:#0a84ff;margin:0 1px;border-radius:2px;vertical-align:-.15em;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.wr{display:flex;align-items:baseline;justify-content:space-between;gap:12px;line-height:32px}
+.wr b{font:500 17px/32px -apple-system,system-ui;color:var(--ink)}
+.wr i{font:500 14px/32px -apple-system,system-ui;font-style:normal;color:var(--ink4);white-space:nowrap}
+.w{font:500 17px/32px -apple-system,system-ui;color:var(--ink)}
+.w.dim{color:var(--ink3)}
+.p{font:500 15px/30px -apple-system,system-ui;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:7px}
+.cap2{font:500 13px -apple-system,system-ui;color:var(--ink4);margin-bottom:2px}
+
+.kb{position:absolute;left:0;right:0;bottom:0;height:336px;background:var(--kb);padding:6px 3px 0;z-index:4;transform:translateY(100%)}
+.pred{height:44px;display:flex;align-items:center;font:400 16px -apple-system,system-ui;color:var(--keyInk)}
+.pred span{flex:1;text-align:center}
+.pred span+span{border-left:1px solid var(--key2)}
+.krow{display:flex;justify-content:center;gap:6px;margin:0 0 11px}
+.k{height:43px;flex:0 0 32px;border-radius:7px;background:var(--key);box-shadow:0 1px 0 rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font:400 22px -apple-system,system-ui;color:var(--keyInk)}
+.k.mod{background:var(--key2);flex-basis:44px;font-size:16px}
+.k.space{flex:1 1 auto;font-size:16px}
+.k.ret{flex-basis:92px;font-size:16px;background:#0a84ff;color:#fff}
+.home{position:absolute;bottom:8px;left:50%;width:140px;margin-left:-70px;height:5px;border-radius:3px;background:var(--keyInk);opacity:.85;z-index:7}
+.searchFab{position:absolute;right:24px;bottom:40px;width:56px;height:56px;border-radius:50%;background:var(--control);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3;border:0}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="spk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--sp1)"/><stop offset="1" style="stop-color:var(--sp2)"/></linearGradient></defs></svg>
+<div class="wrap">
+  <div class="top"><span class="count" id="count"></span><button class="cap" id="theme">Dark</button></div>
+  <div class="stage">
+    <div><div id="scaler" style="position:relative"><div class="phone" id="phone"></div></div></div>
+    <div class="info">
+      <h1 id="title"></h1>
+      <p class="desc" id="desc"></p>
+      <p class="built" id="built"></p>
+      <div class="row" style="margin-bottom:12px"><button class="cap" id="replay">Replay entry</button><button class="cap" id="closeIt">Close</button></div>
+      <div class="ctrls">
+        <div><div class="lbl">Phone</div><div class="seg" id="phoneSeg"></div></div>
+        <div><div class="lbl">Speed</div><div class="seg" id="speedSeg"></div></div>
+        <div><div class="lbl">Mode (or tap the tabs in the phone)</div><div class="seg" id="modeSeg"></div></div>
+        <div><div class="lbl">State</div><div class="seg" id="stateSeg"></div></div>
+        <div><div class="lbl">First tab is called</div><div class="seg" id="nameSeg"></div></div>
+      </div>
+      <div class="rate" id="rate"></div>
+      <div class="nav"><button class="cap arrow" id="prev">←</button><button class="cap" id="copy">Copy my response</button><button class="cap arrow" id="next">→</button></div>
+      <textarea id="note" placeholder="Notes on this finish (optional)"></textarea>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+</div>
+<script>
+const NAMES=['My words','In deck','Saved'];
+const STATES=[['empty','Empty'],['typed','Typed'],['long','Long question']];
+const LONG='What’s a single word for missing a time or place you never actually lived through, like feeling nostalgic for the 1920s from old films and books?';
+const TEXT={mine:'lac',dict:'lac',ai:'A word for brief speech'};
+const PH={mine:'Search your words',dict:'Look up a word',ai:'Ask anything…'};
+const MINE=[['lackadaisical','Favorites'],['laconic','Rhetoric'],['lacuna','GRE week 3'],['lachrymose','GRE week 3'],['lacquer','']];
+const RECENT_MINE=[['petrichor','From books'],['sanguine','Favorites'],['obdurate','GRE week 3']];
+const DICT=['lack','lacquer','laconic','lacrosse'];
+const RECENT_DICT=['petrichor','sanguine','obdurate'];
+const RECENT_AI=['Affect vs effect','A word for a short, sharp reply'];
+const STARTERS=['A single word for this','Make it more formal','Use it in a sentence'];
+const FINISHES=[
+  {k:'black',t:'A. Stays island black',
+   d:'The island stretches down into the search panel and stays black, fading to a dark grey at the bottom, like the reference. The panel covers the status bar while it is open. Its text uses the dark-mode inks in both themes.',
+   b:'Panel: #000 into #2e2e2e, 46 pt top corners (concentric with the screen’s 54 pt at an 8 pt inset), 32 pt bottom corners like the sheet. Active tab: white at 14% capsule.'},
+  {k:'sheet',t:'B. Leaves the island, lands as the sheet',
+   d:'Same morph out of the island, but the black only lasts while the shape is moving: as it settles it cross-fades to the sheet colour (white in light mode, 0.11 grey in dark), so the open panel matches every other sheet in the app.',
+   b:'Panel: black during the spring, cross-fades to Theme.sheet over the last half of the morph. Active tab: Theme.row capsule. Inks follow the theme.'},
+];
+
+let st={i:0,mode:'mine',state:'typed',name:0,theme:'light',phone:'di',speed:1,ratings:{},notes:{}};
+try{Object.assign(st,JSON.parse(localStorage.getItem('searchIsland')||'{}'))}catch(e){}
+function save(){try{localStorage.setItem('searchIsland',JSON.stringify(st))}catch(e){}}
+
+function sparklePath(){const c=24,reach=21,radius=reach*1.2;const P=[[c,c-reach],[c+reach,c],[c,c+reach],[c-reach,c]];let d=`M${P[0][0]} ${P[0][1]}`;
+  for(let k=0;k<4;k++){const a=P[k],b=P[(k+1)%4];const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];const half=Math.hypot(b[0]-a[0],b[1]-a[1])/2;const out=[mid[0]-c,mid[1]-c],len=Math.hypot(out[0],out[1]);const h=Math.sqrt(radius*radius-half*half);const ce=[mid[0]+out[0]/len*h,mid[1]+out[1]/len*h];const a0=Math.atan2(a[1]-ce[1],a[0]-ce[0]);let dl=Math.atan2(b[1]-ce[1],b[0]-ce[0])-a0;if(dl>Math.PI)dl-=2*Math.PI;else if(dl<-Math.PI)dl+=2*Math.PI;for(let i=1;i<=20;i++){const t=a0+dl*i/20;d+=`L${(ce[0]+Math.cos(t)*radius).toFixed(2)} ${(ce[1]+Math.sin(t)*radius).toFixed(2)}`}}return d+'Z'}
+const SP=sparklePath();
+const spark=(s,muted)=>`<svg width="${s}" height="${s}" viewBox="0 0 48 48" style="flex:0 0 ${s}px;display:inline-block;vertical-align:middle"><path d="${SP}" fill="${muted?'var(--ink4)':'url(#spk)'}"/></svg>`;
+const xmark=`<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 2L10 10M10 2L2 10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+const glass=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>`;
+
+function content(){
+  const m=st.mode,s=st.state,long=m==='ai'&&s==='long';
+  const tabs=[['mine',NAMES[st.name]],['dict','Dictionary'],['ai','Ask AI']].map(([k,t])=>`<span class="tab" data-mode="${k}" style="font-size:19px;background:${k===m?'var(--row)':'transparent'};color:${k===m?'var(--ink)':'var(--ink5)'}">${t}</span>`).join('');
+  const fieldTxt=s==='empty'?`<span class="caret"></span>${PH[m]}`:(long?LONG:TEXT[m])+'<span class="caret"></span>';
+  let res='';
+  if(m==='mine'){
+    const list=s==='empty'?RECENT_MINE:MINE;
+    res=(s==='empty'?`<div class="cap2">Recently saved</div>`:'')+list.map(([w,c])=>`<div class="wr"><b>${w}</b><i>${c}</i></div>`).join('');
+  } else if(m==='dict'){
+    res=s==='empty'?`<div class="cap2">Recent</div>`+RECENT_DICT.map(w=>`<div class="w dim">${w}</div>`).join(''):DICT.map((w,i)=>`<div class="w ${i?'dim':''}">${w}</div>`).join('');
+  } else {
+    if(s==='empty')res=`<div class="cap2">Recent</div>`+RECENT_AI.map(q=>`<div class="p">${q}</div>`).join('');
+    else if(s==='typed')res=STARTERS.map(q=>`<div class="p">${spark(12,true)}${q}</div>`).join('');
+  }
+  const ask=m==='ai'&&s!=='empty'?`<div style="display:flex;justify-content:flex-end;padding:0 10px 10px"><div style="height:44px;padding:0 18px;border-radius:999px;background:var(--control);display:flex;align-items:center;gap:7px;font:600 15px -apple-system,system-ui;color:var(--ink)">${spark(18)}Ask</div></div>`:'';
+  return `<div style="padding:56px 10px 0 10px;display:flex;align-items:center;gap:2px"><div style="flex:1;display:flex;gap:2px">${tabs}</div><button class="circ" id="pClose"><span>${xmark}</span></button></div>
+    <div class="field ${s==='empty'?'ph':''}" style="padding:12px 22px 0;font-size:${long?20:24}px;line-height:${long?1.25:1.2}">${fieldTxt}</div>
+    <div style="padding:${res?14:0}px 22px ${ask?8:20}px">${res}</div>${ask}`;
+}
+
+function keyboard(){
+  const rows=['qwertyuiop','asdfghjkl','zxcvbnm'];
+  const pred=st.state==='empty'?['I','The','I’m']:st.mode==='ai'?['books','films','novels']:['lace','lack','lacy'];
+  return `<div class="kb" id="kb"><div class="pred">${pred.map(p=>`<span>${p}</span>`).join('')}</div>
+  ${rows.slice(0,2).map(r=>`<div class="krow">${[...r].map(c=>`<div class="k">${c}</div>`).join('')}</div>`).join('')}
+  <div class="krow"><div class="k mod">⇧</div><div style="width:4px"></div>${[...rows[2]].map(c=>`<div class="k">${c}</div>`).join('')}<div style="width:4px"></div><div class="k mod">⌫</div></div>
+  <div class="krow"><div class="k mod" style="flex-basis:92px">123</div><div class="k space">space</div><div class="k ret">${st.mode==='ai'?'send':'search'}</div></div></div>`;
+}
+
+const KB_TOP=844-336, MAXH=KB_TOP-8-8;
+function restRect(){return st.phone==='di'?{x:133,y:11,w:124,h:36,rt:18,rb:18}:{x:133,y:4,w:124,h:36,rt:18,rb:18}}
+function openRect(h){return {x:8,y:8,w:374,h:Math.min(h,MAXH),rt:46,rb:32}}
+let P=0,V=0,target=0,from=null,to=null,raf=0,last=0,isOpen=false,preFade=1,preTarget=1,resizing=false;
+
+function lerp(a,b,t){return a+(b-a)*t}
+function clamp(x,a=0,b=1){return Math.max(a,Math.min(b,x))}
+function apply(){
+  const panel=document.getElementById('panel');if(!panel)return;
+  const t=P;const tm=resizing?1:P;const r={};for(const k of ['x','y','w','h','rt','rb'])r[k]=lerp(from[k],to[k],t);
+  const rt=Math.min(r.rt,r.h/2),rb=Math.min(r.rb,r.h/2);
+  panel.style.left=r.x+'px';panel.style.top=r.y+'px';panel.style.width=r.w+'px';panel.style.height=r.h+'px';
+  panel.style.borderRadius=`${rt}px ${rt}px ${rb}px ${rb}px`;
+  panel.style.boxShadow=`0 8px 24px rgba(0,0,0,${(.18*clamp(tm)).toFixed(3)})`;
+  const notchMock=st.phone==='notch';
+  panel.style.opacity=notchMock?preFade:1;
+  const inner=panel.querySelector('.inner');
+  const a=clamp((tm-.45)/.4);
+  inner.style.opacity=a;inner.style.filter=`blur(${((1-a)*6).toFixed(2)}px)`;
+  inner.style.transform=`translateX(${(r.w-374)/2}px) scale(${lerp(.96,1,a)})`;inner.style.transformOrigin='50% 0';
+  const black=panel.querySelector('.bgBlack');
+  black.style.opacity=FINISHES[st.i].k==='sheet'?(1-clamp((tm-.5)/.4)):1;
+  document.getElementById('status').style.opacity=1-clamp(tm*2.5);
+  document.querySelector('.fog').style.opacity=(.7*clamp(tm)).toFixed(3);
+}
+function step(now){
+  const sp=st.speed;const dt=Math.min(.05,(now-last)/1000)/sp;last=now;
+  const dur=.5,bounce=.18,w=2*Math.PI/dur,z=1-bounce;
+  let n=Math.ceil(dt/(1/480));const h=dt/n;
+  for(let i=0;i<n;i++){const acc=w*w*(target-P)-2*z*w*V;V+=acc*h;P+=V*h}
+  const fadeSpeed=1/.12;
+  if(preFade<preTarget)preFade=Math.min(preTarget,preFade+dt*fadeSpeed);else if(preFade>preTarget)preFade=Math.max(preTarget,preFade-dt*fadeSpeed);
+  apply();
+  const settled=Math.abs(target-P)<.0005&&Math.abs(V)<.001&&preFade===preTarget;
+  if(settled){P=target;apply();raf=0;if(onSettle){const f=onSettle;onSettle=null;f()}return}
+  raf=requestAnimationFrame(step);
+}
+let onSettle=null;
+function run(){if(!raf){last=performance.now();raf=requestAnimationFrame(step)}}
+function measure(){const inner=document.querySelector('#panel .inner');return inner.offsetHeight}
+function setKb(open){const kb=document.getElementById('kb');const d=(open?.35:.28)*st.speed;kb.style.transition=`transform ${d}s cubic-bezier(.2,.9,.2,1)`;kb.style.transform=open?'translateY(0)':'translateY(100%)'}
+function openPanel(){
+  const sp=st.speed;isOpen=true;resizing=false;
+  from=restRect();to=openRect(measure());P=0;V=0;
+  const go=()=>{target=1;run();setTimeout(()=>setKb(true),60*sp)};
+  if(st.phone==='notch'){preFade=0;preTarget=1;target=0;run();setTimeout(go,130*sp)}else{preFade=1;preTarget=1;go()}
+}
+function closePanel(){
+  isOpen=false;resizing=false;setKb(false);
+  const cur={};for(const k of ['x','y','w','h','rt','rb'])cur[k]=lerp(from[k],to[k],P);
+  to=cur;from=restRect();P=1;V=0;target=0;
+  if(st.phone==='notch')onSettle=()=>{preTarget=0;run()};
+  run();
+}
+function buildPhone(){
+  const f=FINISHES[st.i];
+  const black=f.k==='black'?'linear-gradient(180deg,#000 0%,#000 45%,#2e2e2e 100%)':'#000';
+  const notch=st.phone==='notch';
+  document.getElementById('phone').innerHTML=`
+    <div class="status ${notch?'notch':''}" id="status"><span>9:41</span><span style="font-size:15px">●●● ◔ ▭</span></div>
+    ${notch?'<div class="notchShape"></div>':'<div class="island"></div>'}
+    <div class="deck"><div class="deckWord">ebullient</div></div>
+    <button class="searchFab" id="fab" aria-label="Search">${glass}</button>
+    <div class="fog"></div>
+    <div class="panel ${f.k==='black'?'island-ink':''}" id="panel">${f.k==='sheet'?'<div class="bgSheet"></div>':''}<div class="bgBlack" style="background:${black}"></div><div class="inner">${content()}</div></div>
+    ${keyboard()}<div class="home"></div>`;
+  if(notch)document.querySelector('.phone').style.borderRadius='44px';else document.querySelector('.phone').style.borderRadius='54px';
+  wireInner();
+  document.getElementById('fab').onclick=()=>{if(!isOpen)openPanel()};
+}
+function wireInner(){
+  document.querySelectorAll('#panel [data-mode]').forEach(el=>el.onclick=()=>{st.mode=el.dataset.mode;if(st.mode!=='ai'&&st.state==='long')st.state='typed';save();refreshContent()});
+  const c=document.getElementById('pClose');if(c)c.onclick=()=>closePanel();
+}
+function refreshContent(){
+  document.querySelector('#panel .inner').innerHTML=content();wireInner();
+  const kb=document.getElementById('kb');const t=kb.style.transform,tr=kb.style.transition;kb.outerHTML=keyboard();const nk=document.getElementById('kb');nk.style.transition='none';nk.style.transform=t;
+  if(isOpen&&target===1&&!raf){const cur={};for(const k of ['x','y','w','h','rt','rb'])cur[k]=lerp(from[k],to[k],P);from=cur;to=openRect(measure());P=0;V=0;target=1;resizing=true;run()}else if(isOpen){to=openRect(measure())}
+  renderSide();
+}
+function replay(){
+  cancelAnimationFrame(raf);raf=0;onSettle=null;isOpen=false;
+  buildPhone();from=restRect();to=openRect(measure());P=0;V=0;target=0;preFade=st.phone==='notch'?0:1;preTarget=preFade;apply();
+  setTimeout(openPanel,350*st.speed);
+}
+function segHTML(id,items,cur,cb){const el=document.getElementById(id);el.innerHTML=items.map(([v,t])=>`<button class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('');[...el.children].forEach((b,j)=>b.onclick=()=>{cb(items[j][0]);save()})}
+function renderSide(){
+  document.documentElement.dataset.theme=st.theme;
+  document.getElementById('theme').textContent=st.theme==='light'?'Dark':'Light';
+  const f=FINISHES[st.i];
+  document.getElementById('count').textContent=`${st.i+1} / ${FINISHES.length}`;
+  document.getElementById('title').textContent=f.t;document.getElementById('desc').textContent=f.d;document.getElementById('built').textContent=f.b;
+  segHTML('phoneSeg',[['di','Dynamic Island'],['notch','Notch (mock island)']],st.phone,v=>{st.phone=v;renderSide();replay()});
+  segHTML('speedSeg',[[1,'Normal'],[4,'Slow ×4']],st.speed,v=>{st.speed=v;renderSide();replay()});
+  segHTML('modeSeg',[['mine',NAMES[st.name]],['dict','Dictionary'],['ai','Ask AI']],st.mode,v=>{st.mode=v;if(v!=='ai'&&st.state==='long')st.state='typed';refreshContent()});
+  segHTML('stateSeg',STATES,st.state,v=>{st.state=v;if(v==='long')st.mode='ai';refreshContent()});
+  segHTML('nameSeg',NAMES.map((n,i)=>[i,n]),st.name,v=>{st.name=v;refreshContent()});
+  const R=['😡','👎','😐','👍','😍'];
+  document.getElementById('rate').innerHTML=R.map(e=>`<button class="${st.ratings[st.i]===e?'on':''}">${e}</button>`).join('');
+  document.querySelectorAll('#rate button').forEach((b,j)=>b.onclick=()=>{st.ratings[st.i]=st.ratings[st.i]===R[j]?undefined:R[j];save();renderSide()});
+  document.getElementById('note').value=st.notes[st.i]||'';
+  fit();
+}
+function fit(){const s=Math.max(.5,Math.min(1,(window.innerHeight-90)/844,(window.innerWidth-40)/390));const p=document.getElementById('phone');p.style.transform=`scale(${s})`;const sc=document.getElementById('scaler');sc.style.width=390*s+'px';sc.style.height=844*s+'px'}
+window.addEventListener('resize',fit);
+document.getElementById('note').addEventListener('input',e=>{st.notes[st.i]=e.target.value;save()});
+document.getElementById('prev').onclick=()=>{st.i=(st.i+FINISHES.length-1)%FINISHES.length;save();renderSide();replay()};
+document.getElementById('next').onclick=()=>{st.i=(st.i+1)%FINISHES.length;save();renderSide();replay()};
+document.getElementById('theme').onclick=()=>{st.theme=st.theme==='light'?'dark':'light';save();renderSide()};
+document.getElementById('replay').onclick=replay;
+document.getElementById('closeIt').onclick=()=>{if(isOpen)closePanel();else openPanel()};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowRight')next.click();if(e.key==='ArrowLeft')prev.click()});
+document.getElementById('copy').onclick=async()=>{
+  const lines=FINISHES.map((o,i)=>`${o.t}: ${st.ratings[i]||'—'}${st.notes[i]?' — '+st.notes[i]:''}`);
+  const text=`Search from the island, round 3\nFirst tab: ${NAMES[st.name]}\n`+lines.join('\n');
+  try{await navigator.clipboard.writeText(text)}catch(e){const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove()}
+  const el=document.getElementById('toast');el.textContent='Copied';setTimeout(()=>el.textContent='',1600)};
+renderSide();replay();
+</script></body></html>

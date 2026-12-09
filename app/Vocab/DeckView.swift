@@ -11,6 +11,8 @@ struct DeckView: View {
     @State private var index = 0
     @State private var offset: CGSize = .zero
     @State private var showSearch = false
+    @State private var searchClosesInstantly = false
+    @State private var detailSource: String?
     @State private var searchPick: SearchPick?
     @State private var searchQuestion: String?
     @State private var searchParked = false
@@ -22,6 +24,15 @@ struct DeckView: View {
     @State private var menuOnCollections = false
     @State private var askOpen = false
     @State private var study: StudySession?
+    @State private var studySheet: StudySheet?
+    @State private var studySheetRemoval: Task<Void, Never>?
+    @State private var quizFeed = QuizFeed()
+    @State private var quizPicked: String?
+    @State private var quizAdvance: Task<Void, Never>?
+    @State private var quizLoading: QuizLoading?
+    @State private var quizPending: (scope: DeckScope, queue: [Word])?
+    @State private var quizLoadingStart = Date.distantPast
+    @State private var quizLoadingTask: Task<Void, Never>?
     @State private var flipped = false
     @State private var detailWord: Word?
     @State private var detailLanding = false
@@ -32,8 +43,15 @@ struct DeckView: View {
     @State private var pageGhost: PageGhost?
     @Namespace private var cardZoom
     @State private var safeTop: CGFloat = 0
+    @State private var topBarFrame: CGRect = .zero
+    @State private var keySlotX: CGFloat = 0
+    @State private var keyTarget = IslandGeometry.current.closeFrame
     @State private var cardArea: CGRect = .zero
     @State private var askPullCloses = 0
+    @State private var askGlowPhase = AskGlowPhase.idle
+    @State private var askThinkingSince = Date.distantPast
+    @State private var askCrossed = false
+    @State private var askCrossTaps = 0
     @State private var flying: [FlyingCard] = []
     @State private var underSide: SwipeDirection?
     @State private var riseFrom: CGFloat = 1
@@ -62,6 +80,8 @@ struct DeckView: View {
     @State private var heartIconMidX: CGFloat = 0
     @State private var rowWidth: CGFloat = 0
     @State private var collectArmed = false
+    @State private var collectHeld: Double?
+    @State private var askLeaving = false
     @State private var collectHold: CollectHold?
     @State private var collectGone = false
     @State private var toaster = Toaster()
@@ -85,6 +105,18 @@ struct DeckView: View {
         let words = self.words
         let i = min(index, max(words.count - 1, 0))
         ZStack(alignment: .top) {
+            if !words.isEmpty {
+                AskGlow(pull: askProgress, commit: askCommit, open: askOpen,
+                        phase: askGlowPhase, thinkingSince: askThinkingSince)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .sensoryFeedback(.impact(weight: .light), trigger: askCrossTaps)
+                    .onChange(of: askProgress >= askCommit) { _, over in
+                        if !over { askCrossed = false }
+                        else if !askOpen && !askCrossed { askCrossed = true; askCrossTaps += 1 }
+                    }
+            }
             deck(words: words, i: i)
                 .ignoresSafeArea(.keyboard)
             if !words.isEmpty {
@@ -100,11 +132,13 @@ struct DeckView: View {
             if old != nil, new == nil { detailLanding = true }
         }
         .background(Theme.page.ignoresSafeArea())
+        .overlay(alignment: .topLeading) { LaunchWarmup() }
         .overlay { dustLayer }
         .overlay { ghostLayer }
-        .bottomSheet(isPresented: $showSearch, size: .medium, parked: $searchParked) {
+        .islandSearch(isPresented: $showSearch, parked: $searchParked, closesInstantly: searchClosesInstantly) {
             SearchView(onClose: closeSearch, pick: $searchPick, question: $searchQuestion,
-                       parked: $searchParked, askRequest: $searchAsk)
+                       parked: $searchParked, askRequest: $searchAsk, openSaved: openSavedFromSearch,
+                       zoom: cardZoom)
         } under: { park in
             AskPanel(word: nil, subject: searchSubject, opening: searchQuestion, revealed: park.revealed,
                      onPull: park.pull, onPullEnd: park.release, onClose: park.close,
@@ -138,17 +172,36 @@ struct DeckView: View {
             MenuView(selected: $scope, startOnCollections: menuOnCollections)
         }
         .onChange(of: showCollections) { _, shown in if !shown { menuOnCollections = false } }
+        .modifier(StudyQuizHost(sheet: studySheet, feed: quizFeed, close: closeStudySheet,
+                                cards: { scope in
+                                    closeStudySheet()
+                                    startStudy(scope, all: false, mode: .cards)
+                                },
+                                quiz: chooseQuiz,
+                                addKey: {
+                                    closeStudySheet()
+                                    menuOnCollections = false
+                                    showCollections = true
+                                },
+                                dropFailed: dropFailedQuizWords,
+                                problem: { if study?.mode == .quiz { toaster.show($0) } }))
+        .modifier(QuizLoadingHost(loading: quizLoading, ready: quizLoadingReady, failures: quizFeed.failed.count,
+                                  cancel: cancelQuizLoading, finish: finishQuizLoading, failed: failQuizLoadingIfEmpty))
         .fullScreenCover(item: $detailWord, onDismiss: {
             detailLanding = false
+            detailSource = nil
             guard let ask = detailAsk else { return }
             detailAsk = nil
             openAsk(about: ask.word, asking: ask.question)
         }) { word in
-            WordDetailView(word: word, onAsk: { w, q in closePageIntoCard(about: w, asking: q) },
-                           onClose: { closePageIntoCard(about: word, asking: nil, ask: false) })
-                .navigationTransition(.zoom(sourceID: word.text, in: cardZoom))
+            WordDetailView(word: word, onAsk: { w, q in askFromDetail(about: w, asking: q) },
+                           onClose: { closeDetail(word) })
+                .navigationTransition(.zoom(sourceID: detailSource ?? word.text, in: cardZoom))
         }
         .onChange(of: scope) { index = 0 }
+        .onChange(of: collectWord == nil) { _, gone in
+            if gone, collectHeld != nil { withAnimation(.drawerClose) { collectHeld = nil } }
+        }
         .onChange(of: index) {
             askWord = nil
             heartArriving = nil
@@ -166,7 +219,8 @@ struct DeckView: View {
     private func deck(words: [Word], i: Int) -> some View {
         VStack(spacing: 18) {
             topChrome
-                .opacity(1 - askProgress)
+                .opacity(1 - chromeAway)
+                .blur(radius: Backdrop.blur * min(1, chromeAway / 0.4))
                 .backdropFaded(liftProgress)
                 .allowsHitTesting(!askOpen && !deleteOpen)
 
@@ -199,6 +253,7 @@ struct DeckView: View {
                                   flyOff: [], handOff: [.left, .right],
                                   park: [.up: askParkDistance],
                                   armHaptic: [.down],
+                                  quietPark: [.up],
                                   onArmChange: { collectArmed = $0 },
                                   parked: askOpen || deleteOpen,
                                   onUnpark: unpark,
@@ -251,14 +306,17 @@ struct DeckView: View {
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardArea = $0 }
             .onChange(of: offset) { old, new in
                 if old == .zero && new != .zero {
+                    if !askOpen { askLeaving = false }
                     quick = CACurrentMediaTime() < quickUntil || !flying.isEmpty
                 }
                 trackUnderSide(new)
                 if new == .zero && !deleteOpen && !rowsLeaving { deleteShown = false }
+                if new == .zero && !askOpen { askGlowPhase = .idle }
             }
 
             bottomChrome(count: words.count, i: i)
-                .opacity(1 - askProgress)
+                .opacity(1 - chromeAway)
+                .blur(radius: Backdrop.blur * min(1, chromeAway / 0.4))
                 .backdropFaded(liftProgress)
                 .allowsHitTesting(!askOpen && !deleteOpen)
         }
@@ -276,10 +334,21 @@ struct DeckView: View {
         return max(0, cardBottom - safeTop - askPeek)
     }
 
+    private var askCommit: Double { SwipePark.commitProgress(stop: askParkDistance) }
+
     private var askProgress: Double {
         if deleteShown { return 0 }
         guard askParkDistance > 0 else { return askOpen ? 1 : 0 }
         return Double(min(1, max(0, -offset.height / askParkDistance)))
+    }
+
+    private let chromeAwayDistance: CGFloat = 40
+
+    private var chromeAway: Double {
+        if let collectHeld { return collectHeld }
+        if deleteShown { return 0 }
+        if askOpen && askParkDistance <= 0 { return 1 }
+        return Double(min(1, abs(offset.height) / chromeAwayDistance))
     }
 
     private var liftProgress: Double {
@@ -291,12 +360,20 @@ struct DeckView: View {
     private func askPanel(word: Word) -> some View {
         let p = askProgress
         return AskPanel(word: word, opening: askQuestion, revealed: askOpen, onPull: pullAsk, onPullEnd: releaseAsk, onClose: closeAsk,
-                         warm: pageGhost != nil || askOpen)
+                         warm: pageGhost != nil || askOpen, clearBackground: true, onThinking: askThinking)
             .equatable()
             .sensoryFeedback(.impact(weight: .light), trigger: askPullCloses)
             .padding(.top, askPeek + askGap)
             .offset(y: askParkDistance + offset.height)
             .opacity(min(1, max(0, (p - 0.1) / 0.6)))
+            .animation(.strongEaseOut(0.2)) {
+                $0.opacity(askLeaving ? 0 : 1)
+                    .blur(radius: askLeaving && !reduceMotion ? 6 : 0)
+            }
+            .onChange(of: askOpen) { was, now in
+                if was && !now { askLeaving = true; askQuestion = nil }
+                if now { askLeaving = false }
+            }
             .allowsHitTesting(askOpen)
             .accessibilityHidden(!askOpen)
     }
@@ -450,6 +527,9 @@ struct DeckView: View {
 
     private func tapCard(_ word: Word) {
         if askOpen { closeAsk() } else if deleteOpen { closeDelete() }
+        else if study?.mode == .quiz {
+            if quizPicked != nil { advanceQuiz() }
+        }
         else if study != nil {
             withAnimation(.spring(duration: 0.3, bounce: 0)) { flipped.toggle() }
         }
@@ -593,7 +673,34 @@ struct DeckView: View {
                 set: { searchPick = $0 })
     }
 
+    private func openSavedFromSearch(_ text: String) {
+        guard let word = allWords.first(where: { $0.text.lowercased() == text.lowercased() }) else {
+            searchPick = SearchPick(text: text)
+            return
+        }
+        dismissKeyboard()
+        detailSource = "search:" + word.text
+        openDetail(word)
+    }
+
+    private func closeDetail(_ word: Word) {
+        if detailSource != nil {
+            detailWord = nil
+        } else {
+            closePageIntoCard(about: word, asking: nil, ask: false)
+        }
+    }
+
+    private func askFromDetail(about word: Word, asking question: String?) {
+        if detailSource != nil {
+            searchClosesInstantly = true
+            showSearch = false
+        }
+        closePageIntoCard(about: word, asking: question)
+    }
+
     private func openSearch() {
+        searchClosesInstantly = false
         showSearch = true
     }
 
@@ -676,6 +783,15 @@ struct DeckView: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+        }
+    }
+
+    private func askThinking(_ thinking: Bool) {
+        if thinking {
+            askThinkingSince = .now
+            askGlowPhase = .thinking
+        } else if askGlowPhase == .thinking {
+            askGlowPhase = .answered
         }
     }
 
@@ -868,13 +984,15 @@ struct DeckView: View {
     }
 
     private var topBar: some View {
-        ZStack {
+        let nudgeX = keySlotX == 0 ? 0 : keyTarget.midX - keySlotX
+        let nudgeY = topBarFrame == .zero ? 0 : keyTarget.midY - topBarFrame.midY
+        return ZStack {
             if let scope {
                 Text(scope.title)
                     .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(.ink)
                     .lineLimit(1)
-                    .padding(.horizontal, 52)
+                    .padding(.horizontal, 60)
                     .transition(.blurReplace)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -882,34 +1000,50 @@ struct DeckView: View {
                 Button {
                     if scope == nil { showCollections = true } else { scope = nil }
                 } label: {
-                    Image(systemName: scope == nil ? "line.3.horizontal" : "chevron.left")
-                        .font(.system(size: 22, weight: .semibold))
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(width: 44, height: 44, alignment: .leading)
-                        .contentShape(Rectangle())
+                    CircleKey {
+                        Image(systemName: scope == nil ? "square.stack" : "chevron.left")
+                            .font(.system(size: 16, weight: .bold))
+                            .contentTransition(.symbolEffect(.replace))
+                    }
                 }
                 .buttonStyle(PressStyle())
-                .accessibilityLabel(scope == nil ? "Menu" : "Back")
+                .accessibilityLabel(scope == nil ? "Collections" : "Back")
+                .offset(x: -nudgeX)
                 Spacer()
-                if let scope {
-                    Button { editScope = scope } label: {
-                        EditIcon()
-                            .stroke(style: TrashIcon.style(2))
-                            .frame(width: 21, height: 21)
-                            .frame(width: 44, height: 44, alignment: .trailing)
-                            .contentShape(Rectangle())
+                ZStack {
+                    if let scope {
+                        Button { editScope = scope } label: {
+                            CircleKey {
+                                EditIcon()
+                                    .stroke(style: TrashIcon.style(2))
+                                    .frame(width: 18, height: 18)
+                            }
+                        }
+                        .buttonStyle(PressStyle())
+                        .accessibilityLabel("Edit words")
+                        .transition(.blurReplace)
+                    } else {
+                        Button(action: openSearch) {
+                            CircleKey { SearchCloseGlyph(morph: 0) }
+                        }
+                        .buttonStyle(PressStyle())
+                        .accessibilityLabel("Search")
+                        .opacity(showSearch ? 0 : 1)
+                        .transition(.blurReplace)
                     }
-                    .buttonStyle(PressStyle())
-                    .accessibilityLabel("Edit words")
-                    .transition(.blurReplace)
                 }
+                .offset(x: nudgeX)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midX } action: { keySlotX = $0 }
             }
         }
         .animation(.smooth(duration: 0.3), value: scope)
+        .offset(y: nudgeY)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { topBarFrame = $0 }
+        .onAppear { keyTarget = IslandGeometry.current.closeFrame }
     }
 
     private func counterText(i: Int, count: Int) -> Text {
-        Text("\(Text(verbatim: String(i + 1)).foregroundStyle(.ink))\(Text(verbatim: "/\(count)").foregroundStyle(.ink3))")
+        Text("\(Text(verbatim: (i + 1).formatted()).foregroundStyle(.ink))\(Text(verbatim: "/" + count.formatted()).foregroundStyle(.ink3))")
     }
 
     private func bottomBar(count: Int, i: Int) -> some View {
@@ -923,7 +1057,7 @@ struct DeckView: View {
             }
             Spacer()
             if let scope {
-                Button { startStudy(scope) } label: {
+                Button { openStudySheet(scope) } label: {
                     let accent = Accent(rawValue: accentRaw) ?? .ink
                     Text("Study")
                         .font(Theme.pillFont)
@@ -937,10 +1071,6 @@ struct DeckView: View {
                 .disabled(count == 0)
                 .opacity(count == 0 ? 0.4 : 1)
                 .transition(.blurReplace)
-            } else {
-                SearchKey(accent: Accent(rawValue: accentRaw) ?? .ink) { openSearch() }
-                    .frame(width: SearchKey.size, height: 64)
-                    .transition(.blurReplace)
             }
         }
         .animation(.smooth(duration: 0.3), value: scope)
@@ -964,7 +1094,9 @@ struct DeckView: View {
     private func bottomChrome(count: Int, i: Int) -> some View {
         if let study {
             Group {
-                if study.queue.isEmpty { studyEndBar } else { gradeBar }
+                if study.queue.isEmpty { studyEndBar }
+                else if study.mode == .quiz { quizTiles(study, i: i) }
+                else { gradeBar }
             }
             .transition(.blurReplace)
         } else {
@@ -974,7 +1106,9 @@ struct DeckView: View {
 
     @ViewBuilder
     private func face(_ word: Word, flipped: Bool) -> some View {
-        if study != nil {
+        if study?.mode == .quiz {
+            QuizCard(question: quizFeed.question(for: word), answered: flipped)
+        } else if study != nil {
             StudyCard(word: word, flipped: flipped)
         } else {
             CardFace(word: word, heartHeld: heartHeld == word.persistentModelID,
@@ -1003,6 +1137,9 @@ struct DeckView: View {
                         .contentTransition(.numericText())
                         .animation(.snappy(duration: 0.3), value: i)
                         .animation(.snappy(duration: 0.3), value: count)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .frame(maxWidth: 120, alignment: .trailing)
                         .accessibilityLabel("Card \(i + 1) of \(count) left")
                 }
             }
@@ -1064,17 +1201,19 @@ struct DeckView: View {
     private func studyDoneCard(_ s: StudySession) -> some View {
         let earned = s.reviewed > 0
         return VStack(alignment: .leading, spacing: 12) {
-            Text(s.reviewed == 0 ? "Nothing due" : "Done for now")
+            Text(s.reviewed > 0 ? "Done for now" : s.dropped > 0 ? "No questions" : "Nothing due")
                 .font(.system(size: 40, weight: .bold))
                 .modifier(ArrivesOnAppear(delay: 0.08, enabled: earned))
-            Text(s.reviewed == 0
+            Text(s.reviewed == 0 && s.dropped > 0
+                 ? "Questions couldn't be written for these words. Try again later."
+                 : s.reviewed == 0
                  ? (s.scope == .all ? "Every word is scheduled for later."
                     : "Every word in \(s.scope.title) is scheduled for later.")
-                 : "\(s.reviewed) reviews. Words come back when you're about to forget them.")
+                 : "\(s.reviewed == 1 ? "1 review" : "\(s.reviewed.formatted()) reviews"). Words come back when you're about to forget them.")
                 .font(.title3).foregroundStyle(.ink3)
                 .modifier(ArrivesOnAppear(delay: 0.14, enabled: earned))
             Spacer()
-            Button { startStudy(s.scope, all: true) } label: {
+            Button { startStudy(s.scope, all: true, mode: s.mode) } label: {
                 Text("Study everything anyway")
                     .font(.headline).frame(maxWidth: .infinity).frame(height: 56)
                     .background(Theme.control, in: Capsule())
@@ -1090,11 +1229,110 @@ struct DeckView: View {
         .modifier(SucceedsOnAppear(enabled: earned))
     }
 
-    private func startStudy(_ scope: DeckScope) { startStudy(scope, all: false) }
+    private func openStudySheet(_ scope: DeckScope) {
+        studySheetRemoval?.cancel()
+        studySheet = StudySheet(scope: scope)
+    }
 
-    private func startStudy(_ scope: DeckScope, all: Bool) {
-        let queue = StudySession.queue(from: scope.words(from: allWords), all: all)
+    private func closeStudySheet() {
+        guard studySheet?.shown == true else { return }
+        studySheet?.shown = false
+        studySheetRemoval = Task {
+            try? await Task.sleep(for: .seconds(0.45))
+            if !Task.isCancelled { studySheet = nil }
+        }
+    }
+
+    private func chooseQuiz(_ scope: DeckScope) {
+        guard let explainer = Engine.cloud() else {
+            studySheet?.needsKey = true
+            return
+        }
+        guard quizLoading == nil else { return }
+        let due = StudySession.queue(from: scope.words(from: allWords), all: false)
+        let queue = due.filter { QuizMaker.usable($0.text) }
+        let skipped = due.count - queue.count
+        guard !queue.isEmpty else {
+            if skipped > 0 {
+                toaster.show("Phrases and long words can't be quizzed")
+                return
+            }
+            closeStudySheet()
+            startStudy(scope, all: false, mode: .quiz)
+            return
+        }
+        if skipped > 0 {
+            toaster.show(skipped == 1 ? "Skipped 1 phrase or long word" : "Skipped \(skipped) phrases or long words")
+        }
+        quizFeed.start(queue: queue, pool: allWords, explainer: explainer) { try? context.save() }
+        quizPending = (scope, queue)
+        quizLoadingStart = .now
+        studySheet?.hazy = true
+        quizLoading = QuizLoading()
+    }
+
+    private var quizLoadingReady: Bool {
+        guard quizLoading?.phase == .waiting, let pending = quizPending else { return false }
+        let failed = Set(quizFeed.failed)
+        guard let first = pending.queue.first(where: { !failed.contains($0.text) }) else { return false }
+        return quizFeed.question(for: first) != nil
+    }
+
+    private func finishQuizLoading() {
+        guard let pending = quizPending else { return }
+        quizLoadingTask?.cancel()
+        quizLoadingTask = Task { @MainActor in
+            let waited = Date.now.timeIntervalSince(quizLoadingStart)
+            let floor = reduceMotion ? 1.0 : 3.0
+            if waited < floor { try? await Task.sleep(for: .seconds(floor - waited)) }
+            guard !Task.isCancelled, quizLoading?.phase == .waiting else { return }
+            quizLoading?.phase = .filling
+            studySheetRemoval?.cancel()
+            withAnimation(.strongEaseOut(0.12)) { studySheet = nil }
+            try? await Task.sleep(for: .seconds(0.08))
+            guard !Task.isCancelled else { return }
+            let failed = Set(quizFeed.failed)
+            startStudy(pending.scope, all: false, mode: .quiz, queue: pending.queue.filter { !failed.contains($0.text) }, animated: false)
+            quizPending = nil
+            try? await Task.sleep(for: .seconds(0.55))
+            guard !Task.isCancelled else { return }
+            quizLoading = nil
+        }
+    }
+
+    private func cancelQuizLoading() {
+        guard quizLoading?.phase == .waiting else { return }
+        quizLoadingTask?.cancel()
+        quizFeed.stop()
+        quizPending = nil
+        quizLoading?.phase = .cancelled
+        studySheet?.hazy = false
+        quizLoadingTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.4))
+            guard !Task.isCancelled else { return }
+            quizLoading = nil
+        }
+    }
+
+    private func failQuizLoadingIfEmpty() {
+        guard quizLoading?.phase == .waiting, let pending = quizPending else { return }
+        let failed = Set(quizFeed.failed)
+        guard pending.queue.allSatisfy({ failed.contains($0.text) }) else { return }
+        let message = quizFeed.problem
+        cancelQuizLoading()
+        toaster.show(message ?? "Couldn't make a quiz")
+    }
+
+    private func startStudy(_ scope: DeckScope, all: Bool, mode: StudyMode = .cards, queue running: [Word]? = nil, animated: Bool = true) {
+        let queue = running ?? StudySession.queue(from: scope.words(from: allWords), all: all)
         let back = study?.returnIndex ?? index
+        quizAdvance?.cancel()
+        if running == nil {
+            quizFeed.stop()
+            if mode == .quiz, let explainer = Engine.cloud() {
+                quizFeed.start(queue: queue, pool: allWords, explainer: explainer) { try? context.save() }
+            }
+        }
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
@@ -1103,15 +1341,63 @@ struct DeckView: View {
             riseSimple = false
             underSide = nil
             flipped = false
+            quizPicked = nil
         }
-        withAnimation(.snappy(duration: 0.3)) {
-            study = StudySession(scope: scope, queue: queue, total: queue.count, returnIndex: back)
+        withTransaction(animated ? Transaction(animation: .snappy(duration: 0.3)) : still) {
+            study = StudySession(scope: scope, queue: queue, total: queue.count, returnIndex: back, mode: mode)
             index = 0
+        }
+    }
+
+    private func quizTiles(_ s: StudySession, i: Int) -> some View {
+        let word = s.queue[min(max(i, 0), s.queue.count - 1)]
+        return QuizTiles(question: quizFeed.question(for: word), picked: quizPicked,
+                         pick: { answerQuiz($0, word: word) }, next: advanceQuiz)
+    }
+
+    private func answerQuiz(_ choice: String, word: Word) {
+        guard quizPicked == nil, !askOpen, let q = quizFeed.question(for: word) else { return }
+        word.markShown(q.id)
+        try? context.save()
+        withAnimation(.smooth(duration: 0.3)) {
+            quizPicked = choice
+            flipped = true
+        }
+        guard choice == q.answer else { return }
+        quizAdvance = Task {
+            try? await Task.sleep(for: .seconds(0.9))
+            if !Task.isCancelled { advanceQuiz() }
+        }
+    }
+
+    private func advanceQuiz() {
+        guard let s = study, s.mode == .quiz, !s.queue.isEmpty, let picked = quizPicked else { return }
+        quizAdvance?.cancel()
+        quizAdvance = nil
+        let word = s.queue[min(index, s.queue.count - 1)]
+        grade(picked == quizFeed.question(for: word)?.answer ? .good : .again)
+    }
+
+    private func dropFailedQuizWords() {
+        guard var s = study, s.mode == .quiz else { return }
+        let failed = Set(quizFeed.failed)
+        let current = s.queue.indices.contains(index) ? s.queue[index] : nil
+        let before = s.queue.count
+        s.queue.removeAll { failed.contains($0.text) }
+        guard s.queue.count != before else { return }
+        s.total = max(0, s.total - (before - s.queue.count))
+        s.dropped += before - s.queue.count
+        let next = current.flatMap { c in s.queue.firstIndex { $0 === c } } ?? 0
+        withAnimation(.spring(duration: 0.3, bounce: 0)) {
+            study = s
+            index = next
         }
     }
 
     private func endStudy() {
         guard let s = study else { return }
+        quizAdvance?.cancel()
+        quizFeed.stop()
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
@@ -1134,7 +1420,7 @@ struct DeckView: View {
         FSRS.review(word, grade: g)
         try? context.save()
         s.queue.remove(at: i)
-        if g == .again { s.queue.append(word) }
+        if g == .again && s.mode == .cards { s.queue.append(word) }
         s.reviewed += 1
         let card = FlyingCard(word: word, from: 0, to: -travel(cardArea.width), flipped: flipped)
         var still = Transaction()
@@ -1145,6 +1431,7 @@ struct DeckView: View {
             riseSimple = false
             underSide = nil
             flipped = false
+            quizPicked = nil
         }
         withAnimation(.spring(duration: 0.3, bounce: 0), completionCriteria: .logicallyComplete) {
             study = s
@@ -1156,6 +1443,7 @@ struct DeckView: View {
     }
 
     private func allowed(words: [Word], i: Int) -> Set<SwipeDirection> {
+        if study?.mode == .quiz { return [] }
         var set: Set<SwipeDirection> = [.up, .down]
         if i < words.count - 1 { set.insert(.left) }
         if i > 0 { set.insert(.right) }
@@ -1171,6 +1459,7 @@ struct DeckView: View {
             askOpen = true
         case .down:
             holdBookmark()
+            collectHeld = chromeAway
             collectWord = words[i]
         }
     }
@@ -1238,6 +1527,21 @@ struct DeckView: View {
             try? await Task.sleep(for: .milliseconds(600))
             switch screen {
             case "search": openSearch()
+            case "searchcycle":
+                for _ in 0..<3 {
+                    openSearch()
+                    try? await Task.sleep(for: .seconds(2.2))
+                    closeSearch()
+                    try? await Task.sleep(for: .seconds(1.4))
+                }
+            case "searchinterrupt":
+                openSearch()
+                try? await Task.sleep(for: .milliseconds(150))
+                closeSearch()
+                try? await Task.sleep(for: .milliseconds(120))
+                openSearch()
+                try? await Task.sleep(for: .seconds(1.5))
+                closeSearch()
             case "searchpick":
                 let named = args.firstIndex(of: "-demoWord").flatMap { args[safe: $0 + 1] } ?? "sanguine"
                 openSearch()
@@ -1255,6 +1559,25 @@ struct DeckView: View {
             case "study":
                 let all = (try? context.fetch(FetchDescriptor<WordCollection>())) ?? []
                 if let c = all.first(where: { !$0.words.isEmpty }) { startStudy(.collection(c), all: true) }
+            case "quiz":
+                let all = (try? context.fetch(FetchDescriptor<WordCollection>())) ?? []
+                if let c = all.first(where: { !$0.words.isEmpty }) { startStudy(.collection(c), all: true, mode: .quiz) }
+            case "quizload":
+                let all = (try? context.fetch(FetchDescriptor<WordCollection>())) ?? []
+                if let c = all.first(where: { !$0.words.isEmpty }) {
+                    scope = .collection(c)
+                    try? await Task.sleep(for: .milliseconds(500))
+                    openStudySheet(.collection(c))
+                    try? await Task.sleep(for: .milliseconds(900))
+                    chooseQuiz(.collection(c))
+                }
+            case "studysheet":
+                let all = (try? context.fetch(FetchDescriptor<WordCollection>())) ?? []
+                if let c = all.first(where: { !$0.words.isEmpty }) {
+                    scope = .collection(c)
+                    try? await Task.sleep(for: .milliseconds(500))
+                    openStudySheet(.collection(c))
+                }
             case "menu": showCollections = true
             case "collections": menuOnCollections = true; showCollections = true
             case "collect": collectWord = words.first
@@ -1396,7 +1719,7 @@ private struct HeartBurst: View {
     let lead: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let iconScale: CGFloat = 0.3
+    private static let iconScale: CGFloat = 0.24
     private static let flight = 1.15
     static func length(lead: Double) -> Double { lead + 0.05 + flight }
 
@@ -1412,7 +1735,7 @@ private struct HeartBurst: View {
 
     var body: some View {
         Image(systemName: "heart.fill")
-            .font(.system(size: 60, weight: .semibold))
+            .font(.system(size: 70, weight: .semibold))
             .foregroundStyle(.ink2)
             .keyframeAnimator(initialValue: Values(), trigger: go) { heart, v in
                 heart

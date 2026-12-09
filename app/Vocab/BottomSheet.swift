@@ -142,7 +142,7 @@ struct SheetHeader<Trailing: View>: View {
             if let title {
                 VStack(spacing: 2) {
                     Text(title)
-                        .font(.headline)
+                        .font(.title3.weight(.semibold))
                     if let subtitle {
                         Text(subtitle)
                             .font(.subheadline)
@@ -152,6 +152,7 @@ struct SheetHeader<Trailing: View>: View {
                     }
                 }
                 .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .padding(.horizontal, 64)
             }
             HStack {
@@ -161,7 +162,7 @@ struct SheetHeader<Trailing: View>: View {
             }
         }
         .padding(.horizontal, 10)
-        .padding(.top, -14)
+        .padding(.top, -8)
         .padding(.bottom, 8)
     }
 }
@@ -261,6 +262,8 @@ private struct ConfirmOverlay: View {
         VStack(spacing: 18) {
             VStack(spacing: 6) {
                 Text(item.title).font(.headline).foregroundStyle(.ink)
+                    .lineLimit(3)
+                    .truncationMode(.middle)
                 if let message = item.message {
                     Text(message).font(.subheadline).foregroundStyle(.ink3)
                 }

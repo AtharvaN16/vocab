@@ -4,13 +4,14 @@ struct AISparkle: View {
     var size: CGFloat
     var pulsing = false
     var muted = false
+    var tint: Color? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dim = false
 
     var body: some View {
         SparkleShape()
-            .fill(muted ? AnyShapeStyle(Color.ink3) : AnyShapeStyle(Self.sweep))
+            .fill(tint.map { AnyShapeStyle($0) } ?? (muted ? AnyShapeStyle(Color.ink3) : AnyShapeStyle(Self.sweep)))
             .frame(width: size, height: size)
             .opacity(dim ? 0.4 : 1)
             .task(id: pulsing) {

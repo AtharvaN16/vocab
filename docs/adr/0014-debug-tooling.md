@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-02
-- Code: `app/Vocab/AddToCollectionView.swift`, `app/Vocab/CardHeart.swift`, `app/Vocab/DeckView.swift`, `app/Vocab/HitchMonitor.swift`, `app/Vocab/SlowNetwork.swift`, `app/Vocab/WordPills.swift`
+- Code: `app/Vocab/AddToCollectionView.swift`, `app/Vocab/BreakUI.swift`, `app/Vocab/CardHeart.swift`, `app/Vocab/DeckView.swift`, `app/Vocab/HitchMonitor.swift`, `app/Vocab/SlowNetwork.swift`, `app/Vocab/WordPills.swift`
 
 ## Context
 
@@ -28,6 +28,8 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **`-lightLog` logs each card light pool once a second.** Every `CardLightPool` prints its size, tilt, following state and the sensor status (`MotionLight.status`: users, active, Low Power, sample rate, angles and level) under a short per-pool tag, to compare what each card is drawing. (`CardLightPool`, `MotionLight.debug`)
 - **`-demo searchpick [-demoWord <text>]` films Search's forming card.** It opens Search and picks the word (default "sanguine") three times, 1.5 s apart and holding each card 4 s, so a recording catches the forming card repeatedly. (`DeckView.debugHooks`)
 - **The searchpick demo puts the keyboard away before each pick.** A real tap on a suggestion dismisses the keyboard first, so the demo resigns first responder and waits 0.5 s; otherwise the filmed card forms over a keyboard a user would never see. (`DeckView.debugHooks`)
+- **`-breakUI` (or `-data demo|worst|empty|one|huge`) swaps the store for a worst-case fixture.** DEBUG only. A small Demo / Worst / Empty / One / 1,284 switch sits in the home-indicator strip (long-press hides it). Demo is the real store; every other set is a fresh in-memory store seeded by `BreakUIFixture`, so real words are never touched. The choice persists in UserDefaults and `-data` overrides it. In the worst set, `-demoWord X` makes X the first card. Launch with `-noBackfill`, so the backfill doesn't refetch fixture details. (`BreakUI`, `BreakUIFixture`, `BreakUIWords`, `VocabApp.root`)
+- **`-demoSection <id> [-demoEditMode]` opens the word page at a section.** Ids are meaning, usage, synonyms, antonyms and origin. `-demoEditMode` then turns on edit mode. Used with `-demo detail -demoWord X` to capture each section without touching the screen. (`WordDetailView.demoEdit`)
 
 ## Consequences
 

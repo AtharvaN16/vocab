@@ -1,0 +1,117 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Search Results Motion</title>
+<style>
+:root{--page:#000;--card:#1c1c1c;--row:#292929;--control:#292929;--ink:#f5f5f5;--ink2:#d6d6d6;--ink3:#999;--ink4:#6b6b6b;--ink5:#4d4d4d;--ease-out:cubic-bezier(0.23,1,0.32,1)}
+*{box-sizing:border-box}html,body{margin:0;background:var(--page);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:18px 16px 40px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center}
+.seg{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--row)}
+.seg button,.btn{border:0;border-radius:999px;background:none;color:var(--ink3);font:600 15px -apple-system,system-ui;height:38px;padding:0 16px;cursor:pointer}
+.seg button.on{background:#3a3a3a;color:var(--ink)}
+.btn{background:var(--control);color:var(--ink)}.btn.on{outline:2px solid var(--ink3)}
+h1{font-size:24px;margin:18px 0 4px;letter-spacing:-.4px;text-align:center}
+.desc{color:var(--ink3);margin:0 auto 16px;max-width:560px;text-align:center;font-size:15px}
+.stage{display:flex;justify-content:center}
+.panel{width:359px;height:396px;border-radius:32px;background:#000;position:relative;overflow:hidden;box-shadow:0 0 0 1px #222}
+.head{position:absolute;left:12px;right:12px;top:12px;height:44px;display:flex;align-items:center}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;position:relative}
+.thumb{position:absolute;top:0;left:0;height:44px;border-radius:20px;background:var(--row);transition:transform 200ms var(--ease-out)}
+.tab{position:relative;height:44px;padding:0 16px;display:flex;align-items:center;justify-content:center;gap:7px;font:600 19px -apple-system,system-ui;letter-spacing:-.2px;color:var(--ink5);border:0;background:none;cursor:pointer;white-space:nowrap}
+.tab.on{color:var(--ink)}.tab svg{width:16px;height:16px}
+.close{margin-left:auto;width:44px;height:44px;border-radius:50%;background:var(--control);display:grid;place-items:center;color:var(--ink);font:700 16px system-ui}
+.card{position:absolute;left:8px;right:8px;bottom:8px;top:68px;border-radius:24px;background:var(--card)}
+.field{position:absolute;left:26px;right:26px;top:86px;font:700 30px -apple-system,system-ui;letter-spacing:-.2px;height:36px;white-space:nowrap;outline:none;caret-color:#3b82f6;border:0;background:none;color:var(--ink);padding:0}
+.field::placeholder{color:var(--ink4)}
+.list{position:absolute;left:26px;right:26px;top:144px;height:240px}
+.r{position:absolute;left:0;right:0;height:38px;display:flex;align-items:center;justify-content:space-between;font-size:17px;color:var(--ink2)}
+.r span{font-size:14px;color:var(--ink4)}
+.log{color:var(--ink4);font:13px ui-monospace,Menlo,monospace;text-align:center;margin-top:12px;min-height:18px}
+.notes{max-width:560px;margin:18px auto 0;color:var(--ink3);font-size:14px}
+.notes b{color:var(--ink)}
+@media (prefers-reduced-motion: reduce){.thumb{transition:none}}
+</style></head><body><div class="wrap">
+<div class="bar">
+ <div class="seg" id="mode"><button data-m="today">Today</button><button data-m="new">Proposed</button></div>
+ <button class="btn" id="slow">Slow-mo 4×</button>
+ <button class="btn" id="auto">Auto-type</button>
+ <button class="btn" id="net">Slow network</button>
+</div>
+<h1 id="title"></h1><p class="desc" id="desc"></p>
+<div class="stage"><div class="panel">
+ <div class="head"><div class="tabs" id="tabs"><div class="thumb" id="thumb"></div>
+  <button class="tab on" data-t="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>Search</button>
+  <button class="tab" data-t="1"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.5Q13.4 10.6 22.5 12Q13.4 13.4 12 22.5Q10.6 13.4 1.5 12Q10.6 10.6 12 1.5Z"/></svg>Ask AI</button>
+ </div><div class="close">✕</div></div>
+ <div class="card"></div>
+ <input class="field" id="field" placeholder="Search a word" autocomplete="off" autocapitalize="off" spellcheck="false">
+ <div class="list" id="list"></div>
+</div></div>
+<div class="log" id="log"></div>
+<div class="notes">
+<p><b>Tabs:</b> icons and equal widths, as now built in the app (magnifying glass, the app's AI sparkle in tab ink). The highlight slides in 0.2 s.</p>
+<p><b>What to watch:</b> type <i>l u c i d</i> and keep your eye on <i>lucid</i>. In Today it jumps to the top on every letter, then gets pushed back down when the dictionary answers. In Proposed it stays put or glides one step.</p>
+</div>
+</div><script>
+const LEX=['lu','luna','lunar','lust','lustre','lucid','lucent','lucre','ludic','lugubrious','lull','lullaby','lumen','luminous','lumber','lurid','lurk','luxe','luxury','lute','lucifer','lucky','lumpen','lunge','lupine'];
+const SAVED={lucid:'In deck',lugubrious:'GRE',luminous:'Favorites',lurid:'GRE',lustre:'Essays'};
+const MAXD=3,MAXS=4,ROW=38;
+let mode='new',slow=1,auto=true,netMs=250,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let query='',sugg=[],suggFor='',timer=null,seq=0;
+const list=document.getElementById('list'),field=document.getElementById('field'),log=document.getElementById('log');
+const D={today:['Today','Every keystroke clears the dictionary rows until the next lookup returns (200 ms wait + network). Saved words jump up, then get pushed back down. Rows fade in and out in 0.15 s; nothing else moves.'],
+ new:['Proposed','Dictionary rows that still match the new letters stay until the fresh answer replaces them, so the list barely changes. A row that stays but changes slot glides there (0.2 s, strong ease-out); a new row fades in (0.15 s); a leaving row fades out (0.12 s) and gives up its space at once.']};
+function dictFor(q){return LEX.filter(w=>w.startsWith(q)).sort((a,b)=>a.length-b.length||a.localeCompare(b))}
+function savedFor(q){return Object.keys(SAVED).filter(w=>w.startsWith(q)).sort((a,b)=>a.length-b.length).slice(0,MAXS)}
+function rows(){
+ const q=query.trim().toLowerCase();if(!q)return[];
+ let d;
+ if(mode==='today'){d=suggFor===q?sugg:[]}
+ else{d=suggFor===q?sugg:sugg.filter(w=>w.startsWith(q))}
+ d=d.filter(w=>!(w in SAVED)).slice(0,MAXD);
+ return [...d.map(w=>({k:w,p:''})),...savedFor(q).map(w=>({k:w,p:SAVED[w]}))];
+}
+function render(){
+ const want=rows(),old=new Map();
+ for(const el of list.children){if(!el.dataset.leaving)old.set(el.dataset.k,el)}
+ const keep=new Set(want.map(r=>r.k));
+ for(const [k,el] of old){if(!keep.has(k)){el.dataset.leaving=1;
+   const a=el.animate([{opacity:getComputedStyle(el).opacity},{opacity:0}],{duration:(mode==='new'?120:150)*slow,easing:'cubic-bezier(0.23,1,0.32,1)',fill:'forwards'});
+   a.onfinish=()=>el.remove()}}
+ want.forEach((r,i)=>{
+  const y=i*ROW;let el=old.get(r.k);
+  if(el){const from=parseFloat(el.dataset.y);el.dataset.y=y;el.style.transform=`translateY(${y}px)`;
+   if(from!==y&&mode==='new'&&!reduce){el.getAnimations().filter(a=>a.id==='move').forEach(a=>a.cancel());
+    const m=el.animate([{transform:`translateY(${from}px)`},{transform:`translateY(${y}px)`}],{duration:200*slow,easing:'cubic-bezier(0.23,1,0.32,1)'});m.id='move'}
+  }else{el=document.createElement('div');el.className='r';el.dataset.k=r.k;el.dataset.y=y;el.style.transform=`translateY(${y}px)`;
+   el.innerHTML=`<div>${r.k}</div><span>${r.p}</span>`;list.appendChild(el);
+   el.animate([{opacity:0},{opacity:1}],{duration:150*slow,easing:'cubic-bezier(0.23,1,0.32,1)'})}
+ });
+}
+function lookup(){
+ const q=query.trim().toLowerCase(),my=++seq;clearTimeout(timer);
+ if(!q){sugg=[];suggFor='';return}
+ timer=setTimeout(()=>{const t0=performance.now();setTimeout(()=>{if(my!==seq)return;sugg=dictFor(q);suggFor=q;log.textContent=`dictionary for “${q}” arrived after ${Math.round(200+netMs)} ms`;render()},netMs*slow)},200*slow);
+}
+function setQuery(q){query=q;field.value=q;lookup();render()}
+field.addEventListener('input',()=>{auto=false;syncBtns();setQuery(field.value)});
+const SCRIPT=['l','lu','luc','luci','lucid','@900','luci','luc','lu','@500','lum','lumi','@900','lum','lu','l','@700','lu','lur','luri','lurid','@1200','','@700'];
+let si=0;
+function tick(){if(!auto)return;const s=SCRIPT[si++%SCRIPT.length];
+ if(s.startsWith('@')){setTimeout(tick,+s.slice(1)*slow);return}
+ setQuery(s);setTimeout(tick,(s===''?300:170)*slow)}
+function syncBtns(){
+ document.querySelectorAll('#mode button').forEach(b=>b.className=b.dataset.m===mode?'on':'');
+ document.getElementById('slow').classList.toggle('on',slow>1);
+ document.getElementById('auto').classList.toggle('on',auto);
+ document.getElementById('net').classList.toggle('on',netMs>250);
+ title.textContent=D[mode][0];desc.textContent=D[mode][1];
+}
+document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;list.innerHTML='';syncBtns();render()});
+document.getElementById('slow').onclick=()=>{slow=slow>1?1:4;syncBtns()};
+document.getElementById('auto').onclick=()=>{auto=!auto;syncBtns();if(auto)tick()};
+document.getElementById('net').onclick=()=>{netMs=netMs>250?250:700;syncBtns()};
+const thumb=document.getElementById('thumb'),tabs=[...document.querySelectorAll('.tab')];
+function placeThumb(i){const t=tabs[i];thumb.style.width=t.offsetWidth+'px';thumb.style.transform=`translateX(${t.offsetLeft}px)`;tabs.forEach((x,j)=>x.classList.toggle('on',j===i))}
+tabs.forEach((t,i)=>t.onclick=()=>placeThumb(i));
+placeThumb(0);syncBtns();tick();
+</script></body></html>

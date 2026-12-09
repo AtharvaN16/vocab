@@ -61,3 +61,22 @@ nonisolated struct EditIcon: Shape {
         return path
     }
 }
+
+nonisolated struct BookmarkIcon: Shape {
+    func path(in rect: CGRect) -> Path {
+        let s = min(rect.width, rect.height) / 24
+        let ox = rect.midX - 12 * s, oy = rect.midY - 12 * s
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: ox + x * s, y: oy + y * s) }
+        var path = Path()
+        path.move(to: p(8.5, 3))
+        path.addLine(to: p(15.5, 3))
+        path.addQuadCurve(to: p(18.5, 6), control: p(18.5, 3))
+        path.addLine(to: p(18.5, 21))
+        path.addLine(to: p(12, 16.5))
+        path.addLine(to: p(5.5, 21))
+        path.addLine(to: p(5.5, 6))
+        path.addQuadCurve(to: p(8.5, 3), control: p(5.5, 3))
+        path.closeSubpath()
+        return path
+    }
+}

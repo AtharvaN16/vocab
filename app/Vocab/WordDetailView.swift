@@ -20,10 +20,7 @@ struct WordDetailView: View {
     @State private var pageTags: [SenseTag]?
     @State private var detailsLoading = false
     @State private var currentID = Chunk.meaningID
-    @State private var motifSection = Chunk.meaningID
-    @State private var landedFromCopy = false
-    @State private var viewport: CGFloat = 0
-    @State private var scrollTop: CGFloat = 0
+    @State private var landedInto: String?
     @State private var headerWidth: CGFloat = 0
     @State private var entering: Relation?
     @State private var draft = ""
@@ -36,22 +33,45 @@ struct WordDetailView: View {
     @State private var rewriting: UUID?
     @State private var rewriteDraft = ""
     private var typingEntry: Bool { writingInto != nil || rewriting != nil || entering != nil }
+    private var redoing: UUID? { redo?.open == true ? redo?.id : nil }
+    private var focusing: Bool { typingEntry || redoing != nil }
     @State private var ai: [AITarget: AIState] = [:]
+    @State private var glowRun: GenerateGlowRun?
+    @State private var glowClear: Task<Void, Never>?
+    @State private var glowTargets: Set<AITarget> = []
+    @State private var holding: Set<AITarget> = []
+    @State private var glowAnchor: CGRect = .zero
     @State private var aiSpent: Set<AITarget> = []
     @State private var suggested: [Relation: [String]] = [:]
     @State private var written: [UUID: Double] = [:]
     @State private var writtenWords: [UUID: [Int]] = [:]
     @State private var toolsWaiting: Set<UUID> = []
+    @State private var streamByText: [String: UUID] = [:]
     @State private var entryGroup: UUID?
+    @State private var redo: RedoFocus?
+    @State private var redoFog = false
+    @State private var redoJobs: [UUID: RedoJob] = [:]
+    @State private var redoToken = 0
+    @State private var redoGlows: [UUID: RedoGlow] = [:]
+    @State private var redoDraft = ""
+    @State private var pageFrame: CGRect = .zero
+    @State private var rowFrames = RowFrames()
     private static let originRowID = UUID()
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
     @AppStorage("accent") private var accentRaw = Accent.ink.rawValue
     private var accent: Accent { Accent(rawValue: accentRaw) ?? .ink }
-    @AppStorage("groqKey") private var groqKey = ""
-    @AppStorage("groqModel") private var groqModel = GroqExplainer.defaultModel
 
     enum AIState: Equatable { case idle, working, failed }
     enum AITarget: Hashable { case definitions, usage, synonyms, antonyms, origin }
+    struct RedoFocus: Equatable {
+        let id: UUID
+        var open = true
+        var rect: CGRect = .zero
+        var local: CGRect = .zero
+        var above: Bool? = nil
+    }
+    struct RedoJob: Equatable { let style: RedoStyle; let token: Int; let started: Date }
+    struct RedoGlow: Equatable { var run: GenerateGlowRun; var rect: CGRect = .zero }
     @State private var removeCount = 0
     @State private var namedByCache: (synonyms: [String], antonyms: [String]) = ([], [])
     @State private var toaster = Toaster()
@@ -61,7 +81,8 @@ struct WordDetailView: View {
     @Namespace private var pillZoom
     private var soft: AnyTransition { reduceMotion ? .opacity : AnyTransition(.blurReplace) }
     private var swap: AnyTransition {
-        .asymmetric(insertion: reduceMotion ? .opacity : AnyTransition(SoftFocus()), removal: swapOut)
+        .asymmetric(insertion: reduceMotion ? .opacity : AnyTransition(SoftFocus()).animation(Self.change.delay(0.06)),
+                    removal: swapOut)
     }
     private var swapOut: AnyTransition { .opacity.animation(.strongEaseOut(0.12)) }
     @State private var swapFade = false
@@ -75,15 +96,20 @@ struct WordDetailView: View {
     @State private var playing = false
     @State private var spotlit = false
     @State private var sayRun = 0
-    @State private var looping = false
-    @State private var scrollIdle = true
-    static let dim: Double = 0.25
+    @State private var slot: Int?
+    @State private var pagerSettled = false
+    @State private var collecting: Word?
+    @AppStorage(WordPageNav.aiKey) private var aiPlacementRaw = AIPlacement.header.rawValue
+    private var aiAtBottom: Bool { aiPlacementRaw == AIPlacement.bottom.rawValue }
 
     private var typingSection: String? {
-        if entering != nil { return "similar" }
+        if let kind = entering { return kind == .antonyms ? "antonyms" : "synonyms" }
         if let w = writingInto { return w == .usage ? "usage" : Chunk.meaningID }
         if let id = rewriting {
             if id == Self.originRowID { return "origin" }
+            return editList.senses.contains { $0.id == id } ? Chunk.meaningID : "usage"
+        }
+        if let id = redoing {
             return editList.senses.contains { $0.id == id } ? Chunk.meaningID : "usage"
         }
         return nil
@@ -94,8 +120,9 @@ struct WordDetailView: View {
 
     var body: some View {
         let list = chunks
-        let index = list.firstIndex { $0.id == currentID } ?? 0
+        let index = position(in: list)
         wordPage(list, index)
+        .environment(\.fogPace, redoFog ? .slow : .snappy)
         .overlay {
             if let still = editStill {
                 EditStill(view: still)
@@ -105,17 +132,17 @@ struct WordDetailView: View {
                     .accessibilityHidden(true)
             }
         }
-        .background(Theme.page.ignoresSafeArea())
-        .sensoryFeedback(.selection, trigger: currentID) { old, _ in !editing && old != Chunk.loopID }
+        .background {
+            Theme.page.ignoresSafeArea()
+        }
+        .sensoryFeedback(.selection, trigger: currentID) { _, _ in !editing }
         .sensoryFeedback(.impact(weight: .light), trigger: removeCount)
         .onChange(of: saved.map(\.persistentModelID), initial: true) {
             namedByCache = namedBy
             for w in Array(adding) { settle(w) }
         }
         .onChange(of: currentID) { _, id in
-            if id == Chunk.loopID { landLoop() }
-            if id != Chunk.meaningID { landedFromCopy = false }
-            motifSection = id
+            if id != landedInto { landedInto = nil }
         }
         .sensoryFeedback(.success, trigger: savedCount)
         .sensoryFeedback(.error, trigger: failCount)
@@ -136,8 +163,12 @@ struct WordDetailView: View {
                                 try? context.save()
                             })
         }
+        .bottomSheet(item: $collecting, size: .tall) { AddToCollectionView(word: $0) }
         .interactiveDismissDisabled(editing)
         .task { await loadDetails() }
+        #if DEBUG
+        .task { await demoEdit() }
+        #endif
         .pageOverlayHost()
         .toastHost(toaster)
     }
@@ -148,6 +179,7 @@ struct WordDetailView: View {
                 .padding(.horizontal, -12)
                 .padding(.bottom, editing ? 20 : 28)
                 .opacity(spotlit ? Self.spotDim : 1)
+                .modifier(quiet(redoing != nil))
                 .zIndex(1)
             if !editing {
                 let respell = self.respell
@@ -158,16 +190,11 @@ struct WordDetailView: View {
             }
             pageStack(list, index)
                 .opacity(spotlit ? Self.spotDim : 1)
-                .contentShape(Rectangle())
-            .gesture(SidewaysSwipe { dx, vx in
-                guard !typingEntry else { return }
-                if dx < -40 || vx < -400 { go(1) } else if dx > 40 || vx > 400 { go(-1) }
-            })
         }
         .padding(.horizontal, 32)
         .padding(.top, 8)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: editing ? 0 : Self.barHeight)
+            Color.clear.frame(height: editing ? 0 : barHeight)
         }
         .overlay(alignment: .bottom) {
             let away = editing || typingEntry
@@ -179,8 +206,15 @@ struct WordDetailView: View {
         }
         .ignoresSafeArea(.keyboard, edges: fieldFocused ? [] : .bottom)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .overlay(alignment: .topLeading) { redoLayer }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pageFrame = $0 }
         .opacity(swapFade ? 0 : 1)
-        .background(CardSurface().ignoresSafeArea())
+        .background {
+            ZStack {
+                CardSurface().ignoresSafeArea()
+                if let glowRun { GenerateGlow(run: glowRun, anchor: glowAnchor).ignoresSafeArea() }
+            }
+        }
     }
 
     private func askAI(_ question: String?) {
@@ -215,14 +249,27 @@ struct WordDetailView: View {
             Spacer()
             ZStack(alignment: .trailing) {
                 HStack(spacing: 8) {
-                    Button { askAI(nil) } label: {
-                        AISparkle(size: 19)
+                    if !aiAtBottom {
+                        Button { askAI(nil) } label: {
+                            AISparkle(size: 19, tint: .ink)
+                                .frame(width: 36, height: 36)
+                                .background(Theme.control, in: Circle())
+                        }
+                        .buttonStyle(PressStyle())
+                        .accessibilityLabel("Ask AI")
+                        .accessibilityHint("Closes the page and opens Ask AI about \(word.text)")
+                        .transition(soft)
+                    }
+                    Button { collecting = word } label: {
+                        BookmarkIcon()
+                            .stroke(style: TrashIcon.style(1.8))
+                            .frame(width: 16, height: 16)
+                            .foregroundStyle(.ink)
                             .frame(width: 36, height: 36)
                             .background(Theme.control, in: Circle())
                     }
                     .buttonStyle(PressStyle())
-                    .accessibilityLabel("Ask AI")
-                    .accessibilityHint("Closes the page and opens Ask AI about \(word.text)")
+                    .accessibilityLabel("Add to collection")
                     Button { toggleEditing() } label: {
                         EditIcon()
                             .stroke(style: TrashIcon.style(1.8))
@@ -302,6 +349,7 @@ struct WordDetailView: View {
         written = [:]
         writtenWords = [:]
         toolsWaiting = []
+        streamByText = [:]
         if editing {
             fieldFocused = false
             entering = nil
@@ -310,12 +358,14 @@ struct WordDetailView: View {
             entryDraft = ""
             rewriting = nil
             rewriteDraft = ""
+            redo = nil
+            redoFog = false
             keepSuggestions()
             ai = ai.filter { $0.value == .working }
         } else {
             snapshot = word.curate(tags: pageTags)
         }
-        guard editing || reduceMotion else {
+        guard reduceMotion else {
             withAnimation(Self.change) { editing.toggle() }
             return
         }
@@ -341,6 +391,50 @@ struct WordDetailView: View {
             swapping = false
         }
     }
+
+    #if DEBUG
+    private func demoEdit() async {
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-demoSection"), let id = args[safe: i + 1] {
+            try? await Task.sleep(for: .seconds(1))
+            let list = chunks
+            if let index = list.firstIndex(where: { $0.id == id }) { move(to: homeSlot(index, in: list), in: list) }
+            if args.contains("-demoEditMode") {
+                try? await Task.sleep(for: .seconds(1))
+                toggleEditing()
+                if args.contains("-demoRedo") {
+                    try? await Task.sleep(for: .seconds(1.2))
+                    let c = editList
+                    let row = args.firstIndex(of: "-demoRedoRow").flatMap { args[safe: $0 + 1] }.flatMap(Int.init) ?? 0
+                    let ids = id == "usage" ? c.examples.map(\.id) : c.senses.map(\.id)
+                    if let target = ids[safe: row] {
+                        openRedo(target)
+                        if args.contains("-demoRedoRun") {
+                            try? await Task.sleep(for: .seconds(1.5))
+                            startRedo(target, .simpler)
+                        }
+                    }
+                }
+            }
+            return
+        }
+        if ProcessInfo.processInfo.arguments.contains("-demoGenerate") {
+            currentID = "usage"
+            try? await Task.sleep(for: .seconds(1.5))
+            toggleEditing()
+            try? await Task.sleep(for: .seconds(1.5))
+            writeWithAI(.usage)
+            return
+        }
+        guard ProcessInfo.processInfo.arguments.contains("-demoEdit") else { return }
+        for _ in 0..<3 {
+            try? await Task.sleep(for: .seconds(2.5))
+            toggleEditing()
+            try? await Task.sleep(for: .seconds(2.5))
+            toggleEditing()
+        }
+    }
+    #endif
 
     private var displayWord: String { word.text.capitalizedFirst }
 
@@ -462,14 +556,13 @@ struct WordDetailView: View {
         enum Kind {
             case definitions([String])
             case usage([(index: Int?, text: String)], lettered: Bool)
-            case related(similar: [String], opposite: [String])
+            case related([String], Relation)
             case origin(WordOrigin?)
         }
         static let meaningID = "meaning"
         let id: String
         let title: String
         let kind: Kind
-        var heading: String? = nil
     }
 
     private var chunks: [Chunk] {
@@ -488,8 +581,8 @@ struct WordDetailView: View {
         let (backSyn, backAnt) = namedByCache
         let synonyms = top(merge(details?.synonyms ?? [], backSyn), saved: byText, always: Set(backSyn.map { $0.lowercased() }))
         let antonyms = top(merge(details?.antonyms ?? [], backAnt), saved: byText, always: Set(backAnt.map { $0.lowercased() }))
-        out.append(Chunk(id: "similar", title: "Similar words", kind: .related(similar: synonyms, opposite: antonyms),
-                         heading: "Synonyms"))
+        out.append(Chunk(id: "synonyms", title: "Synonyms", kind: .related(synonyms, .synonyms)))
+        out.append(Chunk(id: "antonyms", title: "Antonyms", kind: .related(antonyms, .antonyms)))
         out.append(Chunk(id: "origin", title: "Origin", kind: .origin(word.origin)))
         return out
     }
@@ -499,13 +592,13 @@ struct WordDetailView: View {
         Group {
             switch chunk.kind {
             case .definitions(let defs):
-                if editing { definitionsEditor.transition(swap) } else { definitions(defs).transition(swap) }
+                if editing { AnyView(definitionsEditor).transition(swap) } else { AnyView(definitions(defs)).transition(swap) }
             case .usage(let examples, let lettered):
-                if editing { usageEditor.transition(swap) } else { usage(examples, lettered: lettered).transition(swap) }
-            case .related(let similar, let opposite):
-                related(similar: similar, opposite: opposite, heading: chunk.heading ?? chunk.title)
+                if editing { AnyView(usageEditor).transition(swap) } else { AnyView(usage(examples, lettered: lettered)).transition(swap) }
+            case .related(let words, let kind):
+                AnyView(related(words, kind: kind))
             case .origin(let origin):
-                originView(origin)
+                AnyView(originView(origin))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -516,7 +609,7 @@ struct WordDetailView: View {
         if let origin {
             VStack(alignment: .leading, spacing: editing ? 24 : 40) {
                 if editing {
-                    editRow(Self.originRowID, Self.originText(origin.text).foregroundStyle(.ink3), grip: false,
+                    editRow(Self.originRowID, Self.originText(origin.text), grip: false,
                             current: origin.text, remove: "Remove origin",
                             onRemove: { removeOrigin() })
                         .transition(swap)
@@ -534,7 +627,7 @@ struct WordDetailView: View {
                         Text("Same root")
                             .font(.system(size: 15))
                             .foregroundStyle(.ink4)
-                            .modifier(quiet(typingEntry))
+                            .modifier(quiet(focusing))
                     }
                     pills(origin.relatives, kind: .roots, emptyNote: false)
                 }
@@ -542,12 +635,14 @@ struct WordDetailView: View {
         } else if editing {
             VStack(alignment: .leading, spacing: 18) {
                 emptyEditNote("No word origin yet.")
-                VStack(alignment: .leading, spacing: 10) {
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 10) {
                     if !typingEntry {
                         aiButton(.origin, big: false)
                     }
                     aiError(.origin)
                 }
+                .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.top, 32)
             }
             .transition(swap)
@@ -578,7 +673,7 @@ struct WordDetailView: View {
         case .origin: ("Look up", " its origin", "Looking up its origin…")
         }
         let canAdd = target != .origin
-        return InlineGenerate(note: note, state: ai[target] ?? .idle, failure: Self.failure(target),
+        return InlineGenerate(note: note, state: aiState(target), failure: Self.failure(target),
                               canRetry: !aiSpent.contains(target),
                               verb: verb, object: object, working: working,
                               onAdd: canAdd ? { addOwn(target) } : nil) { writeWithAI(target) }
@@ -611,6 +706,7 @@ struct WordDetailView: View {
             emptyReadingSection("No definitions yet", target: .definitions)
         } else if defs.count == 1 {
             big(defs[0].capitalizedFirst, ink: AnyShapeStyle(.ink3))
+                .textRenderer(streamed(defs[0].capitalizedFirst))
         } else {
             VStack(alignment: .leading, spacing: 32) {
                 ForEach(Array(defs.enumerated()), id: \.offset) { i, d in
@@ -620,6 +716,7 @@ struct WordDetailView: View {
                             .tracking(Theme.definitionTracking)
                             .foregroundStyle(.ink3)
                             .minimumScaleFactor(0.6)
+                            .textRenderer(streamed(d.capitalizedFirst))
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(d)
@@ -670,7 +767,7 @@ struct WordDetailView: View {
                     .tracking(Theme.definitionTracking)
                     .foregroundStyle(.ink3)
                     .minimumScaleFactor(0.6)
-                    .textRenderer(WordHighlight(fill: Theme.highlight))
+                    .textRenderer(streamed("“\(ex.text.capitalizedFirst)”"))
                 Group {
                     if lettered, let index = ex.index {
                         Self.lettered(index) { line }
@@ -714,21 +811,9 @@ struct WordDetailView: View {
         return Text("\(out)\(Text(verbatim: String(sentence[last...])))")
     }
 
-    private func related(similar: [String], opposite: [String], heading: String) -> some View {
-        VStack(alignment: .leading, spacing: editing ? Self.cardGap : 56) {
-            VStack(alignment: .leading, spacing: Self.labelGap) {
-                sectionLabel(heading, motif: .synonyms)
-                    .modifier(quiet(typingEntry))
-                pills(similar, kind: .synonyms)
-            }
-            .modifier(EditCard(on: editing))
-            VStack(alignment: .leading, spacing: Self.labelGap) {
-                sectionLabel("Antonyms", motif: .antonyms)
-                    .modifier(quiet(typingEntry))
-                pills(opposite, kind: .antonyms)
-            }
-            .modifier(EditCard(on: editing))
-        }
+    private func related(_ words: [String], kind: Relation) -> some View {
+        pills(words, kind: kind)
+            .frame(maxHeight: editing ? .infinity : nil, alignment: .top)
     }
 
     private func pills(_ words: [String], kind: Relation?, emptyNote: Bool = true) -> some View {
@@ -743,17 +828,17 @@ struct WordDetailView: View {
                         removablePill(w, saved: byText[w.lowercased()] != nil) {
                             removing(w, other: kind == .roots ? nil : byText[w.lowercased()]) { remove(w, from: kind) }
                         }
-                        .modifier(quiet(typingEntry))
+                        .modifier(quiet(focusing))
                     } else if let target = byText[w.lowercased()], !adding.contains(w) {
                         Button { openWord = target } label: {
                             pillLabel(w)
                                 .foregroundStyle(.ink)
-                                .background(Theme.control, in: Capsule())
+                                .background(Theme.cardControl, in: Capsule())
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(PressStyle(pressedScale: 0.97))
                         .matchedTransitionSource(id: target.text, in: pillZoom) {
-                            $0.background(Theme.control).clipShape(RoundedRectangle(cornerRadius: BigPill.height / 2))
+                            $0.background(Theme.cardControl).clipShape(RoundedRectangle(cornerRadius: BigPill.height / 2))
                         }
                         .accessibilityHint("Opens \(target.text)")
                         .transition(swap)
@@ -772,7 +857,7 @@ struct WordDetailView: View {
                 }
                 if editing, let kind {
                     ForEach(suggested[kind] ?? [], id: \.self) { w in
-                        suggestedPill(w, kind: kind).modifier(quiet(typingEntry))
+                        suggestedPill(w, kind: kind).modifier(quiet(focusing))
                     }
                 }
                 if editing, let kind, entering == kind {
@@ -783,14 +868,16 @@ struct WordDetailView: View {
             if editing, let kind, kind != .roots, words.isEmpty, (suggested[kind] ?? []).isEmpty, entering != kind {
                 emptyEditNote(kind == .synonyms ? "No synonyms added yet." : "No antonyms added yet.")
             }
+            if editing, kind != nil { Spacer(minLength: 0) }
             if editing, let kind, !typingEntry {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .trailing, spacing: 10) {
                     HStack(spacing: 8) {
                         if kind != .roots { addPill(kind) }
                         aiPill(kind)
                     }
                     aiError(Self.target(for: kind))
                 }
+                .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.top, kind == .roots && words.isEmpty ? 8 : 24)
                 .transition(swap)
             }
@@ -868,6 +955,7 @@ struct WordDetailView: View {
     private func newWordPill(_ kind: Relation) -> some View {
         HStack(spacing: 0) {
             TextField("Add word", text: $draft)
+                .capped($draft, at: TextLimit.relatedWord)
                 .font(BigPill.wordFont)
                 .foregroundStyle(.ink)
                 .textInputAutocapitalization(.never)
@@ -973,7 +1061,7 @@ struct WordDetailView: View {
             .font(Self.editFont)
             .foregroundStyle(.ink5)
             .fixedSize(horizontal: false, vertical: true)
-            .modifier(quiet(typingEntry))
+            .modifier(quiet(focusing))
             .transition(swap)
     }
 
@@ -995,6 +1083,9 @@ struct WordDetailView: View {
     @ViewBuilder
     private func editRow(_ id: UUID, _ text: Text, letter: Int? = nil, hangs: Bool = false, grip: Bool = true,
                          current: String, remove label: String, onRemove: @escaping () -> Void) -> some View {
+        let lit = redoing == id
+        let thinking = redoJobs[id] != nil
+        let hideTools = toolsWaiting.contains(id) || lit
         if rewriting == id {
             entryField($rewriteDraft, placeholder: "") { saveRewrite(id) }
                 .background { RaisedPlate().padding(.leading, grip ? -32 : -12) }
@@ -1016,18 +1107,240 @@ struct WordDetailView: View {
                 }
                 .textRenderer(WordHighlight(fill: Theme.highlight, elapsed: written[id] ?? WordHighlight.all,
                                              words: writtenWords[id] ?? []))
+                .opacity(thinking ? 0.4 : 1)
+                .blur(radius: thinking && !reduceMotion ? 1.5 : 0)
+                .animation(thinking ? .timingCurve(0.77, 0, 0.175, 1, duration: 0.6) : .strongEaseOut(0.25), value: thinking)
+                .foregroundStyle(lit ? Color.ink : Color.ink3)
+                .animation(.easeInOut(duration: lit ? 0.45 : 0.7), value: lit)
                 .padding(.top, 9)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { trackRow(id, $0) }
                 HStack(spacing: 0) {
                     rowIcon("Edit", EditIcon()) { startRewrite(id, current) }
                     rowIcon(label, TrashIcon(), action: onRemove)
+                    if id != Self.originRowID {
+                        rowIcon("Rewrite with AI", RedoIcon()) { openRedo(id) }
+                    }
                 }
                 .padding(.leading, -16)
-                .opacity(toolsWaiting.contains(id) ? 0 : 1)
-                .offset(y: toolsWaiting.contains(id) ? 4 : 0)
-                .blur(radius: toolsWaiting.contains(id) ? 2 : 0)
+                .opacity(hideTools ? 0 : 1)
+                .offset(y: hideTools ? 4 : 0)
+                .blur(radius: hideTools ? 2 : 0)
+                .animation(.easeInOut(duration: lit ? 0.3 : 0.5), value: lit)
             }
             .transition(soft)
+        }
+    }
+
+    @ViewBuilder
+    private var redoLayer: some View {
+        if let f = redo {
+            ZStack(alignment: .topLeading) {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { closeRedo() }
+                    .allowsHitTesting(f.open)
+                if f.rect != .zero, let target = redoTarget(f.id) {
+                    Color.clear.overlay(alignment: .topLeading) {
+                        RedoPills(styles: RedoStyle.styles(example: target.example),
+                                  working: redoJobs[f.id]?.style,
+                                  shown: f.open,
+                                  upward: f.above == true,
+                                  unavailable: target.text.split(separator: " ").count <= 4 ? [.shorter] : [],
+                                  hint: target.example ? "e.g. at a job interview" : "e.g. compare to a synonym",
+                                  draft: $redoDraft,
+                                  onPick: { startRedo(f.id, $0) },
+                                  onCustom: { startRedo(f.id, .custom, custom: $0) },
+                                  startAsking: Self.demoAsking)
+                            .frame(width: f.local.width)
+                            .frame(height: f.above == true ? max(0, f.local.minY - 16) : nil,
+                                   alignment: .bottomLeading)
+                            .padding(.top, f.above == true ? 0 : f.local.maxY + 16)
+                            .padding(.leading, f.local.minX)
+                            .id(f.id)
+                            .allowsHitTesting(f.open)
+                    }
+                }
+            }
+            .ignoresSafeArea(.keyboard)
+            .accessibilityAction(.escape) { closeRedo() }
+        }
+    }
+
+    private func redoGlow(in chunkID: String) -> RedoGlow? {
+        guard !redoGlows.isEmpty else { return nil }
+        let c = editList
+        let ids = chunkID == Chunk.meaningID ? Set(c.senses.map(\.id)) : chunkID == "usage" ? Set(c.examples.map(\.id)) : []
+        return redoGlows.first { ids.contains($0.key) && $0.value.rect != .zero }?.value
+    }
+
+    private static func textRect(_ frame: CGRect) -> CGRect {
+        CGRect(x: frame.minX, y: frame.minY + 9, width: frame.width, height: max(0, frame.height - 9))
+    }
+
+    private func trackRow(_ id: UUID, _ frame: CGRect) {
+        rowFrames.all[id] = frame
+        let r = Self.textRect(frame)
+        if let f = redo, f.id == id, f.rect != r {
+            if f.rect == .zero {
+                redo?.rect = r
+                redo?.local = r.offsetBy(dx: -pageFrame.minX, dy: -pageFrame.minY)
+                redo?.above = placeAbove(r)
+            } else {
+                withAnimation(Self.change) {
+                    redo?.rect = r
+                    redo?.local = r.offsetBy(dx: -pageFrame.minX, dy: -pageFrame.minY)
+                }
+            }
+        }
+        if let g = redoGlows[id], g.rect != r { redoGlows[id]?.rect = r }
+    }
+
+    private static let redoPillsHeight: CGFloat = 124
+    private static let keyboardRoom: CGFloat = 310
+    private static let redoMinimum = 1.2
+    #if DEBUG
+    private static let demoAsking = ProcessInfo.processInfo.arguments.contains("-demoRedoAsk")
+    #else
+    private static let demoAsking = false
+    #endif
+
+    private func placeAbove(_ r: CGRect) -> Bool {
+        let need = 16 + Self.redoPillsHeight + 16
+        let floor = min(glowAnchor.maxY, pageFrame.maxY - Self.keyboardRoom)
+        if r.maxY + need <= floor { return false }
+        return r.minY - need >= pageFrame.minY + 56
+    }
+
+    private func redoTarget(_ id: UUID) -> (example: Bool, text: String, meaning: String?)? {
+        let c = editList
+        if let s = c.senses.first(where: { $0.id == id }) { return (false, s.definition, nil) }
+        if let e = c.examples.first(where: { $0.id == id }) {
+            return (true, e.text, e.senseID.flatMap { sid in c.senses.first { $0.id == sid }?.definition })
+        }
+        return nil
+    }
+
+    private func openRedo(_ id: UUID) {
+        guard !typingEntry, redoTarget(id) != nil else { return }
+        redoFog = true
+        if redo?.id == id {
+            redo?.open = true
+            return
+        }
+        var f = RedoFocus(id: id)
+        if let frame = rowFrames.all[id] {
+            f.rect = Self.textRect(frame)
+            f.local = f.rect.offsetBy(dx: -pageFrame.minX, dy: -pageFrame.minY)
+            f.above = placeAbove(f.rect)
+        }
+        redoDraft = ""
+        redo = f
+    }
+
+    private func closeRedo() {
+        guard let f = redo, f.open else { return }
+        redo?.open = false
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.76))
+            guard redo?.id == f.id, redo?.open == false else { return }
+            redo = nil
+            redoFog = false
+        }
+    }
+
+    private func startRedo(_ id: UUID, _ style: RedoStyle, custom: String? = nil) {
+        guard let target = redoTarget(id) else { return }
+        if let job = redoJobs[id], job.style == style, style != .custom { return }
+        let explainer = Engine.resolve(Engine(rawValue: engineRaw) ?? .automatic)
+        guard !(explainer is TemplateExplainer) else {
+            toaster.show("Rewriting needs AI. Pick an AI engine in Settings.")
+            return
+        }
+        redoToken += 1
+        let token = redoToken
+        let tapped = Date.now
+        if redoJobs[id] == nil || redoGlows[id]?.run.ended != nil {
+            redoGlows[id] = RedoGlow(run: GenerateGlowRun(started: tapped),
+                                     rect: rowFrames.all[id].map(Self.textRect) ?? .zero)
+        }
+        redoJobs[id] = RedoJob(style: style, token: token, started: tapped)
+        let instructions = RedoPrompt.instructions(example: target.example)
+        let prompt = RedoPrompt.user(word: word.text, text: target.text, style: style, custom: custom,
+                                     meaning: target.meaning, example: target.example)
+        Task { @MainActor in
+            var text = ""
+            do {
+                for try await partial in explainer.respond(instructions: instructions, prompt: prompt) { text = partial }
+            } catch {
+                text = ""
+            }
+            let wait = Self.redoMinimum - Date.now.timeIntervalSince(tapped)
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            guard redoJobs[id]?.token == token else { return }
+            if let new = RedoPrompt.parse(text, original: target.text) {
+                landRedo(id, new, old: target.text, example: target.example)
+            } else {
+                failRedo(id)
+            }
+        }
+    }
+
+    private func landRedo(_ id: UUID, _ text: String, old: String, example: Bool) {
+        redoJobs[id] = nil
+        endRedoGlow(id, failed: false)
+        guard redoTarget(id) != nil else { return }
+        let shown = example ? "“\(text.capitalizedFirst)”" : text.capitalizedFirst
+        let map = WordHighlight.wordMap(shown)
+        let count = (map.last ?? 0) + 1
+        var still = Transaction()
+        still.disablesAnimations = true
+        if !reduceMotion {
+            withTransaction(still) {
+                written[id] = 0
+                writtenWords[id] = map
+            }
+        }
+        let set: (String) -> Void = { value in
+            mutate { c in
+                if let i = c.senses.firstIndex(where: { $0.id == id }) { c.senses[i].definition = value }
+                else if let i = c.examples.firstIndex(where: { $0.id == id }) { c.examples[i].text = value }
+            }
+        }
+        set(text)
+        toaster.show(example ? "Rewrote example" : "Rewrote definition", undo: { set(old) })
+        if !reduceMotion {
+            let total = Double(count - 1) * WordHighlight.step + WordHighlight.duration
+            withAnimation(.linear(duration: total)) {
+                written[id] = total
+            } completion: {
+                withTransaction(still) {
+                    _ = written.removeValue(forKey: id)
+                    _ = writtenWords.removeValue(forKey: id)
+                }
+            }
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.5 + 0.02 * Double(count - 1) + 0.4))
+            if redo?.id == id, redo?.open == true, redoJobs[id] == nil { closeRedo() }
+        }
+    }
+
+    private func failRedo(_ id: UUID) {
+        redoJobs[id] = nil
+        endRedoGlow(id, failed: true)
+        toaster.show("Couldn’t rewrite it. Try again.")
+    }
+
+    private func endRedoGlow(_ id: UUID, failed: Bool) {
+        guard var g = redoGlows[id], g.run.ended == nil else { return }
+        g.run.ended = .now
+        g.run.failed = failed
+        redoGlows[id] = g
+        let started = g.run.started
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            if redoGlows[id]?.run.started == started { redoGlows[id] = nil }
         }
     }
 
@@ -1063,6 +1376,7 @@ struct WordDetailView: View {
     private func entryField(_ draft: Binding<String>, placeholder: String, onDone: @escaping () -> Void) -> some View {
         HStack(alignment: .bottom, spacing: 10) {
             TextField(placeholder, text: draft, axis: .vertical)
+                .capped(draft, at: TextLimit.entry)
                 .font(Self.editFont)
                 .foregroundStyle(.ink)
                 .lineLimit(1...6)
@@ -1085,15 +1399,19 @@ struct WordDetailView: View {
             if c.senses.isEmpty && writingInto != .definitions {
                 emptyEditNote("No definitions added yet.")
             }
-            ReorderList(items: c.senses, quiet: typingEntry, focus: rewriting, dragging: $reordering, onMove: { from, to in
+            ReorderList(items: c.senses, quiet: focusing, focus: rewriting ?? redoing, dragging: $reordering, onMove: { from, to in
                 mutate(animated: false) { $0.senses.move(fromOffsets: [from], toOffset: to > from ? to + 1 : to) }
             }) { sense in
-                editRow(sense.id, Text(sense.definition.capitalizedFirst).foregroundStyle(.ink3),
+                editRow(sense.id, Text(sense.definition.capitalizedFirst),
                         current: sense.definition,
                         remove: "Remove definition",
                         onRemove: { removing(sense.definition) { mutate(keepUndo: true) { $0.removeSense(sense.id) } } })
             }
-            entryControls(.definitions, placeholder: "Your definition")
+            .fixedSize(horizontal: false, vertical: true)
+            .zIndex(redoing != nil ? 1 : 0)
+            entryField(for: .definitions, placeholder: "Your definition")
+            Spacer(minLength: 0)
+            entryButtons(.definitions)
                 .padding(.top, 14)
         }
     }
@@ -1114,14 +1432,14 @@ struct WordDetailView: View {
                     let letter = lettered ? at : nil
                     VStack(alignment: .leading, spacing: 8) {
                         if !group.examples.isEmpty {
-                        ReorderList(items: group.examples, quiet: typingEntry, focus: rewriting, dragging: $reordering,
+                        ReorderList(items: group.examples, quiet: focusing, focus: rewriting ?? redoing, dragging: $reordering,
                                     onMove: { from, to in
                             let id = group.examples[from].id
                             mutate(animated: false) { $0.moveExample(id, toIndexInGroup: to) }
                         }) { ex in
                             let quote = Self.highlighting(word.text, in: "“\(ex.text.capitalizedFirst)”")
                             let first = ex.id == group.examples.first?.id
-                            editRow(ex.id, quote.foregroundStyle(.ink3), letter: first ? letter : nil,
+                            editRow(ex.id, quote, letter: first ? letter : nil,
                                     hangs: !first && letter != nil,
                                     current: ex.text, remove: "Remove example",
                                     onRemove: {
@@ -1133,9 +1451,14 @@ struct WordDetailView: View {
                         }
                         groupAdd(group.senseID, letter: group.examples.isEmpty ? letter : nil)
                     }
+                    .zIndex(group.examples.contains { $0.id == redoing } ? 1 : 0)
                 }
             }
-            entryControls(.usage, placeholder: "Your example")
+            .fixedSize(horizontal: false, vertical: true)
+            .zIndex(redoing != nil ? 1 : 0)
+            entryField(for: .usage, placeholder: "Your example")
+            Spacer(minLength: 0)
+            entryButtons(.usage)
                 .padding(.top, 14)
         }
     }
@@ -1171,40 +1494,49 @@ struct WordDetailView: View {
             .buttonStyle(PressStyle(pressedScale: 0.97))
             .padding(.leading, 32)
             .accessibilityLabel(letter.map { "Add example for (\(Self.letter($0)))" } ?? "Add example")
+            .modifier(quiet(redoing != nil))
             .transition(soft)
         }
     }
 
+    private func groupsTheirOwnAdd(_ target: AITarget) -> Bool {
+        target == .usage && !editList.examples.isEmpty
+    }
+
     @ViewBuilder
-    private func entryControls(_ target: AITarget, placeholder: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if target == .usage && !editList.examples.isEmpty {
-                if !typingEntry {
-                    aiButton(target, big: false)
-                }
-            } else if writingInto == target {
-                entryField($entryDraft, placeholder: placeholder) { addEntry(target) }
+    private func entryField(for target: AITarget, placeholder: String) -> some View {
+        if writingInto == target && !groupsTheirOwnAdd(target) {
+            entryField($entryDraft, placeholder: placeholder) { addEntry(target) }
                 .padding(.leading, 32)
                 .background { RaisedPlate() }
                 .transition(soft)
-            } else if !typingEntry {
+        }
+    }
+
+    private func entryButtons(_ target: AITarget) -> some View {
+        VStack(alignment: .trailing, spacing: 10) {
+            if !typingEntry {
                 HStack(spacing: 8) {
-                    Button {
-                        entering = nil
-                        rewriting = nil
-                        entryDraft = ""
-                        withAnimation(Self.change) { writingInto = target }
-                        fieldFocused = true
-                    } label: {
-                        SmallAction(systemImage: "plus", title: "Add")
+                    if !groupsTheirOwnAdd(target) {
+                        Button {
+                            entering = nil
+                            rewriting = nil
+                            entryDraft = ""
+                            withAnimation(Self.change) { writingInto = target }
+                            fieldFocused = true
+                        } label: {
+                            SmallAction(systemImage: "plus", title: "Add")
+                        }
+                        .buttonStyle(PressStyle(pressedScale: 0.97))
                     }
-                    .buttonStyle(PressStyle(pressedScale: 0.97))
                     aiButton(target, big: false)
                 }
+                .modifier(quiet(redoing != nil))
                 .transition(soft)
             }
             aiError(target)
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private func addEntry(_ target: AITarget) {
@@ -1236,23 +1568,31 @@ struct WordDetailView: View {
         aiButton(Self.target(for: kind), big: false)
     }
 
+    private func aiState(_ target: AITarget) -> AIState {
+        holding.contains(target) ? .working : ai[target] ?? .idle
+    }
+
     private func aiButton(_ target: AITarget, big: Bool) -> some View {
-        let working = ai[target] == .working
+        let working = aiState(target) == .working
         return Button { writeWithAI(target) } label: {
             Group {
                 if big {
-                    ZStack(alignment: .leading) {
-                        let label = working ? "Generating…" : "Generate"
-                        Text(label).id(label).transition(soft)
+                    HStack(spacing: 6) {
+                        AISparkle(size: 15, pulsing: working)
+                        ZStack(alignment: .leading) {
+                            let label = working ? "Generating…" : "Generate"
+                            Text(label).id(label).transition(soft)
+                        }
                     }
                     .font(BigPill.font)
                     .foregroundStyle(.ink)
-                    .padding(.horizontal, BigPill.padding)
+                    .padding(.leading, BigPill.iconLead)
+                    .padding(.trailing, BigPill.padding)
                     .frame(height: BigPill.height)
                     .background(Theme.control, in: Capsule())
                     .contentShape(Capsule())
                 } else {
-                    SmallAction(systemImage: nil, title: working ? "Generating…" : "Generate")
+                    SmallAction(systemImage: nil, title: working ? "Generating…" : "Generate", sparkle: true, pulsing: working)
                 }
             }
         }
@@ -1283,8 +1623,8 @@ struct WordDetailView: View {
     private func writeWithAI(_ target: AITarget) {
         guard ai[target] != .working else { return }
         let retry = ai[target] == .failed
-        let selected = Engine.resolve(Engine(rawValue: engineRaw) ?? .automatic, groqKey: groqKey, groqModel: groqModel)
-        let cloud = Engine.cloud(groqKey: groqKey, groqModel: groqModel)
+        let selected = Engine.resolve(Engine(rawValue: engineRaw) ?? .automatic)
+        let cloud = Engine.cloud()
         let explainer: any Explainer = (target == .origin || retry) ? (cloud ?? selected) : selected
         let history = details?.etymology?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let retell = target == .origin && retry && !history.isEmpty
@@ -1309,6 +1649,7 @@ struct WordDetailView: View {
         case .origin: (retell ? OriginPrompt.retellInstructions : OriginPrompt.instructions,
                        OriginPrompt.user(word: term, definitions: definitions, etymology: details?.etymology))
         }
+        glowTargets.insert(target)
         withAnimation(.strongEaseOut(0.2)) { ai[target] = .working }
         Task {
             var text = ""
@@ -1340,7 +1681,7 @@ struct WordDetailView: View {
                                               existing: (kind == .antonyms ? antonyms : synonyms) + waiting)
                 if !new.isEmpty {
                     added = true
-                    if editing { dealIn(new, to: kind) } else { keep(new, in: kind) }
+                    if editing { dealIn(new, to: kind) } else { keepOneByOne(new, in: kind) }
                 }
             case .origin:
                 if let origin = OriginPrompt.parse(text, word: term) {
@@ -1351,6 +1692,7 @@ struct WordDetailView: View {
                 }
             }
             if added {
+                if target != .origin && !reduceMotion { hold(target) }
                 withAnimation(.strongEaseOut(0.2)) {
                     ai[target] = .idle
                     aiSpent.remove(target)
@@ -1359,20 +1701,29 @@ struct WordDetailView: View {
         }
     }
 
-    private func writeIn(_ rows: [(id: UUID, text: String)], insert: () -> Void) {
+    private func hold(_ target: AITarget) {
+        holding.insert(target)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.writeDelay))
+            withAnimation(.strongEaseOut(0.2)) { _ = holding.remove(target) }
+        }
+    }
+
+    private func writeIn(_ rows: [(id: UUID, text: String)], insert: @escaping () -> Void) {
         guard !reduceMotion else { return insert() }
         var still = Transaction()
         still.disablesAnimations = true
-        withTransaction(still) {
-            for row in rows {
-                written[row.id] = 0
-                writtenWords[row.id] = WordHighlight.wordMap(row.text)
-                toolsWaiting.insert(row.id)
-            }
-        }
-        insert()
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(0.15))
+            try? await Task.sleep(for: .seconds(Self.writeDelay))
+            withTransaction(still) {
+                for row in rows {
+                    written[row.id] = 0
+                    writtenWords[row.id] = WordHighlight.wordMap(row.text)
+                    toolsWaiting.insert(row.id)
+                    streamByText[row.text] = row.id
+                }
+            }
+            insert()
             for row in rows {
                 let words = (writtenWords[row.id]?.last ?? 0) + 1
                 let lastStart = Double(words - 1) * WordHighlight.step
@@ -1383,6 +1734,7 @@ struct WordDetailView: View {
                     withTransaction(still) {
                         _ = written.removeValue(forKey: row.id)
                         _ = writtenWords.removeValue(forKey: row.id)
+                        if streamByText[row.text] == row.id { streamByText[row.text] = nil }
                     }
                 }
                 Task { @MainActor in
@@ -1394,84 +1746,83 @@ struct WordDetailView: View {
         }
     }
 
+    private static let writeDelay = 0.8
+    private static func dealGap(_ i: Int) -> Int { [70, 55, 45][safe: i - 1] ?? 40 }
+
+    private func streamed(_ text: String) -> WordHighlight {
+        let id = streamByText[text]
+        return WordHighlight(fill: Theme.highlight, elapsed: id.flatMap { written[$0] } ?? WordHighlight.all,
+                             words: id.flatMap { writtenWords[$0] } ?? [])
+    }
+
+    private func keepOneByOne(_ words: [String], in kind: Relation) {
+        guard !reduceMotion else { return keep(words, in: kind) }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.writeDelay))
+            for (i, w) in words.enumerated() {
+                if i > 0 { try? await Task.sleep(for: .milliseconds(Self.dealGap(i))) }
+                keep([w], in: kind)
+            }
+        }
+    }
+
     private func dealIn(_ words: [String], to kind: Relation) {
         guard !reduceMotion else {
             withAnimation(Self.change) { suggested[kind, default: []] += words }
             return
         }
         Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.writeDelay))
             for (i, w) in words.enumerated() {
-                if i > 0 { try? await Task.sleep(for: .milliseconds(70)) }
+                if i > 0 { try? await Task.sleep(for: .milliseconds(Self.dealGap(i))) }
                 guard editing else { return }
                 withAnimation(Self.move) { suggested[kind, default: []].append(w) }
             }
         }
     }
 
+    private var barHeight: CGFloat { aiAtBottom ? Self.aiBarHeight : Self.sectionBarHeight }
+
     private func bottomBar(_ list: [Chunk], _ index: Int) -> some View {
-        let nextTitle = list[(index + 1) % list.count].title
-        return HStack(spacing: 10) {
-                if index > 0 {
-                    Button { go(-1) } label: {
-                        Image(systemName: "chevron.up")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(.ink)
+        ZStack {
+            SectionDots(titles: list.map { $0.title }, current: index) { pickSection($0) }
+            if aiAtBottom {
+                HStack {
+                    Button { askAI(nil) } label: {
+                        AISparkle(size: 22, tint: .ink)
                             .frame(width: 56, height: 56)
                             .contentShape(Circle())
                     }
                     .buttonStyle(RaisedButtonStyle(shape: Circle()))
-                    .accessibilityLabel("Back to \(list[index - 1].title)")
+                    .accessibilityLabel("Ask AI")
+                    .accessibilityHint("Closes the page and opens Ask AI about \(word.text)")
                     .transition(soft)
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
-                Button { go(1) } label: {
-                    HStack(spacing: 10) {
-                        ZStack(alignment: .leading) {
-                            ForEach(Array(Set(list.map(\.title))).sorted(), id: \.self) { t in
-                                Text(t).hidden()
-                            }
-                            Text(nextTitle)
-                                .id(nextTitle)
-                                .transition(soft)
-                        }
-                        .accessibilityHidden(true)
-                        Image(systemName: "chevron.down")
-                    }
-                    .font(Theme.pillFont)
-                    .padding(.horizontal, 22)
-                    .foregroundStyle(.ink)
-                    .frame(height: 56)
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(RaisedButtonStyle(shape: Capsule()))
-                .accessibilityLabel("Next: \(nextTitle)")
-        }
-        .padding(.horizontal, 24)
-        .padding(.top, 12)
-        .padding(.bottom, 8)
-        .animation(Self.move, value: index)
-    }
-
-    private func page(_ chunk: Chunk, copy: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Group {
-                if case .related = chunk.kind {
-                    chunkView(chunk)
-                } else {
-                    VStack(alignment: .leading, spacing: Self.labelGap) {
-                        sectionLabel(chunk.heading ?? chunk.title, motif: Self.motif(for: chunk))
-                            .modifier(quiet(typingEntry))
-                        chunkView(chunk)
-                    }
-                    .modifier(EditCard(on: editing))
-                }
+                .padding(.horizontal, 24)
             }
         }
-        .modifier(quiet(typingEntry && typingSection != chunk.id))
-        .environment(\.motifActive, motifSection == (copy ? Chunk.loopID : chunk.id))
-        .environment(\.motifSkipEntrance, !copy && chunk.id == Chunk.meaningID && landedFromCopy)
-        .environment(\.motifStandIn, copy)
-        .modifier(Recede(on: !editing, rest: Self.topFade))
+        .padding(.bottom, aiAtBottom ? 8 : 0)
+        .frame(height: barHeight)
+    }
+
+    private func pickSection(_ target: Int) {
+        let list = chunks
+        guard list.indices.contains(target), target != position(in: list) else { return }
+        let from = slot ?? homeSlot(position(in: list), in: list)
+        move(to: from - from % list.count + target, in: list)
+    }
+
+    private func page(_ chunk: Chunk) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: Self.labelGap) {
+                sectionLabel(chunk.title, motif: Self.motif(for: chunk))
+                    .modifier(quiet(focusing))
+                chunkView(chunk)
+            }
+        }
+        .modifier(quiet(focusing && typingSection != chunk.id))
+        .environment(\.motifSkipEntrance, chunk.id == landedInto)
     }
 
     private func sectionLabel(_ text: String, motif: SectionMotif.Kind?) -> some View {
@@ -1488,120 +1839,151 @@ struct WordDetailView: View {
         switch chunk.kind {
         case .definitions: .definitions
         case .usage: .examples
+        case .related(_, .antonyms): .antonyms
         case .related: .synonyms
         case .origin: .origin
         }
     }
 
     private static let labelGap: CGFloat = 28
-    private static let sectionGap: CGFloat = 88
-    private static let cardGap: CGFloat = 48
-    private static let topFade: CGFloat = 32
-    private static let bottomFade: CGFloat = 108
-    private static let editBottomFade: CGFloat = 48
-    private static let barHeight: CGFloat = 76
-    private var bottomFadeHeight: CGFloat { editing ? Self.editBottomFade : Self.bottomFade }
-    private static let peek: CGFloat = 54
+    private static let aiBarHeight: CGFloat = 76
+    private static let sectionBarHeight: CGFloat = 40
 
     private func pageStack(_ list: [Chunk], _ index: Int) -> some View {
-        let shortest = editing ? 0 : max(0, viewport - Self.topFade - Self.peek - Self.sectionGap)
-        let last = max(0, viewport - Self.topFade - bottomFadeHeight)
-        let loops = !editing && list.count > 1
-        return ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: editing ? Self.cardGap : Self.sectionGap) {
-                ForEach(list) { chunk in
-                    let isLast = chunk.id == list.last?.id
-                    page(chunk)
-                        .frame(maxWidth: .infinity, minHeight: isLast && !loops ? last : shortest,
-                               alignment: .topLeading)
-                        .id(chunk.id)
-                }
-                if loops, let first = list.first {
-                    page(first, copy: true)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: last, maxHeight: last, alignment: .topLeading)
-                        .id(Chunk.loopID)
-                        .accessibilityHidden(true)
+        pager(list)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { glowAnchor = $0 }
+            .onChange(of: ai.values.contains(.working)) { _, working in trackGlow(working) }
+    }
+
+    private func trackGlow(_ working: Bool) {
+        glowClear?.cancel()
+        if working {
+            glowRun = GenerateGlowRun(started: .now)
+            return
+        }
+        let targets = glowTargets
+        glowTargets = []
+        guard glowRun != nil else { return }
+        glowRun?.ended = .now
+        glowRun?.failed = !targets.isEmpty && targets.allSatisfy { ai[$0] == .failed }
+        glowClear = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            glowRun = nil
+        }
+    }
+
+    private static let cardLead: CGFloat = 16
+    private static let cardTrail: CGFloat = 24
+    private static let cardSpacing: CGFloat = 8
+    private static let cardFoot: CGFloat = 6
+
+    private static let loopBlocks = 5
+
+    private func blocks(_ n: Int) -> Int { n > 1 ? Self.loopBlocks : 1 }
+
+
+    private func pager(_ list: [Chunk]) -> some View {
+        let n = list.count
+        let middle = blocks(n) / 2
+        return ScrollViewReader { proxy in ScrollView(.horizontal) {
+            LazyHStack(alignment: .top, spacing: Self.cardSpacing) {
+                ForEach(Array(0..<(blocks(n) * n)), id: \.self) { s in
+                    SectionCard(scrollable: !reordering, glow: redoGlow(in: list[s % n].id)) { page(list[s % n]) }
+                        .containerRelativeFrame(.horizontal)
+                        .id(s)
+                        .accessibilityHidden(s / n != middle)
                 }
             }
             .scrollTargetLayout()
+            .onAppear { settle(proxy) }
         }
+        .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         .onScrollPhaseChange { _, phase in
-            scrollIdle = phase == .idle
-            if scrollIdle { landLoop() }
-        }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
-            if h.isFinite, abs(h - viewport) > 0.5 { viewport = h }
+            if phase == .idle { recentre() }
         }
         .scrollIndicators(.hidden)
-        .scrollDisabled(reordering)
-        .scrollClipDisabled()
-        .scrollPosition(id: Binding(get: { currentID }, set: { if let id = $0 { currentID = id } }),
-                        anchor: .top)
-        .contentMargins(.top, Self.topFade, for: .scrollContent)
-        .contentMargins(.bottom, bottomFadeHeight, for: .scrollContent)
-        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { y in
-            if y.isFinite, abs(y - scrollTop) > 0.5 { scrollTop = y }
+        .scrollDisabled(typingEntry || reordering)
+        .scrollPosition(id: Binding(get: { slot }, set: { new in
+            guard pagerSettled, let new, n > 0 else { return }
+            slot = new
+            let id = list[((new % n) + n) % n].id
+            if id != currentID { currentID = id }
+        }), anchor: .leading)
+        .contentMargins(.leading, Self.cardLead, for: .scrollContent)
+        .contentMargins(.trailing, Self.cardTrail, for: .scrollContent)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in settle(proxy) }
+        .onChange(of: list.map(\.id)) { _, _ in settle(proxy) }
         }
-        .mask {
-            PageFadeMask(editing: editing ? 1 : 0, topFade: Self.topFade, reachUp: max(0, scrollTop),
-                         bottomFade: Self.bottomFade, editBottomFade: Self.editBottomFade,
-                         reachDown: homeIndicator, readingReachDown: Self.barHeight + homeIndicator)
-        }
-        .padding(.top, -Self.topFade)
+        .padding(.horizontal, -32)
+        .padding(.bottom, Self.cardFoot)
     }
 
-    private var homeIndicator: CGFloat { keyWindow?.safeAreaInsets.bottom ?? 0 }
-
-    private var keyWindow: UIWindow? {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .first(where: \.isKeyWindow)
+    private func homeSlot(_ index: Int, in list: [Chunk]) -> Int {
+        blocks(list.count) / 2 * list.count + index
     }
 
-    private func go(_ delta: Int) {
-        guard !looping else { return }
+    private func settle(_ proxy: ScrollViewProxy) {
+        pagerSettled = false
         let list = chunks
-        let index = list.firstIndex { $0.id == currentID } ?? 0
-        if delta == 1, index == list.count - 1, list.count > 1, !editing, let first = list.first {
-            if typingEntry { cancelTyping() }
-            guard !reduceMotion else {
-                var still = Transaction()
-                still.disablesAnimations = true
-                withTransaction(still) { currentID = first.id }
-                return
-            }
-            looping = true
-            withAnimation(Self.move) {
-                currentID = Chunk.loopID
-            } completion: {
-                looping = false
-                landLoop()
-            }
-            return
-        }
-        var next = index + delta
-        if next == list.count, list.count > 1 { next = 0 }
-        guard list.indices.contains(next), next != index else { return }
-        if typingEntry { cancelTyping() }
-        let id = list[next].id
-        if reduceMotion {
-            var still = Transaction()
-            still.disablesAnimations = true
-            withTransaction(still) { currentID = id }
-        } else {
-            withAnimation(Self.move) { currentID = id }
-        }
-    }
-
-    private func landLoop() {
-        guard currentID == Chunk.loopID, !looping, scrollIdle, let first = chunks.first else { return }
+        guard !list.isEmpty else { return }
+        let target = homeSlot(position(in: list), in: list)
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
-            landedFromCopy = true
-            currentID = first.id
+            slot = target
+            proxy.scrollTo(target, anchor: .leading)
+        }
+        Task { @MainActor in
+            await DisplayFrames.wait(4)
+            withTransaction(still) {
+                slot = target
+                proxy.scrollTo(target, anchor: .leading)
+            }
+            pagerSettled = true
+        }
+    }
+
+    private func recentre() {
+        let list = chunks
+        guard pagerSettled, list.count > 1, let s = slot else { return }
+        let index = s % list.count
+        let home = homeSlot(index, in: list)
+        guard s != home else { return }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            landedInto = list[index].id
+            slot = home
+        }
+    }
+
+    private func position(in list: [Chunk]) -> Int {
+        list.firstIndex { $0.id == currentID } ?? 0
+    }
+
+    private func go(_ delta: Int) {
+        let list = chunks
+        let n = list.count
+        guard n > 1 else { return }
+        let index = position(in: list)
+        let from = slot ?? homeSlot(index, in: list)
+        var to = from + delta
+        if blocks(n) == 1 { to = ((index + delta) % n + n) % n }
+        to = min(max(0, to), blocks(n) * n - 1)
+        guard to != from else { return }
+        move(to: to, in: list)
+    }
+
+    private func move(to target: Int, in list: [Chunk]) {
+        if typingEntry { cancelTyping() }
+        let id = list[target % list.count].id
+        if reduceMotion {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { slot = target; currentID = id }
+        } else {
+            withAnimation(Self.move) { slot = target; currentID = id }
         }
     }
 
@@ -2004,7 +2386,7 @@ private struct WordHighlight: TextRenderer {
     }
 
     var displayPadding: EdgeInsets {
-        EdgeInsets(top: 6, leading: Self.outset + 6, bottom: Self.rise + 6, trailing: Self.outset + 6)
+        EdgeInsets(top: 6, leading: 0, bottom: Self.rise + 6, trailing: 0)
     }
 
     static func wordMap(_ text: String) -> [Int] {
@@ -2223,10 +2605,6 @@ private struct HoldToAdd: View {
     }
 }
 
-extension WordDetailView.Chunk {
-    static let loopID = "loop"
-}
-
 private struct RaisedRing: View {
     var progress: CGFloat
     @Environment(\.colorScheme) private var scheme
@@ -2328,13 +2706,18 @@ private struct BarFace: ViewModifier {
     }
 }
 
+final class RowFrames {
+    var all: [UUID: CGRect] = [:]
+}
+
 private struct Quieted: ViewModifier {
     let on: Bool
+    @Environment(\.fogPace) private var pace
     func body(content: Content) -> some View {
         content
-            .opacity(on ? WordDetailView.dim : 1)
+            .backdropFaded(on ? 1 : 0)
             .allowsHitTesting(!on)
-            .animation(.strongEaseOut(0.2), value: on)
+            .animation(pace.animation(on), value: on)
     }
 }
 
@@ -2459,6 +2842,7 @@ private struct InlineActions: TextRenderer {
 private struct SmallAction: View {
     let systemImage: String?
     let title: String
+    var sparkle = false
     var pulsing = false
     var tint: Color? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -2470,6 +2854,8 @@ private struct SmallAction: View {
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(tint ?? .ink)
                     .symbolEffect(.pulse, isActive: pulsing)
+            } else if sparkle {
+                AISparkle(size: 15, pulsing: pulsing)
             }
             ZStack(alignment: .leading) {
                 Text(title).id(title)
@@ -2478,7 +2864,7 @@ private struct SmallAction: View {
         }
         .font(.system(size: 17, weight: .semibold))
         .foregroundStyle(.ink)
-        .padding(.leading, systemImage == nil ? 18 : 16)
+        .padding(.leading, systemImage == nil && !sparkle ? 18 : 16)
         .padding(.trailing, 18)
         .frame(height: 44)
         .background(Theme.cardControl, in: Capsule())
@@ -2486,18 +2872,110 @@ private struct SmallAction: View {
     }
 }
 
-private struct Recede: ViewModifier {
-    let on: Bool
-    let rest: CGFloat
+private struct SectionCard<Content: View>: View {
+    var scrollable = true
+    var glow: WordDetailView.RedoGlow? = nil
+    @ViewBuilder let content: Content
+    @State private var above: CGFloat = 0
+    @State private var below: CGFloat = 0
+    @State private var height: CGFloat = 0
+    private static var inset: CGFloat { 16 }
+    private static var top: CGFloat { 22 }
+    private static var bottom: CGFloat { 16 }
+    private static var topFade: CGFloat { 36 }
+    private static var bottomFade: CGFloat { 64 }
 
-    func body(content: Content) -> some View {
-        let on = on, rest = rest
-        return content.visualEffect { c, proxy in
-            let below = on ? proxy.frame(in: .scrollView).minY - rest - 60 : 0
-            let t = min(1, max(0, below / 240))
-            let e = t * t * (3 - 2 * t)
-            return c.opacity(1 - 0.8 * e)
+    private struct Edges: Equatable { var above: CGFloat; var below: CGFloat }
+
+    var body: some View {
+        let fill = max(0, height - Self.top - Self.bottom)
+        ScrollView(.vertical) {
+            content
+                .padding(.horizontal, Self.inset)
+                .frame(maxWidth: .infinity, minHeight: fill, alignment: .topLeading)
+                .animation(.strongEaseOut(0.25), value: fill)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .scrollIndicators(.hidden)
+        .environment(\.isScrollEnabled, scrollable)
+        .contentMargins(.top, Self.top, for: .scrollContent)
+        .contentMargins(.bottom, Self.bottom, for: .scrollContent)
+        .onScrollGeometryChange(for: Edges.self) { g in
+            let above = g.visibleRect.minY + g.contentInsets.top
+            let below = g.contentSize.height + g.contentInsets.bottom - g.visibleRect.maxY
+            return Edges(above: (max(0, above) * 2).rounded() / 2, below: (max(0, below) * 2).rounded() / 2)
+        } action: { _, e in
+            above = e.above
+            below = e.below
+        }
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(stops: Self.stops(min(1, above / 24), fromTop: true), startPoint: .top, endPoint: .bottom)
+                    .frame(height: Self.topFade)
+                Rectangle()
+                LinearGradient(stops: Self.stops(min(1, below / 24), fromTop: false), startPoint: .top, endPoint: .bottom)
+                    .frame(height: Self.bottomFade)
+            }
+        }
+        .background {
+            ZStack {
+                Theme.cardShape.fill(Theme.editCard)
+                if let glow {
+                    GenerateGlow(run: glow.run, anchor: CGRect(x: glow.rect.minX - 16, y: glow.rect.minY,
+                                                               width: glow.rect.width + 40, height: glow.rect.height))
+                        .clipShape(Theme.cardShape)
+                }
+            }
+        }
+    }
+
+    private static func stops(_ strength: CGFloat, fromTop: Bool) -> [Gradient.Stop] {
+        (0...8).map { i in
+            let t = Double(i) / 8
+            let edge = fromTop ? 1 - t : t
+            let s = 1 - edge
+            let e = s * s * (3 - 2 * s)
+            return .init(color: .black.opacity(1 - Double(strength) * 0.96 * (1 - e)), location: t)
+        }
+    }
+}
+
+private struct SectionDots: View {
+    let titles: [String]
+    let current: Int
+    var onPick: (Int) -> Void
+
+    private static let height: CGFloat = 22
+    private static let dot: CGFloat = 7
+    private static let bar: CGFloat = 22
+    private static let reach: CGFloat = 7
+    private static let motion: Animation = .snappy(duration: 0.32, extraBounce: 0.12)
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(titles.indices, id: \.self) { i in
+                let isCurrent = i == current
+                Button { onPick(i) } label: {
+                    Capsule()
+                        .fill(isCurrent ? Color.ink : Color.ink5)
+                        .frame(width: isCurrent ? Self.bar : Self.dot, height: Self.dot)
+                        .padding(.horizontal, Self.reach)
+                        .frame(height: Self.height)
+                        .contentShape(TallerTouch())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(titles[i])
+                .accessibilityAddTraits(isCurrent ? .isSelected : [])
+            }
+        }
+        .animation(Self.motion, value: current)
+    }
+}
+
+nonisolated private struct TallerTouch: Shape {
+    func path(in rect: CGRect) -> Path {
+        let height = max(rect.height, 44)
+        return Path(CGRect(x: rect.minX, y: rect.midY - height / 2, width: rect.width, height: height))
     }
 }
 
@@ -2509,82 +2987,6 @@ private struct SoftFocus: Transition {
             .opacity(phase.isIdentity ? 1 : 0)
             .blur(radius: phase.isIdentity ? 0 : 2)
             .offset(y: phase == .willAppear ? rise : 0)
-    }
-}
-
-private struct PageFadeMask: View, Animatable {
-    var editing: Double
-    let topFade: CGFloat
-    let reachUp: CGFloat
-    let bottomFade: CGFloat
-    let editBottomFade: CGFloat
-    let reachDown: CGFloat
-    let readingReachDown: CGFloat
-
-    var animatableData: Double {
-        get { editing }
-        set { editing = newValue }
-    }
-
-    var body: some View {
-        let m = editing
-        let up = reachUp * m, down = readingReachDown * (1 - m) + reachDown * m
-        let readingHeight = bottomFade + readingReachDown
-        let solid = Double(0.2 * bottomFade / max(readingHeight, 1))
-        VStack(spacing: 0) {
-            LinearGradient(stops: Self.stops(m, Self.readingTop, Self.editingTop), startPoint: .top, endPoint: .bottom)
-                .frame(height: topFade + up)
-            Rectangle()
-            LinearGradient(stops: Self.stops(m, { Self.readingBottom($0, solid: solid) }, Self.editingBottom),
-                           startPoint: .top, endPoint: .bottom)
-                .frame(height: readingHeight * (1 - m) + (editBottomFade + reachDown) * m)
-        }
-        .padding(.horizontal, -32)
-        .padding(.top, -up)
-        .padding(.bottom, -down)
-    }
-
-    private static func stops(_ m: Double, _ reading: (Double) -> Double, _ editing: (Double) -> Double) -> [Gradient.Stop] {
-        (0...20).map { i in
-            let t = Double(i) / 20
-            let a = reading(t) + (editing(t) - reading(t)) * m
-            return .init(color: .black.opacity(a), location: t)
-        }
-    }
-
-    private static func edge(_ s: Double, peak: Double, curve: Double) -> Double { 1 - pow(s, curve) * peak }
-    private static func fromTop(_ t: Double) -> Double { (1 - t) * (1 - t) * (1 + 2 * t) }
-    private static func fromBottom(_ t: Double) -> Double { t * t * (3 - 2 * t) }
-
-    private static func readingTop(_ t: Double) -> Double { edge(fromTop(t), peak: 1, curve: 2) }
-    private static func editingTop(_ t: Double) -> Double { edge(fromTop(t), peak: 0.82, curve: 1.6) }
-    private static func readingBottom(_ t: Double, solid: Double) -> Double {
-        if t <= solid { return 1 }
-        let s = (t - solid) / (1 - solid)
-        return 1 - pow(fromBottom(s), 0.7) * 0.95
-    }
-    private static func editingBottom(_ t: Double) -> Double { edge(fromBottom(t), peak: 0.6, curve: 2) }
-}
-
-private struct EditCard: ViewModifier {
-    let on: Bool
-    private static let inset: CGFloat = 16
-
-    func body(content: Content) -> some View {
-        content
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, on ? Self.inset : 0)
-            .padding(.top, on ? 22 : 0)
-            .padding(.bottom, on ? 16 : 0)
-            .frame(minHeight: on ? 200 : 0, alignment: .topLeading)
-            .background {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(Theme.editCard)
-                    .opacity(on ? 1 : 0)
-                    .animation(.strongEaseOut(on ? 0.25 : 0.12), value: on)
-            }
-            .padding(.horizontal, on ? -Self.inset : 0)
-            .geometryGroup()
     }
 }
 
@@ -2608,35 +3010,6 @@ private enum BigPill {
     static let iconLead: CGFloat = 14
     static let icon: CGFloat = 12
     static let stroke: CGFloat = 1.5
-}
-
-private struct SidewaysSwipe: UIGestureRecognizerRepresentable {
-    var onEnded: (_ translation: CGFloat, _ velocity: CGFloat) -> Void
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
-
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let pan = UIPanGestureRecognizer()
-        pan.delegate = context.coordinator
-        return pan
-    }
-
-    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
-        if pan.state == .ended {
-            onEnded(pan.translation(in: nil).x, pan.velocity(in: nil).x)
-        }
-    }
-
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-            guard let pan = g as? UIPanGestureRecognizer else { return true }
-            let v = pan.velocity(in: nil)
-            return abs(v.x) > abs(v.y) * 1.5
-        }
-
-        func gestureRecognizer(_ g: UIGestureRecognizer,
-                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
-    }
 }
 
 @MainActor

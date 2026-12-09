@@ -57,6 +57,7 @@ final class Word {
     }
 
     var originData: Data?
+    var quizData: Data?
 
     var origin: WordOrigin? {
         get { originData.flatMap { try? JSONDecoder().decode(WordOrigin.self, from: $0) } }
