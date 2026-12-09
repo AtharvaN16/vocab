@@ -118,7 +118,7 @@ struct DeckView: View {
             if !words.isEmpty {
                 AskGlow(pull: askProgress, commit: askCommit, open: askOpen, crossed: askCrossed,
                         phase: askGlowPhase, restBottom: askRestBottom, parkDistance: askParkDistance,
-                        island: IslandGeometry.current)
+                        island: IslandGeometry.current, cardSpan: cardArea.minX...max(cardArea.minX, cardArea.maxX))
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -138,7 +138,7 @@ struct DeckView: View {
             if !words.isEmpty {
                 AskGlow(pull: askProgress, commit: askCommit, open: askOpen, crossed: askCrossed,
                         phase: askGlowPhase, restBottom: askRestBottom, parkDistance: askParkDistance,
-                        island: IslandGeometry.current, bleed: true)
+                        island: IslandGeometry.current, cardSpan: cardArea.minX...max(cardArea.minX, cardArea.maxX), bleed: true)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)

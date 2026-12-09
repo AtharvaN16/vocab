@@ -75,8 +75,9 @@ struct AskIsland: View {
         case .rest: break
         case .invite: w += 2 * wing
         case .word:
-            w = max(156, Self.width(word, Self.large) + 56)
-            h = r.height + 32
+            let shown = 1 - away
+            w = r.width + (max(156, Self.width(word, Self.large) + 56) - r.width) * shown
+            h = r.height + 32 * shown
         }
         if bump { w += 14; h += 3 }
         return CGSize(width: w, height: h)
