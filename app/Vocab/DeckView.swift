@@ -58,7 +58,7 @@ struct DeckView: View {
     @State private var askFlying = false
     @State private var askFlightFade = false
     @State private var askCrossed = false
-    @State private var askReturning = false
+    @State private var searchCardOut = false
     @State private var askCrossTaps = 0
     @State private var flying: [FlyingCard] = []
     @State private var underSide: SwipeDirection?
@@ -113,8 +113,7 @@ struct DeckView: View {
                  opening: .pull(commit: askCommit, crossed: askCrossed),
                  card: AskCard(span: cardArea.minX...max(cardArea.minX, cardArea.maxX),
                                restBottom: askRestBottom, parkDistance: askParkDistance, peek: askPeek),
-                 source: words.isEmpty ? nil : askSource(panelWord(words: words, i: i)), landed: askLandTick,
-                 quiet: askReturning) {
+                 source: words.isEmpty ? nil : askSource(panelWord(words: words, i: i)), landed: askLandTick) {
             deck(words: words, i: i)
                 .ignoresSafeArea(.keyboard)
         }
@@ -127,7 +126,7 @@ struct DeckView: View {
         .sensoryFeedback(.impact(weight: .light), trigger: askCrossTaps)
         .onChange(of: askProgress >= askCommit) { _, over in
             if !over { askCrossed = false }
-            else if !askOpen && !askCrossed && !askReturning { askCrossed = true; askCrossTaps += 1 }
+            else if !askOpen && !askCrossed { askCrossed = true; askCrossTaps += 1 }
         }
         .onChange(of: askOpen) { _, open in askOpenChanged(open) }
         .pageObscured(detailWord != nil || detailLanding || pageGhost != nil)
@@ -140,7 +139,7 @@ struct DeckView: View {
         .overlay { dustLayer }
         .overlay { ghostLayer }
         .islandSearch(isPresented: $showSearch, parked: $searchParked, closesInstantly: searchClosesInstantly,
-                      deckCard: words.isEmpty ? .zero : deckRestFrame, onReturn: returnFromSearch) {
+                      deckCard: words.isEmpty ? .zero : deckRestFrame, deckCardHidden: $searchCardOut) {
             SearchView(onClose: closeSearch, pick: $searchPick, question: $searchQuestion,
                        parked: $searchParked, askRequest: $searchAsk, openSaved: openSavedFromSearch,
                        zoom: cardZoom)
@@ -285,7 +284,7 @@ struct DeckView: View {
                                            : study != nil ? "Turns the card over" : "Shows all definitions")
                         .accessibilityAction(named: "Delete") { if study == nil { openDelete() } }
                         .frame(height: cardHeight(geo.size))
-                        .opacity(dustHidden == words[i].persistentModelID ? 0 : 1)
+                        .opacity(dustHidden == words[i].persistentModelID || searchCardOut ? 0 : 1)
                         .id(words[i].text)
                         .transition(.asymmetric(insertion: .rise(from: riseFrom, simple: riseSimple, delay: riseDelay,
                                                                  reduce: reduceMotion), removal: .identity))
@@ -320,7 +319,7 @@ struct DeckView: View {
                 }
                 trackUnderSide(new)
                 if new == .zero && !deleteOpen && !rowsLeaving { deleteShown = false }
-                if new == .zero && !askOpen { askHintGone = false; askReturning = false }
+                if new == .zero && !askOpen { askHintGone = false }
             }
 
             bottomChrome(count: words.count, i: i)
@@ -373,21 +372,6 @@ struct DeckView: View {
     private var deckRestFrame: CGRect {
         let height = cardHeight(cardArea.size)
         return CGRect(x: cardArea.minX, y: askRestBottom - height, width: cardArea.width, height: height)
-    }
-
-    private func returnFromSearch(_ bottom: CGFloat, _ velocity: CGFloat) {
-        let y = min(0, bottom - askRestBottom)
-        var still = Transaction()
-        still.disablesAnimations = true
-        withTransaction(still) {
-            askReturning = true
-            askHintGone = true
-            offset = CGSize(width: 0, height: y)
-        }
-        let v = abs(y) > 1 ? Double(velocity / -y) : 0
-        withAnimation(.interpolatingSpring(duration: 0.45, bounce: 0, initialVelocity: v)) { offset = .zero }
-        searchClosesInstantly = false
-        closeSearch()
     }
 
     private func askSource(_ word: Word) -> AskSource {

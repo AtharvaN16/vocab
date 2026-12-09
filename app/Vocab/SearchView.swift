@@ -336,8 +336,6 @@ struct SearchView: View {
             && suggestions.isEmpty && savedMatches.isEmpty
     }
 
-    private var phrase: Bool { mode == .search && trimmed.contains(" ") }
-
     private var results: some View {
         let dictionary = dictionaryMatches, saved = savedMatches
         return ScrollView {
@@ -349,25 +347,6 @@ struct SearchView: View {
                         .frame(height: Self.rowHeight, alignment: .leading)
                         .transition(.resultRow)
                 }
-                if phrase {
-                    Button {
-                        let q = trimmed
-                        select(.ask)
-                        ask(q)
-                    } label: {
-                        HStack(spacing: 10) {
-                            AISparkle(size: 16, tint: .ink4)
-                            Text("Ask AI about this")
-                                .font(.system(size: 17))
-                                .foregroundStyle(.ink2)
-                            Spacer(minLength: 0)
-                        }
-                        .frame(height: Self.rowHeight)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressStyle(pressedScale: 0.98))
-                    .transition(.resultRow)
-                }
                 ForEach(saved, id: \.text) { s in
                     row(s.text, place: s.place).transition(.resultRow)
                 }
@@ -375,7 +354,7 @@ struct SearchView: View {
                     row(w, place: nil).transition(.resultRow)
                 }
             }
-            .animation(reduceMotion ? nil : .strongEaseOut(0.2), value: saved.map(\.text) + dictionary + (phrase ? [" "] : []))
+            .animation(reduceMotion ? nil : .strongEaseOut(0.2), value: saved.map(\.text) + dictionary)
             .padding(.horizontal, 26)
             .padding(.top, 22)
             .padding(.bottom, 28 + 44)
