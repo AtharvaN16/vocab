@@ -1,0 +1,25 @@
+{
+  "filled-symbol": {
+    "app/Vocab/DeckView.swift": 1,
+    "app/Vocab/WordDetailView.swift": 2
+  },
+  "raw-colour": {
+    "app/Vocab/AISparkle.swift": 1,
+    "app/Vocab/AskGlow.swift": 1,
+    "app/Vocab/AskIsland.swift": 7,
+    "app/Vocab/AskView.swift": 2,
+    "app/Vocab/BottomSheet.swift": 2,
+    "app/Vocab/BreakUI.swift": 2,
+    "app/Vocab/DeckView.swift": 4,
+    "app/Vocab/HorizonGlow.swift": 4,
+    "app/Vocab/IslandSearch.swift": 1,
+    "app/Vocab/QuizViews.swift": 2,
+    "app/Vocab/SectionMotif.swift": 2,
+    "app/Vocab/WordDetailView.swift": 6,
+    "app/Vocab/WordPills.swift": 1,
+    "app/Vocab/WordsEditor.swift": 1
+  },
+  "spinner": {
+    "app/Vocab/WordSheet.swift": 1
+  }
+}
