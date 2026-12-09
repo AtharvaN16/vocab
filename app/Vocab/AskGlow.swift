@@ -45,7 +45,6 @@ struct AskGlow: View {
     let parkDistance: CGFloat
     let island: IslandGeometry
     let cardSpan: ClosedRange<CGFloat>
-    var bleed = false
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -139,7 +138,7 @@ struct AskGlow: View {
         return ZStack(alignment: .top) {
             if variant {
                 variantFrame(now: now, p: p, size: size, palette: palette)
-            } else if !bleed {
+            } else {
                 band(now: now, p: p, size: size, palette: palette)
                 rimLight(now: now, size: size, palette: palette)
             }
@@ -159,40 +158,24 @@ struct AskGlow: View {
     }
 
     private func band(now: Date, p: Double, size: CGSize, palette: Palette) -> some View {
-        let level = bandLevel(at: now, open: open)
         let gather = gathered(now)
-        let strength = palette.peak * level * reach(now, p) * returnFade(now, p)
-        let edge = restBottom - parkDistance * p - 22 * gather
-        let height = 300 * (1 - 0.6 * gather)
-        let radius = Theme.cardShape.cornerSize.width
-        return Rectangle()
+        let strength = palette.peak * bandLevel(at: now, open: open) * reach(now, p) * returnFade(now, p)
+        return halo(strength: strength, edge: restBottom - parkDistance * p - 22 * gather,
+                    height: 300 * (1 - 0.6 * gather), palette: palette)
+            .frame(width: size.width, height: size.height)
+            .mask(LinearGradient(stops: sides(now), startPoint: .leading, endPoint: .trailing))
+    }
+
+    private func halo(strength: Double, edge: CGFloat, height: CGFloat, palette: Palette) -> some View {
+        Rectangle()
             .fill(.white)
             .colorEffect(ShaderLibrary.askHalo(
                 .float2((cardSpan.lowerBound + cardSpan.upperBound) / 2, (cardSpan.upperBound - cardSpan.lowerBound) / 2),
-                .float(edge), .float(height), .float(radius), .float(strength),
+                .float(edge), .float(height), .float(Theme.cardShape.cornerSize.width), .float(strength),
                 .float3(palette.hi.r, palette.hi.g, palette.hi.b),
                 .float3(palette.mid.r, palette.mid.g, palette.mid.b),
                 .float3(palette.low.r, palette.low.g, palette.low.b),
                 .float(3.0 / 255)))
-            .frame(width: size.width, height: size.height)
-            .mask(LinearGradient(stops: sides(now), startPoint: .leading, endPoint: .trailing))
-            .opacity(strength > 0.001 ? 1 : 0)
-    }
-
-    private func edgeBleed(now: Date, p: Double, palette: Palette) -> some View {
-        let gather = gathered(now)
-        let strength = palette.peak * bandLevel(at: now, open: open) * reach(now, p)
-        let edge = restBottom - parkDistance * p - 22 * gather
-        let spill: CGFloat = 36
-        let stops = (0...8).map { i -> Gradient.Stop in
-            let t = Double(i) / 8
-            return .init(color: palette.hi.color.opacity(strength * 0.68 * Self.smooth(t)), location: t)
-        }
-        return Rectangle()
-            .fill(LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom))
-            .frame(height: spill)
-            .offset(y: edge - spill)
-            .mask(LinearGradient(stops: sides(now), startPoint: .leading, endPoint: .trailing))
             .opacity(strength > 0.001 ? 1 : 0)
     }
 
@@ -281,20 +264,14 @@ struct AskGlow: View {
     @ViewBuilder
     private func variantFrame(now: Date, p: Double, size: CGSize, palette: Palette) -> some View {
         let levels = variantLevels(at: now, open: open)
-        if bleed {
-            let settleLevel = bandLevel(at: now, open: open)
-            edgeBleed(now: now, p: p, palette: palette)
-                .opacity(stays ? 1 : min(1, (levels.rest + levels.flash) / max(0.001, settleLevel)))
-        } else {
-            variantBands(now: now, p: p, size: size, palette: palette, levels: levels)
-            variantField(strength: palette.peak * levels.field * reach(now, p), k: levels.k, palette: palette)
-            variantRimLight(now: now, size: size, palette: palette, levels: levels)
-        }
+        variantBands(now: now, p: p, size: size, palette: palette, levels: levels)
+        variantField(strength: palette.peak * levels.field * reach(now, p) * returnFade(now, p), k: levels.k, palette: palette)
+        variantRimLight(now: now, size: size, palette: palette, levels: levels)
     }
 
     private func variantBands(now: Date, p: Double, size: CGSize, palette: Palette, levels: GlowLevels) -> some View {
         let gather = gathered(now)
-        let r = reach(now, p)
+        let r = reach(now, p) * returnFade(now, p)
         let edge = restBottom - parkDistance * p
         let k = reduceMotion ? 0 : levels.k
         var flashEdge = edge
@@ -321,20 +298,8 @@ struct AskGlow: View {
     }
 
     private func variantLayer(strength: Double, edge: CGFloat, height: CGFloat, palette: Palette) -> some View {
-        let end = max(1, edge + height)
-        let stops = [Gradient.Stop(color: palette.mid.color.opacity(strength * 0.45), location: 0)]
-            + (0...12).map { i -> Gradient.Stop in
-                let t = Double(i) / 12
-                let tone = t < 0.4 ? palette.hi.mix(palette.mid, t / 0.4) : palette.mid.mix(palette.low, (t - 0.4) / 0.6)
-                let falloff = exp(-3.2 * t * t) * (1 - Self.smooth((t - 0.75) / 0.25))
-                return .init(color: tone.color.opacity(strength * 0.8 * falloff), location: min(1, max(0, (edge + height * t) / end)))
-            }
-        return Rectangle()
-            .fill(LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom))
-            .colorEffect(ShaderLibrary.askDither(.float(3.0 / 255)))
-            .frame(height: end)
+        halo(strength: strength, edge: edge, height: height, palette: palette)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .opacity(strength > 0.001 ? 1 : 0)
     }
 
     private func variantField(strength: Double, k: Double, palette: Palette) -> some View {

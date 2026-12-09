@@ -136,14 +136,6 @@ struct DeckView: View {
             deck(words: words, i: i)
                 .ignoresSafeArea(.keyboard)
             if !words.isEmpty {
-                AskGlow(pull: askProgress, commit: askCommit, open: askOpen, crossed: askCrossed,
-                        phase: askGlowPhase, restBottom: askRestBottom, parkDistance: askParkDistance,
-                        island: IslandGeometry.current, cardSpan: cardArea.minX...max(cardArea.minX, cardArea.maxX), bleed: true)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-            if !words.isEmpty {
                 let still = offset == .zero && flying.isEmpty && dust == nil
                 askPanel(word: panelWord(words: words, i: i))
                     .task(id: PanelSync(word: words[i].persistentModelID, still: still)) {
