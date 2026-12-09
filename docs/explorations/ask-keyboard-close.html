@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Keyboard Close</title>
+<style>
+:root { --fg: #161616; --bg: #ffffff; --muted: #6b6b6b; --line: rgba(127,127,127,.28);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; } }
+:root[data-theme="dark"] { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 76px 16px 24px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 32px; align-items: start; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; gap: 20px; } aside { order: 2; } }
+aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 12px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.vname { font-size: 15px; font-weight: 600; margin: 4px 0 0; }
+.rule { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+.btn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; align-self: flex-start; }
+.seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.stagecol { display: flex; justify-content: center; }
+.phonebox { position: relative; }
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 62px; background: #0a0a0a; padding: 10px; transform-origin: top left;
+  box-shadow: 0 30px 60px rgba(0,0,0,.25), inset 0 0 0 1.5px #2a2a2a;
+  --page: #000; --pagergb: 0 0 0; --peek: #050505; --control: #292929; --ink: #f5f5f5; --ink2: #ccc; --ink3: #999; --ink4: #6b6b6b; --ink5: #424242;
+  --glowA: rgba(180,136,242,.34); --glowB: rgba(157,110,221,.16); --kb: #2b2b2d; --key: #6b6b6e; --key2: #474749; }
+.phone[data-look="light"] { --page: #f6f6f6; --pagergb: 246 246 246; --peek: #121212; --control: #d5d5d5; --ink: #121212; --ink2: #333; --ink3: #595959; --ink4: #808080; --ink5: #adadad;
+  --glowA: rgba(157,110,221,.26); --glowB: rgba(157,110,221,.1); --kb: #d1d4d9; --key: #ffffff; --key2: #abb0ba; }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 52px; overflow: hidden; background: var(--page); color: var(--ink); isolation: isolate;
+  user-select: none; -webkit-user-select: none; }
+.sb { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 4px 30px 0 40px; font-size: 16px; font-weight: 600; z-index: 20; color: #f5f5f5; }
+.sb .bat { width: 25px; height: 12px; border-radius: 4px; border: 1px solid currentColor; opacity: .5; position: relative; }
+.sb .bat::after { content: ""; position: absolute; inset: 1.5px; right: 5px; border-radius: 2px; background: currentColor; }
+
+.glow { position: absolute; left: 0; right: 0; top: 60px; height: 360px; z-index: 1; pointer-events: none;
+  background: radial-gradient(120% 70% at 50% 12%, var(--glowA), var(--glowB) 45%, transparent 78%); opacity: .3; }
+
+/* parked card peek (notch phone): dark card, word on it */
+.card { position: absolute; left: 24px; right: 24px; top: -366px; height: 458px; border-radius: 28px; background: var(--peek); z-index: 5; overflow: hidden; }
+.card .word { position: absolute; left: 0; right: 0; bottom: 19px; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: -.2px; color: #e6e6e6; }
+.card .veil { position: absolute; inset: 0; background: rgb(var(--pagergb) / .7); opacity: 0; }
+
+/* the fog that the keyboard brings: one timing for answer, card and veil */
+.dimmable { transition: opacity .35s var(--ease-out), filter .35s var(--ease-out); }
+.card .veil { transition: opacity .35s var(--ease-out); }
+.screen[data-kb] .scroll .inner, .screen[data-kb] .card .word { opacity: .3; filter: blur(2px); }
+.screen[data-kb] .card .veil { opacity: 1; }
+
+.scroll { position: absolute; left: 0; right: 0; top: 92px; bottom: 0; overflow-y: auto; z-index: 3; scrollbar-width: none;
+  -webkit-mask: linear-gradient(to bottom, transparent 0, #000 28px); mask: linear-gradient(to bottom, transparent 0, #000 28px); }
+.scroll::-webkit-scrollbar { display: none; }
+.inner { padding: 52px 36px 360px; }
+.q { font-size: 24px; font-weight: 600; line-height: 29px; letter-spacing: -.4px; color: var(--ink); }
+.ans { margin-top: 28px; font-size: 20px; font-weight: 500; line-height: 28px; letter-spacing: -.3px; color: var(--ink2); }
+.ans p { margin: 0 0 28px; }
+.ans b { font-weight: 600; color: var(--ink); }
+.trail { margin-top: 44px; display: flex; flex-direction: column; gap: 20px; }
+.trail .label { font-size: 15px; font-weight: 600; line-height: 18px; color: var(--ink4); }
+.trail .fu { font-size: 18px; font-weight: 500; line-height: 23px; letter-spacing: -.2px; color: var(--ink3); }
+
+.dock { position: absolute; left: 0; right: 0; bottom: 0; height: 0; z-index: 40; transition: transform .4s var(--ease-drawer); }
+.screen[data-kb] .dock { transform: translateY(-302px); }
+.fogband { position: absolute; left: 0; right: 0; bottom: -340px; height: 763px; pointer-events: none;
+  background: linear-gradient(to bottom, rgb(var(--pagergb) / 0) 0px, rgb(var(--pagergb) / .029) 40px, rgb(var(--pagergb) / .18) 80px, rgb(var(--pagergb) / .36) 120px, rgb(var(--pagergb) / .54) 160px, rgb(var(--pagergb) / .69) 210px, rgb(var(--pagergb) / .72) 240px, rgb(var(--pagergb) / .80) 290px, rgb(var(--pagergb) / .90) 350px, rgb(var(--pagergb) / .97) 423px); }
+.comp { position: absolute; left: 16px; right: 16px; bottom: 42px; height: 121px; padding: 14px 12px 12px; }
+.field { position: relative; height: 33px; cursor: text; }
+.field input { position: absolute; inset: 0; width: 100%; padding: 6px 8px 0; border: 0; outline: 0; background: none; color: var(--ink); caret-color: var(--ink);
+  font: 600 22px/27px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; letter-spacing: -.3px; text-align: center; }
+.ph { position: absolute; left: 0; right: 0; top: 6px; text-align: center; font-size: 22px; font-weight: 600; line-height: 27px; letter-spacing: -.3px; color: var(--ink4); pointer-events: none; }
+.screen[data-filled] .ph { visibility: hidden; }
+.keys { position: relative; display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+.key { position: relative; width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; color: var(--ink); border: 0; padding: 0; cursor: pointer; background: var(--control);
+  transition: transform .12s var(--ease-out), background-color .15s ease-out, color .15s ease-out; -webkit-tap-highlight-color: transparent; }
+.key:active { transform: scale(.94); }
+.key > svg { grid-area: 1 / 1; transition: opacity .15s ease-out, filter .15s ease-out; }
+.screen[data-filled] .send { background: var(--ink); color: var(--page); }
+
+/* the close control, shared look: faint stroke chevron, 44pt hit area, decoration fade with the fog */
+.close { position: absolute; width: 44px; height: 44px; display: grid; place-items: center; border: 0; padding: 0; background: none; color: var(--ink4); cursor: pointer;
+  opacity: 0; filter: blur(4px); pointer-events: none; -webkit-tap-highlight-color: transparent;
+  transition: opacity .2s ease-out, filter .2s ease-out, color .15s ease-out; }
+.close svg { transition: transform .12s var(--ease-out); }
+.close:active svg { transform: scale(.9); }
+@media (hover: hover) and (pointer: fine) { .close:hover { color: var(--ink3); } }
+.screen[data-kb] .close { opacity: 1; filter: none; pointer-events: auto; transition: opacity .35s var(--ease-out) .05s, filter .35s var(--ease-out) .05s, color .15s ease-out; }
+
+/* 1 · Chevron: in the empty middle of the key row */
+.v-chevron .close { left: 50%; top: 50%; margin: -22px 0 0 -22px; }
+/* 2 · Lid: on the fog's edge, just above the field */
+.v-lid .close { left: 50%; top: -34px; margin-left: -22px; }
+/* 3 · Swap: the mic key turns into a keyboard-down key while typing */
+.v-swap .mic .kbd { opacity: 0; filter: blur(3px); }
+.screen[data-kb] .v-swap .mic .glyph { opacity: 0; filter: blur(3px); }
+.screen[data-kb] .v-swap .mic .kbd { opacity: 1; filter: none; }
+
+.kb { position: absolute; left: 0; right: 0; bottom: 0; height: 336px; z-index: 45; background: var(--kb); padding: 8px 3px 0; border-radius: 26px 26px 0 0;
+  transform: translateY(100%); transition: transform .4s var(--ease-drawer); }
+.screen[data-kb] .kb { transform: none; }
+.kr { display: flex; justify-content: center; gap: 6px; margin: 0 0 11px; }
+.k { height: 42px; flex: 0 0 31.5px; border-radius: 6px; background: var(--key); color: var(--ink); display: grid; place-items: center; font-size: 20px; }
+.k.w { flex-basis: 44px; background: var(--key2); font-size: 15px; }
+.k.sp2 { flex: 0 0 185px; }
+.k.ret { flex: 0 0 88px; font-size: 15px; background: var(--key2); }
+.predict { height: 38px; display: flex; justify-content: space-around; align-items: center; color: var(--ink); font-size: 16px; margin-bottom: 6px; }
+.home { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--ink); z-index: 50; }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen[data-kb] .scroll .inner, .screen[data-kb] .card .word { filter: none; }
+  .close, .screen[data-kb] .close { filter: none; }
+  .dock, .kb { transition-duration: .01s; }
+}
+
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+.proto-picker-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+</style>
+</head>
+<body>
+<nav class="proto-picker" aria-label="Prototype variants" data-position="top">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Chevron</button>
+  <button class="proto-picker-item">Lid</button>
+  <button class="proto-picker-item">Swap</button>
+  <button class="proto-picker-item">Fog</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+<main>
+<aside>
+  <div class="num">Ask AI · Close the keyboard</div>
+  <h1 class="vname" id="vname"></h1>
+  <p class="rule" id="axis"></p>
+  <button class="btn" id="toggle">Focus</button>
+  <details class="more"><summary>More</summary><div class="inner">
+    <div class="seg" id="segLook"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+    <p class="rule">Every option also closes on a tap on the dimmed answer. The card fogs with the answer in all four.</p>
+    <p class="rule">1–4 switch · R replay</p>
+  </div></details>
+</aside>
+<div class="stagecol"><div class="phonebox" id="phonebox"><div class="phone" id="phone" data-look="dark"><div id="stage"></div></div></div></div>
+</main>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const VARIANTS = [
+  { key: 'chevron', name: 'Chevron', axis: 'A faint chevron in the gap between mic and send.' },
+  { key: 'lid', name: 'Lid', axis: 'The chevron sits on the fog’s edge, above the field.' },
+  { key: 'swap', name: 'Swap', axis: 'While typing, the mic key becomes a hide-keyboard key.' },
+  { key: 'fog', name: 'Fog', axis: 'No glyph: tap or pull down the dimmed answer.' },
+];
+const MIC = '<svg class="glyph" width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5"/><path d="M3 8a5 5 0 0 0 10 0M8 13v2"/></svg>';
+const KBD = '<svg class="kbd" width="24" height="22" viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="1.5" width="20" height="12.5" rx="2.8"/><path d="M6 5.6h.01M9.3 5.6h.01M12.6 5.6h.01M15.9 5.6h.01M7.5 9.8h9"/><path d="M9 17.4l3 2.6 3-2.6"/></svg>';
+const UP = '<svg width="21" height="21" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5V2.5M3.5 7L8 2.5 12.5 7"/></svg>';
+const CHEV = '<svg width="22" height="12" viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2.5l8 7 8-7"/></svg>';
+const KB = `<div class="kb"><div class="predict"><span>I</span><span>The</span><span>I’m</span></div>
+  <div class="kr">${[...'QWERTYUIOP'].map(c => `<div class="k">${c}</div>`).join('')}</div>
+  <div class="kr">${[...'ASDFGHJKL'].map(c => `<div class="k">${c}</div>`).join('')}</div>
+  <div class="kr"><div class="k w">⇧</div>${[...'ZXCVBNM'].map(c => `<div class="k">${c}</div>`).join('')}<div class="k w">⌫</div></div>
+  <div class="kr"><div class="k w">123</div><div class="k w">🙂</div><div class="k sp2"></div><div class="k ret">return</div></div></div>`;
+let v = 0;
+
+function shell() {
+  const key = VARIANTS[v].key;
+  const close = `<button class="close" id="close" aria-label="Hide keyboard">${CHEV}</button>`;
+  return `<div class="screen" id="screen">
+    <div class="glow"></div>
+    <div class="sb"><span>4:24</span><span class="bat"></span></div>
+    <div class="scroll" id="scroll"><div class="inner dimmable">
+      <div class="q">Give me three sentences that use it well.</div>
+      <div class="ans">
+        <p>The professor’s <b>perspicuous</b> explanation of quantum tunnelling left the students grasping the concept for the first time.</p>
+        <p>Her <b>perspicuous</b> writing style made even the dense policy brief easy to follow.</p>
+        <p>A <b>perspicuous</b> map of the trail spared the hikers an hour of guesswork.</p>
+      </div>
+      <div class="trail"><div class="label">Follow-up</div><div class="fu">How would I use it in conversation?</div><div class="fu">How is it different from its closest synonyms?</div><div class="fu">Quiz me on it.</div></div>
+    </div></div>
+    <div class="dock">
+      <div class="fogband"></div>
+      <div class="comp v-${key}">
+        ${key === 'lid' ? close : ''}
+        <div class="field" id="field"><input id="input" aria-label="Ask anything" autocomplete="off"><div class="ph">Ask anything…</div></div>
+        <div class="keys">
+          <button class="key mic" id="mic" aria-label="${key === 'swap' ? 'Dictate or hide keyboard' : 'Dictate'}">${MIC}${key === 'swap' ? KBD : ''}</button>
+          ${key === 'chevron' ? close : ''}
+          <button class="key send" id="send" aria-label="Send">${UP}</button>
+        </div>
+      </div>
+    </div>
+    ${KB}
+    <div class="card"><div class="word dimmable">perspicuous</div><div class="veil"></div></div>
+    <div class="home"></div>
+  </div>`;
+}
+
+function setKb(on) {
+  const sc = $('screen'); if (!sc) return;
+  sc.toggleAttribute('data-kb', on);
+  $('toggle').textContent = on ? 'Close' : 'Focus';
+  const input = $('input');
+  if (on) input.focus({ preventScroll: true }); else input.blur();
+}
+
+function wire() {
+  const input = $('input'), sc = $('screen');
+  $('field').addEventListener('pointerdown', () => { if (!sc.hasAttribute('data-kb')) setKb(true); });
+  input.addEventListener('input', () => sc.toggleAttribute('data-filled', !!input.value.trim()));
+  $('close')?.addEventListener('click', () => setKb(false));
+  $('mic').addEventListener('click', () => { if (VARIANTS[v].key === 'swap' && sc.hasAttribute('data-kb')) setKb(false); });
+  const scroll = $('scroll');
+  let y0 = null;
+  scroll.addEventListener('pointerdown', e => { y0 = sc.hasAttribute('data-kb') ? e.clientY : null; });
+  scroll.addEventListener('pointermove', e => { if (y0 != null && e.clientY - y0 > 24) { y0 = null; setKb(false); } });
+  scroll.addEventListener('pointerup', () => { if (y0 != null) { y0 = null; setKb(false); } });
+}
+
+function mount(i) {
+  v = i;
+  $('vname').textContent = VARIANTS[i].name;
+  $('axis').textContent = VARIANTS[i].axis;
+  $('stage').innerHTML = '';
+  requestAnimationFrame(() => {
+    $('stage').innerHTML = shell();
+    wire();
+    $('toggle').textContent = 'Focus';
+    setTimeout(() => setKb(true), 500);
+  });
+}
+
+$('toggle').addEventListener('click', () => setKb(!$('screen').hasAttribute('data-kb')));
+
+function fit() {
+  const box = $('phonebox'), avail = Math.min(box.parentElement.clientWidth, 520), h = innerHeight - 110;
+  const s = Math.min(1, avail / 395, Math.max(.5, h / 832));
+  $('phone').style.transform = `scale(${s})`; box.style.width = 395 * s + 'px'; box.style.height = 832 * s + 'px';
+}
+addEventListener('resize', fit); fit();
+
+const params = new URLSearchParams(location.search);
+let look = params.get('look') === 'light' ? 'light' : 'dark';
+$('phone').dataset.look = look;
+const segLook = $('segLook'), syncLook = () => segLook.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === look)));
+segLook.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; look = b.dataset.v; $('phone').dataset.look = look; syncLook();
+  const url = new URL(location); url.searchParams.set('look', look); history.replaceState(null, '', url); });
+syncLook();
+
+const variants = VARIANTS;
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  const url = new URL(location);
+  url.searchParams.set('v', i + 1);
+  history.replaceState(null, '', url);
+  mount(i);
+}
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', moveHighlight);
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+const requested = parseInt(params.get('v'), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+})();
+</script>
+</body>
+</html>

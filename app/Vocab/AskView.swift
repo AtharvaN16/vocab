@@ -15,6 +15,7 @@ struct AskView: View {
     var onThinking: ((Bool) -> Void)? = nil
     var onSettled: ((Bool) -> Void)? = nil
     var onAddKey: (() -> Void)? = nil
+    var onFocus: ((Bool) -> Void)? = nil
     var minimumWait = 0.0
     var underlap: CGFloat = 0
     var underEdge: CGFloat = 0
@@ -333,6 +334,16 @@ struct AskView: View {
         .sensoryFeedback(.impact(weight: .light), trigger: askCount)
         .sensoryFeedback(.success, trigger: landedCount)
         .onDisappear { task?.cancel(); choreo?.cancel(); arrival?.cancel(); dictation.stop() }
+        .onChange(of: focused) { _, on in onFocus?(on) }
+        .task(id: revealed) {
+            #if DEBUG
+            guard revealed, ProcessInfo.processInfo.arguments.contains("-composerCase") else { return }
+            let i = UserDefaults.standard.string(forKey: "composerCase").flatMap { Int($0) } ?? 0
+            try? await Task.sleep(for: .seconds(3))
+            focused = true
+            question = Self.composerCases[min(max(i, 0), Self.composerCases.count - 1)]
+            #endif
+        }
         .onChange(of: revealed, initial: true) { _, open in
             if open, stale { resetConversation() }
             if !open {
@@ -383,12 +394,6 @@ struct AskView: View {
                     try? await Task.sleep(for: .seconds(7))
                     ask(presets[2])
                 }
-            }
-            if ProcessInfo.processInfo.arguments.contains("-composerCase") {
-                let i = UserDefaults.standard.string(forKey: "composerCase").flatMap { Int($0) } ?? 0
-                try? await Task.sleep(for: .seconds(6))
-                focused = true
-                question = Self.composerCases[min(max(i, 0), Self.composerCases.count - 1)]
             }
             #endif
         }
@@ -640,6 +645,24 @@ struct AskView: View {
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel(dictation.isRecording ? "Stop dictation" : "Dictate")
+
+                Spacer(minLength: 0)
+
+                Button { focused = false } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.ink4)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+                .animation(focused ? .strongEaseOut(0.35).delay(0.05) : .easeOut(duration: 0.2)) {
+                    $0.opacity(focused ? 1 : 0)
+                        .blur(radius: focused ? 0 : 4)
+                }
+                .allowsHitTesting(focused)
+                .accessibilityLabel("Hide keyboard")
+                .accessibilityHidden(!focused)
 
                 Spacer(minLength: 0)
 
@@ -1409,6 +1432,7 @@ struct AskPanel: View, Equatable {
     var onThinking: ((Bool) -> Void)? = nil
     var onSettled: ((Bool) -> Void)? = nil
     var onAddKey: (() -> Void)? = nil
+    var onFocus: ((Bool) -> Void)? = nil
     var minimumWait = 0.0
     var underlap: CGFloat = 0
     var underEdge: CGFloat = 0
@@ -1422,7 +1446,7 @@ struct AskPanel: View, Equatable {
         AskView(word: word, subject: subject, onPull: onPull, onPullEnd: onPullEnd, onClose: onClose,
                 revealed: revealed, opening: opening, onPick: onPick, warm: warm,
                 clearBackground: clearBackground, onThinking: onThinking, onSettled: onSettled, onAddKey: onAddKey,
-                minimumWait: minimumWait, underlap: underlap, underEdge: underEdge)
+                onFocus: onFocus, minimumWait: minimumWait, underlap: underlap, underEdge: underEdge)
             .id(word?.text ?? subject.map { "about:" + $0 } ?? "")
     }
 }
