@@ -111,25 +111,13 @@ struct AskIsland: View {
         HStack(spacing: 6) {
             AISparkle(size: Self.sparkle)
             TimelineView(.animation(paused: !thinkShown || reduceMotion)) { ctx in
-                let x = Self.shimmerPhase(ctx.date.timeIntervalSince(thinkAt)) * 1.6 - 0.3
-                let base = Theme.islandShimmer, hi = Theme.islandShimmerPeak
                 Text(Self.thinkingLabel)
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(reduceMotion ? AnyShapeStyle(Theme.islandInk) : AnyShapeStyle(LinearGradient(stops: [
-                        .init(color: base, location: 0),
-                        .init(color: base, location: min(1, max(0, x - 0.3))),
-                        .init(color: hi, location: min(1, max(0, x))),
-                        .init(color: base, location: min(1, max(0, x + 0.3))),
-                        .init(color: base, location: 1)
-                    ], startPoint: .leading, endPoint: .trailing)))
+                    .foregroundStyle(reduceMotion ? AnyShapeStyle(Theme.islandInk) : AnyShapeStyle(AIPacing.shimmer(
+                        since: ctx.date.timeIntervalSince(thinkAt), base: Theme.islandShimmer, peak: Theme.islandShimmerPeak)))
             }
         }
         .fixedSize()
-    }
-
-    private static func shimmerPhase(_ since: TimeInterval) -> Double {
-        let p = (since - 0.5 + 1.2).truncatingRemainder(dividingBy: 2.4) / 2.4
-        return p < 0 ? p + 1 : p
     }
 
     private func showContent() {

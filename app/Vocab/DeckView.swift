@@ -1611,6 +1611,13 @@ struct DeckView: View {
     }
 
     private func backfillDetails() async {
+        var cleaned = false
+        for word in allWords {
+            guard var d = word.details, d.dropNonTerms() else { continue }
+            word.details = d
+            cleaned = true
+        }
+        if cleaned { try? context.save() }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-noBackfill") { return }
         #endif

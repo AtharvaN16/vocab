@@ -17,6 +17,16 @@ nonisolated struct WordDetails: Codable, Hashable {
 }
 
 extension WordDetails {
+    static func isTerm(_ text: String) -> Bool { text.contains(where: \.isLetter) }
+
+    mutating func dropNonTerms() -> Bool {
+        let before = (synonyms, antonyms, family)
+        synonyms.removeAll { !Self.isTerm($0) }
+        antonyms.removeAll { !Self.isTerm($0) }
+        family.removeAll { !Self.isTerm($0) }
+        return before != (synonyms, antonyms, family)
+    }
+
     func ipa(for accent: SpeechAccent) -> String? {
         switch accent {
         case .american: return ipaUS ?? ipaUK ?? ipa
@@ -301,7 +311,7 @@ struct WikitextEntry {
     static func unique(_ words: [String]) -> [String] {
         var seen = Set<String>()
         return words.filter { w in
-            guard !w.isEmpty, !w.hasPrefix("Thesaurus:"), !w.contains(":"), !w.contains("{") else { return false }
+            guard WordDetails.isTerm(w), !w.hasPrefix("Thesaurus:"), !w.contains(":"), !w.contains("{") else { return false }
             return seen.insert(w.lowercased()).inserted
         }
     }

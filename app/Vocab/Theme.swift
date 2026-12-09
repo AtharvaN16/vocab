@@ -18,6 +18,8 @@ enum Theme {
     static let islandInk = dynamic(light: 0.9, dark: 0.9)
     static let islandShimmer = dynamic(light: 0.54, dark: 0.54)
     static let islandShimmerPeak = dynamic(light: 0.94, dark: 0.94)
+    static let aiShimmer = dynamic(light: 0.54, dark: 0.54)
+    static let aiShimmerPeak = dynamic(light: 0.07, dark: 0.94)
 
     nonisolated static func solidTint(_ tint: UIColor, opacity: CGFloat, darkOpacity: CGFloat? = nil) -> Color {
         Color(uiColor: UIColor { traits in
@@ -37,6 +39,11 @@ enum Theme {
             ? UIColor(red: 1, green: 0.482, blue: 0.447, alpha: 1)
             : UIColor(red: 0.769, green: 0.157, blue: 0.122, alpha: 1)
     })
+
+    nonisolated static func askPurple(light: Bool) -> (hi: Color, mid: Color, low: Color) {
+        let (hi, mid, low): (UInt32, UInt32, UInt32) = light ? (0xB488F2, 0x9D6EDD, 0x9D6EDD) : (0xE8D5FF, 0xB488F2, 0x9D6EDD)
+        return (Color(uiColor: hex(hi)), Color(uiColor: hex(mid)), Color(uiColor: hex(low)))
+    }
 
     nonisolated private static func dynamic(light: CGFloat, dark: CGFloat) -> Color {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark

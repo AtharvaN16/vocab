@@ -1648,11 +1648,16 @@ struct WordDetailView: View {
         }
         glowTargets.insert(target)
         withAnimation(.strongEaseOut(0.2)) { ai[target] = .working }
+        let asked = Date.now
         Task {
             var text = ""
             do {
                 for try await partial in explainer.respond(instructions: instructions, prompt: prompt) { text = partial }
-            } catch { return fail() }
+            } catch {
+                await AIPacing.holdMinimum(since: asked)
+                return fail()
+            }
+            await AIPacing.holdMinimum(since: asked)
             var added = false
             switch target {
             case .definitions:
@@ -2748,50 +2753,48 @@ private struct InlineGenerate: View {
     let onGenerate: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dim = false
+    @State private var workingAt = Date.distantPast
 
     private static let scheme = "vocab-inline"
 
     var body: some View {
         let working = state == .working
-        sentence(working: working)
-            .font(Theme.detailDefinitionFont)
-            .tracking(Theme.definitionTracking)
-            .tint(.inkAction)
-            .fixedSize(horizontal: false, vertical: true)
-            .textRenderer(InlineActions(opacity: dim ? 0.4 : 1))
-            .contentTransition(.opacity)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .environment(\.openURL, OpenURLAction { url in
-                guard url.scheme == Self.scheme else { return .systemAction }
-                switch url.host() {
-                case "generate": onGenerate()
-                case "add": onAdd?()
-                default: break
-                }
-                return .handled
-            })
-            .accessibilityActions {
-                if !working && (state != .failed || canRetry) {
-                    Button("\(verb) with AI", action: onGenerate)
-                }
-                if !working, let onAdd { Button("Add your own", action: onAdd) }
+        TimelineView(.animation(paused: !working || reduceMotion)) { ctx in
+            sentence(working: working, now: ctx.date)
+                .font(Theme.detailDefinitionFont)
+                .tracking(Theme.definitionTracking)
+                .tint(.inkAction)
+                .fixedSize(horizontal: false, vertical: true)
+                .textRenderer(InlineActions())
+                .contentTransition(.opacity)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.openURL, OpenURLAction { url in
+            guard url.scheme == Self.scheme else { return .systemAction }
+            switch url.host() {
+            case "generate": onGenerate()
+            case "add": onAdd?()
+            default: break
             }
-            .task(id: working) {
-                guard working, !reduceMotion else {
-                    if dim { withAnimation(.easeOut(duration: 0.2)) { dim = false } }
-                    return
-                }
-                while !Task.isCancelled {
-                    withAnimation(.easeInOut(duration: 0.7)) { dim.toggle() }
-                    try? await Task.sleep(for: .seconds(0.7))
-                }
+            return .handled
+        })
+        .accessibilityActions {
+            if !working && (state != .failed || canRetry) {
+                Button("\(verb) with AI", action: onGenerate)
             }
+            if !working, let onAdd { Button("Add your own", action: onAdd) }
+        }
+        .onChange(of: working, initial: true) { _, now in
+            if now { workingAt = .now }
+        }
     }
 
-    private func sentence(working: Bool) -> Text {
+    private func sentence(working: Bool, now: Date) -> Text {
         if working {
-            return Text(verbatim: self.working).foregroundStyle(.inkAction).customAttribute(PulsingRun())
+            let label = Text(verbatim: self.working)
+            if reduceMotion { return label.foregroundStyle(.inkAction) }
+            return label.foregroundStyle(AIPacing.shimmer(since: now.timeIntervalSince(workingAt),
+                                                          base: Theme.aiShimmer, peak: Theme.aiShimmerPeak))
         }
         let addTail = onAdd == nil ? [] : [plain(" or "), action("add", "add"), plain(" your own")]
         guard state == .failed else {
@@ -2819,28 +2822,13 @@ private struct InlineGenerate: View {
     }
 }
 
-private struct PulsingRun: TextAttribute {}
-
 private struct DashedRun: TextAttribute {}
 
 private struct InlineActions: TextRenderer {
-    var opacity: Double
-
-    var animatableData: Double {
-        get { opacity }
-        set { opacity = newValue }
-    }
-
     func draw(layout: Text.Layout, in ctx: inout GraphicsContext) {
         for line in layout {
             for run in line {
-                if run[PulsingRun.self] != nil {
-                    var c = ctx
-                    c.opacity = opacity
-                    c.draw(run)
-                } else {
-                    ctx.draw(run)
-                }
+                ctx.draw(run)
                 if run[DashedRun.self] != nil {
                     let b = run.typographicBounds
                     let y = b.origin.y + 4.5

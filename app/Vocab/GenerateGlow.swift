@@ -11,6 +11,7 @@ struct GenerateGlow: View {
     let anchor: CGRect
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
     @State private var canvas: CGRect = .zero
     @State private var shown = false
 
@@ -40,9 +41,11 @@ struct GenerateGlow: View {
                width: anchor.width - 40, height: anchor.height)
     }
 
+    private var tones: HorizonTones { .askPurple(light: scheme == .light) }
+
     private func still(size: CGSize) -> HorizonBand {
         let k = size.width / 375
-        return HorizonBand(base: card.maxY - 30, height: 210 * k, below: 1.45, alpha: 1, scale: k)
+        return HorizonBand(base: card.maxY - 30, height: 210 * k, below: 1.45, alpha: 1, scale: k, tones: tones)
     }
 
     private func band(size: CGSize, now: Date) -> HorizonBand {
@@ -52,7 +55,7 @@ struct GenerateGlow: View {
         let x = clamp((t - 0.05) / 1.1)
         let entry = x * x * (3 - 2 * x)
         var band = HorizonBand(base: card.maxY - 30 + (1 - entry) * 90, height: 210 * k, below: 1.45,
-                               sway: sin(t * 1.05) * 70 * k, alpha: entry, scale: k)
+                               sway: sin(t * 1.05) * 70 * k, alpha: entry, scale: k, tones: tones)
         guard let ended = run.ended else { return band }
         let s = now.timeIntervalSince(ended)
         if run.failed {
