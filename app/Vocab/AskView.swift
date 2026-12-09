@@ -149,12 +149,14 @@ struct AskView: View {
 
     private var canSend: Bool { !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    private var typing: Bool { canSend }
+
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if let asked {
-                        VStack(alignment: .leading, spacing: 44) {
+                        VStack(alignment: .leading, spacing: 72) {
                         VStack(alignment: .leading, spacing: 28) {
                             Text(asked)
                                 .font(.system(size: 24, weight: .semibold))
@@ -180,9 +182,12 @@ struct AskView: View {
                                 }
                             }
                         }
+                        if showSuggestions, !followUps.isEmpty {
+                            FollowUps(items: followUps, leaving: followUpsLeaving || typing, tapped: tapped) { ask($0) }
+                        }
+                        }
                         .opacity(contentOut ? 0 : 1)
                         .blur(radius: contentOut && !reduceMotion ? 10 : 0)
-                        }
                         .padding(.horizontal, 12)
                     }
 
@@ -229,10 +234,6 @@ struct AskView: View {
                 }
             }
             .padding(.top, -underlap)
-            if asked != nil, showSuggestions, !followUps.isEmpty {
-                FollowUps(items: followUps, leaving: followUpsLeaving, tapped: tapped) { ask($0) }
-                    .padding(.top, 4)
-            }
             composer
                 .padding(.horizontal, 16)
         }
@@ -625,6 +626,8 @@ struct AskView: View {
         choreo?.cancel()
         dictation.stop()
         sendingFromKeyboard = keyboardHidesPresets
+        tapped = presets.contains(label) ? label : nil
+        if asked != nil { followUpsLeaving = true }
         question = ""
         dictationBase = ""
         focused = false
@@ -753,63 +756,59 @@ private struct FollowUps: View {
     @State private var appeared = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let delays: [Double] = [0, 0.06, 0.11, 0.15]
-    private static let font = UIFont.systemFont(ofSize: 15, weight: .medium)
-    private static let maxText: CGFloat = 200
-
-    private static func textWidth(_ s: String) -> CGFloat {
-        min(maxText, ceil((s as NSString).size(withAttributes: [.font: font]).width))
-    }
+    private static let delays: [Double] = [0.05, 0.09, 0.12, 0.14]
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(Array(items.enumerated()), id: \.element) { i, p in
-                    let isTapped = p == tapped
-                    Button { onTap(p) } label: {
-                        Text(p)
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(.ink2)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(3)
-                            .frame(width: Self.textWidth(p), alignment: .topLeading)
-                            .frame(maxHeight: .infinity, alignment: .topLeading)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 12)
-                            .background(Theme.card, in: Theme.cardActionShape)
-                            .contentShape(Theme.cardActionShape)
-                    }
-                    .buttonStyle(PressStyle(held: leaving && isTapped))
-                    .modifier(Arrive(on: appeared, delay: Self.delays[min(i, 3)], reduceMotion: reduceMotion))
-                    .modifier(Leave(on: leaving,
-                                    delay: isTapped ? 0.3 : Self.delays[min(i, 3)],
-                                    scale: isTapped ? 0.98 : 1,
-                                    reduceMotion: reduceMotion))
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Follow-up")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.ink4)
+                .padding(.bottom, -2)
+                .accessibilityAddTraits(.isHeader)
+                .modifier(TrailMotion(shown: appeared, leaving: leaving, tapped: false, delay: 0, rise: 6, reduceMotion: reduceMotion))
+            ForEach(Array(items.enumerated()), id: \.element) { i, p in
+                let isTapped = p == tapped
+                Button { onTap(p) } label: {
+                    Text(p)
+                        .font(.system(size: 18, weight: .medium))
+                        .lineSpacing(1.5)
+                        .foregroundStyle(leaving && isTapped ? Color.ink : Color.ink3)
+                        .animation(.easeOut(duration: 0.15), value: leaving && isTapped)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(PressStyle(held: leaving && isTapped, pressedScale: 0.98, anchor: .leading))
+                .modifier(TrailMotion(shown: appeared, leaving: leaving, tapped: isTapped,
+                                      delay: Self.delays[min(i, 3)], rise: 8, reduceMotion: reduceMotion))
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .scrollTargetLayout()
         }
-        .scrollIndicators(.hidden)
-        .scrollTargetBehavior(.viewAligned)
-        .contentMargins(.horizontal, 16, for: .scrollContent)
-        .scrollClipDisabled()
         .allowsHitTesting(!leaving)
         .onAppear { appeared = true }
     }
 }
 
-private struct Leave: ViewModifier {
-    let on: Bool
+private struct TrailMotion: ViewModifier {
+    let shown: Bool
+    let leaving: Bool
+    let tapped: Bool
     let delay: Double
-    let scale: CGFloat
+    let rise: CGFloat
     let reduceMotion: Bool
     func body(content: Content) -> some View {
         content
-            .opacity(on ? 0 : 1)
-            .blur(radius: on && !reduceMotion ? 6 : 0)
-            .scaleEffect(on && !reduceMotion ? scale : 1, anchor: .leading)
-            .animation(.strongEaseOut(reduceMotion ? 0.25 : 0.42).delay(reduceMotion ? 0 : delay), value: on)
+            .opacity(shown ? 1 : 0)
+            .blur(radius: shown || reduceMotion ? 0 : 6)
+            .offset(y: shown || reduceMotion ? 0 : rise)
+            .animation(.strongEaseOut(reduceMotion ? 0.25 : 0.42).delay(reduceMotion ? 0 : delay), value: shown)
+            .opacity(leaving ? 0 : 1)
+            .blur(radius: leaving && !reduceMotion ? 6 : 0)
+            .animation(leaveAnimation, value: leaving)
+    }
+
+    private var leaveAnimation: Animation {
+        if reduceMotion { return .easeOut(duration: 0.25) }
+        return tapped && leaving ? .strongEaseOut(0.3).delay(0.3) : .strongEaseOut(0.25)
     }
 }
 
