@@ -16,7 +16,7 @@ using namespace metal;
         float t = d / max(height, 0.001);
         float tc = min(t, 1.0);
         tone = tc < 0.4 ? mix(hi, mid, tc / 0.4) : mix(mid, low, (tc - 0.4) / 0.6);
-        a = t >= 1.0 ? 0.0 : level * exp(-3.2 * t * t) * (1.0 - smoothstep(0.75, 1.0, t));
+        a = t >= 1.0 ? 0.0 : level * exp(-3.2 * t * t) * (1.0 - smoothstep(0.0, 1.0, t));
     }
     a *= strength * 0.8;
     if (a <= 0.0) { return half4(0.0h); }
