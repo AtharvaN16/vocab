@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-02
-- Code: `app/Vocab/AskView.swift`, `app/Vocab/DeckView.swift`
+- Code: `app/Vocab/AskView.swift`, `app/Vocab/DeckView.swift`, `app/Vocab/AskGlow.swift`, `app/Vocab/AskIsland.swift`, `app/Vocab/AskHalo.metal`
 
 ## Context
 
@@ -80,6 +80,20 @@ Explored in docs/explorations/ask-halo-island.html, ask-island-drag.html, ask-no
 - **The open keeps one light: Settle.** On release the rim runs down the sides, the glow fills in from the sides, peaks and dims in place to a resting glow. Gather (draws into the island), Ebb (drains to the edges), Curtain (drops from the card, then lifts) and Bloom (spreads from the island), with resting-glow exits and a glow by the text field, were built and compared on 2026-12-09 and not kept. They stay in docs/explorations/ask-open-light.html and ask-open-light-grid.html. (`AskGlow.bandLevel`)
 - **The island lamp goes out in 0.2s on release.** A slower fade showed the lamp over the darkening card. (`AskIsland.run`)
 - **Every part of the close is interruptible.** The glow fades with the card (0.45s strong ease-out). The flight, the island landing and the darkening are cancelled on close. Grabbing the card or panel mid-spring starts from where the card is on screen, read through `ProbedOffset`, not from where it was heading. (`SwipeCard`, `DeckView.pullAsk`)
+
+### Close, thinking, answer and errors (2026-12-09)
+
+Explored in docs/explorations/ask-close-glow(-grid).html, ask-thinking(-grid).html, ask-answer(-grid).html and ask-error(-grid).html; each kept its rejected options beside the pick.
+
+- **Dragging the card back down undoes Ask as you drag, not after you let go.** Over the first 40pt the island word fades and the island shrinks back to rest; over the first 100pt the card's black shade lifts and the glow dims with it (Fade), and the card's text comes back once the shade is gone (0.2s strong ease-out). All of it reverses if you drag back up. Waiting for the release made the returning card look like a different card. Stay up, Drain and Tuck were compared and not kept. (`DeckView.askReturn`, `AskGlow.returnFade`, `AskIsland.frameSize`)
+- **Closing never re-lights an opening cue.** The armed flag clears in the same update as `askOpen = false`, so the rim and the notch lamp don't flash on exit, and the rim fades from what was visible, not from full. (`DeckView.endAsk`, `AskGlow` onChange(of: open))
+- **Thinking: the island says it, the glow breathes.** When a question is asked the island's word gives way to the sparkle and a shimmering "Thinking" (notch phones show it on the peeking card). The glow eases into a slow 2.4s breath at the card edge, between 0.45 and 0.19, and the shimmer runs on the same 2.4s clock so its bright pass lands on the glow's peak. Gather, Tide, Drift and Grain were compared and not kept. (`AskIsland.thinkingRow`, `AskGlow.level`)
+- **The breath is an opacity animation, not a per-frame redraw.** After a 0.5s ease into the breathing level, a repeating ease-in-out opacity animation does the breathing on the flattened band, so the halo shader isn't re-run every frame of a long wait. Its current value is computed from the clock (`breathOpacity`), so the answer, an error or a close hands over from what is on screen. Reduce Motion holds the glow still at 0.32. (`AskGlow.band`, `AskGlow.breathOpacity`)
+- **The deck's Ask waits at least 2.4s before an answer shows.** A deliberate delay so the AI reads as working; other Ask surfaces keep their timing. Thinking lasts until the first word is on screen, not until it arrives over the network, so the island doesn't return to the word before any text appears. (`AskView.minimumWait`, `AskView.revealing`)
+- **Answer: the glow keeps breathing while the answer is written, then settles to a dim light (Follow).** A `writing` phase carries the breath from the first word until the answer has finished (the moment the follow-ups appear), then the glow settles to 0.22 over 0.8s on the strong ease-out, the same curve the follow-ups arrive on, so "finished" reads as one beat. The dim light stays behind the answer. Now, Exhale, Linger and Ink were compared; options that went dark were rejected. (`AskGlowPhase.writing`, `AskView.onSettled`, `DeckView.askSettled`)
+- **The answer scrolls under the card.** The deck's Ask panel is drawn beneath the deck, and its scroll area reaches up behind the card's peek (`underlap`) while the content still starts below the card. Scrolled text fades on a t2s-style curve (smoothstep raised to 1.6, peak 0.82) that ends at the card edge (`UnderFade`). The old page-coloured 40pt band across the panel top cut the question with a hard edge and painted over the glow, splitting it in two. (`AskView.underlap`, `DeckView.body`)
+- **A failed answer is a faint sentence with an action, never the raw error in red.** It reads like the word page's failures: "You're offline. Try again." / "Too many questions at once. Try again in a moment." / "Ask needs an AI key. Add one." / "Couldn't answer that. Try again." Try again re-asks; Add one opens the menu. `ExplainerError` has `noKey` and `rateLimited` cases so the cause is typed, not parsed from text. The glow takes a `failed` phase and sinks 24pt and fades over 0.35s on the strong ease-out, like Generate's failure, instead of settling to the "done" light. Red is kept for destructive actions only. Island, Fallback and Retry were compared. (`AskFailure`, `AskView.failureLine`, `AskGlow.failSink`)
+- **Long words stay on screen.** The island never grows past 345pt or the screen width minus 48pt, and words shrink to 85% before truncating in the middle, on the threshold stage, the word stage and the notch phone's peeking card. Without the cap "incomprehensibilities" made a 430pt island on a 393pt screen. (`AskIsland.maxWidth`)
 
 ## Consequences
 
