@@ -132,8 +132,6 @@ struct DeckView: View {
                         askInkLight = askOpen
                     }
             }
-            deck(words: words, i: i)
-                .ignoresSafeArea(.keyboard)
             if !words.isEmpty {
                 let still = offset == .zero && flying.isEmpty && dust == nil
                 askPanel(word: panelWord(words: words, i: i))
@@ -141,6 +139,8 @@ struct DeckView: View {
                         await syncPanelWhenIdle(words[i], still: still)
                     }
             }
+            deck(words: words, i: i)
+                .ignoresSafeArea(.keyboard)
         }
         .pageObscured(detailWord != nil || detailLanding || pageGhost != nil)
         .onChange(of: detailWord?.persistentModelID) { old, new in
@@ -392,7 +392,8 @@ struct DeckView: View {
     private func askPanel(word: Word) -> some View {
         let p = askProgress
         return AskPanel(word: word, opening: askQuestion, revealed: askOpen, onPull: pullAsk, onPullEnd: releaseAsk, onClose: closeAsk,
-                         warm: pageGhost != nil || askOpen, clearBackground: true, onThinking: askThinking, onSettled: askSettled, minimumWait: 2.4)
+                         warm: pageGhost != nil || askOpen, clearBackground: true, onThinking: askThinking, onSettled: askSettled, minimumWait: 2.4,
+                         underlap: askPeek + askGap, underEdge: askPeek)
             .equatable()
             .sensoryFeedback(.impact(weight: .light), trigger: askPullCloses)
             .padding(.top, askPeek + askGap)
@@ -1706,6 +1707,9 @@ struct DeckView: View {
             case "ask":
                 askOpen = true
                 withAnimation(.spring(duration: 0.45, bounce: 0)) { offset = CGSize(width: 0, height: -askParkDistance) }
+            case "askq":
+                try? await Task.sleep(for: .seconds(1))
+                if let w = words.first { openAsk(about: w, asking: "How is it different from its closest synonyms?") }
             case "askpull":
                 try? await Task.sleep(for: .seconds(1.5))
                 withAnimation(.easeOut(duration: 0.6)) { offset = CGSize(width: 0, height: -askParkDistance * CGFloat(askCommit) * 1.3) }

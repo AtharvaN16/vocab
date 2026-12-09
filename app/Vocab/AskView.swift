@@ -15,6 +15,8 @@ struct AskView: View {
     var onThinking: ((Bool) -> Void)? = nil
     var onSettled: (() -> Void)? = nil
     var minimumWait = 0.0
+    var underlap: CGFloat = 0
+    var underEdge: CGFloat = 0
 
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
     @AppStorage(AIConfig.providerKey) private var aiProvider = Provider.openai.rawValue
@@ -50,6 +52,7 @@ struct AskView: View {
     @FocusState private var focused: Bool
 
     @State private var atTop = true
+    @State private var scrollSpot = ScrollPosition()
     @State private var scrollBottom: CGFloat = 0
     @State private var pulling: Bool?
 
@@ -116,6 +119,8 @@ struct AskView: View {
         return engine == .automatic ? "\(name) (auto)" : name
     }
 
+    private static let underFade: CGFloat = 40
+
     private var thinking: Bool { answering && !revealing && candidates.isEmpty && error == nil }
 
     private var canSend: Bool { !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -164,6 +169,8 @@ struct AskView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+            .scrollPosition($scrollSpot)
+            .contentMargins(.top, underlap, for: .scrollContent)
             .scrollDisabled(pulling == true)
             .onScrollGeometryChange(for: Bool.self) {
                 $0.contentOffset.y + $0.contentInsets.top <= 1
@@ -171,6 +178,14 @@ struct AskView: View {
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { scrollBottom = $0 }
             .mask {
                 VStack(spacing: 0) {
+                    if underlap > 0 {
+                        ZStack {
+                            UnderFade(edge: underEdge, fade: Self.underFade)
+                            Color.black.opacity(atTop ? 1 : 0)
+                        }
+                        .frame(height: underEdge + Self.underFade)
+                        .animation(.easeOut(duration: 0.2), value: atTop)
+                    }
                     Rectangle()
                     LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.84), location: 0.25),
                                            .init(color: .black.opacity(0.5), location: 0.5), .init(color: .black.opacity(0.16), location: 0.75),
@@ -180,12 +195,15 @@ struct AskView: View {
                 }
             }
             .overlay(alignment: .top) {
-                LinearGradient(colors: [Theme.page, Theme.page.opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 40)
-                    .opacity(atTop ? 0 : 1)
-                    .animation(.easeOut(duration: 0.2), value: atTop)
-                    .allowsHitTesting(false)
+                if underlap == 0 {
+                    LinearGradient(colors: [Theme.page, Theme.page.opacity(0)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 40)
+                        .opacity(atTop ? 0 : 1)
+                        .animation(.easeOut(duration: 0.2), value: atTop)
+                        .allowsHitTesting(false)
+                }
             }
+            .padding(.top, -underlap)
             if asked != nil, showSuggestions, !followUps.isEmpty {
                 FollowUps(items: followUps, leaving: followUpsLeaving, tapped: tapped) { ask($0) }
                     .padding(.top, 4)
@@ -245,6 +263,15 @@ struct AskView: View {
             ask(new, fresh: true)
         }
         .overlay(alignment: .topLeading) { if revealed || warm { FormingWarmup() } }
+        .task(id: showSuggestions) {
+            #if DEBUG
+            guard showSuggestions, ProcessInfo.processInfo.arguments.contains("-demoScroll") else { return }
+            for y in [220.0, 0, 220] {
+                try? await Task.sleep(for: .seconds(1.2))
+                withAnimation(.spring(duration: 0.9, bounce: 0)) { scrollSpot.scrollTo(y: y) }
+            }
+            #endif
+        }
         .task {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-cycleEngine") {
@@ -796,6 +823,24 @@ extension AnyTransition {
     }
 }
 
+private struct UnderFade: View {
+    let edge: CGFloat
+    let fade: CGFloat
+    private static let peak = 0.82
+
+    var body: some View {
+        let height = max(1, edge + fade)
+        let head = Color.black.opacity(1 - Self.peak)
+        LinearGradient(stops: [.init(color: head, location: 0), .init(color: head, location: edge / height)]
+                       + (0...16).map { i in
+                           let t = Double(i) / 16
+                           let veil = pow((1 - t) * (1 - t) * (1 + 2 * t), 1.6) * Self.peak
+                           return .init(color: .black.opacity(1 - veil), location: (edge + fade * t) / height)
+                       },
+                       startPoint: .top, endPoint: .bottom)
+    }
+}
+
 private struct BlurFade: ViewModifier {
     let on: Bool
     func body(content: Content) -> some View {
@@ -1188,6 +1233,8 @@ struct AskPanel: View, Equatable {
     var onThinking: ((Bool) -> Void)? = nil
     var onSettled: (() -> Void)? = nil
     var minimumWait = 0.0
+    var underlap: CGFloat = 0
+    var underEdge: CGFloat = 0
 
     static func == (a: Self, b: Self) -> Bool {
         a.word == b.word && a.subject == b.subject && a.opening == b.opening
@@ -1198,7 +1245,7 @@ struct AskPanel: View, Equatable {
         AskView(word: word, subject: subject, onPull: onPull, onPullEnd: onPullEnd, onClose: onClose,
                 revealed: revealed, opening: opening, onPick: onPick, warm: warm,
                 clearBackground: clearBackground, onThinking: onThinking, onSettled: onSettled,
-                minimumWait: minimumWait)
+                minimumWait: minimumWait, underlap: underlap, underEdge: underEdge)
             .id(word?.text ?? subject.map { "about:" + $0 } ?? "")
     }
 }
