@@ -392,7 +392,7 @@ struct DeckView: View {
     private func askPanel(word: Word) -> some View {
         let p = askProgress
         return AskPanel(word: word, opening: askQuestion, revealed: askOpen, onPull: pullAsk, onPullEnd: releaseAsk, onClose: closeAsk,
-                         warm: pageGhost != nil || askOpen, clearBackground: true, onThinking: askThinking, minimumWait: 2.4)
+                         warm: pageGhost != nil || askOpen, clearBackground: true, onThinking: askThinking, onSettled: askSettled, minimumWait: 2.4)
             .equatable()
             .sensoryFeedback(.impact(weight: .light), trigger: askPullCloses)
             .padding(.top, askPeek + askGap)
@@ -822,8 +822,12 @@ struct DeckView: View {
         if thinking {
             askGlowPhase = .thinking
         } else if askGlowPhase == .thinking {
-            askGlowPhase = .answered
+            askGlowPhase = .writing
         }
+    }
+
+    private func askSettled() {
+        if askGlowPhase == .thinking || askGlowPhase == .writing { askGlowPhase = .answered }
     }
 
     private func endAsk() {

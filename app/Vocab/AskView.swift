@@ -13,6 +13,7 @@ struct AskView: View {
     var warm = false
     var clearBackground = false
     var onThinking: ((Bool) -> Void)? = nil
+    var onSettled: (() -> Void)? = nil
     var minimumWait = 0.0
 
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
@@ -194,6 +195,7 @@ struct AskView: View {
         }
         .background((clearBackground ? Color.clear : Theme.page).ignoresSafeArea(edges: .bottom))
         .onChange(of: thinking) { _, now in onThinking?(now) }
+        .onChange(of: answering) { _, now in if !now { onSettled?() } }
         .task(id: tokens.first?.born) {
             guard let born = tokens.first?.born else { revealing = false; return }
             let wait = born.timeIntervalSinceNow
@@ -1184,6 +1186,7 @@ struct AskPanel: View, Equatable {
     var warm = false
     var clearBackground = false
     var onThinking: ((Bool) -> Void)? = nil
+    var onSettled: (() -> Void)? = nil
     var minimumWait = 0.0
 
     static func == (a: Self, b: Self) -> Bool {
@@ -1194,7 +1197,8 @@ struct AskPanel: View, Equatable {
     var body: some View {
         AskView(word: word, subject: subject, onPull: onPull, onPullEnd: onPullEnd, onClose: onClose,
                 revealed: revealed, opening: opening, onPick: onPick, warm: warm,
-                clearBackground: clearBackground, onThinking: onThinking, minimumWait: minimumWait)
+                clearBackground: clearBackground, onThinking: onThinking, onSettled: onSettled,
+                minimumWait: minimumWait)
             .id(word?.text ?? subject.map { "about:" + $0 } ?? "")
     }
 }
