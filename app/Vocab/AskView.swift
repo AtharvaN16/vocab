@@ -13,7 +13,8 @@ struct AskView: View {
     var warm = false
     var clearBackground = false
     var onThinking: ((Bool) -> Void)? = nil
-    var onSettled: (() -> Void)? = nil
+    var onSettled: ((Bool) -> Void)? = nil
+    var onAddKey: (() -> Void)? = nil
     var minimumWait = 0.0
     var underlap: CGFloat = 0
     var underEdge: CGFloat = 0
@@ -35,6 +36,7 @@ struct AskView: View {
     @State private var followUpsLeaving = false
     @State private var waiting = false
     @State private var answering = false
+    @State private var failure: AskFailure?
     @State private var revealing = false
     @State private var stale = false
     @State private var askCount = 0
@@ -120,6 +122,28 @@ struct AskView: View {
     }
 
     private static let underFade: CGFloat = 40
+    private static let failScheme = "vocab-ask"
+
+    private func failureLine(_ failure: AskFailure) -> some View {
+        let (lead, act, tail) = failure.copy(canAddKey: onAddKey != nil)
+        var link = AttributedString(act ?? "")
+        link.link = URL(string: "\(Self.failScheme)://\(failure == .noKey ? "key" : "retry")")
+        let parts = [Text(verbatim: lead).foregroundStyle(.ink5)]
+            + (act == nil ? [] : [Text(link).customAttribute(DashedRun()), Text(verbatim: tail).foregroundStyle(.ink5)])
+        let line = parts.dropFirst().reduce(parts[0]) { Text("\($0)\($1)") }
+        return line
+            .font(.system(size: 20, weight: .medium))
+            .tint(.inkAction)
+            .textRenderer(InlineActions())
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .environment(\.openURL, OpenURLAction { url in
+                guard url.scheme == Self.failScheme else { return .systemAction }
+                if url.host() == "key" { onAddKey?() } else if let asked { ask(asked) }
+                return .handled
+            })
+            .accessibilityAction(named: act ?? "") { if failure == .noKey { onAddKey?() } else if let asked { ask(asked) } }
+    }
 
     private var thinking: Bool { answering && !revealing && candidates.isEmpty && error == nil }
 
@@ -141,8 +165,9 @@ struct AskView: View {
                                                         removal: .identity))
 
                             ZStack(alignment: .topLeading) {
-                                if let error {
-                                    Text(error).foregroundStyle(.red)
+                                if let failure {
+                                    failureLine(failure)
+                                        .transition(.blurFade)
                                 } else if isFind, !candidates.isEmpty {
                                     candidateList
                                 } else if !tokens.isEmpty {
@@ -213,7 +238,7 @@ struct AskView: View {
         }
         .background((clearBackground ? Color.clear : Theme.page).ignoresSafeArea(edges: .bottom))
         .onChange(of: thinking) { _, now in onThinking?(now) }
-        .onChange(of: answering) { _, now in if !now { onSettled?() } }
+        .onChange(of: answering) { _, now in if !now { onSettled?(error == nil) } }
         .task(id: tokens.first?.born) {
             guard let born = tokens.first?.born else { revealing = false; return }
             let wait = born.timeIntervalSinceNow
@@ -404,6 +429,7 @@ struct AskView: View {
             arrivalBase = 0
             isFind = false
             error = nil
+            failure = nil
             waiting = false
             contentOut = false
             exiting = false
@@ -632,6 +658,7 @@ struct AskView: View {
                 arrivalBase = 0
                 isFind = find
                 error = nil
+                failure = nil
                 showSuggestions = false
                 followUpsLeaving = false
                 waiting = false
@@ -710,6 +737,7 @@ struct AskView: View {
             } catch {
                 await choreo?.value
                 self.error = error.localizedDescription
+                withAnimation(.strongEaseOut(0.3)) { failure = AskFailure(error) }
                 waiting = false
                 answering = false
             }
@@ -820,6 +848,33 @@ struct ThinkingLines: View {
 extension AnyTransition {
     static var blurFade: AnyTransition {
         .modifier(active: BlurFade(on: false), identity: BlurFade(on: true))
+    }
+}
+
+enum AskFailure: Equatable {
+    case offline, busy, noKey, other
+
+    init(_ error: Error) {
+        if let url = error as? URLError,
+           [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost,
+            .cannotConnectToHost, .dataNotAllowed].contains(url.code) {
+            self = .offline
+        } else if case ExplainerError.rateLimited = error {
+            self = .busy
+        } else if case ExplainerError.noKey = error {
+            self = .noKey
+        } else {
+            self = .other
+        }
+    }
+
+    func copy(canAddKey: Bool) -> (String, String?, String) {
+        switch self {
+        case .offline: ("You’re offline. ", "Try again", ".")
+        case .busy: ("Too many questions at once. ", "Try again", " in a moment.")
+        case .noKey: canAddKey ? ("Ask needs an AI key. ", "Add one", ".") : ("Ask needs an AI key. Add one in the menu.", nil, "")
+        case .other: ("Couldn’t answer that. ", "Try again", ".")
+        }
     }
 }
 
@@ -1231,7 +1286,8 @@ struct AskPanel: View, Equatable {
     var warm = false
     var clearBackground = false
     var onThinking: ((Bool) -> Void)? = nil
-    var onSettled: (() -> Void)? = nil
+    var onSettled: ((Bool) -> Void)? = nil
+    var onAddKey: (() -> Void)? = nil
     var minimumWait = 0.0
     var underlap: CGFloat = 0
     var underEdge: CGFloat = 0
@@ -1244,7 +1300,7 @@ struct AskPanel: View, Equatable {
     var body: some View {
         AskView(word: word, subject: subject, onPull: onPull, onPullEnd: onPullEnd, onClose: onClose,
                 revealed: revealed, opening: opening, onPick: onPick, warm: warm,
-                clearBackground: clearBackground, onThinking: onThinking, onSettled: onSettled,
+                clearBackground: clearBackground, onThinking: onThinking, onSettled: onSettled, onAddKey: onAddKey,
                 minimumWait: minimumWait, underlap: underlap, underEdge: underEdge)
             .id(word?.text ?? subject.map { "about:" + $0 } ?? "")
     }

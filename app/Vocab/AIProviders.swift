@@ -215,7 +215,7 @@ struct CloudExplainer: Explainer {
             let task = Task {
                 do {
                     guard !key.isEmpty else {
-                        throw ExplainerError.unavailable("Add your \(provider.title) API key in Settings.")
+                        throw ExplainerError.noKey("Add your \(provider.title) API key in Settings.")
                     }
                     var req = URLRequest(url: provider.chatURL)
                     req.httpMethod = "POST"
@@ -256,10 +256,10 @@ struct CloudExplainer: Explainer {
         guard status != 200 else { return }
         let raw = String(data: data, encoding: .utf8) ?? ""
         if status == 401 || status == 403 || (status == 400 && raw.localizedCaseInsensitiveContains("api key")) {
-            throw ExplainerError.unavailable("\(provider.title) didn’t accept that API key.")
+            throw ExplainerError.noKey("\(provider.title) didn’t accept that API key.")
         }
         if status == 429 {
-            throw ExplainerError.unavailable("\(provider.title) is rate-limiting this key. Try again in a moment.")
+            throw ExplainerError.rateLimited("\(provider.title) is rate-limiting this key. Try again in a moment.")
         }
         let json = try? JSONSerialization.jsonObject(with: data)
         let detail = ((json as? [String: Any])?["error"] as? [String: Any])?["message"] as? String

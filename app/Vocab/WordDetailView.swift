@@ -2822,9 +2822,9 @@ private struct InlineGenerate: View {
     }
 }
 
-private struct DashedRun: TextAttribute {}
+struct DashedRun: TextAttribute {}
 
-private struct InlineActions: TextRenderer {
+struct InlineActions: TextRenderer {
     func draw(layout: Text.Layout, in ctx: inout GraphicsContext) {
         for line in layout {
             for run in line {

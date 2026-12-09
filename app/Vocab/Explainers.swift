@@ -179,8 +179,10 @@ struct TemplateExplainer: Explainer {
 
 enum ExplainerError: LocalizedError {
     case unavailable(String)
+    case noKey(String)
+    case rateLimited(String)
     var errorDescription: String? {
-        switch self { case .unavailable(let m): m }
+        switch self { case .unavailable(let m), .noKey(let m), .rateLimited(let m): m }
     }
 }
 

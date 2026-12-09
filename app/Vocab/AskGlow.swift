@@ -5,6 +5,7 @@ enum AskGlowPhase: Equatable {
     case thinking
     case writing
     case answered
+    case failed
 }
 
 struct AskGlow: View {
@@ -129,7 +130,7 @@ struct AskGlow: View {
 
     private func band(now: Date, p: Double, size: CGSize, palette: Palette) -> some View {
         let strength = palette.peak * bandLevel(at: now, open: open) * reach(now, p) * returnFade(now, p)
-        return halo(strength: strength, edge: restBottom - parkDistance * p, height: 300, palette: palette)
+        return halo(strength: strength, edge: restBottom - parkDistance * p + failSink(now), height: 300, palette: palette)
             .frame(width: size.width, height: size.height)
             .mask(LinearGradient(stops: sides(now), startPoint: .leading, endPoint: .trailing))
             .drawingGroup()
@@ -235,6 +236,14 @@ struct AskGlow: View {
     }
 
     private static let settleToDim = 0.8
+    private static let failFade = 0.35
+    private static let failDrop: CGFloat = 24
+
+    private func failSink(_ now: Date) -> CGFloat {
+        guard phase == .failed, !reduceMotion else { return 0 }
+        let t = min(1, max(0, now.timeIntervalSince(phaseAt)) / Self.failFade)
+        return Self.failDrop * CGFloat(Self.strongOut.value(at: t))
+    }
 
     private var breathing: Bool { phase == .thinking || phase == .writing }
 
@@ -244,6 +253,8 @@ struct AskGlow: View {
         case .thinking, .writing:
             let target = reduceMotion ? Self.breathStill : Self.breathHigh
             return phaseFrom + (target - phaseFrom) * Self.smooth(since / Self.breathIn)
+        case .failed:
+            return phaseFrom * (1 - Self.strongOut.value(at: min(1, since / Self.failFade)))
         case .answered:
             return phaseFrom + (0.22 - phaseFrom) * Self.strongOut.value(at: min(1, since / Self.settleToDim))
         case .idle:
