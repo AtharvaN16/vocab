@@ -13,6 +13,7 @@ struct WordDetailView: View {
         let saved = word.details.flatMap { $0.senseTags == nil ? nil : $0 }
         _details = State(initialValue: saved)
         _pageTags = State(initialValue: saved?.senseTags)
+        _slot = State(initialValue: Self.loopBlocks / 2 * Chunk.sections)
     }
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -106,6 +107,7 @@ struct WordDetailView: View {
     @State private var spotlit = false
     @State private var sayRun = 0
     @State private var slot: Int?
+    @State private var pagerWidth: CGFloat = 0
     @State private var pagerSettled = false
     @State private var collecting: Word?
 
@@ -583,6 +585,7 @@ struct WordDetailView: View {
             case origin(WordOrigin?)
         }
         static let meaningID = "meaning"
+        static let sections = 5
         let id: String
         let title: String
         let kind: Kind
@@ -1878,7 +1881,7 @@ struct WordDetailView: View {
         let middle = blocks(n) / 2
         return ScrollViewReader { proxy in ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: Self.cardSpacing) {
-                ForEach(Array(0..<(blocks(n) * n)), id: \.self) { s in
+                ForEach(Array(0..<(pagerWidth > 0 ? blocks(n) * n : 0)), id: \.self) { s in
                     SectionCard(scrollable: !reordering, fogged: focusing, footer: cardFooter(list[s % n])) { page(list[s % n]) }
                         .containerRelativeFrame(.horizontal)
                         .id(s)
@@ -1902,7 +1905,10 @@ struct WordDetailView: View {
         }), anchor: .leading)
         .contentMargins(.leading, Self.cardLead, for: .scrollContent)
         .contentMargins(.trailing, Self.cardTrail, for: .scrollContent)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in settle(proxy) }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w in
+            pagerWidth = w
+            settle(proxy)
+        }
         .onChange(of: list.map(\.id)) { _, _ in settle(proxy) }
         }
         .padding(.horizontal, -32)
