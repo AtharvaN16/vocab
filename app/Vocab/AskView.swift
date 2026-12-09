@@ -55,7 +55,11 @@ struct AskView: View {
 
     @State private var atTop = true
     @State private var scrollSpot = ScrollPosition()
-    @State private var scrollBottom: CGFloat = 0
+    @State private var composerEdge: CGFloat = 0
+    @State private var composerFrame: CGRect = .zero
+    @State private var fieldWidth: CGFloat = 0
+    @State private var fieldSize: CGFloat = AskView.fieldSizes[0]
+    @State private var fieldOverflows = false
     @State private var pulling: Bool?
 
     private static let wordPresets = [
@@ -123,6 +127,53 @@ struct AskView: View {
 
     private static let underFade: CGFloat = 40
     private static let failScheme = "vocab-ask"
+    private static let space = "askPanel"
+    private static let fogLead: CGFloat = 252
+    private static let fogBlur: Float = 1.84
+    private static let fogClear: CGFloat = 170
+    private static let fieldSizes: [CGFloat] = [22, 20, 18]
+    private static let fieldLines = 4
+    #if DEBUG
+    private static let composerCases = [
+        "Hi",
+        "Is it too formal for a text message?",
+        "so I was wondering if I could use it when I talk to my manager about the project that is running late and everyone is a bit worried but I still think it will work out in the end",
+        "Here’s the sentence from my essay:\n“Despite the setbacks, the committee remained sanguine about the proposal, though several members privately doubted the timeline.”\nDoes sanguine fit there, or is optimistic better?",
+        "Is this usage right? https://www.merriam-webster.com/dictionary/sanguine#:~:text=confident%20and%20hopeful%20especially%20in%20a%20bad%20situation",
+        "Is “sanguine” like आशावादी or متفائل? 🤔🙂 And lạc quan in Vietnamese, same nuance?",
+        "I’m writing a cover letter for a policy research role and keep reaching for the same words. In the second paragraph I say the team stayed hopeful about a project that was behind schedule, then later that I feel positive about the organisation’s direction, and in the closing I say I’m optimistic about contributing. Could sanguine replace any of these without sounding stiff or like I swallowed a thesaurus, and which one would it suit best? Also, is there a risk the hiring manager reads it as the older meaning, ruddy or bloody, and is there a more natural word I should use in the other two places so the letter doesn’t repeat itself?",
+    ]
+    #endif
+
+    private static let fieldLimit = 500
+    private static let fieldFade: CGFloat = 14
+
+    private static func lineCount(_ text: String, size: CGFloat, width: CGFloat) -> Int {
+        let storage = NSTextStorage(string: text.hasSuffix("\n") ? text + " " : text,
+                                    attributes: [.font: UIFont.systemFont(ofSize: size, weight: .semibold)])
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 5
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        var lines = 0
+        layout.enumerateLineFragments(forGlyphRange: layout.glyphRange(for: container)) { _, _, _, _, _ in lines += 1 }
+        return lines
+    }
+
+    private static func fitted(_ text: String, width: CGFloat) -> (size: CGFloat, overflows: Bool) {
+        guard width > 0, !text.isEmpty else { return (fieldSizes[0], false) }
+        for size in fieldSizes where lineCount(text, size: size, width: width) <= fieldLines {
+            return (size, false)
+        }
+        return (fieldSizes[fieldSizes.count - 1], true)
+    }
+
+    private var fogBlurRange: (start: Float, end: Float, limit: Float) {
+        guard composerFrame.height > 0 else { return (0, 0, 0) }
+        let top = Float(composerFrame.minY - Self.fogLead)
+        return (top + 70, top + 310, Float(composerFrame.maxY + 80))
+    }
 
     private func failureLine(_ failure: AskFailure) -> some View {
         let (lead, act, tail) = failure.copy(canAddKey: onAddKey != nil)
@@ -152,7 +203,10 @@ struct AskView: View {
     private var typing: Bool { canSend }
 
     var body: some View {
-        VStack(spacing: 0) {
+        let fog = fogBlurRange
+        let space = Self.space
+        let sigma = Self.fogBlur
+        return ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if let asked {
@@ -197,15 +251,26 @@ struct AskView: View {
                 }
                 .padding(.horizontal, 24).padding(.top, 32).padding(.bottom, 48)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .animation(.spring(duration: 0.35, bounce: 0)) {
+                    $0.opacity(focused ? 1 - Backdrop.fog : 1)
+                        .blur(radius: focused ? Backdrop.blur : 0)
+                }
+                .visualEffect { content, proxy in
+                    content.layerEffect(ShaderLibrary.askFog(.float(Float(proxy.frame(in: .named(space)).minY)),
+                                                             .float(fog.start), .float(fog.end), .float(fog.limit),
+                                                             .float(sigma)),
+                                        maxSampleOffset: CGSize(width: 4, height: 4),
+                                        isEnabled: fog.limit > 0)
+                }
             }
             .scrollBounceBehavior(.basedOnSize, axes: .vertical)
             .scrollPosition($scrollSpot)
             .contentMargins(.top, underlap, for: .scrollContent)
+            .contentMargins(.bottom, composerFrame.height + Self.fogClear, for: .scrollContent)
             .scrollDisabled(pulling == true)
             .onScrollGeometryChange(for: Bool.self) {
                 $0.contentOffset.y + $0.contentInsets.top <= 1
             } action: { _, top in atTop = top }
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { scrollBottom = $0 }
             .mask {
                 VStack(spacing: 0) {
                     if underlap > 0 {
@@ -217,11 +282,6 @@ struct AskView: View {
                         .animation(.easeOut(duration: 0.2), value: atTop)
                     }
                     Rectangle()
-                    LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.84), location: 0.25),
-                                           .init(color: .black.opacity(0.5), location: 0.5), .init(color: .black.opacity(0.16), location: 0.75),
-                                           .init(color: .clear, location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
-                        .frame(height: 40)
                 }
             }
             .overlay(alignment: .top) {
@@ -234,9 +294,20 @@ struct AskView: View {
                 }
             }
             .padding(.top, -underlap)
+            .ignoresSafeArea(.container, edges: .bottom)
             composer
                 .padding(.horizontal, 16)
+                .contentShape(Rectangle())
+                .background(alignment: .top) {
+                    ComposerFog()
+                        .padding(.top, -Self.fogLead)
+                        .ignoresSafeArea(.container, edges: .bottom)
+                        .allowsHitTesting(false)
+                }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { composerFrame = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { composerEdge = $0 }
         }
+        .coordinateSpace(.named(Self.space))
         .background((clearBackground ? Color.clear : Theme.page).ignoresSafeArea(edges: .bottom))
         .onChange(of: thinking) { _, now in onThinking?(now) }
         .onChange(of: answering) { _, now in if !now { onSettled?(error == nil) } }
@@ -312,6 +383,12 @@ struct AskView: View {
                     try? await Task.sleep(for: .seconds(7))
                     ask(presets[2])
                 }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-composerCase") {
+                let i = UserDefaults.standard.string(forKey: "composerCase").flatMap { Int($0) } ?? 0
+                try? await Task.sleep(for: .seconds(6))
+                focused = true
+                question = Self.composerCases[min(max(i, 0), Self.composerCases.count - 1)]
             }
             #endif
         }
@@ -517,9 +594,25 @@ struct AskView: View {
                       prompt: Text("Ask anything…").foregroundStyle(.ink4),
                       axis: .vertical)
                 .focused($focused)
-                .font(.system(size: 22, weight: .semibold))
+                .font(.system(size: fieldSize, weight: .semibold))
                 .multilineTextAlignment(.center)
-                .lineLimit(1...5)
+                .lineLimit(1...Self.fieldLines)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { fieldWidth = $0 }
+                .mask {
+                    VStack(spacing: 0) {
+                        if fieldOverflows {
+                            LinearGradient(stops: (0...8).map { i in
+                                               let t = Double(i) / 8
+                                               return .init(color: .black.opacity(t * t * (3 - 2 * t)), location: t)
+                                           },
+                                           startPoint: .top, endPoint: .bottom)
+                                .frame(height: Self.fieldFade)
+                        }
+                        Rectangle()
+                    }
+                }
+                .onChange(of: question, initial: true) { fitField() }
+                .onChange(of: fieldWidth) { fitField() }
                 .onSubmit { ask(question) }
                 .padding(.horizontal, 8)
                 .padding(.top, 6)
@@ -541,8 +634,9 @@ struct AskView: View {
                         .font(.system(size: 20, weight: .semibold))
                         .symbolEffect(.variableColor.iterative, isActive: dictation.isRecording)
                         .contentTransition(.symbolEffect(.replace))
+                        .foregroundStyle(.ink)
                         .frame(width: 48, height: 48)
-                        .glassEffect(.regular, in: Circle())
+                        .background(Theme.control, in: Circle())
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel(dictation.isRecording ? "Stop dictation" : "Dictate")
@@ -554,8 +648,7 @@ struct AskView: View {
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(canSend ? Theme.page : Color.ink)
                         .frame(width: 48, height: 48)
-                        .background(canSend ? Color.ink : .clear, in: Circle())
-                        .glassEffect(canSend ? .identity : .regular, in: Circle())
+                        .background(canSend ? Color.ink : Theme.control, in: Circle())
                         .animation(.easeOut(duration: 0.15), value: canSend)
                 }
                 .buttonStyle(PressStyle())
@@ -565,14 +658,18 @@ struct AskView: View {
         }
         .padding(.top, 14)
         .padding([.horizontal, .bottom], 12)
-        .background {
-            Theme.cardShape
-                .fill(LinearGradient(colors: [.black, Color(white: 0.26)], startPoint: .top, endPoint: .bottom))
-                .blendMode(.colorDodge)
-                .allowsHitTesting(false)
-        }
         .padding(.top, 8)
         .padding(.bottom, 8)
+    }
+
+    private func fitField() {
+        if question.count > Self.fieldLimit {
+            question = String(question.prefix(Self.fieldLimit))
+            return
+        }
+        let fit = Self.fitted(question, width: fieldWidth - 2)
+        if fit.size != fieldSize { fieldSize = fit.size }
+        if fit.overflows != fieldOverflows { fieldOverflows = fit.overflows }
     }
 
     private var pullGesture: some Gesture {
@@ -581,7 +678,7 @@ struct AskView: View {
                 if pulling == nil {
                     let t = v.translation
                     let downward = t.height > 0 && t.height > abs(t.width)
-                    let inComposer = v.startLocation.y > scrollBottom
+                    let inComposer = v.startLocation.y > composerEdge
                     pulling = downward && (atTop || inComposer)
                 }
                 if pulling == true { onPull?(v.translation.height) }
@@ -893,6 +990,30 @@ private struct UnderFade: View {
                            return .init(color: .black.opacity(1 - veil), location: (edge + fade * t) / height)
                        },
                        startPoint: .top, endPoint: .bottom)
+    }
+}
+
+private struct ComposerFog: View {
+    private static let ramp: CGFloat = 240
+    private static let rampPeak = 0.72
+
+    var body: some View {
+        GeometryReader { g in
+            LinearGradient(stops: Self.stops(height: max(g.size.height, Self.ramp + 1)), startPoint: .top, endPoint: .bottom)
+        }
+    }
+
+    private static func stops(height h: CGFloat) -> [Gradient.Stop] {
+        let rise = (0...12).map { i -> Gradient.Stop in
+            let t = Double(i) / 12
+            return .init(color: Theme.page.opacity(rampPeak * t * t * (3 - 2 * t)), location: ramp * t / h)
+        }
+        let rest = h - ramp
+        return rise + [
+            .init(color: Theme.page.opacity(0.80), location: (ramp + rest * 0.27) / h),
+            .init(color: Theme.page.opacity(0.90), location: (ramp + rest * 0.6) / h),
+            .init(color: Theme.page.opacity(0.97), location: 1),
+        ]
     }
 }
 
