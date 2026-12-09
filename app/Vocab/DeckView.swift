@@ -91,6 +91,7 @@ struct DeckView: View {
     @State private var collectHold: CollectHold?
     @State private var collectGone = false
     @State private var toaster = Toaster()
+    @State private var scopedWords = ScopedWords()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let rowSpace = "actionRow"
     private let heartHold = 0.25
@@ -102,7 +103,7 @@ struct DeckView: View {
     private var deleteLift: CGFloat { deleteHeight + liftGap }
 
     private var words: [Word] {
-        let words = study?.queue ?? scope?.words(from: allWords) ?? allWords
+        let words = study?.queue ?? scope.map { scopedWords.words(in: $0, from: allWords, reuse: offset != .zero) } ?? allWords
         return deleting.isEmpty ? words : words.filter { !deleting.contains($0.persistentModelID) }
     }
 
@@ -1681,7 +1682,7 @@ struct DeckView: View {
                 askOpen = true
                 withAnimation(.spring(duration: 0.45, bounce: 0)) { offset = CGSize(width: 0, height: -askParkDistance) }
             case "askdrag":
-                scope = .all
+                if !args.contains("-demoNoScope") { scope = .all }
                 try? await Task.sleep(for: .seconds(1))
                 var still = Transaction()
                 still.disablesAnimations = true
@@ -2088,6 +2089,23 @@ final class FillHaptics {
 }
 
 private final class CardFrame { var rect: CGRect = .zero }
+
+@MainActor
+private final class ScopedWords {
+    private var scope: DeckScope?
+    private var source: [Word] = []
+    private var value: [Word] = []
+
+    func words(in scope: DeckScope, from all: [Word], reuse: Bool) -> [Word] {
+        if reuse, scope == self.scope, all.count == source.count, zip(all, source).allSatisfy({ $0 === $1 }) {
+            return value
+        }
+        self.scope = scope
+        source = all
+        value = scope.words(from: all)
+        return value
+    }
+}
 
 private struct PageGhost: Identifiable {
     let id = UUID()
