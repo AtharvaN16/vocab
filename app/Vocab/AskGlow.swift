@@ -57,6 +57,9 @@ struct AskGlow: View {
     @State private var closedAt = Date.distantPast
     @State private var closeFrom = 0.0
     @State private var phaseAt = Date.distantPast
+    @State private var phaseFrom = 0.0
+    @State private var breathAt: Date?
+    @State private var dim = false
     @State private var wake = 0
     @AppStorage(AskOpenStyle.key) private var styleRaw = AskOpenStyle.settle.rawValue
     @AppStorage(AskRestGlow.key) private var restRaw = AskRestGlow.stays.rawValue
@@ -108,14 +111,26 @@ struct AskGlow: View {
                 openedAt = t
             } else if was {
                 variantCloseFrom = variantLevels(at: t, open: true)
-                closeFrom = bandLevel(at: t, open: true)
+                closeFrom = bandLevel(at: t, open: true) * breathOpacity(at: t)
+                stopBreath()
                 closedAt = t
                 rim = Envelope(on: false, at: t, from: rim.value(t, rise: Self.rimIn, fall: Self.rimOut) * rimOpenShown(t))
                 return
             }
             rim.set(now || crossed, at: t)
         }
-        .onChange(of: phase) { phaseAt = .now }
+        .onChange(of: phase) { old, _ in
+            let t = Date.now
+            phaseFrom = level(of: old, at: t) * breathOpacity(at: t)
+            stopBreath()
+            phaseAt = t
+        }
+        .task(id: phaseAt) {
+            guard phase == .thinking, open, !reduceMotion else { return }
+            guard (try? await Task.sleep(for: .seconds(Self.breathIn))) != nil, phase == .thinking, open else { return }
+            breathAt = .now
+            withAnimation(.easeInOut(duration: Self.breath / 2).repeatForever(autoreverses: true)) { dim = true }
+        }
         .task(id: [openedAt, closedAt, phaseAt, springAt, crossAt]) {
             try? await Task.sleep(for: .seconds(Self.settle + 2.6))
             wake += 1
@@ -158,12 +173,27 @@ struct AskGlow: View {
     }
 
     private func band(now: Date, p: Double, size: CGSize, palette: Palette) -> some View {
-        let gather = gathered(now)
         let strength = palette.peak * bandLevel(at: now, open: open) * reach(now, p) * returnFade(now, p)
-        return halo(strength: strength, edge: restBottom - parkDistance * p - 22 * gather,
-                    height: 300 * (1 - 0.6 * gather), palette: palette)
+        return halo(strength: strength, edge: restBottom - parkDistance * p, height: 300, palette: palette)
             .frame(width: size.width, height: size.height)
             .mask(LinearGradient(stops: sides(now), startPoint: .leading, endPoint: .trailing))
+            .drawingGroup()
+            .opacity(dim ? Self.breathLow : 1)
+    }
+
+    private func breathOpacity(at now: Date) -> Double {
+        guard let breathAt, dim else { return 1 }
+        let half = Self.breath / 2
+        let cycle = now.timeIntervalSince(breathAt).truncatingRemainder(dividingBy: Self.breath)
+        let x = cycle < half ? cycle / half : 2 - cycle / half
+        return 1 - (1 - Self.breathLow) * UnitCurve.easeInOut.value(at: x)
+    }
+
+    private func stopBreath() {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { dim = false }
+        breathAt = nil
     }
 
     private func halo(strength: Double, edge: CGFloat, height: CGFloat, palette: Palette) -> some View {
@@ -235,17 +265,28 @@ struct AskGlow: View {
         .opacity(a > 0.002 ? 1 : 0)
     }
 
+    private static let breath = 2.4
+    private static let breathIn = 0.5
+    private static let breathHigh = 0.45
+    private static let breathLow = 0.19 / 0.45
+    private static let breathStill = 0.32
+
     private func bandLevel(at now: Date, open: Bool) -> Double {
         guard open else {
             let t = max(0, now.timeIntervalSince(closedAt)) / Self.closeDuration
             return t >= 1 ? 0 : closeFrom * (1 - Self.strongOut.value(at: t))
         }
-        let since = now.timeIntervalSince(phaseAt)
+        return level(of: phase, at: now)
+    }
+
+    private func level(of phase: AskGlowPhase, at now: Date) -> Double {
+        let since = max(0, now.timeIntervalSince(phaseAt))
         switch phase {
         case .thinking:
-            return 0.55 * (1 - Self.smooth(since / 0.6))
+            let target = reduceMotion ? Self.breathStill : Self.breathHigh
+            return phaseFrom + (target - phaseFrom) * Self.smooth(since / Self.breathIn)
         case .answered:
-            return 0.22 * (1 - exp(-since / 0.25))
+            return phaseFrom + (0.22 - phaseFrom) * Self.smooth(since / 0.5)
         case .idle:
             let tO = now.timeIntervalSince(openedAt), settle = Self.settle
             return Self.smooth(tO / (settle + 0.3)) * (1 - 0.45 * Self.smooth((tO - settle - 0.4) / 0.8))

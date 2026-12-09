@@ -393,7 +393,7 @@ struct DeckView: View {
     private func askPanel(word: Word) -> some View {
         let p = askProgress
         return AskPanel(word: word, opening: askQuestion, revealed: askOpen, onPull: pullAsk, onPullEnd: releaseAsk, onClose: closeAsk,
-                         warm: pageGhost != nil || askOpen, clearBackground: true, onThinking: askThinking)
+                         warm: pageGhost != nil || askOpen, clearBackground: true, onThinking: askThinking, minimumWait: 2.4)
             .equatable()
             .sensoryFeedback(.impact(weight: .light), trigger: askPullCloses)
             .padding(.top, askPeek + askGap)
@@ -1001,7 +1001,7 @@ struct DeckView: View {
             AskIsland(geometry: g, inviting: askCrossed && !askOpen, open: askOpen,
                       word: panelWord(words: words, i: min(index, words.count - 1)).text,
                       peekBottom: askRestBottom + offset.height, landed: askLandTick,
-                      away: askReturn(over: askWordSpan))
+                      away: askReturn(over: askWordSpan), thinking: askOpen && askGlowPhase == .thinking)
         }
     }
 

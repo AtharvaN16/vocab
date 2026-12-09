@@ -15,6 +15,9 @@ enum Theme {
     static let editCard = dynamic(light: 0.941, dark: 0.165)
     static let cardControl = dynamic(light: 0.835, dark: 0.22)
     static let cardOutline = dynamic(light: 0.76, dark: 0.251)
+    static let islandInk = dynamic(light: 0.9, dark: 0.9)
+    static let islandShimmer = dynamic(light: 0.54, dark: 0.54)
+    static let islandShimmerPeak = dynamic(light: 0.94, dark: 0.94)
 
     nonisolated static func solidTint(_ tint: UIColor, opacity: CGFloat, darkOpacity: CGFloat? = nil) -> Color {
         Color(uiColor: UIColor { traits in
