@@ -103,13 +103,12 @@ extension EnvironmentValues {
 }
 
 extension View {
-    func islandSearch<Panel: View, Under: View>(isPresented: Binding<Bool>, parked: Binding<Bool>,
-                                                closesInstantly: Bool = false,
-                                                askWord: String = "",
-                                                @ViewBuilder content: @escaping () -> Panel,
-                                                @ViewBuilder under: @escaping (SheetPark) -> Under) -> some View {
+    func islandSearch<Panel: View>(isPresented: Binding<Bool>, parked: Binding<Bool>,
+                                   closesInstantly: Bool = false,
+                                   @ViewBuilder content: @escaping () -> Panel,
+                                   ask: @escaping (SheetPark) -> AskSource) -> some View {
         modifier(IslandSearchHost(isPresented: isPresented, parked: parked, panel: content,
-                                  closesInstantly: closesInstantly, under: under, askWord: askWord))
+                                  closesInstantly: closesInstantly, ask: ask))
     }
 }
 
@@ -120,13 +119,12 @@ extension Animation {
     static var islandPark: Animation { .interpolatingSpring(duration: 0.45, bounce: 0) }
 }
 
-private struct IslandSearchHost<Panel: View, Under: View>: ViewModifier {
+private struct IslandSearchHost<Panel: View>: ViewModifier {
     @Binding var isPresented: Bool
     @Binding var parked: Bool
     let panel: () -> Panel
     let closesInstantly: Bool
-    let under: (SheetPark) -> Under
-    let askWord: String
+    let ask: (SheetPark) -> AskSource
 
     @State private var mounted = false
     @State private var progress: CGFloat = 0
@@ -187,10 +185,10 @@ private struct IslandSearchHost<Panel: View, Under: View>: ViewModifier {
 
             AskStage(progress: Double(min(1, max(0, park))), lift: reduceMotion ? 0 : g.parkTravel * (1 - park),
                      open: parked, opening: .tap,
-                     card: AskCard(span: g.parkedSpan, restBottom: g.open.maxY, parkDistance: g.parkTravel),
-                     word: askWord, inSheet: true) { hooks in
-                if askMounted && !PerfProbe.on("-perfNoAsk") { askLayer(g, hooks: hooks) }
-            } content: {
+                     card: AskCard(span: g.parkedSpan, restBottom: g.open.maxY, parkDistance: g.parkTravel,
+                                   peek: g.open.minY + g.parkedHeight),
+                     source: askMounted && !PerfProbe.on("-perfNoAsk") ? askSource : nil,
+                     inSheet: true, bottomInset: keyboard > 0 ? 0 : bottomInset) {
                 ZStack(alignment: .topLeading) {
                     Group { if PerfProbe.on("-perfNoPanel") { Color.clear } else { panel() } }
                         .environment(\.islandGeometry, g)
@@ -223,12 +221,8 @@ private struct IslandSearchHost<Panel: View, Under: View>: ViewModifier {
         .ignoresSafeArea(.container)
     }
 
-    private func askLayer(_ g: IslandGeometry, hooks: AskHooks) -> some View {
-        under(SheetPark(revealed: parked, pull: pull, release: release, close: { parked = false },
-                        onThinking: hooks.thinking, onSettled: hooks.settled))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.top, g.open.minY + g.parkedHeight + 12)
-            .padding(.bottom, keyboard > 0 ? 0 : bottomInset)
+    private var askSource: AskSource {
+        ask(SheetPark(revealed: parked, pull: pull, release: release, close: { parked = false }))
     }
 
     private var parkTravel: CGFloat { geometry?.parkTravel ?? 1 }

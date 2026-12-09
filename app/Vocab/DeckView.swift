@@ -95,7 +95,6 @@ struct DeckView: View {
     private let heartHold = 0.25
 
     private let askPeek: CGFloat = 44
-    private let askGap: CGFloat = 12
     private let deleteHeight: CGFloat = 56
     private let rowGap: CGFloat = 12
     private let liftGap: CGFloat = 16
@@ -112,19 +111,17 @@ struct DeckView: View {
         AskStage(progress: askProgress, lift: askParkDistance + offset.height, open: askOpen,
                  opening: .pull(commit: askCommit, crossed: askCrossed),
                  card: AskCard(span: cardArea.minX...max(cardArea.minX, cardArea.maxX),
-                               restBottom: askRestBottom, parkDistance: askParkDistance),
-                 word: words.isEmpty ? "" : panelWord(words: words, i: i).text, landed: askLandTick) { hooks in
-            if !words.isEmpty {
-                let still = offset == .zero && flying.isEmpty && dust == nil
-                askPanel(word: panelWord(words: words, i: i), hooks: hooks)
-                    .task(id: PanelSync(word: words[i].persistentModelID, still: still)) {
-                        await syncPanelWhenIdle(words[i], still: still)
-                    }
-            }
-        } content: {
+                               restBottom: askRestBottom, parkDistance: askParkDistance, peek: askPeek),
+                 source: words.isEmpty ? nil : askSource(panelWord(words: words, i: i)), landed: askLandTick) {
             deck(words: words, i: i)
                 .ignoresSafeArea(.keyboard)
         }
+        .task(id: words.isEmpty ? nil : PanelSync(word: words[i].persistentModelID,
+                                                    still: offset == .zero && flying.isEmpty && dust == nil)) {
+            guard !words.isEmpty else { return }
+            await syncPanelWhenIdle(words[i], still: offset == .zero && flying.isEmpty && dust == nil)
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: askPullCloses)
         .sensoryFeedback(.impact(weight: .light), trigger: askCrossTaps)
         .onChange(of: askProgress >= askCommit) { _, over in
             if !over { askCrossed = false }
@@ -140,17 +137,13 @@ struct DeckView: View {
         .overlay(alignment: .topLeading) { askFlightLayer }
         .overlay { dustLayer }
         .overlay { ghostLayer }
-        .islandSearch(isPresented: $showSearch, parked: $searchParked, closesInstantly: searchClosesInstantly,
-                      askWord: searchSubject ?? "") {
+        .islandSearch(isPresented: $showSearch, parked: $searchParked, closesInstantly: searchClosesInstantly) {
             SearchView(onClose: closeSearch, pick: $searchPick, question: $searchQuestion,
                        parked: $searchParked, askRequest: $searchAsk, openSaved: openSavedFromSearch,
                        zoom: cardZoom)
-        } under: { park in
-            AskPanel(word: nil, subject: searchSubject, opening: searchQuestion, revealed: park.revealed,
-                     onPull: park.pull, onPullEnd: park.release, onClose: park.close,
-                     onPick: { searchPick = $0 }, clearBackground: true, onThinking: park.onThinking,
-                     onSettled: park.onSettled, minimumWait: 2.4, openingWaits: true)
-                .equatable()
+        } ask: { park in
+            AskSource(word: nil, subject: searchSubject, opening: searchQuestion, onPull: park.pull,
+                      onPullEnd: park.release, onClose: park.close, onPick: { searchPick = $0 })
         }
         .bottomSheet(item: aiPick, size: .medium) { pick in
             WordSheet(pick: pick) { searchAsk = $0 }
@@ -369,17 +362,9 @@ struct DeckView: View {
         return 0
     }
 
-    private func askPanel(word: Word, hooks: AskHooks) -> some View {
-        AskPanel(word: word, opening: askQuestion, revealed: askOpen, onPull: pullAsk, onPullEnd: releaseAsk, onClose: closeAsk,
-                         warm: pageGhost != nil || askOpen, clearBackground: true, onThinking: hooks.thinking, onSettled: hooks.settled,
-                         onAddKey: { showCollections = true }, minimumWait: 2.4,
-                         underlap: askPeek + askGap, underEdge: askPeek)
-            .equatable()
-            .sensoryFeedback(.impact(weight: .light), trigger: askPullCloses)
-            .padding(.top, askPeek + askGap)
-            .onChange(of: askOpen) { was, now in
-                if was && !now { askQuestion = nil }
-            }
+    private func askSource(_ word: Word) -> AskSource {
+        AskSource(word: word, opening: askQuestion, warm: pageGhost != nil, onPull: pullAsk,
+                  onPullEnd: releaseAsk, onClose: closeAsk, onAddKey: { showCollections = true })
     }
 
     struct VanishingCard: Identifiable {
@@ -892,6 +877,7 @@ struct DeckView: View {
 
     private func askOpenChanged(_ open: Bool) {
         askPullBase = nil
+        if !open { askQuestion = nil }
         if open {
             let flies = !reduceMotion && askHintFrame != .zero && askProgress >= askCommit * 0.9
             if flies { flyHome() } else { withAnimation(.strongEaseOut(0.18)) { askHintGone = true } }

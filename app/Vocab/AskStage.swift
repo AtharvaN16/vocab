@@ -9,14 +9,24 @@ struct AskCard: Equatable {
     var span: ClosedRange<CGFloat>
     var restBottom: CGFloat
     var parkDistance: CGFloat
+    var peek: CGFloat
     var corner: CGFloat = Theme.cardShape.cornerSize.width
 
     var parkedBottom: CGFloat { restBottom - parkDistance }
 }
 
-struct AskHooks {
-    let thinking: (Bool) -> Void
-    let settled: (Bool) -> Void
+struct AskSource {
+    var word: Word?
+    var subject: String? = nil
+    var opening: String?
+    var warm = false
+    var onPull: (CGFloat) -> Void
+    var onPullEnd: (CGFloat, CGFloat) -> Void
+    var onClose: () -> Void
+    var onPick: ((SearchPick) -> Void)? = nil
+    var onAddKey: (() -> Void)? = nil
+
+    var islandWord: String { word?.text ?? subject ?? "" }
 }
 
 extension EnvironmentValues {
@@ -38,18 +48,20 @@ struct AskCardShade: ViewModifier {
 private enum AskStageSpan {
     static let shade: CGFloat = 100
     static let word: CGFloat = 40
+    static let gap: CGFloat = 12
+    static let minimumWait = 2.4
 }
 
-struct AskStage<Panel: View, Card: View>: View {
+struct AskStage<Card: View>: View {
     let progress: Double
     let lift: CGFloat
     let open: Bool
     let opening: AskOpening
     let card: AskCard
-    let word: String
+    let source: AskSource?
     let landed: Int
     let inSheet: Bool
-    let panel: (AskHooks) -> Panel
+    let bottomInset: CGFloat
     let content: () -> Card
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -58,18 +70,18 @@ struct AskStage<Panel: View, Card: View>: View {
     @State private var inkLight = false
     @State private var leaving = false
 
-    init(progress: Double, lift: CGFloat, open: Bool, opening: AskOpening, card: AskCard, word: String,
-         landed: Int = 0, inSheet: Bool = false,
-         @ViewBuilder panel: @escaping (AskHooks) -> Panel, @ViewBuilder content: @escaping () -> Card) {
+    init(progress: Double, lift: CGFloat, open: Bool, opening: AskOpening, card: AskCard, source: AskSource?,
+         landed: Int = 0, inSheet: Bool = false, bottomInset: CGFloat = 0,
+         @ViewBuilder content: @escaping () -> Card) {
         self.progress = progress
         self.lift = lift
         self.open = open
         self.opening = opening
         self.card = card
-        self.word = word
+        self.source = source
         self.landed = landed
         self.inSheet = inSheet
-        self.panel = panel
+        self.bottomInset = bottomInset
         self.content = content
     }
 
@@ -82,7 +94,7 @@ struct AskStage<Panel: View, Card: View>: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            panel(hooks)
+            panel
                 .offset(y: lift)
                 .opacity(min(1, max(0, (progress - 0.1) / 0.6)))
                 .animation(.strongEaseOut(0.2)) {
@@ -94,7 +106,7 @@ struct AskStage<Panel: View, Card: View>: View {
             content()
                 .environment(\.askShade, shade * (1 - back(over: AskStageSpan.shade)))
                 .environment(\.askInkLight, inkLight && back(over: AskStageSpan.shade) < 1)
-            AskIsland(geometry: island, inviting: crossed && !open, open: open, word: word,
+            AskIsland(geometry: island, inviting: crossed && !open, open: open, word: source?.islandWord ?? "",
                       peekBottom: card.parkedBottom + lift, landed: landed,
                       away: back(over: AskStageSpan.word), thinking: open && phase == .thinking,
                       inSheet: inSheet)
@@ -123,6 +135,22 @@ struct AskStage<Panel: View, Card: View>: View {
         }
     }
 
+    @ViewBuilder
+    private var panel: some View {
+        if let source {
+            AskPanel(word: source.word, subject: source.subject, opening: source.opening, revealed: open,
+                     onPull: source.onPull, onPullEnd: source.onPullEnd, onClose: source.onClose,
+                     onPick: source.onPick, warm: source.warm || open, clearBackground: true,
+                     onThinking: thinking, onSettled: settled, onAddKey: source.onAddKey,
+                     minimumWait: AskStageSpan.minimumWait,
+                     underlap: card.peek + AskStageSpan.gap, underEdge: card.peek)
+                .equatable()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.top, card.peek + AskStageSpan.gap)
+                .padding(.bottom, bottomInset)
+        }
+    }
+
     private var commit: Double {
         if case .pull(let commit, _) = opening { return commit }
         return 0
@@ -137,15 +165,15 @@ struct AskStage<Panel: View, Card: View>: View {
         Double(min(1, max(0, lift / span)))
     }
 
-    private var hooks: AskHooks {
-        AskHooks(thinking: { thinking in
-            if thinking {
-                phase = .thinking
-            } else if phase == .thinking {
-                phase = .writing
-            }
-        }, settled: { answered in
-            if phase == .thinking || phase == .writing { phase = answered ? .answered : .failed }
-        })
+    private func thinking(_ on: Bool) {
+        if on {
+            phase = .thinking
+        } else if phase == .thinking {
+            phase = .writing
+        }
+    }
+
+    private func settled(_ answered: Bool) {
+        if phase == .thinking || phase == .writing { phase = answered ? .answered : .failed }
     }
 }
