@@ -49,7 +49,10 @@ struct DeckView: View {
     @State private var cardArea: CGRect = .zero
     @State private var askPullCloses = 0
     @State private var askGlowPhase = AskGlowPhase.idle
-    @State private var askThinkingSince = Date.distantPast
+    @State private var askShade = 0.0
+    @State private var askInkLight = false
+    @State private var askHintGone = false
+    @State private var askBump = false
     @State private var askCrossed = false
     @State private var askCrossTaps = 0
     @State private var flying: [FlyingCard] = []
@@ -106,8 +109,9 @@ struct DeckView: View {
         let i = min(index, max(words.count - 1, 0))
         ZStack(alignment: .top) {
             if !words.isEmpty {
-                AskGlow(pull: askProgress, commit: askCommit, open: askOpen,
-                        phase: askGlowPhase, thinkingSince: askThinkingSince)
+                AskGlow(pull: askProgress, commit: askCommit, open: askOpen, crossed: askCrossed,
+                        phase: askGlowPhase, restBottom: askRestBottom, parkDistance: askParkDistance,
+                        island: IslandGeometry.current)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -115,6 +119,20 @@ struct DeckView: View {
                     .onChange(of: askProgress >= askCommit) { _, over in
                         if !over { askCrossed = false }
                         else if !askOpen && !askCrossed { askCrossed = true; askCrossTaps += 1 }
+                    }
+                    .onChange(of: askCrossed) { _, crossed in
+                        guard !askOpen else { return }
+                        withAnimation(.spring(duration: 0.4, bounce: reduceMotion ? 0 : 0.35)) { askBump = crossed }
+                    }
+                    .onChange(of: askOpen) { _, open in askOpenChanged(open) }
+                    .task(id: askOpen) {
+                        guard askOpen else { return }
+                        try? await Task.sleep(for: .seconds(AskGlow.settle))
+                        withAnimation(.spring(duration: 0.3, bounce: 0)) { askBump = false }
+                    }
+                    .task(id: askOpen) {
+                        try? await Task.sleep(for: .seconds((reduceMotion ? 0.3 : askOpen ? 0.65 : 0.5) / 2))
+                        askInkLight = askOpen
                     }
             }
             deck(words: words, i: i)
@@ -133,6 +151,7 @@ struct DeckView: View {
         }
         .background(Theme.page.ignoresSafeArea())
         .overlay(alignment: .topLeading) { LaunchWarmup() }
+        .overlay(alignment: .topLeading) { islandBump }
         .overlay { dustLayer }
         .overlay { ghostLayer }
         .islandSearch(isPresented: $showSearch, parked: $searchParked, closesInstantly: searchClosesInstantly) {
@@ -263,6 +282,8 @@ struct DeckView: View {
                             handle(dir, words: words, i: i)
                         } content: {
                             face(words[i], flipped: flipped)
+                            .environment(\.cardShade, askShade)
+                            .environment(\.cardInkLight, askInkLight)
                             .matchedTransitionSource(id: words[i].text, in: cardZoom) {
                                 $0.background(study == nil ? Theme.card : .clear).clipShape(Theme.cardShape)
                             }
@@ -311,7 +332,7 @@ struct DeckView: View {
                 }
                 trackUnderSide(new)
                 if new == .zero && !deleteOpen && !rowsLeaving { deleteShown = false }
-                if new == .zero && !askOpen { askGlowPhase = .idle }
+                if new == .zero && !askOpen { askGlowPhase = .idle; askHintGone = false }
             }
 
             bottomChrome(count: words.count, i: i)
@@ -335,6 +356,10 @@ struct DeckView: View {
     }
 
     private var askCommit: Double { SwipePark.commitProgress(stop: askParkDistance) }
+
+    private var askRestBottom: CGFloat {
+        cardArea.minY + (cardArea.height + cardHeight(cardArea.size)) / 2
+    }
 
     private var askProgress: Double {
         if deleteShown { return 0 }
@@ -788,7 +813,6 @@ struct DeckView: View {
 
     private func askThinking(_ thinking: Bool) {
         if thinking {
-            askThinkingSince = .now
             askGlowPhase = .thinking
         } else if askGlowPhase == .thinking {
             askGlowPhase = .answered
@@ -843,7 +867,14 @@ struct DeckView: View {
         let pull = collectHold?.pull ?? offset.height
         let armed = collectHold?.armed ?? collectArmed
         let p = min(1, max(0, pull / collectPull(size)))
-        return CollectMotif(progress: p, armed: armed, size: bookmarkSize)
+        return ZStack {
+            collectHint(p: p, armed: armed)
+            askHint
+        }
+    }
+
+    private func collectHint(p: Double, armed: Bool) -> some View {
+        CollectMotif(progress: p, armed: armed, size: bookmarkSize)
             .animation(.spring(duration: 0.3, bounce: 0.3)) {
                 $0.scaleEffect(armed && !reduceMotion ? 1.1 : 1)
             }
@@ -855,6 +886,66 @@ struct DeckView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+
+    private static let askInk = Color(uiColor: UIColor { trait in
+        trait.userInterfaceStyle == .dark
+            ? UIColor(red: 194 / 255, green: 161 / 255, blue: 238 / 255, alpha: 1)
+            : UIColor(red: 139 / 255, green: 86 / 255, blue: 200 / 255, alpha: 1)
+    })
+
+    private var askHint: some View {
+        let q = min(1, max(0, askProgress / max(askCommit, 0.01)))
+        let armed = askCrossed && !askOpen
+        return ZStack {
+            AISparkle(size: 50, muted: true).opacity(1 - q)
+            AISparkle(size: 50).opacity(q)
+        }
+        .animation(.spring(duration: 0.3, bounce: 0.3)) {
+            $0.scaleEffect(armed && !reduceMotion ? 1.1 : 1)
+        }
+        .scaleEffect(reduceMotion ? 1 : 0.5 + 0.5 * q)
+        .frame(width: bookmarkSize, height: bookmarkSize)
+        .overlay(alignment: .top) {
+            Text("Drag up to ask AI")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.ink3.mix(with: Self.askInk, by: q))
+                .fixedSize()
+                .offset(y: bookmarkSize + 2)
+        }
+        .blur(radius: 4 * (1 - q) + (askHintGone ? 2 : 0))
+        .opacity(askHintGone ? 0 : q)
+        .offset(y: reduceMotion ? 0 : -18 * (1 - q))
+        .padding(.bottom, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func askOpenChanged(_ open: Bool) {
+        if open {
+            withAnimation(.strongEaseOut(0.18)) { askHintGone = true }
+        } else {
+            withAnimation(.spring(duration: 0.3, bounce: 0)) { askBump = false }
+        }
+        let curve = Animation.timingCurve(0.42, 0, 0.58, 1, duration: reduceMotion ? 0.3 : open ? 0.65 : 0.5)
+        withAnimation(curve) { askShade = open ? 1 : 0 }
+    }
+
+    @ViewBuilder
+    private var islandBump: some View {
+        let g = IslandGeometry.current
+        if g.hasIsland && !words.isEmpty {
+            let w = g.rest.width + (askBump ? 26 : 0), h = g.rest.height + (askBump ? 4 : 0)
+            Capsule()
+                .fill(.black)
+                .frame(width: w, height: h)
+                .position(x: g.rest.midX, y: g.rest.minY + h / 2)
+                .opacity(askBump ? 1 : 0)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 
     private func collectPull(_ size: CGSize) -> CGFloat {

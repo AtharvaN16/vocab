@@ -1,0 +1,238 @@
+<title>Redo Review Fixes</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one column of findings, each a Now / Proposed pair of lo-fi phone crops. Vocab greys, no accent beyond the AI sparkle. */
+:root {
+  --bg: #f6f6f6; --fg: #161616; --muted: #6b6b6b; --line: rgba(0,0,0,.1);
+  --page: #f6f6f6; --card: #f0f0f0; --ctl: #d5d5d5; --ink: #121212; --ink3: #595959; --ink4: #808080; --ink5: #adadad;
+  --kb: #d1d4da; --key: #ffffff; --sp-a: #B488F2; --sp-b: #62259F;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111111; --fg: #ededed; --muted: #9a9a9a; --line: rgba(255,255,255,.1);
+  --page: #000000; --card: #2a2a2a; --ctl: #383838; --ink: #f5f5f5; --ink3: #999999; --ink4: #6b6b6b; --ink5: #424242;
+  --kb: #2c2c2e; --key: #5b5b5d; --sp-a: #E8D5FF; --sp-b: #9D6EDD; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #111111; --fg: #ededed; --muted: #9a9a9a; --line: rgba(255,255,255,.1);
+  --page: #000000; --card: #2a2a2a; --ctl: #383838; --ink: #f5f5f5; --ink3: #999999; --ink4: #6b6b6b; --ink5: #424242;
+  --kb: #2c2c2e; --key: #5b5b5d; --sp-a: #E8D5FF; --sp-b: #9D6EDD; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); -webkit-font-smoothing: antialiased;
+  padding-block: 20px 60px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+h1 { font-size: 22px; letter-spacing: -.02em; margin: 0; text-wrap: balance; }
+.bar { display: flex; gap: 8px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button, .btn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--muted); background: none; border: 0; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.btn { border: 1px solid var(--line); color: var(--fg); }
+.btn:focus-visible, .seg button:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
+section { display: flex; flex-direction: column; gap: 10px; }
+.h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h2 { font-size: 15px; margin: 0; letter-spacing: -.01em; }
+.where { font-size: 11.5px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.col { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.tag { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.spec { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; min-height: 2.6em; }
+.scr { position: relative; height: 240px; border-radius: 22px; overflow: hidden; background: var(--page); border: 1px solid var(--line); }
+.scr.tall { height: 300px; }
+.cardbg { position: absolute; left: 10px; right: 10px; top: 14px; bottom: 0; border-radius: 18px 18px 0 0; background: var(--card); }
+.ln { position: absolute; height: 9px; border-radius: 5px; background: var(--ink4); opacity: .55; }
+.tools { position: absolute; display: flex; gap: 14px; }
+.tools i { width: 10px; height: 10px; border-radius: 3px; border: 1.5px solid var(--ink4); }
+.fog { position: absolute; inset: 0; background: var(--page); opacity: 0; }
+.blurred { filter: blur(2px); }
+.sent { position: absolute; left: 26px; right: 22px; font-size: 13px; font-weight: 500; line-height: 17px; color: var(--ink); }
+.pill { position: absolute; left: 26px; height: 26px; border-radius: 13px; background: var(--ctl); color: var(--ink3); font-size: 11.5px; font-weight: 600;
+  display: flex; align-items: center; padding: 0 11px; white-space: nowrap; overflow: hidden; }
+.pill .a, .pill .b { position: absolute; left: 11px; top: 0; height: 26px; display: flex; align-items: center; gap: 5px; }
+.pill .b { opacity: 0; color: var(--ink); }
+.spk { width: 10px; height: 10px; flex: none; }
+.field { position: absolute; left: 26px; right: 52px; height: 26px; border-radius: 13px; background: var(--ctl); font-size: 11.5px; color: var(--ink4); display: flex; align-items: center; padding-left: 11px; opacity: 0; }
+.go { position: absolute; right: 22px; width: 26px; height: 26px; border-radius: 13px; background: color-mix(in srgb, var(--ctl) 55%, transparent); opacity: 0; }
+.kb { position: absolute; left: 0; right: 0; bottom: 0; height: 110px; background: var(--kb); transform: translateY(100%); display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; padding: 14px 6px; align-content: start; }
+.kb i { height: 18px; border-radius: 3px; background: var(--key); }
+.tap { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); opacity: 0; pointer-events: none; }
+.tl { position: relative; height: 46px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+.tl .seg2 { position: absolute; top: 8px; height: 10px; border-radius: 5px; background: var(--ink4); }
+.tl .mark { position: absolute; top: 4px; bottom: 4px; width: 2px; background: var(--ink); }
+.tl .lab { position: absolute; bottom: 4px; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.note { font-size: 12.5px; color: var(--muted); margin: 0; max-width: 62ch; }
+@media (max-width: 520px) { .pair { grid-template-columns: 1fr; } }
+</style>
+
+<main>
+  <header>
+    <h1>Redo animation review fixes</h1>
+    <div class="bar">
+      <div class="seg" id="speed" role="group" aria-label="Speed"><button data-v="1" aria-pressed="true">1×</button><button data-v="0.5" aria-pressed="false">½×</button><button data-v="0.25" aria-pressed="false">¼×</button></div>
+      <button class="btn" id="all">Replay all</button>
+    </div>
+  </header>
+  <div id="list"></div>
+</main>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const SOFT = 'cubic-bezier(0.42, 0, 0.58, 1)', STRONG = 'cubic-bezier(0.23, 1, 0.32, 1)', DRAWER = 'cubic-bezier(0.32, 0.72, 0, 1)';
+let speed = 1;
+const T = ms => ms / speed;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SPK = '<svg class="spk" viewBox="0 0 48 48"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--sp-a)"/><stop offset="1" stop-color="var(--sp-b)"/></linearGradient></defs><path fill="url(#g)" d="M24 3A25.2 25.2 0 0 0 45 24A25.2 25.2 0 0 0 24 45A25.2 25.2 0 0 0 3 24A25.2 25.2 0 0 0 24 3Z"/></svg>';
+function anim(el, frames, ms, easing, delay = 0) {
+  return el.animate(frames, { duration: T(ms), delay: T(delay), easing, fill: 'both' });
+}
+function tapAt(scr, x, y, at) {
+  const t = document.createElement('div'); t.className = 'tap'; t.style.left = x + 'px'; t.style.top = y + 'px'; scr.appendChild(t);
+  anim(t, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: .25, transform: 'scale(1)', offset: .4 }, { opacity: 0, transform: 'scale(1.3)' }], 420, STRONG, at);
+}
+function pageLines(scr, rows, fogged) {
+  const w = document.createElement('div'); w.className = 'pg' + (fogged ? '' : '');
+  w.innerHTML = '<div class="cardbg"></div>' + rows.map(r => `<div class="ln" style="left:${r[0]}px;top:${r[1]}px;width:${r[2]}px"></div>`).join('');
+  scr.appendChild(w); return w;
+}
+
+const F = [
+  {
+    t: 'Working pill answers the tap', where: 'RedoPills.swift:177',
+    now: 'ease-in-out 0.4s', next: 'strong ease-out 0.3s',
+    build(scr, prop) {
+      scr.innerHTML = '';
+      pageLines(scr, [[26, 40, 220], [26, 56, 180]]);
+      const p = document.createElement('div'); p.className = 'pill'; p.style.top = '100px'; p.style.width = '112px';
+      p.innerHTML = '<span class="a">Make it simpler</span><span class="b">' + SPK + 'Making it simpler…</span>';
+      scr.appendChild(p);
+      tapAt(scr, 70, 102, 250);
+      const e = prop ? STRONG : SOFT, d = prop ? 300 : 400, at = 330;
+      anim(p, [{ transform: 'scale(1)' }, { transform: 'scale(.97)', offset: .4 }, { transform: 'scale(1)' }], 260, STRONG, 250);
+      anim(p, [{ width: '112px' }, { width: '150px' }], d, e, at);
+      anim($('.a', p), [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(2px)' }], d, e, at);
+      anim($('.b', p), [{ opacity: 0, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0px)' }], d, e, at);
+      return at + d + 300;
+    },
+  },
+  {
+    t: 'Focused row keeps its tools under the fog', where: 'WordDetailView.swift:1105',
+    now: 'tools fade, drop 4pt, blur (0.3s)', next: 'no extra motion; fog covers them',
+    build(scr, prop) {
+      scr.innerHTML = '';
+      const pg = pageLines(scr, [[26, 40, 230], [26, 120, 200], [26, 136, 150]]);
+      const tools = document.createElement('div'); tools.className = 'tools'; tools.style.left = '26px'; tools.style.top = '62px';
+      tools.innerHTML = '<i></i><i></i><i></i>'; pg.appendChild(tools);
+      const fog = document.createElement('div'); fog.className = 'fog'; scr.appendChild(fog);
+      const s = document.createElement('div'); s.className = 'sent'; s.style.top = '34px'; s.textContent = 'Clothes that cover the legs.'; s.style.opacity = 0; scr.appendChild(s);
+      tapAt(scr, 98, 58, 200);
+      anim(fog, [{ opacity: 0 }, { opacity: .7 }], 450, SOFT, 280);
+      anim(pg, [{ filter: 'blur(0px)' }, { filter: 'blur(2px)' }], 450, SOFT, 280);
+      anim(s, [{ opacity: 0 }, { opacity: 1 }], 450, SOFT, 280);
+      if (!prop) anim(tools, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(4px)' }], 300, SOFT, 280);
+      return 1100;
+    },
+  },
+  {
+    t: 'Lift rides with the keyboard', where: 'WordDetailView.swift:1175, 1196',
+    now: 'lift at tap, ease-in-out 0.35s; keyboard +0.15s', next: 'lift +0.15s with keyboard, drawer curve 0.42s',
+    tall: true,
+    build(scr, prop) {
+      scr.innerHTML = '';
+      pageLines(scr, [[26, 40, 230], [26, 56, 190]]);
+      const fog = document.createElement('div'); fog.className = 'fog'; fog.style.opacity = .7; scr.appendChild(fog);
+      const grp = document.createElement('div'); grp.style.position = 'absolute'; grp.style.inset = '0';
+      grp.innerHTML = '<div class="sent" style="top:150px">“By dusk, the ranger slipped his worn britches into the boots.”</div><div class="field" style="top:194px">e.g. at an interview</div><div class="go" style="top:194px"></div>';
+      scr.appendChild(grp);
+      const kb = document.createElement('div'); kb.className = 'kb'; kb.innerHTML = '<i></i>'.repeat(30); scr.appendChild(kb);
+      tapAt(scr, 60, 196, 150);
+      const at = 250;
+      anim($('.field', grp), [{ opacity: 0, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0px)' }], 350, SOFT, at + 120);
+      anim($('.go', grp), [{ opacity: 0 }, { opacity: 1 }], 350, SOFT, at + 120);
+      anim(kb, [{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }], 420, DRAWER, at + 150);
+      const lift = [{ transform: 'translateY(0)' }, { transform: 'translateY(-64px)' }];
+      if (prop) anim(grp, lift, 420, DRAWER, at + 150); else anim(grp, lift, 350, SOFT, at);
+      return at + 900;
+    },
+  },
+  {
+    t: 'Reduce Motion: lift jumps instead of sliding', where: 'WordDetailView.swift:1175, 1196',
+    now: 'slides 64pt over 0.35s', next: 'jumps; keyboard and fades unchanged',
+    tall: true,
+    build(scr, prop) {
+      scr.innerHTML = '';
+      pageLines(scr, [[26, 40, 230], [26, 56, 190]]);
+      const fog = document.createElement('div'); fog.className = 'fog'; fog.style.opacity = .7; scr.appendChild(fog);
+      const grp = document.createElement('div'); grp.style.position = 'absolute'; grp.style.inset = '0';
+      grp.innerHTML = '<div class="sent" style="top:150px">“By dusk, the ranger slipped his worn britches into the boots.”</div><div class="field" style="top:194px">e.g. at an interview</div><div class="go" style="top:194px"></div>';
+      scr.appendChild(grp);
+      const kb = document.createElement('div'); kb.className = 'kb'; kb.innerHTML = '<i></i>'.repeat(30); scr.appendChild(kb);
+      tapAt(scr, 60, 196, 150);
+      const at = 250;
+      anim($('.field', grp), [{ opacity: 0 }, { opacity: 1 }], 200, SOFT, at);
+      anim($('.go', grp), [{ opacity: 0 }, { opacity: 1 }], 200, SOFT, at);
+      anim(kb, [{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }], 420, DRAWER, at + 150);
+      const lift = [{ transform: 'translateY(0)' }, { transform: 'translateY(-64px)' }];
+      if (prop) anim(grp, lift, 1, 'linear', at + 150); else anim(grp, lift, 350, SOFT, at);
+      return at + 900;
+    },
+  },
+  {
+    t: 'Pills enter as a wave, not a metronome', where: 'RedoPills.swift:128',
+    now: 'delays 0.1 + i × 0.04s', next: 'delays 0.1 + 0, .05, .09, .12, .14s',
+    tall: true,
+    build(scr, prop) {
+      scr.innerHTML = '';
+      pageLines(scr, [[26, 120, 220]]);
+      const fog = document.createElement('div'); fog.className = 'fog'; fog.style.opacity = .7; scr.appendChild(fog);
+      const s = document.createElement('div'); s.className = 'sent'; s.style.top = '30px'; s.textContent = '“By dusk, the ranger slipped his worn britches into the boots.”'; scr.appendChild(s);
+      const labels = ['Try a new sentence', 'Use simpler words', 'Make it casual', 'Make it literary', 'Write your own…'];
+      const gaps = prop ? [0, 50, 90, 120, 140] : [0, 40, 80, 120, 160];
+      labels.forEach((l, i) => {
+        const p = document.createElement('div'); p.className = 'pill'; p.style.top = (78 + i * 32) + 'px'; p.textContent = l; scr.appendChild(p);
+        anim(p, [{ opacity: 0, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0px)' }], 500, SOFT, 200 + 100 + gaps[i]);
+      });
+      return 1200;
+    },
+  },
+  {
+    t: 'Auto-close waits for the last word', where: 'WordDetailView.swift:1343',
+    now: 'hand-written 0.5 + 0.02(n−1) + 0.4', next: 'reveal total + 0.4',
+    timeline: true,
+  },
+];
+
+function timeline(prop) {
+  const words = 9, step = .02, dur = .5, total = (words - 1) * step + dur, scale = 220;
+  const nowClose = (prop ? total : 0.5 + 0.02 * (words - 1)) + 0.4;
+  return `<div class="tl"><div class="seg2" style="left:8px;width:${total * scale}px"></div>
+    <div class="mark" style="left:${8 + nowClose * scale}px"></div>
+    <span class="lab" style="left:8px">words land · ${total.toFixed(2)}s</span>
+    <span class="lab" style="left:${12 + nowClose * scale}px">close · ${nowClose.toFixed(2)}s</span></div>`;
+}
+
+const list = $('#list');
+F.forEach((f, i) => {
+  const sec = document.createElement('section');
+  sec.innerHTML = `<div class="h"><h2>${i + 1}. ${f.t}</h2><span class="where">${f.where}</span></div>
+    <div class="pair">
+      <div class="col"><span class="tag">Now</span><span class="spec">${f.now}</span>${f.timeline ? timeline(false) : `<div class="scr${f.tall ? ' tall' : ''}" data-i="${i}" data-p="0"></div>`}</div>
+      <div class="col"><span class="tag">Proposed</span><span class="spec">${f.next}</span>${f.timeline ? timeline(true) : `<div class="scr${f.tall ? ' tall' : ''}" data-i="${i}" data-p="1"></div>`}</div>
+    </div>
+    ${f.timeline ? '<p class="note">Same moment today, because the constants happen to match. The fix keeps it right if the reveal timing changes.</p>' : `<div><button class="btn" data-replay="${i}">Replay</button></div>`}`;
+  list.appendChild(sec);
+});
+const extra = document.createElement('section');
+extra.innerHTML = '<div class="h"><h2>7. One animation source for Custom</h2><span class="where">RedoPills.swift:245, 254</span></div><p class="note">Drop the outer 0.3s wrapper around opening and closing Write your own. Each piece already has its own timing, so nothing visible changes except anything that was picking up a stray third curve.</p>';
+list.appendChild(extra);
+
+function play(i) { $$(`.scr[data-i="${i}"]`).forEach(scr => F[i].build(scr, scr.dataset.p === '1')); }
+function playAll() { F.forEach((f, i) => { if (!f.timeline) play(i); }); }
+$$('[data-replay]').forEach(b => b.addEventListener('click', () => play(+b.dataset.replay)));
+$('#all').addEventListener('click', playAll);
+$('#speed').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  speed = +b.dataset.v;
+  $$('#speed button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  playAll();
+});
+playAll();
+</script>

@@ -47,7 +47,7 @@ enum Theme {
     static let cardDefinitionSize: CGFloat = 30
     static let definitionTracking: CGFloat = -0.3
     static let cardDefinitionMinScale: CGFloat = 22.0 / 30.0
-    static let detailWordSize: CGFloat = 38
+    static let detailWordSize: CGFloat = 40
     static let detailWordFont = Font.system(size: detailWordSize, weight: .bold)
     static let detailLabelFont = Font.system(size: 26, weight: .semibold)
     static let detailDefinitionFont = Font.system(size: 22, weight: .medium)
@@ -304,6 +304,20 @@ enum Speaker {
     }
 }
 
+private struct InkOnDark: ViewModifier {
+    let on: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content.environment(\.colorScheme, on ? .dark : scheme)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var cardShade = 0.0
+    @Entry var cardInkLight = false
+}
+
 struct CardFace: View {
     private let word: Word?
     private let title: String
@@ -322,6 +336,8 @@ struct CardFace: View {
     @State private var heartTop: CGFloat = .infinity
     @State private var letteredFit: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cardShade) private var shade
+    @Environment(\.cardInkLight) private var inkLight
 
     private static let space = "cardFace"
     private static let heartSize: CGFloat = 44
@@ -430,9 +446,13 @@ struct CardFace: View {
                     .accessibilityHidden(true)
             }
         }
+        .animation(.easeInOut(duration: 0.3)) {
+            $0.opacity(shade > 0 || inkLight ? 0 : 1)
+        }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .coordinateSpace(.named(Self.space))
+        .modifier(InkOnDark(on: inkLight))
         .background {
             if surface {
                 ZStack(alignment: .bottomTrailing) {
@@ -442,8 +462,10 @@ struct CardFace: View {
                     case .resting: CardLightPool(live: false)
                     case .none: EmptyView()
                     }
+                    Color.black.opacity(shade)
                 }
                 .clipShape(Theme.cardShape)
+                .overlay { Theme.cardShape.strokeBorder(.white.opacity(0.07 * shade), lineWidth: 1) }
             }
         }
         .overlay(alignment: .bottomTrailing) {

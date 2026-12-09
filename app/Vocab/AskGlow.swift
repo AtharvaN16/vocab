@@ -1,5 +1,4 @@
 import SwiftUI
-import VoiceGlowKit
 
 enum AskGlowPhase: Equatable {
     case idle
@@ -11,117 +10,172 @@ struct AskGlow: View {
     let pull: Double
     let commit: Double
     let open: Bool
+    let crossed: Bool
     let phase: AskGlowPhase
-    let thinkingSince: Date
+    let restBottom: CGFloat
+    let parkDistance: CGFloat
+    let island: IslandGeometry
 
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var closedAt: Date?
-    @State private var closeFrom = 0.0
-    @State private var openedAt = Date.distantPast
     @State private var springFrom = 0.0
     @State private var springTo = 0.0
     @State private var springAt = Date.distantPast
-    @State private var springTick = 0
-    @State private var settledTick = 0
+    @State private var rim = Envelope()
+    @State private var crossAt = Date.distantPast
+    @State private var openedAt = Date.distantPast
+    @State private var closedAt = Date.distantPast
+    @State private var closeFrom = 0.0
+    @State private var phaseAt = Date.distantPast
+    @State private var wake = 0
 
-    private static let full = 0.31
-    private static let breathe = 2.6
-    private static let settle = 0.47
-    private static let ease = 0.6
-    private static let closeFade = 0.2
-    private static let omega = 2 * Double.pi / 0.45
+    static let settle = 0.49
+    nonisolated private static let omega = 2 * Double.pi / 0.45
+    private static let rimIn = 0.35 / 3
+    private static let rimOut = 0.08
 
     var body: some View {
-        Color.clear
-            .voiceGlow(type: .mobile, levelProvider: levelProvider, active: active,
-                       colorVariant: .mono, cornerRadius: 40, options: options)
-            .onChange(of: pull) { old, new in
-                let now = Date.now
-                if abs(new - old) > 0.04 {
-                    springFrom = Self.shown(from: springFrom, to: springTo, at: springAt, now: now)
-                    springAt = now
-                } else {
-                    springAt = .distantPast
-                }
-                if !open, old == 0, new > 0 { closedAt = nil }
-                springTo = new
+        TimelineView(.animation(paused: !active)) { context in
+            GeometryReader { geo in
+                frame(at: context.date, size: geo.size)
             }
-            .onChange(of: open) { was, now in
-                if was && !now {
-                    closeFrom = level(open: true, closedAt: nil)()
-                    closedAt = .now
-                }
-                if now { openedAt = .now; closedAt = nil }
+        }
+        .onChange(of: pull) { old, new in
+            let now = Date.now
+            if abs(new - old) > 0.04 {
+                springFrom = Self.shown(from: springFrom, to: springTo, at: springAt, now: now)
+                springAt = now
+            } else {
+                springAt = .distantPast
             }
-            .task(id: springAt) {
-                guard springAt != .distantPast else { return }
-                try? await Task.sleep(for: .seconds(0.65))
-                springTick += 1
+            springTo = new
+        }
+        .onChange(of: crossed) { _, now in
+            let t = Date.now
+            if now && !open { crossAt = t }
+            rim.set(now || open, at: t)
+        }
+        .onChange(of: open) { was, now in
+            let t = Date.now
+            if now {
+                openedAt = t
+            } else if was {
+                closeFrom = bandLevel(at: t, open: true)
+                closedAt = t
             }
-            .task(id: openedAt) {
-                guard openedAt != .distantPast else { return }
-                try? await Task.sleep(for: .seconds(Self.settle + Self.ease))
-                settledTick += 1
-            }
-    }
-
-    private var options: VoiceGlowOptions {
-        var o = VoiceGlowOptions()
-        o.attack = 0.06
-        o.release = 0.06
-        o.idle = 0
-        o.reach = reduceMotion ? 0 : 3.16
-        o.bend = reduceMotion ? 0 : 77
-        o.flow = reduceMotion ? 0 : 18
-        o.breatheDuration = 8
-        return o
+            rim.set(now || crossed, at: t)
+        }
+        .onChange(of: phase) { phaseAt = .now }
+        .task(id: [openedAt, closedAt, phaseAt, springAt, crossAt]) {
+            try? await Task.sleep(for: .seconds(Self.settle + 2.6))
+            wake += 1
+        }
     }
 
     private var active: Bool {
-        _ = springTick
-        _ = settledTick
-        let settling = open && Date.now.timeIntervalSince(openedAt) < Self.settle + Self.ease
-        return Self.pinned != nil || phase == .thinking
-            || (phase != .answered && ((pull > 0.002 && !open) || settling || springAt.timeIntervalSinceNow > -0.6))
+        _ = wake
+        let now = Date.now
+        return (pull > 0.002 && !open) || crossed
+            || (open && now.timeIntervalSince(openedAt) < Self.settle + 2.5)
+            || now.timeIntervalSince(closedAt) < 1
+            || now.timeIntervalSince(phaseAt) < 1.2
+            || now.timeIntervalSince(springAt) < 1
     }
 
-    private static let pinned: Double? = {
-        #if DEBUG
-        let args = ProcessInfo.processInfo.arguments
-        if let i = args.firstIndex(of: "-glowLevel"), i + 1 < args.count { return Double(args[i + 1]) }
-        #endif
-        return nil
-    }()
+    private func frame(at now: Date, size: CGSize) -> some View {
+        let p = Self.shown(from: springFrom, to: springTo, at: springAt, now: now)
+        let palette = Palette(light: scheme == .light)
+        return ZStack(alignment: .top) {
+            band(now: now, p: p, palette: palette)
+            rimLight(now: now, size: size, palette: palette)
+        }
+        .frame(width: size.width, height: size.height, alignment: .top)
+    }
 
-    private var levelProvider: () -> Double { level(open: open, closedAt: closedAt) }
+    private func band(now: Date, p: Double, palette: Palette) -> some View {
+        let level = bandLevel(at: now, open: open)
+        let gather = gathered(now)
+        let o = min(1, max(0, (p - commit) / max(0.01, 1 - commit)))
+        let strength = palette.peak * level * Self.smooth(o * 1.25)
+        let edge = restBottom - parkDistance * p - 22 * gather
+        let height = 240 * (1 - 0.6 * gather)
+        let end = max(1, edge + height)
+        var stops = [Gradient.Stop(color: palette.mid.color.opacity(strength * 0.45), location: 0)]
+        for i in 0...12 {
+            let t = Double(i) / 12
+            let tone = t < 0.4 ? palette.hi.mix(palette.mid, t / 0.4) : palette.mid.mix(palette.low, (t - 0.4) / 0.6)
+            let location = min(1, max(0, (edge + height * t) / end))
+            stops.append(.init(color: tone.color.opacity(strength * 0.8 * (1 - Self.smooth(t))), location: location))
+        }
+        let tO = now.timeIntervalSince(openedAt)
+        let spread = open && phase == .idle && !reduceMotion ? Self.smooth((tO - 0.05) / (Self.settle + 0.25)) : 1
+        let sides = (0...12).map { i -> Gradient.Stop in
+            let x = abs(Double(i) / 6 - 1)
+            return .init(color: .black.opacity(spread + (1 - spread) * Self.smooth(pow(x, 0.8))), location: Double(i) / 12)
+        }
+        return Rectangle()
+            .fill(LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom))
+            .frame(height: end)
+            .mask(LinearGradient(stops: sides, startPoint: .leading, endPoint: .trailing))
+            .opacity(strength > 0.001 ? 1 : 0)
+    }
 
-    private func level(open: Bool, closedAt: Date?) -> () -> Double {
-        let phase = phase, since = thinkingSince, closeFrom = closeFrom
-        let commit = max(commit, 0.01)
-        let from = springFrom, to = springTo, at = springAt, openedAt = openedAt
-        let reduce = reduceMotion, pinned = Self.pinned
-        return {
-            if let pinned { return pinned }
-            let now = Date.now
-            if let closedAt, !open {
-                let t = now.timeIntervalSince(closedAt) / Self.closeFade
-                return t >= 1 ? 0 : closeFrom * (1 - UnitCurve.strongEaseOut.value(at: max(0, t)))
-            }
-            switch phase {
-            case .answered:
-                return 0
-            case .thinking:
-                let t = now.timeIntervalSince(since)
-                let e = Self.smooth((t - 0.05) / 1.1)
-                let breath = reduce ? 0 : 0.025 * (1 - cos(t * 2 * .pi / Self.breathe)) * e
-                return Self.full * e - breath
-            case .idle:
-                let p = Self.shown(from: from, to: to, at: at, now: now)
-                if open {
-                    return Self.full * (1 - Self.smooth((now.timeIntervalSince(openedAt) - Self.settle) / Self.ease))
+    private func rimLight(now: Date, size: CGSize, palette: Palette) -> some View {
+        let light = scheme == .light
+        let a = rim.value(now, rise: Self.rimIn, fall: Self.rimOut) * palette.peak / 0.62 * (light ? 0.7 : 1)
+        let settle = Self.settle
+        let tO = now.timeIntervalSince(openedAt)
+        let radius: CGFloat = island.hasIsland ? 55 : 39
+        let bandEnd = restBottom - parkDistance + 240
+        let drop: CGFloat = open ? 170 + (max(170, bandEnd - radius) - 170) * Self.smooth(tO / (settle + 0.2)) : 170
+        let top = open ? 1 - Self.smooth((tO - settle) / 0.35) : 1
+        let side = open ? 1 - Self.smooth((tO - settle - 0.25) / 0.5) : 1
+        let reach = reduceMotion ? 1 : 1 - pow(1 - min(1, max(0, now.timeIntervalSince(crossAt) / 0.6)), 3)
+        let h = max(1, size.height)
+        let at = { (y: CGFloat) in Double(min(1, max(0, y / h))) }
+        let fade: [Gradient.Stop] = [
+            (0, top), (radius * 0.9, (top + side) / 2), (radius + drop * 0.3, side),
+            (radius + drop * 0.55, 0.6 * side), (radius + drop * 0.8, 0.18 * side), (radius + drop, 0)
+        ].map { .init(color: .black.opacity($0.1), location: at($0.0)) }
+        let ring = 70 + 490 * reach
+        let path = RimPath(radius: radius, drop: drop)
+        return ZStack {
+            path.stroke(palette.low.color.opacity(0.3 * a), lineWidth: 64).blur(radius: 30)
+            path.stroke(palette.mid.color.opacity(0.28 * a), lineWidth: 34).blur(radius: 16)
+            path.stroke(palette.hi.color.opacity(0.2 * a), lineWidth: 14).blur(radius: 8)
+        }
+        .mask {
+            LinearGradient(stops: fade, startPoint: .top, endPoint: .bottom)
+                .mask {
+                    RadialGradient(stops: [.init(color: .black, location: 0),
+                                           .init(color: .black, location: max(0, (ring - 140) / ring)),
+                                           .init(color: .clear, location: 1)],
+                                   center: UnitPoint(x: 0.5, y: island.rest.midY / h), startRadius: 0, endRadius: ring)
                 }
-                return Self.full * pow(min(1, max(0, p / commit)), 1.4)
-            }
+        }
+        .opacity(a > 0.002 ? 1 : 0)
+    }
+
+    private func bandLevel(at now: Date, open: Bool) -> Double {
+        guard open else { return closeFrom * exp(-max(0, now.timeIntervalSince(closedAt)) / 0.05) }
+        let since = now.timeIntervalSince(phaseAt)
+        switch phase {
+        case .thinking:
+            return 0.55 * (1 - Self.smooth(since / 0.6))
+        case .answered:
+            return 0.22 * (1 - exp(-since / 0.25))
+        case .idle:
+            let tO = now.timeIntervalSince(openedAt), settle = Self.settle
+            return Self.smooth(tO / (settle + 0.3)) * (1 - 0.45 * Self.smooth((tO - settle - 0.4) / 0.8))
+        }
+    }
+
+    private func gathered(_ now: Date) -> Double {
+        let since = max(0, now.timeIntervalSince(phaseAt))
+        switch phase {
+        case .thinking: return 1 - exp(-since / 0.12)
+        case .answered: return exp(-since / 0.12)
+        case .idle: return 0
         }
     }
 
@@ -134,5 +188,74 @@ struct AskGlow: View {
     nonisolated private static func smooth(_ x: Double) -> Double {
         let t = min(1, max(0, x))
         return t * t * (3 - 2 * t)
+    }
+}
+
+private struct Envelope {
+    var on = false
+    var at = Date.distantPast
+    var from = 0.0
+
+    func value(_ now: Date, rise: Double, fall: Double) -> Double {
+        let dt = max(0, now.timeIntervalSince(at))
+        return on ? 1 - (1 - from) * exp(-dt / rise) : from * exp(-dt / fall)
+    }
+
+    mutating func set(_ v: Bool, at now: Date) {
+        guard v != on else { return }
+        from = value(now, rise: 0.35 / 3, fall: 0.08)
+        on = v
+        at = now
+    }
+}
+
+private struct Tone {
+    let r: Double, g: Double, b: Double
+
+    init(_ hex: UInt32) {
+        r = Double(hex >> 16 & 0xFF) / 255
+        g = Double(hex >> 8 & 0xFF) / 255
+        b = Double(hex & 0xFF) / 255
+    }
+
+    private init(r: Double, g: Double, b: Double) {
+        self.r = r
+        self.g = g
+        self.b = b
+    }
+
+    var color: Color { Color(red: r, green: g, blue: b) }
+
+    func mix(_ o: Tone, _ t: Double) -> Tone {
+        let t = min(1, max(0, t))
+        return Tone(r: r + (o.r - r) * t, g: g + (o.g - g) * t, b: b + (o.b - b) * t)
+    }
+}
+
+private struct Palette {
+    let hi: Tone, mid: Tone, low: Tone, peak: Double
+
+    init(light: Bool) {
+        hi = Tone(light ? 0xB488F2 : 0xE8D5FF)
+        mid = Tone(light ? 0x9D6EDD : 0xB488F2)
+        low = Tone(0x9D6EDD)
+        peak = light ? 0.5 : 0.62
+    }
+}
+
+nonisolated private struct RimPath: Shape {
+    let radius: CGFloat
+    let drop: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let e: CGFloat = 1.5, w = rect.width, r = radius
+        var p = Path()
+        p.move(to: CGPoint(x: e, y: r + drop))
+        p.addLine(to: CGPoint(x: e, y: r))
+        p.addArc(tangent1End: CGPoint(x: e, y: e), tangent2End: CGPoint(x: r, y: e), radius: r - e)
+        p.addLine(to: CGPoint(x: w - r, y: e))
+        p.addArc(tangent1End: CGPoint(x: w - e, y: e), tangent2End: CGPoint(x: w - e, y: r), radius: r - e)
+        p.addLine(to: CGPoint(x: w - e, y: r + drop))
+        return p
     }
 }

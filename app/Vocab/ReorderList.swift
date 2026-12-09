@@ -34,7 +34,7 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
                     RaisedPlate()
                         .opacity(lifted ? 1 : 0)
                 }
-                .backdropFaded(quiet && item.id != focus ? 1 : 0)
+                .fogged(quiet && (item.id != focus || pace == .slow), pace)
                 .allowsHitTesting(!quiet || item.id == focus)
                 .animation(pace.animation(quiet), value: quiet)
                 .scaleEffect(lifted && !reduceMotion ? 1.02 : 1)

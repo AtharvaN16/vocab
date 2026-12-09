@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Island Side by Side</title>
+<style>
+:root { --fg: var(--foreground, #161616); --bg: var(--background, #ffffff); --muted: var(--muted-foreground, #6b6b6b); --line: var(--border, rgba(127,127,127,.28)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); } }
+:root[data-theme="dark"] { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 16px 40px; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+h1 { font-size: 16px; font-weight: 600; margin: 0 12px 0 0; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 11px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.timeline { display: flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
+.timeline span { padding: 4px 10px; border-radius: 999px; border: 1px solid transparent; }
+.timeline span.on { color: var(--fg); border-color: var(--line); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+.cell { display: flex; flex-direction: column; gap: 8px; }
+.stage { position: relative; height: 170px; border-radius: 18px; overflow: hidden; background: #000; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.zoom { position: absolute; left: 50%; top: 18px; width: 0; height: 0; transform: scale(1.55); transform-origin: top center; }
+.pill { position: absolute; top: 0; left: 0; background: #000; overflow: hidden; }
+.ghost { position: absolute; top: 0; left: 0; border: 1px dashed rgba(255,255,255,.35); pointer-events: none; opacity: 0; }
+.hw { position: absolute; left: -63px; top: 0; width: 126px; height: 37px; border-radius: 18.5px; border: 1px dotted rgba(255,255,255,.18); opacity: 0; pointer-events: none; }
+.show .ghost, .show .hw { opacity: 1; }
+.ember { position: absolute; inset: 0; opacity: 0; }
+.ring { position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; opacity: 0;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.c { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 8px; height: 18px; white-space: nowrap; opacity: 0; }
+.c .t { font-size: 15px; line-height: 18px; font-weight: 600; letter-spacing: -.2px; color: #e6e6e6; }
+.c .k { font-size: 14px; color: transparent; -webkit-background-clip: text; background-clip: text; font-weight: 600; }
+.c svg { width: 20px; height: 20px; overflow: visible; flex: none; }
+.name { font-size: 14px; font-weight: 600; }
+.what { font-size: 12.5px; color: var(--muted); min-height: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Island, side by side</h1>
+    <div class="seg" id="segOutline"><button data-v="on">Show island outline</button><button data-v="off">As on phone</button></div>
+    <div class="seg" id="segSpeed"><button data-v="1">1×</button><button data-v="0.5">0.5×</button></div>
+    <div class="timeline" id="tl"><span data-s="open">Opens on word</span><span data-s="think">Thinking</span><span data-s="answer">Answer lands</span></div>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E8D5FF"/><stop offset="1" stop-color="#9D6EDD"/></linearGradient></defs></svg>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const EO = x => 1 - Math.pow(1 - clamp(x), 3);
+const lerp = (a, b, t) => a + (b - a) * t;
+function sparklePath(cx, cy, size, rot) {
+  const c = 24, reach = 21, radius = reach * 1.2, pts = [[c, c - reach], [c + reach, c], [c, c + reach], [c - reach, c]];
+  const out = [];
+  for (let k = 0; k < 4; k++) {
+    const a = pts[k], b = pts[(k + 1) % 4], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const half = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2, o = [mid[0] - c, mid[1] - c], len = Math.hypot(o[0], o[1]);
+    const h = Math.sqrt(radius * radius - half * half), ce = [mid[0] + o[0] / len * h, mid[1] + o[1] / len * h];
+    const a0 = Math.atan2(a[1] - ce[1], a[0] - ce[0]);
+    let d = Math.atan2(b[1] - ce[1], b[0] - ce[0]) - a0; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI;
+    for (let i = 0; i <= 20; i++) { const t = a0 + d * i / 20; out.push([ce[0] + Math.cos(t) * radius, ce[1] + Math.sin(t) * radius]); }
+  }
+  const s = size / 48, cr = Math.cos(rot), sr = Math.sin(rot);
+  return out.map((q, i) => { const x = (q[0] - 24) * s, y = (q[1] - 24) * s; return `${i ? 'L' : 'M'}${(cx + x * cr - y * sr).toFixed(2)} ${(cy + x * sr + y * cr).toFixed(2)}`; }).join('') + 'Z';
+}
+
+const LAV = [232, 213, 255], VIO = [180, 136, 242], DV = [157, 110, 221], INK3 = [153, 153, 153];
+const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${(+a).toFixed(3)})`;
+const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
+const shimmer = x => { const hi = mix(INK3, LAV, 1), md = mix(INK3, VIO, .8); return `linear-gradient(100deg, ${rgba(INK3)} ${x - 30}%, ${rgba(md)} ${x - 10}%, ${rgba(hi)} ${x}%, ${rgba(md)} ${x + 10}%, ${rgba(INK3)} ${x + 30}%)`; };
+const V = [
+  ['Still', 'Nothing extra. Only the shape changes between states.'],
+  ['Breathe', 'Open: one bump. Thinking: island swells 4pt and back. Answer: one bump.'],
+  ['Edge', 'Open: light runs once round the edge. Thinking: keeps circling. Answer: fades.'],
+  ['Ember', 'Open: glow flares, then stays faint. Thinking: brightens and dims. Answer: one flare.'],
+  ['Tick', 'Open: word rises in. Thinking: sparkle ticks a quarter turn, text shimmers. Answer: word rises in.']
+];
+const LOOP = 9, R = { w: 126, h: 37 }, COVER = 37, WORDW = 156;
+const timeline = t => t < 2.2 ? ['open', t] : t < 6.4 ? ['think', t - 2.2] : ['answer', t - 6.4];
+let speed = 1, clock = 0, last = performance.now(), DT = 1 / 60;
+
+const cells = V.map(([name, what], i) => {
+  const cell = document.createElement('div'); cell.className = 'cell';
+  cell.innerHTML = `<div class="stage show"><div class="zoom"><div class="hw"></div><div class="pill"><div class="ember"></div><div class="ring"></div>
+    <div class="c cw"><span class="t">sanguine</span></div>
+    <div class="c ct"><svg viewBox="-12 -12 24 24"><path fill="url(#sg)"/></svg><span class="k">Thinking</span></div></div><div class="ghost"></div></div></div>
+    <div class="name">${i + 1}. ${name}</div><div class="what">${what}</div>`;
+  $('grid').appendChild(cell);
+  const q = s => cell.querySelector(s);
+  return { i, stage: q('.stage'), pill: q('.pill'), ghost: q('.ghost'), ember: q('.ember'), ring: q('.ring'), cw: q('.cw'), ct: q('.ct'), sp: q('.ct path'), k: q('.ct .k'),
+    w: { x: R.w, v: 0 }, h: { x: R.h, v: 0 }, rot: { x: 0, v: 0 }, sm: {} };
+});
+function spring(s, target, dur, bounce) {
+  const w = 2 * Math.PI / dur, z = 1 - bounce, n = Math.max(1, Math.ceil(DT / (1 / 240))), h = DT / n;
+  for (let i = 0; i < n; i++) { s.v += (-w * w * (s.x - target) - 2 * z * w * s.v) * h; s.x += s.v * h; }
+  return s.x;
+}
+const sm = (c, k, target, tau) => { const v = k in c.sm ? c.sm[k] : target; return c.sm[k] = v + (target - v) * (1 - Math.exp(-DT / tau)); };
+
+function frame(now) {
+  tick(clamp((now - last) / 1000, 0, .05) * speed); last = now;
+  if (!frozen) requestAnimationFrame(frame);
+}
+function tick(dt) {
+  DT = dt; clock = (clock + DT) % LOOP;
+  const [st, ts] = timeline(clock);
+  document.querySelectorAll('#tl span').forEach(s => s.classList.toggle('on', s.dataset.s === st));
+  for (const c of cells) {
+    const d = c.i, think = st === 'think', word = !think, arrive = word && ts < 1.2;
+    const breath = think ? Math.sin(ts * 2 * Math.PI / 2.6) : 0;
+    let tw = word ? WORDW : 216, th = word ? COVER + 32 : COVER + 40;
+    if (clock < .05) { c.w.x = R.w; c.h.x = R.h; c.w.v = c.h.v = 0; for (const k in c.sm) delete c.sm[k]; }
+    if (d === 1 && think) { tw += 4 * (.5 + .5 * breath); th += 1.5 * (.5 + .5 * breath); }
+    if (d === 1 && word && ts < .3) { tw += 10; th += 3; }
+    const bouncy = d === 1 && word && ts < .9, follow = d === 1 && think && ts > .6;
+    const W = bouncy ? spring(c.w, tw, .4, .35) : follow ? spring(c.w, tw, .6, 0) : tw > c.w.x + .5 ? spring(c.w, tw, .5, .18) : spring(c.w, tw, .3, 0);
+    const H = bouncy ? spring(c.h, th, .4, .35) : follow ? spring(c.h, th, .6, 0) : th > c.h.x + .5 ? spring(c.h, th, .5, .18) : spring(c.h, th, .3, 0);
+    for (const el of [c.pill, c.ghost]) { el.style.width = W.toFixed(2) + 'px'; el.style.height = H.toFixed(2) + 'px'; el.style.left = (-W / 2).toFixed(2) + 'px'; el.style.borderRadius = Math.min(H / 2, 24).toFixed(2) + 'px'; }
+    const rowY = COVER + (H - COVER) / 2 - 9;
+    const wa = sm(c, 'wa', word && ts > .2 ? 1 : 0, word && ts > .2 ? .07 : .035), ta = sm(c, 'ta', think && ts > .2 ? 1 : 0, think && ts > .2 ? .07 : .035);
+    const rise = d === 4 ? 6 * (1 - wa) : 0, lift = d === 4 && word ? 6 * (1 - ta) : 0;
+    c.cw.style.top = (rowY + rise).toFixed(2) + 'px'; c.cw.style.opacity = wa.toFixed(3); c.cw.style.filter = `blur(${(3 * (1 - wa)).toFixed(2)}px)`;
+    c.ct.style.top = (rowY - lift).toFixed(2) + 'px'; c.ct.style.opacity = ta.toFixed(3); c.ct.style.filter = `blur(${(3 * (1 - ta)).toFixed(2)}px)`;
+    const rot = d === 4 && think ? spring(c.rot, Math.floor(Math.max(0, ts - .5) / 1.3) * Math.PI / 2, .45, .25) : spring(c.rot, Math.round(c.rot.x / (Math.PI / 2)) * Math.PI / 2, .45, 0);
+    const sc = d === 1 && think ? .9 + .1 * (.5 + .5 * breath) : 1;
+    c.sp.setAttribute('d', sparklePath(0, 0, 20 * sc, rot));
+    c.k.style.backgroundImage = d === 4 && think ? shimmer(lerp(-40, 140, (ts % 1.6) / 1.6)) : `linear-gradient(${rgba(INK3)}, ${rgba(INK3)})`;
+    const ringOn = d === 2 && ((think && ts > .3) || (word && ts > .1 && ts < 1.3 && st === 'open'));
+    const ring = sm(c, 'ring', ringOn ? 1 : 0, ringOn ? .2 : .13);
+    const ang = think ? ts / 3.2 * 360 : Math.max(0, ts - .1) / 1.2 * 360 - 90;
+    c.ring.style.opacity = (ring * .8).toFixed(3);
+    c.ring.style.background = `conic-gradient(from ${(ang % 360).toFixed(1)}deg at 50% 50%, rgba(157,110,221,0) 0deg, ${rgba(VIO, .9)} 40deg, ${rgba(LAV, 1)} 60deg, rgba(157,110,221,0) 110deg, rgba(157,110,221,0) 360deg)`;
+    let em = 0;
+    if (d === 3) {
+      if (think && ts > .3) em = .55 + .3 * Math.sin((ts - .3) * 2 * Math.PI / 2.6);
+      if (st === 'open') em = ts < .15 ? .8 : .8 - .55 * EO((ts - .15) / .8);
+      if (st === 'answer') em = ts < .15 ? 1 : Math.max(.25, 1 - .75 * EO((ts - .15) / .8));
+    }
+    const e = sm(c, 'em', em, em > (c.sm.em || 0) ? .1 : .12);
+    c.ember.style.opacity = e.toFixed(3);
+    c.ember.style.background = `radial-gradient(${(W * .55).toFixed(1)}px ${(H * .9).toFixed(1)}px at 50% ${H.toFixed(1)}px, ${rgba(VIO, .55)} 0%, ${rgba(DV, .3)} 40%, ${rgba(DV, .08)} 70%, rgba(0,0,0,0) 100%)`;
+  }
+}
+let frozen = false;
+function seg(id, get, set) {
+  const el = $(id), sync = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === get())));
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); sync(); }); sync();
+}
+let outline = true;
+seg('segOutline', () => outline ? 'on' : 'off', v => { outline = v === 'on'; cells.forEach(c => c.stage.classList.toggle('show', outline)); });
+seg('segSpeed', () => String(speed), v => speed = +v);
+const at = parseFloat(new URLSearchParams(location.search).get('at'));
+if (at >= 0) { frozen = true; while (clock < at - 1e-6) tick(1 / 120); }
+else requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

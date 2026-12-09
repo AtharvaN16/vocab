@@ -3,25 +3,51 @@ import SwiftUI
 enum RedoStyle: String, Hashable {
     case rewrite, simpler, shorter, longer, everyday, literary, custom
 
-    var label: String {
+    var unchanged: String {
         switch self {
-        case .rewrite: "Rewrite"
-        case .simpler: "Simpler"
-        case .shorter: "Shorter"
-        case .longer: "Longer"
-        case .everyday: "Everyday"
-        case .literary: "Literary"
-        case .custom: "Custom"
+        case .rewrite: "Couldn’t rewrite it"
+        case .simpler: "Already simple"
+        case .shorter: "Already short"
+        case .longer: "Nothing more to add"
+        case .everyday: "Already casual"
+        case .literary: "Already literary"
+        case .custom: "No change needed"
+        }
+    }
+
+    func label(example: Bool) -> String {
+        switch self {
+        case .rewrite: example ? "Try a new sentence" : "Rewrite in another way"
+        case .simpler: example ? "Use simpler words" : "Make it simpler"
+        case .shorter: "Make it shorter"
+        case .longer: "Add more detail"
+        case .everyday: "Make it casual"
+        case .literary: "Make it literary"
+        case .custom: "Write your own…"
+        }
+    }
+
+    func working(example: Bool) -> String {
+        switch self {
+        case .rewrite: example ? "Trying a new sentence…" : "Rewriting in another way…"
+        case .simpler: example ? "Using simpler words…" : "Making it simpler…"
+        case .shorter: "Making it shorter…"
+        case .longer: "Adding more detail…"
+        case .everyday: "Making it casual…"
+        case .literary: "Making it literary…"
+        case .custom: "Writing your change…"
         }
     }
 
     static func styles(example: Bool) -> [RedoStyle] {
-        example ? [.rewrite, .simpler, .everyday, .literary, .custom] : [.rewrite, .simpler, .shorter, .longer, .custom]
+        example ? [.rewrite, .simpler, .everyday, .literary, .custom] : [.rewrite, .simpler, .shorter, .longer]
     }
 }
 
 enum FogPace {
     case snappy, slow
+
+    var fadesElements: Bool { self == .snappy }
 
     func animation(_ on: Bool) -> Animation {
         switch self {
@@ -35,44 +61,82 @@ extension EnvironmentValues {
     @Entry var fogPace: FogPace = .snappy
 }
 
+extension View {
+    func fogged(_ on: Bool, _ pace: FogPace) -> some View {
+        opacity(on && pace.fadesElements ? 1 - Backdrop.fog : 1)
+            .blur(radius: on ? Backdrop.blur : 0)
+    }
+}
+
+struct FogLayer: View {
+    let on: Bool
+    @State private var appeared = false
+
+    var body: some View {
+        let shown = appeared && on
+        Theme.page
+            .opacity(shown ? Backdrop.fog : 0)
+            .animation(.easeInOut(duration: shown ? 0.45 : 0.7), value: shown)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onAppear { appeared = true }
+    }
+}
+
 struct RedoPills: View {
     let styles: [RedoStyle]
+    let example: Bool
     let working: RedoStyle?
     let shown: Bool
-    let upward: Bool
     let unavailable: Set<RedoStyle>
     let hint: String
     @Binding var draft: String
+    @Binding var asking: Bool
     let onPick: (RedoStyle) -> Void
     let onCustom: (String) -> Void
     var startAsking = false
 
     @State private var appeared = false
-    @State private var asking = false
     @FocusState private var typing: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let lead: CGFloat = 9.5
     private static let font = Font.system(size: 15, weight: .semibold)
-    private static let morph = Animation.easeInOut(duration: 0.4)
+    private static let morph = Animation.strongEaseOut(0.3)
+    private static let entryGaps: [Double] = [0, 0.05, 0.09, 0.12, 0.14]
     private static let dimFade = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.2)
 
     private var visible: Bool { appeared && shown }
     private var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var fieldIn: AnyTransition {
+        reduceMotion ? .opacity : AnyTransition(.blurReplace)
+    }
 
     var body: some View {
-        RedoFlow(spacing: 8, upward: upward) {
+        ZStack(alignment: .topLeading) {
+            VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(styles.enumerated()), id: \.element) { i, style in
-                Group {
-                    if style == .custom { custom } else { pill(style) }
-                }
-                .layoutValue(key: RedoFill.self, value: style == .custom && asking)
-                .opacity(dimmed(style) ? 0.35 : 1)
-                .animation(Self.dimFade, value: dimmed(style))
-                .opacity(visible ? 1 : 0)
-                .blur(radius: visible || reduceMotion ? 0 : 2)
-                .animation(visible ? .easeInOut(duration: 0.5).delay(0.1 + Double(i) * 0.04)
-                                   : .easeInOut(duration: 0.45), value: visible)
+                pill(style)
+                    .opacity(dimmed(style) ? 0.35 : 1)
+                    .animation(Self.dimFade, value: dimmed(style))
+                    .opacity(asking ? 0 : 1)
+                    .blur(radius: asking && !reduceMotion ? 2 : 0)
+                    .allowsHitTesting(!asking)
+                    .accessibilityHidden(asking)
+                    .animation(asking ? .easeInOut(duration: 0.25) : .easeInOut(duration: 0.35).delay(0.1), value: asking)
+                    .opacity(visible ? 1 : 0)
+                    .blur(radius: visible || reduceMotion ? 0 : 2)
+                    .animation(visible ? .easeInOut(duration: 0.5).delay(0.1 + Self.entryGaps[min(i, Self.entryGaps.count - 1)])
+                                       : .easeInOut(duration: 0.45), value: visible)
+            }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if asking {
+                field
+                    .opacity(visible ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.45), value: visible)
+                    .transition(.asymmetric(insertion: fieldIn.animation(.easeInOut(duration: 0.35).delay(0.12)),
+                                            removal: fieldIn.animation(.easeInOut(duration: 0.2))))
             }
         }
         .onAppear {
@@ -88,67 +152,50 @@ struct RedoPills: View {
     }
 
     private func dimmed(_ style: RedoStyle) -> Bool {
-        if asking { return style != .custom }
         if let working { return working != style }
         return false
     }
 
+    private var swap: AnyTransition { reduceMotion ? .opacity : AnyTransition(.blurReplace) }
+
     private func label(_ style: RedoStyle) -> some View {
         let active = working == style
         return HStack(spacing: 6) {
-            AISparkle(size: 13, pulsing: active)
-                .opacity(active ? 1 : 0)
-                .scaleEffect(active || reduceMotion ? 1 : 0.6)
-                .blur(radius: active || reduceMotion ? 0 : 3)
-                .animation(Self.morph, value: active)
-            Text(style.label)
+            if active {
+                AISparkle(size: 13, pulsing: true)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.6)))
+            }
+            Text(active ? style.working(example: example) : style.label(example: example))
+                .id(active)
+                .transition(swap)
         }
-        .offset(x: active ? 0 : -Self.lead)
-        .animation(reduceMotion ? nil : Self.morph, value: active)
         .font(Self.font)
         .tracking(-0.2)
         .foregroundStyle(unavailable.contains(style) ? Color.ink5 : active ? Color.ink : Color.ink2)
-        .animation(Self.dimFade, value: active)
         .padding(.horizontal, 14)
         .frame(height: 36)
+        .background(Theme.cardControl, in: Capsule())
+        .animation(Self.morph, value: active)
     }
 
     private func pill(_ style: RedoStyle) -> some View {
         Button {
-            if asking { collapse() }
-            onPick(style)
+            if style == .custom { expand() } else { onPick(style) }
         } label: {
             label(style)
-                .background(Theme.cardControl, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(PressStyle(pressedScale: 0.97))
         .disabled(unavailable.contains(style))
-        .accessibilityLabel(style.label)
+        .accessibilityLabel(style.label(example: example))
+        .accessibilityHint(style == .custom ? "Type your own change" : "")
         .accessibilityValue(working == style ? "Writing" : "")
     }
 
-    private var custom: some View {
-        ZStack(alignment: .leading) {
-            if asking {
-                field
-                    .transition(.opacity.animation(.easeInOut(duration: 0.3).delay(0.12)))
-            } else {
-                Button(action: expand) {
-                    label(.custom).contentShape(Capsule())
-                }
-                .buttonStyle(PressStyle(pressedScale: 0.97))
-                .accessibilityLabel("Custom")
-                .accessibilityHint("Type your own change")
-                .transition(.opacity.animation(.easeInOut(duration: 0.15)))
-            }
-        }
-        .frame(maxWidth: asking ? .infinity : nil, minHeight: 36, maxHeight: 36, alignment: .leading)
-        .background(Theme.cardControl, in: Capsule())
-    }
+    private static let goReady = Theme.cardControl.mix(with: .ink, by: 0.28)
 
     private var field: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 8) {
             TextField("", text: $draft, prompt: Text(hint).foregroundStyle(.ink4))
                 .font(.system(size: 15, weight: .medium))
                 .tracking(-0.2)
@@ -157,32 +204,55 @@ struct RedoPills: View {
                 .submitLabel(.send)
                 .onSubmit(submit)
                 .accessibilityLabel("Your own change")
+                .padding(.horizontal, 14)
+                .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36)
+                .background(Theme.cardControl, in: Capsule())
             Button(action: submit) {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(canSend ? Color.ink3 : Color.ink5)
-                    .frame(width: 40, height: 36)
+                    .foregroundStyle(canSend ? Color.ink : Color.ink5)
+                    .scaleEffect(canSend || reduceMotion ? 1 : 0.9)
+                    .offset(y: canSend || reduceMotion ? 0 : 1.5)
+                    .animation(.strongEaseOut(0.22), value: canSend)
+                    .frame(width: 36, height: 36)
+                    .background {
+                        ZStack {
+                            Circle().fill(Theme.cardControl.opacity(0.55))
+                            Circle().fill(Self.goReady).opacity(canSend ? 1 : 0)
+                        }
+                    }
+                    .animation(Self.dimFade, value: canSend)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressStyle(pressedScale: 0.94))
+            .disabled(!canSend)
+            .accessibilityLabel("Send")
+        }
+        .overlay(alignment: .leading) {
+            Button(action: collapse) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.ink3)
+                    .frame(width: 32, height: 36)
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
-            .disabled(!canSend)
-            .animation(Self.dimFade, value: canSend)
-            .accessibilityLabel("Send")
+            .accessibilityLabel("Close custom")
+            .offset(x: -36)
         }
-        .padding(.leading, 14)
     }
 
     private func expand() {
-        withAnimation(Self.morph) { asking = true }
+        asking = true
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(0.1))
+            try? await Task.sleep(for: .seconds(0.15))
             if asking { typing = true }
         }
     }
 
     private func collapse() {
         typing = false
-        withAnimation(Self.morph) { asking = false }
+        asking = false
     }
 
     private func submit() {
@@ -190,59 +260,6 @@ struct RedoPills: View {
         guard !text.isEmpty else { return }
         collapse()
         onCustom(text)
-    }
-}
-
-nonisolated struct RedoFill: LayoutValueKey {
-    static let defaultValue = false
-}
-
-struct RedoFlow: Layout {
-    var spacing: CGFloat = 8
-    var upward = false
-    static let minFill: CGFloat = 170
-
-    private struct Line { var items: [(index: Int, size: CGSize)] = []; var width: CGFloat = 0 }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 320
-        let lines = arrange(width: width, subviews: subviews)
-        let heights = lines.map { $0.items.map(\.size.height).max() ?? 0 }
-        return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(max(lines.count - 1, 0)))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let lines = arrange(width: bounds.width, subviews: subviews)
-        var y = upward ? bounds.maxY : bounds.minY
-        for line in lines {
-            let h = line.items.map(\.size.height).max() ?? 0
-            if upward { y -= h }
-            var x = bounds.minX
-            for item in line.items {
-                subviews[item.index].place(at: CGPoint(x: x, y: y + (h - item.size.height) / 2),
-                                           proposal: ProposedViewSize(item.size))
-                x += item.size.width + spacing
-            }
-            y += upward ? -spacing : h + spacing
-        }
-    }
-
-    private func arrange(width: CGFloat, subviews: Subviews) -> [Line] {
-        var lines = [Line()]
-        for i in subviews.indices {
-            var size = subviews[i].sizeThatFits(.unspecified)
-            let fill = subviews[i][RedoFill.self]
-            var start = lines[lines.count - 1].items.isEmpty ? 0 : lines[lines.count - 1].width + spacing
-            let room = fill ? Self.minFill : size.width
-            if start + room > width, !lines[lines.count - 1].items.isEmpty {
-                lines.append(Line())
-                start = 0
-            }
-            if fill { size.width = width - start }
-            lines[lines.count - 1].items.append((i, size))
-            lines[lines.count - 1].width = start + size.width
-        }
-        return lines.filter { !$0.items.isEmpty }
     }
 }
 
@@ -271,12 +288,14 @@ nonisolated enum RedoPrompt {
             ? """
             You rewrite one example sentence that shows how a word is used, for a fluent, native \
             English speaker. Reply with the new sentence only: one line, under 25 words, using the \
-            word exactly once, in the same meaning. No quotation marks, no labels, no preamble.
+            word exactly once, in the same meaning. No quotation marks, no labels, no preamble. \
+            If the sentence already does what is asked and can't reasonably change, reply with exactly: SAME
             """
             : """
             You rewrite one dictionary definition for a fluent, native English speaker. Reply with \
             the new definition only: one line, keeping the same meaning, with no part-of-speech \
-            label, no quotation marks, no numbering and no preamble.
+            label, no quotation marks, no numbering and no preamble. If the definition already \
+            does what is asked and can't reasonably change, reply with exactly: SAME
             """
     }
 
@@ -302,6 +321,15 @@ nonisolated enum RedoPrompt {
         }
     }
 
+    enum Outcome { case text(String), unchanged, failed }
+
+    static func outcome(_ text: String, original: String) -> Outcome {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        if trimmed.uppercased() == "SAME" { return .unchanged }
+        guard let line = parse(text, original: original) else { return .failed }
+        return line.lowercased() == original.lowercased() ? .unchanged : .text(line)
+    }
+
     static func parse(_ text: String, original: String) -> String? {
         for raw in text.components(separatedBy: .newlines) {
             var line = raw.trimmingCharacters(in: .whitespaces)
@@ -310,7 +338,6 @@ nonisolated enum RedoPrompt {
                                              options: [.regularExpression, .caseInsensitive])
             line = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"“”'*")).trimmingCharacters(in: .whitespaces)
             guard line.count > 3, !line.hasSuffix(":") else { continue }
-            if line.lowercased() == original.lowercased() { return nil }
             if let first = line.first, first.isLowercase { line = first.uppercased() + line.dropFirst() }
             return line
         }

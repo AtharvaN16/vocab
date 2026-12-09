@@ -52,8 +52,9 @@ struct WordDetailView: View {
     @State private var redoFog = false
     @State private var redoJobs: [UUID: RedoJob] = [:]
     @State private var redoToken = 0
-    @State private var redoGlows: [UUID: RedoGlow] = [:]
     @State private var redoDraft = ""
+    @State private var redoAsking = false
+    @State private var redoPillsHeight: CGFloat = 0
     @State private var pageFrame: CGRect = .zero
     @State private var rowFrames = RowFrames()
     private static let originRowID = UUID()
@@ -68,10 +69,11 @@ struct WordDetailView: View {
         var open = true
         var rect: CGRect = .zero
         var local: CGRect = .zero
-        var above: Bool? = nil
+        var pageHeight: CGFloat = 0
+        var letter: Int? = nil
+        var hangs = false
     }
     struct RedoJob: Equatable { let style: RedoStyle; let token: Int; let started: Date }
-    struct RedoGlow: Equatable { var run: GenerateGlowRun; var rect: CGRect = .zero }
     @State private var removeCount = 0
     @State private var namedByCache: (synonyms: [String], antonyms: [String]) = ([], [])
     @State private var toaster = Toaster()
@@ -402,13 +404,31 @@ struct WordDetailView: View {
             if args.contains("-demoEditMode") {
                 try? await Task.sleep(for: .seconds(1))
                 toggleEditing()
+                try? await Task.sleep(for: .seconds(0.6))
+                let again = chunks
+                if let index = again.firstIndex(where: { $0.id == id }) {
+                    move(to: homeSlot(index, in: again) + 1, in: again)
+                    try? await Task.sleep(for: .seconds(0.5))
+                    move(to: homeSlot(index, in: again), in: again)
+                }
                 if args.contains("-demoRedo") {
                     try? await Task.sleep(for: .seconds(1.2))
                     let c = editList
                     let row = args.firstIndex(of: "-demoRedoRow").flatMap { args[safe: $0 + 1] }.flatMap(Int.init) ?? 0
                     let ids = id == "usage" ? c.examples.map(\.id) : c.senses.map(\.id)
                     if let target = ids[safe: row] {
-                        openRedo(target)
+                        var letter: Int?
+                        var hangs = false
+                        if id == "usage", c.senses.count > 1, let ex = c.examples.first(where: { $0.id == target }),
+                           let at = ex.senseID.flatMap({ sid in c.senses.firstIndex { $0.id == sid } }) {
+                            let first = c.examples.first { $0.senseID == ex.senseID }?.id == target
+                            if first { letter = at } else { hangs = true }
+                        }
+                        openRedo(target, letter: letter, hangs: hangs)
+                        if let i = args.firstIndex(of: "-demoRedoDraft"), let text = args[safe: i + 1] {
+                            try? await Task.sleep(for: .seconds(1.2))
+                            redoDraft = text
+                        }
                         if args.contains("-demoRedoRun") {
                             try? await Task.sleep(for: .seconds(1.5))
                             startRedo(target, .simpler)
@@ -635,15 +655,6 @@ struct WordDetailView: View {
         } else if editing {
             VStack(alignment: .leading, spacing: 18) {
                 emptyEditNote("No word origin yet.")
-                Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 10) {
-                    if !typingEntry {
-                        aiButton(.origin, big: false)
-                    }
-                    aiError(.origin)
-                }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.top, 32)
             }
             .transition(swap)
         } else {
@@ -868,19 +879,6 @@ struct WordDetailView: View {
             if editing, let kind, kind != .roots, words.isEmpty, (suggested[kind] ?? []).isEmpty, entering != kind {
                 emptyEditNote(kind == .synonyms ? "No synonyms added yet." : "No antonyms added yet.")
             }
-            if editing, kind != nil { Spacer(minLength: 0) }
-            if editing, let kind, !typingEntry {
-                VStack(alignment: .trailing, spacing: 10) {
-                    HStack(spacing: 8) {
-                        if kind != .roots { addPill(kind) }
-                        aiPill(kind)
-                    }
-                    aiError(Self.target(for: kind))
-                }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.top, kind == .roots && words.isEmpty ? 8 : 24)
-                .transition(swap)
-            }
             if words.isEmpty && !editing && emptyNote {
                 if detailsLoading {
                     PillSkeleton().transition(.opacity)
@@ -1083,35 +1081,15 @@ struct WordDetailView: View {
     @ViewBuilder
     private func editRow(_ id: UUID, _ text: Text, letter: Int? = nil, hangs: Bool = false, grip: Bool = true,
                          current: String, remove label: String, onRemove: @escaping () -> Void) -> some View {
-        let lit = redoing == id
-        let thinking = redoJobs[id] != nil
-        let hideTools = toolsWaiting.contains(id) || lit
+        let hideTools = toolsWaiting.contains(id)
         if rewriting == id {
             entryField($rewriteDraft, placeholder: "") { saveRewrite(id) }
                 .background { RaisedPlate().padding(.leading, grip ? -32 : -12) }
                 .transition(soft)
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                let body = text.font(Self.editFont)
-                Group {
-                    if let letter {
-                        Self.lettered(letter) { body }
-                    } else if hangs {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text("(m)").font(.system(size: 15, weight: .regular)).hidden()
-                            body
-                        }
-                    } else {
-                        body
-                    }
-                }
-                .textRenderer(WordHighlight(fill: Theme.highlight, elapsed: written[id] ?? WordHighlight.all,
-                                             words: writtenWords[id] ?? []))
-                .opacity(thinking ? 0.4 : 1)
-                .blur(radius: thinking && !reduceMotion ? 1.5 : 0)
-                .animation(thinking ? .timingCurve(0.77, 0, 0.175, 1, duration: 0.6) : .strongEaseOut(0.25), value: thinking)
-                .foregroundStyle(lit ? Color.ink : Color.ink3)
-                .animation(.easeInOut(duration: lit ? 0.45 : 0.7), value: lit)
+                rowText(id, text, letter: letter, hangs: hangs)
+                    .opacity(redo?.id == id && redo?.rect != .zero ? 0 : 1)
                 .padding(.top, 9)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { trackRow(id, $0) }
@@ -1119,59 +1097,119 @@ struct WordDetailView: View {
                     rowIcon("Edit", EditIcon()) { startRewrite(id, current) }
                     rowIcon(label, TrashIcon(), action: onRemove)
                     if id != Self.originRowID {
-                        rowIcon("Rewrite with AI", RedoIcon()) { openRedo(id) }
+                        rowIcon("Rewrite with AI", RedoIcon()) { openRedo(id, letter: letter, hangs: hangs) }
                     }
                 }
                 .padding(.leading, -16)
                 .opacity(hideTools ? 0 : 1)
                 .offset(y: hideTools ? 4 : 0)
                 .blur(radius: hideTools ? 2 : 0)
-                .animation(.easeInOut(duration: lit ? 0.3 : 0.5), value: lit)
             }
             .transition(soft)
         }
     }
 
-    @ViewBuilder
+    private func rowText(_ id: UUID, _ text: Text, letter: Int?, hangs: Bool) -> some View {
+        let lit = redoing == id
+        let thinking = redoJobs[id] != nil
+        let body = text.font(Self.editFont)
+        return Group {
+            if let letter {
+                Self.lettered(letter) { body }
+            } else if hangs {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("(m)").font(.system(size: 15, weight: .regular)).hidden()
+                    body
+                }
+            } else {
+                body
+            }
+        }
+        .textRenderer(WordHighlight(fill: Theme.highlight, elapsed: written[id] ?? WordHighlight.all,
+                                     words: writtenWords[id] ?? []))
+        .opacity(thinking ? 0.4 : 1)
+        .blur(radius: thinking && !reduceMotion ? 1.5 : 0)
+        .animation(thinking ? .timingCurve(0.77, 0, 0.175, 1, duration: 0.6) : .strongEaseOut(0.25), value: thinking)
+        .foregroundStyle(lit ? Color.ink : Color.ink3)
+        .animation(.easeInOut(duration: lit ? 0.45 : 0.7), value: lit)
+    }
+
+    private func redoText(_ target: (example: Bool, text: String, meaning: String?)) -> Text {
+        target.example ? Self.highlighting(word.text, in: "“\(target.text.capitalizedFirst)”")
+                       : Text(target.text.capitalizedFirst)
+    }
+
     private var redoLayer: some View {
-        if let f = redo {
-            ZStack(alignment: .topLeading) {
+        ZStack(alignment: .topLeading) {
+            if let f = redo { redoFocus(f) }
+        }
+        .ignoresSafeArea(.keyboard)
+    }
+
+    private func redoLift(_ f: RedoFocus) -> CGFloat {
+        let top = f.local.maxY + 16
+        let bottom = top + (redoAsking ? 36 : redoPillsHeight)
+        var limit = f.pageHeight - 16
+        if redoAsking { limit = min(limit, f.pageHeight - Self.keyboardRoom - 8) }
+        return max(0, bottom - limit)
+    }
+
+    private var liftMotion: Animation? {
+        reduceMotion ? nil : .timingCurve(0.32, 0.72, 0, 1, duration: 0.42).delay(redoAsking ? 0.15 : 0)
+    }
+
+    private func redoFocus(_ f: RedoFocus) -> some View {
+            let lift = redoLift(f)
+            return ZStack(alignment: .topLeading) {
+                FogLayer(on: f.open)
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture { closeRedo() }
                     .allowsHitTesting(f.open)
                 if f.rect != .zero, let target = redoTarget(f.id) {
                     Color.clear.overlay(alignment: .topLeading) {
+                        rowText(f.id, redoText(target), letter: f.letter, hangs: f.hangs)
+                            .frame(width: f.local.width, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, f.local.minY)
+                            .padding(.leading, f.local.minX)
+                            .offset(y: -lift)
+                            .animation(liftMotion, value: lift)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                    Color.clear.overlay(alignment: .topLeading) {
                         RedoPills(styles: RedoStyle.styles(example: target.example),
+                                  example: target.example,
                                   working: redoJobs[f.id]?.style,
                                   shown: f.open,
-                                  upward: f.above == true,
                                   unavailable: target.text.split(separator: " ").count <= 4 ? [.shorter] : [],
-                                  hint: target.example ? "e.g. at a job interview" : "e.g. compare to a synonym",
+                                  hint: "e.g. at an interview",
                                   draft: $redoDraft,
+                                  asking: $redoAsking,
                                   onPick: { startRedo(f.id, $0) },
                                   onCustom: { startRedo(f.id, .custom, custom: $0) },
                                   startAsking: Self.demoAsking)
-                            .frame(width: f.local.width)
-                            .frame(height: f.above == true ? max(0, f.local.minY - 16) : nil,
-                                   alignment: .bottomLeading)
-                            .padding(.top, f.above == true ? 0 : f.local.maxY + 16)
-                            .padding(.leading, f.local.minX)
+                            .frame(width: max(0, f.local.width - Self.letterIndent(f)))
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { redoPillsHeight = $0 }
+                            .padding(.top, f.local.maxY + 16)
+                            .padding(.leading, f.local.minX + Self.letterIndent(f))
+                            .offset(y: -lift)
+                            .animation(liftMotion, value: lift)
                             .id(f.id)
                             .allowsHitTesting(f.open)
                     }
                 }
             }
-            .ignoresSafeArea(.keyboard)
             .accessibilityAction(.escape) { closeRedo() }
-        }
     }
 
-    private func redoGlow(in chunkID: String) -> RedoGlow? {
-        guard !redoGlows.isEmpty else { return nil }
-        let c = editList
-        let ids = chunkID == Chunk.meaningID ? Set(c.senses.map(\.id)) : chunkID == "usage" ? Set(c.examples.map(\.id)) : []
-        return redoGlows.first { ids.contains($0.key) && $0.value.rect != .zero }?.value
+    private static let letterMark: CGFloat = {
+        ("(m)" as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 15, weight: .regular)]).width.rounded(.up) + 6
+    }()
+
+    private static func letterIndent(_ f: RedoFocus) -> CGFloat {
+        f.letter != nil || f.hangs ? letterMark : 0
     }
 
     private static func textRect(_ frame: CGRect) -> CGRect {
@@ -1185,7 +1223,6 @@ struct WordDetailView: View {
             if f.rect == .zero {
                 redo?.rect = r
                 redo?.local = r.offsetBy(dx: -pageFrame.minX, dy: -pageFrame.minY)
-                redo?.above = placeAbove(r)
             } else {
                 withAnimation(Self.change) {
                     redo?.rect = r
@@ -1193,10 +1230,8 @@ struct WordDetailView: View {
                 }
             }
         }
-        if let g = redoGlows[id], g.rect != r { redoGlows[id]?.rect = r }
     }
 
-    private static let redoPillsHeight: CGFloat = 124
     private static let keyboardRoom: CGFloat = 310
     private static let redoMinimum = 1.2
     #if DEBUG
@@ -1205,12 +1240,6 @@ struct WordDetailView: View {
     private static let demoAsking = false
     #endif
 
-    private func placeAbove(_ r: CGRect) -> Bool {
-        let need = 16 + Self.redoPillsHeight + 16
-        let floor = min(glowAnchor.maxY, pageFrame.maxY - Self.keyboardRoom)
-        if r.maxY + need <= floor { return false }
-        return r.minY - need >= pageFrame.minY + 56
-    }
 
     private func redoTarget(_ id: UUID) -> (example: Bool, text: String, meaning: String?)? {
         let c = editList
@@ -1221,20 +1250,21 @@ struct WordDetailView: View {
         return nil
     }
 
-    private func openRedo(_ id: UUID) {
+    private func openRedo(_ id: UUID, letter: Int? = nil, hangs: Bool = false) {
         guard !typingEntry, redoTarget(id) != nil else { return }
         redoFog = true
         if redo?.id == id {
             redo?.open = true
             return
         }
-        var f = RedoFocus(id: id)
+        var f = RedoFocus(id: id, letter: letter, hangs: hangs)
+        f.pageHeight = pageFrame.height
         if let frame = rowFrames.all[id] {
             f.rect = Self.textRect(frame)
             f.local = f.rect.offsetBy(dx: -pageFrame.minX, dy: -pageFrame.minY)
-            f.above = placeAbove(f.rect)
         }
         redoDraft = ""
+        redoAsking = false
         redo = f
     }
 
@@ -1254,16 +1284,12 @@ struct WordDetailView: View {
         if let job = redoJobs[id], job.style == style, style != .custom { return }
         let explainer = Engine.resolve(Engine(rawValue: engineRaw) ?? .automatic)
         guard !(explainer is TemplateExplainer) else {
-            toaster.show("Rewriting needs AI. Pick an AI engine in Settings.")
+            toaster.show("Needs AI. Pick one in Settings.")
             return
         }
         redoToken += 1
         let token = redoToken
         let tapped = Date.now
-        if redoJobs[id] == nil || redoGlows[id]?.run.ended != nil {
-            redoGlows[id] = RedoGlow(run: GenerateGlowRun(started: tapped),
-                                     rect: rowFrames.all[id].map(Self.textRect) ?? .zero)
-        }
         redoJobs[id] = RedoJob(style: style, token: token, started: tapped)
         let instructions = RedoPrompt.instructions(example: target.example)
         let prompt = RedoPrompt.user(word: word.text, text: target.text, style: style, custom: custom,
@@ -1278,17 +1304,16 @@ struct WordDetailView: View {
             let wait = Self.redoMinimum - Date.now.timeIntervalSince(tapped)
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             guard redoJobs[id]?.token == token else { return }
-            if let new = RedoPrompt.parse(text, original: target.text) {
-                landRedo(id, new, old: target.text, example: target.example)
-            } else {
-                failRedo(id)
+            switch RedoPrompt.outcome(text, original: target.text) {
+            case .text(let new): landRedo(id, new, example: target.example)
+            case .unchanged: failRedo(id, style.unchanged)
+            case .failed: failRedo(id, "Couldn’t rewrite. Try again.")
             }
         }
     }
 
-    private func landRedo(_ id: UUID, _ text: String, old: String, example: Bool) {
+    private func landRedo(_ id: UUID, _ text: String, example: Bool) {
         redoJobs[id] = nil
-        endRedoGlow(id, failed: false)
         guard redoTarget(id) != nil else { return }
         let shown = example ? "“\(text.capitalizedFirst)”" : text.capitalizedFirst
         let map = WordHighlight.wordMap(shown)
@@ -1301,16 +1326,12 @@ struct WordDetailView: View {
                 writtenWords[id] = map
             }
         }
-        let set: (String) -> Void = { value in
-            mutate { c in
-                if let i = c.senses.firstIndex(where: { $0.id == id }) { c.senses[i].definition = value }
-                else if let i = c.examples.firstIndex(where: { $0.id == id }) { c.examples[i].text = value }
-            }
+        mutate { c in
+            if let i = c.senses.firstIndex(where: { $0.id == id }) { c.senses[i].definition = text }
+            else if let i = c.examples.firstIndex(where: { $0.id == id }) { c.examples[i].text = text }
         }
-        set(text)
-        toaster.show(example ? "Rewrote example" : "Rewrote definition", undo: { set(old) })
+        let total = Double(count - 1) * WordHighlight.step + WordHighlight.duration
         if !reduceMotion {
-            let total = Double(count - 1) * WordHighlight.step + WordHighlight.duration
             withAnimation(.linear(duration: total)) {
                 written[id] = total
             } completion: {
@@ -1321,28 +1342,16 @@ struct WordDetailView: View {
             }
         }
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(0.5 + 0.02 * Double(count - 1) + 0.4))
+            try? await Task.sleep(for: .seconds((reduceMotion ? 0 : total) + 0.4))
             if redo?.id == id, redo?.open == true, redoJobs[id] == nil { closeRedo() }
         }
     }
 
-    private func failRedo(_ id: UUID) {
+    private func failRedo(_ id: UUID, _ message: String) {
         redoJobs[id] = nil
-        endRedoGlow(id, failed: true)
-        toaster.show("Couldn’t rewrite it. Try again.")
+        toaster.show(message)
     }
 
-    private func endRedoGlow(_ id: UUID, failed: Bool) {
-        guard var g = redoGlows[id], g.run.ended == nil else { return }
-        g.run.ended = .now
-        g.run.failed = failed
-        redoGlows[id] = g
-        let started = g.run.started
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(1))
-            if redoGlows[id]?.run.started == started { redoGlows[id] = nil }
-        }
-    }
 
     private func startRewrite(_ id: UUID, _ current: String) {
         writingInto = nil
@@ -1410,9 +1419,6 @@ struct WordDetailView: View {
             .fixedSize(horizontal: false, vertical: true)
             .zIndex(redoing != nil ? 1 : 0)
             entryField(for: .definitions, placeholder: "Your definition")
-            Spacer(minLength: 0)
-            entryButtons(.definitions)
-                .padding(.top, 14)
         }
     }
 
@@ -1457,9 +1463,6 @@ struct WordDetailView: View {
             .fixedSize(horizontal: false, vertical: true)
             .zIndex(redoing != nil ? 1 : 0)
             entryField(for: .usage, placeholder: "Your example")
-            Spacer(minLength: 0)
-            entryButtons(.usage)
-                .padding(.top, 14)
         }
     }
 
@@ -1534,7 +1537,6 @@ struct WordDetailView: View {
                 .modifier(quiet(redoing != nil))
                 .transition(soft)
             }
-            aiError(target)
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
@@ -1602,21 +1604,20 @@ struct WordDetailView: View {
         .transition(soft)
     }
 
-    @ViewBuilder
-    private func aiError(_ target: AITarget) -> some View {
-        if ai[target] == .failed {
-            Text(aiSpent.contains(target) ? "\(Self.failure(target))." : "\(Self.failure(target)). Tap Generate to try again.")
-                .font(.footnote)
-                .foregroundStyle(.ink3)
-                .transition(soft)
-        }
-    }
-
     private static func failure(_ target: AITarget) -> String {
         switch target {
         case .definitions, .usage: "Couldn’t generate any"
         case .synonyms, .antonyms: "Couldn’t find any"
         case .origin: "Couldn’t find its origin"
+        }
+    }
+
+    private static func failToast(_ target: AITarget) -> String {
+        switch target {
+        case .definitions, .usage: "Couldn’t generate. Try again."
+        case .synonyms: "No synonyms found"
+        case .antonyms: "No antonyms found"
+        case .origin: "No origin found"
         }
     }
 
@@ -1634,6 +1635,7 @@ struct WordDetailView: View {
                 ai[target] = .failed
                 if spent { aiSpent.insert(target) }
             }
+            if editing { toaster.show(Self.failToast(target)) }
         }
         guard !(explainer is TemplateExplainer) else { return fail() }
         let term = word.text
@@ -1889,7 +1891,7 @@ struct WordDetailView: View {
         return ScrollViewReader { proxy in ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: Self.cardSpacing) {
                 ForEach(Array(0..<(blocks(n) * n)), id: \.self) { s in
-                    SectionCard(scrollable: !reordering, glow: redoGlow(in: list[s % n].id)) { page(list[s % n]) }
+                    SectionCard(scrollable: !reordering, fogged: focusing, footer: cardFooter(list[s % n])) { page(list[s % n]) }
                         .containerRelativeFrame(.horizontal)
                         .id(s)
                         .accessibilityHidden(s / n != middle)
@@ -1917,6 +1919,33 @@ struct WordDetailView: View {
         }
         .padding(.horizontal, -32)
         .padding(.bottom, Self.cardFoot)
+    }
+
+    private func cardFooter(_ chunk: Chunk) -> AnyView? {
+        guard editing else { return nil }
+        let row: AnyView
+        switch chunk.kind {
+        case .definitions: row = AnyView(entryButtons(.definitions))
+        case .usage: row = AnyView(entryButtons(.usage))
+        case .related(_, let kind): row = AnyView(relatedButtons(kind))
+        case .origin: row = AnyView(relatedButtons(.roots))
+        }
+        return AnyView(row
+            .modifier(quiet(focusing && typingSection != chunk.id))
+            .transition(swap))
+    }
+
+    private func relatedButtons(_ kind: Relation) -> some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            if !typingEntry {
+                HStack(spacing: 8) {
+                    if kind != .roots { addPill(kind) }
+                    aiPill(kind)
+                }
+                .transition(soft)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private func homeSlot(_ index: Int, in list: [Chunk]) -> Int {
@@ -2715,7 +2744,7 @@ private struct Quieted: ViewModifier {
     @Environment(\.fogPace) private var pace
     func body(content: Content) -> some View {
         content
-            .backdropFaded(on ? 1 : 0)
+            .fogged(on, pace)
             .allowsHitTesting(!on)
             .animation(pace.animation(on), value: on)
     }
@@ -2874,11 +2903,16 @@ private struct SmallAction: View {
 
 private struct SectionCard<Content: View>: View {
     var scrollable = true
-    var glow: WordDetailView.RedoGlow? = nil
+    var fogged = false
+    var footer: AnyView? = nil
     @ViewBuilder let content: Content
     @State private var above: CGFloat = 0
     @State private var below: CGFloat = 0
     @State private var height: CGFloat = 0
+    @State private var footerHeight: CGFloat = 0
+    @Environment(\.fogPace) private var pace
+    private static var footerGap: CGFloat { 14 }
+    private var footerSpace: CGFloat { footer == nil ? 0 : footerHeight + Self.footerGap }
     private static var inset: CGFloat { 16 }
     private static var top: CGFloat { 22 }
     private static var bottom: CGFloat { 16 }
@@ -2888,7 +2922,7 @@ private struct SectionCard<Content: View>: View {
     private struct Edges: Equatable { var above: CGFloat; var below: CGFloat }
 
     var body: some View {
-        let fill = max(0, height - Self.top - Self.bottom)
+        let fill = max(0, height - Self.top - Self.bottom - footerSpace)
         ScrollView(.vertical) {
             content
                 .padding(.horizontal, Self.inset)
@@ -2899,7 +2933,7 @@ private struct SectionCard<Content: View>: View {
         .scrollIndicators(.hidden)
         .environment(\.isScrollEnabled, scrollable)
         .contentMargins(.top, Self.top, for: .scrollContent)
-        .contentMargins(.bottom, Self.bottom, for: .scrollContent)
+        .contentMargins(.bottom, Self.bottom + footerSpace, for: .scrollContent)
         .onScrollGeometryChange(for: Edges.self) { g in
             let above = g.visibleRect.minY + g.contentInsets.top
             let below = g.contentSize.height + g.contentInsets.bottom - g.visibleRect.maxY
@@ -2915,17 +2949,23 @@ private struct SectionCard<Content: View>: View {
                 Rectangle()
                 LinearGradient(stops: Self.stops(min(1, below / 24), fromTop: false), startPoint: .top, endPoint: .bottom)
                     .frame(height: Self.bottomFade)
+                if footer != nil {
+                    Color.clear.frame(height: footerSpace + Self.bottom)
+                }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let footer {
+                footer
+                    .padding(.horizontal, Self.inset)
+                    .padding(.bottom, Self.bottom)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
             }
         }
         .background {
-            ZStack {
-                Theme.cardShape.fill(Theme.editCard)
-                if let glow {
-                    GenerateGlow(run: glow.run, anchor: CGRect(x: glow.rect.minX - 16, y: glow.rect.minY,
-                                                               width: glow.rect.width + 40, height: glow.rect.height))
-                        .clipShape(Theme.cardShape)
-                }
-            }
+            Theme.cardShape.fill(Theme.editCard)
+                .fogged(fogged, pace)
+                .animation(pace.animation(fogged), value: fogged)
         }
     }
 
