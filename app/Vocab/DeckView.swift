@@ -53,7 +53,7 @@ struct DeckView: View {
     @State private var cardProbe = OffsetProbe()
     @State private var askPullBase: CGFloat?
     @State private var askHintGone = false
-    @State private var askHintFrame = CGRect.zero
+    @State private var askHintBox = CardFrame()
     @State private var askFlight = false
     @State private var askFlying = false
     @State private var askFlightFade = false
@@ -894,7 +894,9 @@ struct DeckView: View {
         }
         .scaleEffect(reduceMotion ? 1 : 0.5 + 0.5 * q)
         .frame(width: bookmarkSize, height: bookmarkSize)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { askHintFrame = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [box = askHintBox] in
+            box.rect = $0
+        }
         .blur(radius: 4 * (1 - q) + (askHintGone ? 2 : 0))
         .opacity(askHintGone ? 0 : q)
         .offset(y: reduceMotion ? 0 : -18 * (1 - q))
@@ -908,7 +910,7 @@ struct DeckView: View {
         askPullBase = nil
         if !open { askQuestion = nil }
         if open {
-            let flies = !reduceMotion && askHintFrame != .zero && askProgress >= askCommit * 0.9
+            let flies = !reduceMotion && askHintBox.rect != .zero && askProgress >= askCommit * 0.9
             if flies { flyHome() } else { withAnimation(.strongEaseOut(0.18)) { askHintGone = true } }
         } else if askFlight {
             askFlightTask?.cancel()
@@ -959,7 +961,7 @@ struct DeckView: View {
                 .scaleEffect(askFlying ? 14 / 50 : 1)
                 .rotationEffect(.degrees(askFlying ? 90 : 0))
                 .position(askFlying ? CGPoint(x: g.rest.midX, y: g.rest.midY)
-                                    : CGPoint(x: askHintFrame.midX, y: askHintFrame.midY))
+                                    : CGPoint(x: askHintBox.rect.midX, y: askHintBox.rect.midY))
                 .opacity(askFlightFade ? 0 : 1)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
