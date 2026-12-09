@@ -147,7 +147,7 @@ struct AskStage<Card: View>: View {
                 .equatable()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.top, card.peek + AskStageSpan.gap)
-                .padding(.bottom, bottomInset)
+                .safeAreaPadding(.bottom, bottomInset)
         }
     }
 
