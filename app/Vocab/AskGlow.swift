@@ -3,6 +3,7 @@ import SwiftUI
 enum AskGlowPhase: Equatable {
     case idle
     case thinking
+    case writing
     case answered
 }
 
@@ -76,15 +77,16 @@ struct AskGlow: View {
             }
             rim.set(now || crossed, at: t)
         }
-        .onChange(of: phase) { old, _ in
+        .onChange(of: phase) { old, new in
+            if old == .thinking && new == .writing { return }
             let t = Date.now
             phaseFrom = level(of: old, at: t) * breathOpacity(at: t)
             stopBreath()
             phaseAt = t
         }
         .task(id: phaseAt) {
-            guard phase == .thinking, open, !reduceMotion else { return }
-            guard (try? await Task.sleep(for: .seconds(Self.breathIn))) != nil, phase == .thinking, open else { return }
+            guard breathing, open, !reduceMotion else { return }
+            guard (try? await Task.sleep(for: .seconds(Self.breathIn))) != nil, breathing, open else { return }
             breathAt = .now
             withAnimation(.easeInOut(duration: Self.breath / 2).repeatForever(autoreverses: true)) { dim = true }
         }
@@ -232,14 +234,18 @@ struct AskGlow: View {
         return level(of: phase, at: now)
     }
 
+    private static let settleToDim = 0.8
+
+    private var breathing: Bool { phase == .thinking || phase == .writing }
+
     private func level(of phase: AskGlowPhase, at now: Date) -> Double {
         let since = max(0, now.timeIntervalSince(phaseAt))
         switch phase {
-        case .thinking:
+        case .thinking, .writing:
             let target = reduceMotion ? Self.breathStill : Self.breathHigh
             return phaseFrom + (target - phaseFrom) * Self.smooth(since / Self.breathIn)
         case .answered:
-            return phaseFrom + (0.22 - phaseFrom) * Self.smooth(since / 0.5)
+            return phaseFrom + (0.22 - phaseFrom) * Self.strongOut.value(at: min(1, since / Self.settleToDim))
         case .idle:
             let tO = now.timeIntervalSince(openedAt), settle = Self.settle
             return Self.smooth(tO / (settle + 0.3)) * (1 - 0.45 * Self.smooth((tO - settle - 0.4) / 0.8))
