@@ -18,6 +18,8 @@ struct AskIsland: View {
     @State private var bump = false
     @State private var wordShown = false
     @State private var thinkShown = false
+    @State private var contentReady = false
+    @State private var thinkAt = Date.distantPast
     @State private var swapTask: Task<Void, Never>?
     @State private var landing = false
     @State private var landTask: Task<Void, Never>?
@@ -75,7 +77,10 @@ struct AskIsland: View {
             landTask?.cancel()
             landTask = Task { await land() }
         }
-        .onChange(of: thinking) { _, now in swap(now) }
+        .onChange(of: thinking) { _, now in
+            if now { thinkAt = .now }
+            swap(now)
+        }
     }
 
     private var frameSize: CGSize {
@@ -106,7 +111,7 @@ struct AskIsland: View {
         HStack(spacing: 6) {
             AISparkle(size: Self.sparkle)
             TimelineView(.animation(paused: !thinkShown || reduceMotion)) { ctx in
-                let x = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6 * 1.6 - 0.3
+                let x = Self.shimmerPhase(ctx.date.timeIntervalSince(thinkAt)) * 1.6 - 0.3
                 let base = Theme.islandShimmer, hi = Theme.islandShimmerPeak
                 Text(Self.thinkingLabel)
                     .font(.system(size: 15, weight: .semibold))
@@ -122,23 +127,29 @@ struct AskIsland: View {
         .fixedSize()
     }
 
+    private static func shimmerPhase(_ since: TimeInterval) -> Double {
+        let p = (since - 0.5 + 1.2).truncatingRemainder(dividingBy: 2.4) / 2.4
+        return p < 0 ? p + 1 : p
+    }
+
     private func showContent() {
-        withAnimation(.easeOut(duration: 0.25)) {
+        contentReady = true
+        withAnimation(.strongEaseOut(0.2)) {
             if thinking { thinkShown = true } else { wordShown = true }
         }
     }
 
     private func swap(_ on: Bool) {
         swapTask?.cancel()
-        guard open, wordShown || thinkShown else { return }
+        guard open, contentReady else { return }
         swapTask = Task {
             withAnimation(.strongEaseOut(0.12)) {
                 if on { wordShown = false } else { thinkShown = false }
             }
             if geometry.hasIsland {
-                withAnimation(.timingCurve(0.42, 0, 0.58, 1, duration: 0.45)) { stage = on ? .thinking : .word }
+                withAnimation(.spring(duration: 0.5, bounce: 0.18)) { stage = on ? .thinking : .word }
             }
-            guard await pause(0.2) else { return }
+            guard await pause(0.08) else { return }
             showContent()
         }
     }
@@ -206,6 +217,7 @@ struct AskIsland: View {
         guard open else {
             landTask?.cancel()
             swapTask?.cancel()
+            contentReady = false
             landing = false
             withAnimation(.strongEaseOut(0.12)) {
                 content = false
