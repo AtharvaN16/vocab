@@ -305,7 +305,11 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
         if vy > 700 || (dy > 110 && vy > -300) {
             returnToDeck(vy)
         } else {
-            withAnimation(.islandPark) { park = 1 }
+            let remaining = 1 - park
+            let v = remaining > 0.001 ? Double(-vy / parkTravel / remaining) : 0
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .interpolatingSpring(duration: 0.45, bounce: 0, initialVelocity: v)) {
+                park = 1
+            }
         }
     }
 
