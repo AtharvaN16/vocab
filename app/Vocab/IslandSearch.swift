@@ -116,11 +116,20 @@ extension View {
     }
 }
 
+nonisolated enum IslandToss {
+    static let duration = 0.5
+    static let speed = 6.0
+}
+
 extension Animation {
     static var islandOpen: Animation { .spring(duration: 0.5, bounce: 0.18) }
     static var islandOpenFlat: Animation { .spring(duration: 0.4, bounce: 0) }
     static var islandClose: Animation { .spring(duration: 0.3, bounce: 0) }
     static var islandPark: Animation { .interpolatingSpring(duration: 0.45, bounce: 0) }
+    static var islandToss: Animation {
+        .interpolatingSpring(duration: IslandToss.duration, bounce: 0, initialVelocity: IslandToss.speed)
+    }
+    static var islandFollow: Animation { .interpolatingSpring(duration: 0.45, bounce: 0).delay(0.06) }
 }
 
 private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
@@ -149,6 +158,8 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
     @State private var dragStart: CGFloat?
     @State private var veil: CGFloat = 1
     @State private var probe = OffsetProbe()
+    @State private var entering = false
+    @State private var panelIn: CGFloat = 1
     @AppStorage("islandSurface") private var surfaceRaw = IslandSurface.grain.rawValue
     @AppStorage("islandDim") private var dim = 0.97
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -171,8 +182,22 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
             .onChange(of: isPresented) { _, show in show ? present() : dismiss() }
             .onChange(of: parked) { _, isParked in
                 guard mounted, !homing else { return }
-                if isParked { askMounted = true }
-                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .islandPark,
+                if isParked {
+                    askMounted = true
+                    var still = Transaction()
+                    still.disablesAnimations = true
+                    withTransaction(still) {
+                        entering = true
+                        panelIn = 0
+                    }
+                    withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Animation.islandFollow,
+                                  completionCriteria: .logicallyComplete) {
+                        panelIn = 1
+                    } completion: {
+                        entering = false
+                    }
+                }
+                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : isParked ? Animation.islandToss : .islandPark,
                               completionCriteria: .logicallyComplete) {
                     park = isParked ? 1 : 0
                 } completion: {
@@ -203,7 +228,9 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
                      card: AskCard(span: g.parkedSpan, restBottom: g.open.maxY, parkDistance: g.parkTravel,
                                    peek: g.open.minY + g.parkedHeight),
                      source: askMounted && !PerfProbe.on("-perfNoAsk") ? askSource : nil,
-                     inSheet: true, bottomInset: keyboard > 0 ? 0 : bottomInset) {
+                     inSheet: true, bottomInset: keyboard > 0 ? 0 : bottomInset,
+                     panelLift: entering && !homing ? (reduceMotion ? 0 : followTravel * (1 - panelIn)) : nil,
+                     panelProgress: entering && !homing ? Double(panelIn) : nil) {
                 ZStack(alignment: .topLeading) {
                     StripSwap(hasCard: deckCard != .zero, held: homing, onSwap: { if !homing { deckCardHidden = $0 } }) {
                     Group { if PerfProbe.on("-perfNoPanel") { Color.clear } else { panel() } }
@@ -262,10 +289,14 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
     }
 
 
+    private var followTravel: CGFloat { 140 }
+
     private func pull(_ dy: CGFloat) {
         var tx = Transaction()
         tx.disablesAnimations = true
         withTransaction(tx) {
+            entering = false
+            panelIn = 1
             park = dy >= 0 ? max(0, 1 - dy / parkTravel) : 1 + rubberBand(-dy) / parkTravel
         }
     }

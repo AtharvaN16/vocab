@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search Go Motion</title>
+<style>
+:root { --fg: var(--foreground, #161616); --bg: var(--background, #ffffff); --muted: var(--muted-foreground, #6b6b6b); --line: var(--border, rgba(127,127,127,.28)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); } }
+:root[data-theme="dark"] { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 76px 16px 24px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; gap: 20px; } aside { order: 2; } }
+aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 12px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.rule { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+.vname { font-size: 15px; font-weight: 600; margin: 4px 0 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.btn.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); min-width: 70px; }
+.seg { display: inline-flex; align-self: flex-start; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 9px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.scrub { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.scrub input { flex: 1; accent-color: var(--fg); }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.stage { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; }
+.stagecol { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.phonebox { position: relative; }
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 62px; background: #0a0a0a; padding: 10px; transform-origin: top left;
+  box-shadow: 0 30px 60px rgba(0,0,0,.25), inset 0 0 0 1.5px #2a2a2a;
+  --page: #000; --card: #1c1c1c; --control: #292929; --ink: #f5f5f5; --ink2: #ccc; --ink4: #6b6b6b; --kb: #1f1f1f; --key: #4a4a4a; }
+.phone[data-look="light"] { --page: #f6f6f6; --card: #e4e4e4; --control: #d5d5d5; --ink: #121212; --ink2: #333; --ink4: #808080; --kb: #d2d4da; --key: #fdfdfd; }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 52px; overflow: hidden; background: var(--page); color: var(--ink); isolation: isolate; }
+.screen > * { position: absolute; }
+canvas.fx { left: 0; top: 0; width: 375px; height: 812px; pointer-events: none; z-index: 2; }
+.deckcard { left: 24px; top: 150px; width: 327px; height: 458px; border-radius: 28px; background: var(--card); z-index: 0; }
+.veil { inset: 0; z-index: 0; }
+.pagefade { inset: 0; background: var(--page); z-index: 1; }
+.panel { left: 0; right: 0; top: 120.4px; height: 691.6px; z-index: 3; }
+.panel .q { position: absolute; left: 28px; right: 28px; top: 32px; font-size: 24px; font-weight: 600; line-height: 30px; letter-spacing: -.3px; }
+.composer { position: absolute; left: 0; right: 0; bottom: 64px; text-align: center; font-size: 22px; font-weight: 600; color: var(--ink4); }
+.ckey { position: absolute; width: 48px; height: 48px; border-radius: 50%; background: var(--control); display: flex; align-items: center; justify-content: center; color: var(--ink); }
+.ckey svg, .tab svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sheet { height: 430.4px; background: #000; z-index: 5; overflow: hidden; color: #f5f5f5; }
+.tabs { position: absolute; left: 12px; right: 12px; top: 48px; height: 44px; }
+.tab { position: absolute; top: 0; height: 44px; width: 118px; border-radius: 20px; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 17px; font-weight: 600; }
+.tab.on { background: #292929; } .tab.off { color: #8a8a8a; left: 122px; }
+.xkey { position: absolute; right: 12px; top: 48px; width: 44px; height: 44px; border-radius: 50%; background: #292929; display: flex; align-items: center; justify-content: center; }
+.xkey svg { width: 18px; height: 18px; fill: none; stroke: #f5f5f5; stroke-width: 2.3; stroke-linecap: round; }
+.inner { position: absolute; top: 104px; background: #1c1c1c; overflow: hidden; }
+.inner .shade { position: absolute; inset: 0; background: #000; }
+.field { position: absolute; left: 22px; right: 22px; top: 22px; font-size: 26px; font-weight: 700; line-height: 32px; letter-spacing: -.4px; }
+.caret { display: inline-block; width: 2.5px; height: 28px; background: #3b82f6; vertical-align: -5px; margin-left: 2px; }
+.inner .ckey { background: #292929; color: #f5f5f5; }
+.go { background: #f5f5f5 !important; color: #000 !important; }
+.kb { left: 0; right: 0; bottom: 0; height: 336px; background: var(--kb); z-index: 6; border-radius: 26px 26px 0 0; padding: 10px 4px 0; }
+.kb .r { display: flex; justify-content: center; gap: 6px; margin-bottom: 11px; }
+.kb .r b { width: 31px; height: 42px; border-radius: 8px; background: var(--key); display: block; }
+.kb .r b.w2 { width: 42px; } .kb .r b.sp { width: 180px; } .kb .r b.rt { width: 88px; background: #3b6fe8; }
+.island { top: 11px; left: 50%; height: 37px; border-radius: 18.5px; background: #000; z-index: 8; overflow: hidden; }
+.island .t { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); white-space: nowrap; font-size: 15px; font-weight: 600; color: transparent; -webkit-background-clip: text; background-clip: text; }
+.island .t svg { width: 14px; height: 14px; vertical-align: -1px; margin-right: 6px; }
+.sb { top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 4px 36px 0 48px; font-size: 16px; font-weight: 600; z-index: 9; color: #f5f5f5; }
+.sb .bat { width: 25px; height: 12px; border-radius: 4px; border: 1px solid currentColor; opacity: .45; }
+.home { bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--ink); z-index: 9; }
+.proto-picker { position: fixed; top: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
+.proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1), width 250ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } }
+.proto-picker-item { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent;
+  color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer; white-space: nowrap; transition: color 150ms ease-out, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) { .proto-picker-item:hover { color: rgba(255, 255, 255, 0.85); } }
+.proto-picker-item:active { transform: scale(0.97); }
+.proto-picker-item:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 2px; }
+.proto-picker-item[data-active] { color: #fff; }
+.proto-picker-divider { width: 1px; height: 16px; margin: 0 4px; background: rgba(255, 255, 255, 0.12); }
+.proto-picker-replay { padding: 0 10px; font-size: 14px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E8D5FF"/><stop offset=".5" stop-color="#B488F2"/><stop offset="1" stop-color="#9D6EDD"/></linearGradient>
+  <symbol id="spk" viewBox="0 0 24 24"><path d="M12 1C12.7 7.2 16.8 11.3 23 12C16.8 12.7 12.7 16.8 12 23C11.3 16.8 7.2 12.7 1 12C7.2 11.3 11.3 7.2 12 1Z"/></symbol>
+</defs></svg>
+<nav class="proto-picker" aria-label="Options">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Today</button>
+  <button class="proto-picker-item">Toss</button>
+  <button class="proto-picker-item">Lead &amp; follow</button>
+  <button class="proto-picker-item">Both</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+<main>
+<aside>
+  <div class="num">Search · Go into Ask</div>
+  <h1 class="vname" id="vname"></h1>
+  <p class="rule" id="rule"></p>
+  <div class="row"><button class="btn primary" id="pp">Pause</button><button class="btn" id="replay">Replay</button></div>
+  <div class="scrub"><input type="range" id="scrub" min="0" max="3.4" step="0.001" value="0" aria-label="Time"><span id="tlab">0.00s</span></div>
+  <details class="more"><summary>More</summary><div class="inner">
+    <div class="seg" id="segView"><button data-v="one">One</button><button data-v="grid">All four</button></div>
+    <div class="seg" id="segSpeed"><button data-v="1">1×</button><button data-v="0.5">0.5×</button><button data-v="0.25">0.25×</button></div>
+    <div class="seg" id="segLook"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+    <p class="rule">Space pause · ←/→ step a frame · 1–4 switch</p>
+  </div></details>
+</aside>
+<div class="stage" id="stage"></div>
+</main>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const W = 375, H = 812, LS = 3, LW = 125, LH = 271;
+const cl = x => x < 0 ? 0 : x > 1 ? 1 : x;
+const S = x => { x = cl(x); return x * x * (3 - 2 * x); };
+const lerp = (a, b, t) => a + (b - a) * t;
+function bez(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  return x => { if (x <= 0) return 0; if (x >= 1) return 1; let t = x;
+    for (let i = 0; i < 10; i++) { const e = ((ax * t + bx) * t + cx) * t - x, d = (3 * ax * t + 2 * bx) * t + cx; if (Math.abs(e) < 1e-5 || Math.abs(d) < 1e-6) break; t = cl(t - e / d); }
+    return ((ay * t + by) * t + cy) * t; };
+}
+const strongOut = bez(.23, 1, .32, 1), inOut = bez(.42, 0, .58, 1), drawer = bez(.32, .72, 0, 1), easeIO = bez(.42, 0, .58, 1);
+function spring(t, dur, v0) {
+  if (t <= 0) return 0;
+  const w = 2 * Math.PI / dur;
+  return 1 - (1 + (w - v0) * t) * Math.exp(-w * t);
+}
+function bouncy(t, dur, bounce) {
+  if (t <= 0) return 0;
+  const w = 2 * Math.PI / dur, z = 1 - bounce, wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
+}
+
+const NAMES = ['Today', 'Toss', 'Lead & follow', 'Both'];
+const RULES = [
+  'As built: one 0.45s spring from rest drives the sheet, the page fade, the search text and the Ask panel together.',
+  'The sheet leaves fast and eases into place, as if flicked (0.5s spring, starting speed 6/s, no bounce). Everything else still rides with it.',
+  'The sheet leads on today’s spring. The search text clears in 0.18s before the sheet stops, and the Ask panel follows 60ms later from 140pt below instead of 330pt.',
+  'Toss for the sheet, plus the early text fade and the trailing Ask panel.'];
+const VARIANTS = [{ toss: false, follow: false }, { toss: true, follow: false }, { toss: false, follow: true }, { toss: true, follow: true }];
+const GO = 0.5, TRAVEL = 330.4, OPEN_TOP = 8, OPEN_H = 430.4, STRIP = OPEN_TOP + OPEN_H - TRAVEL;
+const st = { v: 0, view: 'one', look: 'dark', T: 0, speed: 1, paused: false };
+const END = GO + 2.9;
+
+function parkAt(t, toss) { return toss ? spring(t, 0.5, 6) : spring(t, 0.45, 0); }
+
+const kbHTML = ['b'.repeat(10), 'b'.repeat(9), 'w' + 'b'.repeat(7) + 'w', 'wsr'].map(r =>
+  `<div class="r">${[...r].map(c => `<b class="${c === 'w' ? 'w2' : c === 's' ? 'sp' : c === 'r' ? 'rt' : ''}"></b>`).join('')}</div>`).join('');
+
+function phoneHTML(label) {
+  return `<div class="stagecol">${label ? `<div class="cap">${label}</div>` : ''}<div class="phonebox"><div class="phone" data-look="${st.look}"><div class="screen">
+    <div class="deckcard" data-r="deck"></div><div class="veil" data-r="veil"></div>
+    <div class="pagefade" data-r="page"></div>
+    <canvas class="fx" data-r="glow"></canvas>
+    <div class="panel" data-r="panel"><div class="q" data-r="q">What is a word for tasty</div><div class="composer">Ask anything…</div></div>
+    <div class="sheet" data-r="sheet">
+      <div class="tabs"><div class="tab on"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>Search</div>
+        <div class="tab off"><svg viewBox="0 0 24 24"><path d="M12 3.5c.5 4.5 3.5 7.5 8 8-4.5.5-7.5 3.5-8 8-.5-4.5-3.5-7.5-8-8 4.5-.5 7.5-3.5 8-8z"/></svg>Ask AI</div></div>
+      <div class="xkey"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+      <div class="inner" data-r="inner">
+        <div data-r="field"><div class="field">what is a word for tasty<span class="caret" data-r="caret"></span></div>
+          <div class="ckey" style="left:14px;bottom:14px"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></div>
+          <div class="ckey go" data-r="go" style="right:14px;bottom:14px"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></div></div>
+        <div class="shade" data-r="shade"></div>
+      </div>
+    </div>
+    <div class="kb" data-r="kb">${kbHTML}</div>
+    <div class="island" data-r="island"><span class="t" data-r="think"><svg viewBox="0 0 24 24"><use href="#spk" fill="url(#sg)"/></svg>Thinking</span></div>
+    <div class="sb"><span>9:41</span><span class="bat"></span></div>
+    <div class="home"></div>
+  </div></div></div></div>`;
+}
+
+const PAL = light => light
+  ? { hi: [180, 136, 242], mid: [157, 110, 221], low: [157, 110, 221], peak: .5 }
+  : { hi: [232, 213, 255], mid: [180, 136, 242], low: [157, 110, 221], peak: .62 };
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+function makeGlow(canvas) {
+  const dpr = 2; canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  const low = document.createElement('canvas'); low.width = LW; low.height = LH;
+  const lctx = low.getContext('2d'), img = lctx.createImageData(LW, LH);
+  return o => {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    if (o.strength <= .001) return;
+    const P = PAL(o.light), d = img.data, e = Math.max(o.edge, 1), r = 28, cx = 187.5, hw = 163.5;
+    for (let j = 0; j < LH; j++) {
+      const y = (j + .5) * LS, up = S(y / e), level = .5625 + .4375 * up;
+      for (let i = 0; i < LW; i++) {
+        const x = (i + .5) * LS, qx = Math.abs(x - cx) - (hw - r), qy = y - (e - r);
+        const dist = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+        let tone = mix(P.mid, P.hi, up), a = level;
+        if (dist > 0) {
+          const t = dist / 300, tc = Math.min(t, 1);
+          tone = tc < .4 ? mix(P.hi, P.mid, tc / .4) : mix(P.mid, P.low, (tc - .4) / .6);
+          a = t >= 1 ? 0 : level * Math.exp(-3.2 * t * t) * (1 - S((t - .75) / .25));
+        }
+        a *= o.strength * .8;
+        const k = (j * LW + i) * 4;
+        d[k] = tone[0]; d[k + 1] = tone[1]; d[k + 2] = tone[2]; d[k + 3] = 255 * cl(a);
+      }
+    }
+    lctx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(low, 0, 0, W, H);
+  };
+}
+
+let phones = [];
+function build() {
+  const stage = $('stage');
+  const list = st.view === 'grid' ? [0, 1, 2, 3] : [st.v];
+  stage.innerHTML = list.map(v => phoneHTML(st.view === 'grid' ? NAMES[v] : '')).join('');
+  phones = [...stage.querySelectorAll('.phone')].map((el, n) => {
+    const r = {}; el.querySelectorAll('[data-r]').forEach(x => r[x.dataset.r] = x);
+    return { el, r, v: list[n], draw: makeGlow(r.glow) };
+  });
+  fit();
+}
+
+function show(el, a) { el.style.opacity = a.toFixed(3); el.style.visibility = a > .001 ? 'visible' : 'hidden'; }
+function shimmer(el, t) {
+  const p = ((t - .5 + 1.2) % 2.4 + 2.4) % 2.4 / 2.4, x = (p * 1.6 - .3) * 100;
+  el.style.backgroundImage = `linear-gradient(90deg, #8a8a8a 0%, #8a8a8a ${cl((x - 30) / 100) * 100}%, #f0f0f0 ${cl(x / 100) * 100}%, #8a8a8a ${cl((x + 30) / 100) * 100}%, #8a8a8a 100%)`;
+}
+
+function renderPhone(ph, T) {
+  const V = VARIANTS[ph.v], r = ph.r, t = T - GO, light = st.look === 'light';
+  const p = t < 0 ? 0 : parkAt(t, V.toss);
+  const k = cl(p);
+  const left = 8 + 16 * k, width = 359 - 32 * k, top = OPEN_TOP - TRAVEL * p, br = lerp(32, 28, k);
+  Object.assign(r.sheet.style, { left: left + 'px', width: width + 'px', top: top + 'px', borderRadius: `46px 46px ${br}px ${br}px` });
+  const pad = 8 * (1 - k);
+  Object.assign(r.inner.style, { left: pad + 'px', right: pad + 'px', bottom: pad + 'px', borderRadius: lerp(24, 28, k) + 'px' });
+  const shade = t < 0 ? 0 : inOut(cl(t / .65));
+  r.shade.style.opacity = shade.toFixed(3);
+  const fieldA = t < 0 ? 1 : V.follow ? 1 - strongOut(cl(t / .18)) : 1 - p;
+  show(r.field, cl(fieldA));
+  r.caret.style.opacity = t < 0 ? (Math.floor(T / .53) % 2 ? 0 : 1) : 0;
+  r.go.style.transform = `scale(${t > -.08 && t < .2 ? (t < 0 ? .94 : lerp(.94, 1, strongOut(cl(t / .2)))) : 1})`;
+  r.kb.style.transform = `translateY(${(t < 0 ? 0 : 336 * drawer(cl(t / .35))).toFixed(1)}px)`;
+  r.page.style.opacity = cl(p).toFixed(3);
+  r.veil.style.background = light ? 'rgba(246,246,246,.7)' : 'rgba(0,0,0,.97)';
+  r.deck.style.filter = light ? 'blur(2px)' : '';
+  const pp = V.follow ? (t < .06 ? 0 : spring(t - .06, .45, 0)) : p;
+  const travel = V.follow ? 140 : TRAVEL;
+  r.panel.style.transform = `translateY(${((1 - pp) * travel).toFixed(2)}px)`;
+  show(r.panel, cl((pp - .1) / .6));
+  const qt = t - .85, qa = qt < 0 ? 0 : strongOut(cl(qt / .45)), qy = qt < 0 ? 0 : bouncy(qt, .65, .18);
+  show(r.q, qa);
+  r.q.style.transform = `translateY(${((1 - qy) * 24).toFixed(2)}px)`;
+  r.q.style.filter = qa > 0 && qa < .999 ? `blur(${((1 - qa) * 8).toFixed(2)}px)` : '';
+  const iw = t < 0 ? 126 : lerp(126, 150, bouncy(t, .5, .18)), ih = t < 0 ? 37 : lerp(37, 69, bouncy(t, .5, .18));
+  Object.assign(r.island.style, { width: iw + 'px', height: ih + 'px', marginLeft: -iw / 2 + 'px', borderRadius: Math.min(ih / 2, 24) + 'px' });
+  show(r.think, t < .15 ? 0 : strongOut(cl((t - .15) / .2)));
+  shimmer(r.think, Math.max(0, t));
+  let level = 0;
+  if (t > 0) {
+    const lv = .45 * S(t / .5);
+    if (t <= .5) level = lv;
+    else { const c = (t - .5) % 2.4, x = c < 1.2 ? c / 1.2 : 2 - c / 1.2; level = .45 * (1 - (1 - .19 / .45) * easeIO(x)); }
+  }
+  ph.draw({ light, edge: OPEN_TOP + OPEN_H - TRAVEL * p, strength: PAL(light).peak * level * S(cl(p) * 1.25) });
+}
+
+function render(T) {
+  phones.forEach(ph => renderPhone(ph, T));
+  $('tlab').textContent = Math.max(0, T - GO).toFixed(2) + 's'; $('scrub').value = T.toFixed(3);
+}
+
+function fit() {
+  const stage = $('stage'), avail = stage.clientWidth, h = innerHeight - 150;
+  const n = phones.length, cols = n === 1 ? 1 : Math.max(1, Math.min(4, Math.floor((avail + 20) / (395 * .42 + 20))));
+  const per = (avail - (cols - 1) * 20) / cols;
+  const rows = Math.ceil(n / cols);
+  const s = Math.min(1, per / 395, Math.max(.32, (h - (n > 1 ? 30 * rows : 0)) / rows / 832));
+  stage.querySelectorAll('.phonebox').forEach(box => {
+    box.firstElementChild.style.transform = `scale(${s})`; box.style.width = 395 * s + 'px'; box.style.height = 832 * s + 'px';
+  });
+}
+addEventListener('resize', fit);
+
+function setPaused(p) { st.paused = p; $('pp').textContent = p ? 'Play' : 'Pause'; }
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (!st.paused) { st.T += dt * st.speed; if (st.T > END) st.T = 0; }
+  render(st.T); requestAnimationFrame(frame);
+}
+function seg(id, get, set) {
+  const el = $(id), sync = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === get())));
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); sync(); render(st.T); }); sync();
+  return sync;
+}
+const syncView = seg('segView', () => st.view, v => { st.view = v; build(); });
+seg('segSpeed', () => String(st.speed), v => { st.speed = +v; });
+const syncLook = seg('segLook', () => st.look, v => { st.look = v; phones.forEach(ph => ph.el.dataset.look = v); });
+$('scrub').max = END;
+$('pp').onclick = () => setPaused(!st.paused);
+$('replay').onclick = () => { st.T = 0; setPaused(false); };
+$('scrub').addEventListener('input', () => { setPaused(true); st.T = +$('scrub').value; render(st.T); });
+
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+let current = 0;
+function moveHighlight() { const el = items[current]; highlight.style.width = el.offsetWidth + 'px'; highlight.style.transform = `translateX(${el.offsetLeft}px)`; }
+function setActive(i) {
+  if (i < 0 || i >= NAMES.length) return;
+  current = i;
+  items.forEach((el, j) => { el.toggleAttribute('data-active', j === i); if (j === i) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current'); });
+  moveHighlight();
+  try { const url = new URL(location); url.searchParams.set('v', i + 1); history.replaceState(null, '', url); } catch {}
+  st.v = i; $('vname').textContent = NAMES[i]; $('rule').textContent = RULES[i];
+  if (st.view === 'grid') { st.view = 'one'; syncView(); }
+  build(); st.T = 0; render(st.T);
+}
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+picker.querySelector('.proto-picker-replay').addEventListener('click', () => { st.T = 0; setPaused(false); });
+addEventListener('resize', moveHighlight);
+document.addEventListener('keydown', e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range') return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= NAMES.length) setActive(n - 1);
+  else if (e.key === ' ') { e.preventDefault(); setPaused(!st.paused); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); setPaused(true); st.T = Math.min(END, st.T + 1 / 60); render(st.T); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); setPaused(true); st.T = Math.max(0, st.T - 1 / 60); render(st.T); }
+  else if (e.key === 'r' || e.key === 'R') { st.T = 0; setPaused(false); }
+});
+const params = new URLSearchParams(location.search);
+if (params.get('look') === 'light') { st.look = 'light'; syncLook(); }
+if (params.get('view') === 'grid') { st.view = 'grid'; syncView(); }
+const req = parseInt(params.get('v'), 10);
+const startV = req >= 1 && req <= NAMES.length ? req - 1 : 0;
+const keepGrid = st.view === 'grid';
+setActive(startV);
+if (keepGrid) { st.view = 'grid'; syncView(); build(); }
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+if (params.get('T') != null) { st.T = +params.get('T'); setPaused(true); }
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

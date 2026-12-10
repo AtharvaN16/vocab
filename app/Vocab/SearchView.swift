@@ -67,7 +67,8 @@ struct SearchView: View {
                 fieldScroller
                 if mode == .search { results.transition(.opacity.animation(.strongEaseOut(0.15))) }
             }
-            .opacity(Double(1 - park))
+            .opacity(parked ? 0 : Double(1 - park))
+            .animation(.strongEaseOut(0.18), value: parked)
             .allowsHitTesting(park < 0.5)
             Spacer(minLength: 0)
         }
@@ -75,7 +76,8 @@ struct SearchView: View {
         .overlay(alignment: .bottom) {
             keyRow
                 .padding(cornerInset)
-                .opacity(Double(1 - park))
+                .opacity(parked ? 0 : Double(1 - park))
+                .animation(.strongEaseOut(0.18), value: parked)
                 .allowsHitTesting(park < 0.5)
         }
         .overlay {

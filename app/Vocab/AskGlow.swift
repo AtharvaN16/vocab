@@ -26,6 +26,7 @@ struct AskGlow: View {
     @State private var springFrom = 0.0
     @State private var springTo = 0.0
     @State private var springAt = Date.distantPast
+    @State private var springTossed = false
     @State private var rim = Envelope()
     @State private var crossAt = Date.distantPast
     @State private var openedAt = Date.distantPast
@@ -57,7 +58,9 @@ struct AskGlow: View {
         .onChange(of: pull) { old, new in
             let now = Date.now
             if abs(new - old) > 0.04 {
-                springFrom = springing(now) ? Self.shown(from: springFrom, to: springTo, at: springAt, now: now) : old
+                springFrom = springing(now) ? Self.shown(from: springFrom, to: springTo, at: springAt, now: now,
+                                                         tossed: springTossed) : old
+                springTossed = settled && old < 0.05 && new > 0.95
                 springAt = now
                 springTo = new
             } else if springAt != .distantPast {
@@ -117,7 +120,7 @@ struct AskGlow: View {
     }
 
     private func frame(at now: Date, size: CGSize) -> some View {
-        let p = springing(now) ? Self.shown(from: springFrom, to: springTo, at: springAt, now: now) : pull
+        let p = springing(now) ? Self.shown(from: springFrom, to: springTo, at: springAt, now: now, tossed: springTossed) : pull
         let palette = Palette(light: scheme == .light)
         return ZStack(alignment: .top) {
             band(now: now, p: p, size: size, palette: palette)
@@ -280,11 +283,15 @@ struct AskGlow: View {
         }
     }
 
-    nonisolated private static func shown(from: Double, to: Double, at: Date, now: Date) -> Double {
+    nonisolated private static func shown(from: Double, to: Double, at: Date, now: Date, tossed: Bool) -> Double {
         let t = now.timeIntervalSince(at)
         guard t >= 0, t < 2 else { return to }
-        return to + (from - to) * (1 + omega * t) * exp(-omega * t)
+        guard tossed else { return to + (from - to) * (1 + omega * t) * exp(-omega * t) }
+        return to + (from - to) * (1 + (tossOmega - tossSpeed) * t) * exp(-tossOmega * t)
     }
+
+    nonisolated private static let tossOmega = 2 * Double.pi / IslandToss.duration
+    nonisolated private static let tossSpeed = IslandToss.speed
 
     nonisolated private static func smooth(_ x: Double) -> Double {
         let t = min(1, max(0, x))
