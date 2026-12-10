@@ -203,6 +203,10 @@ struct AskView: View {
 
     private var typing: Bool { canSend }
 
+    private static func whole(_ r: CGRect) -> CGRect {
+        CGRect(x: r.minX.rounded(), y: r.minY.rounded(), width: r.width.rounded(), height: r.height.rounded())
+    }
+
     var body: some View {
         let fog = fogBlurRange
         let space = Self.space
@@ -313,7 +317,7 @@ struct AskView: View {
                         .ignoresSafeArea(.container, edges: .bottom)
                         .allowsHitTesting(false)
                 }
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { composerFrame = $0 }
+                .onGeometryChange(for: CGRect.self) { Self.whole($0.frame(in: .named(Self.space))) } action: { composerFrame = $0 }
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { [box = composerEdge] in
                     box.y = $0
                 }
