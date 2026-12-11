@@ -28,7 +28,7 @@ Tick an item when its issue is closed.
 
 ## 5. App Store and release steps
 
-No issues for these. Do them in the last week.
+No issues for these. Do them in the last week. Publishing steps, in order, for whoever publishes: [HANDOFF.md](HANDOFF.md).
 
 - [ ] Release build checked: `scripts/release_check.sh` passes (no Groq key, no debug flags or `BreakUI`, privacy manifest and icon bundled, export compliance declared; all passed 2026-12-11), then a Release build used on the phone.
 - [ ] Version set to 1.0 (`MARKETING_VERSION` in `app/project.yml`, now 0.1).
