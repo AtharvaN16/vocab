@@ -56,7 +56,7 @@ struct WordDetailView: View {
     @State private var writtenWords: [UUID: [Int]] = [:]
     @State private var toolsWaiting: Set<UUID> = []
     @State private var streamByText: [String: UUID] = [:]
-    @State private var entryGroup: UUID?
+    @State private var exampleSlot: ExampleSlot?
     @State private var redo: RedoFocus?
     @State private var redoFog = false
     @State private var redoJobs: [UUID: RedoJob] = [:]
@@ -362,7 +362,6 @@ struct WordDetailView: View {
     private func toggleEditing() {
         guard !swapping else { return }
         toaster.clearUndo()
-        entryGroup = nil
         written = [:]
         writtenWords = [:]
         toolsWaiting = []
@@ -705,7 +704,6 @@ struct WordDetailView: View {
         draft = ""
         entryDraft = ""
         rewriting = nil
-        entryGroup = nil
         withAnimation(Self.change) {
             switch target {
             case .synonyms: writingInto = nil; entering = .synonyms
@@ -1367,7 +1365,6 @@ struct WordDetailView: View {
 
     private func startRewrite(_ id: UUID, _ current: String) {
         writingInto = nil
-        entryGroup = nil
         entering = nil
         rewriteDraft = current
         withAnimation(Self.change) { rewriting = id }
@@ -1452,6 +1449,17 @@ struct WordDetailView: View {
                         if let at {
                             meaningHeader(c.senses[at], letter: lettered ? at : nil)
                         }
+                        if group.examples.isEmpty && nested {
+                            Self.hung(hangs) {
+                                Text("No examples yet")
+                                    .font(Self.subEditFont)
+                                    .foregroundStyle(.ink5)
+                            }
+                            .padding(.top, 9)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .modifier(quiet(focusing))
+                            .transition(swap)
+                        }
                         if !group.examples.isEmpty {
                             ReorderList(items: group.examples, quiet: focusing, focus: rewriting ?? redoing, grips: false,
                                         dragging: $reordering, onMove: { _, _ in }) { ex in
@@ -1465,7 +1473,7 @@ struct WordDetailView: View {
                                         })
                             }
                         }
-                        groupAdd(group.senseID, hangs: hangs, button: c.senses.isEmpty)
+                        groupAdd(group.senseID, button: c.senses.isEmpty)
                     }
                     .zIndex(group.examples.contains { $0.id == redoing } ? 1 : 0)
                 }
@@ -1487,44 +1495,53 @@ struct WordDetailView: View {
             .padding(.top, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
-            Button { startGroupAdd(sense.id) } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.ink4)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+            let busy = generatingExample(for: sense.id)
+            Button { generateExample(for: sense.id) } label: {
+                ZStack {
+                    if busy {
+                        AISparkle(size: 16, pulsing: true).transition(soft)
+                    } else {
+                        Image(systemName: "plus")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.ink4)
+                            .transition(soft)
+                    }
+                }
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
+            .disabled(aiState(.usage) == .working)
+            .animation(.strongEaseOut(0.2), value: busy)
             .padding(.top, -2)
             .padding(.trailing, -14)
             .opacity(typingEntry ? 0 : 1)
             .allowsHitTesting(!typingEntry)
-            .accessibilityLabel(letter.map { "Add example for (\(Self.letter($0)))" } ?? "Add example")
+            .accessibilityLabel(letter.map { "Generate an example for (\(Self.letter($0)))" } ?? "Generate an example")
         }
         .modifier(quiet(redoing != nil))
     }
 
-    private func startGroupAdd(_ senseID: UUID?) {
-        entering = nil
-        rewriting = nil
-        entryDraft = ""
-        entryGroup = senseID
-        withAnimation(Self.change) { writingInto = .usage }
-        fieldFocused = true
+    private func generateExample(for senseID: UUID?) {
+        writeWithAI(.usage, slot: ExampleSlot(senseID: senseID, count: 1))
+    }
+
+    private func generatingExample(for senseID: UUID?) -> Bool {
+        aiState(.usage) == .working && exampleSlot.map { $0.senseID == senseID } == true
     }
 
     @ViewBuilder
-    private func groupAdd(_ senseID: UUID?, hangs: Bool, button: Bool) -> some View {
-        if writingInto == .usage && entryGroup == senseID {
-            Self.hung(hangs) {
-                entryField($entryDraft, placeholder: "Your example") { addEntry(.usage) }
-            }
-            .background { RaisedPlate() }
-            .transition(soft)
-        } else if button && !typingEntry {
-            Button { startGroupAdd(senseID) } label: {
+    private func groupAdd(_ senseID: UUID?, button: Bool) -> some View {
+        if button && !typingEntry {
+            Button { generateExample(for: senseID) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(Image(systemName: "plus")).font(.system(size: 13, weight: .bold))
+                    ZStack {
+                        if generatingExample(for: senseID) {
+                            AISparkle(size: 13, pulsing: true).transition(soft)
+                        } else {
+                            Text(Image(systemName: "plus")).font(.system(size: 13, weight: .bold)).transition(soft)
+                        }
+                    }
                     Text("Add")
                 }
                 .font(.system(size: 17, weight: .semibold))
@@ -1533,7 +1550,9 @@ struct WordDetailView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle(pressedScale: 0.97))
-            .accessibilityLabel("Add example")
+            .disabled(aiState(.usage) == .working)
+            .animation(.strongEaseOut(0.2), value: generatingExample(for: senseID))
+            .accessibilityLabel("Generate an example")
             .modifier(quiet(redoing != nil))
             .transition(soft)
         }
@@ -1581,16 +1600,14 @@ struct WordDetailView: View {
     private func addEntry(_ target: AITarget) {
         toaster.clearUndo()
         let text = entryDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        let group = entryGroup
         entryDraft = ""
         fieldFocused = false
         withAnimation(Self.change) { writingInto = nil }
-        entryGroup = nil
         rewriting = nil
         guard !text.isEmpty else { return }
         switch target {
         case .definitions: mutate { $0.senses.append(CuratedSense(partOfSpeech: "", definition: text)) }
-        case .usage: mutate { $0.addExample(text, to: group) }
+        case .usage: mutate { $0.addExample(text, to: nil) }
         case .synonyms, .antonyms, .origin: break
         }
     }
@@ -1658,7 +1675,7 @@ struct WordDetailView: View {
         }
     }
 
-    private func writeWithAI(_ target: AITarget) {
+    private func writeWithAI(_ target: AITarget, slot: ExampleSlot? = nil) {
         guard ai[target] != .working else { return }
         let retry = ai[target] == .failed
         let selected = Engine.resolve(Engine(rawValue: engineRaw) ?? .automatic)
@@ -1675,7 +1692,7 @@ struct WordDetailView: View {
             if editing { toaster.show(Self.failToast(target)) }
         }
         guard !(explainer is TemplateExplainer) else { return fail() }
-        if target == .usage { return generateExamples(with: explainer, fail: fail) }
+        if target == .usage { return generateExamples(with: explainer, only: slot, fail: fail) }
         let term = word.text
         let definitions = editList.senses.map(\.definition)
         let synonyms = details?.synonyms ?? [], antonyms = details?.antonyms ?? []
@@ -1738,11 +1755,12 @@ struct WordDetailView: View {
         }
     }
 
-    private func generateExamples(with explainer: any Explainer, fail: @escaping () -> Void) {
+    private func generateExamples(with explainer: any Explainer, only: ExampleSlot?, fail: @escaping () -> Void) {
         let term = word.text
         let start = editList
         let existing = start.examples.map(\.text)
-        let jobs = ExampleSlots.pick(start).map { slot in
+        exampleSlot = only
+        let jobs = (only.map { [$0] } ?? ExampleSlots.pick(start)).map { slot in
             let meaning = slot.senseID.flatMap { id in start.senses.first { $0.id == id }?.definition }
             let others = start.senses.filter { $0.id != slot.senseID }.map(\.definition)
             let prompt = ExamplePrompt.user(word: term, meaning: meaning, otherMeanings: others,
