@@ -2,11 +2,11 @@
 
 - Status: Accepted
 - Date: 2026-12-02
-- Code: `app/Vocab/CollectionEditor.swift`, `app/Vocab/DeckView.swift`, `app/Vocab/FSRS.swift`, `app/Vocab/Models.swift`, `app/Vocab/Theme.swift`, `app/Vocab/WordDetails.swift`
+- Code: `app/Vocab/CollectionEditor.swift`, `app/Vocab/DeckView.swift`, `app/Vocab/FSRS.swift`, `app/Vocab/Models.swift`, `app/Vocab/WordStore.swift`, `app/Vocab/Theme.swift`, `app/Vocab/WordDetails.swift`
 
 ## Context
 
-Words, collections and FSRS scheduling live in SwiftData. Dictionary data is fetched, cached and may be curated by the user; the schema has to tolerate entries saved by older builds without a migration, and missing data is backfilled at launch.
+Words, collections and FSRS scheduling live in SwiftData. Dictionary data is fetched, cached and may be curated by the user; the schema has to tolerate entries saved by older builds without a migration, and missing data is backfilled at launch. Since 2026-12-11 the models are versioned (`SchemaV1`) and follow CloudKit's rules; see [ADR 0024](0024-icloud-sync-and-backup.md) for the schema, the backup file and the merge rules.
 
 Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-source.md).
 
@@ -20,11 +20,13 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **An example's letter follows its definition's position; `senseID == nil` is a standalone example with no letter.** (`CuratedExample.senseID`)
 - **Curated examples keep their own order**, the order the Usage page shows them, which may differ from the definitions' order. (`Curated.examples`)
 - **Word links are two-way.** A link is stored once in `linksOut` of the word whose page added it (inverse `linksIn`); always read `linked` to get both directions. (`Word.linksOut`, `Word.linked`)
+- **One word per text, kept by code, not by the store.** `Word.text` has no unique constraint (CloudKit doesn't allow one), so lookups go through `Word.find` (case-insensitive, oldest wins) and new words through `Word.findOrInsert`; any duplicates that slip in are merged by `WordMerge.mergeDuplicateWords`. (`Word.find`, `Word.findOrInsert`)
+- **Relationships are stored optional and read through wrappers.** `collections`, `linksOut`, `linksIn` and `WordCollection.words` are computed over `storedCollections`, `storedLinksOut`, `storedLinksIn` and `storedWords`, which CloudKit needs to be optional; use the wrappers, and the stored names only in `#Predicate` or sort descriptors. (`Word.collections`, `WordCollection.words`)
 - **FSRS state lives on `Word`: one schedule per word, shared across collections.** (`Word.stability`, `Word.due`)
 - **Senses are re-cleaned on every read.** Entries saved before a fix to `Wiktionary.clean` still display correctly without a data migration. (`Word.senses`)
 - **`Word.facts` grounds the explainer.** It hands the AI the shown definitions (first 8, with one example each) and then Wiktionary's usage notes when the word has any; the page doesn't show usage notes but Ask uses them. (`Word.facts`)
 - **Usage notes passed to the AI are capped at 700 characters**, so a long note can't crowd out the question. (`Word.facts`)
-- **Favorites is built in: always present, pinned at the top, never deletable.** `ensureDefaults(in:)` recreates and re-pins it. (`WordCollection.isFavorites`, `WordCollection.ensureDefaults(in:)`)
+- **Favorites is built in: always present, pinned at the top, never deletable, and only one.** `ensureDefaults(in:)` recreates and re-pins it; `WordMerge.mergeFavorites(in:)` folds any second Favorites (from a restore or, later, sync) into the oldest. (`WordCollection.isFavorites`, `WordCollection.ensureDefaults(in:)`, `WordMerge.mergeFavorites(in:)`)
 - **Collections sort by `order`, then `createdAt`.** The tie-break keeps collections created before ordering existed (all `order == 0`) in a stable order. (`WordCollection.userOrder`)
 - **"All words" sort and custom order live in UserDefaults, not SwiftData.** All words is not a `WordCollection`, so `AllWordsOrder` stores them in app settings; it is `@Observable` so the deck follows a change made in the edit sheet. (`AllWordsOrder`)
 - **`WordDetails.senseTags == nil` means saved before the field existed; refetch.** Tags label each definition line in page order so current senses can be told from obsolete ones. (`WordDetails.senseTags`)

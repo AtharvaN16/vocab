@@ -6,8 +6,8 @@ Tick an item when its issue is closed.
 
 ## 1. Protect people's words
 
-- [ ] **Version the data model**: freeze today's models as V1 and add a migration plan, so updates can't crash on launch or lose words. [#27](https://github.com/AtharvaN16/vocab/issues/27)
-- [ ] **Backup and restore**: file export/import, iCloud sync, or both. Decide before freezing V1, because iCloud limits the model. [#26](https://github.com/AtharvaN16/vocab/issues/26)
+- [x] **Version the data model**: freeze today's models as V1 and add a migration plan, so updates can't crash on launch or lose words. [#27](https://github.com/AtharvaN16/vocab/issues/27) Done 2026-12-11: `SchemaV1`, ready for iCloud ([ADR 0024](adr/0024-icloud-sync-and-backup.md)).
+- [ ] **Backup and restore**: file export/import, iCloud sync, or both. Decide before freezing V1, because iCloud limits the model. [#26](https://github.com/AtharvaN16/vocab/issues/26) Backup file done 2026-12-11; iCloud sync waits on choosing the launch team (Stage B in [ADR 0024](adr/0024-icloud-sync-and-backup.md)).
 
 ## 2. Required to ship
 
@@ -37,4 +37,5 @@ No issues for these. Do them in the last week.
 - [ ] Listing: name, subtitle, description, keywords, category, age rating.
 - [ ] Screenshots for the required iPhone sizes.
 - [ ] Wiktionary CC BY-SA 4.0 credit still shown in the app (already there in `WordSheet` and Settings).
+- [ ] Deploy the CloudKit schema to Production in the CloudKit Console (once sync is on).
 - [ ] `dev` merged into `main` and the release tagged.

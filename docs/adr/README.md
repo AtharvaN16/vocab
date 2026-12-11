@@ -13,7 +13,7 @@ Add or extend a record in the same commit as the code it explains.
 | 0005 | [Swipe card gestures](0005-swipe-card-gestures.md) | 17 |
 | 0006 | [Ask AI panel and streaming answer](0006-ask-ai-panel.md) | 48 |
 | 0007 | [AI explainers, templates and word origins](0007-ai-explainers.md) | 17 |
-| 0008 | [Data model and backfill](0008-data-model.md) | 22 |
+| 0008 | [Data model and backfill](0008-data-model.md) | 24 |
 | 0009 | [Dictionary lookups, inflections and sense ranking](0009-dictionary-lookups.md) | 41 |
 | 0010 | [Island search, Search key and dictation](0010-search-and-dictation.md) | 22 |
 | 0011 | [Reordering, menu and editors](0011-reordering-and-editors.md) | 27 |
@@ -29,3 +29,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0021 | [Pronunciation and respelling](0021-pronunciation.md) | 19 |
 | 0022 | [Quiz: "which word fits" from your own words](0022-quiz.md) | 14 |
 | 0023 | [Examples linked to meanings](0023-examples-linked-to-meanings.md) | 13 |
+| 0024 | [Backup file, SchemaV1 and the road to iCloud sync](0024-icloud-sync-and-backup.md) | 30 |
