@@ -162,9 +162,17 @@ struct SectionMotif: View {
             }
         case .synonyms:
             ticking { t in
-                enter(Diamond(x: 4).fill(c.deep), from: .zero, drift: CGSize(width: -1.6, height: 0), at: t)
-                enter(Diamond(x: 20).fill(c.middle).blendMode(.screen),
-                      from: CGSize(width: -12, height: 0), delay: 0.12, drift: CGSize(width: 1.6, height: 0), at: t)
+                ForEach(0..<2, id: \.self) { k in
+                    let delay = Double(k) * 0.08
+                    Wave.all[k]
+                        .trim(from: 0, to: played ? 1 : 0)
+                        .stroke(k == 0 ? c.deep : c.middle, style: Wave.style)
+                        .animation(poseIn(delay), value: played)
+                        .blendMode(k == 0 ? .normal : .screen)
+                        .opacity(shown ? 1 : 0)
+                        .animation(colourIn(delay), value: shown)
+                        .offset(x: (k == 0 ? -1.6 : 1.6) * Self.sway(t))
+                }
             }
         case .antonyms:
             ticking { t in
@@ -173,17 +181,18 @@ struct SectionMotif: View {
             }
         case .origin:
             ticking { t in
-                enter(Dot.parent.fill(c.deep), from: CGSize(width: 0, height: -8), at: t)
                 ForEach(0..<2, id: \.self) { k in
-                    let dot = Dot.children[k]
+                    let drop = Drop.children[k]
                     let delay = 0.1 + Double(k) * 0.04
-                    dot.fill(c.middle)
-                        .scaleEffect(played ? 1 : 0.2, anchor: dot.anchor)
+                    drop.fill(c.middle)
+                        .scaleEffect(played ? 1 : 0.5, anchor: drop.anchor)
+                        .offset(x: played ? 0 : Drop.parent.x - drop.x, y: played ? 0 : Drop.parent.y - drop.y)
                         .animation(poseIn(delay), value: played)
                         .opacity(shown ? 1 : 0)
                         .animation(colourIn(delay), value: shown)
                         .offset(y: k == 1 ? -Self.sway(t) : 0)
                 }
+                enter(Drop.parent.fill(c.deep), from: CGSize(width: 0, height: -8), at: t)
             }
         case .allWords:
             ticking { t in
@@ -286,9 +295,9 @@ nonisolated private struct Ghost: Shape {
         switch kind {
         case .definitions: p.addPath(Starburst().path(in: r))
         case .examples: [7, 26].forEach { p.addPath(QuoteMark(x: $0).path(in: r)) }
-        case .synonyms: [4, 20].forEach { p.addPath(Diamond(x: $0).path(in: r)) }
+        case .synonyms: Wave.all.forEach { p.addPath($0.path(in: r).strokedPath(Wave.style)) }
         case .antonyms: [true, false].forEach { p.addPath(HalfDisc(left: $0).path(in: r)) }
-        case .origin: ([Dot.parent] + Dot.children).forEach { p.addPath($0.path(in: r)) }
+        case .origin: ([Drop.parent] + Drop.children).forEach { p.addPath($0.path(in: r)) }
         case .allWords: (0..<9).forEach { p.addPath(GridSquare(row: $0 / 3, column: $0 % 3).path(in: r)) }
         case .favorites: HeartCell.cells.forEach { p.addPath(HeartCell(row: $0 / 5, column: $0 % 5).path(in: r)) }
         case .collections: [9, 19].forEach { p.addPath(MotifSquare(origin: $0).path(in: r)) }
@@ -325,15 +334,16 @@ nonisolated private struct QuoteMark: Shape {
     }
 }
 
-nonisolated private struct Diamond: Shape {
-    let x: CGFloat
+nonisolated private struct Wave: Shape {
+    let trough: CGFloat
+    static let all = [Wave(trough: 20.5), Wave(trough: 35.5)]
+    static let style = StrokeStyle(lineWidth: 6.6, lineCap: .round, lineJoin: .round)
     func path(in _: CGRect) -> Path {
         Path { p in
-            p.move(to: CGPoint(x: x, y: 24))
-            p.addLine(to: CGPoint(x: x + 12, y: 9))
-            p.addLine(to: CGPoint(x: x + 24, y: 24))
-            p.addLine(to: CGPoint(x: x + 12, y: 39))
-            p.closeSubpath()
+            p.move(to: CGPoint(x: 8, y: trough))
+            for k in 1...4 {
+                p.addLine(to: CGPoint(x: 8 + CGFloat(k) * 8, y: k.isMultiple(of: 2) ? trough : trough - 8))
+            }
         }
     }
 }
@@ -375,12 +385,18 @@ nonisolated struct HeartCell: Shape {
     }
 }
 
-nonisolated private struct Dot: Shape {
+nonisolated private struct Drop: Shape {
     let x: CGFloat, y: CGFloat
-    static let parent = Dot(x: 24, y: 15.75)
-    static let children = [Dot(x: 14.75, y: 32.25), Dot(x: 33.25, y: 32.25)]
+    static let width: CGFloat = 19, height: CGFloat = 15.75
+    static let parent = Drop(x: 24, y: 15.125)
+    static let children = [Drop(x: 13.5, y: 32.875), Drop(x: 34.5, y: 32.875)]
     var anchor: UnitPoint { UnitPoint(x: x / 48, y: y / 48) }
     func path(in _: CGRect) -> Path {
-        Path(ellipseIn: CGRect(x: x - 8.5, y: y - 8.5, width: 17, height: 17))
+        Path { p in
+            p.move(to: CGPoint(x: x, y: y + Self.height / 2))
+            p.addLine(to: CGPoint(x: x + Self.width / 2, y: y - Self.height / 2))
+            p.addLine(to: CGPoint(x: x - Self.width / 2, y: y - Self.height / 2))
+            p.closeSubpath()
+        }
     }
 }
