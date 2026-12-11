@@ -134,3 +134,67 @@ enum BackupCodec {
         var version: Int?
     }
 }
+
+nonisolated struct ImportResult: Equatable {
+    var added: Int
+    var merged: Int
+    var allWords: AllWordsBackup?
+}
+
+enum BackupImporter {
+    static func apply(_ backup: VocabBackup, to context: ModelContext) -> ImportResult {
+        let wasEmpty = ((try? context.fetchCount(FetchDescriptor<Word>())) ?? 0) == 0
+        var added = 0, merged = 0
+        for b in backup.words {
+            if let existing = Word.find(b.text, in: context) {
+                WordMerge.take(b, into: existing)
+                merged += 1
+            } else {
+                insert(b, into: context)
+                added += 1
+            }
+        }
+        for b in backup.words {
+            guard let w = Word.find(b.text, in: context) else { continue }
+            for target in b.links {
+                if let other = Word.find(target, in: context) { WordMerge.link(w, other) }
+            }
+        }
+        let collections = (try? context.fetch(FetchDescriptor<WordCollection>())) ?? []
+        for cb in backup.collections {
+            let c = collections.first { cb.isFavorites ? $0.isFavorites : (!$0.isFavorites && $0.name == cb.name) }
+                ?? create(cb, in: context)
+            for text in cb.words {
+                guard let w = Word.find(text, in: context), !w.collections.contains(where: { $0 === c }) else { continue }
+                w.collections.append(c)
+            }
+        }
+        try? context.save()
+        return ImportResult(added: added, merged: merged, allWords: wasEmpty ? backup.allWords : nil)
+    }
+
+    private static func insert(_ b: WordBackup, into context: ModelContext) {
+        let w = Word(text: b.text, senses: b.senses, createdAt: b.createdAt)
+        context.insert(w)
+        w.details = b.details
+        w.curated = b.curated
+        w.origin = b.origin
+        if let quiz = b.quiz { w.quiz = quiz }
+        w.mnemonic = b.mnemonic
+        w.stability = b.study.stability
+        w.difficulty = b.study.difficulty
+        w.due = b.study.due
+        w.lastReview = b.study.lastReview
+        w.reps = b.study.reps
+        w.lapses = b.study.lapses
+    }
+
+    private static func create(_ cb: CollectionBackup, in context: ModelContext) -> WordCollection {
+        let c = WordCollection(name: cb.name, createdAt: cb.createdAt, order: cb.order, isFavorites: cb.isFavorites)
+        c.colorKey = cb.colorKey
+        c.sortKey = cb.sortKey
+        c.wordOrder = cb.wordOrder
+        context.insert(c)
+        return c
+    }
+}
