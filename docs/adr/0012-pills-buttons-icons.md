@@ -57,6 +57,7 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **The AI's mark is the "Classic" four-point sparkle, coloured like the word page motifs.** Its sides are arcs cut in from the corners of its square (picked in docs/explorations/ai-sparkle-picker.html). It is filled the `SectionMotif` way: violet, light at the top left to deep at the bottom right, lifted toward white in dark mode. The points reach 87.5% of `size`, so a size about a fifth larger than the text beside it matches a glyph's ink. `pulsing` dims and restores it (0.7 s, to 0.4) while the AI works and stays still under Reduce Motion; `muted` draws it flat in faint ink for marks that only say "the AI wrote this". (`AISparkle`)
 - **The sparkle's violet runs B488F2 to 62259F in light mode.** Dark mode uses the pale and deep ends of the same family lifted 15% and 25% toward white (E8D5FF to 9D6EDD). (`AISparkle.sweep`)
 - **Inline in text, the sparkle is a 20 pt template image.** Set inside a line with `Text(Image)` it takes the text's foreground style; 20 pt is about a fifth over 22 pt text's letters, the same sizing rule as `size`. (`AISparkle.glyph`)
+- **AI work pulses one way (2026-12-11).** While AI is working, the sparkle and the quiz card's skeleton share one pulse: opacity to 0.4 and back, 0.7s each way, ease-in-out, repeating; paused under Reduce Motion. The skeleton had its own copy pulsing to 0.45. (`WorkingPulse`, `AISparkle`, `QuizSkeleton`)
 
 ## Consequences
 

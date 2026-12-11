@@ -6,24 +6,11 @@ struct AISparkle: View {
     var muted = false
     var tint: Color? = nil
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dim = false
-
     var body: some View {
         SparkleShape()
             .fill(tint.map { AnyShapeStyle($0) } ?? (muted ? AnyShapeStyle(Color.ink3) : AnyShapeStyle(Self.sweep)))
             .frame(width: size, height: size)
-            .opacity(dim ? 0.4 : 1)
-            .task(id: pulsing) {
-                guard pulsing, !reduceMotion else {
-                    if dim { withAnimation(.strongEaseOut(0.2)) { dim = false } }
-                    return
-                }
-                while !Task.isCancelled {
-                    withAnimation(.easeInOut(duration: 0.7)) { dim.toggle() }
-                    try? await Task.sleep(for: .seconds(0.7))
-                }
-            }
+            .workingPulse(pulsing)
             .accessibilityHidden(true)
     }
 
@@ -37,6 +24,35 @@ struct AISparkle: View {
                     blue: CGFloat(v & 0xFF) / 255, alpha: 1)
         }
         return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? ui(dark) : ui(light) })
+    }
+}
+
+struct WorkingPulse: ViewModifier {
+    var active: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dim = false
+
+    static let low = 0.4
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(dim ? Self.low : 1)
+            .task(id: active) {
+                guard active, !reduceMotion else {
+                    if dim { withAnimation(.strongEaseOut(0.2)) { dim = false } }
+                    return
+                }
+                while !Task.isCancelled {
+                    withAnimation(.easeInOut(duration: 0.7)) { dim.toggle() }
+                    try? await Task.sleep(for: .seconds(0.7))
+                }
+            }
+    }
+}
+
+extension View {
+    func workingPulse(_ active: Bool = true) -> some View {
+        modifier(WorkingPulse(active: active))
     }
 }
 

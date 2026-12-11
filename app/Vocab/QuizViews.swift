@@ -53,9 +53,6 @@ struct QuizCard: View {
 }
 
 private struct QuizSkeleton: View {
-    @State private var dim = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             ForEach([0.92, 0.8, 0.55], id: \.self) { f in
@@ -65,14 +62,7 @@ private struct QuizSkeleton: View {
                 .frame(height: 26)
             }
         }
-        .opacity(dim ? 0.45 : 1)
-        .task {
-            guard !reduceMotion else { return }
-            while !Task.isCancelled {
-                withAnimation(.easeInOut(duration: 0.7)) { dim.toggle() }
-                try? await Task.sleep(for: .seconds(0.7))
-            }
-        }
+        .workingPulse()
         .accessibilityHidden(true)
     }
 }
