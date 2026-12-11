@@ -13,6 +13,7 @@ struct AskView: View {
     var warm = false
     var clearBackground = false
     var onThinking: ((Bool) -> Void)? = nil
+    var onDictation: ((Dictation?) -> Void)? = nil
     var onSettled: ((Bool) -> Void)? = nil
     var onAddKey: (() -> Void)? = nil
     var onFocus: ((Bool) -> Void)? = nil
@@ -325,6 +326,7 @@ struct AskView: View {
         .coordinateSpace(.named(Self.space))
         .background((clearBackground ? Color.clear : Theme.page).ignoresSafeArea(edges: .bottom))
         .onChange(of: thinking) { _, now in onThinking?(now) }
+        .onChange(of: dictation.isRecording) { _, on in onDictation?(on ? dictation : nil) }
         .onChange(of: answering) { _, now in if !now { onSettled?(error == nil) } }
         .task(id: tokens.first?.born) {
             guard let born = tokens.first?.born else { revealing = false; return }
@@ -649,13 +651,12 @@ struct AskView: View {
                     if !dictation.isRecording { dictationBase = question.trimmingCharacters(in: .whitespaces) }
                     Task { await dictation.toggle() }
                 } label: {
-                    Image(systemName: dictation.isRecording ? "waveform" : "mic")
+                    Image(systemName: "mic")
                         .font(.system(size: 20, weight: .semibold))
-                        .symbolEffect(.variableColor.iterative, isActive: dictation.isRecording)
-                        .contentTransition(.symbolEffect(.replace))
-                        .foregroundStyle(.ink)
+                        .foregroundStyle(dictation.isRecording ? Theme.page : Color.ink)
                         .frame(width: 48, height: 48)
-                        .background(Theme.control, in: Circle())
+                        .background(dictation.isRecording ? Color.ink : Theme.control, in: Circle())
+                        .animation(.easeOut(duration: 0.15), value: dictation.isRecording)
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel(dictation.isRecording ? "Stop dictation" : "Dictate")
@@ -683,9 +684,9 @@ struct AskView: View {
                 Button { ask(question) } label: {
                     Image(systemName: "arrow.up")
                         .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(canSend ? Theme.page : Color.ink)
+                        .foregroundStyle(canSend ? Theme.aiKeyInk : Color.ink)
                         .frame(width: 48, height: 48)
-                        .background(canSend ? Color.ink : Theme.control, in: Circle())
+                        .background(canSend ? Theme.aiKey : Theme.control, in: Circle())
                         .animation(.easeOut(duration: 0.15), value: canSend)
                 }
                 .buttonStyle(PressStyle())
@@ -1448,6 +1449,7 @@ struct AskPanel: View, Equatable {
     var warm = false
     var clearBackground = false
     var onThinking: ((Bool) -> Void)? = nil
+    var onDictation: ((Dictation?) -> Void)? = nil
     var onSettled: ((Bool) -> Void)? = nil
     var onAddKey: (() -> Void)? = nil
     var onFocus: ((Bool) -> Void)? = nil
@@ -1463,7 +1465,8 @@ struct AskPanel: View, Equatable {
     var body: some View {
         AskView(word: word, subject: subject, onPull: onPull, onPullEnd: onPullEnd, onClose: onClose,
                 revealed: revealed, opening: opening, onPick: onPick, warm: warm,
-                clearBackground: clearBackground, onThinking: onThinking, onSettled: onSettled, onAddKey: onAddKey,
+                clearBackground: clearBackground, onThinking: onThinking, onDictation: onDictation,
+                onSettled: onSettled, onAddKey: onAddKey,
                 onFocus: onFocus, minimumWait: minimumWait, underlap: underlap, underEdge: underEdge)
             .id(word?.text ?? subject.map { "about:" + $0 } ?? "")
     }

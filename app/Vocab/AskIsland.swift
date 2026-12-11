@@ -10,6 +10,7 @@ struct AskIsland: View {
     let landed: Int
     let away: Double
     let thinking: Bool
+    var voice: Dictation? = nil
     var inSheet = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -19,6 +20,7 @@ struct AskIsland: View {
     @State private var bump = false
     @State private var wordShown = false
     @State private var thinkShown = false
+    @State private var listenShown = false
     @State private var contentReady = false
     @State private var thinkAt = Date.distantPast
     @State private var screenWidth: CGFloat = 393
@@ -26,7 +28,7 @@ struct AskIsland: View {
     @State private var landing = false
     @State private var landTask: Task<Void, Never>?
 
-    private enum Stage { case rest, invite, word, thinking }
+    private enum Stage { case rest, invite, word, thinking, listening }
 
     private static let lead = "Ask about"
     private static let thinkingLabel = "Thinking"
@@ -34,9 +36,6 @@ struct AskIsland: View {
     private static let notchBottom: CGFloat = 32
     private static let small = UIFont.systemFont(ofSize: 13, weight: .semibold)
     private static let large = UIFont.systemFont(ofSize: 15, weight: .semibold)
-    private static let lavender = Color(red: 0xE8 / 255, green: 0xD5 / 255, blue: 0xFF / 255)
-    private static let violet = Color(red: 0xB4 / 255, green: 0x88 / 255, blue: 0xF2 / 255)
-    private static let deep = Color(red: 0x9D / 255, green: 0x6E / 255, blue: 0xDD / 255)
 
     var body: some View {
         let rest = geometry.rest
@@ -67,6 +66,10 @@ struct AskIsland: View {
                     .position(x: rest.midX, y: (Self.notchBottom + peekBottom) / 2)
                     .opacity(thinkShown ? 1 - away : 0)
                     .blur(radius: reduceMotion ? 0 : thinkShown ? 3 * away : 3)
+                IslandRipple(voice: voice)
+                    .position(x: rest.midX, y: (Self.notchBottom + peekBottom) / 2)
+                    .opacity(listenShown ? 1 - away : 0)
+                    .blur(radius: reduceMotion ? 0 : listenShown ? 3 * away : 3)
             }
         }
         .ignoresSafeArea()
@@ -85,8 +88,9 @@ struct AskIsland: View {
         }
         .onChange(of: thinking) { _, now in
             if now { thinkAt = .now }
-            swap(now)
+            swap()
         }
+        .onChange(of: voice != nil) { swap() }
     }
 
     private var frameSize: CGSize {
@@ -95,9 +99,9 @@ struct AskIsland: View {
         switch stage {
         case .rest: break
         case .invite: w = min(w + 2 * wing, maxWidth)
-        case .word, .thinking:
+        case .word, .thinking, .listening:
             let shown = 1 - away
-            let target = stage == .word ? Self.width(word, Self.large) + 56 : Self.thinkingWidth + 48
+            let target = stage == .thinking ? Self.thinkingWidth + 48 : Self.width(word, Self.large) + 56
             w = r.width + (min(max(156, target), maxWidth) - r.width) * shown
             h = r.height + 32 * shown
         }
@@ -117,7 +121,7 @@ struct AskIsland: View {
 
     private static var thinkingWidth: CGFloat { sparkle + 6 + width(thinkingLabel, large) }
 
-    private var contentStage: Stage { thinking ? .thinking : word.isEmpty ? .rest : .word }
+    private var contentStage: Stage { thinking ? .thinking : voice != nil ? .listening : word.isEmpty ? .rest : .word }
 
     private var thinkingRow: some View {
         HStack(spacing: 6) {
@@ -135,16 +139,22 @@ struct AskIsland: View {
     private func showContent() {
         contentReady = true
         withAnimation(.strongEaseOut(0.2)) {
-            if thinking { thinkShown = true } else { wordShown = true }
+            switch contentStage {
+            case .thinking: thinkShown = true
+            case .listening: listenShown = true
+            default: wordShown = true
+            }
         }
     }
 
-    private func swap(_ on: Bool) {
+    private func swap() {
         swapTask?.cancel()
         guard open, contentReady else { return }
         swapTask = Task {
             withAnimation(.strongEaseOut(0.12)) {
-                if on { wordShown = false } else { thinkShown = false }
+                wordShown = false
+                thinkShown = false
+                listenShown = false
             }
             if geometry.hasIsland {
                 withAnimation(.spring(duration: 0.5, bounce: reduceMotion ? 0 : 0.18)) { stage = contentStage }
@@ -195,17 +205,22 @@ struct AskIsland: View {
                 .position(x: size.width / 2, y: rest.height + (size.height - rest.height) / 2)
                 .opacity(thinkShown ? 1 - away : 0)
                 .blur(radius: reduceMotion ? 0 : thinkShown ? 3 * away : 3)
+            IslandRipple(voice: voice)
+                .position(x: size.width / 2, y: rest.height + (size.height - rest.height) / 2)
+                .opacity(listenShown ? 1 - away : 0)
+                .blur(radius: reduceMotion ? 0 : listenShown ? 3 * away : 3)
         }
         .frame(width: size.width, height: size.height)
         .clipShape(RoundedRectangle(cornerRadius: min(size.height / 2, 24), style: .continuous))
     }
 
     private func lampGlow(width: CGFloat) -> some View {
-        Ellipse()
+        let p = Theme.aiGlow(light: false)
+        return Ellipse()
             .fill(EllipticalGradient(stops: [
-                .init(color: Self.lavender.opacity(0.9), location: 0),
-                .init(color: Self.violet.opacity(0.5), location: 0.35),
-                .init(color: Self.deep.opacity(0.15), location: 0.7),
+                .init(color: p.hi.opacity(0.9), location: 0),
+                .init(color: p.mid.opacity(0.5), location: 0.35),
+                .init(color: p.low.opacity(0.15), location: 0.7),
                 .init(color: .clear, location: 1)
             ]))
             .frame(width: width * 1.5, height: 32)
@@ -231,6 +246,7 @@ struct AskIsland: View {
                 content = false
                 wordShown = false
                 thinkShown = false
+                listenShown = false
             }
             withAnimation(.easeOut(duration: 0.2)) { lamp = false }
             guard await pause(0.1) else { return }
@@ -246,7 +262,7 @@ struct AskIsland: View {
             showContent()
             return
         }
-        if stage == .word || stage == .thinking {
+        if stage == .word || stage == .thinking || stage == .listening {
             withAnimation(.spring(duration: 0.5, bounce: 0.18)) { stage = contentStage }
             showContent()
             return

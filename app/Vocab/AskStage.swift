@@ -74,6 +74,7 @@ struct AskStage<Card: View>: View {
     @State private var leaving = false
     @State private var dark = false
     @State private var typing = false
+    @State private var voice: Dictation?
 
     init(progress: Double, lift: CGFloat, open: Bool, opening: AskOpening, card: AskCard, source: AskSource?,
          landed: Int = 0, inSheet: Bool = false, bottomInset: CGFloat = 0,
@@ -133,7 +134,7 @@ struct AskStage<Card: View>: View {
             AskIsland(geometry: island, inviting: crossed && !open, open: open, word: source?.islandWord ?? "",
                       peekBottom: card.parkedBottom + lift, landed: landed,
                       away: back(over: AskStageSpan.word), thinking: open && phase == .thinking,
-                      inSheet: inSheet)
+                      voice: open ? voice : nil, inSheet: inSheet)
                 .opacity(island.hasIsland ? 1 : 1 - Backdrop.fog * typingFog)
                 .blur(radius: island.hasIsland ? 0 : Backdrop.blur * typingFog)
         }
@@ -172,7 +173,7 @@ struct AskStage<Card: View>: View {
             AskPanel(word: source.word, subject: source.subject, opening: source.opening, revealed: open,
                      onPull: source.onPull, onPullEnd: source.onPullEnd, onClose: source.onClose,
                      onPick: source.onPick, warm: source.warm || open, clearBackground: true,
-                     onThinking: thinking, onSettled: settled, onAddKey: source.onAddKey, onFocus: focusChanged,
+                     onThinking: thinking, onDictation: { voice = $0 }, onSettled: settled, onAddKey: source.onAddKey, onFocus: focusChanged,
                      minimumWait: AskStageSpan.minimumWait,
                      underlap: card.peek + AskStageSpan.gap, underEdge: card.peek)
                 .equatable()

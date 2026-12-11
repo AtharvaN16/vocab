@@ -7,6 +7,8 @@ final class Dictation {
     private(set) var transcript = ""
     private(set) var error: String?
     private(set) var level: Float = 0
+    private var quiet: Float?
+    private var probe = 0
 
     private let engine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -38,8 +40,10 @@ final class Dictation {
             self.request = request
 
             level = 0
-            Self.installTap(on: engine.inputNode, feeding: request) { [weak self] heard in
+            quiet = nil
+            Self.installTap(on: engine.inputNode, feeding: request) { [weak self] decibels in
                 guard let self, self.isRecording else { return }
+                let heard = self.loudness(decibels)
                 self.level += (heard - self.level) * (heard > self.level ? 0.6 : 0.2)
             }
             engine.prepare()
@@ -77,18 +81,31 @@ final class Dictation {
         let format = input.outputFormat(forBus: 0)
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             request.append(buffer)
-            let heard = loudness(buffer)
+            let heard = decibels(buffer)
             Task { @MainActor in level(heard) }
         }
     }
 
-    nonisolated private static func loudness(_ buffer: AVAudioPCMBuffer) -> Float {
-        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
+    private func loudness(_ decibels: Float) -> Float {
+        guard decibels > Self.silence else { return 0 }
+        let floor = min(decibels, quiet.map { $0 + (decibels - $0) * Self.floorRise } ?? decibels)
+        quiet = floor
+        probe += 1
+        if probe % 10 == 0 { print("[ripple] dB=\(decibels) floor=\(floor)") }
+        return min(1, max(0, (decibels - floor - Self.speechStart) / Self.speechRange))
+    }
+
+    private static let silence: Float = -90
+    private static let floorRise: Float = 0.002
+    private static let speechStart: Float = 6
+    private static let speechRange: Float = 24
+
+    nonisolated private static func decibels(_ buffer: AVAudioPCMBuffer) -> Float {
+        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return -.infinity }
         let count = Int(buffer.frameLength)
         var sum: Float = 0
         for i in 0..<count { sum += samples[i] * samples[i] }
-        let decibels = 20 * log10(max(sqrt(sum / Float(count)), 1e-6))
-        return min(1, max(0, (decibels + 50) / 35))
+        return 20 * log10(max(sqrt(sum / Float(count)), 1e-6))
     }
 
     nonisolated private static func recognize(
