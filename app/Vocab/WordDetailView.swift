@@ -176,6 +176,13 @@ struct WordDetailView: View {
         .bottomSheet(item: $collecting, size: .tall) { AddToCollectionView(word: $0) }
         .interactiveDismissDisabled(editing)
         .task { await loadDetails() }
+        .onAppear { MeaningSorter.open.insert(word.text.lowercased()) }
+        .onDisappear {
+            MeaningSorter.open.remove(word.text.lowercased())
+            guard !(word.curated?.guessedExamples.isEmpty ?? true) else { return }
+            MeaningSorter.enqueue(word.text)
+            Task { await MeaningSorter.sweep(context) }
+        }
         #if DEBUG
         .task { await demoEdit() }
         #endif

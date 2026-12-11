@@ -219,7 +219,10 @@ struct DeckView: View {
             await debugHooks()
         }
         .task { await backfillDetails(); await backfillPronunciations() }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { commitDeletes(now: true) } }
+        .task { await MeaningSorter.sweep(context) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { commitDeletes(now: true) } else { Task { await MeaningSorter.sweep(context) } }
+        }
         .pageOverlayHost()
         .toastHost(toaster)
     }
