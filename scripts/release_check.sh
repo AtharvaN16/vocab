@@ -25,6 +25,9 @@ check "app icon set" '/usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundleP
 for flag in seedDemo seedStress forgetDetails slowNet hitchLog layerDump uiTestStore demoWord noBackfill BreakUI "Not in PoC"; do
   check "debug-only \"$flag\" not in the binary" '! strings -a $bin | grep -q -- "$flag"'
 done
+for url in $(grep -oE 'https://[^"]+' $root/app/Vocab/SupportLinks.swift); do
+  check "$url is live" '[[ "$(curl -s -o /dev/null -w "%{http_code}" -L --max-time 15 $url)" == "200" ]]'
+done
 echo "info version $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' $plist) build $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' $plist), name $(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' $plist)"
 echo "info $(grep -c 'warning:' $dd/build.log) compiler warnings"
 exit $failed

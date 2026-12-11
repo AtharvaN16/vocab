@@ -80,6 +80,12 @@ struct MenuView: View {
             }
             #endif
 
+            section("About", footer: SupportLinks.version) {
+                aboutLink("Privacy Policy", systemImage: "hand.raised", url: SupportLinks.privacyPolicy)
+                aboutLink("Terms of Use", systemImage: "doc.text", url: SupportLinks.terms)
+                aboutLink("Support", systemImage: "questionmark.circle", url: SupportLinks.support)
+            }
+
             Text("Definitions from Wiktionary, available under CC BY-SA 4.0.")
                 .font(.footnote).foregroundStyle(.ink4)
                 .padding(.horizontal, 16)
@@ -177,6 +183,18 @@ struct MenuView: View {
             .font(.title3)
             .foregroundStyle(on ? AnyShapeStyle(Color.ink) : AnyShapeStyle(Color.ink4))
             .contentTransition(.identity)
+    }
+
+    private func aboutLink(_ title: String, systemImage: String, url: URL) -> some View {
+        Link(destination: url) {
+            MenuRow(systemImage: systemImage, title: title) {
+                Image(systemName: "arrow.up.right")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.ink4)
+            }
+            .background(Theme.row, in: Self.rowShape)
+        }
+        .buttonStyle(PressStyle(pressedScale: 0.97))
+        .accessibilityHint("Opens in Safari")
     }
 
     private var chevron: some View {

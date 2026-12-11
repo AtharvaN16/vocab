@@ -32,3 +32,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0024 | [Backup file, SchemaV1 and the road to iCloud sync](0024-icloud-sync-and-backup.md) | 32 |
 | 0025 | [Privacy manifest](0025-privacy-manifest.md) | 5 |
 | 0026 | [Dark mode only](0026-dark-only.md) | 4 |
+| 0027 | [Privacy policy, terms and support pages](0027-legal-pages-and-support-links.md) | 4 |

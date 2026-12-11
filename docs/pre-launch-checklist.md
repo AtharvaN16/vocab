@@ -33,7 +33,7 @@ No issues for these. Do them in the last week.
 - [ ] Release build checked: `scripts/release_check.sh` passes (no Groq key, no debug flags or `BreakUI`, privacy manifest and icon bundled, export compliance declared; all passed 2026-12-11), then a Release build used on the phone.
 - [ ] Version set to 1.0 (`MARKETING_VERSION` in `app/project.yml`, now 0.1).
 - [ ] TestFlight build installed and used for a few days.
-- [ ] Privacy policy page and support URL (both required by App Store Connect).
+- [ ] Privacy policy, terms and support pages live at `antar.dev/rune/{privacy,tos,support}` (drafts in `docs/legal/`, [ADR 0027](adr/0027-legal-pages-and-support-links.md)); dates set; privacy and support URLs entered in App Store Connect. `release_check.sh` fails until all three answer.
 - [ ] App Store privacy answers match the privacy manifest: Data Not Linked to You → Search History, Other User Content; no tracking ([ADR 0025](adr/0025-privacy-manifest.md)).
 - [ ] Listing: name, subtitle, description, keywords, category, age rating.
 - [ ] Screenshots for the required iPhone sizes.
