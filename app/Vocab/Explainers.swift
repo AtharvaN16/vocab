@@ -249,7 +249,7 @@ nonisolated enum ExamplePrompt {
         for raw in text.components(separatedBy: .newlines) {
             var line = raw.trimmingCharacters(in: .whitespaces)
             line = line.replacingOccurrences(of: #"^([-•*]|\d+[.)])\s*"#, with: "", options: .regularExpression)
-            var index: Int?
+            var index: Int? = meanings == 1 ? 0 : nil
             if let m = line.firstMatch(of: /^\(([a-z])\)\s*/) {
                 let i = Int(m.1.unicodeScalars.first!.value) - 97
                 if i >= 0, i < meanings { index = i }

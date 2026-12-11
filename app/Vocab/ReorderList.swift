@@ -5,6 +5,7 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
     var spacing: CGFloat = 24
     var quiet = false
     var focus: Item.ID? = nil
+    var grips = true
     @Binding var dragging: Bool
     let onMove: (_ from: Int, _ to: Int) -> Void
     @ViewBuilder let row: (Item) -> Row
@@ -24,7 +25,7 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
             ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                 let lifted = active == item.id
                 HStack(alignment: .top, spacing: 6) {
-                    handle(item)
+                    if grips { handle(item) }
                     row(item)
                 }
                 .contentShape(Rectangle())
@@ -43,8 +44,12 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
                 .animation(lifted ? nil : Self.slide, value: target)
                 .zIndex(lifted || (quiet && item.id == focus) ? 1 : 0)
                 .accessibilityElement(children: .contain)
-                .accessibilityAction(named: "Move up") { if i > 0 { onMove(i, i - 1) } }
-                .accessibilityAction(named: "Move down") { if i < items.count - 1 { onMove(i, i + 1) } }
+                .accessibilityActions {
+                    if grips {
+                        Button("Move up") { if i > 0 { onMove(i, i - 1) } }
+                        Button("Move down") { if i < items.count - 1 { onMove(i, i + 1) } }
+                    }
+                }
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: pickups)
@@ -61,7 +66,7 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
     }
 
     private func hold(_ item: Item) -> RowHold {
-        RowHold(enabled: focus != item.id, onLift: { lift(item) }, onChanged: { travel in
+        RowHold(enabled: grips && focus != item.id, onLift: { lift(item) }, onChanged: { travel in
             guard let from = items.firstIndex(where: { $0.id == item.id }) else { return }
             lift(item)
             guard active == item.id else { return }

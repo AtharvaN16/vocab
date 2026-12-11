@@ -80,6 +80,7 @@ struct WordDetailView: View {
         var pageHeight: CGFloat = 0
         var letter: Int? = nil
         var hangs = false
+        var sub = false
     }
     struct RedoJob: Equatable { let style: RedoStyle; let token: Int; let started: Date }
     @State private var removeCount = 0
@@ -422,14 +423,9 @@ struct WordDetailView: View {
                     let row = args.firstIndex(of: "-demoRedoRow").flatMap { args[safe: $0 + 1] }.flatMap(Int.init) ?? 0
                     let ids = id == "usage" ? c.examples.map(\.id) : c.senses.map(\.id)
                     if let target = ids[safe: row] {
-                        var letter: Int?
-                        var hangs = false
-                        if id == "usage", c.senses.count > 1, let ex = c.examples.first(where: { $0.id == target }),
-                           let at = ex.senseID.flatMap({ sid in c.senses.firstIndex { $0.id == sid } }) {
-                            let first = c.examples.first { $0.senseID == ex.senseID }?.id == target
-                            if first { letter = at } else { hangs = true }
-                        }
-                        openRedo(target, letter: letter, hangs: hangs)
+                        let hangs = id == "usage" && c.senses.count > 1
+                            && c.examples.first(where: { $0.id == target })?.senseID.map { sid in c.senses.contains { $0.id == sid } } == true
+                        openRedo(target, hangs: hangs, sub: id == "usage")
                         if let i = args.firstIndex(of: "-demoRedoDraft"), let text = args[safe: i + 1] {
                             try? await Task.sleep(for: .seconds(1.2))
                             redoDraft = text
@@ -1070,6 +1066,7 @@ struct WordDetailView: View {
     }
 
     private static let editFont = Font.system(size: 18, weight: .medium)
+    private static let subEditFont = Font.system(size: 16, weight: .medium)
 
     private func rowIcon<Glyph: Shape>(_ label: String, _ glyph: Glyph, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -1085,28 +1082,32 @@ struct WordDetailView: View {
     }
 
     @ViewBuilder
-    private func editRow(_ id: UUID, _ text: Text, letter: Int? = nil, hangs: Bool = false, grip: Bool = true,
+    private func editRow(_ id: UUID, _ text: Text, letter: Int? = nil, hangs: Bool = false, sub: Bool = false, grip: Bool = true,
                          current: String, remove label: String, onRemove: @escaping () -> Void) -> some View {
         let hideTools = toolsWaiting.contains(id)
         if rewriting == id {
-            entryField($rewriteDraft, placeholder: "") { saveRewrite(id) }
-                .background { RaisedPlate().padding(.leading, grip ? -32 : -12) }
-                .transition(soft)
+            Self.hung(hangs) {
+                entryField($rewriteDraft, placeholder: "") { saveRewrite(id) }
+                    .background { RaisedPlate().padding(.leading, grip ? -32 : -12) }
+            }
+            .transition(soft)
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                rowText(id, text, letter: letter, hangs: hangs)
+                rowText(id, text, letter: letter, hangs: hangs, sub: sub)
                     .opacity(redo?.id == id && redo?.rect != .zero ? 0 : 1)
                 .padding(.top, 9)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { trackRow(id, $0) }
-                HStack(spacing: 0) {
-                    rowIcon("Edit", EditIcon()) { startRewrite(id, current) }
-                    rowIcon(label, TrashIcon(), action: onRemove)
-                    if id != Self.originRowID {
-                        rowIcon("Rewrite with AI", RedoIcon()) { openRedo(id, letter: letter, hangs: hangs) }
+                Self.hung(hangs, alignment: .center) {
+                    HStack(spacing: 0) {
+                        rowIcon("Edit", EditIcon()) { startRewrite(id, current) }
+                        rowIcon(label, TrashIcon(), action: onRemove)
+                        if id != Self.originRowID {
+                            rowIcon("Rewrite with AI", RedoIcon()) { openRedo(id, letter: letter, hangs: hangs, sub: sub) }
+                        }
                     }
+                    .padding(.leading, -16)
                 }
-                .padding(.leading, -16)
                 .opacity(hideTools ? 0 : 1)
                 .offset(y: hideTools ? 4 : 0)
                 .blur(radius: hideTools ? 2 : 0)
@@ -1115,20 +1116,15 @@ struct WordDetailView: View {
         }
     }
 
-    private func rowText(_ id: UUID, _ text: Text, letter: Int?, hangs: Bool) -> some View {
+    private func rowText(_ id: UUID, _ text: Text, letter: Int?, hangs: Bool, sub: Bool = false) -> some View {
         let lit = redoing == id
         let thinking = redoJobs[id] != nil
-        let body = text.font(Self.editFont)
+        let body = text.font(sub ? Self.subEditFont : Self.editFont)
         return Group {
             if let letter {
                 Self.lettered(letter) { body }
-            } else if hangs {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("(m)").font(.system(size: 15, weight: .regular)).hidden()
-                    body
-                }
             } else {
-                body
+                Self.hung(hangs) { body }
             }
         }
         .textRenderer(WordHighlight(fill: Theme.highlight, elapsed: written[id] ?? WordHighlight.all,
@@ -1136,8 +1132,21 @@ struct WordDetailView: View {
         .opacity(thinking ? 0.4 : 1)
         .blur(radius: thinking && !reduceMotion ? 1.5 : 0)
         .animation(thinking ? .timingCurve(0.77, 0, 0.175, 1, duration: 0.6) : .strongEaseOut(0.25), value: thinking)
-        .foregroundStyle(lit ? Color.ink : Color.ink3)
+        .foregroundStyle(lit ? Color.ink : sub ? Color.ink4 : Color.ink3)
         .animation(.easeInOut(duration: lit ? 0.45 : 0.7), value: lit)
+    }
+
+    @ViewBuilder
+    private static func hung<Content: View>(_ on: Bool, alignment: VerticalAlignment = .firstTextBaseline,
+                                            @ViewBuilder _ content: () -> Content) -> some View {
+        if on {
+            HStack(alignment: alignment, spacing: 6) {
+                Text("(m)").font(.system(size: 15, weight: .regular)).hidden()
+                content()
+            }
+        } else {
+            content()
+        }
     }
 
     private func redoText(_ target: (example: Bool, text: String, meaning: String?)) -> Text {
@@ -1174,7 +1183,7 @@ struct WordDetailView: View {
                     .allowsHitTesting(f.open)
                 if f.rect != .zero, let target = redoTarget(f.id) {
                     Color.clear.overlay(alignment: .topLeading) {
-                        rowText(f.id, redoText(target), letter: f.letter, hangs: f.hangs)
+                        rowText(f.id, redoText(target), letter: f.letter, hangs: f.hangs, sub: f.sub)
                             .frame(width: f.local.width, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, f.local.minY)
@@ -1256,14 +1265,14 @@ struct WordDetailView: View {
         return nil
     }
 
-    private func openRedo(_ id: UUID, letter: Int? = nil, hangs: Bool = false) {
+    private func openRedo(_ id: UUID, letter: Int? = nil, hangs: Bool = false, sub: Bool = false) {
         guard !typingEntry, redoTarget(id) != nil else { return }
         redoFog = true
         if redo?.id == id {
             redo?.open = true
             return
         }
-        var f = RedoFocus(id: id, letter: letter, hangs: hangs)
+        var f = RedoFocus(id: id, letter: letter, hangs: hangs, sub: sub)
         f.pageHeight = pageFrame.height
         if let frame = rowFrames.all[id] {
             f.rect = Self.textRect(frame)
@@ -1431,37 +1440,35 @@ struct WordDetailView: View {
     private var usageEditor: some View {
         let c = editList
         let lettered = c.senses.count > 1
-        let groups = c.examples.isEmpty ? []
-            : c.exampleGroups().filter { $0.senseID != nil || !$0.examples.isEmpty || c.senses.isEmpty }
+        let groups = c.exampleGroups().filter { $0.senseID != nil || !$0.examples.isEmpty }
         return VStack(alignment: .leading, spacing: 18) {
-            if c.examples.isEmpty && writingInto != .usage {
+            if c.examples.isEmpty && c.senses.isEmpty && writingInto != .usage {
                 emptyEditNote("No examples added yet.")
             }
             VStack(alignment: .leading, spacing: 24) {
                 ForEach(groups.map { $0.senseID }, id: \.self) { senseID in
                     let group = groups.first { $0.senseID == senseID } ?? (senseID: senseID, examples: [])
                     let at = senseID.flatMap { id in c.senses.firstIndex { $0.id == id } }
-                    let letter = lettered ? at : nil
+                    let nested = at != nil
+                    let hangs = lettered && nested
                     VStack(alignment: .leading, spacing: 8) {
+                        if let at {
+                            meaningHeader(c.senses[at], letter: lettered ? at : nil)
+                        }
                         if !group.examples.isEmpty {
-                        ReorderList(items: group.examples, quiet: focusing, focus: rewriting ?? redoing, dragging: $reordering,
-                                    onMove: { from, to in
-                            let id = group.examples[from].id
-                            mutate(animated: false) { $0.moveExample(id, toIndexInGroup: to) }
-                        }) { ex in
-                            let quote = Self.highlighting(word.text, in: "“\(ex.text.capitalizedFirst)”")
-                            let first = ex.id == group.examples.first?.id
-                            editRow(ex.id, quote, letter: first ? letter : nil,
-                                    hangs: !first && letter != nil,
-                                    current: ex.text, remove: "Remove example",
-                                    onRemove: {
-                                        removing(ex.text) {
-                                            mutate(keepUndo: true) { $0.examples.removeAll { $0.id == ex.id } }
-                                        }
-                                    })
+                            ReorderList(items: group.examples, quiet: focusing, focus: rewriting ?? redoing, grips: false,
+                                        dragging: $reordering, onMove: { _, _ in }) { ex in
+                                let quote = Self.highlighting(word.text, in: "“\(ex.text.capitalizedFirst)”")
+                                editRow(ex.id, quote, hangs: hangs, sub: nested, grip: false,
+                                        current: ex.text, remove: "Remove example",
+                                        onRemove: {
+                                            removing(ex.text) {
+                                                mutate(keepUndo: true) { $0.examples.removeAll { $0.id == ex.id } }
+                                            }
+                                        })
+                            }
                         }
-                        }
-                        groupAdd(group.senseID, letter: group.examples.isEmpty ? letter : nil)
+                        groupAdd(group.senseID, hangs: hangs, button: c.senses.isEmpty)
                     }
                     .zIndex(group.examples.contains { $0.id == redoing } ? 1 : 0)
                 }
@@ -1472,26 +1479,54 @@ struct WordDetailView: View {
         }
     }
 
+    private func meaningHeader(_ sense: CuratedSense, letter: Int?) -> some View {
+        let text = Text(sense.definition.capitalizedFirst)
+            .font(Self.editFont)
+            .foregroundStyle(.ink3)
+        return HStack(alignment: .top, spacing: 8) {
+            Group {
+                if let letter { Self.lettered(letter) { text } } else { text }
+            }
+            .padding(.top, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            Button { startGroupAdd(sense.id) } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.ink4)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            .padding(.top, -2)
+            .padding(.trailing, -14)
+            .opacity(typingEntry ? 0 : 1)
+            .allowsHitTesting(!typingEntry)
+            .accessibilityLabel(letter.map { "Add example for (\(Self.letter($0)))" } ?? "Add example")
+        }
+        .modifier(quiet(redoing != nil))
+    }
+
+    private func startGroupAdd(_ senseID: UUID?) {
+        entering = nil
+        rewriting = nil
+        entryDraft = ""
+        entryGroup = senseID
+        withAnimation(Self.change) { writingInto = .usage }
+        fieldFocused = true
+    }
+
     @ViewBuilder
-    private func groupAdd(_ senseID: UUID?, letter: Int?) -> some View {
+    private func groupAdd(_ senseID: UUID?, hangs: Bool, button: Bool) -> some View {
         if writingInto == .usage && entryGroup == senseID {
-            entryField($entryDraft, placeholder: "Your example") { addEntry(.usage) }
-                .padding(.leading, 32)
-                .background { RaisedPlate() }
-                .transition(soft)
-        } else if !typingEntry {
-            Button {
-                entering = nil
-                rewriting = nil
-                entryDraft = ""
-                entryGroup = senseID
-                withAnimation(Self.change) { writingInto = .usage }
-                fieldFocused = true
-            } label: {
+            Self.hung(hangs) {
+                entryField($entryDraft, placeholder: "Your example") { addEntry(.usage) }
+            }
+            .background { RaisedPlate() }
+            .transition(soft)
+        } else if button && !typingEntry {
+            Button { startGroupAdd(senseID) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    if let letter {
-                        Text("(\(Self.letter(letter)))").font(.system(size: 15, weight: .regular))
-                    }
                     Text(Image(systemName: "plus")).font(.system(size: 13, weight: .bold))
                     Text("Add")
                 }
@@ -1501,15 +1536,14 @@ struct WordDetailView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle(pressedScale: 0.97))
-            .padding(.leading, 32)
-            .accessibilityLabel(letter.map { "Add example for (\(Self.letter($0)))" } ?? "Add example")
+            .accessibilityLabel("Add example")
             .modifier(quiet(redoing != nil))
             .transition(soft)
         }
     }
 
     private func groupsTheirOwnAdd(_ target: AITarget) -> Bool {
-        target == .usage && !editList.examples.isEmpty
+        target == .usage && (!editList.examples.isEmpty || !editList.senses.isEmpty)
     }
 
     @ViewBuilder

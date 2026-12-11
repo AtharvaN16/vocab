@@ -11,7 +11,7 @@ import Foundation
         let a1 = CuratedExample(text: "a1", senseID: a.id)
         let b1 = CuratedExample(text: "b1", senseID: b.id)
         let a2 = CuratedExample(text: "a2", senseID: a.id)
-        var cur = Curated(senses: [a, b, c], examples: [c1, a1, b1, a2])
+        let cur = Curated(senses: [a, b, c], examples: [c1, a1, b1, a2])
         let g = cur.exampleGroups()
         check(g.count == 4, "groups: 3 senses + loose")
         check(g[0].examples.map(\.text) == ["a1", "a2"], "group a")
@@ -23,10 +23,11 @@ import Foundation
         var n = cur
         n.addExample("loose", to: nil)
         check(n.exampleGroups().last?.examples.map(\.text) == ["loose"], "nil-sense last")
-        cur.moveExample(a2.id, toIndexInGroup: 0)
-        let h = cur.exampleGroups()
-        check(h[0].examples.map(\.text) == ["a2", "a1"], "a reordered")
-        check(h[1].examples.map(\.text) == ["b1"] && h[2].examples.map(\.text) == ["c1"], "others unchanged")
+        let orphan = CuratedExample(text: "o", senseID: nil)
+        let stale = CuratedExample(text: "s", senseID: UUID())
+        let adopted = Curated(senses: [b, a], examples: [orphan, a1, stale]).adoptingLooseExamples
+        check(adopted.examples.map(\.senseID) == [b.id, a.id, b.id], "loose examples join the first meaning")
+        check(Curated(examples: [orphan]).adoptingLooseExamples.examples[0].senseID == nil, "no meanings: stays loose")
         print(fails == 0 ? "PASS" : "FAILED")
         exit(fails == 0 ? 0 : 1)
     }
