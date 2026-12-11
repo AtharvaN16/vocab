@@ -11,7 +11,6 @@ struct GenerateGlow: View {
     let anchor: CGRect
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var scheme
     @State private var canvas: CGRect = .zero
     @State private var shown = false
 
@@ -41,7 +40,7 @@ struct GenerateGlow: View {
                width: anchor.width - 40, height: anchor.height)
     }
 
-    private var tones: HorizonTones { .ai(light: scheme == .light) }
+    private var tones: HorizonTones { .ai }
 
     private func still(size: CGSize) -> HorizonBand {
         let k = size.width / 375

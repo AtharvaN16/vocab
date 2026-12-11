@@ -2,30 +2,28 @@ import SwiftUI
 import AVFoundation
 
 enum Theme {
-    nonisolated private static let pageLight: CGFloat = 0.965, pageDark: CGFloat = 0.0
-    nonisolated static let cardLight: CGFloat = 0.894, cardDark: CGFloat = 0.11
-    static let page = dynamic(light: pageLight, dark: pageDark)
-    static let card = dynamic(light: cardLight, dark: cardDark)
-    static let control = dynamic(light: 0.835, dark: 0.16)
-    static let outline = dynamic(light: 0.76, dark: 0.16)
-    static let quietControl = dynamic(light: 0.874, dark: 0.13)
-    static let sheet = dynamic(light: 1.0, dark: 0.11)
-    static let row = dynamic(light: 0.933, dark: 0.16)
-    static let highlight = dynamic(light: 0.796, dark: 0.21)
-    static let editCard = dynamic(light: 0.941, dark: 0.165)
-    static let cardControl = dynamic(light: 0.835, dark: 0.22)
-    static let cardOutline = dynamic(light: 0.76, dark: 0.251)
-    static let islandInk = dynamic(light: 0.9, dark: 0.9)
-    static let islandShimmer = dynamic(light: 0.54, dark: 0.54)
-    static let islandShimmerPeak = dynamic(light: 0.94, dark: 0.94)
-    static let aiShimmer = dynamic(light: 0.54, dark: 0.54)
-    static let aiShimmerPeak = dynamic(light: 0.07, dark: 0.94)
+    nonisolated private static let pageGrey: CGFloat = 0.0
+    nonisolated static let cardGrey: CGFloat = 0.11
+    static let page = grey(pageGrey)
+    static let card = grey(cardGrey)
+    static let control = grey(0.16)
+    static let outline = grey(0.16)
+    static let quietControl = grey(0.13)
+    static let sheet = grey(0.11)
+    static let row = grey(0.16)
+    static let highlight = grey(0.21)
+    static let editCard = grey(0.165)
+    static let cardControl = grey(0.22)
+    static let cardOutline = grey(0.251)
+    static let islandInk = grey(0.9)
+    static let islandShimmer = grey(0.54)
+    static let islandShimmerPeak = grey(0.94)
+    static let aiShimmer = grey(0.54)
+    static let aiShimmerPeak = grey(0.94)
 
-    nonisolated static func solidTint(_ tint: UIColor, opacity: CGFloat, darkOpacity: CGFloat? = nil) -> Color {
+    nonisolated static func solidTint(_ tint: UIColor, opacity: CGFloat) -> Color {
         Color(uiColor: UIColor { traits in
-            let dark = traits.userInterfaceStyle == .dark
-            let opacity = dark ? (darkOpacity ?? opacity) : opacity
-            let base = dark ? pageDark : pageLight
+            let base = pageGrey
             var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
             tint.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
             func over(_ c: CGFloat) -> CGFloat { base + (c - base) * opacity * a }
@@ -33,30 +31,19 @@ enum Theme {
         })
     }
 
-    static let deleteFill = solidTint(.systemRed, opacity: 0.34, darkOpacity: 0.27)
-    static let deleteInk = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 1, green: 0.482, blue: 0.447, alpha: 1)
-            : UIColor(red: 0.769, green: 0.157, blue: 0.122, alpha: 1)
-    })
+    static let deleteFill = solidTint(.systemRed, opacity: 0.27)
+    static let deleteInk = Color(uiColor: UIColor(red: 1, green: 0.482, blue: 0.447, alpha: 1))
 
-    nonisolated static func aiGlowHex(light: Bool) -> (hi: UInt32, mid: UInt32, low: UInt32) {
-        light ? (0xA092C8, 0x8677B4, 0x8677B4) : (0xE0DBF0, 0xA89ACC, 0x8677B4)
-    }
+    nonisolated static let aiGlowHex: (hi: UInt32, mid: UInt32, low: UInt32) = (0xE0DBF0, 0xA89ACC, 0x8677B4)
 
-    nonisolated static let aiSparkleDeepHex: UInt32 = 0x5E5390
+    nonisolated static let aiGlow: (hi: Color, mid: Color, low: Color) =
+        (Color(uiColor: hex(aiGlowHex.hi)), Color(uiColor: hex(aiGlowHex.mid)), Color(uiColor: hex(aiGlowHex.low)))
 
-    nonisolated static func aiGlow(light: Bool) -> (hi: Color, mid: Color, low: Color) {
-        let (hi, mid, low) = aiGlowHex(light: light)
-        return (Color(uiColor: hex(hi)), Color(uiColor: hex(mid)), Color(uiColor: hex(low)))
-    }
+    static let aiKey = Color(uiColor: hex(aiGlowHex.mid))
+    static let aiKeyInk = grey(0)
 
-    static let aiKey = dynamicHex((aiGlowHex(light: true).mid, aiGlowHex(light: false).mid))
-    static let aiKeyInk = dynamic(light: 1, dark: 0)
-
-    nonisolated private static func dynamic(light: CGFloat, dark: CGFloat) -> Color {
-        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
-            ? UIColor(white: dark, alpha: 1) : UIColor(white: light, alpha: 1) })
+    nonisolated static func grey(_ white: CGFloat) -> Color {
+        Color(uiColor: UIColor(white: white, alpha: 1))
     }
 
     static let wordFont = Font.system(size: 44, weight: .bold)
@@ -77,7 +64,6 @@ enum Theme {
     static let actionShape = Capsule()
     static let cardActionShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
 
-    fileprivate static func ink(light: CGFloat, dark: CGFloat) -> Color { dynamic(light: light, dark: dark) }
 }
 
 struct CardSurface: View {
@@ -89,64 +75,44 @@ struct CardSurface: View {
 }
 
 extension ShapeStyle where Self == Color {
-    static var ink: Color { Theme.ink(light: 0.07, dark: 0.96) }
-    static var ink2: Color { Theme.ink(light: 0.20, dark: 0.80) }
-    static var ink3: Color { Theme.ink(light: 0.35, dark: 0.60) }
-    static var ink4: Color { Theme.ink(light: 0.50, dark: 0.42) }
-    static var ink5: Color { Theme.ink(light: 0.68, dark: 0.26) }
-    static var inkAction: Color { Theme.ink(light: 0.275, dark: 0.70) }
-}
-
-enum Appearance: String, CaseIterable, Identifiable {
-    case system, light, dark
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .system: "System"
-        case .light: "Light"
-        case .dark: "Dark"
-        }
-    }
-    var colorScheme: ColorScheme? {
-        switch self {
-        case .system: nil
-        case .light: .light
-        case .dark: .dark
-        }
-    }
+    static var ink: Color { Theme.grey(0.96) }
+    static var ink2: Color { Theme.grey(0.80) }
+    static var ink3: Color { Theme.grey(0.60) }
+    static var ink4: Color { Theme.grey(0.42) }
+    static var ink5: Color { Theme.grey(0.26) }
+    static var inkAction: Color { Theme.grey(0.70) }
 }
 
 enum Accent {
     case ink, graphite
 
-    private var tones: (UInt32, UInt32) {
+    private var tone: UInt32 {
         switch self {
-        case .ink: (0x121212, 0xF5F5F5)
-        case .graphite: (0x3A3A3C, 0xB8B8BE)
+        case .ink: 0xF5F5F5
+        case .graphite: 0xB8B8BE
         }
     }
 
-    private var glyphs: (UInt32, UInt32) {
+    private var motifDeep: UInt32 {
         switch self {
-        case .ink, .graphite: (0xFFFFFF, 0x000000)
+        case .ink: 0x121212
+        case .graphite: 0x3A3A3C
         }
     }
 
-    var fill: Color { dynamicHex(tones) }
-    var glyph: Color { dynamicHex(glyphs) }
+    var fill: Color { Color(uiColor: hex(tone)) }
+    var glyph: Color { Color(uiColor: hex(0x000000)) }
 
     var gradient: LinearGradient {
-        let (light, dark) = tones
-        let start = (blend(light, 0xF4E9D4, 0.8), blend(dark, 0xF4E9D4, 0.8))
-        return LinearGradient(colors: [dynamicHex(start), dynamicHex(start), fill],
-                              startPoint: .leading, endPoint: .trailing)
+        let start = Color(uiColor: hex(blend(tone, 0xF4E9D4, 0.8)))
+        return LinearGradient(colors: [start, start, fill], startPoint: .leading, endPoint: .trailing)
     }
 
     var motifGradient: LinearGradient {
-        let deep = tones.0
-        let tint = blend(deep, 0xFFFFFF, 0.82)
-        let top = (tint, blend(tint, 0xFFFFFF, 0.15)), bottom = (deep, blend(deep, 0xFFFFFF, 0.25))
-        return LinearGradient(colors: [dynamicHex(top), dynamicHex(bottom)], startPoint: .top, endPoint: .bottom)
+        let tint = blend(motifDeep, 0xFFFFFF, 0.82)
+        let top = blend(tint, 0xFFFFFF, 0.15), bottom = blend(motifDeep, 0xFFFFFF, 0.25)
+        return LinearGradient(colors: [Color(uiColor: hex(top)), Color(uiColor: hex(bottom))],
+                              startPoint: .top, endPoint: .bottom)
     }
 }
 
@@ -154,11 +120,6 @@ nonisolated private func blend(_ a: UInt32, _ b: UInt32, _ t: Double) -> UInt32 
     func ch(_ v: UInt32, _ s: UInt32) -> Double { Double(v >> s & 0xFF) }
     func mix(_ s: UInt32) -> UInt32 { UInt32((ch(a, s) * (1 - t) + ch(b, s) * t).rounded()) << s }
     return mix(16) | mix(8) | mix(0)
-}
-
-nonisolated private func dynamicHex(_ pair: (UInt32, UInt32)) -> Color {
-    let (light, dark) = pair
-    return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? hex(dark) : hex(light) })
 }
 
 nonisolated private func hex(_ v: UInt32) -> UIColor {
@@ -172,34 +133,32 @@ enum CollectionColor: String, CaseIterable, Identifiable {
 
     var title: String { rawValue.capitalized }
 
-    private var tones: (UInt32, UInt32) {
+    private var tone: UInt32 {
         switch self {
-        case .peach: (0xFF7A33, 0xFF8A4A)
-        case .butter: (0xFFBB00, 0xFFC61A)
-        case .lime: (0x7FCC00, 0x93DB1A)
-        case .mint: (0x00C27A, 0x1FD18E)
-        case .aqua: (0x00B8C2, 0x1AC8D1)
-        case .sky: (0x1F8FFF, 0x3DA0FF)
-        case .periwinkle: (0x5B6BFF, 0x7381FF)
-        case .lavender: (0x9F55F2, 0xB06FF5)
+        case .peach: 0xFF8A4A
+        case .butter: 0xFFC61A
+        case .lime: 0x93DB1A
+        case .mint: 0x1FD18E
+        case .aqua: 0x1AC8D1
+        case .sky: 0x3DA0FF
+        case .periwinkle: 0x7381FF
+        case .lavender: 0xB06FF5
         }
     }
 
-    var fill: Color { dynamicHex(tones) }
+    var fill: Color { Color(uiColor: hex(tone)) }
 }
 
 struct CollectionMark: View {
     let color: CollectionColor
     var size: CGFloat = 24
 
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
-        let dark = scheme == .dark, base = color.fill
-        let light = base.mix(with: .white, by: dark ? 0.66 : 0.35)
-        let middle = dark ? base.mix(with: .white, by: 0.12) : base
-        let deep = base.mix(with: dark ? .white : .black, by: dark ? 0.1 : 0.22)
-        let pale = light.mix(with: .white, by: dark ? 0.4 : 0.45)
+        let base = color.fill
+        let light = base.mix(with: .white, by: 0.66)
+        let middle = base.mix(with: .white, by: 0.12)
+        let deep = base.mix(with: .white, by: 0.1)
+        let pale = light.mix(with: .white, by: 0.4)
         func sweep(_ from: Color, _ to: Color) -> LinearGradient {
             LinearGradient(colors: [from, to], startPoint: .topLeading, endPoint: .bottomTrailing)
         }
@@ -293,15 +252,6 @@ enum Speaker {
         delegate.onFinish = onFinish
         delegate.current = u
         synth.speak(u)
-    }
-}
-
-private struct InkOnDark: ViewModifier {
-    let on: Bool
-    @Environment(\.colorScheme) private var scheme
-
-    func body(content: Content) -> some View {
-        content.environment(\.colorScheme, on ? .dark : scheme)
     }
 }
 
@@ -444,7 +394,6 @@ struct CardFace: View {
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .coordinateSpace(.named(Self.space))
-        .modifier(InkOnDark(on: inkLight))
         .background {
             if surface {
                 ZStack(alignment: .bottomTrailing) {

@@ -3,8 +3,6 @@ import SwiftData
 
 @main
 struct VocabApp: App {
-    @AppStorage("appearance") private var appearanceRaw = Appearance.system.rawValue
-
     init() {
         #if DEBUG
         SlowNetwork.installFromArguments()
@@ -14,7 +12,6 @@ struct VocabApp: App {
     var body: some Scene {
         WindowGroup {
             root
-                .preferredColorScheme(Appearance(rawValue: appearanceRaw)?.colorScheme)
         }
         .modelContainer(VocabStore.container)
     }

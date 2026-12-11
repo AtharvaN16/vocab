@@ -215,7 +215,7 @@ struct AskIsland: View {
     }
 
     private func lampGlow(width: CGFloat) -> some View {
-        let p = Theme.aiGlow(light: false)
+        let p = Theme.aiGlow
         return Ellipse()
             .fill(EllipticalGradient(stops: [
                 .init(color: p.hi.opacity(0.9), location: 0),

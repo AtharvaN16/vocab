@@ -17,7 +17,7 @@ Tick an item when its issue is closed.
 
 ## 3. First impressions
 
-- [ ] **AI setup in release builds**: say when answers are templates and offer one way to add a key. [#30](https://github.com/AtharvaN16/vocab/issues/30)
+- [ ] **AI setup in release builds**: say when answers are templates and offer one way to add a key. [#30](https://github.com/AtharvaN16/vocab/issues/30) Parked 2026-12-11; hosted AI with a free daily allowance and a Pro tier, costs and free startup credits are in [research](research/2026-12-11-hosted-ai-and-startup-credits.md).
 - [ ] **First launch**: teach the swipes and help add a first word. [#31](https://github.com/AtharvaN16/vocab/issues/31)
 
 ## 4. Reasons to come back

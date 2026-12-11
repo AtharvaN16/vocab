@@ -83,9 +83,6 @@ struct PillFace: View {
 struct RaisedFace<S: InsettableShape>: View {
     let shape: S
     var down = false
-    @Environment(\.colorScheme) private var scheme
-
-    private var dark: Bool { scheme == .dark }
 
     var body: some View {
         shape.fill(fill)
@@ -101,15 +98,15 @@ struct RaisedFace<S: InsettableShape>: View {
     }
 
     private var fill: AnyShapeStyle {
-        let top = Color(white: dark ? 0.23 : 1), bottom = Color(white: dark ? 0.17 : 0.945)
+        let top = Color(white: 0.23), bottom = Color(white: 0.17)
         if down { return AnyShapeStyle(bottom) }
         return AnyShapeStyle(LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom))
     }
 
-    private var highlight: Color { .white.opacity(dark ? 0.16 : 0.85) }
-    private var lip: Color { .black.opacity(dark ? 0.35 : 0.06) }
-    private var edge: Color { dark ? .white.opacity(0.07) : .black.opacity(0.14) }
-    private var drop: Color { .black.opacity(dark ? 0.35 : 0.08) }
+    private var highlight: Color { .white.opacity(0.16) }
+    private var lip: Color { .black.opacity(0.35) }
+    private var edge: Color { .white.opacity(0.07) }
+    private var drop: Color { .black.opacity(0.35) }
 }
 
 struct RaisedButtonStyle<S: InsettableShape>: ButtonStyle {

@@ -46,14 +46,13 @@ struct GenerateStage: View {
     @State private var runner: Task<Void, Never>?
     @State private var leaveStyle = StageExit.toDeck
     @State private var tilt = Double.random(in: 3...5) * (Bool.random() ? 1 : -1)
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.pageCover) private var pageCover
 
     private let scale: CGFloat = 0.8
     private let rise: CGFloat = 120
     private var duration: Double { reduceMotion ? 0.4 : pace }
-    private var paper: Double { scheme == .dark ? Theme.cardDark : Theme.cardLight }
+    private var paper: Double { Theme.cardGrey }
     private var shown: Bool { phase == .forming || phase == .landed }
     private var stays: Bool { actions != nil }
     private let actionsGap: CGFloat = 20
@@ -327,7 +326,7 @@ struct FormingWarmup: View {
     var body: some View {
         if !done {
             GenerateStage.haze(CardFace(title: "Aa", definition: "Aa").frame(width: 60, height: 84),
-                               t: t, ripple: 0.5, paper: Theme.cardLight)
+                               t: t, ripple: 0.5, paper: Theme.cardGrey)
                 .compositingGroup()
                 .blur(radius: 4)
                 .frame(width: 60, height: 84)

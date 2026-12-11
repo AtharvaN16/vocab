@@ -51,7 +51,6 @@ struct AskView: View {
     @State private var arrival: Task<Void, Never>?
     @State private var choreo: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
     @State private var task: Task<Void, Never>?
     @FocusState private var focused: Bool
 

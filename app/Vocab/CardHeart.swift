@@ -6,7 +6,6 @@ struct CardHeart: View {
     let arriving: Bool
     var pink = false
 
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown: Bool
 
@@ -20,7 +19,7 @@ struct CardHeart: View {
     private static let entrance = Animation.spring(duration: 0.55, bounce: 0)
 
     var body: some View {
-        let ink = pink ? SectionMotif.pinkHeart(dark: scheme == .dark) : SectionMotif.inkHeart(dark: scheme == .dark)
+        let ink = pink ? SectionMotif.pinkHeart : SectionMotif.inkHeart
         ZStack(alignment: .topLeading) {
             ForEach(HeartCell.cells, id: \.self) { cell in
                 let (row, column) = (cell / 5, cell % 5)
@@ -49,7 +48,6 @@ struct CardHeart: View {
 struct CardLightPool: View {
     var live = true
 
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.pageObscured) private var obscured
@@ -71,8 +69,7 @@ struct CardLightPool: View {
     var body: some View {
         let light = MotionLight.shared
         let x = following ? light.x : 0, y = following ? light.y : 0
-        let dark = scheme == .dark
-        let peak = dark ? 0.05 : 0.22
+        let peak = 0.05
         let cx = Self.rest.x - x * 0.5, cy = Self.rest.y - y * 0.5
         let stops = Self.falloff.map { Gradient.Stop(color: .white.opacity(peak * $0.strength), location: $0.at) }
         GeometryReader { g in
@@ -87,7 +84,7 @@ struct CardLightPool: View {
             let from = UnitPoint(x: 0.5 + cx / len * 0.5, y: 0.5 + cy / len * 0.5)
             let to = UnitPoint(x: 0.5 - cx / len * 0.5, y: 0.5 - cy / len * 0.5)
             Theme.cardShape.strokeBorder(
-                LinearGradient(stops: [.init(color: .white.opacity(dark ? 0.08 : 0.28), location: 0),
+                LinearGradient(stops: [.init(color: .white.opacity(0.08), location: 0),
                                        .init(color: .white.opacity(0), location: 0.4)],
                                startPoint: from, endPoint: to),
                 lineWidth: 1)
@@ -98,7 +95,7 @@ struct CardLightPool: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { drawn = $0 }
         .task {
             guard MotionLight.debug else { return }
-            print("[light \(tag)] appear following=\(following) obscured=\(obscured) reduce=\(reduceMotion) dark=\(scheme == .dark)")
+            print("[light \(tag)] appear following=\(following) obscured=\(obscured) reduce=\(reduceMotion)")
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 let l = MotionLight.shared

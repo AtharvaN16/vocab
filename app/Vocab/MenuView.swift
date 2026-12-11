@@ -14,7 +14,6 @@ struct MenuView: View {
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
     @AppStorage(AIConfig.providerKey) private var aiProvider = Provider.openai.rawValue
     @AppStorage(AIConfig.revisionKey) private var aiRevision = 0
-    @AppStorage("appearance") private var appearanceRaw = Appearance.system.rawValue
 
     private enum Page { case menu, collections, editCollections, models }
     @State private var catalog = ModelCatalog()
@@ -55,8 +54,6 @@ struct MenuView: View {
                 .background(Theme.row, in: Self.rowShape)
             }
             .buttonStyle(PressStyle(pressedScale: 0.97))
-
-            section("Appearance") { appearancePicker }
 
             section("Pronunciation") { speechAccentPicker }
 
@@ -253,40 +250,6 @@ struct MenuView: View {
                     .padding(.top, 2)
             }
         }
-    }
-
-    private var appearancePicker: some View {
-        HStack(spacing: 0) {
-            ForEach(Appearance.allCases) { a in
-                let on = appearanceRaw == a.rawValue
-                Button {
-                    guard !on else { return }
-                    picks += 1
-                    withAnimation(.snappy(duration: 0.3)) { appearanceRaw = a.rawValue }
-                } label: {
-                    Text(a.title)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .foregroundStyle(on ? .ink : .ink3)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 40)
-                        .background {
-                            if on {
-                                Capsule()
-                                    .fill(Theme.sheet)
-                                    .shadow(color: .black.opacity(0.08), radius: 4, y: 1)
-                                    .matchedGeometryEffect(id: "thumb", in: segment)
-                            }
-                        }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(PressStyle(pressedScale: 0.97))
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(4)
-        .background(Theme.row, in: Capsule())
     }
 
     private func labelled<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

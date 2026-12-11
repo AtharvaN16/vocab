@@ -12,7 +12,6 @@ struct SectionMotif: View {
     var size: CGFloat = 34
     var still = false
 
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
     @State private var played = false
@@ -164,7 +163,7 @@ struct SectionMotif: View {
         case .synonyms:
             ticking { t in
                 enter(Diamond(x: 4).fill(c.deep), from: .zero, drift: CGSize(width: -1.6, height: 0), at: t)
-                enter(Diamond(x: 20).fill(c.middle).blendMode(scheme == .dark ? .screen : .multiply),
+                enter(Diamond(x: 20).fill(c.middle).blendMode(.screen),
                       from: CGSize(width: -12, height: 0), delay: 0.12, drift: CGSize(width: 1.6, height: 0), at: t)
             }
         case .antonyms:
@@ -217,7 +216,7 @@ struct SectionMotif: View {
         case .collections:
             ticking { t in
                 enter(MotifSquare(origin: 9).fill(c.light), from: .zero, at: t)
-                enter(MotifSquare(origin: 19).fill(c.deep).blendMode(scheme == .dark ? .screen : .multiply),
+                enter(MotifSquare(origin: 19).fill(c.deep).blendMode(.screen),
                       from: CGSize(width: -10, height: -10), delay: 0.08, drift: CGSize(width: 1.2, height: 1.2), at: t)
             }
         }
@@ -225,7 +224,7 @@ struct SectionMotif: View {
 
     private struct Fills { let deep, middle, light: LinearGradient }
 
-    private var darkTones: (UInt32, UInt32, UInt32) {
+    private var tones: (UInt32, UInt32, UInt32) {
         switch kind {
         case .definitions: (0xA9C6FF, 0x6F8DF5, 0x3A4ED2)
         case .examples: (0xFFDDA0, 0xF2B04F, 0xD9801A)
@@ -238,64 +237,37 @@ struct SectionMotif: View {
         }
     }
 
-    private var lightTones: (UInt32, UInt32, UInt32) {
-        switch kind {
-        case .definitions: (0x7D98F6, 0x4466E6, 0x2C3BC0)
-        case .examples: (0xF0A23A, 0xD9801A, 0xA85A0C)
-        case .synonyms: (0x4FB888, 0x2A9068, 0x16674A)
-        case .antonyms: (0xF07580, 0xD3313F, 0x99142A)
-        case .origin: (0xE49A76, 0xBC643A, 0x86401C)
-        case .allWords: (0xEDC046, 0xC99512, 0x8F6500)
-        case .favorites: (0xF28AA8, 0xDA4F78, 0xA62653)
-        case .collections: (0x858585, 0x4A4A4A, 0x121212)
-        }
-    }
+    private var palette: Fills { fills }
 
-    private var palette: Fills { fills(dark: scheme == .dark) }
-
-    static func pinkHeart(dark: Bool) -> (deep: LinearGradient, middle: LinearGradient, light: LinearGradient) {
-        let f = SectionMotif(kind: .favorites).fills(dark: dark)
+    static var pinkHeart: (deep: LinearGradient, middle: LinearGradient, light: LinearGradient) {
+        let f = SectionMotif(kind: .favorites).fills
         return (f.deep, f.middle, f.light)
     }
 
-    private func fills(dark: Bool) -> Fills {
+    private var fills: Fills {
         if kind == .collections {
-            let ink = Self.inkHeart(dark: dark)
+            let ink = Self.inkHeart
             return Fills(deep: ink.deep, middle: ink.middle, light: ink.light)
         }
         func sweep(_ from: Color, _ to: Color) -> LinearGradient {
             LinearGradient(colors: [from, to], startPoint: .topLeading, endPoint: .bottomTrailing)
         }
-        if dark {
-            let (a, m, b) = darkTones
-            let light = Self.color(a, lift: 0.15)
-            let middle = Self.color(m, lift: 0.12)
-            let deep = Self.color(b, lift: 0.25)
-            return Fills(deep: sweep(light, deep), middle: sweep(light, middle), light: sweep(.white, light))
-        }
-        let (a, m, b) = lightTones
-        let light = Self.color(a, lift: 0), middle = Self.color(m, lift: 0), deep = Self.color(b, lift: 0)
-        let pale = Self.color(a, lift: 0.45)
-        return Fills(deep: sweep(light, deep), middle: sweep(light, middle), light: sweep(pale, light))
+        let (a, m, b) = tones
+        let light = Self.color(a, lift: 0.15)
+        let middle = Self.color(m, lift: 0.12)
+        let deep = Self.color(b, lift: 0.25)
+        return Fills(deep: sweep(light, deep), middle: sweep(light, middle), light: sweep(.white, light))
     }
 
     static func tone(_ kind: Kind) -> Color {
-        let m = SectionMotif(kind: kind)
-        let light = m.lightTones.2, dark = m.darkTones.1
-        func ui(_ v: UInt32) -> UIColor {
-            UIColor(red: CGFloat(v >> 16 & 0xFF) / 255, green: CGFloat(v >> 8 & 0xFF) / 255,
-                    blue: CGFloat(v & 0xFF) / 255, alpha: 1)
-        }
-        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? ui(dark) : ui(light) })
+        color(SectionMotif(kind: kind).tones.1, lift: 0)
     }
 
-    static func inkHeart(dark: Bool) -> (deep: LinearGradient, middle: LinearGradient, light: LinearGradient) {
+    static var inkHeart: (deep: LinearGradient, middle: LinearGradient, light: LinearGradient) {
         func sweep(_ from: UInt32, _ to: UInt32) -> LinearGradient {
             LinearGradient(colors: [color(from, lift: 0), color(to, lift: 0)], startPoint: .topLeading, endPoint: .bottomTrailing)
         }
-        return dark
-            ? (sweep(0x7A7A7A, 0xF5F5F5), sweep(0x7A7A7A, 0xB9B9B9), sweep(0x5C5C5C, 0x7A7A7A))
-            : (sweep(0x858585, 0x121212), sweep(0x858585, 0x4A4A4A), sweep(0xA3A3A3, 0x858585))
+        return (sweep(0x7A7A7A, 0xF5F5F5), sweep(0x7A7A7A, 0xB9B9B9), sweep(0x5C5C5C, 0x7A7A7A))
     }
 
     private static func color(_ v: UInt32, lift: Double) -> Color {

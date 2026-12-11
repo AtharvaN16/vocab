@@ -14,19 +14,8 @@ struct AISparkle: View {
             .accessibilityHidden(true)
     }
 
-    private static let sweep: LinearGradient = {
-        let l = Theme.aiGlowHex(light: true), d = Theme.aiGlowHex(light: false)
-        return LinearGradient(colors: [dynamic(light: l.hi, dark: d.hi), dynamic(light: Theme.aiSparkleDeepHex, dark: d.low)],
-                              startPoint: .topLeading, endPoint: .bottomTrailing)
-    }()
-
-    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
-        func ui(_ v: UInt32) -> UIColor {
-            UIColor(red: CGFloat(v >> 16 & 0xFF) / 255, green: CGFloat(v >> 8 & 0xFF) / 255,
-                    blue: CGFloat(v & 0xFF) / 255, alpha: 1)
-        }
-        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? ui(dark) : ui(light) })
-    }
+    private static let sweep = LinearGradient(colors: [Theme.aiGlow.hi, Theme.aiGlow.low],
+                                              startPoint: .topLeading, endPoint: .bottomTrailing)
 }
 
 struct WorkingPulse: ViewModifier {

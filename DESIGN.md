@@ -32,9 +32,9 @@ Rules marked **(checked)** are enforced by `python3 scripts/design_check.py` in 
 
 ## Color
 
-- **Every colour is a light/dark pair defined in `Theme.swift`. Light mode gets its own value, checked for contrast; it never reuses the dark value.** (checked: ratchet on raw colour literals outside `Theme.swift`)
-  Why: reusing dark values made light mode "look very bad" with poor contrast.
-  <!-- 2026-12-01: "the contrast ratio is bad... the app looks very bad in light mode"; 2026-12-02: "the motifs need different color in light mode"; "we also need different colors in light mode for the heart"; contrast screenshots 2026-12-04, 12-07, 12-08 -->
+- **The app is dark only. Every colour is defined in `Theme.swift` and designed and checked on the dark page; there is no light mode to tune.** (checked: ratchet on raw colour literals outside `Theme.swift`; ADR 0026)
+  Why: the app relies on glows and shimmer that only work as light on dark, and keeping a light mode meant tuning and checking everything twice.
+  <!-- 2026-12-10/11: "let us completely remove light mode from our app because our app relies too much on glows and shimmer effects... it is like double code"; "let us remove light mode from the app". Earlier light-mode contrast complaints: 2026-12-01, 12-02 -->
 
 - **Colour only carries meaning: red for destructive actions, grade colours, progress and success on hold-to-add, the user-chosen accent, and section motifs. Everything else is tinted grey.**
   Why: the app is monochrome, so colour on a harmless action reads as danger.

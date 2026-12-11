@@ -21,7 +21,6 @@ struct AskGlow: View {
     var corner: CGFloat = Theme.cardShape.cornerSize.width
     var settled = false
 
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var springFrom = 0.0
     @State private var springTo = 0.0
@@ -121,7 +120,7 @@ struct AskGlow: View {
 
     private func frame(at now: Date, size: CGSize) -> some View {
         let p = springing(now) ? Self.shown(from: springFrom, to: springTo, at: springAt, now: now, tossed: springTossed) : pull
-        let palette = Palette(light: scheme == .light)
+        let palette = Palette()
         return ZStack(alignment: .top) {
             band(now: now, p: p, size: size, palette: palette)
             rimLight(now: now, size: size, palette: palette)
@@ -193,9 +192,8 @@ struct AskGlow: View {
     }
 
     private func rimLight(now: Date, size: CGSize, palette: Palette) -> some View {
-        let light = scheme == .light
         let lit = settled ? 0 : rim.value(now, rise: Self.rimIn, fall: Self.rimOut)
-        let tone = palette.peak / 0.62 * (light ? 0.7 : 1)
+        let tone = palette.peak / 0.62
         let a = lit * tone
         let settle = Self.settle
         let tO = now.timeIntervalSince(openedAt)
@@ -343,12 +341,12 @@ private struct Tone {
 private struct Palette {
     let hi: Tone, mid: Tone, low: Tone, peak: Double
 
-    init(light: Bool) {
-        let h = Theme.aiGlowHex(light: light)
+    init() {
+        let h = Theme.aiGlowHex
         hi = Tone(h.hi)
         mid = Tone(h.mid)
         low = Tone(h.low)
-        peak = light ? 0.5 : 0.62
+        peak = 0.62
     }
 }
 

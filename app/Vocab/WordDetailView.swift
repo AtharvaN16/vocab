@@ -2672,12 +2672,8 @@ private struct HoldToAdd: View {
     private var morphed: Bool { (holding && !added) || completed }
     private var glyphInk: Color { completed ? Self.mintTick : Color.ink }
 
-    private static let mint = Color(UIColor { $0.userInterfaceStyle == .dark
-        ? UIColor(red: 0x1B / 255, green: 0x44 / 255, blue: 0x29 / 255, alpha: 1)
-        : UIColor(red: 0xCF / 255, green: 0xF2 / 255, blue: 0xD9 / 255, alpha: 1) })
-    private static let mintTick = Color(UIColor { $0.userInterfaceStyle == .dark
-        ? UIColor(red: 0x5E / 255, green: 0xE0 / 255, blue: 0x8A / 255, alpha: 1)
-        : UIColor(red: 0x12 / 255, green: 0x81 / 255, blue: 0x3A / 255, alpha: 1) })
+    private static let mint = Color(UIColor(red: 0x1B / 255, green: 0x44 / 255, blue: 0x29 / 255, alpha: 1))
+    private static let mintTick = Color(UIColor(red: 0x5E / 255, green: 0xE0 / 255, blue: 0x8A / 255, alpha: 1))
 
     private var addButton: some View {
         ZStack {
@@ -2719,45 +2715,41 @@ private struct HoldToAdd: View {
 
 private struct RaisedRing: View {
     var progress: CGFloat
-    @Environment(\.colorScheme) private var scheme
 
     private static let width: CGFloat = 4
 
     var body: some View {
-        let dark = scheme == .dark
         let ring = Circle().inset(by: Self.width / 2)
         ZStack {
-            ring.stroke(LinearGradient(colors: [Color(white: dark ? 0.23 : 1), Color(white: dark ? 0.17 : 0.945)],
+            ring.stroke(LinearGradient(colors: [Color(white: 0.23), Color(white: 0.17)],
                                        startPoint: .top, endPoint: .bottom),
                         lineWidth: Self.width)
             ring.rotation(.degrees(-90))
                 .trim(from: 0, to: progress)
                 .stroke(Color(.systemOrange).gradient, style: StrokeStyle(lineWidth: Self.width, lineCap: .round))
-            Circle().strokeBorder(dark ? Color.white.opacity(0.07) : Color.black.opacity(0.14), lineWidth: 0.5)
+            Circle().strokeBorder(Color.white.opacity(0.07), lineWidth: 0.5)
             Circle().inset(by: Self.width)
-                .stroke(dark ? Color.white.opacity(0.07) : Color.black.opacity(0.1), lineWidth: 0.5)
+                .stroke(Color.white.opacity(0.07), lineWidth: 0.5)
         }
         .compositingGroup()
-        .shadow(color: .black.opacity(dark ? 0.35 : 0.08), radius: 0.5, y: 1)
-        .shadow(color: .black.opacity(dark ? 0.28 : 0.064), radius: 1.5, y: 2)
+        .shadow(color: .black.opacity(0.35), radius: 0.5, y: 1)
+        .shadow(color: .black.opacity(0.28), radius: 1.5, y: 2)
     }
 }
 
 private struct RaisedKey: View {
     let fill: Color
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let dark = scheme == .dark
         Circle().fill(fill.gradient)
             .overlay {
-                Circle().strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.25 : 0.45), .clear, .black.opacity(0.18)],
+                Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.25), .clear, .black.opacity(0.18)],
                                                      startPoint: .top, endPoint: .bottom),
                                       lineWidth: 1)
             }
-            .overlay { Circle().strokeBorder(.black.opacity(dark ? 0.3 : 0.12), lineWidth: 0.5) }
-            .shadow(color: .black.opacity(dark ? 0.4 : 0.14), radius: 0.5, y: 1)
-            .shadow(color: .black.opacity(dark ? 0.35 : 0.1), radius: 1.5, y: 2)
+            .overlay { Circle().strokeBorder(.black.opacity(0.3), lineWidth: 0.5) }
+            .shadow(color: .black.opacity(0.4), radius: 0.5, y: 1)
+            .shadow(color: .black.opacity(0.35), radius: 1.5, y: 2)
     }
 }
 

@@ -230,7 +230,6 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
                         .environment(\.islandPark, park)
                         .environment(\.islandClosing, closing || homing)
                         .environment(\.sheetDismiss) { isPresented = false }
-                        .environment(\.colorScheme, .dark)
                         .modifier(IslandMorph(progress: reduceMotion ? 1 : progress, park: park, geometry: g,
                                               closing: closing,
                                               surface: IslandSurface(rawValue: surfaceRaw) ?? .grainHairline))
@@ -503,9 +502,7 @@ private struct IslandFinish: View {
     @AppStorage("paperSplit") private var split = "tabs"
     @AppStorage("paperSplitStyle") private var splitStyle = "inset"
     @AppStorage("paperFade") private var fadeEnd = 1.0
-    @AppStorage("paperStrength") private var strength = 0.35
     @AppStorage("paperStrengthDark") private var strengthDark = 0.5
-    @Environment(\.colorScheme) private var scheme
     @AppStorage("hairlineOpacity") private var hairline = 0.07
 
     var body: some View {
@@ -513,14 +510,13 @@ private struct IslandFinish: View {
             if split != "off" {
                 splitSurface
             } else if surface == .grain || surface == .grainHairline {
-                let strength = Float(scheme == .dark ? strengthDark : strength), end = Float(max(0.13, min(1, fadeEnd)))
+                let strength = Float(strengthDark), end = Float(max(0.13, min(1, fadeEnd)))
                 Rectangle()
                     .visualEffect { content, proxy in
                         content.colorEffect(ShaderLibrary.islandPaper(
                             .float2(proxy.size), .float(strength), .float(0.08), .float(end),
                             .float(128), .image(Image("CardGrain"))))
                     }
-                    .environment(\.colorScheme, .dark)
                     .clipShape(shape)
             }
             switch surface {
@@ -546,7 +542,7 @@ private struct IslandFinish: View {
 
     private var cardPaper: some View {
         ZStack {
-            Color(white: Theme.cardDark)
+            Color(white: Theme.cardGrey)
             Color.black.opacity(shade)
         }
     }
@@ -618,15 +614,12 @@ private struct StripSwap<Sheet: View, Card: View>: View {
 }
 
 struct CircleKey<Glyph: View>: View {
-    var dark: CGFloat = 0
     @ViewBuilder var glyph: () -> Glyph
 
     var body: some View {
         ZStack {
             Circle().fill(Theme.control)
-            Circle().fill(Theme.control).environment(\.colorScheme, .dark).opacity(dark)
             glyph().foregroundStyle(Color.ink)
-            glyph().foregroundStyle(Color.ink).environment(\.colorScheme, .dark).opacity(dark)
         }
         .frame(width: IslandGeometry.headerHeight, height: IslandGeometry.headerHeight)
         .contentShape(Circle())
@@ -674,7 +667,7 @@ private struct IslandKey: View, Animatable {
         let morph = window * window * (3 - 2 * window)
         let frame = geometry.closeFrame
         Button(action: close) {
-            CircleKey(dark: morph) { PlusCloseGlyph(morph: morph, reduceMotion: reduceMotion) }
+            CircleKey { PlusCloseGlyph(morph: morph, reduceMotion: reduceMotion) }
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel("Close")

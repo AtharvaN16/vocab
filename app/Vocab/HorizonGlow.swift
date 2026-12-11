@@ -10,7 +10,7 @@ nonisolated struct HorizonBand: Sendable {
     var edge = 0.0
     var core = 0.0
     var scale: Double
-    var tones = HorizonTones.ai(light: false)
+    var tones = HorizonTones.ai
 
     func shader(size: CGSize) -> Shader {
         ShaderLibrary.horizonGlow(
@@ -32,10 +32,8 @@ nonisolated struct HorizonTones: Sendable {
     let peach: Color
     let core: Color
 
-    static func ai(light: Bool) -> HorizonTones {
-        let p = Theme.aiGlow(light: light)
-        return HorizonTones(deep: p.low, rose: p.mid, peach: p.hi, core: p.hi)
-    }
+    static let ai = HorizonTones(deep: Theme.aiGlow.low, rose: Theme.aiGlow.mid,
+                                 peach: Theme.aiGlow.hi, core: Theme.aiGlow.hi)
 }
 
 struct HorizonGlowLayer: View {

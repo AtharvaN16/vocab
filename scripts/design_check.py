@@ -38,7 +38,7 @@ CHECKS = {
         "ratchet": True,
     },
     "raw-colour": {
-        "rule": "Colours are light/dark pairs defined in Theme.swift",
+        "rule": "Colours are defined in Theme.swift (dark only, ADR 0026)",
         "pattern": r"\bColor\((red|white|hex):|\bUIColor\((red|white):|\bColor\.red\b|\(\.red\)|\.system(Red|Green|Orange)\b",
         "ratchet": True,
         "skip": {THEME},

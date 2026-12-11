@@ -288,6 +288,7 @@
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Vocab listens while you dictate a question about a word.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Vocab turns your dictated question into text, on your device when possible.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -369,6 +370,7 @@
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Vocab listens while you dictate a question about a word.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Vocab turns your dictated question into text, on your device when possible.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
