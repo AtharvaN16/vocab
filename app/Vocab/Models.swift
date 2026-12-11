@@ -65,8 +65,8 @@ final class Word {
     }
 
     var curated: Curated? {
-        get { curatedData.flatMap { try? JSONDecoder().decode(Curated.self, from: $0) }?.adoptingLooseExamples }
-        set { curatedData = newValue.flatMap { try? JSONEncoder().encode($0) } }
+        get { curatedData.flatMap { try? JSONDecoder().decode(Curated.self, from: $0) }?.normalized }
+        set { curatedData = newValue.flatMap { try? JSONEncoder().encode($0.normalized) } }
     }
 
     @MainActor
