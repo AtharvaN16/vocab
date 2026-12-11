@@ -2327,7 +2327,7 @@ private struct TickerWord: View {
             .clipped()
             .mask {
                 HStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                    LinearGradient(stops: EasedFade.fadeIn, startPoint: .leading, endPoint: .trailing)
                         .frame(width: 36)
                     Color.black.frame(width: fill)
                 }
@@ -2337,7 +2337,7 @@ private struct TickerWord: View {
             .mask {
                 HStack(spacing: 0) {
                     Color.black.frame(width: fill)
-                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                    LinearGradient(stops: EasedFade.fadeOut, startPoint: .leading, endPoint: .trailing)
                         .frame(width: 80)
                 }
                 .scaleEffect(x: atEnd ? 0.1 : 1, anchor: .trailing)
@@ -2432,7 +2432,7 @@ private struct BarTitle: View {
                 .mask {
                     HStack(spacing: 0) {
                         Rectangle()
-                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(stops: EasedFade.fadeOut, startPoint: .leading, endPoint: .trailing)
                             .frame(width: 28)
                     }
                 }

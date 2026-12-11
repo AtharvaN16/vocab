@@ -1023,7 +1023,7 @@ private struct UnderFade: View {
         LinearGradient(stops: [.init(color: head, location: 0), .init(color: head, location: edge / height)]
                        + (0...16).map { i in
                            let t = Double(i) / 16
-                           let veil = pow((1 - t) * (1 - t) * (1 + 2 * t), 1.6) * Self.peak
+                           let veil = EasedFade.veil(t) * Self.peak
                            return .init(color: .black.opacity(1 - veil), location: (edge + fade * t) / height)
                        },
                        startPoint: .top, endPoint: .bottom)
