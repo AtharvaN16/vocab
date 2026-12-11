@@ -7,9 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		2AEC80EAC693B533A77F967B /* TestStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58DFFB7802479D5A50DCEA28 /* TestStore.swift */; };
 		741D0F77F658C815C010EA50 /* VoiceGlowKit in Frameworks */ = {isa = PBXBuildFile; productRef = 8C845466965C3342A5672820 /* VoiceGlowKit */; };
-		D320012C7E6BC101B854CDB5 /* BackupExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B220F9D4E8CA699903381113 /* BackupExportTests.swift */; };
 		FCAAFCBD421A983D8A31CF85 /* AskAIFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A00E3A63EA18A331CA99B85 /* AskAIFlowTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -33,10 +31,8 @@
 /* Begin PBXFileReference section */
 		26EEE92DA79997D044467F98 /* VocabUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VocabUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2A00E3A63EA18A331CA99B85 /* AskAIFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskAIFlowTests.swift; sourceTree = "<group>"; };
-		58DFFB7802479D5A50DCEA28 /* TestStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestStore.swift; sourceTree = "<group>"; };
 		6156A7C671825C619B1A3676 /* Vocab.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Vocab.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A73BF1B9B19C6E85D960083 /* VocabTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VocabTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		B220F9D4E8CA699903381113 /* BackupExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupExportTests.swift; sourceTree = "<group>"; };
 		CDDBEE888570828338F528CF /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -48,6 +44,15 @@
 			explicitFolders = (
 			);
 			path = Vocab;
+			sourceTree = "<group>";
+		};
+		FC42263E01161E4132C246AF /* VocabTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = VocabTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -77,19 +82,10 @@
 			children = (
 				C81DB06DEB3C8AAD21F9A222 /* Config */,
 				5790DD1953A53B240B0FFA08 /* Vocab */,
-				7B7CB74DE25720CE4CC9E260 /* VocabTests */,
+				FC42263E01161E4132C246AF /* VocabTests */,
 				10FE520324A9FD9C727C60FC /* VocabUITests */,
 				A54B523C48E92EC2C3357778 /* Products */,
 			);
-			sourceTree = "<group>";
-		};
-		7B7CB74DE25720CE4CC9E260 /* VocabTests */ = {
-			isa = PBXGroup;
-			children = (
-				B220F9D4E8CA699903381113 /* BackupExportTests.swift */,
-				58DFFB7802479D5A50DCEA28 /* TestStore.swift */,
-			);
-			path = VocabTests;
 			sourceTree = "<group>";
 		};
 		A54B523C48E92EC2C3357778 /* Products */ = {
@@ -159,11 +155,15 @@
 			buildConfigurationList = C868F8019CAFF9AE64B15FFF /* Build configuration list for PBXNativeTarget "VocabTests" */;
 			buildPhases = (
 				1787970386A3ED2548566CF6 /* Sources */,
+				02CA32586774AADFA998CF9D /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				17D64DDA16B2529B641830CB /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				FC42263E01161E4132C246AF /* VocabTests */,
 			);
 			name = VocabTests;
 			packageProductDependencies = (
@@ -221,6 +221,13 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		02CA32586774AADFA998CF9D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		2119FC898E4EAEFB431F1559 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -242,8 +249,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				D320012C7E6BC101B854CDB5 /* BackupExportTests.swift in Sources */,
-				2AEC80EAC693B533A77F967B /* TestStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
