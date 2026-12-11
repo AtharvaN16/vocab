@@ -759,7 +759,7 @@ struct DeckView: View {
                 withAnimation(.strongEaseOut(0.2)) { pageGhost?.textGone = true; pageGhost?.gone = true }
             } else {
                 withAnimation(.spring(duration: 0.4, bounce: 0)) { pageGhost?.landed = true }
-                withAnimation(.easeOut(duration: 0.12)) { pageGhost?.textGone = true }
+                withAnimation(.strongEaseOut(0.12)) { pageGhost?.textGone = true }
                 withAnimation(.strongEaseOut(0.3).delay(0.1)) { pageGhost?.faceIn = true }
                 withAnimation(.strongEaseOut(0.12).delay(ask ? 0.36 : 0.6)) { pageGhost?.gone = true }
             }

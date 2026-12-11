@@ -16,7 +16,7 @@ struct PronunciationLine: View {
                 if playing && !reduceMotion {
                     line(lit: true)
                         .mask { shimmerBand }
-                        .transition(.opacity.animation(.easeOut(duration: 0.3)))
+                        .transition(.opacity.animation(.strongEaseOut(0.3)))
                 }
             }
             .onChange(of: playing) { _, now in if now { sweepStart = .now } }

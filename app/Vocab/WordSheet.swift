@@ -73,7 +73,7 @@ struct WordSheet: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 16)
-                .animation(.easeOut(duration: 0.2), value: loading)
+                .animation(.strongEaseOut(0.2), value: loading)
             }
             .scrollBounceBehavior(.basedOnSize)
             .sheetEdgeFade { SheetHeader() }
@@ -130,7 +130,7 @@ struct WordSheet: View {
                 .opacity(senses.isEmpty ? 0.4 : 1)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: isSaved)
+        .animation(.strongEaseOut(0.2), value: isSaved)
     }
 
     private func load() async {
@@ -138,7 +138,7 @@ struct WordSheet: View {
         error = nil
         do {
             let entry = try await Wiktionary.resolve(pick.text)
-            withAnimation(.easeOut(duration: 0.2)) { headword = entry.headword }
+            withAnimation(.strongEaseOut(0.2)) { headword = entry.headword }
             senses = entry.senses
             details = entry.details
         } catch { self.error = "“\(pick.text)” isn’t in Wiktionary, so it can’t be added yet." }

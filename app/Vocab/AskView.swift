@@ -284,7 +284,7 @@ struct AskView: View {
                             Color.black.opacity(atTop ? 1 : 0)
                         }
                         .frame(height: underEdge + Self.underFade)
-                        .animation(.easeOut(duration: 0.2), value: atTop)
+                        .animation(.strongEaseOut(0.2), value: atTop)
                     }
                     Rectangle()
                 }
@@ -294,7 +294,7 @@ struct AskView: View {
                     LinearGradient(colors: [Theme.page, Theme.page.opacity(0)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 40)
                         .opacity(atTop ? 0 : 1)
-                        .animation(.easeOut(duration: 0.2), value: atTop)
+                        .animation(.strongEaseOut(0.2), value: atTop)
                         .allowsHitTesting(false)
                 }
             }
@@ -488,7 +488,7 @@ struct AskView: View {
                 arrival = Task {
                     try? await Task.sleep(for: .seconds(0.15))
                     guard !Task.isCancelled else { return }
-                    withAnimation(.easeOut(duration: 0.25)) { presetsIn = presets.count }
+                    withAnimation(.strongEaseOut(0.25)) { presetsIn = presets.count }
                 }
                 return
             }
@@ -686,7 +686,7 @@ struct AskView: View {
                         .foregroundStyle(canSend ? Theme.page : Color.ink)
                         .frame(width: 48, height: 48)
                         .background(canSend ? Color.ink : Theme.control, in: Circle())
-                        .animation(.easeOut(duration: 0.15), value: canSend)
+                        .animation(.strongEaseOut(0.15), value: canSend)
                 }
                 .buttonStyle(PressStyle())
                 .disabled(!canSend)
@@ -908,7 +908,7 @@ private struct FollowUps: View {
                         .font(.system(size: 18, weight: .medium))
                         .lineSpacing(1.5)
                         .foregroundStyle(leaving && isTapped ? Color.ink : Color.ink3)
-                        .animation(.easeOut(duration: 0.15), value: leaving && isTapped)
+                        .animation(.strongEaseOut(0.15), value: leaving && isTapped)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())

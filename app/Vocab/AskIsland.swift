@@ -232,7 +232,7 @@ struct AskIsland: View {
                 wordShown = false
                 thinkShown = false
             }
-            withAnimation(.easeOut(duration: 0.2)) { lamp = false }
+            withAnimation(.strongEaseOut(0.2)) { lamp = false }
             guard await pause(0.1) else { return }
             withAnimation(.spring(duration: 0.3, bounce: 0)) {
                 stage = .rest

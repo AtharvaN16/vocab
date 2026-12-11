@@ -16,7 +16,7 @@ struct AISparkle: View {
             .opacity(dim ? 0.4 : 1)
             .task(id: pulsing) {
                 guard pulsing, !reduceMotion else {
-                    if dim { withAnimation(.easeOut(duration: 0.2)) { dim = false } }
+                    if dim { withAnimation(.strongEaseOut(0.2)) { dim = false } }
                     return
                 }
                 while !Task.isCancelled {
