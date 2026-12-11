@@ -1886,7 +1886,7 @@ struct WordDetailView: View {
 
     private func sectionLabel(_ text: String, motif: SectionMotif.Kind?) -> some View {
         HStack(spacing: 11) {
-            if let motif { SectionMotif(kind: motif, size: 32, grey: editing) }
+            if let motif { SectionMotif(kind: motif, size: 32, still: editing) }
             Text(text)
                 .font(Theme.detailLabelFont)
                 .foregroundStyle(.ink2)

@@ -10,7 +10,7 @@ struct SectionMotif: View {
 
     let kind: Kind
     var size: CGFloat = 34
-    var grey = false
+    var still = false
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,7 +26,7 @@ struct SectionMotif: View {
     @Environment(\.motifSkipEntrance) private var skipEntrance
     @Environment(\.motifStandIn) private var standIn
 
-    private var mayLoop: Bool { visible && !obscured && !grey && !reduceMotion && !standIn }
+    private var mayLoop: Bool { visible && !obscured && !still && !reduceMotion && !standIn }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -39,10 +39,6 @@ struct SectionMotif: View {
                 .compositingGroup()
                 .blur(radius: played ? 0 : 3)
                 .animation(poseIn(), value: played)
-                .opacity(grey ? 0 : 1)
-            Ghost(kind: kind)
-                .fill(Color.ink5)
-                .opacity(grey ? 1 : 0)
         }
         .frame(width: 48, height: 48, alignment: .topLeading)
         .scaleEffect(size / 48, anchor: .topLeading)
