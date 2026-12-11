@@ -161,21 +161,13 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
     @State private var entering = false
     @State private var panelIn: CGFloat = 1
     @AppStorage("islandSurface") private var surfaceRaw = IslandSurface.grain.rawValue
-    @AppStorage("islandDim") private var dim = 0.97
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
         content
-            .modifier(Fogged(p: PerfProbe.on("-perfNoFog") ? 0 : min(1, max(0, progress)) * veil, obscured: mounted,
-                             steppedBlur: homing ? false : nil))
+            .modifier(Fogged(p: PerfProbe.on("-perfNoFog") ? 0 : min(1, max(0, progress)) * veil, depth: .deep,
+                             obscured: mounted))
             .statusBarHidden(mounted && (geometry?.hasIsland ?? false))
-            .overlay {
-                Color.black
-                    .opacity((scheme == .dark ? dim : 0) * Double(min(1, max(0, progress)) * veil))
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-            }
             .overlay {
                 if mounted, let geometry { layer(geometry) }
             }

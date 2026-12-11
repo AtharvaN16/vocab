@@ -195,7 +195,7 @@ struct WordDetailView: View {
             topBar(list[index])
                 .padding(.horizontal, -12)
                 .padding(.bottom, editing ? 20 : 28)
-                .opacity(spotlit ? Self.spotDim : 1)
+                .backdropFaded(spotlit ? 1 : 0)
                 .modifier(quiet(redoing != nil))
                 .zIndex(1)
             if !editing {
@@ -206,7 +206,7 @@ struct WordDetailView: View {
                                             removal: swapOut))
             }
             pageStack(list, index)
-                .opacity(spotlit ? Self.spotDim : 1)
+                .backdropFaded(spotlit ? 1 : 0)
         }
         .padding(.horizontal, 32)
         .padding(.top, 8)
@@ -216,7 +216,8 @@ struct WordDetailView: View {
         .overlay(alignment: .bottom) {
             let away = editing || typingEntry
             bottomBar(list, index)
-                .opacity(away ? 0 : spotlit ? Self.spotDim : 1)
+                .backdropFaded(spotlit ? 1 : 0)
+                .opacity(away ? 0 : 1)
                 .allowsHitTesting(!away)
                 .accessibilityHidden(away)
                 .animation(.strongEaseOut(0.2), value: away)
@@ -523,7 +524,6 @@ struct WordDetailView: View {
 
     private static let respellGap: CGFloat = 4
 
-    private static let spotDim: Double = 0.18
     private static let spotHold: Duration = .seconds(1.2)
     private static let respellHold: Duration = .seconds(5)
 

@@ -40,7 +40,7 @@ struct QuizLoadingOverlay: View {
         .accessibilityAction(.escape) { cancel() }
         .onAppear {
             started = .now
-            withAnimation(.strongEaseOut(0.35)) { pageCover?(.hazy) }
+            withAnimation(.strongEaseOut(0.35)) { pageCover?(.standard) }
             withAnimation(.strongEaseOut(0.3).delay(0.2)) { statusShown = true }
         }
         .onChange(of: loading.phase) { _, phase in

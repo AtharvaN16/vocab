@@ -205,7 +205,7 @@ struct StudySheetOverlay: View {
         }
         .padding(Self.inset)
         .overlay { Theme.page.opacity(sheet.hazy ? Backdrop.fog : 0).allowsHitTesting(false) }
-        .blur(radius: sheet.hazy && !reduceMotion ? Backdrop.Depth.hazy.blur : 0)
+        .blur(radius: sheet.hazy && !reduceMotion ? Backdrop.blur : 0)
         .animation(.strongEaseOut(0.35), value: sheet.hazy)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
