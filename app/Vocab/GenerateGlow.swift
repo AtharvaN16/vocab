@@ -41,7 +41,7 @@ struct GenerateGlow: View {
                width: anchor.width - 40, height: anchor.height)
     }
 
-    private var tones: HorizonTones { .askPurple(light: scheme == .light) }
+    private var tones: HorizonTones { .ai(light: scheme == .light) }
 
     private func still(size: CGSize) -> HorizonBand {
         let k = size.width / 375

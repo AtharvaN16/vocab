@@ -40,10 +40,19 @@ enum Theme {
             : UIColor(red: 0.769, green: 0.157, blue: 0.122, alpha: 1)
     })
 
-    nonisolated static func askPurple(light: Bool) -> (hi: Color, mid: Color, low: Color) {
-        let (hi, mid, low): (UInt32, UInt32, UInt32) = light ? (0xB488F2, 0x9D6EDD, 0x9D6EDD) : (0xE8D5FF, 0xB488F2, 0x9D6EDD)
+    nonisolated static func aiGlowHex(light: Bool) -> (hi: UInt32, mid: UInt32, low: UInt32) {
+        light ? (0xA092C8, 0x8677B4, 0x8677B4) : (0xE0DBF0, 0xA89ACC, 0x8677B4)
+    }
+
+    nonisolated static let aiSparkleDeepHex: UInt32 = 0x5E5390
+
+    nonisolated static func aiGlow(light: Bool) -> (hi: Color, mid: Color, low: Color) {
+        let (hi, mid, low) = aiGlowHex(light: light)
         return (Color(uiColor: hex(hi)), Color(uiColor: hex(mid)), Color(uiColor: hex(low)))
     }
+
+    static let aiKey = dynamicHex((aiGlowHex(light: true).mid, aiGlowHex(light: false).mid))
+    static let aiKeyInk = dynamic(light: 1, dark: 0)
 
     nonisolated private static func dynamic(light: CGFloat, dark: CGFloat) -> Color {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark

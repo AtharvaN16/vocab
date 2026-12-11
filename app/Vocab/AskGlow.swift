@@ -344,9 +344,10 @@ private struct Palette {
     let hi: Tone, mid: Tone, low: Tone, peak: Double
 
     init(light: Bool) {
-        hi = Tone(light ? 0xB488F2 : 0xE8D5FF)
-        mid = Tone(light ? 0x9D6EDD : 0xB488F2)
-        low = Tone(0x9D6EDD)
+        let h = Theme.aiGlowHex(light: light)
+        hi = Tone(h.hi)
+        mid = Tone(h.mid)
+        low = Tone(h.low)
         peak = light ? 0.5 : 0.62
     }
 }

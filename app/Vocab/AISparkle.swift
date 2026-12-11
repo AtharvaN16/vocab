@@ -27,9 +27,11 @@ struct AISparkle: View {
             .accessibilityHidden(true)
     }
 
-    private static let sweep = LinearGradient(
-        colors: [dynamic(light: 0xB488F2, dark: 0xE8D5FF), dynamic(light: 0x62259F, dark: 0x9D6EDD)],
-        startPoint: .topLeading, endPoint: .bottomTrailing)
+    private static let sweep: LinearGradient = {
+        let l = Theme.aiGlowHex(light: true), d = Theme.aiGlowHex(light: false)
+        return LinearGradient(colors: [dynamic(light: l.hi, dark: d.hi), dynamic(light: Theme.aiSparkleDeepHex, dark: d.low)],
+                              startPoint: .topLeading, endPoint: .bottomTrailing)
+    }()
 
     private static func dynamic(light: UInt32, dark: UInt32) -> Color {
         func ui(_ v: UInt32) -> UIColor {
