@@ -34,8 +34,8 @@ Study (per collection; front shows the meaning, tap to reveal the word):
 ## Stack
 - SwiftUI, iOS 26+, Swift 6 (main-actor by default)
 - SwiftData: your words, collections and FSRS scheduling state
-- Wiktionary REST for live lookups (CC BY-SA 4.0). The optional offline dictionary
-  download in Settings is not built yet.
+- Wiktionary REST for live lookups (CC BY-SA 4.0). The offline dictionary download is
+  not built yet; its Settings row shows only in debug builds.
 - FSRS-4.5 scheduler (`FSRS.swift`)
 - AI mode: one `Explainer` interface with three engines: Apple Foundation Models
   (on-device), Groq free tier (debug builds only, key entered in Settings), and templates.

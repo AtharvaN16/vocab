@@ -72,6 +72,7 @@ struct MenuView: View {
                 BackupRows(rowShape: Self.rowShape, notify: notify)
             }
 
+            #if DEBUG
             section("Dictionary", footer: "Until then, search looks words up live on Wiktionary. Saved words always work offline.") {
                 MenuRow(systemImage: "arrow.down.circle", title: "Offline dictionary", disabled: true) {
                     Text("Not in PoC").font(.body).foregroundStyle(.ink5)
@@ -80,6 +81,7 @@ struct MenuView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityHint("Not available yet")
             }
+            #endif
 
             Text("Definitions from Wiktionary, available under CC BY-SA 4.0.")
                 .font(.footnote).foregroundStyle(.ink4)

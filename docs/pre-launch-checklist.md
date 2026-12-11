@@ -13,7 +13,7 @@ Tick an item when its issue is closed.
 
 - [ ] **App icon** (light, dark, tinted). [#25](https://github.com/AtharvaN16/vocab/issues/25)
 - [x] **Privacy manifest** (`PrivacyInfo.xcprivacy`). [#29](https://github.com/AtharvaN16/vocab/issues/29) Done 2026-12-11 ([ADR 0025](adr/0025-privacy-manifest.md)).
-- [ ] **Offline dictionary**: build it or hide the Settings row. [#34](https://github.com/AtharvaN16/vocab/issues/34)
+- [x] **Offline dictionary**: build it or hide the Settings row. [#34](https://github.com/AtharvaN16/vocab/issues/34) Done 2026-12-11: hidden in release builds; the download itself is post-launch.
 
 ## 3. First impressions
 
