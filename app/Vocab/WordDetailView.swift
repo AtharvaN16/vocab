@@ -1768,7 +1768,9 @@ struct WordDetailView: View {
             }
             let new = ExampleSlots.assemble(results, into: editList)
             guard !new.isEmpty else { return fail() }
-            writeIn(new.map { ($0.id, "“\($0.text.capitalizedFirst)”") }) { mutate { c in c.examples += new } }
+            writeIn(new.map { ($0.id, "“\($0.text.capitalizedFirst)”") }) {
+                mutate { c in c.examples += ExampleSlots.keeping(new, in: c) }
+            }
             settle(.usage)
         }
     }

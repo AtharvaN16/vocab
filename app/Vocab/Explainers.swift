@@ -177,15 +177,6 @@ struct TemplateExplainer: Explainer {
     }
 }
 
-enum ExplainerError: LocalizedError {
-    case unavailable(String)
-    case noKey(String)
-    case rateLimited(String)
-    var errorDescription: String? {
-        switch self { case .unavailable(let m), .noKey(let m), .rateLimited(let m): m }
-    }
-}
-
 nonisolated enum DefinitionPrompt {
     static let instructions = """
     You write dictionary definitions for a fluent, native English speaker who wants short, \

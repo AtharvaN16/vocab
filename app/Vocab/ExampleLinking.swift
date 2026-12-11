@@ -1,19 +1,54 @@
 import Foundation
 
+nonisolated enum ExplainerError: LocalizedError {
+    case unavailable(String)
+    case noKey(String)
+    case rateLimited(String)
+    var errorDescription: String? {
+        switch self { case .unavailable(let m), .noKey(let m), .rateLimited(let m): m }
+    }
+}
+
+nonisolated enum SortRetry {
+    static func endsSweep(_ error: Error) -> Bool {
+        if error is URLError { return true }
+        switch error as? ExplainerError {
+        case .rateLimited, .noKey: return true
+        default: return false
+        }
+    }
+}
+
 nonisolated enum WordForms {
     static func regex(for word: String) -> NSRegularExpression? {
-        let base = word.lowercased()
-        var forms = [NSRegularExpression.escapedPattern(for: base) + "(?:s|es|ed|d|ing|ly|ness|er|ers|est)?"]
+        let tokens = word.lowercased().split(whereSeparator: \.isWhitespace).map { "(?:" + forms(String($0)).joined(separator: "|") + ")" }
+        guard !tokens.isEmpty else { return nil }
+        return try? NSRegularExpression(pattern: "\\b" + tokens.joined(separator: "\\s+") + "\\b", options: .caseInsensitive)
+    }
+
+    private static func forms(_ base: String) -> [String] {
+        func esc(_ s: String) -> String { NSRegularExpression.escapedPattern(for: s).replacingOccurrences(of: "'", with: "['’]") }
+        var forms = [esc(base) + "(?:s|es|ed|d|ing|ly|ness|er|ers|est|n)?"]
         if base.hasSuffix("e") {
-            forms.append(NSRegularExpression.escapedPattern(for: String(base.dropLast())) + "(?:ing|ed|er|est|ion|ions)")
+            forms.append(esc(String(base.dropLast())) + "(?:ing|ed|er|est|ion|ions)")
         }
         if base.hasSuffix("ie") {
-            forms.append(NSRegularExpression.escapedPattern(for: String(base.dropLast(2))) + "ying")
+            forms.append(esc(String(base.dropLast(2))) + "ying")
         }
         if base.hasSuffix("y") {
-            forms.append(NSRegularExpression.escapedPattern(for: String(base.dropLast())) + "(?:ies|ied|ier|iest|ily|iness)")
+            forms.append(esc(String(base.dropLast())) + "(?:ies|ied|ier|iest|ily|iness)")
         }
-        return try? NSRegularExpression(pattern: "\\b(?:" + forms.joined(separator: "|") + ")\\b", options: .caseInsensitive)
+        if base.hasSuffix("ic") {
+            forms.append(esc(base) + "ally")
+        }
+        if base.hasSuffix("le") {
+            forms.append(esc(String(base.dropLast())) + "y")
+        }
+        let stem = base.hasSuffix("e") ? String(base.dropLast()) : base
+        if let last = stem.last, "bdgklmnprt".contains(last) {
+            forms.append(esc(stem) + String(last) + "(?:ed|ing|er|ers|al|en)")
+        }
+        return forms
     }
 
     static func contains(_ word: String, in sentence: String) -> Bool {
@@ -46,6 +81,11 @@ nonisolated enum ExampleSlots {
             }
         }
         return out
+    }
+
+    static func keeping(_ new: [CuratedExample], in c: Curated) -> [CuratedExample] {
+        let known = Set(c.senses.map(\.id))
+        return new.filter { $0.senseID.map(known.contains) ?? true }
     }
 
     static func key(_ s: String) -> String {

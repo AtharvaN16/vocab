@@ -45,8 +45,12 @@ enum MeaningSorter {
                         text = partial
                     }
                 } catch {
-                    save(answers, to: key, context)
-                    return
+                    if SortRetry.endsSweep(error) {
+                        save(answers, to: key, context)
+                        return
+                    }
+                    tried.insert(ex.id)
+                    continue
                 }
                 tried.insert(ex.id)
                 if let i = MeaningPrompt.parse(text, meanings: c.senses.count) { answers[ex.id] = c.senses[i].id }

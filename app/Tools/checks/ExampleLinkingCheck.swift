@@ -64,6 +64,26 @@ import Foundation
 
         check(WordForms.contains("tidy", in: "She tidied the desk."), "forms y")
         check(!WordForms.contains("gander", in: "A goose honked."), "forms missing")
+        for (word, sentence) in [("abet", "She abetted the escape."), ("aver", "He averred his innocence."),
+                                 ("demur", "They demurred at first."), ("laconic", "He answered laconically."),
+                                 ("gentle", "She gently closed the door."), ("subtle", "The tone shifted subtly."),
+                                 ("ineffable", "The view was ineffably sad."), ("smite", "He was smitten at once."),
+                                 ("o'clock", "We met at nine o’clock."), ("bête noire", "Taxes are her bêtes noires."),
+                                 ("abet", "Abetting a thief is a crime.")] {
+            check(WordForms.contains(word, in: sentence), "formsInflected \(word)")
+        }
+        check(!WordForms.contains("abet", in: "The alphabet song."), "forms not inside another word")
+        check(!WordForms.contains("gall", in: "She went to the gallery."), "forms prefix needs a long word")
+
+        let live = Curated(senses: [a])
+        let kept = ExampleSlots.keeping([ex("The gander hissed.", a), ex("Take a gander.", b), ex("A gander.", nil)], in: live)
+        check(kept.map(\.text) == ["The gander hissed.", "A gander."], "keepingDropsGoneMeaning \(kept.map(\.text))")
+
+        check(SortRetry.endsSweep(URLError(.notConnectedToInternet)), "endsSweep offline")
+        check(SortRetry.endsSweep(ExplainerError.rateLimited("x")), "endsSweep rate limit")
+        check(SortRetry.endsSweep(ExplainerError.noKey("x")), "endsSweep no key")
+        check(!SortRetry.endsSweep(ExplainerError.unavailable("Groq returned 400.")), "skips a refused example")
+        check(!SortRetry.endsSweep(CocoaError(.featureUnsupported)), "skips other errors")
         print(fails == 0 ? "PASS" : "FAILED")
         exit(fails == 0 ? 0 : 1)
     }
