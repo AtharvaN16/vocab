@@ -1664,14 +1664,13 @@ struct WordDetailView: View {
             if editing { toaster.show(Self.failToast(target)) }
         }
         guard !(explainer is TemplateExplainer) else { return fail() }
+        if target == .usage { return generateExamples(with: explainer, fail: fail) }
         let term = word.text
-        let list = editList
-        let definitions = list.senses.map(\.definition)
-        let examples = list.examples.map(\.text)
+        let definitions = editList.senses.map(\.definition)
         let synonyms = details?.synonyms ?? [], antonyms = details?.antonyms ?? []
         let (instructions, prompt): (String, String) = switch target {
         case .definitions: (DefinitionPrompt.instructions, DefinitionPrompt.user(word: term, existing: definitions))
-        case .usage: (ExamplePrompt.instructions, ExamplePrompt.user(word: term, meaning: nil, otherMeanings: definitions, existing: examples, count: 2))
+        case .usage: ("", "")
         case .synonyms: (RelatedPrompt.instructions, RelatedPrompt.user(word: term, opposite: false, existing: synonyms))
         case .antonyms: (RelatedPrompt.instructions, RelatedPrompt.user(word: term, opposite: true, existing: antonyms))
         case .origin: (retell ? OriginPrompt.retellInstructions : OriginPrompt.instructions,
@@ -1698,13 +1697,7 @@ struct WordDetailView: View {
                     let senses = new.map { CuratedSense(partOfSpeech: "", definition: $0) }
                     writeIn(senses.map { ($0.id, $0.definition.capitalizedFirst) }) { mutate { c in c.senses += senses } }
                 }
-            case .usage:
-                let new = ExamplePrompt.parse(text, word: term, existing: examples, count: 2)
-                if !new.isEmpty {
-                    added = true
-                    let examples = new.map { CuratedExample(text: $0, senseID: list.senses.first?.id) }
-                    writeIn(examples.map { ($0.id, "“\($0.text.capitalizedFirst)”") }) { mutate { c in c.examples += examples } }
-                }
+            case .usage: break
             case .synonyms, .antonyms:
                 let kind: Relation = target == .antonyms ? .antonyms : .synonyms
                 let waiting = suggested[kind] ?? []
@@ -1722,13 +1715,54 @@ struct WordDetailView: View {
                     try? context.save()
                 }
             }
-            if added {
-                if target != .origin && !reduceMotion { hold(target) }
-                withAnimation(.strongEaseOut(0.2)) {
-                    ai[target] = .idle
-                    aiSpent.remove(target)
+            if added { settle(target) } else { fail() }
+        }
+    }
+
+    private func settle(_ target: AITarget) {
+        if target != .origin && !reduceMotion { hold(target) }
+        withAnimation(.strongEaseOut(0.2)) {
+            ai[target] = .idle
+            aiSpent.remove(target)
+        }
+    }
+
+    private func generateExamples(with explainer: any Explainer, fail: @escaping () -> Void) {
+        let term = word.text
+        let start = editList
+        let existing = start.examples.map(\.text)
+        let jobs = ExampleSlots.pick(start).map { slot in
+            let meaning = slot.senseID.flatMap { id in start.senses.first { $0.id == id }?.definition }
+            let others = start.senses.filter { $0.id != slot.senseID }.map(\.definition)
+            let prompt = ExamplePrompt.user(word: term, meaning: meaning, otherMeanings: others,
+                                            existing: existing, count: slot.count)
+            return (slot: slot, stream: explainer.respond(instructions: ExamplePrompt.instructions, prompt: prompt))
+        }
+        glowTargets.insert(.usage)
+        withAnimation(.strongEaseOut(0.2)) { ai[.usage] = .working }
+        let asked = Date.now
+        Task {
+            let replies = await withTaskGroup(of: (Int, String).self) { group in
+                for (i, job) in jobs.enumerated() {
+                    let stream = job.stream
+                    group.addTask {
+                        var text = ""
+                        do { for try await partial in stream { text = partial } } catch { return (i, "") }
+                        return (i, text)
+                    }
                 }
-            } else { fail() }
+                var out = [String](repeating: "", count: jobs.count)
+                for await (i, text) in group { out[i] = text }
+                return out
+            }
+            await AIPacing.holdMinimum(since: asked)
+            let results = zip(jobs, replies).map { job, text in
+                (slot: job.slot, sentences: ExamplePrompt.parse(text, word: term, existing: existing, count: job.slot.count))
+            }
+            let new = ExampleSlots.assemble(results, into: editList)
+            guard !new.isEmpty else { return fail() }
+            writeIn(new.map { ($0.id, "“\($0.text.capitalizedFirst)”") }) { mutate { c in c.examples += new } }
+            settle(.usage)
         }
     }
 
