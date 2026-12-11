@@ -4,6 +4,7 @@ import SwiftData
 struct MenuView: View {
     @Binding var selected: DeckScope?
     var startOnCollections = false
+    var notify: (String) -> Void = { _ in }
 
     @Environment(\.modelContext) private var context
     @Environment(\.sheetDismiss) private var dismiss
@@ -65,6 +66,10 @@ struct MenuView: View {
 
             section("Your API key", footer: keyFooter) {
                 APIKeySection(catalog: catalog) { modelQuery = ""; page = .models }
+            }
+
+            section("Your words", footer: "Saved as a file you can keep in Files or iCloud Drive.") {
+                BackupRows(rowShape: Self.rowShape, notify: notify)
             }
 
             section("Dictionary", footer: "Until then, search looks words up live on Wiktionary. Saved words always work offline.") {
@@ -651,6 +656,74 @@ private extension Engine {
         case .apple: "iphone"
         case .cloud: "key"
         case .templates: "text.book.closed"
+        }
+    }
+}
+
+private struct BackupRows: View {
+    var rowShape: RoundedRectangle
+    var notify: (String) -> Void
+
+    @Environment(\.modelContext) private var context
+    @State private var document: BackupDocument?
+    @State private var exportCount = 0
+    @State private var exporting = false
+    @State private var importing = false
+
+    var body: some View {
+        Button { export() } label: {
+            MenuRow(systemImage: "square.and.arrow.up", title: "Back up words") { EmptyView() }
+                .background(Theme.row, in: rowShape)
+        }
+        .buttonStyle(PressStyle(pressedScale: 0.97))
+        .fileExporter(isPresented: $exporting, document: document, contentType: .json,
+                      defaultFilename: BackupCodec.fileName(for: .now)) { result in
+            switch result {
+            case .success: notify(exportCount == 1 ? "Backed up 1 word" : "Backed up \(exportCount) words")
+            case .failure: notify("Couldn't save the backup.")
+            }
+        }
+
+        Button { importing = true } label: {
+            MenuRow(systemImage: "square.and.arrow.down", title: "Restore from backup") { EmptyView() }
+                .background(Theme.row, in: rowShape)
+        }
+        .buttonStyle(PressStyle(pressedScale: 0.97))
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            guard case .success(let url) = result else { return }
+            restore(from: url)
+        }
+    }
+
+    private func export() {
+        let order = AllWordsOrder.shared
+        do {
+            let backup = try BackupCodec.snapshot(context, allWords: AllWordsBackup(sort: order.sort.rawValue,
+                                                                                   order: order.order))
+            document = BackupDocument(data: try BackupCodec.encode(backup))
+            exportCount = backup.words.count
+            exporting = true
+        } catch {
+            notify("Couldn't back up your words.")
+        }
+    }
+
+    private func restore(from url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let backup = try BackupCodec.decode(try Data(contentsOf: url))
+            let result = BackupImporter.apply(backup, to: context)
+            if let all = result.allWords {
+                AllWordsOrder.shared.order = all.order
+                AllWordsOrder.shared.sort = WordSort(rawValue: all.sort) ?? .newest
+            }
+            notify(result.added == 0 && result.merged == 0 ? "Nothing new in this backup"
+                   : "Restored \(result.added) new, \(result.merged) updated")
+        } catch let error as BackupError {
+            notify(error.errorDescription ?? "Couldn't read that file.")
+        } catch {
+            notify("Couldn't read that file.")
         }
     }
 }

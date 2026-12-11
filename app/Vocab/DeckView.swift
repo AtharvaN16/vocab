@@ -177,7 +177,7 @@ struct DeckView: View {
             }
         }
         .bottomSheet(isPresented: $showCollections, size: .tall) {
-            MenuView(selected: $scope, startOnCollections: menuOnCollections)
+            MenuView(selected: $scope, startOnCollections: menuOnCollections, notify: { toaster.show($0) })
         }
         .onChange(of: showCollections) { _, shown in if !shown { menuOnCollections = false } }
         .modifier(StudyQuizHost(sheet: studySheet, feed: quizFeed, close: closeStudySheet,
