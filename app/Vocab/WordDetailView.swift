@@ -795,21 +795,7 @@ struct WordDetailView: View {
     }
 
     static func highlighting(_ word: String, in sentence: String) -> Text {
-        let base = word.lowercased()
-        var forms = [NSRegularExpression.escapedPattern(for: base) + "(?:s|es|ed|d|ing|ly|ness|er|ers|est)?"]
-        if base.hasSuffix("e") {
-            forms.append(NSRegularExpression.escapedPattern(for: String(base.dropLast())) + "(?:ing|ed|er|est|ion|ions)")
-        }
-        if base.hasSuffix("ie") {
-            forms.append(NSRegularExpression.escapedPattern(for: String(base.dropLast(2))) + "ying")
-        }
-        if base.hasSuffix("y") {
-            forms.append(NSRegularExpression.escapedPattern(for: String(base.dropLast())) + "(?:ies|ied|ier|iest|ily|iness)")
-        }
-        guard let regex = try? NSRegularExpression(pattern: "\\b(?:" + forms.joined(separator: "|") + ")\\b",
-                                                   options: .caseInsensitive) else {
-            return Text(verbatim: sentence)
-        }
+        guard let regex = WordForms.regex(for: word) else { return Text(verbatim: sentence) }
         var out = Text(verbatim: "")
         var last = sentence.startIndex
         let ns = sentence as NSString
@@ -1685,7 +1671,7 @@ struct WordDetailView: View {
         let synonyms = details?.synonyms ?? [], antonyms = details?.antonyms ?? []
         let (instructions, prompt): (String, String) = switch target {
         case .definitions: (DefinitionPrompt.instructions, DefinitionPrompt.user(word: term, existing: definitions))
-        case .usage: (ExamplePrompt.instructions, ExamplePrompt.user(word: term, definitions: definitions, existing: examples))
+        case .usage: (ExamplePrompt.instructions, ExamplePrompt.user(word: term, meaning: nil, otherMeanings: definitions, existing: examples, count: 2))
         case .synonyms: (RelatedPrompt.instructions, RelatedPrompt.user(word: term, opposite: false, existing: synonyms))
         case .antonyms: (RelatedPrompt.instructions, RelatedPrompt.user(word: term, opposite: true, existing: antonyms))
         case .origin: (retell ? OriginPrompt.retellInstructions : OriginPrompt.instructions,
@@ -1713,12 +1699,10 @@ struct WordDetailView: View {
                     writeIn(senses.map { ($0.id, $0.definition.capitalizedFirst) }) { mutate { c in c.senses += senses } }
                 }
             case .usage:
-                let new = ExamplePrompt.parse(text, meanings: list.senses.count, existing: examples)
+                let new = ExamplePrompt.parse(text, word: term, existing: examples, count: 2)
                 if !new.isEmpty {
                     added = true
-                    let examples = new.map { ex in
-                        CuratedExample(text: ex.text, senseID: ex.index.map { list.senses[$0].id })
-                    }
+                    let examples = new.map { CuratedExample(text: $0, senseID: list.senses.first?.id) }
                     writeIn(examples.map { ($0.id, "“\($0.text.capitalizedFirst)”") }) { mutate { c in c.examples += examples } }
                 }
             case .synonyms, .antonyms:

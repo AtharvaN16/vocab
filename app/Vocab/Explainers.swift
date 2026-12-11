@@ -223,52 +223,6 @@ nonisolated enum DefinitionPrompt {
     }
 }
 
-nonisolated enum ExamplePrompt {
-    static let instructions = """
-    You write natural example sentences that show how a word is used, for a fluent, native \
-    English speaker. Each sentence is under 22 words, uses the word exactly once, and sounds \
-    like something a good writer would say. Start each sentence with the letter of the meaning \
-    it shows, in brackets, like (a). One sentence per line, no quotation marks, no preamble.
-    """
-
-    static func user(word: String, definitions: [String], existing: [String]) -> String {
-        var p = "Word: \(word)\n"
-        if !definitions.isEmpty {
-            p += "Meanings:\n" + definitions.enumerated().map { i, d in "(\(letter(i))) \(d)" }.joined(separator: "\n") + "\n"
-        }
-        if !existing.isEmpty {
-            p += "Examples it already has:\n" + existing.map { "- \($0)" }.joined(separator: "\n") + "\n"
-        }
-        p += "Write up to two new example sentences, one per line."
-        return p
-    }
-
-    static func parse(_ text: String, meanings: Int, existing: [String]) -> [(index: Int?, text: String)] {
-        var seen = Set(existing.map(key))
-        var out: [(index: Int?, text: String)] = []
-        for raw in text.components(separatedBy: .newlines) {
-            var line = raw.trimmingCharacters(in: .whitespaces)
-            line = line.replacingOccurrences(of: #"^([-•*]|\d+[.)])\s*"#, with: "", options: .regularExpression)
-            var index: Int? = meanings == 1 ? 0 : nil
-            if let m = line.firstMatch(of: /^\(([a-z])\)\s*/) {
-                let i = Int(m.1.unicodeScalars.first!.value) - 97
-                if i >= 0, i < meanings { index = i }
-                line = String(line[m.range.upperBound...])
-            }
-            line = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"“”'")).trimmingCharacters(in: .whitespaces)
-            guard line.count > 8, !line.hasSuffix(":"), seen.insert(key(line)).inserted else { continue }
-            out.append((index, line))
-            if out.count == 2 { break }
-        }
-        return out
-    }
-
-    static func letter(_ i: Int) -> String { String(Array("abcdefghijklmnopqrstuvwxyz")[i % 26]) }
-    private static func key(_ s: String) -> String {
-        s.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-    }
-}
-
 nonisolated enum RelatedPrompt {
     static let instructions = """
     You suggest English words for a fluent, native speaker building an expressive vocabulary. \

@@ -10,6 +10,7 @@ nonisolated struct CuratedExample: Codable, Hashable, Identifiable {
     var id = UUID()
     var text: String
     var senseID: UUID?
+    var guessed: Bool? = nil
 }
 
 nonisolated struct Curated: Codable, Hashable {
