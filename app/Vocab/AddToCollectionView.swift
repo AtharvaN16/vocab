@@ -19,7 +19,7 @@ struct AddToCollectionView: View {
                 VStack(spacing: 0) {
                     grid.frame(maxHeight: .infinity, alignment: .top)
                     doneBar
-                        .animation(.smooth(duration: 0.3), value: isSaved)
+                        .animation(.spring(duration: 0.3, bounce: 0), value: isSaved)
                 }
                 .transition(.blurFade)
             case .edit:
@@ -28,7 +28,7 @@ struct AddToCollectionView: View {
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .animation(.smooth(duration: 0.3), value: step)
+        .animation(.spring(duration: 0.3, bounce: 0), value: step)
         .sensoryFeedback(.selection, trigger: toggles)
         .task {
             WordCollection.ensureDefaults(in: context)

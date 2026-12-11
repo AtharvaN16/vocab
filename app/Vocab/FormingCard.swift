@@ -64,7 +64,7 @@ struct GenerateStage: View {
             let width = geo.size.width - 48
             let height = min(width * 1.4, geo.size.height / scale)
             ZStack {
-                scrim
+                StandInFog()
                     .opacity(shown ? 1 : 0)
                     .animation(.strongEaseOut(phase == .leaving ? 0.25 : 0.3), value: phase)
                     .contentShape(Rectangle())
@@ -119,10 +119,6 @@ struct GenerateStage: View {
         .modifier(StageAccessibility(stays: stays, title: job.title,
                                      detail: job.body.map { ([$0] + job.alsoMeans).joined(separator: ". ") },
                                      onActivate: skip, onEscape: { onDismiss?() }))
-    }
-
-    private var scrim: some View {
-        pageCover == nil ? Theme.page.opacity(Backdrop.fog) : Color.clear
     }
 
     private var scaleFactor: CGFloat {

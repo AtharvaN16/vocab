@@ -19,7 +19,7 @@ struct WordsEditor: View {
     @State private var removals = 0
     @State private var lifts = 0
 
-    private static let change = Animation.smooth(duration: 0.3)
+    private static let change = Animation.spring(duration: 0.3, bounce: 0)
     @Environment(\.dynamicTypeSize) private var typeSize
     private var rowHeight: CGFloat { typeSize.isAccessibilitySize ? 96 : 60 }
     private var nameLines: Int { typeSize.isAccessibilitySize ? 2 : 1 }

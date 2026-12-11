@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-02
-- Code: `app/Vocab/AskView.swift`, `app/Vocab/Backdrop.swift`, `app/Vocab/DeckView.swift`, `app/Vocab/SearchView.swift`, `app/Vocab/SwipeCard.swift`, `app/Vocab/Theme.swift`, `app/Vocab/WordDetailView.swift`
+- Code: `app/Vocab/Motion.swift`, `app/Vocab/AskView.swift`, `app/Vocab/Backdrop.swift`, `app/Vocab/DeckView.swift`, `app/Vocab/SearchView.swift`, `app/Vocab/SwipeCard.swift`, `app/Vocab/Theme.swift`, `app/Vocab/WordDetailView.swift`
 
 ## Context
 
@@ -22,6 +22,7 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **The answer never arrives with the question.** Words are scheduled no earlier than exit time + 0.65s, the duration of the question's rise-in spring, so the question settles before the first word shows. The thinking shimmer appears only if nothing has arrived by then. (`AskView.ask(_:fresh:)`)
 - **Old answers are cleared without animation while invisible.** Between the exit and the new question's entrance, tokens, candidates, error and follow-ups are reset inside a `disablesAnimations` transaction, so nothing from the previous answer can ghost back in during the entrance. (`AskView.ask(_:fresh:)`)
 - **Exits use a strong ease-out, cubic-bezier(0.23, 1, 0.32, 1).** It moves at once and settles long, so exits start without hesitation. (`Animation.strongEaseOut(_:)`)
+- **Named curves live in one file, and the no-bounce 0.3s spring has one name (2026-12-11).** `Motion.swift` holds `strongEaseOut`, `strongEaseInOut`, the drawer curve (`drawer(_:)`, `drawerOpen`, `drawerClose`) and their `UnitCurve`s; code uses these names instead of typing out the bezier. `.smooth(duration: 0.3)` and `.spring(duration: 0.3, bounce: 0)` are the same spring, so the app writes the second everywhere; `.snappy` is different (it bounces) and stays. The island springs stay in `IslandSearch.swift` beside the toss they depend on. (`Motion.swift`)
 - **The question rises 24pt with a slight bounce; focus doesn't bounce.** Movement is a 0.65s spring with bounce 0.18 (lands ~2-3pt high and eases back); opacity and blur run on a separate 0.45s strong ease-out so they can't overshoot. One shared spring would make the blur overshoot. (`RiseIn`)
 - **Staggered entrances use a timer, not an animation delay.** A delayed animation started inside another transaction runs with that transaction, so `.animation(...).delay(...)` collapses the wave into one fade; `ArriveOnce` sleeps for its delay in `.task` and then animates. (`ArriveOnce`)
 - **Everything that rises from the bottom uses the iOS drawer curve.** `drawerOpen` is `timingCurve(0.32, 0.72, 0, 1)` over 0.5s, the Ionic drawer curve as used by Vaul; `drawerClose` is the same curve over 0.4s, so exits run a little faster. Sheets, confirmations and the fog behind them all share it. (`Animation.drawerOpen`, `Animation.drawerClose`)

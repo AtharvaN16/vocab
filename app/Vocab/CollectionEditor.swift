@@ -37,11 +37,11 @@ struct CollectionEditor: View {
             .frame(maxHeight: .infinity, alignment: .top)
             bottomBar
         }
-        .animation(.smooth(duration: 0.3), value: step)
+        .animation(.spring(duration: 0.3, bounce: 0), value: step)
         .sensoryFeedback(.selection, trigger: creates)
         .sensoryFeedback(.selection, trigger: recolors)
         .sensoryFeedback(.impact(weight: .light), trigger: lifts)
-        .animation(.smooth(duration: 0.3), value: recoloring?.persistentModelID)
+        .animation(.spring(duration: 0.3, bounce: 0), value: recoloring?.persistentModelID)
         .onChange(of: renameFocused) { _, focused in
             if !focused && !renameChanged { renaming = nil }
         }
@@ -54,7 +54,7 @@ struct CollectionEditor: View {
                       confirm: "Delete") {
             if let c = pendingDelete {
                 if isRecoloring(c) { recoloring = nil }
-                withAnimation(.smooth(duration: 0.3)) { context.delete(c) }
+                withAnimation(.spring(duration: 0.3, bounce: 0)) { context.delete(c) }
             }
         }
     }

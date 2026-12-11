@@ -196,7 +196,7 @@ struct WordDetailView: View {
             topBar(list[index])
                 .padding(.horizontal, -12)
                 .padding(.bottom, editing ? 20 : 28)
-                .opacity(spotlit ? Self.spotDim : 1)
+                .backdropFaded(spotlit ? 1 : 0)
                 .modifier(quiet(redoing != nil))
                 .zIndex(1)
             if !editing {
@@ -207,7 +207,7 @@ struct WordDetailView: View {
                                             removal: swapOut))
             }
             pageStack(list, index)
-                .opacity(spotlit ? Self.spotDim : 1)
+                .backdropFaded(spotlit ? 1 : 0)
         }
         .padding(.horizontal, 32)
         .padding(.top, 8)
@@ -217,7 +217,8 @@ struct WordDetailView: View {
         .overlay(alignment: .bottom) {
             let away = editing || typingEntry
             bottomBar(list, index)
-                .opacity(away ? 0 : spotlit ? Self.spotDim : 1)
+                .backdropFaded(spotlit ? 1 : 0)
+                .opacity(away ? 0 : 1)
                 .allowsHitTesting(!away)
                 .accessibilityHidden(away)
                 .animation(.strongEaseOut(0.2), value: away)
@@ -524,7 +525,6 @@ struct WordDetailView: View {
 
     private static let respellGap: CGFloat = 4
 
-    private static let spotDim: Double = 0.18
     private static let spotHold: Duration = .seconds(1.2)
     private static let respellHold: Duration = .seconds(5)
 
@@ -1125,7 +1125,7 @@ struct WordDetailView: View {
                                      words: writtenWords[id] ?? []))
         .opacity(thinking ? 0.4 : 1)
         .blur(radius: thinking && !reduceMotion ? 1.5 : 0)
-        .animation(thinking ? .timingCurve(0.77, 0, 0.175, 1, duration: 0.6) : .strongEaseOut(0.25), value: thinking)
+        .animation(thinking ? .strongEaseInOut(0.6) : .strongEaseOut(0.25), value: thinking)
         .foregroundStyle(lit ? Color.ink : sub ? Color.ink4 : Color.ink3)
         .animation(.easeInOut(duration: lit ? 0.45 : 0.7), value: lit)
     }
@@ -1164,7 +1164,7 @@ struct WordDetailView: View {
     }
 
     private var liftMotion: Animation? {
-        reduceMotion ? nil : .timingCurve(0.32, 0.72, 0, 1, duration: 0.42).delay(redoAsking ? 0.15 : 0)
+        reduceMotion ? nil : .drawer(0.42).delay(redoAsking ? 0.15 : 0)
     }
 
     private func redoFocus(_ f: RedoFocus) -> some View {
@@ -2333,7 +2333,7 @@ private struct TickerWord: View {
             .clipped()
             .mask {
                 HStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                    LinearGradient(stops: EasedFade.fadeIn, startPoint: .leading, endPoint: .trailing)
                         .frame(width: 36)
                     Color.black.frame(width: fill)
                 }
@@ -2343,7 +2343,7 @@ private struct TickerWord: View {
             .mask {
                 HStack(spacing: 0) {
                     Color.black.frame(width: fill)
-                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                    LinearGradient(stops: EasedFade.fadeOut, startPoint: .leading, endPoint: .trailing)
                         .frame(width: 80)
                 }
                 .scaleEffect(x: atEnd ? 0.1 : 1, anchor: .trailing)
@@ -2438,7 +2438,7 @@ private struct BarTitle: View {
                 .mask {
                     HStack(spacing: 0) {
                         Rectangle()
-                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(stops: EasedFade.fadeOut, startPoint: .leading, endPoint: .trailing)
                             .frame(width: 28)
                     }
                 }

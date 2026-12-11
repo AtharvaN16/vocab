@@ -241,7 +241,7 @@ private struct ConfirmOverlay: View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
                 if visible {
-                    (pageCover == nil ? Theme.page.opacity(Backdrop.fog) : Color.clear)
+                    StandInFog()
                         .contentShape(Rectangle())
                         .onTapGesture(perform: cancel)
                         .accessibilityHidden(true)
@@ -344,11 +344,11 @@ private struct SheetEdgeFade<Header: View>: ViewModifier {
             .mask {
                 VStack(spacing: 0) {
                     if header != nil {
-                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                        LinearGradient(stops: EasedFade.fadeIn, startPoint: .top, endPoint: .bottom)
                             .frame(height: Self.edgeSoftening)
                     }
                     Color.black
-                    LinearGradient(colors: [.black, .black.opacity(below ? 0 : 1)],
+                    LinearGradient(stops: EasedFade.stops { 1 - (below ? EasedFade.veil(1 - $0) : 0) },
                                    startPoint: .top, endPoint: .bottom)
                         .frame(height: length)
                 }
@@ -367,14 +367,8 @@ private struct SheetEdgeFade<Header: View>: ViewModifier {
         let peak = header == nil ? 1 : Self.veil
         let t = scrolled / length
         let amount = t * t * (3 - 2 * t)
-        var stops: [Gradient.Stop] = []
-        for i in 0...16 {
-            let u = Double(i) / 16
-            let eased = pow((1 - u) * (1 - u) * (1 + 2 * u), 1.6) * peak
-            stops.append(.init(color: .black.opacity(eased), location: u))
-        }
         return Theme.sheet
-            .mask(LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom))
+            .mask(LinearGradient(stops: EasedFade.stops { EasedFade.veil($0) * peak }, startPoint: .top, endPoint: .bottom))
             .frame(height: height)
             .opacity(amount)
             .allowsHitTesting(false)

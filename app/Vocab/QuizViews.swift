@@ -19,8 +19,8 @@ struct QuizCard: View {
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.card, in: Theme.cardShape)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: question?.id)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: answered)
+        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: question?.id)
+        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: answered)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
     }
@@ -53,9 +53,6 @@ struct QuizCard: View {
 }
 
 private struct QuizSkeleton: View {
-    @State private var dim = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             ForEach([0.92, 0.8, 0.55], id: \.self) { f in
@@ -65,14 +62,7 @@ private struct QuizSkeleton: View {
                 .frame(height: 26)
             }
         }
-        .opacity(dim ? 0.45 : 1)
-        .task {
-            guard !reduceMotion else { return }
-            while !Task.isCancelled {
-                withAnimation(.easeInOut(duration: 0.7)) { dim.toggle() }
-                try? await Task.sleep(for: .seconds(0.7))
-            }
-        }
+        .workingPulse()
         .accessibilityHidden(true)
     }
 }
@@ -100,7 +90,7 @@ struct QuizTiles: View {
                 }
             }
         }
-        .animation(.smooth(duration: 0.3), value: question?.id)
+        .animation(.spring(duration: 0.3, bounce: 0), value: question?.id)
         .animation(.smooth(duration: 0.25), value: picked)
         .sensoryFeedback(trigger: picked) { _, new in
             guard let new, let question else { return nil }
@@ -173,7 +163,7 @@ struct StudySheetOverlay: View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
                 if visible {
-                    (pageCover == nil ? Theme.page.opacity(Backdrop.fog) : Color.clear)
+                    StandInFog()
                         .contentShape(Rectangle())
                         .onTapGesture(perform: close)
                         .accessibilityHidden(true)
@@ -196,7 +186,7 @@ struct StudySheetOverlay: View {
         Group {
             if sheet.needsKey { needsKey.transition(.blurReplace) } else { choices.transition(.blurReplace) }
         }
-        .animation(.smooth(duration: 0.3), value: sheet.needsKey)
+        .animation(.spring(duration: 0.3, bounce: 0), value: sheet.needsKey)
         .padding([.top, .horizontal], 8)
         .padding(.bottom, bottom)
         .background {
@@ -205,7 +195,7 @@ struct StudySheetOverlay: View {
         }
         .padding(Self.inset)
         .overlay { Theme.page.opacity(sheet.hazy ? Backdrop.fog : 0).allowsHitTesting(false) }
-        .blur(radius: sheet.hazy && !reduceMotion ? Backdrop.Depth.hazy.blur : 0)
+        .blur(radius: sheet.hazy && !reduceMotion ? Backdrop.blur : 0)
         .animation(.strongEaseOut(0.35), value: sheet.hazy)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)

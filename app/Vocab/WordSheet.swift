@@ -73,7 +73,7 @@ struct WordSheet: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 16)
-                .animation(.easeOut(duration: 0.2), value: loading)
+                .animation(.strongEaseOut(0.2), value: loading)
             }
             .scrollBounceBehavior(.basedOnSize)
             .sheetEdgeFade { SheetHeader() }
@@ -119,18 +119,17 @@ struct WordSheet: View {
                 } label: {
                     Label("Add", systemImage: "plus")
                         .font(.headline)
-                        .foregroundStyle(Theme.page)
+                        .foregroundStyle(senses.isEmpty ? Color.ink4 : Theme.page)
                         .frame(maxWidth: .infinity)
                         .frame(height: 52)
-                        .background(Color.ink, in: Capsule())
+                        .background(senses.isEmpty ? Theme.control : Color.ink, in: Capsule())
                 } primaryAction: {
                     add(to: nil)
                 }
                 .disabled(senses.isEmpty)
-                .opacity(senses.isEmpty ? 0.4 : 1)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: isSaved)
+        .animation(.strongEaseOut(0.2), value: isSaved)
     }
 
     private func load() async {
@@ -138,7 +137,7 @@ struct WordSheet: View {
         error = nil
         do {
             let entry = try await Wiktionary.resolve(pick.text)
-            withAnimation(.easeOut(duration: 0.2)) { headword = entry.headword }
+            withAnimation(.strongEaseOut(0.2)) { headword = entry.headword }
             senses = entry.senses
             details = entry.details
         } catch { self.error = "“\(pick.text)” isn’t in Wiktionary, so it can’t be added yet." }
@@ -228,12 +227,13 @@ struct SearchWordStage: View {
                         Button("Add to \(c.name)") { add(to: c) }
                     }
                 } label: {
-                    row("Add", ink: Theme.page, fill: .ink) { Image(systemName: "plus") }
+                    row("Add", ink: senses.isEmpty ? .ink4 : Theme.page, fill: senses.isEmpty ? Theme.control : .ink) {
+                        Image(systemName: "plus")
+                    }
                 } primaryAction: {
                     add(to: nil)
                 }
                 .disabled(senses.isEmpty)
-                .opacity(senses.isEmpty ? 0.4 : 1)
             }
         }
     }

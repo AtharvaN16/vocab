@@ -2,46 +2,38 @@ import SwiftUI
 
 enum Backdrop {
     static let fog: Double = 0.7
-    static let blur: CGFloat = 2
+    static let blur: CGFloat = 8
 
     enum Depth: Comparable {
-        case standard, hazy, deep
+        case standard, deep
         var fog: Double { self == .deep ? 1 : Backdrop.fog }
-        var blur: CGFloat {
-            switch self {
-            case .standard: Backdrop.blur
-            case .hazy: 8
-            case .deep: 0
-            }
-        }
+        var blur: CGFloat { self == .deep ? 0 : Backdrop.blur }
     }
-}
-
-extension Animation {
-    static var drawerOpen: Animation { .timingCurve(0.32, 0.72, 0, 1, duration: 0.5) }
-    static var drawerClose: Animation { .timingCurve(0.32, 0.72, 0, 1, duration: 0.4) }
 }
 
 struct Fogged: ViewModifier {
     var p: CGFloat
     var depth: Backdrop.Depth = .standard
     var obscured: Bool? = nil
-    var steppedBlur: Bool? = nil
 
     func body(content: Content) -> some View {
         ZStack {
-            page(content.pageObscured(obscured ?? (p > 0)))
+            content
+                .pageObscured(obscured ?? (p > 0))
+                .blur(radius: depth.blur * p)
             Theme.page.opacity(depth.fog * p)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
         }
         .background { Theme.page.ignoresSafeArea() }
     }
+}
 
-    private func page(_ v: some View) -> some View {
-        let stepped = steppedBlur != nil
-        let radius = steppedBlur.map { $0 ? depth.blur : 0 } ?? depth.blur * p
-        return v.transaction({ if stepped { $0.animation = nil } }) { $0.blur(radius: radius) }
+struct StandInFog: View {
+    @Environment(\.pageCover) private var pageCover
+
+    var body: some View {
+        pageCover == nil ? Theme.page.opacity(Backdrop.fog) : Color.clear
     }
 }
 
@@ -103,15 +95,13 @@ extension View {
 private struct PageOverlayHost: ViewModifier {
     @State private var overlays = PageOverlays()
     @State private var depth = Backdrop.Depth.standard
-    @State private var blurOn = false
 
     func body(content: Content) -> some View {
         let covering = overlays.covering
         let shown = covering ?? depth
         ZStack {
             content
-                .modifier(Fogged(p: covering == nil ? 0 : 1, depth: shown,
-                                 steppedBlur: shown == .hazy ? nil : blurOn))
+                .modifier(Fogged(p: covering == nil ? 0 : 1, depth: shown))
             ForEach(overlays.items) { item in
                 item.view
                     .environment(\.pageCover) { [overlays] d in overlays.cover(item.id, d) }
@@ -120,11 +110,6 @@ private struct PageOverlayHost: ViewModifier {
         }
         .onChange(of: covering) { _, d in
             if let d { depth = d }
-            if d != nil { blurOn = true; return }
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(450))
-                if overlays.covering == nil { blurOn = false }
-            }
         }
         .environment(overlays)
     }

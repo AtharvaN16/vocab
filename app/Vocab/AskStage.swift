@@ -150,7 +150,7 @@ struct AskStage<Card: View>: View {
             if !now { dark = false }
             let duration = reduceMotion ? 0.3 : now ? 0.65 : 0.45
             withAnimation(now ? .timingCurve(0.42, 0, 0.58, 1, duration: duration)
-                              : .timingCurve(0.23, 1, 0.32, 1, duration: duration)) {
+                              : .strongEaseOut(duration)) {
                 shade = now ? 1 : 0
             }
         }

@@ -285,7 +285,7 @@ struct AskView: View {
                             Color.black.opacity(atTop ? 1 : 0)
                         }
                         .frame(height: underEdge + Self.underFade)
-                        .animation(.easeOut(duration: 0.2), value: atTop)
+                        .animation(.strongEaseOut(0.2), value: atTop)
                     }
                     Rectangle()
                 }
@@ -295,7 +295,7 @@ struct AskView: View {
                     LinearGradient(colors: [Theme.page, Theme.page.opacity(0)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 40)
                         .opacity(atTop ? 0 : 1)
-                        .animation(.easeOut(duration: 0.2), value: atTop)
+                        .animation(.strongEaseOut(0.2), value: atTop)
                         .allowsHitTesting(false)
                 }
             }
@@ -490,7 +490,7 @@ struct AskView: View {
                 arrival = Task {
                     try? await Task.sleep(for: .seconds(0.15))
                     guard !Task.isCancelled else { return }
-                    withAnimation(.easeOut(duration: 0.25)) { presetsIn = presets.count }
+                    withAnimation(.strongEaseOut(0.25)) { presetsIn = presets.count }
                 }
                 return
             }
@@ -656,7 +656,7 @@ struct AskView: View {
                         .foregroundStyle(dictation.isRecording ? Theme.page : Color.ink)
                         .frame(width: 48, height: 48)
                         .background(dictation.isRecording ? Color.ink : Theme.control, in: Circle())
-                        .animation(.easeOut(duration: 0.15), value: dictation.isRecording)
+                        .animation(.strongEaseOut(0.15), value: dictation.isRecording)
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel(dictation.isRecording ? "Stop dictation" : "Dictate")
@@ -687,7 +687,7 @@ struct AskView: View {
                         .foregroundStyle(canSend ? Theme.aiKeyInk : Color.ink)
                         .frame(width: 48, height: 48)
                         .background(canSend ? Theme.aiKey : Theme.control, in: Circle())
-                        .animation(.easeOut(duration: 0.15), value: canSend)
+                        .animation(.strongEaseOut(0.15), value: canSend)
                 }
                 .buttonStyle(PressStyle())
                 .disabled(!canSend)
@@ -909,7 +909,7 @@ private struct FollowUps: View {
                         .font(.system(size: 18, weight: .medium))
                         .lineSpacing(1.5)
                         .foregroundStyle(leaving && isTapped ? Color.ink : Color.ink3)
-                        .animation(.easeOut(duration: 0.15), value: leaving && isTapped)
+                        .animation(.strongEaseOut(0.15), value: leaving && isTapped)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
@@ -1024,7 +1024,7 @@ private struct UnderFade: View {
         LinearGradient(stops: [.init(color: head, location: 0), .init(color: head, location: edge / height)]
                        + (0...16).map { i in
                            let t = Double(i) / 16
-                           let veil = pow((1 - t) * (1 - t) * (1 + 2 * t), 1.6) * Self.peak
+                           let veil = EasedFade.veil(t) * Self.peak
                            return .init(color: .black.opacity(1 - veil), location: (edge + fade * t) / height)
                        },
                        startPoint: .top, endPoint: .bottom)
@@ -1073,17 +1073,6 @@ struct Arrive: ViewModifier {
             .offset(y: on || reduceMotion ? 0 : 10)
             .animation(.spring(duration: 0.6, bounce: 0).delay(reduceMotion ? 0 : delay), value: on)
     }
-}
-
-extension Animation {
-    static func strongEaseOut(_ duration: Double) -> Animation {
-        .timingCurve(0.23, 1, 0.32, 1, duration: duration)
-    }
-}
-
-extension UnitCurve {
-    static let strongEaseOut = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.23, y: 1), endControlPoint: UnitPoint(x: 0.32, y: 1))
-    static let strongEaseInOut = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.77, y: 0), endControlPoint: UnitPoint(x: 0.175, y: 1))
 }
 
 struct RiseIn: ViewModifier {
