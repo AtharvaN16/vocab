@@ -35,7 +35,7 @@ struct MenuView: View {
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .animation(.smooth(duration: 0.3), value: page)
+        .animation(.spring(duration: 0.3, bounce: 0), value: page)
         .sensoryFeedback(.selection, trigger: picks)
         .sensoryFeedback(.impact(weight: .medium), trigger: holds)
         .onAppear { if startOnCollections { page = .collections } }

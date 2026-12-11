@@ -898,7 +898,7 @@ struct DeckView: View {
         if !open { askQuestion = nil }
         if open {
             let flies = !reduceMotion && askHintBox.rect != .zero && askProgress >= askCommit * 0.9
-            if flies { flyHome() } else { withAnimation(.strongEaseOut(0.18)) { askHintGone = true } }
+            if flies { flyHome() } else { withAnimation(.strongEaseOut(0.2)) { askHintGone = true } }
         } else if askFlight {
             askFlightTask?.cancel()
             withAnimation(.strongEaseOut(0.12)) { askFlightFade = true }
@@ -931,7 +931,7 @@ struct DeckView: View {
         askFlightTask?.cancel()
         askFlightTask = Task { @MainActor in
             guard (try? await Task.sleep(for: .milliseconds(16))) != nil else { return }
-            withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.5)) { askFlying = true }
+            withAnimation(.strongEaseOut(0.5)) { askFlying = true }
             withAnimation(.easeOut(duration: 0.08).delay(0.42)) { askFlightFade = true }
             guard (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
             askLandTick += 1
@@ -1134,7 +1134,7 @@ struct DeckView: View {
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midX } action: { keySlotX = $0 }
             }
         }
-        .animation(.smooth(duration: 0.3), value: scope)
+        .animation(.spring(duration: 0.3, bounce: 0), value: scope)
         .offset(y: nudgeY)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { topBarFrame = $0 }
         .onAppear { keyTarget = IslandGeometry.current.closeFrame }
@@ -1171,7 +1171,7 @@ struct DeckView: View {
                 .transition(.blurReplace)
             }
         }
-        .animation(.smooth(duration: 0.3), value: scope)
+        .animation(.spring(duration: 0.3, bounce: 0), value: scope)
         .padding(.bottom, 8)
     }
 
@@ -1457,7 +1457,7 @@ struct DeckView: View {
         guard quizPicked == nil, !askOpen, let q = quizFeed.question(for: word) else { return }
         word.markShown(q.id)
         try? context.save()
-        withAnimation(.smooth(duration: 0.3)) {
+        withAnimation(.spring(duration: 0.3, bounce: 0)) {
             quizPicked = choice
             flipped = true
         }

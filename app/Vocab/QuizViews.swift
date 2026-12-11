@@ -19,8 +19,8 @@ struct QuizCard: View {
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.card, in: Theme.cardShape)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: question?.id)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: answered)
+        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: question?.id)
+        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: answered)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
     }
@@ -90,7 +90,7 @@ struct QuizTiles: View {
                 }
             }
         }
-        .animation(.smooth(duration: 0.3), value: question?.id)
+        .animation(.spring(duration: 0.3, bounce: 0), value: question?.id)
         .animation(.smooth(duration: 0.25), value: picked)
         .sensoryFeedback(trigger: picked) { _, new in
             guard let new, let question else { return nil }
@@ -163,7 +163,7 @@ struct StudySheetOverlay: View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
                 if visible {
-                    (pageCover == nil ? Theme.page.opacity(Backdrop.fog) : Color.clear)
+                    StandInFog()
                         .contentShape(Rectangle())
                         .onTapGesture(perform: close)
                         .accessibilityHidden(true)
@@ -186,7 +186,7 @@ struct StudySheetOverlay: View {
         Group {
             if sheet.needsKey { needsKey.transition(.blurReplace) } else { choices.transition(.blurReplace) }
         }
-        .animation(.smooth(duration: 0.3), value: sheet.needsKey)
+        .animation(.spring(duration: 0.3, bounce: 0), value: sheet.needsKey)
         .padding([.top, .horizontal], 8)
         .padding(.bottom, bottom)
         .background {

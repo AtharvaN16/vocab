@@ -11,11 +11,6 @@ enum Backdrop {
     }
 }
 
-extension Animation {
-    static var drawerOpen: Animation { .timingCurve(0.32, 0.72, 0, 1, duration: 0.5) }
-    static var drawerClose: Animation { .timingCurve(0.32, 0.72, 0, 1, duration: 0.4) }
-}
-
 struct Fogged: ViewModifier {
     var p: CGFloat
     var depth: Backdrop.Depth = .standard
@@ -31,6 +26,14 @@ struct Fogged: ViewModifier {
                 .allowsHitTesting(false)
         }
         .background { Theme.page.ignoresSafeArea() }
+    }
+}
+
+struct StandInFog: View {
+    @Environment(\.pageCover) private var pageCover
+
+    var body: some View {
+        pageCover == nil ? Theme.page.opacity(Backdrop.fog) : Color.clear
     }
 }
 

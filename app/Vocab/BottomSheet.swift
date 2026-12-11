@@ -241,7 +241,7 @@ private struct ConfirmOverlay: View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
                 if visible {
-                    (pageCover == nil ? Theme.page.opacity(Backdrop.fog) : Color.clear)
+                    StandInFog()
                         .contentShape(Rectangle())
                         .onTapGesture(perform: cancel)
                         .accessibilityHidden(true)

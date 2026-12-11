@@ -1124,7 +1124,7 @@ struct WordDetailView: View {
                                      words: writtenWords[id] ?? []))
         .opacity(thinking ? 0.4 : 1)
         .blur(radius: thinking && !reduceMotion ? 1.5 : 0)
-        .animation(thinking ? .timingCurve(0.77, 0, 0.175, 1, duration: 0.6) : .strongEaseOut(0.25), value: thinking)
+        .animation(thinking ? .strongEaseInOut(0.6) : .strongEaseOut(0.25), value: thinking)
         .foregroundStyle(lit ? Color.ink : sub ? Color.ink4 : Color.ink3)
         .animation(.easeInOut(duration: lit ? 0.45 : 0.7), value: lit)
     }
@@ -1163,7 +1163,7 @@ struct WordDetailView: View {
     }
 
     private var liftMotion: Animation? {
-        reduceMotion ? nil : .timingCurve(0.32, 0.72, 0, 1, duration: 0.42).delay(redoAsking ? 0.15 : 0)
+        reduceMotion ? nil : .drawer(0.42).delay(redoAsking ? 0.15 : 0)
     }
 
     private func redoFocus(_ f: RedoFocus) -> some View {
