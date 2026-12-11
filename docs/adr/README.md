@@ -28,3 +28,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0020 | [Section motifs](0020-section-motifs.md) | 24 |
 | 0021 | [Pronunciation and respelling](0021-pronunciation.md) | 19 |
 | 0022 | [Quiz: "which word fits" from your own words](0022-quiz.md) | 14 |
+| 0023 | [Examples linked to meanings](0023-examples-linked-to-meanings.md) | 13 |
