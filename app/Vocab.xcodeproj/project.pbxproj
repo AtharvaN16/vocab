@@ -7,11 +7,20 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		2AEC80EAC693B533A77F967B /* TestStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58DFFB7802479D5A50DCEA28 /* TestStore.swift */; };
 		741D0F77F658C815C010EA50 /* VoiceGlowKit in Frameworks */ = {isa = PBXBuildFile; productRef = 8C845466965C3342A5672820 /* VoiceGlowKit */; };
+		D320012C7E6BC101B854CDB5 /* BackupExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B220F9D4E8CA699903381113 /* BackupExportTests.swift */; };
 		FCAAFCBD421A983D8A31CF85 /* AskAIFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A00E3A63EA18A331CA99B85 /* AskAIFlowTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		315FA7352005451874648924 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9B00E138640B22499769B856 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 342A44BB17A3C3C83ED69A3B;
+			remoteInfo = Vocab;
+		};
 		50605038C2A8ED7F2302A446 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 9B00E138640B22499769B856 /* Project object */;
@@ -24,7 +33,10 @@
 /* Begin PBXFileReference section */
 		26EEE92DA79997D044467F98 /* VocabUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VocabUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2A00E3A63EA18A331CA99B85 /* AskAIFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskAIFlowTests.swift; sourceTree = "<group>"; };
+		58DFFB7802479D5A50DCEA28 /* TestStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestStore.swift; sourceTree = "<group>"; };
 		6156A7C671825C619B1A3676 /* Vocab.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Vocab.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7A73BF1B9B19C6E85D960083 /* VocabTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VocabTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B220F9D4E8CA699903381113 /* BackupExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupExportTests.swift; sourceTree = "<group>"; };
 		CDDBEE888570828338F528CF /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -65,15 +77,26 @@
 			children = (
 				C81DB06DEB3C8AAD21F9A222 /* Config */,
 				5790DD1953A53B240B0FFA08 /* Vocab */,
+				7B7CB74DE25720CE4CC9E260 /* VocabTests */,
 				10FE520324A9FD9C727C60FC /* VocabUITests */,
 				A54B523C48E92EC2C3357778 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		7B7CB74DE25720CE4CC9E260 /* VocabTests */ = {
+			isa = PBXGroup;
+			children = (
+				B220F9D4E8CA699903381113 /* BackupExportTests.swift */,
+				58DFFB7802479D5A50DCEA28 /* TestStore.swift */,
+			);
+			path = VocabTests;
 			sourceTree = "<group>";
 		};
 		A54B523C48E92EC2C3357778 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				6156A7C671825C619B1A3676 /* Vocab.app */,
+				7A73BF1B9B19C6E85D960083 /* VocabTests.xctest */,
 				26EEE92DA79997D044467F98 /* VocabUITests.xctest */,
 			);
 			name = Products;
@@ -131,6 +154,24 @@
 			productReference = 26EEE92DA79997D044467F98 /* VocabUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		D0E9E7542E2A9616B0FCD7BA /* VocabTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C868F8019CAFF9AE64B15FFF /* Build configuration list for PBXNativeTarget "VocabTests" */;
+			buildPhases = (
+				1787970386A3ED2548566CF6 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				17D64DDA16B2529B641830CB /* PBXTargetDependency */,
+			);
+			name = VocabTests;
+			packageProductDependencies = (
+			);
+			productName = VocabTests;
+			productReference = 7A73BF1B9B19C6E85D960083 /* VocabTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -148,6 +189,10 @@
 						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 						TestTargetID = 342A44BB17A3C3C83ED69A3B;
+					};
+					D0E9E7542E2A9616B0FCD7BA = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
 					};
 				};
 			};
@@ -169,6 +214,7 @@
 			projectRoot = "";
 			targets = (
 				342A44BB17A3C3C83ED69A3B /* Vocab */,
+				D0E9E7542E2A9616B0FCD7BA /* VocabTests */,
 				C61720E7090CD5F0C27B1498 /* VocabUITests */,
 			);
 		};
@@ -192,6 +238,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		1787970386A3ED2548566CF6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D320012C7E6BC101B854CDB5 /* BackupExportTests.swift in Sources */,
+				2AEC80EAC693B533A77F967B /* TestStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		18E4682D11CF8C49557ACFE0 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -203,6 +258,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		17D64DDA16B2529B641830CB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 342A44BB17A3C3C83ED69A3B /* Vocab */;
+			targetProxy = 315FA7352005451874648924 /* PBXContainerItemProxy */;
+		};
 		AB4ED65810661F605FFC9DD3 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 342A44BB17A3C3C83ED69A3B /* Vocab */;
@@ -335,6 +395,25 @@
 			};
 			name = Debug;
 		};
+		6B4F95373262D1E95F5E471F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CDDBEE888570828338F528CF /* Base.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.atharvan16.vocab.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Vocab.app/Vocab";
+			};
+			name = Debug;
+		};
 		AE70CD3F4D5505E0E0B64593 /* Release */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = CDDBEE888570828338F528CF /* Base.xcconfig */;
@@ -352,6 +431,25 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 				TARGETED_DEVICE_FAMILY = 1;
 				TEST_TARGET_NAME = Vocab;
+			};
+			name = Release;
+		};
+		CA4F04B187084B393DC2ADE8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CDDBEE888570828338F528CF /* Base.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.atharvan16.vocab.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Vocab.app/Vocab";
 			};
 			name = Release;
 		};
@@ -446,6 +544,15 @@
 			buildConfigurations = (
 				FCB949E0FA6A086EBFC93B39 /* Debug */,
 				27E17B7EA51D1C35B9F1F3F3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C868F8019CAFF9AE64B15FFF /* Build configuration list for PBXNativeTarget "VocabTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6B4F95373262D1E95F5E471F /* Debug */,
+				CA4F04B187084B393DC2ADE8 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

@@ -44,6 +44,17 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "D0E9E7542E2A9616B0FCD7BA"
+               BuildableName = "VocabTests.xctest"
+               BlueprintName = "VocabTests"
+               ReferencedContainer = "container:Vocab.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "C61720E7090CD5F0C27B1498"
                BuildableName = "VocabUITests.xctest"
                BlueprintName = "VocabUITests"

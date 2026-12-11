@@ -1,14 +1,14 @@
 import Foundation
 import SwiftData
 
-struct Sense: Codable, Hashable {
+nonisolated struct Sense: Codable, Hashable {
     var partOfSpeech: String
     var definition: String
     var examples: [String]
     var formOf: FormOf? = nil
 }
 
-struct FormOf: Codable, Hashable {
+nonisolated struct FormOf: Codable, Hashable {
     enum Kind: String, Codable {
         case inflection
         case variant
