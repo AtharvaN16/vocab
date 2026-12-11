@@ -98,7 +98,10 @@ enum Legacy {
     }
 
     @Test func upgradesTodaysStore() throws {
-        let url = FileManager.default.temporaryDirectory.appending(path: "legacy-\(UUID().uuidString).store")
+        let dir = FileManager.default.temporaryDirectory.appending(path: "legacy-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appending(path: "default.store")
         let reviewed = WordStoreTests.day(3)
         do {
             let config = ModelConfiguration(url: url, cloudKitDatabase: .none)

@@ -692,8 +692,10 @@ private struct BackupRows: View {
         }
         .buttonStyle(PressStyle(pressedScale: 0.97))
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
-            guard case .success(let url) = result else { return }
-            restore(from: url)
+            switch result {
+            case .success(let url): restore(from: url)
+            case .failure: notify("Couldn't open that file.")
+            }
         }
     }
 
@@ -715,13 +717,13 @@ private struct BackupRows: View {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             let backup = try BackupCodec.decode(try Data(contentsOf: url))
-            let result = BackupImporter.apply(backup, to: context)
+            let result = try BackupImporter.apply(backup, to: context)
             if let all = result.allWords {
                 AllWordsOrder.shared.order = all.order
                 AllWordsOrder.shared.sort = WordSort(rawValue: all.sort) ?? .newest
             }
-            notify(result.added == 0 && result.merged == 0 ? "Nothing new in this backup"
-                   : "Restored \(result.added) new, \(result.merged) updated")
+            notify(result.added == 0 && result.updated == 0 ? "Nothing new in this backup"
+                   : "Restored \(result.added) new, \(result.updated) updated")
         } catch let error as BackupError {
             notify(error.errorDescription ?? "Couldn't read that file.")
         } catch {

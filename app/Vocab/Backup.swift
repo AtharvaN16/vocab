@@ -51,11 +51,13 @@ nonisolated struct StudyBackup: Codable, Equatable {
 nonisolated enum BackupError: LocalizedError, Equatable {
     case notABackup
     case newerVersion(Int)
+    case damaged
 
     var errorDescription: String? {
         switch self {
         case .notABackup: "This file isn't a Vocab backup."
         case .newerVersion: "This backup is from a newer version of Vocab. Update the app first."
+        case .damaged: "This backup is damaged, so it can't be restored."
         }
     }
 }
@@ -111,7 +113,7 @@ enum BackupCodec {
             if let d = try? Date.ISO8601FormatStyle().parse(s) { return d }
             throw DecodingError.dataCorruptedError(in: c, debugDescription: "Not an ISO 8601 date: \(s)")
         }
-        guard let b = try? decoder.decode(VocabBackup.self, from: data) else { throw BackupError.notABackup }
+        guard let b = try? decoder.decode(VocabBackup.self, from: data) else { throw BackupError.damaged }
         return b
     }
 
@@ -137,43 +139,61 @@ enum BackupCodec {
 
 nonisolated struct ImportResult: Equatable {
     var added: Int
-    var merged: Int
+    var updated: Int
     var allWords: AllWordsBackup?
 }
 
 enum BackupImporter {
-    static func apply(_ backup: VocabBackup, to context: ModelContext) -> ImportResult {
-        let wasEmpty = ((try? context.fetchCount(FetchDescriptor<Word>())) ?? 0) == 0
-        var added = 0, merged = 0
+    static func apply(_ backup: VocabBackup, to context: ModelContext) throws -> ImportResult {
+        var index: [String: Word] = [:]
+        for w in try context.fetch(FetchDescriptor<Word>()) {
+            let key = w.text.lowercased()
+            if let kept = index[key], WordMerge.older(kept, w) { continue }
+            index[key] = w
+        }
+        let wasEmpty = index.isEmpty
+        var added = Set<String>(), changed = Set<String>()
         for b in backup.words {
-            if let existing = Word.find(b.text, in: context) {
-                WordMerge.take(b, into: existing)
-                merged += 1
+            let key = b.text.lowercased()
+            if let existing = index[key] {
+                if WordMerge.take(b, into: existing) { changed.insert(key) }
             } else {
-                insert(b, into: context)
-                added += 1
+                index[key] = insert(b, into: context)
+                added.insert(key)
             }
         }
         for b in backup.words {
-            guard let w = Word.find(b.text, in: context) else { continue }
+            guard let w = index[b.text.lowercased()] else { continue }
             for target in b.links {
-                if let other = Word.find(target, in: context) { WordMerge.link(w, other) }
+                if let other = index[target.lowercased()], WordMerge.link(w, other) { changed.insert(w.text.lowercased()) }
             }
         }
-        let collections = (try? context.fetch(FetchDescriptor<WordCollection>())) ?? []
+        var collections = try context.fetch(FetchDescriptor<WordCollection>())
         for cb in backup.collections {
-            let c = collections.first { cb.isFavorites ? $0.isFavorites : (!$0.isFavorites && $0.name == cb.name) }
-                ?? create(cb, in: context)
+            let c: WordCollection
+            if let found = collections.first(where: { cb.isFavorites ? $0.isFavorites : (!$0.isFavorites && $0.name == cb.name) }) {
+                c = found
+            } else {
+                c = create(cb, in: context)
+                collections.append(c)
+            }
             for text in cb.words {
-                guard let w = Word.find(text, in: context), !w.collections.contains(where: { $0 === c }) else { continue }
+                guard let w = index[text.lowercased()], !w.collections.contains(where: { $0 === c }) else { continue }
                 w.collections.append(c)
+                changed.insert(text.lowercased())
             }
         }
-        try? context.save()
-        return ImportResult(added: added, merged: merged, allWords: wasEmpty ? backup.allWords : nil)
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+        return ImportResult(added: added.count, updated: changed.subtracting(added).count,
+                            allWords: wasEmpty ? backup.allWords : nil)
     }
 
-    private static func insert(_ b: WordBackup, into context: ModelContext) {
+    private static func insert(_ b: WordBackup, into context: ModelContext) -> Word {
         let w = Word(text: b.text, senses: b.senses, createdAt: b.createdAt)
         context.insert(w)
         w.details = b.details
@@ -187,6 +207,7 @@ enum BackupImporter {
         w.lastReview = b.study.lastReview
         w.reps = b.study.reps
         w.lapses = b.study.lapses
+        return w
     }
 
     private static func create(_ cb: CollectionBackup, in context: ModelContext) -> WordCollection {

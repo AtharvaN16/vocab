@@ -81,10 +81,13 @@ import Testing
         dup.collections.append(literary)
         dup.linksOut.append(y)
         dup.linksOut.append(survivor)
+        let z = makeWord("z", in: context)
+        z.linksOut.append(dup)
         _ = WordMerge.mergeDuplicateWords(in: context)
+        #expect(z.linksOut.contains { $0 === survivor })
         #expect(Set(survivor.collections.map(\.name)) == ["Favorites", "Literary"])
-        #expect(Set(survivor.linked.map(\.text)) == ["x", "y"])
-        #expect(try words(context).count == 3)
+        #expect(Set(survivor.linked.map(\.text)) == ["x", "y", "z"])
+        #expect(try words(context).count == 4)
     }
 
     @Test func skipsOnScreen() throws {

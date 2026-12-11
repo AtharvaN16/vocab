@@ -29,4 +29,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0021 | [Pronunciation and respelling](0021-pronunciation.md) | 19 |
 | 0022 | [Quiz: "which word fits" from your own words](0022-quiz.md) | 14 |
 | 0023 | [Examples linked to meanings](0023-examples-linked-to-meanings.md) | 13 |
-| 0024 | [Backup file, SchemaV1 and the road to iCloud sync](0024-icloud-sync-and-backup.md) | 30 |
+| 0024 | [Backup file, SchemaV1 and the road to iCloud sync](0024-icloud-sync-and-backup.md) | 32 |

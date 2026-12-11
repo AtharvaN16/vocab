@@ -31,7 +31,7 @@ enum WordMerge {
             survivor.reps = dup.reps
             survivor.lapses = dup.lapses
         }
-        if survivor.sensesData.isEmpty { survivor.sensesData = dup.sensesData }
+        if survivor.senses.isEmpty { survivor.sensesData = dup.sensesData }
         if survivor.curatedData == nil { survivor.curatedData = dup.curatedData }
         if survivor.mnemonic == nil { survivor.mnemonic = dup.mnemonic }
         if survivor.detailsData == nil { survivor.detailsData = dup.detailsData }
@@ -45,10 +45,14 @@ enum WordMerge {
         dup.linksIn = []
         dup.collections = []
         context.delete(dup)
-        for w in outs + ins { link(survivor, w) }
+        for w in outs { link(survivor, w) }
+        for w in ins { link(w, survivor) }
     }
 
-    static func take(_ incoming: WordBackup, into survivor: Word) {
+    @discardableResult
+    static func take(_ incoming: WordBackup, into survivor: Word) -> Bool {
+        let before = BackupCodec.backup(survivor)
+        if incoming.createdAt < survivor.createdAt { survivor.createdAt = incoming.createdAt }
         if isLater(incoming.study.lastReview, than: survivor.lastReview) {
             survivor.stability = incoming.study.stability
             survivor.difficulty = incoming.study.difficulty
@@ -65,11 +69,14 @@ enum WordMerge {
         if survivor.detailsData == nil { survivor.details = incoming.details }
         if survivor.originData == nil { survivor.origin = incoming.origin }
         if survivor.quizData == nil, let quiz = incoming.quiz { survivor.quiz = quiz }
+        return BackupCodec.backup(survivor) != before
     }
 
-    static func link(_ a: Word, _ b: Word) {
-        guard a !== b, a.text.lowercased() != b.text.lowercased(), !a.linked.contains(where: { $0 === b }) else { return }
+    @discardableResult
+    static func link(_ a: Word, _ b: Word) -> Bool {
+        guard a !== b, a.text.lowercased() != b.text.lowercased(), !a.linked.contains(where: { $0 === b }) else { return false }
         a.linksOut.append(b)
+        return true
     }
 
     static func mergeDuplicateWords(in context: ModelContext, skipping: Set<String> = []) -> Int {
