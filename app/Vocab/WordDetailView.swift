@@ -60,6 +60,7 @@ struct WordDetailView: View {
     @State private var redo: RedoFocus?
     @State private var redoFog = false
     @State private var redoJobs: [UUID: RedoJob] = [:]
+    @State private var redoLanded: UUID?
     @State private var redoToken = 0
     @State private var redoDraft = ""
     @State private var redoAsking = false
@@ -1190,6 +1191,7 @@ struct WordDetailView: View {
                         RedoPills(styles: RedoStyle.styles(example: target.example),
                                   example: target.example,
                                   working: redoJobs[f.id]?.style,
+                                  landed: redoLanded == f.id,
                                   shown: f.open,
                                   unavailable: target.text.split(separator: " ").count <= 4 ? [.shorter] : [],
                                   hint: "e.g. at an interview",
@@ -1261,6 +1263,7 @@ struct WordDetailView: View {
     private func openRedo(_ id: UUID, letter: Int? = nil, hangs: Bool = false, sub: Bool = false) {
         guard !typingEntry, redoTarget(id) != nil else { return }
         redoFog = true
+        redoLanded = nil
         if redo?.id == id {
             redo?.open = true
             return
@@ -1323,6 +1326,7 @@ struct WordDetailView: View {
     private func landRedo(_ id: UUID, _ text: String, example: Bool) {
         redoJobs[id] = nil
         guard redoTarget(id) != nil else { return }
+        redoLanded = id
         let shown = example ? "“\(text.capitalizedFirst)”" : text.capitalizedFirst
         let map = WordHighlight.wordMap(shown)
         let count = (map.last ?? 0) + 1

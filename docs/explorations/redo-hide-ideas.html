@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redo Hide Ideas</title>
+<style>
+:root { --fg: var(--foreground, #161616); --bg: var(--background, #ffffff); --muted: var(--muted-foreground, #6b6b6b); --line: var(--border, rgba(127,127,127,.28)); --chip: rgba(127,127,127,.12); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); } }
+:root[data-theme="dark"] { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1180px; margin: 0 auto; padding: 8px 16px 24px; }
+h1 { font-size: 22px; letter-spacing: -.3px; margin: 0 0 6px; }
+.lede { color: var(--muted); font-size: 15px; margin: 0 0 14px; line-height: 1.45; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; align-items: center; }
+.seg { display: inline-flex; background: var(--chip); border-radius: 999px; padding: 3px; }
+.seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+body { padding-bottom: 100px; }
+.dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 16px max(16px, env(safe-area-inset-bottom)); z-index: 10; pointer-events: none; }
+.dock-in { max-width: 1148px; margin: 0 auto; display: flex; align-items: center; gap: 10px; }
+.fab { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--fg); color: var(--bg); display: grid; place-items: center; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.3); pointer-events: auto; }
+.scrub { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 52px; padding: 0 8px 0 16px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.18); pointer-events: auto; }
+.scrub input { flex: 1; min-width: 0; accent-color: var(--fg); margin: 0 6px 0 0; }
+.tc { flex: none; width: 62px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.tc b { display: block; font-size: 13px; }
+.tc span { font-size: 11px; color: var(--muted); }
+.step { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--chip); color: var(--fg); font: inherit; font-size: 15px; cursor: pointer; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(262px, 1fr)); gap: 22px 14px; }
+.tile { display: flex; flex-direction: column; gap: 6px; }
+.n { font-size: 15px; font-weight: 700; }
+.n span { color: var(--muted); font-weight: 600; margin-right: 6px; }
+.d { font-size: 13px; color: var(--muted); line-height: 1.4; }
+details { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 14px; }
+summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.note { color: var(--muted); font-size: 13px; line-height: 1.55; margin: 10px 0 0; }
+code { font-size: 12px; }
+
+.scr { --page: #000; --edit: rgb(42,42,42); --cardControl: rgb(56,56,56); --ink: rgb(245,245,245); --ink2: rgb(204,204,204); --ink3: rgb(153,153,153); --ink4: rgb(107,107,107);
+  --sp1: #E0DBF0; --sp2: #8677B4;
+  position: relative; height: 330px; border-radius: 20px; overflow: hidden; background: var(--page); color: var(--ink); cursor: pointer; user-select: none; -webkit-user-select: none; isolation: isolate; }
+.scr.light { --page: rgb(246,246,246); --edit: rgb(240,240,240); --cardControl: rgb(213,213,213); --ink: rgb(18,18,18); --ink2: rgb(51,51,51); --ink3: rgb(89,89,89); --ink4: rgb(128,128,128); --sp1: #A092C8; --sp2: #5E5390; }
+.scr:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+.pg { position: absolute; inset: 0; filter: blur(8px); }
+.card { position: absolute; left: 8px; right: 8px; top: 14px; bottom: 14px; border-radius: 24px; background: var(--edit); padding: 16px 16px; }
+.card .h { font-size: 13px; font-weight: 600; color: var(--ink3); margin-bottom: 12px; }
+.row { font-size: 18px; font-weight: 500; line-height: 1.4; letter-spacing: -.2px; color: var(--ink3); margin-bottom: 18px; }
+.row.real { color: var(--ink); display: grid; }
+.row.real span { grid-area: 1 / 1; }
+.row.real .r1 { opacity: 0; }
+.fog { position: absolute; inset: 0; background: var(--page); opacity: .7; pointer-events: none; }
+.focus { position: absolute; left: 24px; right: 24px; top: 58px; }
+.def { font-size: 18px; font-weight: 500; line-height: 1.4; letter-spacing: -.2px; min-height: 50px; display: grid; }
+.def > div { grid-area: 1 / 1; }
+.def .w { display: inline-block; white-space: pre; }
+.pills { position: relative; margin-top: 16px; }
+.pill { position: absolute; left: 0; height: 36px; border-radius: 999px; background: var(--cardControl);
+  font-size: 15px; font-weight: 600; letter-spacing: -.2px; overflow: hidden; transform-origin: 0 50%; }
+.pill .l0, .pill .l1 { position: absolute; left: 14px; top: 0; height: 36px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pill .l0 { color: var(--ink2); }
+.pill .l1 { color: var(--ink); opacity: 0; }
+.pulse { display: inline-flex; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rewrite with AI: where do the other pills go?</h1>
+  <p class="lede">Each phone taps “Make it simpler”. The tapped pill and the text behave the same in every one; only the other pills differ. Play, or drag the scrubber at the bottom; all phones follow it. Space plays and pauses, the arrow keys step one frame.</p>
+  <div class="bar">
+    <div class="seg" id="speed"><button data-v="1" aria-pressed="true">1×</button><button data-v="3" aria-pressed="false">Slow ×3</button></div>
+    <div class="seg" id="look"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <details>
+    <summary>More: what stays the same in every phone</summary>
+    <p class="note">Tap: the pill presses to 0.97. Its label swaps to “Making it simpler…” with the pulsing sparkle on a 0.3s strong ease-out, and the old text dims to 40% with a 1.5pt blur (0.6s). The AI answers after 1.6s here. The new text writes in word by word (0.5s each, 20ms apart, 6pt rise, 5pt blur). 0.4s after it has finished, the fog lifts (0.7s) and the pills leave (0.45s), as the app does today (<code>WordDetailView.landRedo</code>, <code>closeRedo</code>, <code>RedoPills</code>).</p>
+    <p class="note">The page behind uses the new fog: 70% and an 8pt blur. A failed or unchanged rewrite isn't shown; in the ideas where the pills come back, they'd come back the same way.</p>
+  </details>
+</main>
+<div class="dock"><div class="dock-in">
+  <button class="fab" id="play" aria-label="Play"></button>
+  <div class="scrub">
+    <button class="step" id="back" aria-label="Back one frame">‹</button>
+    <button class="step" id="fwd" aria-label="Forward one frame">›</button>
+    <input type="range" id="t" min="0" max="1000" step="1" value="0" aria-label="Time">
+    <div class="tc"><b id="tv">0.00s</b><span id="ph">Tap</span></div>
+  </div>
+</div></div>
+<script>
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let speed = 1, light = matchMedia("(prefers-color-scheme: light)").matches;
+const E = { strong: "cubic-bezier(0.23, 1, 0.32, 1)", inOut: "cubic-bezier(0.42, 0, 0.58, 1)", sInOut: "cubic-bezier(0.77, 0, 0.175, 1)", drawer: "cubic-bezier(0.32, 0.72, 0, 1)", dim: "cubic-bezier(0.25, 0.1, 0.25, 1)", cubicOut: "cubic-bezier(0.33, 1, 0.68, 1)" };
+const PILLS = [["Rewrite in another way", "Rewriting in another way…"], ["Make it simpler", "Making it simpler…"], ["Make it shorter", "Making it shorter…"], ["Add more detail", "Adding more detail…"]];
+const CHOSEN = 1, GAP = 44, OLD = "Lasting for a very short time.", NEW = "Not lasting long; soon gone.";
+const SPARK = `<svg width="13" height="13" viewBox="0 0 48 48"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--sp1)"/><stop offset="1" stop-color="var(--sp2)"/></linearGradient></defs><path fill="url(#g)" d="M24 3A25.2 25.2 0 0 0 45 24A25.2 25.2 0 0 0 24 45A25.2 25.2 0 0 0 3 24A25.2 25.2 0 0 0 24 3Z"/></svg>`;
+const blur = px => reduce ? "blur(0px)" : `blur(${px}px)`;
+const move = v => reduce ? "none" : v;
+
+const out = (o, k, t) => o.forEach(p => t.a(p, { opacity: 0, filter: blur(k.blur ?? 2), transform: k.tf ? move(k.tf(p)) : "none" }, { d: k.d, e: k.e, delay: k.delay ? k.delay(p) : 0 }));
+const back = (o, k, t) => o.forEach(p => t.a(p, { opacity: 1, filter: blur(0), transform: "none" }, { d: k.d, e: k.e, delay: k.delay ? k.delay(p) : 0 }));
+const dist = p => Math.abs(+p.dataset.i - CHOSEN);
+
+const IDEAS = [
+  { name: "Today: dim", d: "Others drop to 35% and come back when the text lands.",
+    hide: (o, c, t) => o.forEach(p => t.a(p, { opacity: .35 }, { d: .2, e: E.dim })),
+    land: (o, c, t) => { o.forEach(p => t.a(p, { opacity: 1 }, { d: .2, e: E.dim })); t.label(c, false); } },
+  { name: "Fade in place", d: "Others blur away and leave a gap, then come back as the text lands.",
+    hide: (o, c, t) => out(o, { d: .25, e: E.inOut }, t),
+    land: (o, c, t) => { back(o, { d: .35, e: E.inOut, delay: () => .1 }, t); t.label(c, false); } },
+  { name: "Fade, stay gone", d: "Others blur away for good. The working pill leaves as the text lands.",
+    hide: (o, c, t) => out(o, { d: .25, e: E.inOut }, t),
+    land: (o, c, t) => out([c], { d: .25, e: E.inOut }, t) },
+  { name: "Close up", d: "Others fade and the working pill glides up to sit right under the text.",
+    hide: (o, c, t) => { out(o, { d: .2, e: E.strong }, t); t.a(c, { transform: move(`translateY(${-CHOSEN * GAP}px)`) }, { d: .42, e: E.drawer, delay: .05 }); },
+    land: (o, c, t) => out([c], { d: .25, e: E.inOut, tf: () => `translateY(${-CHOSEN * GAP}px)` }, t) },
+  { name: "Gather", d: "Others fold into the working pill, as if it took them in.",
+    hide: (o, c, t) => out(o, { d: .35, e: E.strong, tf: p => `translateY(${(CHOSEN - +p.dataset.i) * GAP}px) scale(.92)` }, t),
+    land: (o, c, t) => out([c], { d: .25, e: E.inOut }, t) },
+  { name: "Sink and return", d: "Others drop 8pt and fade, then rise back into place as the text lands.",
+    hide: (o, c, t) => out(o, { d: .25, e: E.inOut, tf: () => "translateY(8px)" }, t),
+    land: (o, c, t) => { back(o, { d: .35, e: E.strong, delay: () => .1 }, t); t.label(c, false); } },
+  { name: "Ripple", d: "Nearest go first, 40ms apart. They come back nearest first too.",
+    hide: (o, c, t) => out(o, { d: .2, e: E.inOut, delay: p => (dist(p) - 1) * .04 }, t),
+    land: (o, c, t) => { back(o, { d: .3, e: E.inOut, delay: p => .1 + (dist(p) - 1) * .04 }, t); t.label(c, false); } },
+  { name: "Into the fog", d: "Others dissolve slowly into the haze, at the fog's own pace. The working pill follows when it lands.",
+    hide: (o, c, t) => out(o, { d: .45, e: E.inOut, blur: 8 }, t),
+    land: (o, c, t) => out([c], { d: .45, e: E.inOut, blur: 8 }, t) },
+  { name: "Slide aside", d: "Others slide 12pt left and fade, out of the working pill's way.",
+    hide: (o, c, t) => out(o, { d: .25, e: E.strong, tf: () => "translateX(-12px)" }, t),
+    land: (o, c, t) => out([c], { d: .25, e: E.inOut }, t) },
+];
+
+const PLAY = `<svg width="18" height="18" viewBox="0 0 18 18"><path fill="currentColor" d="M4 2.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 4 2.5Z"/></svg>`;
+const PAUSE = `<svg width="18" height="18" viewBox="0 0 18 18"><rect x="3" y="2" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="11" y="2" width="4" height="14" rx="1.2" fill="currentColor"/></svg>`;
+const ANSWER = 1.6;
+
+class Tile {
+  constructor(idea, i) {
+    this.idea = idea; this.anims = []; this.now = 0;
+    const words = NEW.split(/(?<= )/).map(w => `<span class="w" style="opacity:0;${reduce ? "" : "transform:translateY(6px);filter:blur(5px)"}">${w}</span>`).join("");
+    this.el = document.createElement("div"); this.el.className = "tile";
+    this.el.innerHTML = `<div class="scr ${light ? "light" : ""}" tabindex="0" role="button" aria-label="Replay from the start">
+        <div class="pg"><div class="card"><div class="h">Definitions</div><div class="row real"><span class="r0">${OLD}</span><span class="r1">${NEW}</span></div><div class="row">Existing only briefly; fleeting.</div><div class="row">Of a plant: living for a single season.</div></div></div>
+        <div class="fog"></div>
+        <div class="focus"><div class="def"><div class="old">${OLD}</div><div class="new">${words}</div></div><div class="pills">${PILLS.map((p, k) => `<div class="pill" data-i="${k}" style="top:${k * GAP}px"><span class="l0">${p[0]}</span><span class="l1"><span class="pulse">${SPARK}</span>${p[1]}</span></div>`).join("")}</div></div>
+      </div><div><div class="n"><span>${i + 1}</span>${idea.name}</div><div class="d">${idea.d}</div></div>`;
+    this.scr = this.el.querySelector(".scr");
+    this.scr.addEventListener("click", () => playFrom(0));
+    this.scr.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); playFrom(0); } });
+  }
+  seek(T) { for (const { an, S } of this.anims) an.currentTime = (T - S) * 1000; }
+  a(node, to, { d, e = "linear", delay = 0, from }) {
+    const S = this.now + delay;
+    if (!from) { this.seek(S); from = {}; const cs = getComputedStyle(node); for (const k of Object.keys(to)) from[k] = cs[k]; }
+    const an = node.animate([from, to], { duration: Math.max(d, .001) * 1000, easing: e, fill: "forwards" });
+    an.pause(); this.anims.push({ an, S }); return an;
+  }
+  label(p, working) {
+    const l0 = p.querySelector(".l0"), l1 = p.querySelector(".l1"), on = working ? l1 : l0, off = working ? l0 : l1;
+    this.a(off, { opacity: 0 }, { d: 0 });
+    this.a(on, { opacity: 1, filter: "blur(0px)" }, { d: .3, e: E.strong, from: { opacity: 0, filter: blur(2) } });
+    this.a(p, { width: (working ? p.w1 : p.w0) + "px" }, { d: .3, e: E.strong });
+    if (working && !reduce) {
+      const an = p.querySelector(".pulse").animate([{ opacity: 1 }, { opacity: .4 }], { duration: 700, iterations: Infinity, direction: "alternate", easing: E.inOut, fill: "forwards" });
+      an.pause(); this.anims.push({ an, S: this.now });
+    }
+  }
+  build() {
+    const s = this.scr, def = s.querySelector(".def"), old = def.querySelector(".old");
+    const pills = [...s.querySelectorAll(".pill")], c = pills[CHOSEN], o = pills.filter(p => p !== c);
+    pills.forEach(p => { p.w0 = p.querySelector(".l0").getBoundingClientRect().width + 28; p.w1 = p.querySelector(".l1").getBoundingClientRect().width + 28; p.style.width = p.w0 + "px"; });
+    this.now = 0;
+    this.a(c, { scale: ".97" }, { d: .12, e: E.strong });
+    this.now = .12;
+    this.a(c, { scale: "1" }, { d: .2, e: E.strong });
+    this.idea.hide(o, c, this);
+    this.label(c, true);
+    this.a(old, { opacity: .4, filter: blur(1.5) }, { d: .6, e: E.sInOut });
+    this.now = ANSWER;
+    this.a(old, { opacity: 0 }, { d: 0 });
+    const words = [...def.querySelectorAll(".w")];
+    words.forEach((w, k) => this.a(w, reduce ? { opacity: 1 } : { opacity: 1, transform: "translateY(0px)", filter: "blur(0px)" }, { d: .5, e: E.cubicOut, delay: k * .02 }));
+    this.written = ANSWER + (words.length - 1) * .02 + .5;
+    this.idea.land(o, c, this);
+    this.now = this.written + .4;
+    this.closing = this.now;
+    this.a(s.querySelector(".r0"), { opacity: 0 }, { d: 0 });
+    this.a(s.querySelector(".r1"), { opacity: 1 }, { d: 0 });
+    this.a(s.querySelector(".fog"), { opacity: 0 }, { d: .7, e: E.inOut });
+    this.a(s.querySelector(".pg"), { filter: "blur(0px)" }, { d: .7, e: E.inOut });
+    pills.forEach(p => this.a(p, { opacity: 0 }, { d: .45, e: E.inOut }));
+    this.a(def, { opacity: 0 }, { d: .45, e: E.inOut, delay: .25 });
+    this.end = this.now + .7;
+  }
+}
+
+let tiles = [], T = 0, END = 1, playing = false, last = 0;
+const range = document.getElementById("t"), fab = document.getElementById("play");
+function phase() {
+  const t0 = tiles[0]; if (!t0) return "";
+  return T < .12 ? "Tap" : T < ANSWER ? "Thinking" : T < t0.written ? "Writing" : T < t0.closing ? "Landed" : T < END ? "Closing" : "Done";
+}
+function setT(t) {
+  T = Math.min(END, Math.max(0, t));
+  tiles.forEach(x => x.seek(T));
+  range.value = Math.round(T * 1000);
+  document.getElementById("tv").textContent = T.toFixed(2) + "s";
+  document.getElementById("ph").textContent = phase();
+}
+function setPlaying(on) { playing = on; fab.innerHTML = on ? PAUSE : PLAY; fab.setAttribute("aria-label", on ? "Pause" : "Play"); }
+function frame(ts) {
+  if (!playing) return;
+  setT(T + (ts - last) / 1000 / speed); last = ts;
+  if (T >= END) setPlaying(false); else requestAnimationFrame(frame);
+}
+function playFrom(t) { setT(t); setPlaying(true); last = performance.now(); requestAnimationFrame(frame); }
+function toggle() { if (playing) setPlaying(false); else playFrom(T >= END ? 0 : T); }
+function stepFrame(dir) { setPlaying(false); setT(T + dir / 60); }
+
+function build() {
+  document.documentElement.dataset.theme = light ? "light" : "dark";
+  document.querySelectorAll("#look button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.v === "light") === light));
+  const g = document.getElementById("grid"); g.innerHTML = "";
+  tiles = IDEAS.map((idea, i) => { const t = new Tile(idea, i); g.appendChild(t.el); return t; });
+  tiles.forEach(t => t.build());
+  END = Math.max(...tiles.map(t => t.end));
+  range.max = Math.round(END * 1000);
+  setT(T);
+}
+function seg(id, fn) {
+  const g = document.getElementById(id);
+  g.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    g.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    fn(b.dataset.v);
+  });
+}
+seg("speed", v => { speed = +v; });
+seg("look", v => { light = v === "light"; build(); });
+fab.addEventListener("click", toggle);
+range.addEventListener("input", () => { setPlaying(false); setT(range.value / 1000); });
+document.getElementById("back").addEventListener("click", () => stepFrame(-1));
+document.getElementById("fwd").addEventListener("click", () => stepFrame(1));
+document.addEventListener("keydown", e => {
+  if (e.target.closest && e.target.closest("button, .scr")) return;
+  if (e.key === " ") { e.preventDefault(); toggle(); }
+  else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); stepFrame(e.key === "ArrowLeft" ? -1 : 1); }
+});
+setPlaying(false);
+build();
+</script>
+</body>
+</html>

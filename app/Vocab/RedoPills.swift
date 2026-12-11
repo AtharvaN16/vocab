@@ -88,6 +88,7 @@ struct RedoPills: View {
     let styles: [RedoStyle]
     let example: Bool
     let working: RedoStyle?
+    var landed = false
     let shown: Bool
     let unavailable: Set<RedoStyle>
     let hint: String
@@ -98,6 +99,7 @@ struct RedoPills: View {
     var startAsking = false
 
     @State private var appeared = false
+    @State private var lastWorking: RedoStyle?
     @FocusState private var typing: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -105,6 +107,7 @@ struct RedoPills: View {
     private static let morph = Animation.strongEaseOut(0.3)
     private static let entryGaps: [Double] = [0, 0.05, 0.09, 0.12, 0.14]
     private static let dimFade = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.2)
+    private static let intoFog = Animation.easeInOut(duration: 0.45)
 
     private var visible: Bool { appeared && shown }
     private var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -117,8 +120,11 @@ struct RedoPills: View {
             VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(styles.enumerated()), id: \.element) { i, style in
                 pill(style)
-                    .opacity(dimmed(style) ? 0.35 : 1)
-                    .animation(Self.dimFade, value: dimmed(style))
+                    .opacity(gone(style) ? 0 : 1)
+                    .blur(radius: gone(style) && !reduceMotion ? 8 : 0)
+                    .allowsHitTesting(!gone(style))
+                    .accessibilityHidden(gone(style))
+                    .animation(Self.intoFog, value: gone(style))
                     .opacity(asking ? 0 : 1)
                     .blur(radius: asking && !reduceMotion ? 2 : 0)
                     .allowsHitTesting(!asking)
@@ -147,19 +153,25 @@ struct RedoPills: View {
             if !on { typing = false }
         }
         .onChange(of: working) { _, now in
+            if let now { lastWorking = now }
             if now != nil, asking, now != .custom { collapse() }
         }
     }
 
-    private func dimmed(_ style: RedoStyle) -> Bool {
+    private func gone(_ style: RedoStyle) -> Bool {
+        if landed { return true }
         if let working { return working != style }
         return false
+    }
+
+    private func isActive(_ style: RedoStyle) -> Bool {
+        working == style || (landed && working == nil && lastWorking == style)
     }
 
     private var swap: AnyTransition { reduceMotion ? .opacity : AnyTransition(.blurReplace) }
 
     private func label(_ style: RedoStyle) -> some View {
-        let active = working == style
+        let active = isActive(style)
         return HStack(spacing: 6) {
             if active {
                 AISparkle(size: 13, pulsing: true)
@@ -189,7 +201,7 @@ struct RedoPills: View {
         .disabled(unavailable.contains(style))
         .accessibilityLabel(style.label(example: example))
         .accessibilityHint(style == .custom ? "Type your own change" : "")
-        .accessibilityValue(working == style ? "Writing" : "")
+        .accessibilityValue(isActive(style) ? "Writing" : "")
     }
 
     private static let goReady = Theme.cardControl.mix(with: .ink, by: 0.28)
