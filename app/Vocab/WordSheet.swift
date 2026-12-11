@@ -119,15 +119,14 @@ struct WordSheet: View {
                 } label: {
                     Label("Add", systemImage: "plus")
                         .font(.headline)
-                        .foregroundStyle(Theme.page)
+                        .foregroundStyle(senses.isEmpty ? Color.ink4 : Theme.page)
                         .frame(maxWidth: .infinity)
                         .frame(height: 52)
-                        .background(Color.ink, in: Capsule())
+                        .background(senses.isEmpty ? Theme.control : Color.ink, in: Capsule())
                 } primaryAction: {
                     add(to: nil)
                 }
                 .disabled(senses.isEmpty)
-                .opacity(senses.isEmpty ? 0.4 : 1)
             }
         }
         .animation(.strongEaseOut(0.2), value: isSaved)
@@ -228,12 +227,13 @@ struct SearchWordStage: View {
                         Button("Add to \(c.name)") { add(to: c) }
                     }
                 } label: {
-                    row("Add", ink: Theme.page, fill: .ink) { Image(systemName: "plus") }
+                    row("Add", ink: senses.isEmpty ? .ink4 : Theme.page, fill: senses.isEmpty ? Theme.control : .ink) {
+                        Image(systemName: "plus")
+                    }
                 } primaryAction: {
                     add(to: nil)
                 }
                 .disabled(senses.isEmpty)
-                .opacity(senses.isEmpty ? 0.4 : 1)
             }
         }
     }

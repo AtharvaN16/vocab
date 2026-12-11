@@ -58,6 +58,7 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **The sparkle's violet runs B488F2 to 62259F in light mode.** Dark mode uses the pale and deep ends of the same family lifted 15% and 25% toward white (E8D5FF to 9D6EDD). (`AISparkle.sweep`)
 - **Inline in text, the sparkle is a 20 pt template image.** Set inside a line with `Text(Image)` it takes the text's foreground style; 20 pt is about a fifth over 22 pt text's letters, the same sizing rule as `size`. (`AISparkle.glyph`)
 - **AI work pulses one way (2026-12-11).** While AI is working, the sparkle and the quiz card's skeleton share one pulse: opacity to 0.4 and back, 0.7s each way, ease-in-out, repeating; paused under Reduce Motion. The skeleton had its own copy pulsing to 0.45. (`WorkingPulse`, `AISparkle`, `QuizSkeleton`)
+- **Greyed-out is drawn in solid greys, never see-through (2026-12-11).** A disabled control keeps an opaque fill and swaps to fainter ink instead of dropping its opacity, so nothing behind shows through: the unavailable menu row keeps `Theme.row` with its icon and title in `ink4` and its trailing text in `ink5`; Add with nothing to add is a `Theme.control` capsule with `ink4` text and icon; the toast's Undo is the page colour mixed 30% toward the toast's ink fill, the same colour its old 70% opacity gave. (`MenuRow.disabled`, `WordSheet.actions`, `SearchWordStage.actions`, `ToastView.undoInk`)
 
 ## Consequences
 

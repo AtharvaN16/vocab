@@ -68,11 +68,10 @@ struct MenuView: View {
             }
 
             section("Dictionary", footer: "Until then, search looks words up live on Wiktionary. Saved words always work offline.") {
-                MenuRow(systemImage: "arrow.down.circle", title: "Offline dictionary") {
-                    Text("Not in PoC").font(.body).foregroundStyle(.ink4)
+                MenuRow(systemImage: "arrow.down.circle", title: "Offline dictionary", disabled: true) {
+                    Text("Not in PoC").font(.body).foregroundStyle(.ink5)
                 }
                 .background(Theme.row, in: Self.rowShape)
-                .opacity(0.6)
                 .accessibilityElement(children: .combine)
                 .accessibilityHint("Not available yet")
             }
@@ -423,6 +422,7 @@ private struct HoldButton<Label: View>: View {
 struct CountedName: View {
     let name: String
     let count: Int?
+    var tone: Color = .ink
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -431,7 +431,7 @@ struct CountedName: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
         layout {
-            Text(name).font(.headline).foregroundStyle(.ink)
+            Text(name).font(.headline).foregroundStyle(tone)
                 .lineLimit(large ? 3 : 1)
             if let count {
                 Text(count.formatted()).font(.body).foregroundStyle(.ink3)
@@ -446,6 +446,7 @@ private struct MenuRow<Icon: View, Trailing: View>: View {
     let title: String
     var subtitle: String?
     var count: Int?
+    var disabled = false
     @ViewBuilder var icon: () -> Icon
     @ViewBuilder var trailing: () -> Trailing
 
@@ -453,7 +454,7 @@ private struct MenuRow<Icon: View, Trailing: View>: View {
         HStack(spacing: 12) {
             icon().frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
-                CountedName(name: title, count: count)
+                CountedName(name: title, count: count, tone: disabled ? .ink4 : .ink)
                 if let subtitle {
                     Text(subtitle).font(.subheadline).foregroundStyle(.ink3)
                 }
@@ -470,10 +471,10 @@ private struct MenuRow<Icon: View, Trailing: View>: View {
 }
 
 private extension MenuRow where Icon == MenuSymbol {
-    init(systemImage: String, title: String, subtitle: String? = nil, count: Int? = nil,
+    init(systemImage: String, title: String, subtitle: String? = nil, count: Int? = nil, disabled: Bool = false,
          @ViewBuilder trailing: @escaping () -> Trailing) {
-        self.init(title: title, subtitle: subtitle, count: count,
-                  icon: { MenuSymbol(name: systemImage) }, trailing: trailing)
+        self.init(title: title, subtitle: subtitle, count: count, disabled: disabled,
+                  icon: { MenuSymbol(name: systemImage, tone: disabled ? .ink4 : .ink3) }, trailing: trailing)
     }
 }
 
@@ -630,8 +631,9 @@ private struct APIKeySection: View {
 
 private struct MenuSymbol: View {
     let name: String
+    var tone: Color = .ink3
     var body: some View {
-        Image(systemName: name).font(.body).foregroundStyle(.ink3)
+        Image(systemName: name).font(.body).foregroundStyle(tone)
     }
 }
 

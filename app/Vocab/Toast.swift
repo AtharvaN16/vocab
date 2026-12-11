@@ -67,6 +67,8 @@ extension View {
 }
 
 private struct ToastView: View {
+    private static let undoInk = Theme.page.mix(with: .ink, by: 0.3, in: .device)
+
     let text: String
     var undo: (() -> Void)?
     let onDismiss: () -> Void
@@ -84,7 +86,7 @@ private struct ToastView: View {
                     onDismiss()
                 } label: {
                     Text("Undo")
-                        .opacity(0.7)
+                        .foregroundStyle(Self.undoInk)
                         .padding(.horizontal, 6)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
