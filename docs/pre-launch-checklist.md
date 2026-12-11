@@ -12,7 +12,7 @@ Tick an item when its issue is closed.
 ## 2. Required to ship
 
 - [ ] **App icon** (light, dark, tinted). [#25](https://github.com/AtharvaN16/vocab/issues/25)
-- [ ] **Privacy manifest** (`PrivacyInfo.xcprivacy`). [#29](https://github.com/AtharvaN16/vocab/issues/29)
+- [x] **Privacy manifest** (`PrivacyInfo.xcprivacy`). [#29](https://github.com/AtharvaN16/vocab/issues/29) Done 2026-12-11 ([ADR 0025](adr/0025-privacy-manifest.md)).
 - [ ] **Offline dictionary**: build it or hide the Settings row. [#34](https://github.com/AtharvaN16/vocab/issues/34)
 
 ## 3. First impressions
@@ -33,7 +33,7 @@ No issues for these. Do them in the last week.
 - [ ] Release build checked on the phone (no debug flags, no bundled Groq key, no `BreakUI`).
 - [ ] TestFlight build installed and used for a few days.
 - [ ] Privacy policy page and support URL (both required by App Store Connect).
-- [ ] App Store privacy answers match the privacy manifest.
+- [ ] App Store privacy answers match the privacy manifest: Data Not Linked to You → Search History, Other User Content; no tracking ([ADR 0025](adr/0025-privacy-manifest.md)).
 - [ ] Listing: name, subtitle, description, keywords, category, age rating.
 - [ ] Screenshots for the required iPhone sizes.
 - [ ] Wiktionary CC BY-SA 4.0 credit still shown in the app (already there in `WordSheet` and Settings).
