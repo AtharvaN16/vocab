@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rune Icons</title>
+<style>
+:root { --fg: #161616; --bg: #ffffff; --muted: #6b6b6b; --line: rgba(127,127,127,.28); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; } }
+:root[data-theme="dark"] { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 40px 16px 48px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.top { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; margin-right: auto; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.seg.off { opacity: .35; pointer-events: none; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 820px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 460px) { .grid { grid-template-columns: 1fr; } }
+.tile { border-radius: 28px; padding: 26px 20px 18px; display: flex; flex-direction: column; align-items: center; gap: 16px;
+  background: var(--wall); transition: background .3s; }
+.tile[data-look="light"] { --wall: #e4e4e4; --lab: #121212; --sub: #595959; }
+.tile[data-look="dark"], .tile[data-look="tinted"] { --wall: #1c1c1c; --lab: #f5f5f5; --sub: #999; }
+.big { width: 168px; height: 168px; }
+.icons { display: flex; align-items: flex-end; gap: 18px; }
+.home { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.home svg { width: 60px; height: 60px; }
+.home span { font-size: 11px; color: var(--lab); }
+.tiny { display: none; align-items: center; gap: 10px; }
+.tiny svg:nth-child(1) { width: 40px; height: 40px; }
+.tiny svg:nth-child(2) { width: 29px; height: 29px; }
+body.more .tiny { display: flex; }
+.name { font-size: 15px; font-weight: 600; color: var(--lab); align-self: flex-start; }
+.mean { font-size: 12.5px; color: var(--sub); align-self: flex-start; margin-top: -12px; }
+.tile svg { display: block; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="num">Rune · app icon, round 1</div>
+    <div class="seg" id="segLook"><button data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="tinted">Tinted</button></div>
+    <div class="seg" id="segInk"><button data-v="ink">Ink</button><button data-v="blue">Ultramarine</button><button data-v="clay">Clay</button></div>
+    <details class="more" id="more"><summary>More</summary></details>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+const OPTIONS = [
+  { key: 'ansuz', name: 'Ansuz', mean: 'Rune for “word”', fit: 58 },
+  { key: 'kenaz', name: 'Kenaz', mean: 'Rune for “torch, knowing”', fit: 56 },
+  { key: 'dagaz', name: 'Dagaz', mean: 'Rune for “dawn”', fit: 58 },
+  { key: 'stone', name: 'Stone', mean: 'Kenaz carved from one mass', fit: 62 },
+  { key: 'bleed', name: 'Monument', mean: 'Ansuz, cropped huge', fit: 0 },
+  { key: 'word',  name: 'Wordmark', mean: 'SF Pro Bold', fit: 70 },
+];
+
+const TONES = {
+  ink:  { light: null, dark: null },
+  blue: { light: [0x7D98F6, 0x4466E6, 0x2C3BC0], dark: [0xA9C6FF, 0x6F8DF5, 0x3A4ED2] },
+  clay: { light: [0xE49A76, 0xBC643A, 0x86401C], dark: [0xFFD6C2, 0xE2906A, 0xB0582F] },
+};
+const TINT = 0xF2B24A;
+
+const hex = v => '#' + v.toString(16).padStart(6, '0');
+const lift = (v, t) => { const c = s => { const x = (v >> s & 255) / 255; return Math.round((x + (1 - x) * t) * 255); };
+  return (c(16) << 16) | (c(8) << 8) | c(0); };
+const darken = (v, t) => { const c = s => Math.round((v >> s & 255) * (1 - t)); return (c(16) << 16) | (c(8) << 8) | c(0); };
+
+function fills(colour, look) {
+  if (look === 'tinted') {
+    const a = lift(TINT, .35), m = TINT, b = darken(TINT, .3);
+    const l = lift(a, .15), mid = lift(m, .12), d = lift(b, .25);
+    return { deep: [l, d], middle: [l, mid], light: [0xFFFFFF, l] };
+  }
+  const dark = look === 'dark';
+  if (colour === 'ink') return dark
+    ? { deep: [0x7A7A7A, 0xF5F5F5], middle: [0x7A7A7A, 0xB9B9B9], light: [0x5C5C5C, 0x7A7A7A] }
+    : { deep: [0x858585, 0x121212], middle: [0x858585, 0x4A4A4A], light: [0xA3A3A3, 0x858585] };
+  if (dark) { const [a, m, b] = TONES[colour].dark;
+    const l = lift(a, .15), mid = lift(m, .12), d = lift(b, .25);
+    return { deep: [l, d], middle: [l, mid], light: [0xFFFFFF, l] }; }
+  const [a, m, b] = TONES[colour].light;
+  return { deep: [a, b], middle: [a, m], light: [lift(a, .45), a] };
+}
+
+const BG = { light: '#f6f6f6', dark: '#000000', tinted: '#0b0b0b' };
+
+function squircle(n = 5, size = 100) {
+  const r = size / 2, pts = [];
+  for (let i = 0; i < 360; i++) {
+    const t = i / 360 * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
+    pts.push([r + r * Math.sign(c) * Math.abs(c) ** (2 / n), r + r * Math.sign(s) * Math.abs(s) ** (2 / n)]);
+  }
+  return 'M' + pts.map(p => p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join('L') + 'Z';
+}
+const SQ = squircle();
+
+const poly = pts => 'M' + pts.map(p => p.join(' ')).join('L') + 'Z';
+const ANSUZ = {
+  stave: poly([[16, 9], [21, 9], [21, 39], [16, 39]]),
+  b1: poly([[18.5, 9], [30.1, 20.6], [30.1, 27.67], [18.5, 16.07]]),
+  b2: poly([[18.5, 20.31], [30.1, 31.9], [30.1, 38.97], [18.5, 27.38]]),
+};
+const KENAZ = {
+  up: poly([[25.5, 9], [34.5, 9], [21, 22.5], [12, 22.5]]),
+  down: poly([[12, 25.5], [21, 25.5], [34.5, 39], [25.5, 39]]),
+};
+const DAGAZ = {
+  left: poly([[9, 9], [30, 24], [9, 39]]),
+  right: poly([[39, 9], [18, 24], [39, 39]]),
+};
+function stonePath() {
+  const cx = 24, cy = 24, rx = 14, ry = 16.5, n = 3.2, pts = [];
+  for (let i = 0; i < 240; i++) {
+    const t = i / 240 * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
+    pts.push([cx + rx * Math.sign(c) * Math.abs(c) ** (2 / n), cy + ry * Math.sign(s) * Math.abs(s) ** (2 / n)]);
+  }
+  const k = 0.55, ox = 24 - 23.25 * k + 1.2, oy = 24 - 24 * k;
+  const cut = [[25.5, 9], [34.5, 9], [21, 22.5], [12, 22.5]].map(p => [ox + p[0] * k, oy + p[1] * k]);
+  const cut2 = [[12, 25.5], [21, 25.5], [34.5, 39], [25.5, 39]].map(p => [ox + p[0] * k, oy + p[1] * k]);
+  return 'M' + pts.map(p => p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join('L') + 'Z' +
+    'M' + cut.slice().reverse().map(p => p.join(' ')).join('L') + 'Z' +
+    'M' + cut2.slice().reverse().map(p => p.join(' ')).join('L') + 'Z';
+}
+const STONE = stonePath();
+
+let uid = 0;
+function icon(opt, colour, look) {
+  const id = 'i' + (uid++), f = fills(colour, look), blend = look === 'light' ? 'multiply' : 'screen';
+  const grad = (name, [a, b]) => `<linearGradient id="${id}${name}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="48" y2="48"><stop offset="0" stop-color="${hex(a)}"/><stop offset="1" stop-color="${hex(b)}"/></linearGradient>`;
+  const g = name => `url(#${id}${name})`;
+  let mark = '';
+  switch (opt.key) {
+    case 'ansuz': case 'bleed':
+      mark = `<path d="${ANSUZ.stave}" fill="${g('d')}"/>
+        <path d="${ANSUZ.b1}" fill="${g('m')}" style="mix-blend-mode:${blend}"/>
+        <path d="${ANSUZ.b2}" fill="${g('m')}" style="mix-blend-mode:${blend}"/>`; break;
+    case 'kenaz':
+      mark = `<path d="${KENAZ.up}" fill="${g('d')}"/><path d="${KENAZ.down}" fill="${g('m')}"/>`; break;
+    case 'dagaz':
+      mark = `<path d="${DAGAZ.left}" fill="${g('d')}"/>
+        <path d="${DAGAZ.right}" fill="${g('m')}" style="mix-blend-mode:${blend}"/>`; break;
+    case 'stone':
+      mark = `<path d="${STONE}" fill="${g('d')}" fill-rule="evenodd"/>`; break;
+    case 'word':
+      mark = `<text x="24" y="29" text-anchor="middle" font-family="-apple-system, 'SF Pro Display', system-ui" font-weight="700" font-size="14" letter-spacing="-0.25" fill="${g('d')}">Rune</text>`; break;
+  }
+  return `<svg viewBox="0 0 100 100" data-fit="${opt.fit}" data-key="${opt.key}">
+    <defs><mask id="${id}c" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><path d="${SQ}" fill="#fff"/></mask>${grad('d', f.deep)}${grad('m', f.middle)}${grad('l', f.light)}</defs>
+    <g mask="url(#${id}c)"><rect width="100" height="100" fill="${BG[look]}"/>
+      <g class="mark" style="isolation:isolate">${mark}</g></g></svg>`;
+}
+
+const BOX = {};
+function place(svg) {
+  const m = svg.querySelector('.mark'), key = svg.dataset.key;
+  if (key === 'bleed') { m.setAttribute('transform', 'translate(34 56) scale(4) translate(-18.5 -24)'); return; }
+  let b = m.getBBox();
+  if (b.width > 0) BOX[key] = { x: b.x, y: b.y, width: b.width, height: b.height }; else b = BOX[key];
+  const fit = +svg.dataset.fit;
+  const s = key === 'word' ? fit / b.width : fit / Math.max(b.width, b.height);
+  m.setAttribute('transform', `translate(50 50) scale(${s}) translate(${-(b.x + b.width / 2)} ${-(b.y + b.height / 2)})`);
+}
+
+const SET = { look: 'light', colour: 'ink' };
+try { Object.assign(SET, JSON.parse(localStorage.getItem('rune-icons') || '{}')); } catch (e) {}
+
+function render() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = OPTIONS.map(o => `<div class="tile" data-look="${SET.look}">
+      <div class="big">${icon(o, SET.colour, SET.look)}</div>
+      <div class="icons"><div class="home">${icon(o, SET.colour, SET.look)}<span>Rune</span></div>
+        <div class="tiny">${icon(o, SET.colour, SET.look)}${icon(o, SET.colour, SET.look)}</div></div>
+      <div class="name">${o.name}</div><div class="mean">${o.mean}</div></div>`).join('');
+  grid.querySelectorAll('svg[data-key]').forEach(place);
+  for (const [seg, k] of [['segLook', 'look'], ['segInk', 'colour']])
+    document.querySelectorAll(`#${seg} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === SET[k]));
+  document.getElementById('segInk').classList.toggle('off', SET.look === 'tinted');
+  try { localStorage.setItem('rune-icons', JSON.stringify(SET)); } catch (e) {}
+}
+for (const [seg, k] of [['segLook', 'look'], ['segInk', 'colour']])
+  document.getElementById(seg).addEventListener('click', e => { const v = e.target.dataset.v; if (v) { SET[k] = v; render(); } });
+document.getElementById('more').addEventListener('toggle', e => document.body.classList.toggle('more', e.target.open));
+render();
+</script>
+</body>
+</html>

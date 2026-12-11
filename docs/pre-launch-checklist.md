@@ -1,0 +1,40 @@
+# Pre-launch checklist
+
+Everything that must be done or decided before Vocab goes to the App Store.
+Each app item has an issue labelled [`pre-launch`](https://github.com/AtharvaN16/vocab/issues?q=label%3Apre-launch).
+Tick an item when its issue is closed.
+
+## 1. Protect people's words
+
+- [ ] **Version the data model**: freeze today's models as V1 and add a migration plan, so updates can't crash on launch or lose words. [#27](https://github.com/AtharvaN16/vocab/issues/27)
+- [ ] **Backup and restore**: file export/import, iCloud sync, or both. Decide before freezing V1, because iCloud limits the model. [#26](https://github.com/AtharvaN16/vocab/issues/26)
+
+## 2. Required to ship
+
+- [ ] **App icon** (light, dark, tinted). [#25](https://github.com/AtharvaN16/vocab/issues/25)
+- [ ] **Privacy manifest** (`PrivacyInfo.xcprivacy`). [#29](https://github.com/AtharvaN16/vocab/issues/29)
+- [ ] **Offline dictionary**: build it or hide the Settings row. [#34](https://github.com/AtharvaN16/vocab/issues/34)
+
+## 3. First impressions
+
+- [ ] **AI setup in release builds**: say when answers are templates and offer one way to add a key. [#30](https://github.com/AtharvaN16/vocab/issues/30)
+- [ ] **First launch**: teach the swipes and help add a first word. [#31](https://github.com/AtharvaN16/vocab/issues/31)
+
+## 4. Reasons to come back
+
+- [ ] **Study reminders**: daily "N words due" notification, maybe a widget later. [#28](https://github.com/AtharvaN16/vocab/issues/28)
+- [ ] **Save from other apps**: share sheet from Safari, Books, Kindle. [#32](https://github.com/AtharvaN16/vocab/issues/32)
+- [ ] **Study progress**: words learned and reviews, kept small and quiet. [#33](https://github.com/AtharvaN16/vocab/issues/33)
+
+## 5. App Store and release steps
+
+No issues for these. Do them in the last week.
+
+- [ ] Release build checked on the phone (no debug flags, no bundled Groq key, no `BreakUI`).
+- [ ] TestFlight build installed and used for a few days.
+- [ ] Privacy policy page and support URL (both required by App Store Connect).
+- [ ] App Store privacy answers match the privacy manifest.
+- [ ] Listing: name, subtitle, description, keywords, category, age rating.
+- [ ] Screenshots for the required iPhone sizes.
+- [ ] Wiktionary CC BY-SA 4.0 credit still shown in the app (already there in `WordSheet` and Settings).
+- [ ] `dev` merged into `main` and the release tagged.

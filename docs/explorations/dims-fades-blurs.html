@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dims, Fades, Blurs</title>
+<style>
+:root { --fg: var(--foreground, #161616); --bg: var(--background, #ffffff); --muted: var(--muted-foreground, #6b6b6b); --line: var(--border, rgba(127,127,127,.28)); --chip: rgba(127,127,127,.12); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); } }
+:root[data-theme="dark"] { --fg: var(--foreground, #ededed); --bg: var(--background, #111111); --muted: var(--muted-foreground, #9a9a9a); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; padding: 8px 16px 24px; }
+h1 { font-size: 22px; letter-spacing: -.3px; margin: 0 0 6px; }
+.lede { color: var(--muted); font-size: 15px; margin: 0 0 14px; line-height: 1.45; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.seg { display: inline-flex; background: var(--chip); border-radius: 999px; padding: 3px; }
+.seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+h2 { font-size: 13px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); margin: 34px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+h2 + .lede { margin-bottom: 4px; }
+.item { margin-top: 22px; }
+.ih { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.num { font-weight: 800; font-size: 15px; color: var(--muted); }
+.it { font-size: 17px; font-weight: 700; letter-spacing: -.2px; }
+.tag { display: inline-block; font-size: 11px; font-weight: 600; color: var(--muted); background: var(--chip); border-radius: 999px; padding: 2px 8px; }
+.one { font-size: 14px; color: var(--muted); margin: 4px 0 10px; line-height: 1.45; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 700px; }
+.cap { font-size: 13px; font-weight: 600; margin-top: 6px; }
+.tap { cursor: pointer; }
+ul.code { margin: 6px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.6; }
+ul.code li span { color: var(--muted); }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 12px; margin-top: 14px; }
+.bt { display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+.bt:focus-visible, .tap:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; border-radius: 20px; }
+.frame { width: 150px; height: 300px; border-radius: 20px; overflow: hidden; position: relative; }
+.bn { font-size: 14px; font-weight: 700; }
+.bs { font-size: 12.5px; }
+.bu { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+table.keep { border-collapse: collapse; margin-top: 18px; font-size: 14px; width: 100%; max-width: 760px; }
+table.keep td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.4; }
+table.keep td:last-child { color: var(--muted); white-space: nowrap; font-size: 12px; padding-right: 0; }
+details { margin-top: 30px; border-top: 1px solid var(--line); padding-top: 14px; }
+summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.note { color: var(--muted); font-size: 13px; line-height: 1.55; margin: 10px 0 0; }
+code { font-size: 12px; }
+
+.scr { --page: #000; --sheet: rgb(28,28,28); --row: rgb(41,41,41); --edit: rgb(42,42,42); --card: rgb(28,28,28); --control: rgb(41,41,41); --cardControl: rgb(56,56,56);
+  --ink: rgb(245,245,245); --ink2: rgb(204,204,204); --ink3: rgb(153,153,153); --ink4: rgb(107,107,107); --ink5: rgb(66,66,66); --sp1: #E8D5FF; --sp2: #9D6EDD;
+  position: relative; border-radius: 20px; overflow: hidden; background: var(--page); color: var(--ink); isolation: isolate; user-select: none; -webkit-user-select: none; }
+.scr.light { --page: rgb(246,246,246); --sheet: #fff; --row: rgb(238,238,238); --edit: rgb(240,240,240); --card: rgb(228,228,228); --control: rgb(213,213,213); --cardControl: rgb(213,213,213);
+  --ink: rgb(18,18,18); --ink2: rgb(51,51,51); --ink3: rgb(89,89,89); --ink4: rgb(128,128,128); --ink5: rgb(173,173,173); --sp1: #B488F2; --sp2: #62259F; }
+.onsheet { background: var(--sheet); }
+.list { position: absolute; left: 0; right: 0; padding: 0 20px; }
+.list div { font-size: 17px; font-weight: 600; letter-spacing: -.3px; height: 40px; line-height: 40px; }
+.list div:nth-child(even) { color: var(--ink2); }
+
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; background: var(--cardControl); color: var(--ink2);
+  font-size: 15px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; cursor: pointer; }
+.pill .t { display: inline-block; }
+.pill .sp { display: none; }
+.pills { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.def { font-size: 18px; font-weight: 500; line-height: 1.4; letter-spacing: -.2px; margin-bottom: 20px; min-height: 50px; }
+@keyframes p40 { to { opacity: .4; } }
+@keyframes p45 { to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none !important; } }
+
+.ph { position: absolute; left: 0; top: 0; width: 390px; height: 780px; transform: scale(.3846); transform-origin: 0 0; border-radius: 0; }
+.pg { position: absolute; inset: 0; background: var(--page); }
+.cb { position: absolute; top: 58px; width: 44px; height: 44px; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.word { position: absolute; left: 32px; top: 132px; font-size: 40px; font-weight: 700; letter-spacing: -.8px; }
+.spk { position: absolute; left: 236px; top: 146px; }
+.resp { position: absolute; left: 32px; top: 190px; font-size: 17px; color: var(--ink3); letter-spacing: .2px; }
+.sec { position: absolute; left: 16px; top: 250px; width: 358px; height: 380px; border-radius: 28px; background: var(--edit); padding: 22px 16px; }
+.sec .h { font-size: 15px; font-weight: 600; color: var(--ink3); margin-bottom: 14px; }
+.sec .d { font-size: 22px; font-weight: 600; line-height: 1.3; letter-spacing: -.3px; margin-bottom: 14px; }
+.sec .e { font-size: 17px; color: var(--ink2); line-height: 1.45; margin-bottom: 12px; }
+.nav { position: absolute; left: 32px; right: 32px; bottom: 54px; display: flex; gap: 18px; font-size: 15px; font-weight: 600; color: var(--ink4); }
+.nav b { color: var(--ink); }
+.fog, .dim { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.fog { background: var(--page); }
+.dim { background: #000; }
+.ov { position: absolute; }
+.sheet { left: 8px; right: 8px; bottom: 8px; height: 330px; border-radius: 32px; background: var(--sheet); padding: 26px 24px; }
+.sheet .t { font-size: 20px; font-weight: 700; margin-bottom: 18px; }
+.sheet .r { height: 52px; border-radius: 16px; background: var(--control); margin-bottom: 10px; display: flex; align-items: center; padding: 0 18px; font-size: 17px; font-weight: 600; color: var(--ink2); }
+.isl { left: 8px; right: 8px; top: 8px; height: 520px; border-radius: 46px; background: rgb(18,18,18); transform-origin: 50% 2%; padding: 70px 22px; color: rgb(245,245,245); }
+.isl .tabs { display: flex; gap: 22px; font-size: 30px; font-weight: 700; letter-spacing: -.6px; }
+.isl .tabs span:last-child { color: rgb(107,107,107); }
+.isl .field { margin-top: 26px; height: 54px; border-radius: 18px; background: rgb(41,41,41); display: flex; align-items: center; padding: 0 18px; color: rgb(107,107,107); font-size: 18px; }
+.card { left: 24px; right: 24px; top: 190px; height: 400px; border-radius: 28px; background: var(--card); padding: 30px 24px; }
+.card .w { font-size: 34px; font-weight: 700; letter-spacing: -.6px; margin-bottom: 14px; }
+.card .d { font-size: 20px; color: var(--ink2); line-height: 1.35; }
+.haze { position: absolute; inset: 0; border-radius: 32px; background: var(--page); opacity: 0; pointer-events: none; }
+.gen { left: 0; right: 0; bottom: 150px; text-align: center; font-size: 17px; font-weight: 700; color: var(--ink3); opacity: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dims, fades and blurs</h1>
+  <p class="lede">Backgrounds before and after, then 5 things to merge and one open question.</p>
+  <div class="bar">
+    <div class="seg" id="look"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+    <div class="seg" id="speed"><button data-v="1" aria-pressed="true">1×</button><button data-v="4" aria-pressed="false">Slow ×4</button></div>
+  </div>
+  <div id="app"></div>
+
+  <details>
+    <summary>More: files</summary>
+    <p class="note"><b>1 Soft edges</b> <code>BottomSheet.swift:344</code> (bottom and under the header), <code>WordDetailView.swift:2269</code> (headword), <code>:2373</code> (top-bar title). Curve: smoothstep raised to 1.6, the sheet veil's (ADR 0002). Sizes don't change.</p>
+    <p class="note"><b>2 Small fades</b> <code>WordSheet.swift:76, 133, 141</code> · <code>AskView.swift:287, 297, 491, 689, 911</code> · <code>AskIsland.swift:235</code> · <code>AISparkle.swift:19</code> · <code>DeckView.swift:759</code> · <code>PronunciationLine.swift:19</code>. Strong ease-out is (0.23, 1, 0.32, 1). Reduce Motion stays on the system curve.</p>
+    <p class="note"><b>3 AI pulse</b> <code>AISparkle.swift:16</code> (40%) and <code>QuizViews.swift:68</code> (45%).</p>
+    <p class="note"><b>4 Greyed out</b> <code>MenuView.swift:75</code> (row at 60%), <code>WordSheet.swift:133</code> (Add at 40%), <code>Toast.swift:87</code> (Undo at 70%; looks the same either way).</p>
+    <p class="note"><b>5 Code only</b> Hand-typed curves: <code>AskStage.swift:151</code>, <code>DeckView.swift:931</code>, <code>WordDetailView.swift:1138, 1164</code>. Stand-in fog: <code>FormingCard.swift:125</code>, <code>BottomSheet.swift:244</code>, <code>QuizViews.swift:176</code>, <code>AskStage.swift:137, 191</code>, <code>AskView.swift:260</code>. Named curves now live in <code>AskView.swift:1078</code>, <code>Backdrop.swift:21</code>, <code>IslandSearch.swift:125</code>. Times written in an ADR are never rounded.</p>
+    <p class="note"><b>Your call</b> Dim today: <code>RedoPills.swift:120</code>. Hide uses the timing the pills already use when Write your own opens (<code>RedoPills.swift:122</code>). The AI wait is shown as 2.4s.</p>
+    <p class="note"><b>Backgrounds</b> <code>Backdrop.swift</code> · Search dim <code>IslandSearch.swift:175</code> · Spotlight <code>WordDetailView.swift:523</code> · Hazy <code>QuizLoading.swift:43</code> · Deep <code>FormingCard.swift:117</code>.</p>
+  </details>
+</main>
+<script>
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let speed = 1, light = matchMedia("(prefers-color-scheme: light)").matches;
+const D = s => s * speed;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const EASE = { system: "cubic-bezier(0, 0, 0.58, 1)", strong: "cubic-bezier(0.23, 1, 0.32, 1)", drawer: "cubic-bezier(0.32, 0.72, 0, 1)", inOut: "cubic-bezier(0.42, 0, 0.58, 1)", dim: "cubic-bezier(0.25, 0.1, 0.25, 1)" };
+const s3 = x => x * x * (3 - 2 * x);
+const straight = t => 1 - t, eased = t => Math.pow(s3(1 - t), 1.6);
+const scr = (inner, h, cls = "", attrs = "") => `<div class="scr ${cls} ${light ? "light" : ""}" style="height:${h}px" ${attrs}>${inner}</div>`;
+const SPARK = s => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" style="flex:none"><defs><linearGradient id="sg${s}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--sp1)"/><stop offset="1" stop-color="var(--sp2)"/></linearGradient></defs><path fill="url(#sg${s})" d="M24 3A25.2 25.2 0 0 0 45 24A25.2 25.2 0 0 0 24 45A25.2 25.2 0 0 0 3 24A25.2 25.2 0 0 0 24 3Z"/></svg>`;
+const WORDS = ["Ephemeral", "Lucid", "Sonorous", "Laconic", "Halcyon", "Mellifluous"];
+
+function edgeMask(f, H, size) {
+  const from = H - size, out = ["#000 0px", `#000 ${from}px`];
+  for (let i = 0; i <= 16; i++) { const t = i / 16; out.push(`rgba(0,0,0,${Math.max(0, f(t)).toFixed(3)}) ${(from + size * t).toFixed(2)}px`); }
+  const m = `linear-gradient(to bottom, ${out.join(",")})`;
+  return `-webkit-mask-image:${m};mask-image:${m};`;
+}
+
+const item = (n, title, tag, one, body) => `<div class="item"><div class="ih"><span class="num">${n}</span><span class="it">${title}</span><span class="tag">${tag}</span></div><div class="one">${one}</div>${body}</div>`;
+
+function mergeSection() {
+  const H = 200, Z = 2;
+  const edge = f => scr(`<div style="position:absolute;inset:0;transform:scale(${Z});transform-origin:0 100%"><div class="list" style="top:0;height:${H}px;${edgeMask(f, H, 24)}"><div style="height:6px"></div>${WORDS.slice(0, 5).map(w => `<div>${w}</div>`).join("")}</div></div>`, H, "onsheet");
+
+  const fadeTile = k => scr(`<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px">
+      <div class="fx-word" data-e="${k}" style="font-size:30px;font-weight:700;letter-spacing:-.6px">Ephemeral</div>
+      <div style="width:48px;height:48px;border-radius:50%;background:var(--control);display:flex;align-items:center;justify-content:center;position:relative">
+        <div class="fx-on" data-e="${k}" style="position:absolute;inset:0;border-radius:50%;background:var(--ink)"></div>
+        <svg width="18" height="18" viewBox="0 0 24 24" style="position:relative"><path class="fx-arrow" data-e="${k}" d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="var(--page)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div></div>`, 200, "tap", `tabindex="0" role="button" aria-label="Replay fades" onclick="toggleCurve()"`);
+
+  const pulse = (sp, sk) => scr(`<div style="position:absolute;inset:0;padding:26px 22px;display:flex;flex-direction:column;gap:24px">
+      <div class="pill" style="align-self:flex-start;color:var(--ink);cursor:default"><span class="pulse" style="display:inline-flex;animation:${sp} ${D(.7)}s ${EASE.inOut} infinite alternate">${SPARK(13)}</span>Making it simpler…</div>
+      <div class="pulse" style="display:flex;flex-direction:column;gap:14px;animation:${sk} ${D(.7)}s ${EASE.inOut} infinite alternate ${sp === sk ? "" : D(.23) + "s"}">
+        ${[.92, .8, .55].map(f => `<div style="height:24px;width:${f * 100}%;border-radius:999px;background:color-mix(in srgb, var(--ink) 8%, transparent)"></div>`).join("")}
+      </div></div>`, 200);
+
+  const menu = fixed => `<div style="background:var(--row);border-radius:16px;height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;${fixed ? "" : "opacity:.6"}">
+      <svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="${fixed ? "var(--ink4)" : "var(--ink)"}" stroke-width="1.6"/><path d="M12 7.5v8M8.5 12.5l3.5 3.5 3.5-3.5" fill="none" stroke="${fixed ? "var(--ink4)" : "var(--ink)"}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div style="font-size:16px;font-weight:500;color:${fixed ? "var(--ink4)" : "var(--ink)"};flex:1;white-space:nowrap">Offline dictionary</div></div>`;
+  const add = fixed => `<div style="height:50px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;${fixed ? "background:var(--control);color:var(--ink4)" : "background:var(--ink);color:var(--page);opacity:.4"}">＋ Add</div>`;
+  const grey = fixed => scr(`<div style="position:absolute;inset:0;padding:22px 18px;display:flex;flex-direction:column;gap:20px">${menu(fixed)}${add(fixed)}</div>`, 170, "onsheet");
+
+  return `<h2>Merge</h2><p class="lede">Same job, done different ways. Make them one.</p>` +
+    item(1, "Soft edges: straight → eased", "4 places", "Where a list or long word fades out at an edge. Same sizes; only the shape changes, to the curve the sheet header already uses. Zoomed in 2×.",
+      `<div class="pair"><div>${edge(straight)}<div class="cap">Today: straight</div></div><div>${edge(eased)}<div class="cap">Eased</div></div></div>`) +
+    item(2, "Small fades: weak ease-out → strong", "12 places", "Little fade-ins like a word appearing or the send button filling. The rest of the app already uses the strong one. Tap to replay.",
+      `<div class="pair"><div>${fadeTile("system")}<div class="cap">Today: weak</div></div><div>${fadeTile("strong")}<div class="cap">Strong</div></div></div>`) +
+    item(3, "AI working pulse: two copies → one", "2 places", "The sparkle dips to 40%, the quiz bars to 45%, each with its own code. One shared pulse at 40%.",
+      `<div class="pair"><div>${pulse("p40", "p45")}<div class="cap">Today: 40% and 45%</div></div><div>${pulse("p40", "p40")}<div class="cap">One pulse</div></div></div>`) +
+    item(4, "Greyed out: see-through → solid greys", "3 places", "Disabled things fade the whole item. Solid fills and the ink greys keep them on the app's own colours.",
+      `<div class="pair"><div>${grey(false)}<div class="cap">Today: see-through</div></div><div>${grey(true)}<div class="cap">Solid greys</div></div></div>`) +
+    item(5, "Code only: one name each", "No visible change", "Nothing changes on screen.",
+      `<ul class="code"><li>The same 3 curves typed out by hand <span>4 places → use the named ones</span></li>
+       <li>One spring written two ways, <code>.spring(0.3)</code> and <code>.smooth(0.3)</code> <span>29 places → one name</span></li>
+       <li>The stand-in fog written by hand <span>6 places → one shared view</span></li>
+       <li>Named curves spread over 4 files <span>→ one file</span></li>
+       <li>A few unrecorded 0.18s and 0.22s fades <span>→ 0.2s</span></li></ul>`);
+}
+
+const REDO = {
+  rewrite: ["Rewrite in another way", "Rewriting in another way…", "Gone almost as soon as it arrives."],
+  simpler: ["Make it simpler", "Making it simpler…", "Not lasting long."],
+  shorter: ["Make it shorter", "Making it shorter…", "Short-lived."],
+  longer: ["Add more detail", "Adding more detail…", "Lasting a very short time, like a passing trend or a summer storm."],
+};
+const ORIGINAL = "Lasting for a very short time.";
+const busy = {};
+
+function callSection() {
+  const tile = mode => scr(`<div style="position:absolute;inset:0">
+      <div style="position:absolute;left:24px;right:24px;top:20px;filter:blur(2px);color:var(--ink3);font-size:15px;line-height:1.5">Ephemeral<br>Lasting a very short time.<br>Fame in the age of the feed is ephemeral.<br>Synonyms: fleeting, transient</div>
+      <div style="position:absolute;inset:0;background:var(--page);opacity:.7"></div>
+      <div style="position:absolute;left:20px;right:20px;top:120px">
+        <div class="def" data-mode="${mode}">${ORIGINAL}</div>
+        <div class="pills" data-mode="${mode}">${Object.keys(REDO).map(k => `<div class="pill" data-k="${k}" onclick="runRedo('${mode}','${k}')"><span class="sp"></span><span class="t">${REDO[k][0]}</span></div>`).join("")}</div>
+      </div></div>`, 380);
+  return `<h2>Your call</h2><p class="lede">One open question.</p>` +
+    item("?", "Rewrite with AI: while one pill works, the others…", "Tap a pill", "Today they dim. DESIGN.md says options you didn't pick disappear. Hidden pills keep their space, so nothing moves.",
+      `<div class="pair"><div>${tile("dim")}<div class="cap">Dim (today)</div></div><div>${tile("hide")}<div class="cap">Hide</div></div></div>`);
+}
+
+const PAGE = `<div class="pg">
+  <div class="cb sd" style="left:20px"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="var(--ink2)" stroke-width="2.4" stroke-linecap="round"/></svg></div>
+  <div class="cb sd" style="right:20px"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="var(--ink2)" stroke-width="1.8" stroke-linejoin="round"/></svg></div>
+  <div class="word">Ephemeral</div>
+  <svg class="spk" width="28" height="28" viewBox="0 0 24 24"><path fill="var(--ink2)" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="var(--ink2)" stroke-width="1.8" stroke-linecap="round"/></svg>
+  <div class="resp">ih-FEM-er-ul</div>
+  <div class="sec sd"><div class="h">Definitions</div><div class="d">Lasting for a very short time.</div><div class="e">Fame in the age of the feed is ephemeral.</div><div class="e">Mayflies live an ephemeral life of a single day.</div></div>
+  <div class="nav sd"><b>Definitions</b><span>Examples</span><span>Synonyms</span></div>
+</div>`;
+
+function spring(d, bounce) {
+  const w = 2 * Math.PI / d, z = 1 - bounce;
+  const f = z < 1
+    ? (() => { const wd = w * Math.sqrt(1 - z * z); return t => 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t)); })()
+    : t => 1 - (1 + w * t) * Math.exp(-w * t);
+  let T = 0;
+  for (let t = 0; t < 4; t += .005) if (Math.abs(1 - f(t)) > .002) T = t + .005;
+  const pts = [];
+  for (let i = 0; i <= 60; i++) pts.push(i === 60 ? 1 : +f(T * i / 60).toFixed(4));
+  return { d: T, e: `linear(${pts.join(", ")})` };
+}
+const islandIn = spring(.5, .18), islandOut = spring(.3, 0), sysFade = { d: .2, e: EASE.system };
+
+const BACKS = [
+  { id: "fog", name: "Fog", spec: "70% · 2pt blur", used: "Sheets, confirms, a pill's card, typing, Rewrite with AI, long-press", fog: .7, blur: 2, step: true,
+    tin: { d: .5, e: EASE.drawer }, tout: { d: .4, e: EASE.drawer },
+    alt2: { name: "Fog → Hazy", spec: "70% · 8pt blur", blur: 8, step: false },
+    ov: `<div class="ov sheet"><div class="t">Study</div><div class="r">Flashcards</div><div class="r">Quiz</div><div class="r">Close</div></div>`,
+    set(el, on, t) { anim(el.querySelector(".sheet"), { transform: on ? "translateY(0)" : "translateY(110%)" }, t); } },
+  { id: "hazy", name: "Hazy", spec: "70% · 8pt blur", used: "Quiz loading. Page and Study sheet both go soft", fog: .7, blur: 8, step: false, base: .7,
+    tin: { d: .35, e: EASE.strong }, tout: { d: .35, e: EASE.strong },
+    ov: `<div class="ov sheet hz"><div class="t">Study</div><div class="r">Flashcards</div><div class="r">Quiz</div><div class="r">Close</div><div class="haze"></div></div><div class="ov gen">Generating quiz</div>`,
+    alt: { name: "Hazy → Fog", spec: "70% · 2pt blur", fog: .7, blur: 2, step: true, base: .7,
+      set(el, on, t) {
+        const s = el.querySelector(".hz");
+        anim(s, { filter: `blur(${on ? 2 : 0}px)` }, null);
+        anim(s.querySelector(".haze"), { opacity: on ? .7 : 0 }, t);
+        anim(el.querySelector(".gen"), { opacity: on ? 1 : 0 }, t);
+      } },
+    set(el, on, t) {
+      const s = el.querySelector(".hz");
+      anim(s, { filter: `blur(${on && !reduce ? 8 : 0}px)` }, t);
+      anim(s.querySelector(".haze"), { opacity: on ? .7 : 0 }, t);
+      anim(el.querySelector(".gen"), { opacity: on ? 1 : 0 }, t);
+    } },
+  { id: "deep", name: "Deep", spec: "100%, page hidden", used: "A word made from Search, while its card is up", fog: 1, blur: 0, step: true,
+    tin: { d: .3, e: EASE.strong }, tout: { d: .25, e: EASE.strong },
+    ov: `<div class="ov card"><div class="w">Ephemeral</div><div class="d">Lasting for a very short time.</div></div>`,
+    set(el, on, t) { anim(el.querySelector(".card"), { opacity: on ? 1 : 0, transform: on ? "scale(1)" : "scale(.96)" }, t); } },
+  { id: "search", name: "Search, dark", spec: "Fog + 97% black", specLight: "Plain fog in light", used: "Search sheet. Black, so nothing shows on OLED", fog: .7, blur: 2, step: true, dim: .97,
+    alt: { name: "Search → Deep", spec: "100%, page hidden", specLight: "100%, page hidden", fog: 1, blur: 0, dim: 0 },
+    alt2: { name: "Search → Deep", spec: "100%, page hidden", specLight: "100%, page hidden", fog: 1, blur: 0, dim: 0 },
+    tin: () => reduce ? sysFade : islandIn, tout: () => reduce ? sysFade : islandOut,
+    ov: `<div class="ov isl"><div class="tabs"><span>Search</span><span>Ask AI</span></div><div class="field">Look up a word</div></div>`,
+    set(el, on, t) { anim(el.querySelector(".isl"), { opacity: on ? 1 : 0, transform: on ? "scale(1)" : "scale(.33, .07)" }, t); } },
+  { id: "spot", name: "Spotlight", spec: "Rest of page at 18%", used: "While the word is spoken aloud", fog: 0, blur: 0, step: true,
+    tin: { d: .25, e: EASE.strong }, tout: { d: .6, e: EASE.inOut }, ov: "",
+    set(el, on, t) { el.querySelectorAll(".sd").forEach(n => anim(n, { opacity: on ? .18 : 1, filter: "blur(0px)" }, t)); },
+    alt2: { name: "Spotlight → Hazy", spec: "Hazy on all but the word",
+      set(el, on, t) { el.querySelectorAll(".sd").forEach(n => anim(n, { opacity: on ? .3 : 1, filter: `blur(${on ? 8 : 0}px)` }, t)); } },
+    alt: { name: "Spotlight → Fog", spec: "Fog on all but the word",
+      set(el, on, t) { el.querySelectorAll(".sd").forEach(n => anim(n, { opacity: on ? .3 : 1, filter: `blur(${on ? 2 : 0}px)` }, t)); } } },
+];
+const bstate = {};
+let mode = 2;
+const look = B => mode === 1 && B.alt ? { ...B, ...B.alt } : mode === 2 && B.alt2 ? { ...B, ...B.alt2 } : B;
+const specOf = L => light && L.specLight ? L.specLight : L.spec;
+
+function keepSection() {
+  return `<h2>Backgrounds</h2><p class="lede">What sits behind sheets and cards. Switch to compare, or tap a phone to replay.</p>
+    <div class="seg" id="mode" style="margin-top:8px"><button data-v="0" aria-pressed="${mode === 0}">Today: 5 looks</button><button data-v="1" aria-pressed="${mode === 1}">Fog + Deep</button><button data-v="2" aria-pressed="${mode === 2}">Hazy + Deep</button></div>
+    <div class="gallery">${BACKS.map(B => `<div class="bt" data-b="${B.id}" tabindex="0" role="button" aria-label="Replay ${B.name}">
+      <div class="frame">${scr(`${PAGE}<div class="fog"></div><div class="dim"></div>${B.ov}`, 780, "ph")}</div>
+      <div><div class="bn">${look(B).name}</div><div class="bs">${specOf(look(B))}</div><div class="bu">${B.used}</div></div></div>`).join("")}</div>
+    <table class="keep">
+      <tr><td colspan="2" style="font-weight:700;color:var(--fg)">Kept either way</td></tr>
+      <tr><td>Fog comes in at different speeds: it rides whatever opens, a sheet, a card or the Search panel</td><td>ADR 0003</td></tr>
+      <tr><td>Rewrite with AI fogs slowly, 0.45s in and 0.7s out, so the AI wait feels calm</td><td>ADR 0018</td></tr>
+      <tr><td>Ask's glow breathes over 2.4s, then rests at 22%</td><td>ADR 0006</td></tr>
+      <tr><td>Ask's answer runs into fog under the text box, and fades under the top</td><td>ADR 0006</td></tr>
+      <tr><td>The sheet header's 82% veil</td><td>ADR 0002</td></tr>
+      <tr><td>The words editor's steep 140pt fade while dragging</td><td>ADR 0011</td></tr>
+      <tr><td>The long headword's fade shrinks from 80pt to 8pt as it slides</td><td>ADR 0017</td></tr>
+      <tr><td>Reduce Motion keeps the plain system fades</td><td>by design</td></tr>
+    </table>`;
+}
+
+function anim(node, props, t) {
+  node.style.transition = t ? Object.keys(props).map(k => `${k} ${D(t.d)}s ${t.e}`).join(", ") : "none";
+  Object.assign(node.style, props);
+}
+const timing = x => typeof x === "function" ? x() : x;
+
+function applyBack(id, on, t) {
+  const s = bstate[id], B = look(s.B), el = s.el.querySelector(".scr"), pg = el.querySelector(".pg");
+  anim(el.querySelector(".fog"), { opacity: on ? B.fog : (B.base || 0) }, t);
+  anim(el.querySelector(".dim"), { opacity: on && B.dim && !light ? B.dim : 0 }, t);
+  const radius = on ? B.blur : (B.base ? 2 : 0);
+  if (B.step) {
+    if (on || !t) anim(pg, { filter: `blur(${radius}px)` }, null);
+    else s.timers.push(setTimeout(() => anim(pg, { filter: `blur(${radius}px)` }, null), D(450)));
+  } else anim(pg, { filter: `blur(${reduce && on ? 2 : radius}px)` }, t);
+  B.set(el, on, t);
+}
+function replayBack(id) {
+  const s = bstate[id];
+  s.timers.forEach(clearTimeout); s.timers = [];
+  const out = timing(look(s.B).tout), tin = timing(look(s.B).tin);
+  applyBack(id, false, out);
+  s.timers.push(setTimeout(() => applyBack(id, true, tin), (D(out.d) + D(.5) + .15) * 1000));
+}
+
+let curveOn = true;
+function toggleCurve() {
+  curveOn = !curveOn;
+  for (const k of ["system", "strong"]) {
+    const e = EASE[k];
+    document.querySelectorAll(`.fx-word[data-e="${k}"]`).forEach(el => { el.style.transition = `opacity ${D(.2)}s ${e}`; el.style.opacity = curveOn ? 1 : 0; });
+    document.querySelectorAll(`.fx-on[data-e="${k}"]`).forEach(el => { el.style.transition = `opacity ${D(.15)}s ${e}`; el.style.opacity = curveOn ? 1 : 0; });
+    document.querySelectorAll(`.fx-arrow[data-e="${k}"]`).forEach(el => { el.style.transition = `stroke ${D(.15)}s ${e}`; el.style.stroke = curveOn ? "var(--page)" : "var(--ink)"; });
+  }
+}
+
+async function morphPill(p, text, sparkle) {
+  const w0 = p.getBoundingClientRect().width;
+  const t = p.querySelector(".t"), sp = p.querySelector(".sp");
+  p.style.transition = "none"; p.style.width = w0 + "px";
+  t.style.transition = `opacity ${D(.12)}s ${EASE.strong}`; t.style.opacity = 0;
+  await wait(D(.12) * 1000);
+  t.textContent = text;
+  sp.innerHTML = sparkle ? `<span class="pulse" style="display:inline-flex;animation:p40 ${D(.7)}s ${EASE.inOut} infinite alternate">${SPARK(13)}</span>` : "";
+  sp.style.display = sparkle ? "inline-flex" : "none";
+  p.style.color = sparkle ? "var(--ink)" : "var(--ink2)";
+  p.style.width = "auto"; const w1 = p.getBoundingClientRect().width; p.style.width = w0 + "px"; p.offsetWidth;
+  p.style.transition = `width ${D(.3)}s ${EASE.strong}`; p.style.width = w1 + "px";
+  t.style.filter = reduce ? "" : "blur(2px)"; t.offsetWidth;
+  t.style.transition = `opacity ${D(.3)}s ${EASE.strong}, filter ${D(.3)}s ${EASE.strong}`; t.style.opacity = 1; t.style.filter = "blur(0)";
+  await wait(D(.3) * 1000); p.style.width = "auto";
+}
+
+async function runRedo(mode, key) {
+  if (busy[mode]) return;
+  busy[mode] = true;
+  const root = document.querySelector(`.pills[data-mode="${mode}"]`), def = document.querySelector(`.def[data-mode="${mode}"]`);
+  const pills = [...root.querySelectorAll(".pill")], me = root.querySelector(`[data-k="${key}"]`), others = pills.filter(p => p !== me);
+  me.style.transition = `transform ${D(.12)}s ${EASE.strong}`; me.style.transform = "scale(.97)";
+  await wait(D(.12) * 1000);
+  me.style.transition = `transform ${D(.2)}s ${EASE.strong}`; me.style.transform = "scale(1)";
+  others.forEach(p => {
+    p.style.pointerEvents = "none";
+    if (mode === "dim") { p.style.transition = `opacity ${D(.2)}s ${EASE.dim}`; p.style.opacity = .35; }
+    else { p.style.transition = `opacity ${D(.25)}s ${EASE.inOut}, filter ${D(.25)}s ${EASE.inOut}`; p.style.opacity = 0; p.style.filter = reduce ? "" : "blur(2px)"; }
+  });
+  await morphPill(me, REDO[key][1], true);
+  await wait(2400);
+  def.style.transition = `opacity ${D(.2)}s ${EASE.strong}, filter ${D(.2)}s ${EASE.strong}`; def.style.opacity = 0; def.style.filter = reduce ? "" : "blur(4px)";
+  await wait(D(.2) * 1000);
+  def.textContent = def.textContent === REDO[key][2] ? ORIGINAL : REDO[key][2];
+  def.style.transition = `opacity ${D(.35)}s ${EASE.strong}, filter ${D(.35)}s ${EASE.strong}`; def.style.opacity = 1; def.style.filter = "blur(0)";
+  others.forEach(p => {
+    if (mode === "dim") p.style.transition = `opacity ${D(.2)}s ${EASE.dim}`;
+    else { p.style.transition = `opacity ${D(.35)}s ${EASE.inOut} ${D(.1)}s, filter ${D(.35)}s ${EASE.inOut} ${D(.1)}s`; p.style.filter = "blur(0)"; }
+    p.style.opacity = 1; p.style.pointerEvents = "";
+  });
+  await morphPill(me, REDO[key][0], false);
+  busy[mode] = false;
+}
+
+function render() {
+  document.documentElement.dataset.theme = light ? "light" : "dark";
+  document.querySelectorAll("#look button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.v === "light") === light));
+  Object.values(bstate).forEach(s => s.timers.forEach(clearTimeout));
+  Object.keys(busy).forEach(k => busy[k] = false);
+  curveOn = true;
+  document.getElementById("app").innerHTML = keepSection() + mergeSection() + callSection();
+  document.querySelectorAll(".bt").forEach(el => {
+    const B = BACKS.find(b => b.id === el.dataset.b);
+    bstate[B.id] = { B, el, timers: [] };
+    applyBack(B.id, true, null);
+    el.addEventListener("click", () => replayBack(B.id));
+    el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); replayBack(B.id); } });
+  });
+  document.getElementById("mode").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    mode = +b.dataset.v;
+    document.querySelectorAll("#mode button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    Object.values(bstate).forEach(s => {
+      const L = look(s.B);
+      s.el.querySelector(".bn").textContent = L.name;
+      s.el.querySelector(".bs").textContent = specOf(L);
+      s.timers.forEach(clearTimeout); s.timers = [];
+      applyBack(s.B.id, true, timing(L.tin));
+    });
+  });
+  document.querySelectorAll(".scr.tap").forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleCurve(); } }));
+}
+
+function seg(id, fn) {
+  const g = document.getElementById(id);
+  g.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    g.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    fn(b.dataset.v);
+  });
+}
+seg("look", v => { light = v === "light"; render(); });
+seg("speed", v => { speed = +v; render(); });
+render();
+</script>
+</body>
+</html>

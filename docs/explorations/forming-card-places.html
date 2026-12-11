@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forming Card Places</title>
+<style>
+:root {
+  --fg: var(--foreground, #161616); --muted-fg: var(--muted-foreground, #6b6b6b); --line: var(--border, rgba(127,127,127,.28));
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 4px 0; font-family: var(--font-sans, var(--sf)); color: var(--fg); }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button, .ghost { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted-fg); background: none; border: 0; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.ghost { border: 1px solid var(--line); color: var(--fg); }
+
+.place { margin: 0 0 26px; }
+.head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; flex-wrap: wrap; }
+.head h2 { font-size: 17px; font-weight: 600; margin: 0; }
+.kind { font-size: 12px; font-weight: 600; color: var(--muted-fg); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; }
+.head .seg button { padding: 4px 10px; font-size: 12px; }
+.strip { display: flex; gap: 14px; flex-wrap: wrap; }
+.step { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.cap { font-size: 12px; font-weight: 500; color: var(--muted-fg); }
+.more { display: none; font-size: 12px; color: var(--muted-fg); margin-top: 8px; font-family: var(--font-mono, ui-monospace, monospace); }
+body.show-more .more { display: block; }
+
+/* ---------- Phone ---------- */
+.stage { --s: .44; position: relative; width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: calc(54px * var(--s)); overflow: hidden; box-shadow: 0 0 0 1px var(--line); flex: none; }
+@media (max-width: 600px) { .stage { --s: .27; } .strip { gap: 8px; } }
+.screen { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(var(--s)); transform-origin: 0 0; overflow: hidden;
+  background: var(--page); color: var(--ink); font-family: var(--sf); -webkit-font-smoothing: antialiased;
+  --page: #f6f6f6; --card: #e4e4e4; --control: #d5d5d5; --quiet: #dfdfdf; --outline: #c2c2c2; --ink: #121212; --ink2: #3a3a3a; --ink3: #595959; --ink4: #808080; --ink5: #a6a6a6; }
+body.dark .screen { --page: #000; --card: #1c1c1c; --control: #292929; --quiet: #212121; --outline: #292929; --ink: #f5f5f5; --ink2: #cfcfcf; --ink3: #999; --ink4: #6b6b6b; --ink5: #4a4a4a; }
+.island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; z-index: 30; }
+
+/* fog: page colour at 70% + 2pt blur; deep = fully behind */
+.behind { position: absolute; inset: 0; }
+.fog .behind { filter: blur(2px); opacity: .3; }
+.fog.deep .behind { opacity: .06; }
+
+/* tap mark */
+.tap { position: absolute; width: 64px; height: 64px; border-radius: 50%; background: rgba(127,127,127,.35); box-shadow: 0 0 0 3px rgba(127,127,127,.5); transform: translate(-50%,-50%); z-index: 40; }
+
+/* lo-fi text bars */
+.bar { height: 18px; border-radius: 9px; background: var(--ink5); opacity: .55; margin: 0 0 14px; }
+
+/* ---------- Search panel (black in both themes) ---------- */
+.sp { position: absolute; left: 8px; right: 8px; top: 8px; height: 560px; border-radius: 44px; background: #000; color: #f5f5f5; padding: 62px 22px 0; }
+body:not(.dark) .sp { background: #0b0b0b; }
+.tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.tabs span { font-size: 22px; font-weight: 700; padding: 8px 16px; border-radius: 14px; color: #6b6b6b; }
+.tabs span.on { background: #262626; color: #f5f5f5; }
+.field { height: 52px; border-radius: 20px; background: #1a1a1a; display: flex; align-items: center; padding: 0 18px; font-size: 20px; font-weight: 600; margin-bottom: 14px; }
+.res { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 6px; }
+.res b { font-size: 18px; font-weight: 600; }
+.res i { font-style: normal; font-size: 17px; color: #cfcfcf; }
+.res small { font-size: 14px; color: #6b6b6b; }
+
+/* ---------- Deck behind ---------- */
+.deckcard { position: absolute; left: 24px; right: 24px; top: 150px; height: 479px; border-radius: 28px; background: var(--card); padding: 34px 30px; }
+.deckcard .w { font-size: 44px; font-weight: 700; letter-spacing: -.6px; margin-bottom: 26px; }
+
+/* ---------- Word page ---------- */
+.wp { padding: 92px 24px 0; }
+.wp .hw { font-size: 44px; font-weight: 700; letter-spacing: -.6px; margin-bottom: 24px; }
+.sec { border-radius: 28px; background: var(--card); padding: 26px 24px; height: 430px; }
+.sec h3 { margin: 0 0 18px; font-size: 17px; font-weight: 600; color: var(--ink3); }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { font-size: 20px; font-weight: 600; padding: 12px 20px; border-radius: 999px; background: var(--quiet); }
+.pill.new { background: transparent; box-shadow: inset 0 0 0 2px var(--outline); color: var(--ink2); }
+
+/* ---------- Ask panel ---------- */
+.parked { position: absolute; left: 24px; right: 24px; top: -435px; height: 479px; border-radius: 28px; background: var(--card); }
+.ask { position: absolute; left: 0; right: 0; top: 70px; bottom: 0; padding: 40px 26px; }
+.q { font-size: 22px; font-weight: 600; color: var(--ink3); margin-bottom: 26px; }
+.ans { font-size: 22px; line-height: 1.75; color: var(--ink2); }
+.ap { display: inline-block; font-size: 19px; font-weight: 600; line-height: 1; padding: 8px 14px; border-radius: 999px; box-shadow: inset 0 0 0 2px var(--outline); color: var(--ink); vertical-align: 1px; }
+.ap.added { box-shadow: none; background: var(--quiet); color: var(--ink3); }
+.composer { position: absolute; left: 16px; right: 16px; bottom: 34px; height: 56px; border-radius: 28px; background: var(--control); }
+.from { position: absolute; left: 0; right: 0; top: 0; height: 60px; }
+
+/* ---------- Forming card (deck geometry at 0.8) ---------- */
+.fc { position: absolute; left: 58px; width: 274px; height: 383px; border-radius: 22px; background: var(--card); padding: 28px 24px; z-index: 10; }
+.fc .w { font-size: 35px; font-weight: 700; letter-spacing: -.5px; margin-bottom: 18px; }
+.fc .d { font-size: 22px; font-weight: 600; line-height: 1.22; color: var(--ink3); }
+.fc.forming { transform: translateY(60px) rotate(-4deg); }
+.fc.forming > * { filter: blur(7px) contrast(2.4); }
+.fc.leaving { transform: translateY(-330px); filter: blur(5px); opacity: .45; }
+.acts { position: absolute; left: 58px; width: 274px; height: 56px; display: flex; gap: 12px; z-index: 10; }
+.acts span { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 16px; font-size: 17px; font-weight: 600; background: var(--control); }
+.acts span.add { background: var(--ink); color: var(--page); }
+.acts.faint { opacity: 0; }
+.back { position: absolute; left: 0; right: 0; bottom: 60px; text-align: center; font-size: 17px; font-weight: 600; color: var(--ink3); z-index: 10; }
+.arrow { position: absolute; left: 50%; top: 380px; transform: translateX(-50%); font-size: 54px; color: var(--ink4); z-index: 11; }
+.spark { width: 18px; height: 18px; color: #a98bff; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="seg" role="group" aria-label="Theme">
+    <button data-theme="light">Light</button><button data-theme="dark">Dark</button>
+  </div>
+  <button class="ghost" id="more">More</button>
+</div>
+
+<!-- 1. Search -->
+<section class="place">
+  <div class="head"><h2>1. Search</h2><span class="kind">Stays</span></div>
+  <div class="strip">
+    <div class="step">
+      <div class="stage"><div class="screen">
+        <div class="deckcard"><div class="w">Laconic</div><div class="bar" style="width:90%"></div><div class="bar" style="width:70%"></div></div>
+        <div class="sp">
+          <div class="tabs"><span class="on">Search</span><span>Ask AI</span></div>
+          <div class="field">san</div>
+          <div class="res"><b>Sanctuary</b><small>Favorites</small></div>
+          <div class="res"><i>Sanguine</i></div>
+          <div class="res"><i>Sanction</i></div>
+          <div class="res"><i>Sandalwood</i></div>
+        </div>
+        <div class="island"></div>
+        <div class="tap" style="left:110px;top:272px"></div>
+      </div></div>
+      <span class="cap">Tap an unsaved word</span>
+    </div>
+    <div class="step">
+      <div class="stage"><div class="screen fog deep">
+        <div class="behind"><div class="sp"><div class="tabs"><span class="on">Search</span><span>Ask AI</span></div><div class="field">san</div></div></div>
+        <div class="fc forming" style="top:194px"><div class="w">Sanguine</div><div class="d">Cheerfully optimistic, even in a bad situation.</div></div>
+        <div class="acts faint" style="top:593px"><span>Ask AI</span><span class="add">Add</span></div>
+        <div class="island"></div>
+      </div></div>
+      <span class="cap">Forms</span>
+    </div>
+    <div class="step">
+      <div class="stage"><div class="screen fog deep">
+        <div class="behind"><div class="sp"><div class="tabs"><span class="on">Search</span><span>Ask AI</span></div><div class="field">san</div></div></div>
+        <div class="fc" style="top:194px"><div class="w">Sanguine</div><div class="d">Cheerfully optimistic, even in a bad situation.</div></div>
+        <div class="acts" style="top:593px"><span><svg class="spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg>Ask AI</span><span class="add">+ Add</span></div>
+        <div class="back">Back</div>
+        <div class="island"></div>
+      </div></div>
+      <span class="cap">Stays · Ask AI / Add / Back</span>
+    </div>
+  </div>
+  <div class="more">SearchWordStage · DeckView.swift:159 · deep fog</div>
+</section>
+
+<!-- 2. Word page -->
+<section class="place">
+  <div class="head"><h2>2. Word page</h2><span class="kind">Stays</span></div>
+  <div class="strip">
+    <div class="step">
+      <div class="stage"><div class="screen">
+        <div class="wp"><div class="hw">Ebullient</div>
+          <div class="sec"><h3>Similar words</h3>
+            <div class="pills"><span class="pill">Buoyant</span><span class="pill new">Exuberant</span><span class="pill new">Effervescent</span></div>
+          </div>
+        </div>
+        <div class="island"></div>
+        <div class="tap" style="left:216px;top:290px"></div>
+      </div></div>
+      <span class="cap">Tap an unsaved pill</span>
+    </div>
+    <div class="step">
+      <div class="stage"><div class="screen fog deep">
+        <div class="behind"><div class="wp"><div class="hw">Ebullient</div><div class="sec"></div></div></div>
+        <div class="fc forming" style="top:194px"><div class="w">Exuberant</div><div class="d">Full of energy, excitement and cheer.</div></div>
+        <div class="acts faint" style="top:593px"><span>Ask AI</span><span class="add">Add</span></div>
+        <div class="island"></div>
+      </div></div>
+      <span class="cap">Forms</span>
+    </div>
+    <div class="step">
+      <div class="stage"><div class="screen fog deep">
+        <div class="behind"><div class="wp"><div class="hw">Ebullient</div><div class="sec"></div></div></div>
+        <div class="fc" style="top:194px"><div class="w">Exuberant</div><div class="d">Full of energy, excitement and cheer.</div></div>
+        <div class="acts" style="top:593px"><span><svg class="spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg>Ask AI</span><span class="add">+ Add</span></div>
+        <div class="back">Back</div>
+        <div class="island"></div>
+      </div></div>
+      <span class="cap">Stays · Ask = “How is it different?”</span>
+    </div>
+  </div>
+  <div class="more">SearchWordStage · WordDetailView.swift:163 · Add links it to the section</div>
+</section>
+
+<!-- 3. Ask AI -->
+<section class="place">
+  <div class="head"><h2>3. Ask AI</h2><span class="kind">Passes</span>
+    <div class="seg" role="group" aria-label="Opened from" id="from">
+      <button data-from="deck">From deck pull</button><button data-from="search">From Search</button>
+    </div>
+  </div>
+  <div class="strip">
+    <div class="step">
+      <div class="stage"><div class="screen askhost">
+        <div class="from"></div>
+        <div class="ask">
+          <div class="q">Words like laconic?</div>
+          <div class="ans">Someone <span class="ap">Terse</span> says little. A <span class="ap">Curt</span> reply can feel cold. <span class="ap">Example</span></div>
+        </div>
+        <div class="composer"></div>
+        <div class="island"></div>
+        <div class="tap" style="left:160px;top:190px"></div>
+      </div></div>
+      <span class="cap">Tap a word or example pill</span>
+    </div>
+    <div class="step">
+      <div class="stage"><div class="screen fog askhost">
+        <div class="behind"><div class="from"></div><div class="ask"><div class="q">Words like laconic?</div><div class="ans">Someone <span class="ap">Terse</span> says little. A <span class="ap">Curt</span> reply can feel cold.</div></div><div class="composer"></div></div>
+        <div class="fc forming" style="top:230px"><div class="w">Terse</div><div class="d">Using few words; brief to the point of rudeness.</div></div>
+        <div class="island"></div>
+      </div></div>
+      <span class="cap">Forms (no actions)</span>
+    </div>
+    <div class="step">
+      <div class="stage"><div class="screen fog askhost">
+        <div class="behind"><div class="from"></div><div class="ask"><div class="q">Words like laconic?</div><div class="ans">Someone <span class="ap added">✓ Terse</span> says little. A <span class="ap">Curt</span> reply can feel cold.</div></div><div class="composer"></div></div>
+        <div class="fc leaving" style="top:230px"><div class="w">Terse</div><div class="d">Using few words; brief to the point of rudeness.</div></div>
+        <div class="arrow">↑</div>
+        <div class="island"></div>
+      </div></div>
+      <span class="cap">Holds 0.35 s, flies up into deck</span>
+    </div>
+  </div>
+  <div class="more">GenerateStage via pageOverlay · AskView.swift:335 · standard fog · scrim tap skips to exit</div>
+</section>
+
+<div class="more">Invisible warm-ups (no card shown): LaunchWarmup 1 s after launch · FormingWarmup when Ask opens</div>
+
+<script>
+const body = document.body;
+let dark = matchMedia('(prefers-color-scheme: dark)').matches;
+const themeBtns = document.querySelectorAll('[data-theme]');
+function setTheme(d) { dark = d; body.classList.toggle('dark', d); themeBtns.forEach(b => b.setAttribute('aria-pressed', String((b.dataset.theme === 'dark') === d))); }
+themeBtns.forEach(b => b.onclick = () => setTheme(b.dataset.theme === 'dark'));
+setTheme(dark);
+
+document.getElementById('more').onclick = () => body.classList.toggle('show-more');
+
+const fromBtns = document.querySelectorAll('[data-from]');
+function setFrom(f) {
+  fromBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.from === f)));
+  document.querySelectorAll('.from').forEach(el => {
+    el.innerHTML = f === 'deck'
+      ? '<div class="parked"></div>'
+      : '<div class="sp" style="top:-500px;height:556px"></div>';
+  });
+}
+fromBtns.forEach(b => b.onclick = () => setFrom(b.dataset.from));
+setFrom('deck');
+</script>
+</body>
+</html>
