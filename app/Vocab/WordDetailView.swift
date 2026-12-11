@@ -2247,7 +2247,7 @@ struct WordDetailView: View {
 
     private func commit(_ pill: String, as target: String, kind: Relation?, senses: [Sense],
                         details new: WordDetails?) {
-        let existing = saved.first { $0.text.lowercased() == target.lowercased() }
+        let existing = Word.find(target, in: context)
         let added = existing ?? Word(text: target, senses: senses)
         if existing == nil, let new { added.details = new }
         withAnimation(Self.change) {

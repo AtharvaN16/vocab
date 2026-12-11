@@ -1620,9 +1620,6 @@ struct DeckView: View {
         if args.contains("-hitchLog") { HitchMonitor.shared.start() }
         if args.contains("-layerDump") { LayerCensus.start() }
         if args.contains("-seedDemo") { await DemoSeed.run(context) }
-        if let i = args.firstIndex(of: "-restoreWords"), let list = args[safe: i + 1] {
-            await DemoSeed.restore(list.split(separator: ",").map(String.init), context)
-        }
         if args.contains("-seedStress") { StressSeed.run(context) }
         if args.contains("-forgetDetails") {
             for w in (try? context.fetch(FetchDescriptor<Word>())) ?? [] { w.details = nil }
@@ -1749,24 +1746,13 @@ struct DeckView: View {
 
 #if DEBUG
 enum DemoSeed {
-    static func restore(_ words: [String], _ context: ModelContext) async {
-        let existing = Set((try? context.fetch(FetchDescriptor<Word>()))?.map(\.text) ?? [])
-        for (n, text) in words.enumerated() where !existing.contains(text) {
-            guard let senses = try? await Wiktionary.lookup(text) else { print("RESTORE failed \(text)"); continue }
-            context.insert(Word(text: text, senses: senses, createdAt: .now.addingTimeInterval(Double(-n))))
-            print("RESTORE added \(text)")
-        }
-        try? context.save()
-    }
-
     static func run(_ context: ModelContext) async {
-        let existing = Set((try? context.fetch(FetchDescriptor<Word>()))?.map(\.text) ?? [])
         let literary = (try? context.fetch(FetchDescriptor<WordCollection>()))?.first { $0.name == "Literary" }
             ?? { let c = WordCollection(name: "Literary"); context.insert(c); return c }()
         let words = ["lambent", "tacit", "belie", "susurrus", "crepuscular", "ineffable",
                      "sonorous", "ephemeral", "perspicacious", "halcyon", "limpid", "evanescent",
                      "pellucid", "obdurate", "sanguine", "laconic"]
-        for (n, text) in words.enumerated() where !existing.contains(text) {
+        for (n, text) in words.enumerated() where Word.find(text, in: context) == nil {
             guard let senses = try? await Wiktionary.lookup(text) else { continue }
             let w = Word(text: text, senses: senses, createdAt: .now.addingTimeInterval(Double(-n)))
             context.insert(w)
@@ -1781,11 +1767,7 @@ enum StressSeed {
 
     static func run(_ context: ModelContext) {
         let all = (try? context.fetch(FetchDescriptor<Word>())) ?? []
-        let word = all.first { $0.text == text } ?? {
-            let w = Word(text: text, senses: [])
-            context.insert(w)
-            return w
-        }()
+        let word = Word.findOrInsert(text, senses: [], in: context).word
         word.createdAt = .now
         word.sensesData = (try? JSONEncoder().encode(senses)) ?? Data()
         var details = WordDetails()

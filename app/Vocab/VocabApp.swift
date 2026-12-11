@@ -16,7 +16,7 @@ struct VocabApp: App {
             root
                 .preferredColorScheme(Appearance(rawValue: appearanceRaw)?.colorScheme)
         }
-        .modelContainer(for: [Word.self, WordCollection.self], inMemory: Self.testStore)
+        .modelContainer(VocabStore.container)
     }
 
     @ViewBuilder private var root: some View {
@@ -28,14 +28,6 @@ struct VocabApp: App {
         }
         #else
         DeckView()
-        #endif
-    }
-
-    private static var testStore: Bool {
-        #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("-uiTestStore")
-        #else
-        false
         #endif
     }
 }

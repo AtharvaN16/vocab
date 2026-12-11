@@ -47,8 +47,7 @@ final class BreakUI {
 
     private static func container(for set: BreakUISet) -> ModelContainer? {
         guard set != .demo else { return nil }
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        guard let c = try? ModelContainer(for: Word.self, WordCollection.self, configurations: config) else { return nil }
+        guard let c = try? VocabStore.inMemory() else { return nil }
         BreakUIFixture.seed(set, into: c.mainContext)
         return c
     }

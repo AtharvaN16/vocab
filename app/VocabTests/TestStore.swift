@@ -4,8 +4,7 @@ import SwiftData
 
 @MainActor
 func makeTestContext() throws -> ModelContext {
-    let config = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-    let container = try ModelContainer(for: Word.self, WordCollection.self, configurations: config)
+    let container = try VocabStore.inMemory()
     let context = ModelContext(container)
     retained.append(container)
     return context

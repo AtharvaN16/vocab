@@ -146,9 +146,9 @@ struct WordSheet: View {
 
     private func add(to collection: WordCollection?) {
         guard !senses.isEmpty, !isSaved else { return }
-        let word = Word(text: headword, senses: senses)
+        let (word, inserted) = Word.findOrInsert(headword, senses: senses, in: context)
+        guard inserted else { return }
         word.details = details
-        context.insert(word)
         if let collection { word.collections.append(collection) }
         try? context.save()
         adds += 1
@@ -273,11 +273,10 @@ struct SearchWordStage: View {
     }
 
     private func add(to collection: WordCollection?) {
-        guard !senses.isEmpty, exit == nil,
-              !saved.contains(where: { $0.text.lowercased() == headword.lowercased() }) else { return }
-        let word = Word(text: headword, senses: senses)
+        guard !senses.isEmpty, exit == nil else { return }
+        let (word, inserted) = Word.findOrInsert(headword, senses: senses, in: context)
+        guard inserted else { return }
         word.details = details
-        context.insert(word)
         if let collection { word.collections.append(collection) }
         try? context.save()
         adds += 1

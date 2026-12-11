@@ -20,15 +20,30 @@ nonisolated struct FormOf: Codable, Hashable {
 
 @Model
 final class Word {
-    @Attribute(.unique) var text: String
-    var createdAt: Date
-    var sensesData: Data
-    var collections: [WordCollection] = []
+    var text: String = ""
+    var createdAt: Date = Date.now
+    var sensesData: Data = Data()
+    @Relationship(originalName: "collections") var storedCollections: [WordCollection]?
     var detailsData: Data?
     var curatedData: Data?
     var mnemonic: String?
-    @Relationship(deleteRule: .nullify) var linksOut: [Word] = []
-    @Relationship(deleteRule: .nullify, inverse: \Word.linksOut) var linksIn: [Word] = []
+    @Relationship(deleteRule: .nullify, originalName: "linksOut") var storedLinksOut: [Word]?
+    @Relationship(deleteRule: .nullify, originalName: "linksIn", inverse: \Word.storedLinksOut) var storedLinksIn: [Word]?
+
+    var collections: [WordCollection] {
+        get { storedCollections ?? [] }
+        set { storedCollections = newValue }
+    }
+
+    var linksOut: [Word] {
+        get { storedLinksOut ?? [] }
+        set { storedLinksOut = newValue }
+    }
+
+    var linksIn: [Word] {
+        get { storedLinksIn ?? [] }
+        set { storedLinksIn = newValue }
+    }
 
     var linked: [Word] { linksOut + linksIn.filter { w in !linksOut.contains { $0 === w } } }
 
@@ -117,14 +132,19 @@ final class Word {
 
 @Model
 final class WordCollection {
-    var name: String
-    var createdAt: Date
+    var name: String = ""
+    var createdAt: Date = Date.now
     var order: Int = 0
     var isFavorites: Bool = false
     var colorKey: String = ""
     var sortKey: String = WordSort.newest.rawValue
     var wordOrder: [String] = []
-    @Relationship(inverse: \Word.collections) var words: [Word] = []
+    @Relationship(originalName: "words", inverse: \Word.storedCollections) var storedWords: [Word]?
+
+    var words: [Word] {
+        get { storedWords ?? [] }
+        set { storedWords = newValue }
+    }
 
     init(name: String, createdAt: Date = .now, order: Int = 0, isFavorites: Bool = false,
          color: CollectionColor? = nil) {
@@ -274,4 +294,14 @@ final class AllWordsOrder {
         sort = d.string(forKey: Self.sortKey).flatMap(WordSort.init) ?? .newest
         order = d.stringArray(forKey: Self.orderKey) ?? []
     }
+}
+
+enum SchemaV1: VersionedSchema {
+    static let versionIdentifier = Schema.Version(1, 0, 0)
+    static var models: [any PersistentModel.Type] { [Word.self, WordCollection.self] }
+}
+
+enum VocabMigrationPlan: SchemaMigrationPlan {
+    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self] }
+    static var stages: [MigrationStage] { [] }
 }

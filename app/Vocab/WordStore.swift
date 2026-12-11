@@ -7,6 +7,13 @@ import SwiftData
         let all = (try? context.fetch(FetchDescriptor<Word>())) ?? []
         return all.filter { $0.text.lowercased() == key }.sorted { WordMerge.older($0, $1) }.first
     }
+
+    static func findOrInsert(_ text: String, senses: [Sense], in context: ModelContext) -> (word: Word, inserted: Bool) {
+        if let existing = find(text, in: context) { return (existing, false) }
+        let word = Word(text: text, senses: senses)
+        context.insert(word)
+        return (word, true)
+    }
 }
 
 enum WordMerge {
