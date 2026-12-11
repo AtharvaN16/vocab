@@ -136,153 +136,133 @@ struct QuizTiles: View {
     }
 }
 
-struct StudySheet: Identifiable, Equatable {
+struct StudyFan: Identifiable, Equatable {
     let id = UUID()
     let scope: DeckScope
-    var needsKey = false
+    let anchor: CGRect
+    let last: StudyMode
     var shown = true
     var hazy = false
+    var hovered: StudyMode?
+    var picked: StudyMode?
 }
 
-struct StudySheetOverlay: View {
-    let sheet: StudySheet
+struct StudyFanOverlay: View {
+    let fan: StudyFan
     let close: () -> Void
-    let cards: () -> Void
-    let quiz: () -> Void
-    let addKey: () -> Void
+    let pick: (StudyMode) -> Void
+    let frames: ([StudyMode: CGRect]) -> Void
     @State private var appeared = false
+    @State private var rowFrames: [StudyMode: CGRect] = [:]
     @Environment(\.pageCover) private var pageCover
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var visible: Bool { appeared && sheet.shown }
-    private static let inset: CGFloat = 8
-    private static let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
-    private static let tileShape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+    private var visible: Bool { appeared && fan.shown }
+    private var choosing: Bool { visible && !fan.hazy }
+    private static let rows: [(mode: StudyMode, title: String)] = [(.cards, "Flashcards"), (.quiz, "Quiz")]
+    private static let font = Font.system(size: 22, weight: .semibold)
+    private static let rowHeight: CGFloat = 52
+    private static let trailing: CGFloat = 22
 
     var body: some View {
         GeometryReader { geo in
-            ZStack(alignment: .bottom) {
+            let box = geo.frame(in: .global)
+            ZStack(alignment: .topLeading) {
                 if visible {
                     StandInFog()
                         .contentShape(Rectangle())
                         .onTapGesture(perform: close)
                         .accessibilityHidden(true)
                         .transition(.opacity)
-                    card(bottom: max(8, geo.safeAreaInsets.bottom - Self.inset))
-                        .transition(reduceMotion ? .opacity : .move(edge: .bottom))
                 }
+                studyStandIn
+                    .position(x: fan.anchor.midX - box.minX, y: fan.anchor.midY - box.minY)
+                    .opacity(choosing ? 1 : 0)
+                    .animation(.strongEaseOut(choosing ? 0.2 : 0.18), value: choosing)
+                column
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, max(0, box.maxX - fan.anchor.maxX - Self.trailing))
+                    .padding(.bottom, max(0, box.maxY - fan.anchor.minY + 8))
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            .ignoresSafeArea(.container, edges: .bottom)
         }
-        .animation(visible ? .drawerOpen : .drawerClose, value: visible)
+        .ignoresSafeArea()
+        .animation(.strongEaseOut(0.35), value: visible)
         .onAppear { appeared = true }
         .onChange(of: visible, initial: true) { _, v in
-            withAnimation(v ? .drawerOpen : .drawerClose) { pageCover?(v ? .standard : nil) }
+            withAnimation(.strongEaseOut(0.35)) { pageCover?(v ? .standard : nil) }
         }
-    }
-
-    private func card(bottom: CGFloat) -> some View {
-        Group {
-            if sheet.needsKey { needsKey.transition(.blurReplace) } else { choices.transition(.blurReplace) }
-        }
-        .animation(.spring(duration: 0.3, bounce: 0), value: sheet.needsKey)
-        .padding([.top, .horizontal], 8)
-        .padding(.bottom, bottom)
-        .background {
-            Self.shape.fill(Theme.sheet)
-                .shadow(color: .black.opacity(0.18), radius: 24, y: 8)
-        }
-        .padding(Self.inset)
-        .overlay { Theme.page.opacity(sheet.hazy ? Backdrop.fog : 0).allowsHitTesting(false) }
-        .blur(radius: sheet.hazy && !reduceMotion ? Backdrop.blur : 0)
-        .animation(.strongEaseOut(0.35), value: sheet.hazy)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
-        .accessibilityHidden(sheet.hazy)
     }
 
-    private var choices: some View {
-        VStack(spacing: 18) {
-            Text("Study \(sheet.scope.title)")
-                .font(.headline).foregroundStyle(.ink)
-                .lineLimit(1)
-                .padding(.top, 10)
-                .padding(.horizontal, 8)
-            HStack(spacing: 10) {
-                tile("rectangle.on.rectangle", "Flashcards", action: cards)
-                tile("square.grid.2x2", "Quiz", action: quiz)
-            }
-        }
-    }
-
-    private func tile(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 28, weight: .medium))
-                    .frame(height: 34)
-                Text(title).font(.system(size: 18, weight: .semibold))
-            }
+    private var studyStandIn: some View {
+        Text("Study")
+            .font(Theme.pillFont)
             .foregroundStyle(.ink)
-            .frame(maxWidth: .infinity)
-            .frame(height: 132)
-            .background(Theme.row, in: Self.tileShape)
-            .contentShape(Self.tileShape)
-        }
-        .buttonStyle(PressStyle(pressedScale: 0.97))
+            .padding(.horizontal, 28)
+            .frame(height: 64)
+            .background(Theme.control, in: Capsule())
+            .contentShape(Capsule())
+            .onTapGesture(perform: close)
+            .allowsHitTesting(choosing)
+            .accessibilityLabel("Close")
+            .accessibilityAddTraits(.isButton)
     }
 
-    private var needsKey: some View {
-        let accent = Accent.ink
-        return VStack(spacing: 18) {
-            VStack(spacing: 6) {
-                Text("Quizzes need AI").font(.headline).foregroundStyle(.ink)
-                Text("Add your own AI key in Settings to make quizzes from your words.")
-                    .font(.subheadline).foregroundStyle(.ink3)
-            }
-            .multilineTextAlignment(.center)
-            .padding(.top, 10)
-            .padding(.horizontal, 8)
-            HStack(spacing: 10) {
-                Button(action: close) {
-                    Text("Not now")
-                        .font(.headline).foregroundStyle(.ink)
-                        .frame(maxWidth: .infinity).frame(height: 52)
-                        .background(Theme.control, in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(PressStyle())
-                Button(action: addKey) {
-                    Text("Add key")
-                        .font(.headline).foregroundStyle(accent.glyph)
-                        .frame(maxWidth: .infinity).frame(height: 52)
-                        .background(accent.fill, in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(PressStyle())
+    private var column: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            ForEach(Array(Self.rows.enumerated()), id: \.offset) { i, row in
+                item(row.mode, row.title, order: Self.rows.count - 1 - i)
             }
         }
+        .allowsHitTesting(choosing && fan.picked == nil)
+    }
+
+    private func item(_ mode: StudyMode, _ title: String, order: Int) -> some View {
+        let on = choosing && (fan.picked == nil || fan.picked == mode)
+        let lit = fan.hovered == mode
+        let bright = lit || fan.picked == mode || (fan.hovered == nil && fan.picked == nil && fan.last == mode)
+        let shown = on || reduceMotion
+        return Button { pick(mode) } label: {
+            Text(title)
+                .font(Self.font)
+                .foregroundStyle(bright ? Color.ink : Color.ink4)
+                .animation(.linear(duration: 0.12), value: bright)
+                .lineLimit(1)
+                .padding(.trailing, Self.trailing)
+                .padding(.leading, 40)
+                .frame(height: Self.rowHeight)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .offset(x: lit ? -6 : 0)
+        .animation(.spring(duration: 0.2, bounce: 0), value: lit)
+        .opacity(on ? 1 : 0)
+        .blur(radius: shown ? 0 : 6)
+        .offset(y: shown ? 0 : 12)
+        .animation(on ? .spring(duration: 0.35, bounce: 0).delay(Double(order) * 0.045)
+                      : .easeOut(duration: fan.picked == nil ? 0.18 : 0.12), value: on)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { r in
+            rowFrames[mode] = r
+            frames(rowFrames)
+        }
+        .accessibilityAddTraits(fan.last == mode ? .isSelected : [])
     }
 }
 
-struct StudyQuizHost: ViewModifier {
-    let sheet: StudySheet?
+struct StudyFanHost: ViewModifier {
+    let fan: StudyFan?
     let feed: QuizFeed
     let close: () -> Void
-    let cards: (DeckScope) -> Void
-    let quiz: (DeckScope) -> Void
-    let addKey: () -> Void
+    let pick: (StudyMode) -> Void
+    let frames: ([StudyMode: CGRect]) -> Void
     let dropFailed: () -> Void
     let problem: (String) -> Void
 
     func body(content: Content) -> some View {
         content
-            .pageOverlay(item: sheet) { sheet in
-                StudySheetOverlay(sheet: sheet, close: close,
-                                  cards: { cards(sheet.scope) },
-                                  quiz: { quiz(sheet.scope) },
-                                  addKey: addKey)
+            .pageOverlay(item: fan) { fan in
+                StudyFanOverlay(fan: fan, close: close, pick: pick, frames: frames)
             }
             .onChange(of: feed.failed.count) { _, _ in dropFailed() }
             .onChange(of: feed.problem) { _, message in

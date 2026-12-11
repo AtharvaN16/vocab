@@ -24,8 +24,12 @@ struct DeckView: View {
     @State private var menuOnCollections = false
     @State private var askOpen = false
     @State private var study: StudySession?
-    @State private var studySheet: StudySheet?
-    @State private var studySheetRemoval: Task<Void, Never>?
+    @State private var studyFan: StudyFan?
+    @State private var studyFanRemoval: Task<Void, Never>?
+    @State private var studyRows: [StudyMode: CGRect] = [:]
+    @State private var studyFrame: CGRect = .zero
+    @State private var studyPress: StudyPress?
+    @AppStorage("studyLastQuiz") private var studyLastQuiz = false
     @State private var quizFeed = QuizFeed()
     @State private var quizPicked: String?
     @State private var quizAdvance: Task<Void, Never>?
@@ -180,19 +184,10 @@ struct DeckView: View {
             MenuView(selected: $scope, startOnCollections: menuOnCollections, notify: { toaster.show($0) })
         }
         .onChange(of: showCollections) { _, shown in if !shown { menuOnCollections = false } }
-        .modifier(StudyQuizHost(sheet: studySheet, feed: quizFeed, close: closeStudySheet,
-                                cards: { scope in
-                                    closeStudySheet()
-                                    startStudy(scope, all: false, mode: .cards)
-                                },
-                                quiz: chooseQuiz,
-                                addKey: {
-                                    closeStudySheet()
-                                    menuOnCollections = false
-                                    showCollections = true
-                                },
-                                dropFailed: dropFailedQuizWords,
-                                problem: { if study?.mode == .quiz { toaster.show($0) } }))
+        .modifier(StudyFanHost(fan: studyFan, feed: quizFeed, close: closeStudyFan,
+                               pick: pickStudy, frames: { studyRows = $0 },
+                               dropFailed: dropFailedQuizWords,
+                               problem: { if study?.mode == .quiz { toaster.show($0) } }))
         .modifier(QuizLoadingHost(loading: quizLoading, ready: quizLoadingReady, failures: quizFeed.failed.count,
                                   cancel: cancelQuizLoading, finish: finishQuizLoading, failed: failQuizLoadingIfEmpty))
         .fullScreenCover(item: $detailWord, onDismiss: {
@@ -1149,29 +1144,28 @@ struct DeckView: View {
             if count > 0 {
                 counterText(i: i, count: count)
                     .font(.system(size: 34, weight: .bold).monospacedDigit())
-                    .contentTransition(.numericText())
-                    .animation(.snappy(duration: 0.3), value: i)
+                    .contentTransition(.identity)
                     .accessibilityLabel("Card \(i + 1) of \(count)")
             }
             Spacer()
-            if let scope {
-                Button { openStudySheet(scope) } label: {
-                    let accent = Accent.ink
-                    Text("Study")
-                        .font(Theme.pillFont)
-                        .foregroundStyle(accent.glyph)
-                        .padding(.horizontal, 28)
-                        .frame(height: 64)
-                        .background(accent.fill, in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(PressStyle())
-                .disabled(count == 0)
-                .opacity(count == 0 ? 0.4 : 1)
-                .transition(.blurReplace)
-            }
+            Text("Study")
+                .font(Theme.pillFont)
+                .foregroundStyle(count == 0 ? Color.ink5 : Color.ink)
+                .padding(.horizontal, 28)
+                .frame(height: 64)
+                .background(Theme.control, in: Capsule())
+                .contentShape(Capsule())
+                .scaleEffect(studyPress != nil && studyFan == nil ? 0.94 : 1)
+                .animation(.spring(duration: 0.12, bounce: 0), value: studyPress != nil)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { studyFrame = $0 }
+                .gesture(studyDrag)
+                .allowsHitTesting(count > 0)
+                .sensoryFeedback(.selection, trigger: studyFan?.hovered) { _, now in now != nil }
+                .accessibilityElement()
+                .accessibilityLabel("Study")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { openStudyFan(scope ?? .all) }
         }
-        .animation(.spring(duration: 0.3, bounce: 0), value: scope)
         .padding(.bottom, 8)
     }
 
@@ -1232,9 +1226,7 @@ struct DeckView: View {
                 if count > 0 {
                     counterText(i: i, count: count)
                         .font(.system(size: 34, weight: .bold).monospacedDigit())
-                        .contentTransition(.numericText())
-                        .animation(.snappy(duration: 0.3), value: i)
-                        .animation(.snappy(duration: 0.3), value: count)
+                        .contentTransition(.identity)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .frame(maxWidth: 120, alignment: .trailing)
@@ -1327,23 +1319,79 @@ struct DeckView: View {
         .modifier(SucceedsOnAppear(enabled: earned))
     }
 
-    private func openStudySheet(_ scope: DeckScope) {
-        studySheetRemoval?.cancel()
-        studySheet = StudySheet(scope: scope)
+    private struct StudyPress {
+        let ignore: Bool
+        var moved = false
     }
 
-    private func closeStudySheet() {
-        guard studySheet?.shown == true else { return }
-        studySheet?.shown = false
-        studySheetRemoval = Task {
+    private var studyDrag: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .onChanged { v in
+                if studyPress == nil {
+                    let open = studyFan?.shown == true
+                    studyPress = StudyPress(ignore: open)
+                    if open { closeStudyFan() } else { openStudyFan(scope ?? .all) }
+                }
+                guard var press = studyPress, !press.ignore, studyFan?.shown == true, studyFan?.picked == nil else { return }
+                if !press.moved, abs(v.translation.height) > 8 || abs(v.translation.width) > 8 {
+                    press.moved = true
+                    studyPress = press
+                }
+                let hit = studyRows.first { _, f in
+                    v.location.y >= f.minY && v.location.y <= f.maxY && v.location.x >= f.minX - 40
+                }?.key
+                if studyFan?.hovered != hit { studyFan?.hovered = hit }
+            }
+            .onEnded { _ in
+                guard let press = studyPress else { return }
+                studyPress = nil
+                guard !press.ignore, studyFan?.shown == true, studyFan?.picked == nil else { return }
+                if let mode = studyFan?.hovered { pickStudy(mode); return }
+                if press.moved { closeStudyFan() }
+            }
+    }
+
+    private func openStudyFan(_ scope: DeckScope) {
+        studyFanRemoval?.cancel()
+        studyRows = [:]
+        studyFan = StudyFan(scope: scope, anchor: studyFrame, last: studyLastQuiz ? .quiz : .cards)
+    }
+
+    private func pickStudy(_ mode: StudyMode) {
+        guard let fan = studyFan, fan.shown, fan.picked == nil else { return }
+        studyLastQuiz = mode == .quiz
+        if mode == .quiz, Engine.cloud() == nil {
+            closeStudyFan()
+            toaster.show("Quiz needs an AI key")
+            return
+        }
+        studyFan?.picked = mode
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.16))
+            guard studyFan?.id == fan.id else { return }
+            switch mode {
+            case .cards:
+                closeStudyFan()
+                startStudy(fan.scope, all: false, mode: .cards)
+            case .quiz:
+                chooseQuiz(fan.scope)
+            }
+        }
+    }
+
+    private func closeStudyFan() {
+        guard studyFan?.shown == true else { return }
+        studyFan?.shown = false
+        studyFanRemoval = Task {
             try? await Task.sleep(for: .seconds(0.45))
-            if !Task.isCancelled { studySheet = nil }
+            if !Task.isCancelled { studyFan = nil }
         }
     }
 
     private func chooseQuiz(_ scope: DeckScope) {
         guard let explainer = Engine.cloud() else {
-            studySheet?.needsKey = true
+            closeStudyFan()
+            toaster.show("Quiz needs an AI key")
             return
         }
         guard quizLoading == nil else { return }
@@ -1352,10 +1400,11 @@ struct DeckView: View {
         let skipped = due.count - queue.count
         guard !queue.isEmpty else {
             if skipped > 0 {
+                closeStudyFan()
                 toaster.show("Phrases and long words can't be quizzed")
                 return
             }
-            closeStudySheet()
+            closeStudyFan()
             startStudy(scope, all: false, mode: .quiz)
             return
         }
@@ -1365,7 +1414,7 @@ struct DeckView: View {
         quizFeed.start(queue: queue, pool: allWords, explainer: explainer) { try? context.save() }
         quizPending = (scope, queue)
         quizLoadingStart = .now
-        studySheet?.hazy = true
+        studyFan?.hazy = true
         quizLoading = QuizLoading()
     }
 
@@ -1385,8 +1434,8 @@ struct DeckView: View {
             if waited < floor { try? await Task.sleep(for: .seconds(floor - waited)) }
             guard !Task.isCancelled, quizLoading?.phase == .waiting else { return }
             quizLoading?.phase = .filling
-            studySheetRemoval?.cancel()
-            withAnimation(.strongEaseOut(0.12)) { studySheet = nil }
+            studyFanRemoval?.cancel()
+            withAnimation(.strongEaseOut(0.12)) { studyFan = nil }
             try? await Task.sleep(for: .seconds(0.08))
             guard !Task.isCancelled else { return }
             let failed = Set(quizFeed.failed)
@@ -1404,7 +1453,7 @@ struct DeckView: View {
         quizFeed.stop()
         quizPending = nil
         quizLoading?.phase = .cancelled
-        studySheet?.hazy = false
+        closeStudyFan()
         quizLoadingTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(0.4))
             guard !Task.isCancelled else { return }
@@ -1702,7 +1751,7 @@ struct DeckView: View {
                 if let c = all.first(where: { !$0.words.isEmpty }) {
                     scope = .collection(c)
                     try? await Task.sleep(for: .milliseconds(500))
-                    openStudySheet(.collection(c))
+                    openStudyFan(.collection(c))
                     try? await Task.sleep(for: .milliseconds(900))
                     chooseQuiz(.collection(c))
                 }
@@ -1711,7 +1760,7 @@ struct DeckView: View {
                 if let c = all.first(where: { !$0.words.isEmpty }) {
                     scope = .collection(c)
                     try? await Task.sleep(for: .milliseconds(500))
-                    openStudySheet(.collection(c))
+                    openStudyFan(.collection(c))
                 }
             case "menu": showCollections = true
             case "collections": menuOnCollections = true; showCollections = true
