@@ -37,7 +37,8 @@ final class AskAIFlowTests: XCTestCase {
         let labels = app.descendants(matching: .any).allElementsBoundByIndex
             .compactMap { e -> String? in
                 let l = e.label
-                return l.isEmpty ? nil : "\(e.elementType.rawValue)\t\(Int(e.frame.minY))\t\(l)"
+                let y = e.frame.minY.isFinite ? Int(e.frame.minY) : -1
+                return l.isEmpty ? nil : "\(e.elementType.rawValue)\t\(y)\t\(l)"
             }
         let text = XCTAttachment(string: labels.joined(separator: "\n"))
         text.name = "\(name)-tree"
@@ -320,5 +321,101 @@ final class AskAIFlowTests: XCTestCase {
         sleep(1)
         snap("07-model-menu")
         dump("07-model-menu")
+    }
+
+    @MainActor
+    private func openExamplesEditor() {
+        point(0.5, 0.4).tap()
+        let edit = button("Edit")
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "Word page did not open")
+        sleep(1)
+        edit.tap()
+        XCTAssertTrue(button("Done").waitForExistence(timeout: 5), "Edit mode did not open")
+        sleep(1)
+        for _ in 0..<5 where !exampleAdds().contains(where: \.isHittable) {
+            drag(from: (0.85, 0.5), to: (0.1, 0.5))
+            sleep(1)
+        }
+    }
+
+    @MainActor
+    private func exampleAdds() -> [XCUIElement] {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Generate an example'")).allElementsBoundByIndex
+    }
+
+    @MainActor
+    private func exampleCount() -> Int {
+        app.buttons.matching(NSPredicate(format: "label == 'Remove example'")).count
+    }
+
+    @MainActor
+    func test09_ExamplePlus_GeneratesForItsMeaning() {
+        launch()
+        openExamplesEditor()
+        snap("09-examples-editor")
+        dump("09-examples-editor")
+        let plus = exampleAdds().first { $0.isHittable }
+        XCTAssertNotNil(plus, "No example + in the Examples editor")
+        guard let plus else { return }
+        let label = plus.label
+        let empties = app.staticTexts.matching(NSPredicate(format: "label == 'No examples yet'")).count
+        let before = exampleCount()
+        plus.tap()
+        sleep(1)
+        snap("09-generating")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "+ opened a text field instead of generating")
+        let added = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in self.exampleCount() > before }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [added], timeout: 60), .completed, "\(label) added no example")
+        sleep(2)
+        snap("09-generated")
+        dump("09-generated")
+        XCTAssertEqual(exampleCount(), before + 1, "\(label) should add exactly one example")
+        let emptiesAfter = app.staticTexts.matching(NSPredicate(format: "label == 'No examples yet'")).count
+        XCTAssertLessThanOrEqual(emptiesAfter, empties)
+        button("Done").tap()
+        sleep(2)
+        snap("09-reading-view")
+        dump("09-reading-view")
+    }
+
+    @MainActor
+    func test10_SearchArchaicSpelling_SavesModernSpelling() {
+        launch()
+        button("Add word").tap()
+        let field = app.descendants(matching: .any)["Search a word"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "Search field missing")
+        field.tap()
+        field.typeText("flabergast\n")
+        sleep(3)
+        snap("10-searched")
+        dump("10-searched")
+        XCTAssertTrue(any(containing: "flabbergast").waitForExistence(timeout: 20), "Search did not land on flabbergast")
+        let add = button("Add")
+        XCTAssertTrue(add.waitForExistence(timeout: 20), "Word sheet has no Add")
+        add.tap()
+        sleep(2)
+        snap("10-after-add")
+        dump("10-after-add")
+        XCTAssertTrue(button("Flabbergast").waitForExistence(timeout: 5), "Deck has no Flabbergast card")
+        XCTAssertFalse(button("Flabergast").exists, "Saved with the archaic spelling")
+    }
+
+    @MainActor
+    func test11_ReadingView_LetterOncePerMeaning() {
+        launch()
+        openExamplesEditor()
+        for _ in 0..<2 {
+            guard let plus = exampleAdds().first(where: { $0.isHittable }) else { break }
+            let before = exampleCount()
+            plus.tap()
+            let added = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in self.exampleCount() > before }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [added], timeout: 60), .completed, "\(plus.label) added no example")
+            sleep(3)
+        }
+        snap("11-editor-two-under-a")
+        button("Done").tap()
+        sleep(2)
+        snap("11-reading-letters")
+        dump("11-reading-letters")
     }
 }

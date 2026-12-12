@@ -98,6 +98,8 @@ enum Wiktionary {
         let lead = text.lowercased().components(separatedBy: " of ").first ?? ""
         let words = Set(lead.split { !$0.isLetter }.map(String.init))
         if lead.contains("misspelling") { return .inflection }
+        let outdated: Set<String> = ["archaic", "obsolete", "dated", "rare", "nonstandard", "uncommon"]
+        if words.contains("spelling"), !words.isDisjoint(with: outdated) { return .inflection }
         let inflection: Set<String> = [
             "plural", "participle", "past", "present", "person", "singular", "comparative",
             "superlative", "inflection", "subjunctive", "indicative", "imperative", "gerund",

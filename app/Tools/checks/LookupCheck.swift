@@ -27,6 +27,7 @@ import Foundation
             ("spirits", "spirits", nil),
             ("left", "left", nil),
             ("found", "found", nil),
+            ("flabergast", "flabbergast", "flabergast"),
         ]
         for (q, head, note) in cases {
             do {

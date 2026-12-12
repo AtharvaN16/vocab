@@ -26,8 +26,24 @@ nonisolated enum WordForms {
         return try? NSRegularExpression(pattern: "\\b" + tokens.joined(separator: "\\s+") + "\\b", options: .caseInsensitive)
     }
 
+    private static let looseFrom = 7
+
+    private static func loose(_ s: String) -> String {
+        var out = "", previous: Character?
+        for c in s {
+            if c == previous, c.isLetter, !"aeiou".contains(c) { continue }
+            previous = c
+            let one = NSRegularExpression.escapedPattern(for: String(c)).replacingOccurrences(of: "'", with: "['’]")
+            out += c.isLetter && !"aeiou".contains(c) ? one + "{1,2}" : one
+        }
+        return out
+    }
+
     private static func forms(_ base: String) -> [String] {
-        func esc(_ s: String) -> String { NSRegularExpression.escapedPattern(for: s).replacingOccurrences(of: "'", with: "['’]") }
+        let forgiving = base.count >= looseFrom
+        func esc(_ s: String) -> String {
+            forgiving ? loose(s) : NSRegularExpression.escapedPattern(for: s).replacingOccurrences(of: "'", with: "['’]")
+        }
         var forms = [esc(base) + "(?:s|es|ed|d|ing|ly|ness|er|ers|est|n)?"]
         if base.hasSuffix("e") {
             forms.append(esc(String(base.dropLast())) + "(?:ing|ed|er|est|ion|ions)")

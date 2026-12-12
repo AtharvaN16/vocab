@@ -779,7 +779,7 @@ struct WordDetailView: View {
     private func usage(_ examples: [(index: Int?, text: String)], lettered: Bool) -> some View {
         VStack(alignment: .leading, spacing: 32) {
             if examples.isEmpty { emptyReadingSection("No examples yet", target: .usage) }
-            ForEach(Array(examples.enumerated()), id: \.offset) { _, ex in
+            ForEach(Array(examples.enumerated()), id: \.offset) { i, ex in
                 let quote = Self.highlighting(word.text, in: "“\(ex.text.capitalizedFirst)”")
                 let line = quote
                     .font(Theme.detailDefinitionFont)
@@ -787,9 +787,10 @@ struct WordDetailView: View {
                     .foregroundStyle(.ink3)
                     .minimumScaleFactor(0.6)
                     .textRenderer(streamed("“\(ex.text.capitalizedFirst)”") ?? WordHighlight(fill: Theme.highlight))
+                let first = i == 0 || examples[i - 1].index != ex.index
                 Group {
                     if lettered, let index = ex.index {
-                        Self.lettered(index) { line }
+                        if first { Self.lettered(index) { line } } else { Self.hung(true) { line } }
                     } else {
                         line
                     }
@@ -2656,10 +2657,10 @@ private struct HoldToAdd: View {
             if pressing { FillHaptics.shared.stop() }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(text), not in your Vocab")
-        .accessibilityHint(added ? "" : "Hold to add to Vocab")
+        .accessibilityLabel("\(text), not in your words")
+        .accessibilityHint(added ? "" : "Hold to add to your words")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction(named: "Add to Vocab") { if !added && !completed { complete() } }
+        .accessibilityAction(named: "Add to your words") { if !added && !completed { complete() } }
     }
 
     private func complete() {
