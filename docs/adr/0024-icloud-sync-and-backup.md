@@ -13,7 +13,7 @@ Words lived in one unversioned SwiftData store on one phone, with no way to move
 
 ### Backup file
 
-- **One JSON file, `Vocab-YYYY-MM-DD.json`, saved through the system file sheet.** Settings → "Your words" → "Back up words" writes it; "Restore from backup" reads one. Files or iCloud Drive keep it, so it needs no entitlement. (`BackupRows`, `BackupDocument`)
+- **One JSON file, `Rune-YYYY-MM-DD.json`, saved through the system file sheet.** Settings → "Your words" → "Back up words" writes it; "Restore from backup" reads one. Files or iCloud Drive keep it, so it needs no entitlement. (`BackupRows`, `BackupDocument`)
 - **The file says what it is.** `"format": "vocab-backup"` and `"version": 1`; a file of another format, or a higher version, is refused with a message and nothing is written. A file with the right header whose body won't read is called damaged, not "not a backup", since people may edit these files by hand. (`BackupCodec.decode(_:)`, `BackupError`)
 - **Everything in the file is readable.** Senses, details, curated lists, origin and quiz are written as JSON objects, not base64 blobs, so a file can be checked or repaired by hand. (`WordBackup`)
 - **Dates are ISO 8601 in UTC, rounded to whole milliseconds.** Rounding (not truncating) lets a restored backup export to the same file. `Date.distantPast` (Favorites, never-studied `due`) survives the trip. (`BackupCodec.stamp(_:)`)

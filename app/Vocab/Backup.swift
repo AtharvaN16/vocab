@@ -55,8 +55,8 @@ nonisolated enum BackupError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .notABackup: "This file isn't a Vocab backup."
-        case .newerVersion: "This backup is from a newer version of Vocab. Update the app first."
+        case .notABackup: "This file isn't a Rune backup."
+        case .newerVersion: "This backup is from a newer version of Rune. Update the app first."
         case .damaged: "This backup is damaged, so it can't be restored."
         }
     }
@@ -119,7 +119,7 @@ enum BackupCodec {
 
     static func fileName(for date: Date) -> String {
         let d = Calendar.current.dateComponents([.year, .month, .day], from: date)
-        return String(format: "Vocab-%04d-%02d-%02d.json", d.year ?? 0, d.month ?? 0, d.day ?? 0)
+        return String(format: "Rune-%04d-%02d-%02d.json", d.year ?? 0, d.month ?? 0, d.day ?? 0)
     }
 
     private nonisolated static func stamp(_ date: Date) -> String {

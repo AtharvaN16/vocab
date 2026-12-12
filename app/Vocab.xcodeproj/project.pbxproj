@@ -280,16 +280,16 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = CDDBEE888570828338F528CF /* Base.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Vocab;
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Vocab listens while you dictate a question about a word.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Vocab turns your dictated question into text, on your device when possible.";
+				INFOPLIST_KEY_CFBundleDisplayName = Rune;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Rune listens while you dictate a question about a word.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Rune turns your dictated question into text, on your device when possible.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -362,16 +362,16 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = CDDBEE888570828338F528CF /* Base.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Vocab;
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Vocab listens while you dictate a question about a word.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Vocab turns your dictated question into text, on your device when possible.";
+				INFOPLIST_KEY_CFBundleDisplayName = Rune;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Rune listens while you dictate a question about a word.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Rune turns your dictated question into text, on your device when possible.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

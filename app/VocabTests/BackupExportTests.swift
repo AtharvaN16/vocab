@@ -99,6 +99,6 @@ import Testing
 
     @Test func fileNameUsesDate() {
         let date = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 12))!
-        #expect(BackupCodec.fileName(for: date) == "Vocab-2026-12-10.json")
+        #expect(BackupCodec.fileName(for: date) == "Rune-2026-12-10.json")
     }
 }
