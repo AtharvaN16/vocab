@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop directions</title>
+<style>
+  :root { --bg:#000; --ink:#f5f5f5; --dim:rgba(245,245,245,.45); --chip:#1c1c1e; --chipOn:#3a3a3c; }
+  * { box-sizing:border-box; margin:0; }
+  html, body { background:var(--bg); }
+  body { color:var(--ink); font:15px/1.3 -apple-system, "SF Pro Text", system-ui, sans-serif; padding:16px 16px 84px; -webkit-font-smoothing:antialiased; }
+  .bar { display:flex; gap:8px; justify-content:center; align-items:center; flex-wrap:wrap; max-width:620px; margin:0 auto 14px; }
+  .seg { display:flex; background:var(--chip); border-radius:12px; padding:3px; }
+  .bar button { font:inherit; color:var(--ink); background:none; border:0; padding:7px 12px; border-radius:9px; cursor:pointer; }
+  .seg button.on { background:var(--chipOn); }
+  .bar input { flex:1 1 160px; min-width:0; accent-color:#a89acc; height:28px; }
+  .bar .t { width:48px; text-align:right; font-variant-numeric:tabular-nums; color:var(--dim); }
+  .wrap { margin:0 auto; position:relative; }
+  .phone { position:absolute; left:0; top:0; width:395px; height:832px; transform-origin:0 0; background:#0a0a0a; border-radius:62px; padding:10px; box-shadow:0 0 0 1px #2a2a2a inset; }
+  .screen { position:relative; width:375px; height:812px; border-radius:52px; overflow:hidden; background:#000; isolation:isolate; }
+  .island { position:absolute; top:11px; left:50%; width:125px; height:37px; transform:translateX(-50%); border-radius:999px; background:#000; z-index:5; }
+  .cap { text-align:center; color:var(--dim); font-size:13px; margin-top:12px; }
+  .world { position:absolute; left:-324.5px; top:-106px; width:1024px; height:1024px; transform-origin:512px 512px; will-change:transform, clip-path; }
+  .world > *, .lean > * { position:absolute; left:0; top:0; width:1024px; height:1024px; }
+  .world img { display:block; }
+  .world .wide { left:-1024px; top:-1024px; width:3072px; height:3072px; transform-origin:512px 1843px; }
+  .lean { transform-origin:512px 512px; }
+  .ghost { left:252px !important; top:148px !important; width:520px !important; height:728px !important; }
+  .ghost .shape { position:absolute; inset:0; overflow:hidden; background:radial-gradient(ellipse at 50% 50%, #E0DBF0 0%, #A89ACC 48%, #8677B4 100%); }
+  .ghost .shape i { position:absolute; inset:0; opacity:0; }
+  .beam { left:0; top:0; }
+  .beam i { position:absolute; left:0; top:690px; width:760px; height:260px; border-radius:50%; filter:blur(70px); opacity:0; }
+  svg { overflow:visible; }
+
+  .proto-picker { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+  .proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
+  .proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1), width 250ms cubic-bezier(0.23, 1, 0.32, 1); }
+  @media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } }
+  .proto-picker-item { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer; transition: color 150ms ease-out, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+  @media (hover: hover) and (pointer: fine) { .proto-picker-item:hover { color: rgba(255, 255, 255, 0.85); } }
+  .proto-picker-item:active { transform: scale(0.97); }
+  .proto-picker-item:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 2px; }
+  .proto-picker-item[data-active] { color: #fff; }
+  .proto-picker-divider { width: 1px; height: 16px; margin: 0 4px; background: rgba(255, 255, 255, 0.12); }
+  .proto-picker-replay { padding: 0 10px; font-size: 14px; }
+  .proto-picker[data-position="top"] { bottom: auto; top: 24px; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="seg" id="speed"><button data-r="1" class="on">1×</button><button data-r="0.5">0.5×</button><button data-r="0.25">0.25×</button></div>
+  <div class="seg"><button id="play">Pause</button></div>
+  <div class="seg"><button id="loop">Loop</button></div>
+  <input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Scrub">
+  <span class="t" id="time">0.0s</span>
+</div>
+<div class="wrap" id="wrap">
+  <div class="phone" id="phone"><div class="screen" id="stage">
+    <div class="world" id="world">
+      <img id="bg" src="icon-card/loop-layers/bg.png" alt="">
+      <img id="wide" class="wide" src="icon-card/loop-layers/glow-wide.png" alt="">
+      <img id="glow" src="icon-card/loop-layers/glow.png" alt="">
+      <div class="beam" id="beam"><i></i><i></i><i></i></div>
+      <div class="lean" id="lean">
+        <img id="depth" src="icon-card/loop-layers/depth.png" alt="">
+        <img id="shadow" src="icon-card/loop-layers/shadow.png" alt="">
+        <div class="ghost" id="ghost"><div class="shape" id="shape"><i></i><i></i><i></i></div></div>
+        <img id="card" src="icon-card/loop-layers/card.png" alt="">
+        <svg id="ink" viewBox="0 0 1024 1024" width="1024" height="1024">
+          <defs><filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="22"/></filter></defs>
+          <path id="halo" fill="none" stroke="#E0DBF0" stroke-width="96" stroke-linecap="round" stroke-linejoin="round" filter="url(#soft)"/>
+          <path id="rune" fill="none" stroke="#fff" stroke-width="38.675" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+    <div class="island"></div>
+  </div></div>
+</div>
+<div class="cap" id="cap"></div>
+
+<nav class="proto-picker" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Tour</button>
+  <button class="proto-picker-item">Horizon</button>
+  <button class="proto-picker-item">Rune</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const P = [[440.906, 687], [440.906, 337], [583.094, 438.172], [481.922, 509.266], [574.891, 604.969]];
+const D_PATH = "M" + P.map(p => p.join(" ")).join(" L");
+["halo", "rune"].forEach(id => $(id).setAttribute("d", D_PATH));
+const L = $("rune").getTotalLength();
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const mix = (a, b, p) => a + (b - a) * p;
+const bez = (x1, y1, x2, y2) => x => {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  let lo = 0, hi = 1, u = x;
+  for (let i = 0; i < 24; i++) { u = (lo + hi) / 2; const bx = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u; bx < x ? lo = u : hi = u; }
+  return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+};
+const OUT = bez(0.23, 1, 0.32, 1), INOUT = bez(0.77, 0, 0.175, 1), SINE = bez(0.37, 0, 0.63, 1);
+const bell = p => 0.5 - 0.5 * Math.cos(2 * Math.PI * p);
+
+const MOTIF = { blue: "#6F8DF5", amber: "#F2B04F", green: "#6CC99D", red: "#EE5A66" };
+const S0 = 0.48, S1 = 0.17, TY1 = -26;
+
+const SHAPES = {
+  card:    { sx: 1, sy: 1, rot: 0, r: [8.15, 8.15, 8.15, 8.15, 5.82, 5.82, 5.82, 5.82] },
+  circle:  { sx: 1.077, sy: 0.769, rot: 0, r: [50, 50, 50, 50, 50, 50, 50, 50] },
+  diamond: { sx: 0.769, sy: 0.549, rot: 45, r: [10, 10, 10, 10, 10, 10, 10, 10] },
+  arch:    { sx: 1, sy: 0.92, rot: 0, r: [50, 50, 4, 4, 35.7, 35.7, 2.9, 2.9] },
+};
+const TINT = { card: [0, 0, 0], circle: [1, 0, 0], diamond: [0, 1, 0], arch: [0, 0, 1] };
+
+function shapeAt(t, keys) {
+  let i = 0; while (i < keys.length - 1 && t >= keys[i + 1][0]) i++;
+  const [ta, a] = keys[i], [tb, b] = keys[Math.min(i + 1, keys.length - 1)];
+  const p = tb > ta ? SINE(seg(t, ta, tb)) : 0, A = SHAPES[a], B = SHAPES[b];
+  return { sx: mix(A.sx, B.sx, p), sy: mix(A.sy, B.sy, p), rot: mix(A.rot, B.rot, p), r: A.r.map((v, k) => mix(v, B.r[k], p)),
+           tint: TINT[a].map((v, k) => mix(v, TINT[b][k], p)) };
+}
+
+function base() {
+  return { s: S0, ty: 0, pull: 0, wide: 1, band: 1, bandY: 0, bandK: 1,
+           ghost: 0, ghostShape: shapeAt(0, [[0, "card"]]), ghostBreath: 1,
+           card: 0, cardBlur: 0, under: 0, leanY: 0, leanScale: 1,
+           rune: 0, runeBlur: -1, halo: 0, headColor: "#E0DBF0", beams: [] };
+}
+
+const VARIANTS = [
+  {
+    name: "Tour", D: 12, loopEnd: 7.2,
+    cap: "The glow walks through the section shapes, comes back as the card, the rune fades in, then the icon",
+    at(t) {
+      const v = base();
+      const keys = [[0, "card"], [0.9, "card"], [1.8, "circle"], [2.4, "circle"], [3.3, "diamond"], [3.9, "diamond"], [4.8, "arch"], [5.4, "arch"], [6.3, "card"]];
+      v.ghostShape = shapeAt(Math.min(t, 7.2), keys);
+      v.ghostBreath = t < 7.2 ? 1 + 0.025 * Math.sin(2 * Math.PI * t / 2.4) : 1;
+      v.band = 0.86 + 0.14 * bell(t / 3.6);
+      const c = OUT(seg(t, 7.2, 8.4));
+      v.card = c; v.cardBlur = 18 * (1 - OUT(seg(t, 7.2, 8.6))); v.leanScale = mix(1.03, 1, OUT(seg(t, 7.2, 8.6)));
+      v.ghost = 1 - OUT(seg(t, 7.2, 8.6)); v.under = OUT(seg(t, 7.2, 8.6));
+      v.rune = OUT(seg(t, 8.0, 9.0));
+      v.pull = INOUT(seg(t, 8.8, 10.4));
+      return v;
+    },
+  },
+  {
+    name: "Horizon", D: 12, loopEnd: 7.2,
+    cap: "Only the horizon breathes, with a little section colour passing along it; the card condenses out of it, then the icon",
+    at(t) {
+      const v = base();
+      const b = t < 7.2 ? bell(t / 3.6) : 0;
+      v.bandY = -34 * b; v.bandK = 1 + 0.08 * b; v.band = 0.82 + 0.18 * b;
+      const pass = (t0, col) => { const p = seg(t, t0, t0 + 3.6); return { x: mix(-640, 1300, SINE(p)), o: 0.5 * Math.sin(Math.PI * p), col }; };
+      v.beams = [pass(0, MOTIF.blue), pass(3.6, MOTIF.green), pass(7.2, MOTIF.red)];
+      const r = OUT(seg(t, 7.2, 8.8));
+      v.leanY = mix(70, 0, r); v.card = OUT(seg(t, 7.2, 8.4)); v.under = v.card; v.cardBlur = 22 * (1 - OUT(seg(t, 7.2, 8.8)));
+      v.rune = OUT(seg(t, 8.4, 9.4));
+      v.pull = INOUT(seg(t, 8.6, 10.2));
+      return v;
+    },
+  },
+  {
+    name: "Rune", D: 12.5, loopEnd: 7.2,
+    cap: "Raidō glows out of the dark and sinks back, a little section colour each time; the last time it stays, the card forms under it, then the icon",
+    at(t) {
+      const v = base();
+      v.band = 0.5;
+      const passCol = [MOTIF.blue, MOTIF.green];
+      if (t < 7.2) {
+        const k = Math.floor(t / 3.6), tp = t - k * 3.6;
+        const up = OUT(seg(tp, 0.2, 1.6)), down = SINE(seg(tp, 2.2, 3.4)), a = up * (1 - down);
+        v.rune = a * 0.9; v.runeBlur = 16 * (1 - a);
+        v.halo = a * 0.85; v.headColor = `color-mix(in oklch, #E0DBF0 72%, ${passCol[k]})`;
+        v.band += 0.22 * a;
+      } else {
+        const up = OUT(seg(t, 7.4, 8.8));
+        v.rune = up; v.runeBlur = 16 * (1 - up);
+        v.halo = up * (1 - SINE(seg(t, 8.8, 9.8))) * 0.85;
+        v.band += 0.22 * up + 0.28 * SINE(seg(t, 8.6, 9.8));
+        v.card = OUT(seg(t, 8.4, 9.6)); v.under = v.card; v.cardBlur = 18 * (1 - OUT(seg(t, 8.4, 9.8)));
+        v.pull = INOUT(seg(t, 9.4, 11.0));
+      }
+      return v;
+    },
+  },
+];
+
+function apply(v) {
+  const p = v.pull, s = S0 * Math.pow(S1 / S0, p), ty = TY1 * p;
+  const W = $("world");
+  W.style.transform = `translateY(${ty}px) scale(${s})`;
+  const F = 1200 * (1 - p) * (1 - p) / s, R0 = -F, R1 = 1024 + F, w = R1 - R0;
+  W.style.clipPath = `inset(${-F}px round ${229 + F}px)`;
+  const st = (d) => `linear-gradient(${d}, transparent 0, rgba(0,0,0,.16) ${F * 0.25}px, rgba(0,0,0,.5) ${F * 0.5}px, rgba(0,0,0,.84) ${F * 0.75}px, #000 ${F}px, #000 ${w - F}px, rgba(0,0,0,.84) ${w - F * 0.75}px, rgba(0,0,0,.5) ${w - F * 0.5}px, rgba(0,0,0,.16) ${w - F * 0.25}px, transparent ${w}px)`;
+  for (const k of ["mask", "webkitMask"]) {
+    W.style[k + "Image"] = `${st("to right")}, ${st("to bottom")}`; W.style[k + "Size"] = `${w}px ${w}px`;
+    W.style[k + "Position"] = `${R0}px ${R0}px`; W.style[k + "Repeat"] = "no-repeat"; W.style[k + "Clip"] = "no-clip";
+  }
+  W.style.maskComposite = "intersect"; W.style.webkitMaskComposite = "source-in";
+  $("bg").style.opacity = SINE(seg(p, 0.9, 1));
+  const g = SINE(seg(p, 0.9, 1));
+  $("wide").style.opacity = v.band * (1 - g);
+  $("wide").style.transform = `translateY(${v.bandY}px) scaleY(${v.bandK})`;
+  $("glow").style.opacity = g;
+  [...$("beam").children].forEach((el, i) => {
+    const b = v.beams[i];
+    el.style.opacity = b ? b.o * (1 - p) : 0;
+    if (b) { el.style.background = `radial-gradient(closest-side, ${b.col}, transparent)`; el.style.transform = `translateX(${b.x}px) translateY(${v.bandY}px)`; }
+  });
+  $("lean").style.transform = `translateY(${40 + v.leanY}px) rotate(7deg) scale(${v.leanScale})`;
+  $("depth").style.opacity = v.under; $("shadow").style.opacity = v.under;
+  const G = $("ghost"), sh = v.ghostShape;
+  G.style.opacity = v.ghost * 0.82; G.style.filter = "blur(64px)";
+  G.style.transform = `scale(${v.ghostBreath})`;
+  const S = $("shape");
+  S.style.transform = `rotate(${sh.rot}deg) scale(${sh.sx}, ${sh.sy})`;
+  S.style.borderRadius = `${sh.r.slice(0, 4).map(x => x + "%").join(" ")} / ${sh.r.slice(4).map(x => x + "%").join(" ")}`;
+  [...S.children].forEach((el, i) => { el.style.opacity = sh.tint[i] * 0.32; });
+  $("card").style.opacity = v.card; $("card").style.filter = v.cardBlur > 0.05 ? `blur(${v.cardBlur}px)` : "none";
+  const R = $("rune"), rb = v.runeBlur >= 0 ? v.runeBlur : 10 * (1 - v.rune);
+  R.style.opacity = v.rune; R.style.filter = rb > 0.05 ? `blur(${rb}px)` : "none";
+  $("halo").style.opacity = v.halo; $("halo").style.stroke = v.headColor;
+}
+
+[...$("shape").children].forEach((el, i) => el.style.background = `radial-gradient(ellipse at 50% 50%, ${[MOTIF.blue, MOTIF.green, MOTIF.red][i]}, transparent 75%)`);
+
+let current = 0, t = 0, rate = 1, playing = true, looping = false, last = performance.now();
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const seek = $("seek"), timeEl = $("time"), playBtn = $("play");
+function draw() {
+  const V = VARIANTS[current];
+  apply(V.at(t));
+  seek.value = Math.round(t / V.D * 1000); timeEl.textContent = t.toFixed(1) + "s";
+}
+function frame(now) {
+  const dt = (now - last) / 1000; last = now;
+  if (playing) {
+    const V = VARIANTS[current], before = t;
+    t = Math.min(V.D, t + dt * rate);
+    if (looping && before < V.loopEnd && t >= V.loopEnd) t -= V.loopEnd;
+    if (t >= V.D) setPlaying(false);
+  }
+  draw(); requestAnimationFrame(frame);
+}
+function setPlaying(on) { playing = on; playBtn.textContent = on ? "Pause" : "Play"; }
+$("loop").onclick = e => { looping = !looping; e.target.classList.toggle("on", looping); };
+playBtn.onclick = () => { if (!playing && t >= VARIANTS[current].D) t = 0; setPlaying(!playing); };
+seek.addEventListener("input", () => { setPlaying(false); t = seek.value / 1000 * VARIANTS[current].D; });
+document.querySelectorAll("#speed button").forEach(b => b.onclick = () => {
+  rate = +b.dataset.r; document.querySelectorAll("#speed button").forEach(x => x.classList.toggle("on", x === b));
+});
+
+function fit() {
+  const k = Math.min(1, (innerHeight - 160) / 832, (innerWidth - 32) / 395);
+  $("phone").style.transform = `scale(${k})`;
+  $("wrap").style.width = 395 * k + "px"; $("wrap").style.height = 832 * k + "px";
+}
+addEventListener("resize", fit); fit();
+
+const variants = VARIANTS;
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+function mount(i) {
+  current = i; $("cap").textContent = VARIANTS[i].cap;
+  const q = parseFloat(new URLSearchParams(location.search).get("t"));
+  if (!isNaN(q)) { t = Math.min(q, VARIANTS[i].D); setPlaying(false); }
+  else if (reduce) {
+    t = VARIANTS[i].D; setPlaying(false);
+    const W = $("world"); W.style.transition = "none"; W.style.opacity = 0;
+    requestAnimationFrame(() => requestAnimationFrame(() => { W.style.transition = "opacity 200ms ease"; W.style.opacity = 1; }));
+  }
+  else { t = 0; setPlaying(true); }
+  draw();
+}
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  const url = new URL(location);
+  url.searchParams.set('v', i + 1);
+  history.replaceState(null, '', url);
+  mount(i);
+}
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', moveHighlight);
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+  else if (e.key === ' ') { e.preventDefault(); playBtn.click(); }
+});
+const requested = parseInt(new URLSearchParams(location.search).get('v'), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

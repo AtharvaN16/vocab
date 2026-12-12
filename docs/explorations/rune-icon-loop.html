@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rune icons · loop</title>
+<style>
+  :root { --bg:#000; --ink:#f5f5f5; --dim:rgba(245,245,245,.45); --chip:#1c1c1e; --chipOn:#3a3a3c; }
+  body.light { --bg:#f2f1f6; --ink:#111; --dim:rgba(17,17,17,.45); --chip:#e2e1e8; --chipOn:#fff; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--bg); color:var(--ink); font:15px/1.3 -apple-system, "SF Pro Text", system-ui, sans-serif; padding:28px 16px 60px; transition:background .3s; }
+  .bar { display:flex; gap:8px; justify-content:center; margin-bottom:32px; flex-wrap:wrap; }
+  .seg { display:flex; background:var(--chip); border-radius:12px; padding:3px; }
+  button { font:inherit; color:var(--ink); background:none; border:0; padding:7px 14px; border-radius:9px; cursor:pointer; }
+  .seg button.on, .more.on { background:var(--chipOn); }
+  .more { background:var(--chip); border-radius:12px; padding:10px 16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 200px)); gap:32px 28px; justify-content:center; max-width:1000px; margin:0 auto; }
+  figure { text-align:center; }
+  figure img { width:100%; aspect-ratio:1; display:block; border-radius:22.37%; }
+  figcaption { margin-top:10px; font-weight:600; }
+  .home { display:none; justify-content:center; gap:22px; flex-wrap:wrap; margin:44px auto 0; max-width:640px; }
+  .home img { width:60px; height:60px; border-radius:22.37%; display:block; }
+  .home span { display:block; text-align:center; font-size:11px; color:var(--dim); margin-top:5px; }
+  body.showMore .home { display:flex; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="seg"><button data-m="dark" class="on">Dark</button><button data-m="light">Light</button></div>
+  <button class="more">More</button>
+</div>
+<div class="grid" id="grid"></div>
+<div class="home" id="home"></div>
+<script>
+const icons = [["ring","Ring"],["pillow","Pillow"],["melt","Melt"],["band","Band"],["glass","Glass"],["bleed","Bleed"],["lit","Lit rune"],["rise","Rise"]];
+document.getElementById("grid").innerHTML = icons.map(([f, n]) => `<figure><img src="rune-loop/icons/icon-${f}.png" alt=""><figcaption>${n}</figcaption></figure>`).join("");
+document.getElementById("home").innerHTML = icons.map(([f, n]) => `<div><img src="rune-loop/icons/icon-${f}.png" alt=""><span>${n}</span></div>`).join("");
+document.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".seg button").forEach(x => x.classList.toggle("on", x === b));
+  document.body.classList.toggle("light", b.dataset.m === "light");
+});
+document.querySelector(".more").onclick = e => e.target.classList.toggle("on", document.body.classList.toggle("showMore"));
+</script>
+</body>
+</html>

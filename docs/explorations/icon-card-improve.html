@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App icon improvements</title>
+<style>
+:root { --bg:#000; --fg:#f5f5f5; --muted:#999; --tile:#1c1c1e; --chip:#2c2c2e; --chipOn:#48484a; }
+body.light { --bg:#f6f6f6; --fg:#121212; --muted:#595959; --tile:#e4e4e4; --chip:#d5d5d5; --chipOn:#bdbdbd; }
+* { box-sizing:border-box; margin:0; }
+body { background:var(--bg); color:var(--fg); font:15px/1.35 -apple-system, "SF Pro Text", system-ui, sans-serif; padding:20px 16px 60px; -webkit-font-smoothing:antialiased; }
+.top { position:sticky; top:0; z-index:5; background:var(--bg); padding:8px 0 14px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; max-width:1100px; margin:0 auto; }
+.seg { display:flex; background:var(--chip); border-radius:12px; padding:3px; }
+button { font:inherit; color:var(--fg); background:none; border:0; padding:7px 14px; border-radius:9px; cursor:pointer; }
+.seg button.on { background:var(--chipOn); }
+.copy { background:var(--fg); color:var(--bg); font-weight:600; border-radius:12px; padding:9px 16px; }
+.overall { flex:1 1 260px; min-width:0; background:var(--chip); color:var(--fg); border:0; border-radius:12px; padding:9px 12px; font:inherit; }
+.count { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+main { max-width:1100px; margin:0 auto; }
+h2 { font-size:13px; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); font-weight:600; margin:30px 0 12px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:14px; }
+.tile { background:var(--tile); border-radius:24px; padding:18px 16px 14px; display:flex; flex-direction:column; gap:10px; }
+.art { width:100%; aspect-ratio:1; display:flex; align-items:center; justify-content:center; }
+.art svg, .art img { width:78%; height:78%; display:block; object-fit:contain; }
+.art img.full { width:100%; height:100%; border-radius:16px; }
+.name { font-weight:600; }
+.name b { color:var(--muted); font-weight:500; margin-right:4px; font-variant-numeric:tabular-nums; }
+.mean { font-size:12.5px; color:var(--muted); margin-top:-6px; }
+.rate { display:flex; justify-content:space-between; }
+.rate button { font-size:20px; padding:4px 6px; border-radius:10px; opacity:.4; filter:grayscale(1); }
+.rate button.on { opacity:1; filter:none; background:var(--chipOn); }
+.name { display:flex; align-items:center; gap:4px; }
+.rt { margin-left:auto; font-size:12px; padding:3px 9px; border-radius:999px; background:var(--chip); color:var(--muted); font-weight:500; }
+.rt.on { background:var(--chipOn); color:var(--fg); }
+.note { background:var(--chip); color:var(--fg); border:0; border-radius:10px; padding:7px 10px; font:inherit; font-size:13px; width:100%; }
+body.home .art img.full { width:60px; height:60px; border-radius:13px; }
+body.home .art { aspect-ratio:auto; height:90px; }
+.toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--fg); color:var(--bg); padding:10px 16px; border-radius:12px; font-weight:600; opacity:0; transition:opacity .2s; pointer-events:none; }
+.toast.on { opacity:1; }
+</style>
+</head>
+<body>
+<div class="top">
+  <button class="copy" id="copy">Copy my response</button>
+  <input class="overall" id="overall" placeholder="Overall note (optional)">
+  <div class="seg" id="look"><button data-v="dark" class="on">Dark</button><button data-v="light">Light</button></div>
+  <div class="seg" id="size"><button data-v="big" class="on">Large</button><button data-v="home">Home screen</button></div>
+  <span class="count" id="count"></span>
+</div>
+<main id="main"></main>
+<div class="toast" id="toast">Copied</div>
+<script>
+const RATES = ["😡", "👎", "😐", "👍", "😍"];
+
+const hex = v => '#' + v.toString(16).padStart(6, '0');
+const lift = (v, t) => { const c = s => { const x = (v >> s & 255) / 255; return Math.round((x + (1 - x) * t) * 255); }; return (c(16) << 16) | (c(8) << 8) | c(0); };
+function squircle(n = 5, size = 100) {
+  const r = size / 2, pts = [];
+  for (let i = 0; i < 360; i++) { const t = i / 360 * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
+    pts.push([r + r * Math.sign(c) * Math.abs(c) ** (2 / n), r + r * Math.sign(s) * Math.abs(s) ** (2 / n)]); }
+  return 'M' + pts.map(p => p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join('L') + 'Z';
+}
+const SQ = squircle();
+const poly = pts => 'M' + pts.map(p => p.join(' ')).join('L') + 'Z';
+let uid = 0;
+
+const R1 = (() => {
+  const ANSUZ = { stave: poly([[16, 9], [21, 9], [21, 39], [16, 39]]), b1: poly([[18.5, 9], [30.1, 20.6], [30.1, 27.67], [18.5, 16.07]]), b2: poly([[18.5, 20.31], [30.1, 31.9], [30.1, 38.97], [18.5, 27.38]]) };
+  const KENAZ = { up: poly([[25.5, 9], [34.5, 9], [21, 22.5], [12, 22.5]]), down: poly([[12, 25.5], [21, 25.5], [34.5, 39], [25.5, 39]]) };
+  const DAGAZ = { left: poly([[9, 9], [30, 24], [9, 39]]), right: poly([[39, 9], [18, 24], [39, 39]]) };
+  const stonePath = plain => {
+    const cx = 24, cy = 24, rx = 14, ry = 16.5, n = 3.2, pts = [];
+    for (let i = 0; i < 240; i++) { const t = i / 240 * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
+      pts.push([cx + rx * Math.sign(c) * Math.abs(c) ** (2 / n), cy + ry * Math.sign(s) * Math.abs(s) ** (2 / n)]); }
+    const k = 0.55, ox = 24 - 23.25 * k + 1.2, oy = 24 - 24 * k;
+    const cut = [[25.5, 9], [34.5, 9], [21, 22.5], [12, 22.5]].map(p => [ox + p[0] * k, oy + p[1] * k]);
+    const cut2 = [[12, 25.5], [21, 25.5], [34.5, 39], [25.5, 39]].map(p => [ox + p[0] * k, oy + p[1] * k]);
+    if (plain) return 'M' + pts.map(p => p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join('L') + 'Z';
+    return 'M' + pts.map(p => p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join('L') + 'Z' + 'M' + cut.slice().reverse().map(p => p.join(' ')).join('L') + 'Z' + 'M' + cut2.slice().reverse().map(p => p.join(' ')).join('L') + 'Z';
+  };
+  const STONE = stonePath(false), STONE_PLAIN = stonePath(true);
+  const FIT = { ansuz: 58, kenaz: 56, dagaz: 58, stone: 62, bleed: 0, word: 70 };
+  function fills(dark) {
+    return dark ? { deep: [0x7A7A7A, 0xF5F5F5], middle: [0x7A7A7A, 0xB9B9B9] } : { deep: [0x858585, 0x121212], middle: [0x858585, 0x4A4A4A] };
+  }
+  function svg(key, look, noRune) {
+    const id = 'r' + (uid++), dark = look === 'dark', f = fills(dark), blend = dark ? 'screen' : 'multiply';
+    const grad = (name, [a, b]) => `<linearGradient id="${id}${name}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="48" y2="48"><stop offset="0" stop-color="${hex(a)}"/><stop offset="1" stop-color="${hex(b)}"/></linearGradient>`;
+    const g = n => `url(#${id}${n})`;
+    let mark = '';
+    if (key === 'ansuz' || key === 'bleed') mark = `<path d="${ANSUZ.stave}" fill="${g('d')}"/><path d="${ANSUZ.b1}" fill="${g('m')}" style="mix-blend-mode:${blend}"/><path d="${ANSUZ.b2}" fill="${g('m')}" style="mix-blend-mode:${blend}"/>`;
+    if (key === 'kenaz') mark = `<path d="${KENAZ.up}" fill="${g('d')}"/><path d="${KENAZ.down}" fill="${g('m')}"/>`;
+    if (key === 'dagaz') mark = `<path d="${DAGAZ.left}" fill="${g('d')}"/><path d="${DAGAZ.right}" fill="${g('m')}" style="mix-blend-mode:${blend}"/>`;
+    if (key === 'stone') mark = `<path d="${noRune ? STONE_PLAIN : STONE}" fill="${g('d')}" fill-rule="evenodd"/>`;
+    if (key === 'word') mark = `<text x="24" y="29" text-anchor="middle" font-family="-apple-system, 'SF Pro Display', system-ui" font-weight="700" font-size="14" letter-spacing="-0.25" fill="${g('d')}">Rune</text>`;
+    return `<svg viewBox="0 0 100 100" data-r1="${key}"><defs><mask id="${id}c" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><path d="${SQ}" fill="#fff"/></mask>${grad('d', f.deep)}${grad('m', f.middle)}</defs>
+      <g mask="url(#${id}c)"><rect width="100" height="100" fill="${dark ? '#000' : '#f6f6f6'}"/><g class="mark" style="isolation:isolate">${mark}</g></g></svg>`;
+  }
+  function place(el) {
+    const m = el.querySelector('.mark'), key = el.dataset.r1;
+    if (key === 'bleed') { m.setAttribute('transform', 'translate(34 56) scale(4) translate(-18.5 -24)'); return; }
+    const b = m.getBBox(); if (!b.width) return;
+    const s = key === 'word' ? FIT[key] / b.width : FIT[key] / Math.max(b.width, b.height);
+    m.setAttribute('transform', `translate(50 50) scale(${s}) translate(${-(b.x + b.width / 2)} ${-(b.y + b.height / 2)})`);
+  }
+  return { svg, place };
+})();
+
+const R2 = (() => {
+  const HAGALL = 'M50 18V82M30 30L70 70M70 30L30 70';
+  const at = (x, y, s) => `translate(${x} ${y}) scale(${s}) translate(-50 -50)`;
+  const lin = (id, x1, y1, x2, y2, stops) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
+  const blur = (id, sd) => `<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${sd}"/></filter>`;
+  const STAR = (() => { const p = []; for (let k = 0; k < 16; k++) { const a = Math.PI * k / 8 - Math.PI / 2, r = k % 2 ? 13.5 : 21; p.push([(24 + Math.cos(a) * r).toFixed(2), (24 + Math.sin(a) * r).toFixed(2)]); } return poly(p); })();
+  const quote = x => `M${x} 23A15 15 0 0 1 ${x + 15} 8L${x + 15} 40L${x} 40Z`;
+  const diamond = x => poly([[x, 24], [x + 12, 9], [x + 24, 24], [x + 12, 39]]);
+  const MOTIFS = {
+    defs: { d: [STAR], box: [3, 3, 42, 42], dark: ['#6F8DF5'], light: ['#4466E6'] },
+    ex: { d: [quote(7), quote(26)], box: [7, 8, 34, 32], dark: ['#F2B04F', '#F2B04F'], light: ['#D9801A', '#D9801A'] },
+    syn: { d: [diamond(4), diamond(20)], box: [4, 9, 40, 30], dark: ['#6CC99D', '#2A9068'], light: ['#2A9068', '#4FB888'] },
+    ant: { d: ['M22.5 9A15 15 0 0 0 22.5 39Z', 'M25.5 9A15 15 0 0 1 25.5 39Z'], box: [7.5, 9, 33, 30], dark: ['#EE5A66', '#EE5A66'], light: ['#D3313F', '#D3313F'] },
+  };
+  function module(m, x, y, look) {
+    const [bx, by, bw, bh] = m.box, s = 30 / Math.max(bw, bh);
+    const tx = x + 15 - (bx + bw / 2) * s, ty = y + 15 - (by + bh / 2) * s;
+    return `<g transform="translate(${tx} ${ty}) scale(${s})">${m.d.map((d, i) => `<path d="${d}" fill="${m[look][i]}"/>`).join('')}</g>`;
+  }
+  function svg(key, look, noRune) {
+    const p = 'm' + (uid++), dark = look === 'dark';
+    const rune = html => noRune ? '' : html;
+    let defs = '', body = '';
+    if (key === 'aura') {
+      defs = `<radialGradient id="${p}r" cx="50%" cy="46%" r="52%"><stop offset="0" stop-color="#F2604F"/><stop offset=".42" stop-color="#F27FB0"/><stop offset=".72" stop-color="#EE88F0"/><stop offset="1" stop-color="#A452F4"/></radialGradient>${blur(p + 'b', 7)}${blur(p + 'g', 3)}`;
+      body = `<rect width="100" height="100" fill="${dark ? '#15052F' : '#2C0B68'}"/><rect x="13" y="13" width="74" height="74" rx="27" fill="url(#${p}r)" filter="url(#${p}b)" opacity="${dark ? .82 : 1}"/>
+        ${rune(`<g transform="${at(50, 50, .62)}" fill="none" stroke-linecap="round"><path d="${HAGALL}" stroke="#fff" stroke-width="8" opacity=".55" filter="url(#${p}g)"/><path d="${HAGALL}" stroke="#fff" stroke-width="7" opacity=".95"/></g>`)}`;
+    }
+    if (key === 'bezel') {
+      const inner = `translate(9.5 9.5) scale(.81)`;
+      defs = lin(p + 'rim', 0, 0, 0, 100, dark ? [[0, '#D8D1FA'], [1, '#9C90D8']] : [[0, '#F3F0FF'], [1, '#CBC1F4']]) + lin(p + 'in', 0, 10, 0, 90, [[0, '#15105C'], [.45, '#40209C'], [.78, '#A44FD8'], [1, '#F0A2F4']]) + lin(p + 'sh', 0, 10, 0, 34, [[0, '#000', .45], [1, '#000', 0]]) + `<clipPath id="${p}c"><path d="${SQ}" transform="${inner}"/></clipPath>${blur(p + 'b', 6)}${blur(p + 'g', 2.5)}`;
+      body = `<rect width="100" height="100" fill="url(#${p}rim)"/><g clip-path="url(#${p}c)"><rect width="100" height="100" fill="url(#${p}in)"/><ellipse cx="50" cy="92" rx="34" ry="16" fill="#FFE0FB" opacity=".8" filter="url(#${p}b)"/><rect width="100" height="100" fill="url(#${p}sh)"/>
+        ${rune(`<g transform="${at(50, 50, .6)}" fill="none" stroke-linecap="round"><path d="${HAGALL}" stroke="#F4E8FF" stroke-width="8" opacity=".5" filter="url(#${p}g)"/><path d="${HAGALL}" stroke="#F4E8FF" stroke-width="7"/></g>`)}</g>`;
+    }
+    if (key === 'flow') {
+      const green = dark ? '#74E08F' : '#1FA857', bars = dark ? '#FFFFFF' : '#121212';
+      body = `<rect width="100" height="100" fill="${dark ? '#000' : '#F6F6F6'}"/><g transform="translate(-2 -1)"><path d="${poly([[28, 18], [44, 18], [76, 42], [76, 58], [44, 34], [44, 84], [28, 84]])}" fill="${green}"/><rect x="54" y="62" width="6" height="20" fill="${bars}"/><rect x="66" y="62" width="6" height="20" fill="${bars}"/></g>`;
+    }
+    if (key === 'spectrum') {
+      const stops = dark ? [[0, '#C6A8FF'], [.4, '#8FB4FF'], [.7, '#5FD8E4'], [1, '#7DE58F']] : [[0, '#7B52E8'], [.4, '#3A78E0'], [.7, '#139FB0'], [1, '#1E9E4C']];
+      defs = lin(p + 's', 30, 20, 70, 82, stops);
+      body = `<rect width="100" height="100" fill="${dark ? '#111' : '#F6F6F6'}"/>${rune(`<g transform="${at(45, 55, .72)}"><path d="${HAGALL}" fill="none" stroke="url(#${p}s)" stroke-width="9"/></g>`)}<path d="M61 23H77V39" fill="none" stroke="${dark ? '#D9F36A' : '#8DAA00'}" stroke-width="5.5"/>`;
+    }
+    if (key === 'motifs') body = `<rect width="100" height="100" fill="${dark ? '#000' : '#F6F6F6'}"/>` + module(MOTIFS.defs, 17, 17, look) + module(MOTIFS.ex, 53, 17, look) + module(MOTIFS.syn, 17, 53, look) + module(MOTIFS.ant, 53, 53, look);
+    if (key === 'stone') {
+      defs = lin(p + 'l', 0, 28, 0, 86, [[0, '#55642F'], [1, '#1D383D']]) + lin(p + 'f', 44, 0, 64, 0, [[0, '#E57AD8'], [.55, '#B08FE2'], [1, '#6A9FD8']]) + lin(p + 'v', 0, 32, 0, 86, [[0, '#fff', .22], [.5, '#fff', 0], [1, '#F08AD0', .25]]) + lin(p + 'cap', 44, 16, 64, 32, [[0, '#FFB3EC'], [1, '#E471CF']]);
+      body = `<rect width="100" height="100" fill="${dark ? '#0E1111' : '#E3E9E7'}"/><g transform="translate(50 51) scale(1.22) translate(-50 -51)"><path d="${poly([[36, 28], [44, 32], [44, 86], [36, 82]])}" fill="url(#${p}l)"/><path d="${poly([[44, 32], [64, 32], [64, 86], [44, 86]])}" fill="url(#${p}f)"/><path d="${poly([[44, 32], [64, 32], [64, 86], [44, 86]])}" fill="url(#${p}v)"/><path d="${poly([[58, 32], [64, 32], [64, 86], [58, 86]])}" fill="#4F86C9" opacity=".8"/><path d="${poly([[36, 28], [44, 32], [52, 16]])}" fill="#86DCE2"/><path d="${poly([[44, 32], [64, 32], [52, 16]])}" fill="url(#${p}cap)"/><rect x="44" y="84.6" width="20" height="1.6" fill="#F2B03C"/>${rune(`<g transform="${at(53, 58, .3)}"><path d="${HAGALL}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/></g>`)}</g>`;
+    }
+    if (key === 'glow') {
+      const ink = dark ? '#9C88FF' : '#6247F2';
+      defs = blur(p + 'g', 4);
+      body = `<rect width="100" height="100" fill="${dark ? '#120D28' : '#EFEBFF'}"/><g transform="${at(50, 50, .82)}" fill="none" stroke-linecap="round" stroke="${ink}"><path d="${HAGALL}" stroke-width="9" opacity=".45" filter="url(#${p}g)"/><path d="${HAGALL}" stroke-width="7"/></g>`;
+    }
+    return `<svg viewBox="0 0 100 100" style="overflow:visible"><defs><mask id="${p}m" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><path d="${SQ}" fill="#fff"/></mask>${defs}</defs><g mask="url(#${p}m)">${body}</g></svg>`;
+  }
+  return { svg };
+})();
+
+const SECTIONS = [
+  { title: "One change each, against the baseline", items: [
+    ["i-base", "Baseline", "In the app now: lean 7°, rune 1.4× at 14%", { img: "icon-card/improve/improve-base-{look}.png", full: true }],
+    ["i-bold", "Bolder rune", "Thicker lines at 20%, so it reads at home-screen size", { img: "icon-card/improve/improve-bold-{look}.png", full: true }],
+    ["i-deboss", "Pressed rune", "Rune pressed into the card instead of printed", { img: "icon-card/improve/improve-deboss-{look}.png", full: true }],
+    ["i-rim", "Rim light", "The glow catches the card's lower edge", { img: "icon-card/improve/improve-rim-{look}.png", full: true }],
+    ["i-lift", "Lifted top", "Faint dark lilac at the top, so the icon's edge shows on dark wallpapers", { img: "icon-card/improve/improve-lift-{look}.png", full: true }],
+    ["i-depth", "Depth", "A soft shadow under the card lifts it off the glow", { img: "icon-card/improve/improve-depth-{look}.png", full: true }],
+    ["i-grow", "Bigger card", "Card 14% larger, more of it at small sizes", { img: "icon-card/improve/improve-grow-{look}.png", full: true }],
+    ["i-all", "All together", "Bolder rune, rim light, lifted top, depth, card 8% larger", { img: "icon-card/improve/improve-all-{look}.png", full: true }] ] },
+];
+
+let look = "dark";
+let state = {};
+try { state = JSON.parse(localStorage.getItem("icon-card-improve") || "{}"); } catch (e) {}
+const save = () => { try { localStorage.setItem("icon-card-improve", JSON.stringify(state)); } catch (e) {} };
+
+const hidden = id => (state[id] && state[id].hide !== undefined) ? state[id].hide : !!state.__hideAll;
+function art(src, id) {
+  const no = src.rune && hidden(id);
+  if (src.r1) return R1.svg(src.r1, look, no);
+  if (src.r2) return R2.svg(src.r2, look, no);
+  return `<img class="${src.full ? 'full' : ''}" src="${(no ? src.no : src.img).replace('{look}', look)}" alt="">`;
+}
+function render() {
+  let n = 0;
+  document.getElementById("main").innerHTML = SECTIONS.map(s => `<h2>${s.title}</h2><div class="grid">${s.items.map(([id, name, mean, src]) => {
+    n++; const st = state[id] || {};
+    return `<div class="tile" data-id="${id}"><div class="art">${art(src, id)}</div>
+      <div class="name"><b>${n}.</b>${name}${src.rune ? `<button class="rt ${hidden(id) ? '' : 'on'}" data-rt>Rune</button>` : ''}</div>${mean ? `<div class="mean">${mean}</div>` : ""}
+      <div class="rate">${RATES.map((r, i) => `<button data-r="${i}" class="${st.r === i ? "on" : ""}" aria-label="${r}">${r}</button>`).join("")}</div>
+      <input class="note" placeholder="Note" value="${(st.note || "").replace(/"/g, "&quot;")}"></div>`; }).join("")}</div>`).join("");
+  document.querySelectorAll("svg[data-r1]").forEach(R1.place);
+  count();
+}
+function count() {
+  const total = SECTIONS.reduce((a, s) => a + s.items.length, 0);
+  const done = Object.entries(state).filter(([k, s]) => !k.startsWith('__') && s && s.r !== undefined).length;
+  document.getElementById("count").textContent = `${done} / ${total} rated`;
+}
+document.getElementById("main").addEventListener("click", e => {
+  const t = e.target.closest("[data-rt]");
+  if (t) { const id = t.closest(".tile").dataset.id; state[id] = state[id] || {}; state[id].hide = !hidden(id); save(); render(); return; }
+  const b = e.target.closest(".rate button"); if (!b) return;
+  const id = b.closest(".tile").dataset.id, r = +b.dataset.r;
+  state[id] = state[id] || {};
+  state[id].r = state[id].r === r ? undefined : r;
+  b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", +x.dataset.r === state[id].r));
+  save(); count();
+});
+document.getElementById("main").addEventListener("input", e => {
+  if (!e.target.classList.contains("note")) return;
+  const id = e.target.closest(".tile").dataset.id;
+  state[id] = state[id] || {}; state[id].note = e.target.value; save();
+});
+document.querySelectorAll("#size button").forEach(b => b.onclick = () => {
+  document.body.classList.toggle("home", b.dataset.v === "home");
+  document.querySelectorAll("#size button").forEach(x => x.classList.toggle("on", x === b));
+});
+const overall = document.getElementById("overall");
+overall.value = state.__overall || "";
+overall.addEventListener("input", () => { state.__overall = overall.value; save(); });
+document.querySelectorAll("#look button").forEach(b => b.onclick = () => {
+  look = b.dataset.v; document.body.classList.toggle("light", look === "light");
+  document.querySelectorAll("#look button").forEach(x => x.classList.toggle("on", x === b)); render();
+});
+document.getElementById("copy").onclick = async () => {
+  const lines = ["Icon ratings (icon-card-improve.html)"];
+  if (overall.value.trim()) lines.push("Overall: " + overall.value.trim());
+  let n = 0;
+  for (const s of SECTIONS) {
+    const rows = [];
+    for (const [id, name, , src] of s.items) {
+      n++; const st = state[id];
+      if (!st || (st.r === undefined && !st.note)) continue;
+      const tag = src.rune ? (hidden(id) ? " (no rune)" : " (with rune)") : "";
+      rows.push(`${n}. ${name}${tag}: ${st.r !== undefined ? RATES[st.r] : "–"}${st.note ? " " + st.note : ""}`);
+    }
+    if (rows.length) lines.push("", s.title, ...rows);
+  }
+  const text = lines.join("\n");
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  const toast = document.getElementById("toast"); toast.classList.add("on"); setTimeout(() => toast.classList.remove("on"), 1400);
+};
+render();
+</script>
+</body>
+</html>

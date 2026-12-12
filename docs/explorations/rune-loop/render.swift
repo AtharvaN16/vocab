@@ -30,6 +30,28 @@ kernel void masks(texture2d<float, access::write> out [[texture(0)]], constant U
     float yn = p.y / hh;
     float2 q = float2(p.x / max(1.0 - taper * yn, 0.2), p.y);
     float d = mix(sdSuper(q, float2(hw, hh), r), sdRoundBox(q, float2(hw, hh), u.p[24].w * sc), u.p[24].z);
+    int shape = int(u.p[30].z + 0.5);
+    float R = sqrt(hw * hh);
+    float dCirc = length(q) - R * 0.92;
+    float aw = hw * 1.02, top = -hh + aw;
+    float dArc = length(q - float2(0, top)) - aw;
+    float dArch = q.y < top ? dArc : min(dArc, sdRoundBox(q - float2(0, (top + hh) * 0.5), float2(aw, (hh - top) * 0.5), 28.0 * sc));
+    float2 bd = float2(hw * 1.18, hh * 1.12) - 40.0 * sc;
+    float2 ad = abs(q);
+    float dDiam = (ad.x / bd.x + ad.y / bd.y - 1.0) * (bd.x * bd.y / length(bd)) - 40.0 * sc;
+    float2 ah = abs(q.yx);
+    float rr = R * 0.98 - 36.0 * sc;
+    const float3 kh = float3(-0.866025404, 0.5, 0.577350269);
+    ah -= 2.0 * min(dot(kh.xy, ah), 0.0) * kh.xy;
+    ah -= float2(clamp(ah.x, -kh.z * rr, kh.z * rr), rr);
+    float dHex = length(ah) * sign(ah.y) - 36.0 * sc;
+    if (shape == 1) d = dCirc;
+    if (shape == 2) d = dArch;
+    if (shape == 3) d = dDiam;
+    if (shape == 4) d = dHex;
+    d = mix(d, dCirc, u.p[31].x);
+    d = mix(d, dDiam, u.p[31].y);
+    d = mix(d, dArch, u.p[31].z);
     float m = clamp(0.5 - d, 0.0, 1.0);
     float2 pb = u.p[11].xy * sc;
     float dp = sdSuper(p - float2(0, u.p[11].z * sc), pb, 2.6);
@@ -83,24 +105,30 @@ kernel void compose(texture2d<float> tSoft [[texture(0)]], texture2d<float> tHal
     float yn = p.y / (u.p[9].y * sc);
     float2 uv = pix / sz;
     float w = mix(tSoft.sample(s, pix).r, tSoft2.sample(s, pix).r, u.p[18].z * smoothstep(u.p[18].w, u.p[18].w - 0.75, yn));
+    float crisp = u.p[29].x;
+    w = mix(w, smoothstep(0.44, 0.56, w), crisp);
     float3 bg = mix(u.p[0].xyz, u.p[1].xyz, smoothstep(0.0, 1.0, uv.y));
     float cr = length(uv * 2.0 - 1.0);
     bg = mix(bg, u.p[13].xyz, u.p[13].w * smoothstep(0.85, 1.4, cr));
+    bg = mix(bg, float3(0.0, 0.0, 0.0), u.p[30].y);
     float hb = tHalo.sample(s, pix).r * mix(1.0, smoothstep(-1.3, 1.0, yn), u.p[15].x);
-    float3 outside = mix(bg, u.p[2].xyz, u.p[2].w * smoothstep(0.0, 0.35, hb));
+    float3 outside = mix(bg, u.p[2].xyz, u.p[2].w * u.p[29].z * smoothstep(0.0, 0.35, hb));
     float pl = tPlume.sample(s, pix).g;
-    outside = mix(outside, u.p[3].xyz, u.p[3].w * smoothstep(0.0, 0.75, pl));
+    outside = mix(outside, u.p[3].xyz, u.p[3].w * u.p[30].w * mix(smoothstep(0.0, 0.75, pl), smoothstep(0.3, 0.4, pl), crisp));
     float c = tCore.sample(s, pix - float2(0, u.p[7].w * sc)).r;
     float cw = smoothstep(u.p[10].y, u.p[10].z, c);
+    cw = mix(cw, mix(0.5 * smoothstep(0.30, 0.36, cw) + 0.5 * smoothstep(0.64, 0.70, cw), smoothstep(0.47, 0.53, cw), u.p[30].x), crisp);
     float3 body = ramp4(cw, u.p[6].xyz, u.p[14].xyz, u.p[20].xyz, u.p[7].xyz, u.p[21].x, u.p[21].y);
     float mt = u.p[18].z * smoothstep(u.p[18].w, u.p[18].w - 0.75, yn);
     float ct = tTop.sample(s, pix - float2(0, u.p[18].x * sc)).r;
     float topW = u.p[8].w * (1.0 - smoothstep(u.p[10].x - 0.1, u.p[10].x + 0.6, ct)) * smoothstep(0.6, -0.2, yn);
     float gl = smoothstep(0.12, 0.42, tSoft.sample(s, pix).r - tEdge.sample(s, pix).r);
+    gl = mix(gl, smoothstep(0.4, 0.5, gl), crisp);
     gl *= mix(1.0, smoothstep(0.7, -0.9, yn), u.p[18].y);
     gl *= mix(1.0, smoothstep(0.5, 0.95, abs(p.x) / (u.p[9].x * sc)), u.p[16].z);
     float3 topHi = mix(u.p[8].xyz, u.p[19].xyz, u.p[19].w);
     float3 topLo = float3(u.p[8].x * 0.6, u.p[8].y * 0.9, u.p[8].z * 0.9);
+    topW = mix(topW, u.p[8].w * smoothstep(0.42, 0.52, topW / max(u.p[8].w, 1e-3)), crisp);
     float tt = topW / max(u.p[8].w, 1e-3);
     float3 bandRamp = mix(body, ramp4(tt, body, mix(body, u.p[8].xyz, 0.55), u.p[8].xyz, topHi, 0.45, 0.8), min(u.p[8].w, 1.0));
     body = mix(mix(body, u.p[8].xyz, topW), bandRamp, clamp(u.p[19].w * 2.0, 0.0, 1.0));
@@ -116,6 +144,7 @@ kernel void compose(texture2d<float> tSoft [[texture(0)]], texture2d<float> tHal
     body = mix(body, float3(min(body.x + 0.35, 0.99), body.y * 0.4, body.z * 0.4), clamp(spec * u.p[23].z, 0.0, 1.0));
     body = float3(body.x * (1.0 - 0.35 * rimShade * u.p[23].z), body.yz);
     float lowW = u.p[12].w * smoothstep(u.p[16].x, 1.05, yn);
+    lowW = mix(lowW, u.p[12].w * smoothstep(0.45, 0.55, lowW / max(u.p[12].w, 1e-3)), crisp);
     body = mix(body, u.p[12].xyz, lowW);
     float mtC = mt * smoothstep(-0.25, -0.85, yn);
     float3 fa = mix(u.p[4].xyz, u.p[3].xyz, mtC), fb = mix(u.p[5].xyz, u.p[19].xyz, mtC);
@@ -153,6 +182,27 @@ kernel void post(texture2d<float> src [[texture(0)]], texture2d<float, access::w
     float3 bl = bloom.sample(s, pix).rgb * u.p[23].x * (1.0 - 0.85 * smoothstep(0.45, 0.9, baseL));
     float3 sc3 = 1.0 - (1.0 - float3(r, g, b)) * (1.0 - bl);
     r = sc3.r; g = sc3.g; b = sc3.b;
+    if (u.p[22].x > 1.5 && u.p[22].x < 2.5) {
+        float3 lab = linearToOklab(float3(toLinear(r), toLinear(g), toLinear(b)));
+        float L = lab.x, C = length(lab.yz);
+        float hh = fmod(atan2(lab.z, lab.y) * 57.29578 + 360.0, 360.0);
+        const float H[8] = {4.2, 18.8, 45.4, 74.0, 88.3, 161.7, 269.6, 364.2};
+        const float CC[8] = {0.147, 0.182, 0.113, 0.136, 0.145, 0.110, 0.158, 0.147};
+        if (hh < 4.2) hh += 360.0;
+        int i = 0;
+        for (int j = 0; j < 7; j++) { if (hh >= H[j]) i = j; }
+        float ts = smoothstep(0.0, 1.0, (hh - H[i]) / (H[i + 1] - H[i]));
+        float hT = mix(H[i], H[i + 1], ts) * 0.0174533, cT = mix(CC[i], CC[i + 1], ts);
+        float L1 = mix(0.0, 0.95, pow(smoothstep(0.06, 1.0, L), 1.1));
+        float pres = smoothstep(0.015, 0.07, C);
+        float L2 = mix(L1, max(L1, 0.5 + 0.45 * L1), smoothstep(0.02, 0.12, C) * smoothstep(0.12, 0.5, L1) * u.p[29].w);
+        float2 uv = pix / sz;
+        L2 = clamp(L2 + u.p[29].y * (0.5 - (uv.x + uv.y) * 0.5) * smoothstep(0.1, 0.3, L2), 0.0, 0.97);
+        float C2 = cT * 1.1 * pres * smoothstep(0.05, 0.35, L2) * (1.0 - 0.5 * smoothstep(0.8, 0.95, L2));
+        float3 o = oklabToLinear(float3(L2, C2 * cos(hT), C2 * sin(hT)));
+        out.write(float4(toSrgb(o.x), toSrgb(o.y), toSrgb(o.z), 1), gid);
+        return;
+    }
     if (u.p[22].x > 0.5) {
         float3 lin = float3(toLinear(r), toLinear(g), toLinear(b));
         float3 lab = linearToOklab(lin);
@@ -160,11 +210,23 @@ kernel void post(texture2d<float> src [[texture(0)]], texture2d<float, access::w
         float hDeg = h * 57.29578;
         float hc = u.p[22].y, hs = u.p[22].z;
         float h2 = (hc + hs * sin((hDeg + 60.0) * 0.0174533) * smoothstep(0.015, 0.07, C)) * 0.0174533;
+        bool motifGlow = u.p[22].x > 2.5;
+        if (motifGlow) {
+            const float H[8] = {4.2, 18.8, 45.4, 74.0, 88.3, 161.7, 269.6, 364.2};
+            float hh = fmod(hDeg + 360.0, 360.0);
+            if (hh < 4.2) hh += 360.0;
+            int i = 0;
+            for (int j = 0; j < 7; j++) { if (hh >= H[j]) i = j; }
+            float ts = smoothstep(0.0, 1.0, (hh - H[i]) / (H[i + 1] - H[i]));
+            h2 = mix(H[i], H[i + 1], ts) * 0.0174533;
+        }
         float t = pow(smoothstep(0.1, 1.08, L), 1.2);
         float L2 = mix(0.03, 0.965, t);
         float C2 = clamp(C * 0.8 + 0.04, 0.0, 0.2);
         C2 *= smoothstep(0.02, 0.2, L2) * (1.0 - 0.55 * smoothstep(0.8, 0.965, L2));
-        h2 += (L2 - 0.85) * 0.5 * smoothstep(0.78, 0.95, L2);
+        if (!motifGlow) h2 += (L2 - 0.85) * 0.5 * smoothstep(0.78, 0.95, L2);
+        if (motifGlow) C2 *= u.p[31].w;
+        if (motifGlow) { float hd = h2 * 57.29578; float warm = smoothstep(52.0, 64.0, hd) * (1.0 - smoothstep(100.0, 130.0, hd)); h2 = (hd - warm * (1.0 - smoothstep(0.55, 0.82, L2)) * (hd - 48.0)) * 0.0174533; }
         float3 lab2 = float3(L2, C2 * cos(h2), C2 * sin(h2));
         float3 o = oklabToLinear(lab2);
         out.write(float4(toSrgb(o.x), toSrgb(o.y), toSrgb(o.z), 1), gid);
@@ -243,6 +305,17 @@ func sample(_ name: String, _ T: Double) -> [Double] {
 }
 
 let lilacMode = CommandLine.arguments.count > 3 && CommandLine.arguments[3] == "lilac"
+let motifMode = CommandLine.arguments.count > 3 && CommandLine.arguments[3] == "motif"
+let motifGlowMode = CommandLine.arguments.count > 3 && CommandLine.arguments[3] == "motifglow"
+let crispAmt = Double(ProcessInfo.processInfo.environment["CRISP"] ?? "0")!
+let sweepAmt = Double(ProcessInfo.processInfo.environment["SWEEP"] ?? "0")!
+let haloK = Double(ProcessInfo.processInfo.environment["HALOK"] ?? "1")!
+let liftAmt = Double(ProcessInfo.processInfo.environment["LIFT"] ?? "0")!
+let twoTone = ProcessInfo.processInfo.environment["TWOTONE"] != nil
+let bgDark = Double(ProcessInfo.processInfo.environment["BGDARK"] ?? "0")!
+let plumeK = Double(ProcessInfo.processInfo.environment["PLUMEK"] ?? "1")!
+let chromaAmt = Double(ProcessInfo.processInfo.environment["CHROMA"] ?? "1")!
+let shapeIdx = Double(["card": 0, "circle": 1, "arch": 2, "diamond": 3, "hexagon": 4][ProcessInfo.processInfo.environment["SHAPE"] ?? "card"]!)
 let softFloor = Double(ProcessInfo.processInfo.environment["SOFT"] ?? "0")!
 let bloomAmt = Double(ProcessInfo.processInfo.environment["BLOOM"] ?? "0")!
 let fringeAmt = Double(ProcessInfo.processInfo.environment["FRINGE"] ?? "1")!
@@ -255,6 +328,10 @@ let W = Int(ProcessInfo.processInfo.environment["W"] ?? "720")!, H = Int(Process
 let frameCount = Int(ProcessInfo.processInfo.environment["FRAMES"] ?? "360")!
 let flipY = ProcessInfo.processInfo.environment["FLIPY"] != nil
 let timeScale = Double(ProcessInfo.processInfo.environment["TIMESCALE"] ?? "1")!
+var runeOff = false
+var runeInk: [Double]? = nil
+var inkMix = 0.0
+let runeAuto = ProcessInfo.processInfo.environment["RUNEAUTO"] != nil
 let noLoop = ProcessInfo.processInfo.environment["NOLOOP"] != nil
 let dev = MTLCreateSystemDefaultDevice()!
 let lib = try! dev.makeLibrary(source: shaderSrc, options: nil)
@@ -275,6 +352,7 @@ let tShot: MTLTexture = {
 let queue = dev.makeCommandQueue()!
 let tg = MTLSize(width: 16, height: 16, depth: 1), grid = MTLSize(width: (W + 15) / 16, height: (H + 15) / 16, depth: 1)
 
+func hasKey(_ k: String) -> Bool { keyVals.first?.v[k] != nil }
 func render(_ T: Double, frameIndex: Int) -> Data {
     var P = [Float](repeating: 0, count: 128)
     func set(_ i: Int, _ v: [Double], _ w: Double? = nil) { for (k, x) in v.prefix(3).enumerated() { P[i * 4 + k] = Float(x) }; if let w { P[i * 4 + 3] = Float(w) } }
@@ -289,8 +367,8 @@ func render(_ T: Double, frameIndex: Int) -> Data {
     set(23, [bloomAmt, fringeAmt, specAmt], specBump)
     set(24, [n("dx"), n("dy"), n("boxMix")], n("boxR"))
     set(25, [n("shot"), flipY ? 1 : 0, 0])
-    set(26, [n("runeX"), n("runeY"), n("runeSize")], n("runeAmt"))
-    set(27, sample("runeCol", T), n("runeGlow"))
+    set(26, [n("runeX"), n("runeY"), n("runeSize")], runeOff ? 0 : n("runeAmt"))
+    set(27, runeInk ?? sample("runeCol", T), runeOff ? 0 : n("runeGlow"))
     set(28, sample("runeGlowCol", T), n("runeGlowSize"))
     set(11, [n("plumeW"), n("plumeH"), n("plumeY")])
     set(12, sample("low", T), n("lowAmt"))
@@ -303,7 +381,10 @@ func render(_ T: Double, frameIndex: Int) -> Data {
     set(19, sample("top2", T), n("top2Amt"))
     set(20, sample("mid2", T))
     set(21, [n("s1"), n("s2"), 0])
-    set(22, [lilacMode ? 1 : 0, hueCenter, hueSpread])
+    set(22, [motifGlowMode ? 3 : (motifMode ? 2 : (lilacMode ? 1 : 0)), hueCenter, hueSpread])
+    set(31, [hasKey("circ") ? n("circ") : 0, hasKey("diam") ? n("diam") : 0, hasKey("arch") ? n("arch") : 0], chromaAmt)
+    set(29, [crispAmt, sweepAmt, haloK], liftAmt)
+    set(30, [twoTone ? 1 : 0, hasKey("bgDark") ? n("bgDark") : bgDark, shapeIdx], plumeK)
     let buf = dev.makeBuffer(bytes: P, length: P.count * 4, options: .storageModeShared)!
     let cb = queue.makeCommandBuffer()!
     var e = cb.makeComputeCommandEncoder()!
@@ -326,9 +407,41 @@ func render(_ T: Double, frameIndex: Int) -> Data {
     return Data(bytes)
 }
 
+func renderAuto(_ T: Double, frameIndex: Int) -> Data {
+    guard runeAuto else { return render(T, frameIndex: frameIndex) }
+    runeOff = true
+    let plain = render(T, frameIndex: frameIndex)
+    runeOff = false
+    let rs = sample("runeSize", T)[0], rx = sample("runeX", T)[0], ry = sample("runeY", T)[0]
+    var sum = 0.0, cnt = 0.0
+    plain.withUnsafeBytes { (b: UnsafeRawBufferPointer) in
+        let cx = Double(W) / 2 + rx, cy = Double(H) / 2 + ry, half = rs * 0.55
+        var y = cy - half
+        while y <= cy + half {
+            var x = cx - half * 0.7
+            while x <= cx + half * 0.7 {
+                let i = (Int(y) * W + Int(x)) * 4
+                sum += 0.2126 * Double(b[i]) / 255 + 0.7152 * Double(b[i + 1]) / 255 + 0.0722 * Double(b[i + 2]) / 255
+                cnt += 1; x += 4
+            }
+            y += 4
+        }
+    }
+    let lum = sum / max(cnt, 1)
+    let target = min(max((lum - 0.5) / 0.18, 0), 1)
+    inkMix = frameIndex == 0 ? target : inkMix + (target - inkMix) * 0.2
+    let k = inkMix * inkMix * (3 - 2 * inkMix)
+    let white = hexToOklab("f8f6fe"), dark = hexToOklab("100a1c")
+    runeInk = zip(white, dark).map { $0 + ($1 - $0) * k }
+    let r = render(T, frameIndex: frameIndex)
+    runeInk = nil
+    return r
+}
+
 let out = FileHandle.standardOutput
 if args[2] == "video" {
-    for f in 0..<frameCount { out.write(render(Double(f) / 30 / timeScale, frameIndex: f)) }
+    if runeAuto { for f in 0..<min(frameCount, 60) { _ = renderAuto(Double(frameCount - 60 + f) / 30 * timeScale, frameIndex: f) } }
+    for f in 0..<frameCount { out.write(renderAuto(Double(f) / 30 * timeScale, frameIndex: f == 0 && runeAuto ? 1 : f)) }
 } else {
     for (i, s) in args[2].split(separator: ",").enumerated() { out.write(render(Double(s)!, frameIndex: i)) }
 }

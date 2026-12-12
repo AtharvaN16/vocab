@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card icon tuner</title>
+<style>
+:root { --bg:#000; --fg:#f5f5f5; --muted:#999; --chip:#1c1c1e; --chipOn:#3a3a3c; }
+* { box-sizing:border-box; margin:0; }
+body { background:var(--bg); color:var(--fg); font:15px/1.35 -apple-system, "SF Pro Text", system-ui, sans-serif; padding:18px 16px 60px; -webkit-font-smoothing:antialiased; }
+.top { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:center; max-width:1100px; margin:0 auto 10px; }
+.seg { display:flex; background:var(--chip); border-radius:12px; padding:3px; }
+button { font:inherit; color:var(--fg); background:none; border:0; padding:7px 13px; border-radius:9px; cursor:pointer; }
+.seg button.on { background:var(--chipOn); }
+.lab { color:var(--muted); font-size:13px; margin-right:2px; }
+.slider { display:flex; align-items:center; gap:8px; background:var(--chip); border-radius:12px; padding:6px 12px; }
+.slider input { width:150px; accent-color:#a89acc; }
+.slider .v { width:44px; text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); font-size:13px; }
+.copy { background:var(--fg); color:var(--bg); font-weight:600; border-radius:12px; padding:9px 16px; }
+.note { flex:1 1 220px; max-width:360px; background:var(--chip); color:var(--fg); border:0; border-radius:12px; padding:9px 12px; font:inherit; }
+.morerow { display:none; }
+body.showMore .morerow { display:flex; }
+.stage { display:flex; flex-wrap:wrap; gap:48px; justify-content:center; align-items:center; margin-top:26px; }
+.icon { position:relative; overflow:hidden; border-radius:22.37%; flex:none; }
+.icon .cv { position:absolute; left:0; top:0; width:1024px; height:1024px; transform-origin:0 0; }
+.icon .cv img { position:absolute; display:block; }
+.icon .cv .full { left:0; top:0; width:1024px; height:1024px; }
+.icon .cv .grp { position:absolute; left:0; top:0; width:1024px; height:1024px; transform-origin:512px 512px; }
+.icon .cv .card { left:252px; top:148px; width:520px; height:728px; }
+.icon .cv .motclip { position:absolute; left:252px; top:148px; width:520px; height:728px; overflow:hidden; border-radius:42px; }
+.icon .cv .motclip .mot { left:0; top:0; width:520px; height:728px; }
+.big { width:min(340px, 70vw); height:min(340px, 70vw); }
+.phone { width:min(375px, 86vw); aspect-ratio:395 / 832; background:#0a0a0a; border-radius:15.7% / 7.45%; padding:2.53%; box-shadow:0 0 0 1px #2a2a2a inset; flex:none; }
+.screen { position:relative; width:100%; height:100%; border-radius:13.9% / 6.4%; overflow:hidden; container-type:inline-size; }
+.wall { position:absolute; inset:0; }
+.island { position:absolute; top:1.35%; left:50%; width:33.3%; height:4.56%; transform:translateX(-50%); border-radius:999px; background:#000; z-index:3; }
+.status { position:absolute; top:3.2%; left:9%; right:7%; display:flex; justify-content:space-between; font-weight:600; font-size:4.1cqw; z-index:2; }
+.home { position:absolute; left:0; right:0; top:9%; display:grid; grid-template-columns:repeat(4, 16cqw); justify-content:space-evenly; row-gap:6.2cqw; padding:0 3cqw; }
+.app { display:flex; flex-direction:column; align-items:center; gap:1.6cqw; }
+.app .sq { width:16cqw; height:16cqw; border-radius:22.37%; }
+.app span { font-size:3.2cqw; line-height:1; white-space:nowrap; }
+.app .bar { width:9cqw; height:2.2cqw; border-radius:2cqw; }
+.dock { position:absolute; left:2.4%; right:2.4%; bottom:2.6%; height:11.6%; border-radius:9cqw; display:flex; justify-content:space-evenly; align-items:center; }
+.dock .sq { width:16cqw; height:16cqw; border-radius:22.37%; }
+.bat { width:6.6cqw; height:3.2cqw; border:0.5cqw solid currentColor; border-radius:1cqw; opacity:.9; padding:0.4cqw; display:flex; }
+.bat i { flex:1; background:currentColor; border-radius:0.4cqw; }
+.panel { background:var(--chip); border-radius:36px; padding:36px; }
+.cap { text-align:center; color:var(--muted); font-size:13px; margin-top:10px; }
+.toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--fg); color:var(--bg); padding:10px 16px; border-radius:12px; font-weight:600; opacity:0; transition:opacity .2s; pointer-events:none; }
+.toast.on { opacity:1; }
+</style>
+</head>
+<body>
+<div class="top">
+  <span class="lab">Glow</span><div class="seg" id="glow"><button data-v="bottom" class="on">Bottom</button><button data-v="top">Top</button><button data-v="around">Around</button></div>
+  <div class="slider"><span class="lab">Lean</span><input id="lean" type="range" min="-15" max="15" step="0.5" value="0"><span class="v" id="leanV">0°</span></div>
+  <span class="lab">Motifs</span><div class="seg" id="motif"><button data-v="off" class="on">Off</button><button data-v="corner">Heart</button><button data-v="row">Row</button><button data-v="grid">Grid</button><button data-v="centre">Centre</button><button data-v="rune">Rune</button></div>
+  <div class="slider"><span class="lab">Motif size</span><input id="msize" type="range" min="0.4" max="2.6" step="0.05" value="1"><span class="v" id="msizeV">1×</span></div>
+  <div class="seg"><button id="moreBtn">More</button></div>
+</div>
+<div class="top morerow">
+  <div class="slider"><span class="lab">Motif strength</span><input id="str" type="range" min="0.04" max="0.6" step="0.01" value="0.14"><span class="v" id="strV">14%</span></div>
+  <span class="lab">Glow colour</span><div class="seg" id="pal"><button data-v="lilac" class="on">Lilac</button><button data-v="neutral">Neutral</button></div>
+  <span class="lab">Look</span><div class="seg" id="look"><button data-v="dark" class="on">Dark</button><button data-v="light">Light</button></div>
+</div>
+<div class="top">
+  <button class="copy" id="copy">Copy my response</button>
+  <input class="note" id="note" placeholder="Note (optional)">
+</div>
+<div class="stage">
+  <div><div class="panel"><div class="icon big" id="bigIcon"></div></div><div class="cap">App icon</div></div>
+  <div><div class="phone"><div class="screen" id="screen"><div class="wall" id="wall"></div><div class="island"></div>
+    <div class="status"><span>9:41</span><span class="bat"><i></i></span></div>
+    <div class="home" id="home"></div><div class="dock" id="dock"></div></div></div><div class="cap">Home screen</div></div>
+</div>
+<div class="toast" id="toast">Copied</div>
+<script>
+const S = { glow: "bottom", lean: 0, motif: "off", str: 0.14, size: 1, pal: "lilac", look: "dark" };
+const ORIGIN = { corner: "451px 659px", row: "260px 636px", grid: "260px 364px", centre: "260px 364px", rune: "260px 364px" };
+try { Object.assign(S, JSON.parse(localStorage.getItem("icon-card-r2") || "{}")); } catch (e) {}
+const save = () => { try { localStorage.setItem("icon-card-r2", JSON.stringify(S)); } catch (e) {} };
+const L = "icon-card/layers/";
+
+function buildIcon(el, size) {
+  const t = S.look, dy = S.glow === "bottom" ? 40 : S.glow === "top" ? -40 : 0;
+  const glow = S.glow === "around" ? `glow-around-${S.pal}-${t}` : `glow-band-${S.pal}-${t}`;
+  el.style.width = el.style.height = size + "px";
+  el.style.background = t === "dark" ? "#000" : "#f6f6f6";
+  el.innerHTML = `<div class="cv" style="transform:scale(${size / 1024})">
+    <img class="full" src="${L}${glow}.png" style="${S.glow === "top" ? "transform:scaleY(-1)" : ""}" alt="">
+    <div class="grp" style="transform:translateY(${dy}px) rotate(${S.lean}deg)">
+      <img class="full" src="${L}shadow-${S.pal}-${t}.png" alt="">
+      <img class="card" src="${L}card-${t}.png" alt="">
+      ${S.motif !== "off" ? `<div class="motclip"><img class="mot" src="${L}motifs-${S.motif}-${t}.png" style="opacity:${S.str};transform:scale(${S.size});transform-origin:${ORIGIN[S.motif]}" alt=""></div>` : ""}
+    </div></div>`;
+}
+
+const NAMES = ["", "", "", "", "", "Rune", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""];
+function render() {
+  const dark = S.look === "dark";
+  document.body.style.setProperty("--x", 0);
+  const big = document.getElementById("bigIcon");
+  buildIcon(big, big.getBoundingClientRect().width || 380);
+  const screen = document.getElementById("screen");
+  screen.style.color = dark ? "#fff" : "#000";
+  document.getElementById("wall").style.background = dark
+    ? "radial-gradient(120% 80% at 30% 10%, #2a2a30 0%, #0d0d10 55%, #050506 100%)"
+    : "radial-gradient(120% 80% at 30% 10%, #ffffff 0%, #e9e9ee 55%, #d7d7de 100%)";
+  const ph = dark ? "#2a2a2e" : "#c9c9cf", bar = dark ? "rgba(255,255,255,.22)" : "rgba(0,0,0,.18)";
+  const home = document.getElementById("home");
+  home.innerHTML = NAMES.map(n => `<div class="app">${n ? `<div class="icon sq" data-ours></div><span>${n}</span>` : `<div class="sq" style="background:${ph}"></div><div class="bar" style="background:${bar}"></div>`}</div>`).join("");
+  const dock = document.getElementById("dock");
+  dock.style.background = dark ? "rgba(255,255,255,.12)" : "rgba(255,255,255,.55)";
+  dock.innerHTML = [0, 1, 2, 3].map(() => `<div class="sq" style="background:${ph}"></div>`).join("");
+  home.querySelectorAll("[data-ours]").forEach(el => buildIcon(el, el.getBoundingClientRect().width || 60));
+  for (const [id, k] of [["glow", "glow"], ["motif", "motif"], ["pal", "pal"], ["look", "look"]])
+    document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle("on", b.dataset.v === S[k]));
+  document.getElementById("lean").value = S.lean; document.getElementById("leanV").textContent = (+S.lean).toFixed(1).replace(".0", "") + "°";
+  document.getElementById("msize").value = S.size; document.getElementById("msizeV").textContent = (+S.size).toFixed(2).replace(/0$/, "").replace(/\.0?$/, "") + "×";
+  document.getElementById("str").value = S.str; document.getElementById("strV").textContent = Math.round(S.str * 100) + "%";
+  document.body.style.background = dark ? "#000" : "#f6f6f6";
+  document.body.style.color = dark ? "#f5f5f5" : "#121212";
+  document.documentElement.style.setProperty("--chip", dark ? "#1c1c1e" : "#e4e4e4");
+  document.documentElement.style.setProperty("--chipOn", dark ? "#3a3a3c" : "#ffffff");
+  document.documentElement.style.setProperty("--fg", dark ? "#f5f5f5" : "#121212");
+  document.documentElement.style.setProperty("--bg", dark ? "#000" : "#f6f6f6");
+  save();
+}
+for (const [id, k] of [["glow", "glow"], ["motif", "motif"], ["pal", "pal"], ["look", "look"]])
+  document.getElementById(id).addEventListener("click", e => { const v = e.target.dataset.v; if (v) { S[k] = v; render(); } });
+document.getElementById("lean").addEventListener("input", e => { S.lean = +e.target.value; render(); });
+document.getElementById("str").addEventListener("input", e => { S.str = +e.target.value; render(); });
+document.getElementById("msize").addEventListener("input", e => { S.size = +e.target.value; render(); });
+document.getElementById("moreBtn").onclick = e => { const on = document.body.classList.toggle("showMore"); e.target.classList.toggle("on", on); };
+const note = document.getElementById("note");
+note.value = S.note || ""; note.addEventListener("input", () => { S.note = note.value; save(); });
+document.getElementById("copy").onclick = async () => {
+  const lines = ["Icon settings (icon-card-r2.html)",
+    `Glow: ${S.glow}, ${S.pal}`, `Lean: ${S.lean}°`,
+    `Motifs: ${S.motif === "off" ? "off" : `${{ corner: "heart in the corner", row: "row", grid: "grid", centre: "centre", rune: "rune symbol" }[S.motif]} at ${Math.round(S.str * 100)}%, size ${S.size}×`}`,
+    `Look: ${S.look}`];
+  if (note.value.trim()) lines.push("Note: " + note.value.trim());
+  const text = lines.join("\n");
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  const toast = document.getElementById("toast"); toast.classList.add("on"); setTimeout(() => toast.classList.remove("on"), 1400);
+};
+addEventListener("resize", render);
+render();
+</script>
+</body>
+</html>
