@@ -24,6 +24,8 @@ struct DeckView: View {
     @State private var menuOnCollections = false
     @State private var menuOnEdit = false
     @State private var stack = StackZoom()
+    @State private var titleHolding = false
+    @State private var titleHolds = 0
     @State private var askOpen = false
     @State private var study: StudySession?
     @State private var studyFan: StudyFan?
@@ -381,11 +383,16 @@ struct DeckView: View {
             && flying.isEmpty && detailWord == nil && !words.isEmpty
             && !showCollections && collectWord == nil && editScope == nil
             && searchPick == nil && pageGhost == nil && quizLoading == nil && vanishing == nil
+            && wordTouch.fan == nil
     }
 
     private func stackPinchBegan() {
         studyPress = nil
         if studyFan?.shown == true { closeStudyFan() }
+        counterHold?.cancel()
+        counterPress = nil
+        wordTouch.holding = false
+        titleHolding = false
         if !stack.active {
             if offset != .zero { withAnimation(.spring(duration: 0.3, bounce: 0)) { offset = .zero } }
             stack.prepare(lead: StackLead(scope), card: deckRestFrame)
@@ -1188,6 +1195,20 @@ struct DeckView: View {
                 .lineLimit(1)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { titleFrame = $0 }
                 .modifier(FanHidden(touch: wordTouch))
+                .frame(height: IslandGeometry.headerHeight)
+                .contentShape(Rectangle())
+                .scaleEffect(titleHolding ? 0.94 : 1)
+                .animation(titleHolding ? .linear(duration: 0.35) : .strongEaseOut(0.12), value: titleHolding)
+                .onLongPressGesture(minimumDuration: 0.35, maximumDistance: 10) {
+                    titleHolding = false
+                    guard study == nil, canStackPinch(words) else { return }
+                    titleHolds += 1
+                    zoomOutToStack()
+                } onPressingChanged: { down in
+                    titleHolding = down && study == nil && canStackPinch(words)
+                }
+                .sensoryFeedback(.impact(weight: .medium), trigger: titleHolds)
+                .accessibilityAction(named: "Collections") { if canStackPinch(words) { zoomOutToStack() } }
                 .padding(.horizontal, 60)
                 .id(scope?.title)
                 .transition(.blurReplace)
@@ -1473,6 +1494,7 @@ struct DeckView: View {
     private var counterDrag: some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .onChanged { v in
+                if stack.pinching { return }
                 if counterPress == nil {
                     let ignore = wordTouch.fan?.shown == true
                     counterPress = CounterPress(start: v.location, ignore: ignore)

@@ -31,7 +31,9 @@ Collections sat behind Menu → Collections. The user wanted pinch as a shortcut
 - **Progress drives views through `Animatable` hosts.** `StackFadeHost` and `StackDeckGate` read `StackZoom` inside their own bodies, so a pinch frame re-renders those modifiers and the page, not all of `DeckView`. Row frames go into a reference box (`StackSlots`), not `@State`, so scrolling and offsets don't trigger renders.
 - **Reduce Motion turns it into a plain crossfade** between the deck and the page, with no shrinking card and no blur.
 - **The page's top-left key is an X that closes the page back into the current deck** (`PlusCloseGlyph(morph: 1)`, the search close glyph; user, 2026-12-13, replacing the earlier ···), and the pencil opens the menu straight on Edit collections (`MenuView.startOnEditCollections`). Picking a collection from that menu while the page is showing opens it.
-- **VoiceOver reaches the page through a "Collections" action on the deck card.**
+- **Holding the deck's title opens the page too** (user, 2026-12-13). It copies the counter hold that opens the word list (`DeckView.counterDrag`, `CounterHoldLook`): the title shrinks to 0.94 over a 0.35 s linear hold, releases with `strongEaseOut(0.12)`, and at 0.35 s a medium haptic fires and the same zoom as a pinch runs (`zoomOutToStack`). The hit area is the title's width by the 44 pt header height, so it never overlaps the corner keys.
+- **A pinch also cancels a counter hold.** `stackPinchBegan` cancels the counter's pending 0.35 s hold and clears its press, and `counterDrag` ignores changes while pinching, so a pinch that starts on the counter can't open the word list mid-zoom. The pinch is off while the word list is open.
+- **VoiceOver reaches the page through a "Collections" action on the deck card and on the title.**
 
 ## Consequences
 
