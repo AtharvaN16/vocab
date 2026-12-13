@@ -355,7 +355,7 @@ struct DeckView: View {
     }
 
     private func stackLayer(words: [Word], i: Int) -> some View {
-        StackPage(zoom: stack, allCount: allWords.count, open: zoomIntoDeck,
+        StackPage(zoom: stack, current: StackLead(scope), allCount: allWords.count, open: zoomIntoDeck,
                   menu: { showCollections = true },
                   edit: { menuOnEdit = true; showCollections = true }) {
             if !words.isEmpty { face(words[i], flipped: flipped) }
@@ -393,9 +393,16 @@ struct DeckView: View {
     }
 
     private func zoomIntoDeck(_ lead: StackLead) {
-        if lead != StackLead(scope) { setScopeQuietly(lead) }
+        if lead != stack.lead { stack.finish() }
+        guard lead != StackLead(scope) else {
+            stack.prepare(lead: lead, card: deckRestFrame)
+            stack.settle(to: 0)
+            return
+        }
         stack.prepare(lead: lead, card: deckRestFrame)
-        stack.settle(to: 0)
+        stack.active = true
+        setScopeQuietly(lead)
+        Task { @MainActor in stack.settle(to: 0) }
     }
 
     private func setScopeQuietly(_ lead: StackLead) {
@@ -1767,6 +1774,7 @@ struct DeckView: View {
         if args.contains("-layerDump") { LayerCensus.start() }
         if args.contains("-seedDemo") { await DemoSeed.run(context) }
         if args.contains("-seedStress") { StressSeed.run(context) }
+        if args.contains("-seedStackStress") { StackStressSeed.run(context) }
         if args.contains("-forgetDetails") {
             for w in (try? context.fetch(FetchDescriptor<Word>())) ?? [] { w.details = nil }
             try? context.save()
@@ -1777,12 +1785,49 @@ struct DeckView: View {
             case "stack":
                 for _ in 0..<2 {
                     try? await Task.sleep(for: .seconds(1))
+                    HitchMonitor.shared.trace(1.2)
                     await demoPinch(from: 1, to: 0.42)
                     try? await Task.sleep(for: .seconds(1.6))
                     let all = (try? context.fetch(FetchDescriptor<WordCollection>(sortBy: WordCollection.userOrder))) ?? []
                     let pick = all.first { !$0.words.isEmpty && StackLead(.collection($0)) != StackLead(scope) }
+                    HitchMonitor.shared.trace(0.9)
                     if let pick { zoomIntoDeck(StackLead(.collection(pick))) }
                     try? await Task.sleep(for: .seconds(1.6))
+                }
+            case "stackbreak":
+                let all = (try? context.fetch(FetchDescriptor<WordCollection>(sortBy: WordCollection.userOrder))) ?? []
+                if let last = all.last(where: { !$0.words.isEmpty && !$0.isFavorites }) { scope = .collection(last) }
+                try? await Task.sleep(for: .seconds(2))
+                await demoPinch(from: 1, to: 0.42)
+            case "interrupt":
+                let all = (try? context.fetch(FetchDescriptor<WordCollection>(sortBy: WordCollection.userOrder))) ?? []
+                let picks = all.filter { !$0.words.isEmpty }.map { StackLead(.collection($0)) }
+                func tap(_ lead: StackLead, _ label: String) {
+                    let ok = stack.canOpen(lead)
+                    print("[interrupt] \(label) probe=\(stack.probe.value) accepted=\(ok)")
+                    if ok { zoomIntoDeck(lead) }
+                }
+                try? await Task.sleep(for: .seconds(1))
+                await demoPinch(from: 1, to: 0.42)
+                try? await Task.sleep(for: .milliseconds(140))
+                if let a = picks.first { tap(a, "tail tap other card") }
+                try? await Task.sleep(for: .milliseconds(120))
+                print("[interrupt] pinch while growing probe=\(stack.probe.value)")
+                await demoPinch(from: 1, to: 0.42)
+                try? await Task.sleep(for: .seconds(1.4))
+                if picks.count > 1 {
+                    tap(picks[1], "first quick tap")
+                    try? await Task.sleep(for: .milliseconds(60))
+                    tap(picks[0], "second quick tap")
+                }
+                try? await Task.sleep(for: .seconds(1.2))
+                print("[interrupt] end scope=\(String(describing: scope?.title)) active=\(stack.active) progress=\(stack.progress)")
+            case "switch":
+                let all = (try? context.fetch(FetchDescriptor<WordCollection>(sortBy: WordCollection.userOrder))) ?? []
+                for c in all.filter({ !$0.words.isEmpty }).prefix(3) {
+                    try? await Task.sleep(for: .seconds(1.2))
+                    HitchMonitor.shared.trace(0.4)
+                    scope = .collection(c)
                 }
             case "search": openSearch()
             case "searchcycle":
@@ -1913,6 +1958,23 @@ enum DemoSeed {
             let w = Word(text: text, senses: senses, createdAt: .now.addingTimeInterval(Double(-n)))
             context.insert(w)
             w.collections.append(literary)
+        }
+        try? context.save()
+    }
+}
+
+enum StackStressSeed {
+    static let names = ["The Unbearable Lightness of Being: lines I keep coming back to", "Ωραίες λέξεις",
+                        "日本語の美しい言葉", "😀 Fun words 🎉", "A", "Supercalifragilisticexpialidociousness",
+                        "Travel", "Poetry", "Philosophy", "Speeches", "Novels", "Latin roots"]
+
+    static func run(_ context: ModelContext) {
+        let words = (try? context.fetch(FetchDescriptor<Word>())) ?? []
+        let existing = (try? context.fetch(FetchDescriptor<WordCollection>())) ?? []
+        for (n, name) in names.enumerated() where !existing.contains(where: { $0.name == name }) {
+            let c = WordCollection(name: name, order: 100 + n, color: CollectionColor.allCases[n % CollectionColor.allCases.count])
+            context.insert(c)
+            if name != "Travel" { c.words = Array(words.prefix(1 + n % max(1, words.count))) }
         }
         try? context.save()
     }

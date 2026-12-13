@@ -16,7 +16,7 @@ enum StackLead: Hashable {
 @MainActor
 final class StackSlots {
     var frames: [StackLead: CGRect] = [:]
-
+    var page: CGRect = .zero
 }
 
 @MainActor
@@ -38,11 +38,13 @@ final class StackZoom {
     @ObservationIgnored var leadSlot: CGRect = .zero
     @ObservationIgnored private var pinch: Pinch?
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var settling = false
 
     static let pinchRange: CGFloat = 0.5
     static let chromeOut: ClosedRange<CGFloat> = 0...0.35
-    static let faceOut: ClosedRange<CGFloat> = 0...0.4
-    static let namesIn: ClosedRange<CGFloat> = 0.05...0.55
+    static let faceOut: ClosedRange<CGFloat> = 0...0.3
+    static let cardsIn: ClosedRange<CGFloat> = 0.05...0.55
+    static let contentIn: ClosedRange<CGFloat> = 0.25...0.65
     static let barIn: ClosedRange<CGFloat> = 0.55...1
     static let spring: Double = 0.34
     private static let armAt: CGFloat = 0.3
@@ -61,6 +63,18 @@ final class StackZoom {
     var shown: Bool { active || progress > 0.001 }
     var settledOnStack: Bool { !active && progress >= 0.999 }
 
+    func canOpen(_ tile: StackLead) -> Bool {
+        guard !pinching, progress >= 0.999 else { return false }
+        return !active || probe.value > (tile == lead ? 0.8 : 0.9)
+    }
+
+    func finish() {
+        guard active, pinch == nil else { return }
+        generation += 1
+        settling = false
+        active = false
+    }
+
     func prepare(lead: StackLead, card: CGRect) {
         self.lead = lead
         self.card = card
@@ -76,6 +90,7 @@ final class StackZoom {
             progress = now
             active = true
         }
+        settling = false
         pinch = Pinch(start: now, fromStack: now > 0.5, samples: [(CACurrentMediaTime(), now)])
         pinching = true
     }
@@ -116,16 +131,20 @@ final class StackZoom {
     }
 
     func settle(to target: CGFloat, velocity: CGFloat = 0, done: @escaping () -> Void = {}) {
+        if active, pinch == nil, progress == target, settling { return }
+        settling = true
         generation += 1
         let mine = generation
         let remaining = target - progress
-        let relative = abs(remaining) > 0.001 ? Double(velocity / remaining) : 0
+        let limit = 2 * Double.pi / Self.spring * 0.9
+        let relative = abs(remaining) > 0.001 ? min(limit, max(-limit, Double(velocity / remaining))) : 0
         active = true
         withAnimation(.interpolatingSpring(duration: Self.spring, bounce: 0, initialVelocity: relative),
-                      completionCriteria: .logicallyComplete) {
+                      completionCriteria: .removed) {
             progress = target
         } completion: { [weak self] in
             guard let self, self.generation == mine, self.pinch == nil else { return }
+            self.settling = false
             self.active = false
             done()
         }
@@ -149,7 +168,11 @@ struct StackFadeHost: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.modifier(StackFade(progress: zoom.progress, reduceMotion: reduceMotion, card: card))
+        if card && !reduceMotion {
+            content.opacity(zoom.shown ? 0 : 1)
+        } else {
+            content.modifier(StackFade(progress: zoom.progress, reduceMotion: reduceMotion, card: card))
+        }
     }
 }
 
@@ -208,6 +231,7 @@ struct StackTile: Identifiable {
 
 struct StackPage<Face: View>: View {
     let zoom: StackZoom
+    let current: StackLead
     let allCount: Int
     let open: (StackLead) -> Void
     let menu: () -> Void
@@ -226,11 +250,17 @@ struct StackPage<Face: View>: View {
             list.append(StackTile(lead: .collection(c.persistentModelID), name: c.name,
                                   count: c.words.count, icon: .mark(c.color)))
         }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-stackBigCounts") {
+            list = list.map { StackTile(lead: $0.lead, name: $0.name, count: $0.count == 0 ? 0 : $0.count + 12_468, icon: $0.icon) }
+        }
+        #endif
         return list
     }
 
     var body: some View {
-        StackPageBody(progress: zoom.progress, zoom: zoom, tiles: tiles, open: open, menu: menu, edit: edit, face: face)
+        StackPageBody(progress: zoom.progress, zoom: zoom, current: current, tiles: tiles, open: open,
+                      menu: menu, edit: edit, face: face)
 
     }
 }
@@ -238,6 +268,7 @@ struct StackPage<Face: View>: View {
 private struct StackPageBody<Face: View>: View, Animatable {
     var progress: CGFloat
     let zoom: StackZoom
+    let current: StackLead
     let tiles: [StackTile]
     let open: (StackLead) -> Void
     let menu: () -> Void
@@ -255,19 +286,29 @@ private struct StackPageBody<Face: View>: View, Animatable {
         let pc = min(1, max(0, progress))
         let moving = zoom.active && !reduceMotion
         let pageShown: CGFloat = reduceMotion ? pc : moving || pc > 0.5 ? 1 : 0
-        let names = moving ? StackZoom.window(StackZoom.namesIn.lowerBound, StackZoom.namesIn.upperBound, pc) : 1
+        let cards = moving ? StackZoom.window(StackZoom.cardsIn.lowerBound, StackZoom.cardsIn.upperBound, pc) : 1
+        let names = moving ? StackZoom.window(StackZoom.contentIn.lowerBound, StackZoom.contentIn.upperBound, pc) : 1
         let bar = reduceMotion ? pc : StackZoom.window(StackZoom.barIn.lowerBound, StackZoom.barIn.upperBound, pc)
         return ZStack(alignment: .top) {
-            ScrollView {
-                VStack(spacing: StackMetrics.tileGap) {
-                    ForEach(tiles) { tileView($0, moving: moving, names: names) }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: StackMetrics.tileGap) {
+                        ForEach(tiles) { tileView($0, moving: moving, cards: cards, names: names) }
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.top, StackMetrics.listTop)
+                    .padding(.bottom, 32)
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, StackMetrics.listTop)
-                .padding(.bottom, 32)
+                .task(id: current) {
+                    await Task.yield()
+                    reveal(current, with: proxy)
+                }
             }
             .scrollIndicators(.hidden)
-            .scrollDisabled(zoom.active)
+            .scrollDisabled(zoom.pinching || (zoom.active && pc < 0.9))
+            .onScrollPhaseChange { _, phase in
+                if phase != .idle { zoom.finish() }
+            }
             .opacity(pageShown)
 
             if moving { morph(pc: pc, names: names) }
@@ -281,6 +322,18 @@ private struct StackPageBody<Face: View>: View, Animatable {
         }
         .allowsHitTesting(pc > 0.5)
         .accessibilityHidden(pc < 0.999)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [slots = zoom.slots] in
+            slots.page = $0
+        }
+    }
+
+    private func reveal(_ lead: StackLead, with proxy: ScrollViewProxy) {
+        guard !zoom.active, zoom.progress < 0.5, let frame = zoom.slots.frames[lead] else { return }
+        let page = zoom.slots.page
+        guard frame.minY < page.minY + StackMetrics.listTop || frame.maxY > page.maxY - 24 else { return }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { proxy.scrollTo(lead, anchor: .center) }
     }
 
     private var leadTile: StackTile? {
@@ -291,7 +344,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
         HStack(spacing: 14) {
             Group {
                 switch tile.icon {
-                case .motif(let kind): SectionMotif(kind: kind, size: StackMetrics.iconSize, still: true)
+                case .motif(let kind): SectionMotif(kind: kind, size: StackMetrics.iconSize, still: true, drawn: true)
                 case .mark(let color): CollectionMark(color: color, size: StackMetrics.iconSize)
                 }
             }
@@ -327,6 +380,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
                 }
                 .frame(width: rect.width, height: rect.height, alignment: .top)
                 .clipShape(Theme.cardShape)
+                .modifier(StackTilt(amount: 1 - pc))
                 .scaleEffect(grow)
                 .position(x: rect.midX - o.x, y: rect.midY - o.y)
 
@@ -342,9 +396,9 @@ private struct StackPageBody<Face: View>: View, Animatable {
         .accessibilityHidden(true)
     }
 
-    private func tileView(_ tile: StackTile, moving: Bool, names: CGFloat) -> some View {
+    private func tileView(_ tile: StackTile, moving: Bool, cards: CGFloat, names: CGFloat) -> some View {
         let isLead = tile.lead == zoom.lead
-        return Button { if !tile.empty && zoom.settledOnStack { open(tile.lead) } } label: {
+        return Button { if !tile.empty && zoom.canOpen(tile.lead) { open(tile.lead) } } label: {
             rowContent(tile)
                 .opacity(names)
                 .blur(radius: Backdrop.blur * (1 - names))
@@ -360,7 +414,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
             slots.frames[tile.lead] = $0
         }
         .offset(y: moving && !isLead ? neighbourShift(for: tile.lead) : 0)
-        .opacity(moving ? (isLead ? 0 : names) : 1)
+        .opacity(moving ? (isLead ? 0 : cards) : 1)
     }
 
     private func neighbourShift(for lead: StackLead) -> CGFloat {
@@ -454,10 +508,24 @@ enum StackMorph {
     static func geometry(progress p: CGFloat, zoom: StackZoom) -> CGRect {
         let card = zoom.card, slot = zoom.leadSlot
         guard p >= 0 else { return card }
+        let p = min(p, 1)
         let y = card.minY + (slot.minY - card.minY) * p
         let h = max(card.height + (slot.height - card.height) * p, 60)
         let x = card.minX + (slot.minX - card.minX) * p
         let w = card.width + (slot.width - card.width) * p
         return CGRect(x: x, y: y, width: w, height: h)
+    }
+}
+
+private struct StackTilt: ViewModifier {
+    let amount: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let light = MotionLight.shared
+        let k = reduceMotion ? 0 : amount * CardTilt.maxDegrees
+        content
+            .rotation3DEffect(.degrees(-light.x * k), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+            .rotation3DEffect(.degrees(-light.y * k), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
     }
 }
