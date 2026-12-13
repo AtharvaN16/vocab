@@ -20,8 +20,27 @@ final class StackSlots {
 }
 
 @MainActor
-final class StackProbe {
-    var value: CGFloat = 0
+final class StackTicker: NSObject {
+    private let onTick: () -> Void
+    private var link: CADisplayLink?
+
+    init(_ onTick: @escaping () -> Void) {
+        self.onTick = onTick
+    }
+
+    func start() {
+        guard link == nil else { return }
+        let link = CADisplayLink(target: self, selector: #selector(fire))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+    }
+
+    @objc private func fire() { onTick() }
 }
 
 @MainActor @Observable
@@ -33,12 +52,11 @@ final class StackZoom {
     private(set) var pinching = false
 
     @ObservationIgnored let slots = StackSlots()
-    @ObservationIgnored let probe = StackProbe()
     @ObservationIgnored var card: CGRect = .zero
     @ObservationIgnored var leadSlot: CGRect = .zero
     @ObservationIgnored private var pinch: Pinch?
-    @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var settling = false
+    @ObservationIgnored private var spring: Spring?
+    @ObservationIgnored private lazy var ticker = StackTicker { [weak self] in self?.tick() }
 
     static let pinchRange: CGFloat = 0.5
     static let chromeOut: ClosedRange<CGFloat> = 0...0.35
@@ -52,6 +70,13 @@ final class StackZoom {
     private static let flick: CGFloat = 1.6
     private static let flickBack: CGFloat = 1
 
+    private struct Spring {
+        let target: CGFloat
+        var velocity: CGFloat
+        var last: CFTimeInterval
+        let done: () -> Void
+    }
+
     private struct Pinch {
         let start: CGFloat
         let fromStack: Bool
@@ -64,14 +89,15 @@ final class StackZoom {
     var settledOnStack: Bool { !active && progress >= 0.999 }
 
     func canOpen(_ tile: StackLead) -> Bool {
-        guard !pinching, progress >= 0.999 else { return false }
-        return !active || probe.value > (tile == lead ? 0.8 : 0.9)
+        guard !pinching else { return false }
+        if !active { return progress >= 0.999 }
+        return spring?.target == 1 && progress > (tile == lead ? 0.8 : 0.9)
     }
 
     func finish() {
-        guard active, pinch == nil else { return }
-        generation += 1
-        settling = false
+        guard active, pinch == nil, let s = spring else { return }
+        stopSpring()
+        set(s.target)
         active = false
     }
 
@@ -83,14 +109,9 @@ final class StackZoom {
     }
 
     func begin() {
-        let now = active ? probe.value : progress
-        var still = Transaction()
-        still.disablesAnimations = true
-        withTransaction(still) {
-            progress = now
-            active = true
-        }
-        settling = false
+        stopSpring()
+        let now = progress
+        active = true
         pinch = Pinch(start: now, fromStack: now > 0.5, samples: [(CACurrentMediaTime(), now)])
         pinching = true
     }
@@ -108,9 +129,7 @@ final class StackZoom {
         if armed && !p.armed { arms += 1 }
         p.armed = armed
         pinch = p
-        var still = Transaction()
-        still.disablesAnimations = true
-        withTransaction(still) { progress = value }
+        set(value)
     }
 
     func end() -> (target: CGFloat, velocity: CGFloat) {
@@ -131,23 +150,50 @@ final class StackZoom {
     }
 
     func settle(to target: CGFloat, velocity: CGFloat = 0, done: @escaping () -> Void = {}) {
-        if active, pinch == nil, progress == target, settling { return }
-        settling = true
-        generation += 1
-        let mine = generation
+        if active, pinch == nil, spring?.target == target { return }
+        let omega = 2 * Double.pi / Self.spring
         let remaining = target - progress
-        let limit = 2 * Double.pi / Self.spring * 0.9
-        let relative = abs(remaining) > 0.001 ? min(limit, max(-limit, Double(velocity / remaining))) : 0
+        let limit = CGFloat(omega * 0.9) * abs(remaining)
+        let v = remaining * velocity > 0 ? max(-limit, min(limit, velocity)) : velocity
         active = true
-        withAnimation(.interpolatingSpring(duration: Self.spring, bounce: 0, initialVelocity: relative),
-                      completionCriteria: .removed) {
-            progress = target
-        } completion: { [weak self] in
-            guard let self, self.generation == mine, self.pinch == nil else { return }
-            self.settling = false
-            self.active = false
-            done()
+        spring = Spring(target: target, velocity: v, last: CACurrentMediaTime(), done: done)
+        ticker.start()
+    }
+
+    private func tick() {
+        guard var s = spring else { ticker.stop(); return }
+        let now = CACurrentMediaTime()
+        let dt = min(0.05, now - s.last)
+        s.last = now
+        let omega = CGFloat(2 * Double.pi / Self.spring)
+        let steps = max(1, Int(ceil(dt / 0.004)))
+        let h = CGFloat(dt) / CGFloat(steps)
+        var x = progress
+        for _ in 0..<steps {
+            let a = -omega * omega * (x - s.target) - 2 * omega * s.velocity
+            s.velocity += a * h
+            x += s.velocity * h
         }
+        if abs(x - s.target) < 0.0005 && abs(s.velocity) < 0.01 {
+            stopSpring()
+            set(s.target)
+            active = false
+            s.done()
+            return
+        }
+        spring = s
+        set(x)
+    }
+
+    private func stopSpring() {
+        spring = nil
+        ticker.stop()
+    }
+
+    private func set(_ value: CGFloat) {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { progress = value }
     }
 
     private static func rubber(_ x: CGFloat) -> CGFloat {
@@ -173,6 +219,14 @@ struct StackFadeHost: ViewModifier {
         } else {
             content.modifier(StackFade(progress: zoom.progress, reduceMotion: reduceMotion, card: card))
         }
+    }
+}
+
+private struct StackPageCatch: ViewModifier {
+    let zoom: StackZoom
+
+    func body(content: Content) -> some View {
+        content.allowsHitTesting(zoom.pinching || zoom.progress >= 0.5)
     }
 }
 
@@ -236,6 +290,7 @@ struct StackPage<Face: View>: View {
     let open: (StackLead) -> Void
     let close: () -> Void
     let edit: () -> Void
+    let pinch: StackPinch
     @ViewBuilder var face: () -> Face
 
     @Query(sort: WordCollection.userOrder) private var collections: [WordCollection]
@@ -261,7 +316,13 @@ struct StackPage<Face: View>: View {
     var body: some View {
         StackPageBody(progress: zoom.progress, zoom: zoom, current: current, tiles: tiles, open: open,
                       close: close, edit: edit, face: face)
-
+            .background {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .ignoresSafeArea()
+                    .modifier(StackPageCatch(zoom: zoom))
+            }
+            .gesture(pinch)
     }
 }
 
@@ -282,7 +343,6 @@ private struct StackPageBody<Face: View>: View, Animatable {
     }
 
     var body: some View {
-        zoom.probe.value = progress
         let pc = min(1, max(0, progress))
         let moving = zoom.active && !reduceMotion
         let pageShown: CGFloat = reduceMotion ? pc : moving || pc > 0.5 ? 1 : 0
@@ -320,7 +380,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
                 .opacity(bar)
                 .blur(radius: reduceMotion ? 0 : Backdrop.blur * (1 - bar))
         }
-        .allowsHitTesting(pc > 0.5)
+        .allowsHitTesting(pc > 0.5 && !zoom.pinching)
         .accessibilityHidden(pc < 0.999)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [slots = zoom.slots] in
             slots.page = $0

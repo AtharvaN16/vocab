@@ -367,7 +367,9 @@ struct DeckView: View {
     private func stackLayer(words: [Word], i: Int) -> some View {
         StackPage(zoom: stack, current: StackLead(scope), allCount: allWords.count, open: zoomIntoDeck,
                   close: { if stack.settledOnStack { zoomIntoDeck(StackLead(scope)) } },
-                  edit: { menuOnEdit = true; showCollections = true }) {
+                  edit: { menuOnEdit = true; showCollections = true },
+                  pinch: StackPinch(enabled: true, began: { _ in stackPinchBegan() },
+                                    changed: stack.change, ended: stackPinchEnded)) {
             if !words.isEmpty { face(words[i], flipped: flipped) }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: stack.arms)
@@ -1943,6 +1945,18 @@ struct DeckView: View {
                     if let pick { zoomIntoDeck(StackLead(.collection(pick))) }
                     try? await Task.sleep(for: .seconds(1.6))
                 }
+            case "stackout":
+                try? await Task.sleep(for: .seconds(1))
+                await demoPinch(from: 1, to: 0.42)
+                try? await Task.sleep(for: .seconds(1.4))
+                await demoPinch(from: 1, to: 2.3)
+                try? await Task.sleep(for: .seconds(1.4))
+                await demoPinch(from: 1, to: 0.8)
+                try? await Task.sleep(for: .milliseconds(40))
+                print("[stackout] catch zoom-in mid-flight probe=\(stack.progress)")
+                await demoPinch(from: 1, to: 2.3)
+                try? await Task.sleep(for: .seconds(1.2))
+                print("[stackout] end scope=\(String(describing: scope?.title)) progress=\(stack.progress) active=\(stack.active)")
             case "stackbreak":
                 let all = (try? context.fetch(FetchDescriptor<WordCollection>(sortBy: WordCollection.userOrder))) ?? []
                 if let last = all.last(where: { !$0.words.isEmpty && !$0.isFavorites }) { scope = .collection(last) }
@@ -1953,7 +1967,7 @@ struct DeckView: View {
                 let picks = all.filter { !$0.words.isEmpty }.map { StackLead(.collection($0)) }
                 func tap(_ lead: StackLead, _ label: String) {
                     let ok = stack.canOpen(lead)
-                    print("[interrupt] \(label) probe=\(stack.probe.value) accepted=\(ok)")
+                    print("[interrupt] \(label) probe=\(stack.progress) accepted=\(ok)")
                     if ok { zoomIntoDeck(lead) }
                 }
                 try? await Task.sleep(for: .seconds(1))
@@ -1961,7 +1975,7 @@ struct DeckView: View {
                 try? await Task.sleep(for: .milliseconds(140))
                 if let a = picks.first { tap(a, "tail tap other card") }
                 try? await Task.sleep(for: .milliseconds(120))
-                print("[interrupt] pinch while growing probe=\(stack.probe.value)")
+                print("[interrupt] pinch while growing probe=\(stack.progress)")
                 await demoPinch(from: 1, to: 0.42)
                 try? await Task.sleep(for: .seconds(1.4))
                 if picks.count > 1 {
