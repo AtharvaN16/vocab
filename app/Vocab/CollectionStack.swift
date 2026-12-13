@@ -180,7 +180,7 @@ struct StackDeckGate: ViewModifier {
     let zoom: StackZoom
 
     func body(content: Content) -> some View {
-        content.allowsHitTesting(zoom.pinching || zoom.progress < 0.5)
+        content.allowsHitTesting(!zoom.pinching && zoom.progress < 0.5)
     }
 }
 
@@ -234,7 +234,7 @@ struct StackPage<Face: View>: View {
     let current: StackLead
     let allCount: Int
     let open: (StackLead) -> Void
-    let menu: () -> Void
+    let close: () -> Void
     let edit: () -> Void
     @ViewBuilder var face: () -> Face
 
@@ -260,7 +260,7 @@ struct StackPage<Face: View>: View {
 
     var body: some View {
         StackPageBody(progress: zoom.progress, zoom: zoom, current: current, tiles: tiles, open: open,
-                      menu: menu, edit: edit, face: face)
+                      close: close, edit: edit, face: face)
 
     }
 }
@@ -271,7 +271,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
     let current: StackLead
     let tiles: [StackTile]
     let open: (StackLead) -> Void
-    let menu: () -> Void
+    let close: () -> Void
     let edit: () -> Void
     let face: () -> Face
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -443,13 +443,11 @@ private struct StackPageBody<Face: View>: View, Animatable {
                 .padding(.horizontal, 60)
                 .accessibilityAddTraits(.isHeader)
             HStack {
-                Button(action: menu) {
-                    CircleKey {
-                        Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold))
-                    }
+                Button(action: close) {
+                    CircleKey { PlusCloseGlyph(morph: 1) }
                 }
                 .buttonStyle(PressStyle())
-                .accessibilityLabel("Menu")
+                .accessibilityLabel("Close")
                 Spacer()
                 Button(action: edit) {
                     CircleKey {

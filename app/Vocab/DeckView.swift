@@ -336,9 +336,10 @@ struct DeckView: View {
         }
         .padding(.horizontal, 24)
         .padding(.top, 8)
+        .modifier(StackDeckGate(zoom: stack))
+        .background { Color.clear.contentShape(Rectangle()).ignoresSafeArea() }
         .gesture(StackPinch(enabled: canStackPinch(words), began: { _ in stackPinchBegan() },
                             changed: stack.change, ended: stackPinchEnded))
-        .modifier(StackDeckGate(zoom: stack))
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { safeTop = $0 }
     }
 
@@ -356,7 +357,7 @@ struct DeckView: View {
 
     private func stackLayer(words: [Word], i: Int) -> some View {
         StackPage(zoom: stack, current: StackLead(scope), allCount: allWords.count, open: zoomIntoDeck,
-                  menu: { showCollections = true },
+                  close: { if stack.settledOnStack { zoomIntoDeck(StackLead(scope)) } },
                   edit: { menuOnEdit = true; showCollections = true }) {
             if !words.isEmpty { face(words[i], flipped: flipped) }
         }
@@ -371,9 +372,13 @@ struct DeckView: View {
     private func canStackPinch(_ words: [Word]) -> Bool {
         study == nil && !askOpen && !deleteOpen && !showSearch && collectHeld == nil
             && flying.isEmpty && detailWord == nil && !words.isEmpty
+            && !showCollections && collectWord == nil && editScope == nil
+            && searchPick == nil && pageGhost == nil && quizLoading == nil && vanishing == nil
     }
 
     private func stackPinchBegan() {
+        studyPress = nil
+        if studyFan?.shown == true { closeStudyFan() }
         if !stack.active {
             if offset != .zero { withAnimation(.spring(duration: 0.3, bounce: 0)) { offset = .zero } }
             stack.prepare(lead: StackLead(scope), card: deckRestFrame)
@@ -1416,6 +1421,7 @@ struct DeckView: View {
     private var studyDrag: some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .onChanged { v in
+                if stack.pinching { return }
                 if studyPress == nil {
                     let open = studyFan?.shown == true
                     studyPress = StudyPress(ignore: open)

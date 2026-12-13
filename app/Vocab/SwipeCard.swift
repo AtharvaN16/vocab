@@ -58,6 +58,7 @@ struct SwipeCard<Content: View>: View {
     @State private var arms = 0
     @State private var dragging = false
     @State private var sidelined = false
+    @GestureState private var touching = false
     private let holdDuration = 0.45
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -81,6 +82,12 @@ struct SwipeCard<Content: View>: View {
                     if dragging { sidelined = true }
                     resetTracking()
                 }
+                .onChange(of: touching) { _, now in
+                    guard !now, dragging || sidelined else { return }
+                    dragging = false
+                    sidelined = false
+                    resetTracking()
+                }
         }
     }
 
@@ -100,6 +107,7 @@ struct SwipeCard<Content: View>: View {
 
     private func drag(in size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: onTap == nil ? 8 : 0)
+            .updating($touching) { _, state, _ in state = true }
             .onChanged { value in
                 dragging = true
                 if suspended || sidelined {
