@@ -152,6 +152,20 @@ struct WordFanOverlay: View {
                 counterStandIn
                     .frame(width: 240, alignment: .leading)
                     .position(x: left + 120, y: rowMid)
+                ZStack {
+                    if appeared && !fan.shown {
+                        counterText
+                            .frame(width: 240, alignment: .leading)
+                            .transition(.asymmetric(insertion: .modifier(active: Emerge(t: 0, reduce: reduceMotion),
+                                                                         identity: Emerge(t: 1, reduce: reduceMotion)),
+                                                    removal: .identity))
+                    }
+                }
+                .animation(.strongEaseOut(0.32).delay(reduceMotion ? 0 : 0.12), value: appeared && !fan.shown)
+                .frame(width: 240, height: Self.key)
+                .position(x: left + 120, y: rowMid)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
                 bottomRow(barWidth: barWidth)
                     .offset(x: left, y: rowMid - Self.key / 2 + lift)
                     .animation(.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500), value: lift)
@@ -195,15 +209,19 @@ struct WordFanOverlay: View {
         DispatchQueue.main.async { focused = true }
     }
 
-    private var counterStandIn: some View {
+    private var counterText: some View {
         deckCounterText(i: fan.picked ?? fan.current, count: fan.words.count)
             .font(.system(size: 34, weight: .bold).monospacedDigit())
             .contentTransition(.identity)
-            .scaleEffect(reduceMotion ? 1 : !appeared ? 0.94 : fan.shown ? 0.6 : 1, anchor: .leading)
-            .offset(x: visible && !reduceMotion ? 8 : 0)
-            .blur(radius: visible && !reduceMotion ? 4 : 0)
-            .opacity(visible ? 0 : 1)
-            .animation(visible ? .strongEaseOut(0.28) : .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.12), value: visible)
+    }
+
+    private var counterStandIn: some View {
+        counterText
+            .scaleEffect(reduceMotion ? 1 : appeared ? 0.6 : 0.94, anchor: .leading)
+            .offset(x: appeared && !reduceMotion ? 8 : 0)
+            .blur(radius: appeared && !reduceMotion ? 4 : 0)
+            .opacity(appeared ? 0 : 1)
+            .animation(.strongEaseOut(0.28), value: appeared)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -219,10 +237,12 @@ struct WordFanOverlay: View {
                 .contentShape(Circle())
             }
             .buttonStyle(PressStyle())
-            .scaleEffect(visible || reduceMotion ? 1 : 0.9)
+            .scaleEffect(visible || reduceMotion ? 1 : appeared ? 0.6 : 0.9)
+            .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04)
+                       : .strongEaseOut(0.24).delay(reduceMotion ? 0 : 0.12), value: visible)
             .opacity(visible ? 1 : 0)
             .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04)
-                       : .easeOut(duration: 0.18).delay(reduceMotion ? 0 : 0.12), value: visible)
+                       : .easeOut(duration: 0.16).delay(reduceMotion ? 0 : 0.14), value: visible)
             .allowsHitTesting(choosing)
             .accessibilityLabel("Close")
             searchBar(width: barWidth)
@@ -367,6 +387,18 @@ struct WordFanOverlay: View {
         position.scrollTo(y: next)
         geo.scroll.offset = next
         track(touch.finger, haptic: false)
+    }
+}
+
+private struct Emerge: ViewModifier {
+    let t: Double
+    let reduce: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(reduce ? 1 : 0.5 + 0.5 * t, anchor: UnitPoint(x: 24.0 / 240, y: 0.5))
+            .blur(radius: reduce ? 0 : 2 * (1 - t))
+            .opacity(t)
     }
 }
 
