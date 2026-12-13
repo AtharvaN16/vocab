@@ -12,6 +12,14 @@ struct SectionMotif: View {
     var size: CGFloat = 34
     var still = false
 
+    init(kind: Kind, size: CGFloat = 34, still: Bool = false, drawn: Bool = false) {
+        self.kind = kind
+        self.size = size
+        self.still = still
+        _shown = State(initialValue: drawn)
+        _played = State(initialValue: drawn)
+    }
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
     @State private var played = false
