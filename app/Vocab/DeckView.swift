@@ -1793,6 +1793,7 @@ struct DeckView: View {
         if args.contains("-layerDump") { LayerCensus.start() }
         if args.contains("-seedDemo") { await DemoSeed.run(context) }
         if args.contains("-seedStress") { StressSeed.run(context) }
+        if let i = args.firstIndex(of: "-seedMany") { ManySeed.run(context, count: args[safe: i + 1].flatMap { Int($0) } ?? 2000) }
         if args.contains("-forgetDetails") {
             for w in (try? context.fetch(FetchDescriptor<Word>())) ?? [] { w.details = nil }
             try? context.save()
@@ -1801,6 +1802,36 @@ struct DeckView: View {
             try? await Task.sleep(for: .milliseconds(600))
             switch screen {
             case "search": openSearch()
+            case "wordfan":
+                for round in 0..<3 {
+                    try? await Task.sleep(for: .seconds(1))
+                    HitchMonitor.shared.trace(2.8)
+                    openWordFan()
+                    try? await Task.sleep(for: .milliseconds(450))
+                    let x = counterFrame.midX, from = counterFrame.midY, to = topBarFrame.maxY + 50
+                    wordTouch.moved = true
+                    for step in 0...50 {
+                        wordTouch.finger = CGPoint(x: x, y: from + (to - from) * Double(step) / 50)
+                        try? await Task.sleep(for: .milliseconds(16))
+                    }
+                    try? await Task.sleep(for: .milliseconds(700))
+                    let hovered = wordTouch.hovered
+                    wordTouch.finger = nil
+                    if round == 0, let hovered { pickWord(hovered) } else { closeWordFan() }
+                    try? await Task.sleep(for: .seconds(1))
+                    print("WORDFAN round=\(round) hovered=\(hovered.map(String.init) ?? "nil") open=\(wordFan != nil) index=\(index) count=\(words.count)")
+                }
+            case "wordfaninterrupt":
+                openWordFan()
+                try? await Task.sleep(for: .milliseconds(150))
+                closeWordFan()
+                try? await Task.sleep(for: .milliseconds(120))
+                openWordFan()
+                try? await Task.sleep(for: .seconds(1.5))
+                print("WORDFAN interrupt reopened=\(wordFan?.shown == true)")
+                closeWordFan()
+                try? await Task.sleep(for: .seconds(1))
+                print("WORDFAN interrupt closed=\(wordFan == nil)")
             case "searchcycle":
                 for _ in 0..<3 {
                     openSearch()
@@ -1929,6 +1960,21 @@ enum DemoSeed {
             let w = Word(text: text, senses: senses, createdAt: .now.addingTimeInterval(Double(-n)))
             context.insert(w)
             w.collections.append(literary)
+        }
+        try? context.save()
+    }
+}
+
+enum ManySeed {
+    static func run(_ context: ModelContext, count: Int) {
+        let existing = (try? context.fetchCount(FetchDescriptor<Word>())) ?? 0
+        guard existing < count else { return }
+        let odd = ["naïveté", "Schadenfreude", "日本語", "the incomprehensibilities of a long bureaucratic process", "a"]
+        for (i, text) in odd.enumerated() where i >= existing {
+            _ = Word.findOrInsert(text, senses: [], in: context)
+        }
+        for i in max(existing, odd.count)..<count {
+            _ = Word.findOrInsert("word \(i)", senses: [], in: context)
         }
         try? context.save()
     }

@@ -64,6 +64,7 @@ struct WordFanOverlay: View {
     @State private var query = ""
     @State private var position: ScrollPosition
     @State private var geo = FanGeometry()
+    @State private var results: Results
     @State private var keyboard: CGFloat = 0
     @FocusState private var focused: Bool
     @Environment(\.pageCover) private var pageCover
@@ -83,26 +84,38 @@ struct WordFanOverlay: View {
         self.close = close
         self.pick = pick
         _position = State(initialValue: ScrollPosition(id: fan.current, anchor: UnitPoint(x: 0, y: 0.55)))
+        _results = State(initialValue: Self.match(fan.words, ""))
+    }
+
+    private struct Results {
+        let shown: [Int]
+        let display: [Int]
+    }
+
+    private static func match(_ words: [String], _ q: String) -> Results {
+        guard !q.isEmpty else {
+            let all = Array(words.indices)
+            return Results(shown: all, display: all)
+        }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        var starts: [Int] = [], rest: [Int] = []
+        for i in words.indices where words[i].range(of: q, options: options) != nil {
+            if words[i].range(of: q, options: options.union(.anchored)) != nil { starts.append(i) } else { rest.append(i) }
+        }
+        let shown = starts + rest
+        return Results(shown: shown, display: shown.reversed())
     }
 
     private var visible: Bool { appeared && fan.shown }
     private var choosing: Bool { visible && fan.picked == nil }
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
 
-    private var shown: [Int] {
-        let q = trimmed
-        guard !q.isEmpty else { return Array(fan.words.indices) }
-        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        let hits = fan.words.indices.filter { fan.words[$0].range(of: q, options: options) != nil }
-        let starts = hits.filter { fan.words[$0].range(of: q, options: options.union(.anchored)) != nil }
-        return starts + hits.filter { !starts.contains($0) }
-    }
-
-    private var display: [Int] { trimmed.isEmpty ? shown : shown.reversed() }
+    private var shown: [Int] { results.shown }
+    private var display: [Int] { results.display }
 
     var body: some View {
-        let shown = self.shown
-        let display = trimmed.isEmpty ? shown : shown.reversed()
+        let shown = results.shown
+        let display = results.display
         GeometryReader { geo in
             let box = geo.frame(in: .global)
             let rowMid = fan.anchor.midY - box.minY
@@ -149,6 +162,7 @@ struct WordFanOverlay: View {
         }
         .onChange(of: touch.focusRequests) { focused = true }
         .onChange(of: trimmed) { _, q in
+            results = Self.match(fan.words, q)
             touch.hovered = nil
             if q.isEmpty { position.scrollTo(id: fan.current, anchor: UnitPoint(x: 0, y: 0.55)) }
             else { position.scrollTo(edge: .bottom) }
@@ -205,7 +219,7 @@ struct WordFanOverlay: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(.ink)
-            TextField("", text: $query, prompt: Text("Search \(fan.words.count) \(fan.words.count == 1 ? "word" : "words")").foregroundStyle(.ink4))
+            TextField("", text: $query, prompt: Text("Search \(fan.words.count.formatted()) \(fan.words.count == 1 ? "word" : "words")").foregroundStyle(.ink4))
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(.ink)
                 .focused($focused)
