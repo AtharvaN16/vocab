@@ -33,4 +33,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0025 | [Privacy manifest](0025-privacy-manifest.md) | 5 |
 | 0026 | [Dark mode only](0026-dark-only.md) | 4 |
 | 0027 | [Privacy policy, terms and support pages](0027-legal-pages-and-support-links.md) | 4 |
-| 0028 | [Pinch to Collections (Stack)](0028-pinch-to-collections.md) | 20 |
+| 0028 | [Pinch to Collections (Stack)](0028-pinch-to-collections.md) | 22 |
