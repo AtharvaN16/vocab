@@ -31,6 +31,12 @@ struct DeckView: View {
     @State private var studyRows: [StudyMode: CGRect] = [:]
     @State private var studyFrame: CGRect = .zero
     @State private var studyPress: StudyPress?
+    @State private var wordFanRemoval: Task<Void, Never>?
+    @State private var wordTouch = WordFanTouch()
+    @State private var counterFrame: CGRect = .zero
+    @State private var titleFrame: CGRect = .zero
+    @State private var counterPress: CounterPress?
+    @State private var counterHold: Task<Void, Never>?
     @AppStorage("studyLastQuiz") private var studyLastQuiz = false
     @State private var quizFeed = QuizFeed()
     @State private var quizPicked: String?
@@ -190,6 +196,7 @@ struct DeckView: View {
                                pick: pickStudy, frames: { studyRows = $0 },
                                dropFailed: dropFailedQuizWords,
                                problem: { if study?.mode == .quiz { toaster.show($0) } }))
+        .modifier(WordFanHost(touch: wordTouch, close: closeWordFan, pick: pickWord))
         .modifier(QuizLoadingHost(loading: quizLoading, ready: quizLoadingReady, failures: quizFeed.failed.count,
                                   cancel: cancelQuizLoading, finish: finishQuizLoading, failed: failQuizLoadingIfEmpty))
         .fullScreenCover(item: $detailWord, onDismiss: {
@@ -1179,6 +1186,8 @@ struct DeckView: View {
                 .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(.ink)
                 .lineLimit(1)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { titleFrame = $0 }
+                .modifier(FanHidden(touch: wordTouch))
                 .padding(.horizontal, 60)
                 .id(scope?.title)
                 .transition(.blurReplace)
@@ -1230,7 +1239,7 @@ struct DeckView: View {
     }
 
     private func counterText(i: Int, count: Int) -> Text {
-        Text("\(Text(verbatim: (i + 1).formatted()).foregroundStyle(.ink))\(Text(verbatim: "/" + count.formatted()).foregroundStyle(.ink3))")
+        deckCounterText(i: i, count: count)
     }
 
     private func bottomBar(count: Int, i: Int) -> some View {
@@ -1239,7 +1248,15 @@ struct DeckView: View {
                 counterText(i: i, count: count)
                     .font(.system(size: 34, weight: .bold).monospacedDigit())
                     .contentTransition(.identity)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { counterFrame = $0 }
+                    .modifier(CounterHoldLook(touch: wordTouch))
+                    .padding(.trailing, 16)
+                    .frame(minHeight: 64)
+                    .contentShape(Rectangle())
+                    .gesture(counterDrag)
                     .accessibilityLabel("Card \(i + 1) of \(count)")
+                    .accessibilityHint("Shows every word")
+                    .accessibilityAction(named: "Show every word") { openWordFan() }
             }
             Spacer()
             Text("Study")
@@ -1444,6 +1461,109 @@ struct DeckView: View {
                 if let mode = studyFan?.hovered { pickStudy(mode); return }
                 if press.moved { closeStudyFan() }
             }
+    }
+
+    private struct CounterPress {
+        let start: CGPoint
+        var held = false
+        var ignore = false
+        var moved = false
+    }
+
+    private var counterDrag: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .onChanged { v in
+                if counterPress == nil {
+                    let ignore = wordTouch.fan?.shown == true
+                    counterPress = CounterPress(start: v.location, ignore: ignore)
+                    wordTouch.holding = !ignore
+                    counterHold?.cancel()
+                    counterHold = Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(0.35))
+                        guard !Task.isCancelled, let press = counterPress, !press.ignore, !press.held else { return }
+                        counterPress?.held = true
+                        wordTouch.holding = false
+                        openWordFan()
+                    }
+                }
+                guard let press = counterPress, !press.ignore else { return }
+                let distance = hypot(v.location.x - press.start.x, v.location.y - press.start.y)
+                guard press.held else {
+                    if distance > 10 {
+                        counterHold?.cancel()
+                        counterPress?.ignore = true
+                        wordTouch.holding = false
+                    }
+                    return
+                }
+                guard wordTouch.fan?.shown == true, wordTouch.fan?.picked == nil else { return }
+                if !press.moved, distance > 8 {
+                    counterPress?.moved = true
+                    wordTouch.moved = true
+                }
+                wordTouch.finger = v.location
+            }
+            .onEnded { _ in
+                counterHold?.cancel()
+                wordTouch.holding = false
+                let press = counterPress
+                counterPress = nil
+                defer { wordTouch.finger = nil }
+                guard let press, press.held, !press.ignore, wordTouch.fan?.shown == true, wordTouch.fan?.picked == nil else { return }
+                if wordTouch.fieldLit {
+                    wordTouch.focusRequests += 1
+                    return
+                }
+                if let j = wordTouch.hovered { pickWord(j); return }
+                if press.moved { closeWordFan() }
+            }
+    }
+
+    private func openWordFan() {
+        let words = self.words
+        guard study == nil, !words.isEmpty, !askOpen, !deleteOpen else { return }
+        wordFanRemoval?.cancel()
+        wordTouch.hovered = nil
+        wordTouch.fieldLit = false
+        wordTouch.moved = false
+        wordTouch.fan = WordFan(anchor: counterFrame, title: scope?.title ?? "All words", titleFrame: titleFrame,
+                          listTop: topBarFrame.minY + 30,
+                          words: words.map(\.text), current: min(index, words.count - 1))
+    }
+
+    private func pickWord(_ j: Int) {
+        guard let fan = wordTouch.fan, fan.shown, fan.picked == nil else { return }
+        wordTouch.fan?.picked = j
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.16))
+            guard wordTouch.fan?.id == fan.id else { return }
+            closeWordFan()
+            let words = self.words
+            guard fan.words.indices.contains(j),
+                  let target = words.firstIndex(where: { $0.text == fan.words[j] }),
+                  target != min(index, words.count - 1) else { return }
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) {
+                offset = .zero
+                riseFrom = 0
+                riseSimple = false
+                underSide = nil
+                flipped = false
+            }
+            withAnimation(.snappy(duration: 0.3)) { index = target }
+        }
+    }
+
+    private func closeWordFan() {
+        guard wordTouch.fan?.shown == true else { return }
+        wordTouch.fan?.shown = false
+        wordTouch.hovered = nil
+        wordTouch.fieldLit = false
+        wordFanRemoval = Task {
+            try? await Task.sleep(for: .seconds(0.5))
+            if !Task.isCancelled { wordTouch.fan = nil }
+        }
     }
 
     private func openStudyFan(_ scope: DeckScope) {
@@ -1780,6 +1900,7 @@ struct DeckView: View {
         if args.contains("-layerDump") { LayerCensus.start() }
         if args.contains("-seedDemo") { await DemoSeed.run(context) }
         if args.contains("-seedStress") { StressSeed.run(context) }
+        if let i = args.firstIndex(of: "-seedMany") { ManySeed.run(context, count: args[safe: i + 1].flatMap { Int($0) } ?? 2000) }
         if args.contains("-seedStackStress") { StackStressSeed.run(context) }
         if args.contains("-forgetDetails") {
             for w in (try? context.fetch(FetchDescriptor<Word>())) ?? [] { w.details = nil }
@@ -1836,6 +1957,46 @@ struct DeckView: View {
                     scope = .collection(c)
                 }
             case "search": openSearch()
+            case "wordfan":
+                for round in 0..<3 {
+                    try? await Task.sleep(for: .seconds(1))
+                    HitchMonitor.shared.trace(2.8)
+                    openWordFan()
+                    try? await Task.sleep(for: .milliseconds(450))
+                    let x = counterFrame.midX, from = counterFrame.midY, to = topBarFrame.maxY + 50
+                    wordTouch.moved = true
+                    for step in 0...50 {
+                        wordTouch.finger = CGPoint(x: x, y: from + (to - from) * Double(step) / 50)
+                        try? await Task.sleep(for: .milliseconds(16))
+                    }
+                    try? await Task.sleep(for: .milliseconds(700))
+                    let hovered = wordTouch.hovered
+                    wordTouch.finger = nil
+                    if round == 0, let hovered { pickWord(hovered) } else { closeWordFan() }
+                    try? await Task.sleep(for: .seconds(1))
+                    print("WORDFAN round=\(round) hovered=\(hovered.map(String.init) ?? "nil") open=\(wordTouch.fan != nil) index=\(index) count=\(words.count)")
+                }
+            case "studyfanloop":
+                for _ in 0..<3 {
+                    try? await Task.sleep(for: .seconds(1))
+                    HitchMonitor.shared.trace(2.8)
+                    openStudyFan(scope ?? .all)
+                    try? await Task.sleep(for: .seconds(1.95))
+                    closeStudyFan()
+                    try? await Task.sleep(for: .seconds(1))
+                    print("WORDFAN studyround")
+                }
+            case "wordfaninterrupt":
+                openWordFan()
+                try? await Task.sleep(for: .milliseconds(150))
+                closeWordFan()
+                try? await Task.sleep(for: .milliseconds(120))
+                openWordFan()
+                try? await Task.sleep(for: .seconds(1.5))
+                print("WORDFAN interrupt reopened=\(wordTouch.fan?.shown == true)")
+                closeWordFan()
+                try? await Task.sleep(for: .seconds(1))
+                print("WORDFAN interrupt closed=\(wordTouch.fan == nil)")
             case "searchcycle":
                 for _ in 0..<3 {
                     openSearch()
@@ -1964,6 +2125,21 @@ enum DemoSeed {
             let w = Word(text: text, senses: senses, createdAt: .now.addingTimeInterval(Double(-n)))
             context.insert(w)
             w.collections.append(literary)
+        }
+        try? context.save()
+    }
+}
+
+enum ManySeed {
+    static func run(_ context: ModelContext, count: Int) {
+        let existing = (try? context.fetchCount(FetchDescriptor<Word>())) ?? 0
+        guard existing < count else { return }
+        let odd = ["naïveté", "Schadenfreude", "日本語", "the incomprehensibilities of a long bureaucratic process", "a"]
+        for (i, text) in odd.enumerated() where i >= existing {
+            _ = Word.findOrInsert(text, senses: [], in: context)
+        }
+        for i in max(existing, odd.count)..<count {
+            _ = Word.findOrInsert("word \(i)", senses: [], in: context)
         }
         try? context.save()
     }
