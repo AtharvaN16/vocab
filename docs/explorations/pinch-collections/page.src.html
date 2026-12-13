@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinch to Collections</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 76px 16px 24px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; gap: 20px; } aside { order: 2; } }
+aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 12px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.vname { font-size: 15px; font-weight: 600; margin: 4px 0 0; }
+.rule { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 9px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.notes { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; resize: vertical; min-height: 76px; width: 100%; }
+.notes::placeholder { color: var(--muted); }
+.notes:focus { outline: none; border-color: rgba(127,127,127,.6); }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+#stage { display: flex; justify-content: center; }
+.phonebox { position: relative; }
+
+/* phone, Theme.swift tokens (dark only) */
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 62px; background: #0a0a0a; padding: 10px; transform-origin: top left;
+  box-shadow: 0 30px 60px rgba(0,0,0,.25), inset 0 0 0 1.5px #2a2a2a;
+  --page:#000; --card:#1c1c1c; --control:#292929; --quiet:#212121; --sheet:#1c1c1c; --row:#292929; --ink:#f5f5f5; --ink2:#ccc; --ink3:#999; --ink4:#6b6b6b; --ink5:#424242; }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 52px; overflow: hidden; background: var(--page); color: var(--ink); isolation: isolate;
+  user-select: none; -webkit-user-select: none; touch-action: none; }
+.sb { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 4px 36px 0 48px; font-size: 16px; font-weight: 600; z-index: 40; pointer-events: none; }
+.sb .bat { width: 25px; height: 12px; border-radius: 4px; border: 1px solid currentColor; opacity: .45; }
+.island { position: absolute; top: 11px; left: 50%; width: 125px; height: 37px; margin-left: -62.5px; border-radius: 18.5px; background: #000; z-index: 41; }
+.home { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--ink); z-index: 40; pointer-events: none; }
+svg.g { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+img.ic { display: block; flex: none; }
+
+:root { --out: cubic-bezier(0.23, 1, 0.32, 1); }
+.press { transition: transform .16s var(--out); cursor: pointer; }
+.press:active { transform: scale(.97); }
+
+/* deck */
+.topbar { position: absolute; left: 24px; right: 24px; top: 62px; height: 44px; }
+.ckey { position: absolute; top: 0; width: 44px; height: 44px; border-radius: 50%; background: var(--control); color: var(--ink); display: flex; align-items: center; justify-content: center; border: 0; padding: 0; }
+.ckey.press:active { transform: scale(.94); }
+.title { position: absolute; left: 60px; right: 60px; top: 0; line-height: 44px; text-align: center; font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dchrome { z-index: 5; }
+.card { position: absolute; left: 24px; top: 122px; width: 327px; height: 548px; z-index: 4; cursor: grab; }
+.face, .mface { position: absolute; inset: 0; border-radius: 28px; background: var(--card); overflow: hidden; }
+.fc { position: absolute; inset: 0; padding: 32px; display: flex; flex-direction: column; }
+.w { font-size: 44px; font-weight: 700; letter-spacing: -.6px; line-height: 1.1; white-space: nowrap; }
+.d { margin-top: 14px; font-size: 30px; font-weight: 700; letter-spacing: -.3px; line-height: 1.18; color: var(--ink3); }
+.bottombar { position: absolute; left: 24px; right: 24px; top: 694px; height: 64px; display: flex; align-items: center; justify-content: space-between; }
+.num34 { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.4px; line-height: 64px; }
+.num34 .tot { color: var(--ink3); }
+.study { height: 64px; border-radius: 32px; border: 0; font: 600 18px -apple-system, system-ui; padding: 0 28px; background: var(--control); color: var(--ink); }
+.study.press:active { transform: scale(.94); }
+.deckwrap { position: absolute; inset: 0; }
+
+/* shared collections top bar */
+.ctop { z-index: 6; }
+.topfade { position: absolute; left: 0; right: 0; top: 0; height: 118px; z-index: 5; pointer-events: none;
+  background: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.92) 45%, rgba(0,0,0,.6) 72%, rgba(0,0,0,.21) 90%, rgba(0,0,0,0) 100%); }
+
+/* Stack */
+.slist { position: absolute; inset: 0; overflow-y: auto; z-index: 2; scrollbar-width: none; }
+.slist::-webkit-scrollbar { display: none; }
+.slist .inner { position: relative; }
+.tile { position: absolute; left: 24px; width: 327px; height: 100px; border-radius: 28px; background: var(--card); cursor: pointer; }
+.tname, .cname { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 700; }
+.tname { padding: 0 24px; font-size: 22px; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.morph { position: absolute; left: 24px; top: 0; width: 327px; height: 548px; z-index: 4; visibility: hidden; transform-origin: 50% 50%; }
+.mtitle { position: absolute; left: 0; top: 0; width: 375px; padding: 0 84px; line-height: 44px; text-align: center; font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 7; visibility: hidden; transform-origin: 50% 50%; pointer-events: none; }
+
+/* Grid */
+.gwrap { position: absolute; inset: 0; z-index: 2; transform-origin: 0 0; visibility: hidden; }
+.glist { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; }
+.glist::-webkit-scrollbar { display: none; }
+.glist .inner { position: relative; }
+.cell { position: absolute; width: 157px; cursor: pointer; }
+.mback { position: absolute; left: 0; top: 0; width: 157px; height: 263px; border-radius: 13.4px; background: var(--quiet); transform: rotate(4deg); }
+.mcard { position: absolute; left: 0; top: 0; width: 327px; height: 548px; transform: scale(0.480122); transform-origin: 0 0; }
+.cname { padding: 0 28px; font-size: 44px; letter-spacing: -.6px; line-height: 1.1; }
+
+/* Sheet: fog = Theme.page 70% + 8pt blur */
+.fog { position: absolute; inset: 0; background: var(--page); opacity: 0; z-index: 10; pointer-events: none; }
+.fog.on { pointer-events: auto; }
+.sheet { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 20; background: var(--sheet); border-radius: 44px; padding: 16px 0 26px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.grab { position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--ink5); }
+.shead { position: relative; height: 44px; margin: 0 10px 8px; }
+.scirc { position: absolute; top: 0; width: 44px; height: 44px; border: 0; padding: 0; background: none; color: var(--ink); display: flex; align-items: center; justify-content: center; }
+.scirc span { width: 32px; height: 32px; border-radius: 50%; background: var(--control); display: flex; align-items: center; justify-content: center; }
+.scirc svg.g { width: 13px; height: 13px; stroke-width: 3; }
+.stitle { position: absolute; left: 64px; right: 64px; top: 0; line-height: 44px; text-align: center; font-size: 20px; font-weight: 600; }
+.sbody { padding: 8px 16px 0; display: flex; flex-direction: column; gap: 8px; }
+.stiles { display: flex; gap: 8px; margin-bottom: 12px; }
+.stile { flex: 1; min-height: 112px; border-radius: 18px; background: var(--row); border: 0; padding: 16px; color: var(--ink); display: flex; flex-direction: column; align-items: flex-start; text-align: left; font: inherit; }
+.stile .sp { flex: 1; min-height: 12px; }
+.stile .stt { font-size: 17px; font-weight: 600; }
+.stile .stc { font-size: 15px; color: var(--ink3); }
+.srow { height: 60px; border-radius: 16px; background: var(--row); border: 0; padding: 0 16px; color: var(--ink); display: flex; align-items: center; gap: 12px; font: inherit; text-align: left; }
+.tn { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tc { font-size: 17px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.srow .tn { flex: 0 1 auto; }
+.srow .tc { margin-left: -6px; }
+.srow .chev { margin-left: auto; color: var(--ink4); display: flex; }
+.srow .chev svg.g { width: 12px; height: 12px; stroke-width: 3; }
+
+/* demo fingers */
+.finger { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; z-index: 60; pointer-events: none;
+  background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55); opacity: 0; transition: opacity .2s var(--out); }
+.finger.on { opacity: 1; }
+.finger.arm { background: rgba(255,255,255,.34); }
+
+/* picker (verbatim) */
+.proto-picker { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
+.proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1), width 250ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } }
+.proto-picker-item { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent;
+  color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer; transition: color 150ms ease-out, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) { .proto-picker-item:hover { color: rgba(255, 255, 255, 0.85); } }
+.proto-picker-item:active { transform: scale(0.97); }
+.proto-picker-item:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 2px; }
+.proto-picker-item[data-active] { color: #fff; }
+.proto-picker-divider { width: 1px; height: 16px; margin: 0 4px; background: rgba(255, 255, 255, 0.12); }
+.proto-picker-replay { padding: 0 10px; font-size: 14px; }
+.proto-picker[data-position="top"] { bottom: auto; top: 24px; }
+</style>
+</head>
+<body>
+<nav class="proto-picker" data-position="top" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Stack</button>
+  <button class="proto-picker-item">Sheet</button>
+  <button class="proto-picker-item">Grid</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+<main>
+<aside>
+  <div class="num">Deck · pinch to Collections</div>
+  <h1 class="vname" id="vname"></h1>
+  <p class="rule" id="built"></p>
+  <textarea class="notes" id="notes" rows="3" aria-label="Notes on this option"></textarea>
+  <div class="row"><button class="btn" id="play">Show pinch</button></div>
+  <details class="more"><summary>More</summary><div class="inner">
+    <div class="rule">Trackpad: pinch on the phone. Mouse: hold ⌥ and drag down (in) or up (out). Pinch out on any collection to open it.</div>
+    <div class="seg" id="segRm"><button data-v="0">Motion</button><button data-v="1">Reduce</button></div>
+    <div class="rule">1–3 switch · R replay</div>
+    <button class="btn" id="copyNotes" style="align-self:flex-start">Copy all notes</button>
+  </div></details>
+</aside>
+<div id="stage"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const NAMES = ['Stack', 'Sheet', 'Grid'];
+const BUILT = [
+  'Full-page stack of collection cards with just the name, centred. The card shrinks into its row and the deck title slides down into it.',
+  'Today\'s Collections sheet rises over the fog as you pinch. The deck stays put.',
+  'Zoom out like Photos: the card becomes one small card with its collection name on it, in a grid.',
+];
+const K = [0.5, 0.6, 157 / 327];
+const SET = { rm: matchMedia('(prefers-reduced-motion: reduce)').matches };
+const COLLS = [
+  { id: 'all', name: 'All words', n: 312, i: 41, icon: 'motif-allwords', all: true, words: [['Laconic', 'Using very few words.'], ['Perfidy', 'Deliberate breaking of trust.'], ['Ebullient', 'Cheerful and full of energy.']] },
+  { id: 'fav', name: 'Favorites', n: 18, i: 4, icon: 'motif-favorites', words: [['Sanguine', 'Hopeful, even when things look bad.'], ['Pellucid', 'Clear and easy to understand.'], ['Halcyon', 'Calm, happy and peaceful.']] },
+  { id: 'gre', name: 'GRE · Week 3', n: 24, i: 2, icon: 'mark-sky', words: [['Equivocate', 'Use vague language to avoid committing.'], ['Obdurate', 'Stubbornly refusing to change.'], ['Laconic', 'Using very few words.']] },
+  { id: 'lit', name: 'Literary', n: 41, i: 0, icon: 'mark-lavender', words: [['Recondite', 'Little known; obscure.'], ['Lambent', 'Softly bright or glowing.'], ['Sibylline', 'Mysterious, like a prophecy.']] },
+  { id: 'lat', name: 'Latin roots', n: 17, i: 6, icon: 'mark-butter', words: [['Mendacious', 'Not telling the truth.'], ['Pugnacious', 'Eager to argue or fight.'], ['Loquacious', 'Talking a great deal.']] },
+  { id: 'spe', name: 'Speeches', n: 9, i: 1, icon: 'mark-mint', words: [['Exhort', 'Strongly urge someone to act.'], ['Gravitas', 'A serious, dignified manner.'], ['Perfidy', 'Deliberate breaking of trust.']] },
+  { id: 'nov', name: 'Novels', n: 33, i: 12, icon: 'mark-peach', words: [['Penumbra', 'A partly shaded outer edge.'], ['Ineffable', 'Too great to put into words.'], ['Halcyon', 'Calm, happy and peaceful.']] },
+];
+const byId = id => COLLS.find(c => c.id === id);
+const idx = id => COLLS.findIndex(c => c.id === id);
+const word = c => { const [w, d] = c.words[c.i % c.words.length]; return { w, d }; };
+const fmt = n => n.toLocaleString('en-US');
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
+const ic = {
+  back: '<svg class="g" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  dots: '<svg class="g" viewBox="0 0 24 24" style="stroke-width:3.2"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>',
+  plus: '<svg class="g" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  edit: '<svg class="g" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+  chev: '<svg class="g" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+};
+const icon = (c, s) => `<img class="ic" src="${IMG[c.icon]}" width="${s}" height="${s}" alt="">`;
+
+let V = 0, S, $, scr;
+
+function fade(el, o, blur = 6) {
+  if (!el) return;
+  el.style.opacity = o;
+  el.style.filter = o >= 0.999 ? '' : `blur(${((1 - o) * blur).toFixed(2)}px)`;
+}
+
+/* ---------- shared deck ---------- */
+function deckFace(c) { const w = word(c); return `<div class="fc"><div class="w">${w.w}</div><div class="d">${w.d}</div></div>`; }
+function countHTML(c) { return `<span>${fmt(c.i + 1)}</span><span class="tot">/${fmt(c.n)}</span>`; }
+function deckHTML() {
+  return `<div class="deckwrap" id="deck">
+    <div class="topbar dchrome" id="dtop"><button class="ckey press" id="dback" style="left:0"></button><div class="title" id="dtitle"></div><button class="ckey press" id="dright" style="right:0"></button></div>
+    <div class="card" id="card"><div class="face" id="face"></div></div>
+    <div class="bottombar dchrome" id="dbot"><div class="num34" id="count"></div><button class="study press">Study</button></div>
+  </div>`;
+}
+function ctopHTML() {
+  return `<div class="topfade" id="cfade"></div><div class="topbar ctop" id="ctop"><button class="ckey press" style="left:0" aria-label="Menu">${ic.dots}</button><div class="title">Collections</div><button class="ckey press" style="right:0" aria-label="Edit collections">${ic.edit}</button></div>`;
+}
+function syncDeck() {
+  const c = byId(S.lead);
+  $('dtitle').textContent = c.name;
+  $('dback').innerHTML = V === 1 && c.all ? ic.dots : ic.back;
+  $('dback').setAttribute('aria-label', 'Collections');
+  $('dright').innerHTML = c.all ? ic.plus : ic.edit;
+  $('face').innerHTML = deckFace(c);
+  $('count').innerHTML = countHTML(c);
+}
+
+/* ---------- variant: Stack ---------- */
+const STACK = {
+  H: 100,
+  slot: j => 122 + j * 110,
+  html() {
+    const tiles = COLLS.map((c, j) => `<div class="tile" data-id="${c.id}" style="top:${this.slot(j)}px"><div class="tname">${c.name}</div></div>`).join('');
+    return `<div class="slist" id="list"><div class="inner" style="height:${this.slot(COLLS.length) + 30}px">${tiles}</div></div>
+      ${ctopHTML()}${deckHTML()}
+      <div class="morph" id="morph"><div class="mface"><div id="mfc"></div></div></div><div class="mtitle" id="mtitle"></div>`;
+  },
+  sync() {
+    const c = byId(S.lead);
+    $('mfc').innerHTML = deckFace(c);
+    $('mtitle').textContent = c.name;
+  },
+  prepare() {
+    const list = $('list');
+    S.geo = { j: idx(S.lead), top: this.slot(idx(S.lead)) - list.scrollTop };
+    list.style.overflowY = 'hidden';
+  },
+  settle() { if (S.p >= 0.999) $('list').style.overflowY = ''; },
+  render(p) {
+    const H = this.H;
+    const g = S.geo || { j: idx(S.lead), top: this.slot(idx(S.lead)) };
+    const pc = clamp(p);
+    const mid = S.active || (p > 0.001 && p < 0.999);
+    const morph = $('morph'), title = $('mtitle');
+    const moving = mid && !SET.rm;
+    morph.style.visibility = moving ? 'visible' : 'hidden';
+    title.style.visibility = moving ? 'visible' : 'hidden';
+    $('dtitle').style.visibility = moving ? 'hidden' : 'visible';
+    $('card').style.visibility = !mid && p <= 0.001 ? 'visible' : 'hidden';
+    scr.querySelectorAll('.tile').forEach((t, j) => {
+      const isLead = COLLS[j].id === S.lead;
+      t.style.visibility = isLead && (mid || p < 0.999) && !SET.rm ? 'hidden' : 'visible';
+    });
+    fade($('ctop'), ss(0.55, 1, pc), 8); fade($('cfade'), ss(0.05, 0.5, pc), 0);
+    if (SET.rm) {
+      fade($('deck'), 1 - pc, 0); $('card').style.visibility = pc < 0.999 ? 'visible' : 'hidden';
+      fade($('list'), pc, 0);
+      return;
+    }
+    fade($('list'), 1, 0);
+    fade($('deck'), 1, 0);
+    fade($('dtop'), 1 - ss(0, 0.35, pc), 8); fade($('dbot'), 1 - ss(0, 0.35, pc), 8);
+    let top, h;
+    if (p < 0) { top = 122; h = 548; morph.style.transform = `translateY(${top}px) scale(${1 - p * 0.3})`; morph.style.clipPath = ''; }
+    else {
+      top = lerp(122, g.top, p); h = Math.max(lerp(548, H, p), 60);
+      morph.style.transform = `translateY(${top}px)`;
+      morph.style.clipPath = `inset(0 0 ${Math.max(0, 548 - h)}px 0 round 28px)`;
+    }
+    fade($('mfc'), 1 - ss(0, 0.4, pc), 6);
+    const ty = lerp(62, top + h / 2 - 22, ss(0, 0.7, pc));
+    title.style.transform = `translateY(${ty}px) scale(${lerp(1, 22 / 20, pc)})`;
+    title.style.letterSpacing = `${lerp(0, -0.27, pc)}px`;
+    scr.querySelectorAll('.tile').forEach((t, j) => {
+      if (j === g.j) return;
+      const d = Math.abs(j - g.j);
+      const dy = j < g.j ? top - g.top : (top + h) - (g.top + H);
+      t.style.transform = Math.abs(dy) < 0.01 ? '' : `translateY(${dy}px)`;
+      fade(t, ss(0.04 * d, 0.5 + 0.05 * d, pc), 6);
+    });
+  },
+};
+
+/* ---------- variant: Sheet (today's Collections sheet) ---------- */
+const SHEET = {
+  html() {
+    const [all, fav, ...rest] = COLLS;
+    const tile = c => `<button class="stile press" data-id="${c.id}">${icon(c, 32)}<span class="sp"></span><span class="stt">${c.name}</span><span class="stc">${fmt(c.n)} words</span></button>`;
+    const row = c => `<button class="srow press" data-id="${c.id}">${icon(c, 24)}<span class="tn">${c.name}</span><span class="tc">${fmt(c.n)}</span><span class="chev">${ic.chev}</span></button>`;
+    return `${deckHTML()}<div class="fog" id="fog"></div>
+      <div class="sheet" id="sheet"><div class="grab"></div>
+        <div class="shead"><button class="scirc press" style="left:0" aria-label="Back"><span>${ic.back}</span></button><div class="stitle">Collections</div><button class="scirc press" style="right:0" aria-label="Edit collections"><span>${ic.edit}</span></button></div>
+        <div class="sbody"><div class="stiles">${tile(all)}${tile(fav)}</div>${rest.map(row).join('')}</div>
+      </div>`;
+  },
+  sync() {},
+  prepare() { S.geo = { h: $('sheet').offsetHeight }; },
+  settle() {},
+  render(p) {
+    const pc = clamp(p);
+    const h = (S.geo && S.geo.h) || $('sheet').offsetHeight;
+    $('fog').style.opacity = 0.7 * pc;
+    $('fog').classList.toggle('on', pc > 0.5);
+    $('deck').style.filter = pc > 0.001 ? `blur(${(8 * pc).toFixed(2)}px)` : '';
+    $('sheet').style.visibility = p > 0.001 || S.active ? 'visible' : 'hidden';
+    if (SET.rm) { $('sheet').style.transform = ''; $('sheet').style.opacity = pc; return; }
+    $('sheet').style.opacity = 1;
+    $('sheet').style.transform = `translateY(${(1 - p) * (h + 16)}px)`;
+  },
+};
+
+/* ---------- variant: Grid ---------- */
+const GRID = {
+  k: 157 / 327,
+  pos(j) { return { x: 24 + (j % 2) * 170, y: 122 + Math.floor(j / 2) * 276 }; },
+  html() {
+    const cells = COLLS.map((c, j) => { const q = this.pos(j); return `<div class="cell" data-id="${c.id}" style="left:${q.x}px;top:${q.y}px;height:263px">${this.cellInner(c)}</div>`; }).join('');
+    return `<div class="gwrap" id="gwrap"><div class="glist" id="glist"><div class="inner" style="height:${this.pos(COLLS.length + 1).y + 20}px">${cells}</div></div></div>
+      ${ctopHTML()}${deckHTML()}`;
+  },
+  cellInner(c) {
+    return `<div class="mback"></div><div class="mcard"><div class="face">${deckFace(c)}<div class="cname">${c.name}</div></div></div>`;
+  },
+  sync() { const c = byId(S.lead); const el = scr.querySelector(`.cell[data-id="${c.id}"]`); if (el) el.innerHTML = this.cellInner(c); },
+  prepare() {
+    const list = $('glist');
+    const q = this.pos(idx(S.lead));
+    const c0 = 327 / 157;
+    const L = { x: q.x, y: q.y - list.scrollTop };
+    S.geo = { c0, fx: (24 - L.x * c0) / (1 - c0), fy: (122 - L.y * c0) / (1 - c0) };
+    list.style.overflowY = 'hidden';
+  },
+  settle() { if (S.p >= 0.999) $('glist').style.overflowY = ''; },
+  render(p) {
+    const pc = clamp(p);
+    const mid = S.active || (p > 0.001 && p < 0.999);
+    const wrap = $('gwrap');
+    wrap.style.visibility = mid || p > 0.001 ? 'visible' : 'hidden';
+    $('card').style.visibility = !mid && p <= 0.001 ? 'visible' : 'hidden';
+    fade($('ctop'), ss(0.55, 1, pc), 8); fade($('cfade'), ss(0.05, 0.5, pc), 0);
+    const lead = scr.querySelector(`.cell[data-id="${S.lead}"]`);
+    if (SET.rm) {
+      wrap.style.transform = ''; fade(wrap, pc, 0); fade($('deck'), 1 - pc, 0);
+      $('card').style.visibility = pc < 0.999 ? 'visible' : 'hidden';
+      scr.querySelectorAll('.cell').forEach(el => { fade(el, 1, 0); fade(el.querySelector('.fc'), 0, 0); fade(el.querySelector('.cname'), 1, 0); fade(el.querySelector('.mback'), 1, 0); });
+      return;
+    }
+    fade(wrap, 1, 0); fade($('deck'), 1, 0);
+    fade($('dtop'), 1 - ss(0, 0.35, pc), 8); fade($('dbot'), 1 - ss(0, 0.35, pc), 8);
+    const g = S.geo || (this.prepare(), S.geo);
+    const c = Math.pow(g.c0, 1 - p);
+    wrap.style.transform = Math.abs(c - 1) < 1e-4 ? '' : `translate(${g.fx * (1 - c)}px, ${g.fy * (1 - c)}px) scale(${c})`;
+    scr.querySelectorAll('.cell').forEach(el => {
+      const isLead = el === lead;
+      if (!isLead) fade(el, ss(0.2, 0.5, pc), 0);
+      fade(el.querySelector('.mback'), isLead ? ss(0.35, 1, pc) : 1, 0);
+      fade(el.querySelector('.fc'), isLead ? 1 - ss(0, 0.4, pc) : 0, 6);
+      fade(el.querySelector('.cname'), isLead ? ss(0.45, 1, pc) : 1, 6);
+    });
+  },
+};
+
+const VARIANTS = [STACK, SHEET, GRID];
+const VX = () => VARIANTS[V];
+
+/* ---------- build ---------- */
+function build(i) {
+  if (S && S.raf) cancelAnimationFrame(S.raf);
+  if (S) S.demoTok = null;
+  V = i;
+  document.getElementById('vname').textContent = NAMES[i];
+  document.getElementById('built').textContent = BUILT[i];
+  const nt = document.getElementById('notes');
+  nt.value = NOTES[i] || '';
+  nt.placeholder = `Notes on ${NAMES[i]}…`;
+  COLLS.forEach(c => { c.i = c.i0 ?? c.i; c.i0 = c.i; });
+  S = { p: 0, lead: 'gre', active: false, geo: null, ptrs: new Map(), pinch: null, drag: null, dx: 0, pending: null };
+  const stage = document.getElementById('stage');
+  stage.innerHTML = `<div class="phonebox" id="pbox"><div class="phone" id="phone"><div class="screen" id="scr">
+    <div class="sb"><span>9:41</span><span class="bat"></span></div><div class="island"></div>
+    ${VX().html()}
+    <div class="finger" id="f1"></div><div class="finger" id="f2"></div>
+    <div class="home"></div>
+  </div></div></div>`;
+  $ = id => document.getElementById(id);
+  scr = $('scr');
+  fit();
+  syncDeck(); VX().sync();
+  VX().render(0);
+  wire();
+}
+
+function fit() {
+  const box = document.getElementById('pbox');
+  if (!box) return;
+  const s = Math.min(1, (innerHeight - 110) / 832);
+  box.style.width = 395 * s + 'px';
+  box.style.height = 832 * s + 'px';
+  document.getElementById('phone').style.transform = `scale(${s})`;
+}
+const scale = () => scr.getBoundingClientRect().width / 375;
+const toScreen = (x, y) => { const r = scr.getBoundingClientRect(), s = r.width / 375; return { x: (x - r.left) / s, y: (y - r.top) / s }; };
+const toClient = (x, y) => { const r = scr.getBoundingClientRect(), s = r.width / 375; return { x: r.left + x * s, y: r.top + y * s }; };
+
+function setLead(id) {
+  if (!id || id === S.lead) return;
+  S.lead = id;
+  syncDeck(); VX().sync();
+}
+
+/* ---------- spring (critically damped, 0.34 s response) ---------- */
+function springTo(target, v0 = 0) {
+  if (S.raf) cancelAnimationFrame(S.raf);
+  S.active = true;
+  const w = 2 * Math.PI / 0.34;
+  let x = S.p, v = v0, last = performance.now();
+  const step = now => {
+    let dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const n = Math.ceil(dt / 0.004), h = dt / n;
+    for (let k = 0; k < n; k++) { const a = -w * w * (x - target) - 2 * w * v; v += a * h; x += v * h; }
+    S.p = x;
+    if (Math.abs(x - target) < 0.0008 && Math.abs(v) < 0.02) {
+      S.p = target; S.active = false; S.raf = null; S.geo = null;
+      VX().render(S.p); VX().settle();
+      return;
+    }
+    VX().render(S.p);
+    S.raf = requestAnimationFrame(step);
+  };
+  S.raf = requestAnimationFrame(step);
+}
+function animateTo(target) {
+  if (!S.active) VX().prepare();
+  springTo(target, 0);
+}
+
+/* ---------- pinch ---------- */
+function rubber(x) {
+  if (x > 1) { const o = x - 1; return 1 + 0.5 * o / (1 + 4 * o); }
+  if (x < 0) { const o = -x; return -0.5 * o / (1 + 4 * o); }
+  return x;
+}
+function beginPinch(cx, cy) {
+  if (S.raf) { cancelAnimationFrame(S.raf); S.raf = null; }
+  cancelSwipe();
+  if (!S.active && S.p > 0.98) {
+    const hit = document.elementFromPoint(cx, cy)?.closest('[data-id]');
+    if (hit && scr.contains(hit)) { if (V === 1) S.pending = hit.dataset.id; else setLead(hit.dataset.id); }
+  }
+  const from = S.p > 0.5 ? 1 : 0;
+  if (!S.active) VX().prepare();
+  S.active = true;
+  S.pinch = { p0: S.p, from, armed: false, hist: [{ t: performance.now(), p: S.p }] };
+}
+function pinchMove(s) {
+  const P = S.pinch;
+  if (!P) return;
+  const raw = P.p0 + Math.log(s) / Math.log(K[V]);
+  S.p = rubber(raw);
+  const now = performance.now();
+  P.hist.push({ t: now, p: S.p });
+  while (P.hist.length > 2 && now - P.hist[0].t > 100) P.hist.shift();
+  const armed = P.from === 0 ? S.p > (P.armed ? 0.27 : 0.3) : S.p < (P.armed ? 0.73 : 0.7);
+  if (armed !== P.armed) { P.armed = armed; if (armed) navigator.vibrate?.(8); $('f1').classList.toggle('arm', armed); $('f2').classList.toggle('arm', armed); }
+  VX().render(S.p);
+}
+function endPinch() {
+  const P = S.pinch;
+  if (!P) return;
+  S.pinch = null;
+  const a = P.hist[0], b = P.hist[P.hist.length - 1];
+  const v = b.t - a.t > 8 ? (b.p - a.p) / ((b.t - a.t) / 1000) : 0;
+  let target;
+  if (P.from === 0) target = (P.armed || v > 1.6) && v > -1 ? 1 : 0;
+  else target = (P.armed || v < -1.6) && v < 1 ? 0 : 1;
+  if (V === 1 && target === 0 && S.pending) setLead(S.pending);
+  S.pending = null;
+  springTo(target, clamp(v, -12, 12));
+}
+
+/* ---------- one-finger card swipe (deck) ---------- */
+function cancelSwipe() {
+  if (!S.drag) return;
+  S.drag = null;
+  const face = $('face'), from = S.dx;
+  S.dx = 0; face.style.transform = '';
+  if (from) face.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], { duration: 260, easing: OUT });
+}
+function nextWord(dir) {
+  const c = byId(S.lead), card = $('card'), old = $('face'), from = S.dx;
+  S.dx = 0; old.id = ''; old.style.pointerEvents = 'none';
+  old.animate([{ transform: `translateX(${from}px)`, opacity: 1 }, { opacity: 0.5, offset: 0.5 }, { transform: `translateX(${dir * 420}px)`, opacity: 0 }],
+    { duration: 300, easing: OUT, fill: 'forwards' }).onfinish = () => old.remove();
+  c.i = (c.i - dir + c.n) % c.n;
+  const face = document.createElement('div');
+  face.className = 'face'; face.id = 'face'; face.innerHTML = deckFace(c);
+  card.insertBefore(face, old);
+  face.animate(SET.rm ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(24px) scale(.97)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'none' }],
+    { duration: 320, delay: 40, easing: OUT, fill: 'backwards' });
+  $('count').innerHTML = countHTML(c);
+  VX().sync();
+}
+
+/* ---------- wiring ---------- */
+function wire() {
+  const card = $('card');
+  card.addEventListener('pointerdown', e => {
+    if (e.altKey || S.pinch || S.active || S.p > 0.001 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (S.ptrs.size > 0) return;
+    $('face').getAnimations().forEach(a => a.cancel());
+    S.drag = { x: e.clientX, vx: 0, lastX: e.clientX, lastT: performance.now(), moved: false };
+    card.setPointerCapture(e.pointerId);
+  });
+  card.addEventListener('pointermove', e => {
+    if (!S.drag) return;
+    const s = scale(), now = performance.now();
+    S.dx = (e.clientX - S.drag.x) / s;
+    S.drag.vx = (e.clientX - S.drag.lastX) / s / Math.max(1, now - S.drag.lastT);
+    S.drag.lastX = e.clientX; S.drag.lastT = now;
+    if (Math.abs(S.dx) > 4) S.drag.moved = true;
+    $('face').style.transform = `translateX(${S.dx}px)`;
+  });
+  const end = () => {
+    if (!S.drag) return;
+    const { vx, moved } = S.drag; S.drag = null;
+    if (moved && (Math.abs(S.dx) > 90 || Math.abs(vx) > 0.5)) nextWord(Math.sign(S.dx || vx));
+    else settleFace();
+  };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
+
+  scr.addEventListener('pointerdown', e => {
+    stopDemo();
+    if (e.pointerType === 'mouse') {
+      if (!e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      S.virt = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      scr.setPointerCapture(e.pointerId);
+      beginPinch(e.clientX, e.clientY);
+      showFingers(true); placeFingers(toScreen(e.clientX, e.clientY), 150);
+      return;
+    }
+    S.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (S.ptrs.size === 2) {
+      const [a, b] = [...S.ptrs.values()];
+      S.pinchBase = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      beginPinch((a.x + b.x) / 2, (a.y + b.y) / 2);
+    }
+  });
+  scr.addEventListener('pointermove', e => {
+    if (S.virt && e.pointerId === S.virt.id) {
+      const s = Math.exp(-(e.clientY - S.virt.y) / 200);
+      pinchMove(s); placeFingers(toScreen(S.virt.x, S.virt.y), 150 * s);
+      return;
+    }
+    if (!S.ptrs.has(e.pointerId)) return;
+    S.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (S.pinch && S.ptrs.size >= 2) {
+      const [a, b] = [...S.ptrs.values()];
+      pinchMove(Math.hypot(a.x - b.x, a.y - b.y) / S.pinchBase);
+    }
+  });
+  const up = e => {
+    if (S.virt && e.pointerId === S.virt.id) { S.virt = null; showFingers(false); endPinch(); return; }
+    if (!S.ptrs.delete(e.pointerId)) return;
+    if (S.pinch && S.ptrs.size < 2) endPinch();
+  };
+  scr.addEventListener('pointerup', up);
+  scr.addEventListener('pointercancel', up);
+
+  scr.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault(); stopDemo();
+    if (!S.pinch) { S.wheelScale = 1; beginPinch(e.clientX, e.clientY); }
+    S.wheelScale *= Math.exp(-e.deltaY * 0.012);
+    pinchMove(S.wheelScale);
+    clearTimeout(S.wheelT);
+    S.wheelT = setTimeout(endPinch, 140);
+  }, { passive: false });
+  scr.addEventListener('gesturestart', e => { e.preventDefault(); stopDemo(); beginPinch(e.clientX, e.clientY); });
+  scr.addEventListener('gesturechange', e => { e.preventDefault(); pinchMove(e.scale); });
+  scr.addEventListener('gestureend', e => { e.preventDefault(); endPinch(); });
+
+  $('dback').onclick = () => { if (!S.active && S.p < 0.01) animateTo(1); };
+  scr.querySelectorAll('[data-id]').forEach(el => el.addEventListener('click', () => {
+    if (S.active || S.p < 0.99) return;
+    if (V === 1) setLead(el.dataset.id); else { setLead(el.dataset.id); }
+    animateTo(0);
+  }));
+  if ($('fog')) $('fog').onclick = () => { if (!S.active) animateTo(0); };
+}
+function settleFace() {
+  const face = $('face'), from = S.dx;
+  S.dx = 0; face.style.transform = '';
+  if (from) face.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], { duration: 300, easing: OUT });
+}
+
+/* ---------- fingers + demo ---------- */
+function showFingers(on) { $('f1').classList.toggle('on', on); $('f2').classList.toggle('on', on); if (!on) { $('f1').classList.remove('arm'); $('f2').classList.remove('arm'); } }
+function placeFingers(c, d) {
+  const a = Math.PI / 4, dx = Math.cos(a) * d / 2, dy = Math.sin(a) * d / 2;
+  $('f1').style.transform = `translate(${c.x - dx}px, ${c.y + dy}px)`;
+  $('f2').style.transform = `translate(${c.x + dx}px, ${c.y - dy}px)`;
+}
+function stopDemo() {
+  if (!S.demoTok) return;
+  S.demoTok = null;
+  showFingers(false);
+  if (S.demoPinching) { S.demoPinching = false; endPinch(); }
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function fingerPinch(c, d0, d1, ms, alive) {
+  return new Promise(res => {
+    const cl = toClient(c.x, c.y);
+    placeFingers(c, d0); showFingers(true);
+    setTimeout(() => {
+      if (!alive()) { showFingers(false); return res(); }
+      beginPinch(cl.x, cl.y); S.demoPinching = true;
+      const t0 = performance.now();
+      const step = now => {
+        if (!alive()) return res();
+        const t = clamp((now - t0) / ms), e = 0.5 - Math.cos(Math.PI * t * 0.85) / 2;
+        const d = lerp(d0, d1, e / (0.5 - Math.cos(Math.PI * 0.85) / 2));
+        placeFingers(c, d); pinchMove(d / d0);
+        if (t < 1) requestAnimationFrame(step);
+        else { S.demoPinching = false; endPinch(); setTimeout(() => { showFingers(false); res(); }, 120); }
+      };
+      requestAnimationFrame(step);
+    }, 220);
+  });
+}
+async function demo() {
+  if (!S) return;
+  if (S.p > 0.5 || S.active) { S.p = 0; S.active = false; VX().render(0); }
+  const tok = S.demoTok = {};
+  const alive = () => S.demoTok === tok;
+  await wait(500); if (!alive()) return;
+  await fingerPinch({ x: 187.5, y: 396 }, 170, 76, 620, alive);
+  await wait(1250); if (!alive()) return;
+  const el = scr.querySelector(V === 1 ? '.srow[data-id="lit"]' : '[data-id="lit"]');
+  const r = el.getBoundingClientRect(), c = toScreen(r.left + r.width / 2, r.top + Math.min(r.height / 2, 120 * scale()));
+  await fingerPinch(c, 76, 176, 620, alive);
+  if (alive()) S.demoTok = null;
+}
+
+/* ---------- notes (per option, kept in this browser) ---------- */
+const NOTES_KEY = 'vocab.pinch-collections.notes';
+let NOTES = [];
+try { NOTES = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'); } catch { NOTES = []; }
+document.getElementById('notes').addEventListener('input', e => {
+  NOTES[V] = e.target.value;
+  try { localStorage.setItem(NOTES_KEY, JSON.stringify(NOTES)); } catch {}
+});
+document.getElementById('copyNotes').onclick = async e => {
+  const text = NAMES.map((n, i) => `${n}: ${(NOTES[i] || '').trim() || '—'}`).join('\n');
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
+  catch { b.textContent = 'Copy failed'; }
+  setTimeout(() => (b.textContent = 'Copy all notes'), 1200);
+};
+
+/* ---------- controls ---------- */
+document.getElementById('play').onclick = () => { stopDemo(); build(V); demo(); };
+(function seg() {
+  const el = document.getElementById('segRm');
+  const sync = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === '1') === SET.rm)));
+  el.querySelectorAll('button').forEach(b => (b.onclick = () => { SET.rm = b.dataset.v === '1'; sync(); build(V); }));
+  sync();
+})();
+addEventListener('resize', fit);
+
+/* ---------- picker (reference wiring) ---------- */
+const variants = NAMES.map((_, i) => i);
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+function mount(i) {
+  if (S) { stopDemo(); if (S.raf) cancelAnimationFrame(S.raf); S.raf = null; }
+  document.getElementById('stage').innerHTML = '';
+  requestAnimationFrame(() => { build(variants[i]); demo(); });
+}
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  const url = new URL(location);
+  url.searchParams.set('v', i + 1);
+  history.replaceState(null, '', url);
+  mount(i);
+}
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', moveHighlight);
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+
+const requested = parseInt(new URLSearchParams(location.search).get('v'), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+</script>
+</body>
+</html>

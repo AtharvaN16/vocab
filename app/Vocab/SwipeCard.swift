@@ -40,6 +40,7 @@ struct SwipeCard<Content: View>: View {
     var onLongPress: (() -> Void)? = nil
     var onHandOff: ((SwipeDirection, _ velocity: CGFloat) -> Void)? = nil
     var probe: OffsetProbe? = nil
+    var suspended = false
     var onSwipe: (SwipeDirection) -> Void
     @ViewBuilder var content: () -> Content
 
@@ -55,6 +56,8 @@ struct SwipeCard<Content: View>: View {
     @State private var holding = false
     @State private var armed = false
     @State private var arms = 0
+    @State private var dragging = false
+    @State private var sidelined = false
     private let holdDuration = 0.45
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -73,7 +76,22 @@ struct SwipeCard<Content: View>: View {
                 .sensoryFeedback(.impact(weight: .medium), trigger: arms)
                 .accessibilityAddTraits(onTap == nil ? [] : .isButton)
                 .accessibilityAction { onTap?() }
+                .onChange(of: suspended) { _, now in
+                    guard now else { return }
+                    if dragging { sidelined = true }
+                    resetTracking()
+                }
         }
+    }
+
+    private func resetTracking() {
+        cancelHold()
+        pressed = false
+        held = false
+        axis = nil
+        grabBase = nil
+        parkedBase = nil
+        setArmed(false)
     }
 
     private func direction(_ axis: Axis, _ value: CGFloat) -> SwipeDirection {
@@ -83,6 +101,11 @@ struct SwipeCard<Content: View>: View {
     private func drag(in size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: onTap == nil ? 8 : 0)
             .onChanged { value in
+                dragging = true
+                if suspended || sidelined {
+                    if !sidelined { sidelined = true; resetTracking() }
+                    return
+                }
                 let t = value.translation
                 if held { return }
                 if parked {
@@ -148,6 +171,12 @@ struct SwipeCard<Content: View>: View {
                 }
             }
             .onEnded { value in
+                dragging = false
+                if sidelined {
+                    sidelined = false
+                    resetTracking()
+                    return
+                }
                 pressed = false
                 cancelHold()
                 let wasArmed = armed

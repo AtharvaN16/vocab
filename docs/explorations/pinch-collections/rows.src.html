@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collection Rows</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 76px 16px 24px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; gap: 20px; } aside { order: 2; } }
+aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 12px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.vname { font-size: 15px; font-weight: 600; margin: 4px 0 0; }
+.rule { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.notes { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; resize: vertical; min-height: 76px; width: 100%; }
+.notes::placeholder { color: var(--muted); }
+.notes:focus { outline: none; border-color: rgba(127,127,127,.6); }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+#stage { display: flex; justify-content: center; }
+.phonebox { position: relative; }
+
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 62px; background: #0a0a0a; padding: 10px; transform-origin: top left;
+  box-shadow: 0 30px 60px rgba(0,0,0,.25), inset 0 0 0 1.5px #2a2a2a;
+  --page:#000; --card:#1c1c1c; --control:#292929; --ink:#f5f5f5; --ink2:#ccc; --ink3:#999; --ink4:#6b6b6b; --ink5:#424242; }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 52px; overflow: hidden; background: var(--page); color: var(--ink); isolation: isolate;
+  user-select: none; -webkit-user-select: none; touch-action: none; }
+.sb { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 4px 36px 0 48px; font-size: 16px; font-weight: 600; z-index: 40; pointer-events: none; }
+.sb .bat { width: 25px; height: 12px; border-radius: 4px; border: 1px solid currentColor; opacity: .45; }
+.island { position: absolute; top: 11px; left: 50%; width: 125px; height: 37px; margin-left: -62.5px; border-radius: 18.5px; background: #000; z-index: 41; }
+.home { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--ink); z-index: 40; pointer-events: none; }
+svg.g { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+img.ic { display: block; flex: none; }
+:root { --out: cubic-bezier(0.23, 1, 0.32, 1); }
+.press { transition: transform .16s var(--out); cursor: pointer; }
+.press:active { transform: scale(.97); }
+
+.topbar { position: absolute; left: 24px; right: 24px; top: 62px; height: 44px; }
+.ckey { position: absolute; top: 0; width: 44px; height: 44px; border-radius: 50%; background: var(--control); color: var(--ink); display: flex; align-items: center; justify-content: center; border: 0; padding: 0; }
+.title { position: absolute; left: 60px; right: 60px; top: 0; line-height: 44px; text-align: center; font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dchrome { z-index: 5; }
+.card { position: absolute; left: 24px; top: 122px; width: 327px; height: 548px; z-index: 4; }
+.face { position: absolute; inset: 0; border-radius: 28px; background: var(--card); overflow: hidden; }
+.fc { position: absolute; inset: 0; padding: 32px; display: flex; flex-direction: column; }
+.w { font-size: 44px; font-weight: 700; letter-spacing: -.6px; line-height: 1.1; white-space: nowrap; }
+.d { margin-top: 14px; font-size: 30px; font-weight: 700; letter-spacing: -.3px; line-height: 1.18; color: var(--ink3); }
+.bottombar { position: absolute; left: 24px; right: 24px; top: 694px; height: 64px; display: flex; align-items: center; justify-content: space-between; }
+.num34 { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.4px; line-height: 64px; }
+.num34 .tot { color: var(--ink3); }
+.study { height: 64px; border-radius: 32px; border: 0; font: 600 18px -apple-system, system-ui; padding: 0 28px; background: var(--control); color: var(--ink); }
+.ctop { z-index: 6; }
+.topfade { position: absolute; left: 0; right: 0; top: 0; height: 118px; z-index: 5; pointer-events: none;
+  background: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.92) 45%, rgba(0,0,0,.6) 72%, rgba(0,0,0,.21) 90%, rgba(0,0,0,0) 100%); }
+
+.slist { position: absolute; inset: 0; overflow-y: auto; z-index: 2; scrollbar-width: none; }
+.slist::-webkit-scrollbar { display: none; }
+.slist .inner { position: relative; }
+.tile { position: absolute; left: 24px; width: 327px; height: 100px; border-radius: 28px; background: var(--card); cursor: pointer; }
+.tile.empty { opacity: .4; cursor: default; }
+.rc { position: absolute; left: 0; right: 0; top: 0; height: 100px; display: flex; align-items: center; padding: 0 24px; }
+.rc .nm { font-size: 22px; font-weight: 700; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc.centred { justify-content: center; }
+.rc.marks { gap: 14px; }
+.rc.marks .nm { flex: 1; min-width: 0; }
+.rc.sm .nm { font-size: 17px; font-weight: 600; letter-spacing: -.2px; }
+.rc .ct { font-size: 17px; color: var(--ink4); font-variant-numeric: tabular-nums; flex: none; }
+.morph { position: absolute; left: 24px; top: 0; width: 327px; height: 548px; z-index: 4; visibility: hidden; transform-origin: 50% 50%; }
+.morph .rc { top: 0; }
+
+.finger { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; z-index: 60; pointer-events: none;
+  background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55); opacity: 0; transition: opacity .2s var(--out); }
+.finger.on { opacity: 1; }
+.finger.arm { background: rgba(255,255,255,.34); }
+
+/*PICKER*/
+</style>
+</head>
+<body>
+<nav class="proto-picker" data-position="top" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Centred</button>
+  <button class="proto-picker-item">Mark + count</button>
+  <button class="proto-picker-item">Lighter</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+<main>
+<aside>
+  <div class="num">Collections · row layout</div>
+  <h1 class="vname" id="vname"></h1>
+  <p class="rule" id="built"></p>
+  <textarea class="notes" id="notes" rows="3" aria-label="Notes on this option"></textarea>
+  <div class="row"><button class="btn" id="play">Show pinch</button></div>
+  <details class="more"><summary>More</summary><div class="inner">
+    <div class="rule">Pinch in on the card (trackpad, or hold ⌥ and drag down). Tap a collection to open it.</div>
+    <div class="rule">1–3 switch · R replay</div>
+    <button class="btn" id="copyNotes" style="align-self:flex-start">Copy all notes</button>
+  </div></details>
+</aside>
+<div id="stage"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const NAMES = ['Centred', 'Mark + count', 'Lighter'];
+const BUILT = [
+  'What is on your phone now: the name alone, centred.',
+  'Collection mark on the left, name left-aligned, word count faint on the right.',
+  'Mark + count with the name at 17 pt semibold, below the 20 pt bold header.',
+];
+const COLLS = [
+  { id: 'all', name: 'All words', n: 312, icon: 'motif-allwords', w: ['Laconic', 'Using very few words.'] },
+  { id: 'fav', name: 'Favorites', n: 18, icon: 'motif-favorites', w: ['Sanguine', 'Hopeful, even when things look bad.'] },
+  { id: 'gre', name: 'GRE · Week 3', n: 24, icon: 'mark-sky', w: ['Equivocate', 'Use vague language to avoid committing.'] },
+  { id: 'lit', name: 'Literary', n: 41, icon: 'mark-lavender', w: ['Recondite', 'Little known; obscure.'] },
+  { id: 'lat', name: 'Latin roots', n: 17, icon: 'mark-butter', w: ['Mendacious', 'Not telling the truth.'] },
+  { id: 'spe', name: 'Speeches', n: 9, icon: 'mark-mint', w: ['Exhort', 'Strongly urge someone to act.'] },
+  { id: 'nov', name: 'Novels', n: 33, icon: 'mark-peach', w: ['Penumbra', 'A partly shaded outer edge.'] },
+  { id: 'trv', name: 'Travel', n: 0, icon: 'mark-aqua', w: ['', ''] },
+];
+const byId = id => COLLS.find(c => c.id === id);
+const idx = id => COLLS.findIndex(c => c.id === id);
+const fmt = n => n.toLocaleString('en-US');
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const ic = {
+  back: '<svg class="g" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  dots: '<svg class="g" viewBox="0 0 24 24" style="stroke-width:3.2"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>',
+  edit: '<svg class="g" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+};
+const H = 100, GAP = 10, TOP = 122, BLUR = 8;
+const slot = j => TOP + j * (H + GAP);
+
+let V = 0, S, $, scr;
+function fade(el, o, blur) {
+  if (!el) return;
+  el.style.opacity = o;
+  el.style.filter = !blur || o >= 0.999 ? '' : `blur(${((1 - o) * blur).toFixed(2)}px)`;
+}
+
+function rowHTML(c) {
+  if (V === 0) return `<div class="rc centred"><span class="nm">${c.name}</span></div>`;
+  return `<div class="rc marks${V === 2 ? ' sm' : ''}"><img class="ic" src="${IMG[c.icon]}" width="24" height="24" alt=""><span class="nm">${c.name}</span><span class="ct">${fmt(c.n)}</span></div>`;
+}
+function deckFace(c) { return `<div class="fc"><div class="w">${c.w[0]}</div><div class="d">${c.w[1]}</div></div>`; }
+
+function build(i) {
+  if (S && S.raf) cancelAnimationFrame(S.raf);
+  if (S) S.demoTok = null;
+  V = i;
+  document.getElementById('vname').textContent = NAMES[i];
+  document.getElementById('built').textContent = BUILT[i];
+  const nt = document.getElementById('notes');
+  nt.value = NOTES[i] || '';
+  nt.placeholder = `Notes on ${NAMES[i]}…`;
+  S = { p: 0, lead: 'gre', active: false, pinch: null, ptrs: new Map() };
+  const tiles = COLLS.map((c, j) => `<div class="tile ${c.n ? '' : 'empty'}" data-id="${c.id}" style="top:${slot(j)}px">${rowHTML(c)}</div>`).join('');
+  document.getElementById('stage').innerHTML = `<div class="phonebox" id="pbox"><div class="phone" id="phone"><div class="screen" id="scr">
+    <div class="sb"><span>9:41</span><span class="bat"></span></div><div class="island"></div>
+    <div class="slist" id="list"><div class="inner" style="height:${slot(COLLS.length) + 30}px">${tiles}</div></div>
+    <div class="topfade" id="cfade"></div>
+    <div class="topbar ctop" id="ctop"><button class="ckey press" style="left:0">${ic.dots}</button><div class="title">Collections</div><button class="ckey press" style="right:0">${ic.edit}</button></div>
+    <div class="topbar dchrome" id="dtop"><button class="ckey press" id="dback" style="left:0">${ic.back}</button><div class="title" id="dtitle"></div><button class="ckey press" style="right:0">${ic.edit}</button></div>
+    <div class="card" id="card"><div class="face" id="face"></div></div>
+    <div class="bottombar dchrome" id="dbot"><div class="num34" id="count"></div><button class="study press">Study</button></div>
+    <div class="morph" id="morph"><div class="face"><div id="mfc"></div></div><div id="mrow"></div></div>
+    <div class="finger" id="f1"></div><div class="finger" id="f2"></div>
+    <div class="home"></div>
+  </div></div></div>`;
+  $ = id => document.getElementById(id);
+  scr = $('scr');
+  fit(); sync(); render(0); wire();
+}
+function fit() {
+  const box = document.getElementById('pbox');
+  if (!box) return;
+  const s = Math.min(1, (innerHeight - 110) / 832);
+  box.style.width = 395 * s + 'px'; box.style.height = 832 * s + 'px';
+  document.getElementById('phone').style.transform = `scale(${s})`;
+}
+function sync() {
+  const c = byId(S.lead);
+  $('dtitle').textContent = c.name;
+  $('face').innerHTML = deckFace(c);
+  $('mfc').innerHTML = deckFace(c);
+  $('mrow').innerHTML = rowHTML(c);
+  $('count').innerHTML = `<span>3</span><span class="tot">/${fmt(c.n)}</span>`;
+}
+
+function render(p) {
+  const pc = clamp(p), j0 = idx(S.lead);
+  const moving = S.active;
+  const list = $('list');
+  const top0 = slot(j0) - (S.scroll || 0);
+  const shownPage = moving || pc > 0.5 ? 1 : 0;
+  const names = moving ? ss(0.05, 0.55, pc) : 1;
+  $('morph').style.visibility = moving ? 'visible' : 'hidden';
+  $('card').style.visibility = pc > 0.001 ? 'hidden' : 'visible';
+  fade($('dtop'), 1 - ss(0, 0.35, pc), BLUR); fade($('dbot'), 1 - ss(0, 0.35, pc), BLUR);
+  fade($('ctop'), ss(0.55, 1, pc), BLUR); fade($('cfade'), ss(0.05, 0.5, pc));
+  list.style.opacity = shownPage;
+  list.style.pointerEvents = pc > 0.5 ? 'auto' : 'none';
+  let top, h;
+  if (p < 0) { top = TOP; h = 548; $('morph').style.transform = `translateY(${top}px) scale(${1 - p * 0.3})`; $('morph').style.clipPath = ''; }
+  else {
+    top = lerp(TOP, top0, p); h = Math.max(lerp(548, H, p), 60);
+    $('morph').style.transform = `translateY(${top}px)`;
+    $('morph').style.clipPath = `inset(0 0 ${Math.max(0, 548 - h)}px 0 round 28px)`;
+  }
+  fade($('mfc'), 1 - ss(0, 0.4, pc), BLUR);
+  const mrow = $('mrow');
+  mrow.style.transform = `translateY(${h / 2 - H / 2}px)`;
+  fade(mrow, names, BLUR);
+  scr.querySelectorAll('.tile').forEach((t, j) => {
+    const isLead = j === j0;
+    const dy = !moving || isLead ? 0 : j < j0 ? top - top0 : (top + h) - (top0 + H);
+    t.style.transform = dy ? `translateY(${dy}px)` : '';
+    const base = t.classList.contains('empty') ? 0.4 : 1;
+    t.style.opacity = moving ? (isLead ? 0 : names * base) : base;
+    fade(t.querySelector('.rc'), names, BLUR);
+  });
+}
+
+function springTo(target, v0 = 0) {
+  if (S.raf) cancelAnimationFrame(S.raf);
+  S.active = true;
+  const w = 2 * Math.PI / 0.34;
+  let x = S.p, v = v0, last = performance.now();
+  const step = now => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const n = Math.ceil(dt / 0.004), hh = dt / n;
+    for (let k = 0; k < n; k++) { const a = -w * w * (x - target) - 2 * w * v; v += a * hh; x += v * hh; }
+    S.p = x;
+    if (Math.abs(x - target) < 0.0008 && Math.abs(v) < 0.02) {
+      S.p = target; S.active = false; S.raf = null; render(S.p);
+      $('list').style.overflowY = target === 1 ? '' : 'hidden';
+      return;
+    }
+    render(S.p); S.raf = requestAnimationFrame(step);
+  };
+  S.raf = requestAnimationFrame(step);
+}
+function prepare() { S.scroll = $('list').scrollTop; $('list').style.overflowY = 'hidden'; }
+
+const rubber = x => x > 1 ? 1 + 0.5 * (x - 1) / (1 + 4 * (x - 1)) : x < 0 ? -0.5 * -x / (1 - 4 * x) : x;
+function beginPinch() {
+  if (S.p > 0.5 && !S.active) return false;
+  if (S.raf) { cancelAnimationFrame(S.raf); S.raf = null; }
+  if (!S.active) prepare();
+  S.active = true;
+  S.pinch = { p0: S.p, armed: false, hist: [{ t: performance.now(), p: S.p }] };
+  return true;
+}
+function pinchMove(s) {
+  const P = S.pinch; if (!P) return;
+  S.p = rubber(P.p0 + Math.log(s) / Math.log(0.5));
+  const now = performance.now();
+  P.hist.push({ t: now, p: S.p });
+  while (P.hist.length > 2 && now - P.hist[0].t > 100) P.hist.shift();
+  const armed = S.p > (P.armed ? 0.27 : 0.3);
+  if (armed !== P.armed) { P.armed = armed; $('f1').classList.toggle('arm', armed); $('f2').classList.toggle('arm', armed); }
+  render(S.p);
+}
+function endPinch() {
+  const P = S.pinch; if (!P) return;
+  S.pinch = null;
+  const a = P.hist[0], b = P.hist[P.hist.length - 1];
+  const v = b.t - a.t > 8 ? (b.p - a.p) / ((b.t - a.t) / 1000) : 0;
+  springTo((P.armed || v > 1.6) && v > -1 ? 1 : 0, clamp(v, -12, 12));
+}
+function openFrom(id) {
+  if (S.active || S.p < 0.999) return;
+  const c = byId(id); if (!c || !c.n) return;
+  S.lead = id; sync(); prepare(); springTo(0);
+}
+
+function wire() {
+  scr.addEventListener('pointerdown', e => {
+    stopDemo();
+    if (e.pointerType === 'mouse') {
+      if (!e.altKey || e.button !== 0) return;
+      if (!beginPinch()) return;
+      e.preventDefault();
+      S.virt = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      scr.setPointerCapture(e.pointerId);
+      return;
+    }
+    S.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (S.ptrs.size === 2) {
+      const [a, b] = [...S.ptrs.values()];
+      S.base = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      beginPinch();
+    }
+  });
+  scr.addEventListener('pointermove', e => {
+    if (S.virt && e.pointerId === S.virt.id) { pinchMove(Math.exp(-(e.clientY - S.virt.y) / 200)); return; }
+    if (!S.ptrs.has(e.pointerId)) return;
+    S.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (S.pinch && S.ptrs.size >= 2) { const [a, b] = [...S.ptrs.values()]; pinchMove(Math.hypot(a.x - b.x, a.y - b.y) / S.base); }
+  });
+  const up = e => {
+    if (S.virt && e.pointerId === S.virt.id) { S.virt = null; endPinch(); return; }
+    if (!S.ptrs.delete(e.pointerId)) return;
+    if (S.pinch && S.ptrs.size < 2) endPinch();
+  };
+  scr.addEventListener('pointerup', up);
+  scr.addEventListener('pointercancel', up);
+  scr.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault(); stopDemo();
+    if (!S.pinch) { if (!beginPinch()) return; S.ws = 1; }
+    S.ws *= Math.exp(-e.deltaY * 0.012); pinchMove(S.ws);
+    clearTimeout(S.wt); S.wt = setTimeout(endPinch, 140);
+  }, { passive: false });
+  scr.addEventListener('gesturestart', e => { e.preventDefault(); stopDemo(); beginPinch(); });
+  scr.addEventListener('gesturechange', e => { e.preventDefault(); pinchMove(e.scale); });
+  scr.addEventListener('gestureend', e => { e.preventDefault(); endPinch(); });
+  scr.querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => openFrom(t.dataset.id)));
+}
+
+function showFingers(on) { ['f1', 'f2'].forEach(f => { $(f).classList.toggle('on', on); if (!on) $(f).classList.remove('arm'); }); }
+function placeFingers(x, y, d) {
+  const k = d / 2 / Math.SQRT2;
+  $('f1').style.transform = `translate(${x - k}px, ${y + k}px)`;
+  $('f2').style.transform = `translate(${x + k}px, ${y - k}px)`;
+}
+function stopDemo() {
+  if (!S || !S.demoTok) return;
+  S.demoTok = null; showFingers(false);
+  if (S.demoPinching) { S.demoPinching = false; endPinch(); }
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function demo() {
+  const tok = S.demoTok = {}, alive = () => S.demoTok === tok;
+  await wait(500); if (!alive()) return;
+  placeFingers(187.5, 396, 170); showFingers(true);
+  await wait(220); if (!alive()) return;
+  beginPinch(); S.demoPinching = true;
+  await new Promise(res => {
+    const t0 = performance.now(), end = 0.5 - Math.cos(Math.PI * 0.85) / 2;
+    const step = now => {
+      if (!alive()) return res();
+      const t = clamp((now - t0) / 620), e = (0.5 - Math.cos(Math.PI * t * 0.85) / 2) / end;
+      const d = lerp(170, 76, e); placeFingers(187.5, 396, d); pinchMove(d / 170);
+      if (t < 1) requestAnimationFrame(step); else { S.demoPinching = false; endPinch(); res(); }
+    };
+    requestAnimationFrame(step);
+  });
+  await wait(150); showFingers(false);
+  await wait(1300); if (!alive()) return;
+  const t = scr.querySelector('.tile[data-id="lit"]'), r = t.getBoundingClientRect(), sr = scr.getBoundingClientRect(), k = sr.width / 375;
+  const x = (r.left + r.width / 2 - sr.left) / k, y = (r.top + r.height / 2 - sr.top) / k;
+  $('f1').style.transform = `translate(${x}px, ${y}px)`; $('f1').classList.add('on');
+  await wait(180); $('f1').classList.remove('on');
+  if (alive()) { openFrom('lit'); S.demoTok = null; }
+}
+
+const NOTES_KEY = 'vocab.collection-rows.notes';
+let NOTES = [];
+try { NOTES = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'); } catch { NOTES = []; }
+document.getElementById('notes').addEventListener('input', e => {
+  NOTES[V] = e.target.value;
+  try { localStorage.setItem(NOTES_KEY, JSON.stringify(NOTES)); } catch {}
+});
+document.getElementById('copyNotes').onclick = async e => {
+  const text = NAMES.map((n, i) => `${n}: ${(NOTES[i] || '').trim() || '—'}`).join('\n');
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; }
+  setTimeout(() => (b.textContent = 'Copy all notes'), 1200);
+};
+document.getElementById('play').onclick = () => { stopDemo(); build(V); demo(); };
+addEventListener('resize', fit);
+
+const variants = NAMES.map((_, i) => i);
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+function mount(i) {
+  if (S) { stopDemo(); if (S.raf) cancelAnimationFrame(S.raf); S.raf = null; }
+  document.getElementById('stage').innerHTML = '';
+  requestAnimationFrame(() => { build(variants[i]); demo(); });
+}
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  const url = new URL(location);
+  url.searchParams.set('v', i + 1);
+  history.replaceState(null, '', url);
+  mount(i);
+}
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', moveHighlight);
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+const requested = parseInt(new URLSearchParams(location.search).get('v'), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+</script>
+</body>
+</html>
