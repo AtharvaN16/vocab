@@ -4,6 +4,7 @@ import SwiftData
 struct MenuView: View {
     @Binding var selected: DeckScope?
     var startOnCollections = false
+    var startOnEditCollections = false
     var notify: (String) -> Void = { _ in }
 
     @Environment(\.modelContext) private var context
@@ -38,7 +39,9 @@ struct MenuView: View {
         .animation(.spring(duration: 0.3, bounce: 0), value: page)
         .sensoryFeedback(.selection, trigger: picks)
         .sensoryFeedback(.impact(weight: .medium), trigger: holds)
-        .onAppear { if startOnCollections { page = .collections } }
+        .onAppear {
+            if startOnEditCollections { page = .editCollections } else if startOnCollections { page = .collections }
+        }
         .task { WordCollection.ensureDefaults(in: context) }
     }
 
