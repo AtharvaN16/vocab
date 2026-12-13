@@ -1,0 +1,390 @@
+import SwiftUI
+
+struct WordFan: Identifiable, Equatable {
+    let id = UUID()
+    let anchor: CGRect
+    let title: String
+    let titleFrame: CGRect
+    let listTop: CGFloat
+    let words: [String]
+    let current: Int
+    var shown = true
+    var picked: Int?
+}
+
+@Observable @MainActor
+final class WordFanTouch {
+    var finger: CGPoint?
+    var moved = false
+    var hovered: Int?
+    var fieldLit = false
+    var focusRequests = 0
+    var ticks = 0
+}
+
+private struct ScrollSpan: Equatable {
+    var offset: CGFloat = 0
+    var content: CGFloat = 0
+    var container: CGFloat = 0
+    var maxOffset: CGFloat { max(0, content - container) }
+}
+
+private final class FanGeometry {
+    var scroll = ScrollSpan()
+    var listFrame: CGRect = .zero
+    var fieldFrame: CGRect = .zero
+    var lastStep: Date?
+}
+
+private struct FanTracker: View {
+    let touch: WordFanTouch
+    let move: (CGPoint?) -> Void
+    let step: (Date) -> Void
+
+    var body: some View {
+        TimelineView(.animation(paused: touch.finger == nil)) { context in
+            Color.clear.onChange(of: context.date) { _, date in step(date) }
+        }
+        .onChange(of: touch.finger) { _, finger in move(finger) }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+func deckCounterText(i: Int, count: Int) -> Text {
+    Text("\(Text(verbatim: (i + 1).formatted()).foregroundStyle(.ink))\(Text(verbatim: "/" + count.formatted()).foregroundStyle(.ink3))")
+}
+
+struct WordFanOverlay: View {
+    let fan: WordFan
+    let touch: WordFanTouch
+    let close: () -> Void
+    let pick: (Int) -> Void
+    @State private var appeared = false
+    @State private var query = ""
+    @State private var position: ScrollPosition
+    @State private var geo = FanGeometry()
+    @State private var keyboard: CGFloat = 0
+    @FocusState private var focused: Bool
+    @Environment(\.pageCover) private var pageCover
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let font = Font.system(size: 22, weight: .semibold)
+    private static let rowHeight: CGFloat = 44
+    private static let padTop: CGFloat = 40
+    private static let padBottom: CGFloat = 20
+    private static let key: CGFloat = 48
+    private static let gap: CGFloat = 8
+    private static let edge: CGFloat = 24
+
+    init(fan: WordFan, touch: WordFanTouch, close: @escaping () -> Void, pick: @escaping (Int) -> Void) {
+        self.fan = fan
+        self.touch = touch
+        self.close = close
+        self.pick = pick
+        _position = State(initialValue: ScrollPosition(id: fan.current, anchor: UnitPoint(x: 0, y: 0.55)))
+    }
+
+    private var visible: Bool { appeared && fan.shown }
+    private var choosing: Bool { visible && fan.picked == nil }
+    private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
+
+    private var shown: [Int] {
+        let q = trimmed
+        guard !q.isEmpty else { return Array(fan.words.indices) }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        let hits = fan.words.indices.filter { fan.words[$0].range(of: q, options: options) != nil }
+        let starts = hits.filter { fan.words[$0].range(of: q, options: options.union(.anchored)) != nil }
+        return starts + hits.filter { !starts.contains($0) }
+    }
+
+    private var display: [Int] { trimmed.isEmpty ? shown : shown.reversed() }
+
+    var body: some View {
+        let shown = self.shown
+        let display = trimmed.isEmpty ? shown : shown.reversed()
+        GeometryReader { geo in
+            let box = geo.frame(in: .global)
+            let rowMid = fan.anchor.midY - box.minY
+            let lift = keyboard > 0 ? min(0, box.height - keyboard - 8 - (rowMid + Self.key / 2)) : 0
+            let listTop = fan.listTop - box.minY
+            let listHeight = max(Self.rowHeight, rowMid + lift - Self.key / 2 - 32 - listTop)
+            let left = fan.anchor.minX - box.minX
+            let barWidth = box.width - left - Self.edge - Self.key - Self.gap
+            ZStack(alignment: .topLeading) {
+                ZStack {
+                    if visible {
+                        StandInFog()
+                            .contentShape(Rectangle())
+                            .onTapGesture(perform: close)
+                            .accessibilityHidden(true)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.strongEaseOut(0.35), value: visible)
+                list(display, first: shown.first, height: listHeight)
+                    .frame(width: box.width, height: listHeight)
+                    .offset(y: listTop)
+                Text(fan.title)
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(.ink)
+                    .lineLimit(1)
+                    .frame(width: fan.titleFrame.width + 1)
+                    .position(x: fan.titleFrame.midX - box.minX, y: fan.titleFrame.midY - box.minY)
+                    .allowsHitTesting(false)
+                    .accessibilityAddTraits(.isHeader)
+                counterStandIn
+                    .frame(width: 240, alignment: .leading)
+                    .position(x: left + 120, y: rowMid)
+                bottomRow(barWidth: barWidth)
+                    .offset(x: left, y: rowMid - Self.key / 2 + lift)
+                    .animation(.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500), value: lift)
+            }
+        }
+        .ignoresSafeArea()
+        .onAppear { appeared = true }
+        .onChange(of: visible, initial: true) { _, v in
+            withAnimation(.strongEaseOut(0.35)) { pageCover?(v ? .standard : nil) }
+            if !v { focused = false }
+        }
+        .onChange(of: touch.focusRequests) { focused = true }
+        .onChange(of: trimmed) { _, q in
+            touch.hovered = nil
+            if q.isEmpty { position.scrollTo(id: fan.current, anchor: UnitPoint(x: 0, y: 0.55)) }
+            else { position.scrollTo(edge: .bottom) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
+            guard let end = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            keyboard = max(0, KeyWindow.metrics.size.height - end.minY)
+        }
+        .background(FanTracker(touch: touch, move: { track($0, haptic: true) }, step: scrollStep))
+        .sensoryFeedback(.impact(weight: .medium), trigger: appeared) { _, now in now }
+        .sensoryFeedback(.selection, trigger: touch.ticks)
+        .sensoryFeedback(.selection, trigger: touch.fieldLit) { _, now in now }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+    }
+
+    private var counterStandIn: some View {
+        deckCounterText(i: fan.picked ?? fan.current, count: fan.words.count)
+            .font(.system(size: 34, weight: .bold).monospacedDigit())
+            .contentTransition(.identity)
+            .scaleEffect(reduceMotion ? 1 : !appeared ? 0.94 : fan.shown ? 0.6 : 1, anchor: .leading)
+            .offset(x: visible && !reduceMotion ? 8 : 0)
+            .blur(radius: visible && !reduceMotion ? 4 : 0)
+            .opacity(visible ? 0 : 1)
+            .animation(visible ? .strongEaseOut(0.28) : .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.12), value: visible)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private func bottomRow(barWidth: CGFloat) -> some View {
+        HStack(spacing: Self.gap) {
+            Button(action: close) {
+                ZStack {
+                    Circle().fill(Theme.control)
+                    PlusCloseGlyph(morph: 1).foregroundStyle(Color.ink)
+                }
+                .frame(width: Self.key, height: Self.key)
+                .contentShape(Circle())
+            }
+            .buttonStyle(PressStyle())
+            .scaleEffect(visible || reduceMotion ? 1 : 0.9)
+            .opacity(visible ? 1 : 0)
+            .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04)
+                       : .easeOut(duration: 0.18).delay(reduceMotion ? 0 : 0.12), value: visible)
+            .allowsHitTesting(choosing)
+            .accessibilityLabel("Close")
+            searchBar(width: barWidth)
+        }
+    }
+
+    private func searchBar(width: CGFloat) -> some View {
+        let grown = visible || reduceMotion
+        return HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.ink)
+            TextField("", text: $query, prompt: Text("Search \(fan.words.count) \(fan.words.count == 1 ? "word" : "words")").foregroundStyle(.ink4))
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(.ink)
+                .focused($focused)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .onSubmit {
+                    if !trimmed.isEmpty, let first = shown.first { pick(first) }
+                }
+        }
+        .padding(.horizontal, 18)
+        .frame(width: width, height: Self.key, alignment: .leading)
+        .background(touch.fieldLit ? Theme.highlight : Theme.control, in: Capsule())
+        .clipShape(LeadingCapsule(width: grown ? width : Self.key))
+        .animation(visible ? .strongEaseOut(0.38).delay(reduceMotion ? 0 : 0.08) : .strongEaseOut(0.24), value: visible)
+        .opacity(visible ? 1 : 0)
+        .animation(visible ? .strongEaseOut(0.38).delay(reduceMotion ? 0 : 0.08)
+                   : .easeOut(duration: 0.1).delay(reduceMotion ? 0 : 0.14), value: visible)
+        .animation(.linear(duration: 0.12), value: touch.fieldLit)
+        .frame(width: width, alignment: .leading)
+        .contentShape(Capsule())
+        .onTapGesture { focused = true }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [geo] in geo.fieldFrame = $0 }
+        .allowsHitTesting(choosing)
+    }
+
+    private func list(_ display: [Int], first: Int?, height: CGFloat) -> some View {
+        let below = Int(height * 0.45 / Self.rowHeight)
+        let anchor = (display.firstIndex(of: fan.current) ?? 0) + below
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if display.isEmpty {
+                    Text("No words")
+                        .font(Self.font)
+                        .foregroundStyle(.ink5)
+                        .padding(.leading, Self.edge)
+                        .frame(height: Self.rowHeight)
+                }
+                ForEach(Array(display.enumerated()), id: \.element) { k, j in
+                    row(j, first: j == first && !trimmed.isEmpty, rank: max(0, anchor - k))
+                }
+            }
+            .scrollTargetLayout()
+            .padding(.top, Self.padTop)
+            .padding(.bottom, Self.padBottom)
+            .frame(minHeight: height, alignment: .bottom)
+        }
+        .scrollPosition($position, anchor: UnitPoint(x: 0, y: 0.55))
+        .scrollIndicators(.hidden)
+        .onScrollGeometryChange(for: ScrollSpan.self) { g in
+            ScrollSpan(offset: g.contentOffset.y + g.contentInsets.top, content: g.contentSize.height,
+                       container: g.containerSize.height)
+        } action: { [geo] _, s in
+            geo.scroll = s
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [geo] in geo.listFrame = $0 }
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(stops: EasedFade.fadeIn, startPoint: .top, endPoint: .bottom).frame(height: 88)
+                Color.black
+                LinearGradient(stops: EasedFade.fadeOut, startPoint: .top, endPoint: .bottom).frame(height: 28)
+            }
+        }
+        .allowsHitTesting(choosing)
+    }
+
+    private func row(_ j: Int, first: Bool, rank: Int) -> some View {
+        let on = choosing || (visible && fan.picked == j)
+        let lit = touch.hovered == j
+        let anyLit = touch.hovered != nil
+        let bright = lit || fan.picked == j
+            || (!anyLit && fan.picked == nil && (trimmed.isEmpty ? j == fan.current : first))
+        let step = Double(min(rank, 8)) / 8
+        let delay = 0.06 + 0.12 * (1 - (1 - step) * (1 - step))
+        return Button { pick(j) } label: {
+            Text(fan.words[j].capitalizedFirst)
+                .font(Self.font)
+                .foregroundStyle(bright ? Color.ink : Color.ink4)
+                .animation(.linear(duration: 0.12), value: bright)
+                .lineLimit(1)
+                .padding(.leading, Self.edge)
+                .padding(.trailing, 40)
+                .frame(height: Self.rowHeight)
+                .offset(x: lit ? 6 : 0)
+                .animation(.spring(duration: 0.2, bounce: 0), value: lit)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .id(j)
+        .modifier(FanEntrance(on: on, shown: on || reduceMotion, delay: reduceMotion ? 0 : delay,
+                              exit: fan.picked == nil ? 0.18 : 0.12))
+        .accessibilityAddTraits(j == fan.current ? .isSelected : [])
+    }
+
+    private func rowAt(_ y: CGFloat) -> Int? {
+        let listFrame = geo.listFrame, scroll = geo.scroll
+        guard listFrame.height > 0, y >= listFrame.minY, y <= listFrame.maxY else { return nil }
+        let display = self.display
+        let content = max(scroll.content, scroll.container)
+        let lead = content - Self.padBottom - CGFloat(max(display.count, 1)) * Self.rowHeight
+        let top = max(Self.padTop, lead)
+        let k = Int(((y - listFrame.minY + scroll.offset - top) / Self.rowHeight).rounded(.down))
+        return k >= 0 && k < display.count ? display[k] : nil
+    }
+
+    private func track(_ finger: CGPoint?, haptic: Bool) {
+        guard let finger, choosing else {
+            if touch.hovered != nil { touch.hovered = nil }
+            if touch.fieldLit { touch.fieldLit = false }
+            return
+        }
+        let onField = touch.moved && geo.fieldFrame.insetBy(dx: 0, dy: -6).contains(finger)
+        if touch.fieldLit != onField { touch.fieldLit = onField }
+        let hit = onField ? nil : rowAt(finger.y)
+        if touch.hovered != hit {
+            touch.hovered = hit
+            if haptic, hit != nil { touch.ticks += 1 }
+        }
+    }
+
+    private func scrollStep(_ date: Date) {
+        let last = geo.lastStep
+        geo.lastStep = date
+        guard let y = touch.finger?.y, let last, choosing, geo.listFrame.height > 0 else { return }
+        let dt = date.timeIntervalSince(last)
+        guard dt > 0, dt < 0.1 else { return }
+        let top = geo.listFrame.minY, bottom = geo.listFrame.maxY
+        var speed: CGFloat = 0
+        if y >= top && y < top + 72 { speed = -600 * (1 - (y - top) / 72) }
+        else if y > bottom - 44 && y <= bottom { speed = 600 * (1 - (bottom - y) / 44) }
+        guard speed != 0 else { return }
+        let next = min(max(0, geo.scroll.offset + speed * dt), geo.scroll.maxOffset)
+        guard next != geo.scroll.offset else { return }
+        position.scrollTo(y: next)
+        geo.scroll.offset = next
+        track(touch.finger, haptic: false)
+    }
+}
+
+nonisolated private struct LeadingCapsule: Shape {
+    var width: CGFloat
+
+    var animatableData: CGFloat {
+        get { width }
+        set { width = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let w = min(max(width, rect.height), rect.width)
+        return Capsule().path(in: CGRect(x: rect.minX, y: rect.minY, width: w, height: rect.height))
+    }
+}
+
+private struct FanEntrance: ViewModifier {
+    let on: Bool
+    let shown: Bool
+    let delay: Double
+    let exit: Double
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(on ? 1 : 0)
+            .blur(radius: shown ? 0 : 6)
+            .offset(y: shown ? 0 : 12)
+            .animation(on ? .spring(duration: 0.35, bounce: 0).delay(delay) : .easeOut(duration: exit), value: on)
+    }
+}
+
+struct WordFanHost: ViewModifier {
+    let fan: WordFan?
+    let touch: WordFanTouch
+    let close: () -> Void
+    let pick: (Int) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .pageOverlay(item: fan) { fan in
+                WordFanOverlay(fan: fan, touch: touch, close: close, pick: pick)
+            }
+    }
+}
