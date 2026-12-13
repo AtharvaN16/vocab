@@ -20,6 +20,8 @@ final class WordFanTouch {
     var fieldLit = false
     var focusRequests = 0
     var ticks = 0
+    var fan: WordFan?
+    var holding = false
 }
 
 private struct ScrollSpan: Equatable {
@@ -66,6 +68,7 @@ struct WordFanOverlay: View {
     @State private var geo = FanGeometry()
     @State private var results: Results
     @State private var keyboard: CGFloat = 0
+    @State private var fieldReady = false
     @FocusState private var focused: Bool
     @Environment(\.pageCover) private var pageCover
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -156,11 +159,15 @@ struct WordFanOverlay: View {
         }
         .ignoresSafeArea()
         .onAppear { appeared = true }
+        .task {
+            try? await Task.sleep(for: .seconds(0.5))
+            fieldReady = true
+        }
         .onChange(of: visible, initial: true) { _, v in
             withAnimation(.strongEaseOut(0.35)) { pageCover?(v ? .standard : nil) }
             if !v { focused = false }
         }
-        .onChange(of: touch.focusRequests) { focused = true }
+        .onChange(of: touch.focusRequests) { focusField() }
         .onChange(of: trimmed) { _, q in
             results = Self.match(fan.words, q)
             touch.hovered = nil
@@ -177,6 +184,15 @@ struct WordFanOverlay: View {
         .sensoryFeedback(.selection, trigger: touch.fieldLit) { _, now in now }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
+    }
+
+    private var prompt: String {
+        "Search \(fan.words.count.formatted()) \(fan.words.count == 1 ? "word" : "words")"
+    }
+
+    private func focusField() {
+        fieldReady = true
+        DispatchQueue.main.async { focused = true }
     }
 
     private var counterStandIn: some View {
@@ -219,16 +235,24 @@ struct WordFanOverlay: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(.ink)
-            TextField("", text: $query, prompt: Text("Search \(fan.words.count.formatted()) \(fan.words.count == 1 ? "word" : "words")").foregroundStyle(.ink4))
-                .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(.ink)
-                .focused($focused)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .onSubmit {
-                    if !trimmed.isEmpty, let first = shown.first { pick(first) }
-                }
+            if fieldReady {
+                TextField("", text: $query, prompt: Text(prompt).foregroundStyle(.ink4))
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(.ink)
+                    .focused($focused)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .onSubmit {
+                        if !trimmed.isEmpty, let first = shown.first { pick(first) }
+                    }
+            } else {
+                Text(prompt)
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(.ink4)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .padding(.horizontal, 18)
         .frame(width: width, height: Self.key, alignment: .leading)
@@ -241,7 +265,7 @@ struct WordFanOverlay: View {
         .animation(.linear(duration: 0.12), value: touch.fieldLit)
         .frame(width: width, alignment: .leading)
         .contentShape(Capsule())
-        .onTapGesture { focused = true }
+        .onTapGesture(perform: focusField)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [geo] in geo.fieldFrame = $0 }
         .allowsHitTesting(choosing)
     }
@@ -294,25 +318,11 @@ struct WordFanOverlay: View {
             || (!anyLit && fan.picked == nil && (trimmed.isEmpty ? j == fan.current : first))
         let step = Double(min(rank, 8)) / 8
         let delay = 0.06 + 0.12 * (1 - (1 - step) * (1 - step))
-        return Button { pick(j) } label: {
-            Text(fan.words[j].capitalizedFirst)
-                .font(Self.font)
-                .foregroundStyle(bright ? Color.ink : Color.ink4)
-                .animation(.linear(duration: 0.12), value: bright)
-                .lineLimit(1)
-                .padding(.leading, Self.edge)
-                .padding(.trailing, 40)
-                .frame(height: Self.rowHeight)
-                .offset(x: lit ? 6 : 0)
-                .animation(.spring(duration: 0.2, bounce: 0), value: lit)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .id(j)
-        .modifier(FanEntrance(on: on, shown: on || reduceMotion, delay: reduceMotion ? 0 : delay,
-                              exit: fan.picked == nil ? 0.18 : 0.12))
-        .accessibilityAddTraits(j == fan.current ? .isSelected : [])
+        return FanRow(text: fan.words[j].capitalizedFirst, bright: bright, lit: lit, on: on,
+                      shown: on || reduceMotion, delay: reduceMotion ? 0 : delay,
+                      exit: fan.picked == nil ? 0.18 : 0.12, current: j == fan.current) { pick(j) }
+            .equatable()
+            .id(j)
     }
 
     private func rowAt(_ y: CGFloat) -> Int? {
@@ -389,15 +399,71 @@ private struct FanEntrance: ViewModifier {
     }
 }
 
+private struct FanRow: View, Equatable {
+    let text: String
+    let bright: Bool
+    let lit: Bool
+    let on: Bool
+    let shown: Bool
+    let delay: Double
+    let exit: Double
+    let current: Bool
+    let action: () -> Void
+
+    static func == (a: FanRow, b: FanRow) -> Bool {
+        a.text == b.text && a.bright == b.bright && a.lit == b.lit && a.on == b.on && a.shown == b.shown
+            && a.delay == b.delay && a.exit == b.exit && a.current == b.current
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Text(text)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(bright ? Color.ink : Color.ink4)
+                .animation(.linear(duration: 0.12), value: bright)
+                .lineLimit(1)
+                .padding(.leading, 24)
+                .padding(.trailing, 40)
+                .frame(height: 44)
+                .offset(x: lit ? 6 : 0)
+                .animation(.spring(duration: 0.2, bounce: 0), value: lit)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .modifier(FanEntrance(on: on, shown: shown, delay: delay, exit: exit))
+        .accessibilityAddTraits(current ? .isSelected : [])
+    }
+}
+
+struct FanHidden: ViewModifier {
+    let touch: WordFanTouch
+
+    func body(content: Content) -> some View {
+        content.opacity(touch.fan == nil ? 1 : 0)
+    }
+}
+
+struct CounterHoldLook: ViewModifier {
+    let touch: WordFanTouch
+
+    func body(content: Content) -> some View {
+        let holding = touch.holding && touch.fan == nil
+        content
+            .scaleEffect(holding ? 0.94 : 1, anchor: .leading)
+            .animation(holding ? .linear(duration: 0.35) : .strongEaseOut(0.12), value: holding)
+            .opacity(touch.fan == nil ? 1 : 0)
+    }
+}
+
 struct WordFanHost: ViewModifier {
-    let fan: WordFan?
     let touch: WordFanTouch
     let close: () -> Void
     let pick: (Int) -> Void
 
     func body(content: Content) -> some View {
         content
-            .pageOverlay(item: fan) { fan in
+            .pageOverlay(item: touch.fan) { fan in
                 WordFanOverlay(fan: fan, touch: touch, close: close, pick: pick)
             }
     }
