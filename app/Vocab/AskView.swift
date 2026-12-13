@@ -334,12 +334,21 @@ struct AskView: View {
             if !Task.isCancelled { revealing = true }
         }
         .pageOverlay(item: job) { job in
-            GenerateStage(job: job,
-                          onLanded: {
-                              pillStates[job.tag.id] = .added
-                              landedCount += 1
-                          },
-                          onDone: { self.job = nil })
+            if job.tag.kind == .word {
+                SearchWordStage(pick: SearchPick(text: job.tag.payload), onAsk: nil,
+                                onDone: {
+                                    if pillStates[job.tag.id] == .generating { pillStates[job.tag.id] = nil }
+                                    self.job = nil
+                                },
+                                onAdded: { _ in pillStates[job.tag.id] = .added })
+            } else {
+                GenerateStage(job: job,
+                              onLanded: {
+                                  pillStates[job.tag.id] = .added
+                                  landedCount += 1
+                              },
+                              onDone: { self.job = nil })
+            }
         }
         .simultaneousGesture(pullGesture, including: onPull == nil ? .none : job == nil ? .all : .subviews)
         .accessibilityAction(named: "Close Ask AI") { onClose?() }
@@ -740,12 +749,6 @@ struct AskView: View {
         pillStates[tag.id] = .generating
         let new = GenerateJob(tag: tag, hostWord: word?.text ?? "")
         job = new
-        guard tag.kind == .word else { return }
-        Task {
-            guard let entry = try? await Wiktionary.resolve(tag.payload), job?.id == new.id,
-                  let sense = SenseRanker.primary(entry.senses, tags: entry.details?.senseTags) else { return }
-            job?.body = sense.definition
-        }
     }
 
     private func ask(_ raw: String, fresh: Bool = false) {

@@ -303,9 +303,9 @@ struct CardFace: View {
 
     init(title: String, definition: String?, definitionIn: Double = 1,
          loading: Double = 0, alsoMeans: [String] = [], moreCount: Int = 0, searched: String? = nil,
-         restingLight: Bool = false) {
+         restingLight: Bool = false, surface: Bool = true) {
         word = nil
-        surface = true
+        self.surface = surface
         self.title = title
         self.definition = definition
         self.definitionIn = definitionIn
@@ -558,11 +558,12 @@ private struct DefinitionSkeleton: View {
 
 private struct Arriving: ViewModifier {
     let on: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func body(content: Content) -> some View {
         content
             .opacity(on)
-            .blur(radius: 6 * (1 - on))
-            .offset(y: 8 * (1 - on))
+            .blur(radius: reduceMotion ? 0 : 6 * (1 - on))
+            .offset(y: reduceMotion ? 0 : 8 * (1 - on))
     }
 }
 
