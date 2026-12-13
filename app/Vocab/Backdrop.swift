@@ -50,11 +50,14 @@ final class PageOverlays {
         let id: UUID
         var view: AnyView
         var covering: Backdrop.Depth?
+        var amount = 1.0
     }
 
     private(set) var items: [Item] = []
 
     var covering: Backdrop.Depth? { items.compactMap(\.covering).max() }
+
+    var coverAmount: Double { items.filter { $0.covering != nil }.map(\.amount).max() ?? 1 }
 
     func show(_ id: UUID, _ view: AnyView) {
         if let i = items.firstIndex(where: { $0.id == id }) { items[i].view = view }
@@ -69,10 +72,17 @@ final class PageOverlays {
         guard let i = items.firstIndex(where: { $0.id == id }), items[i].covering != depth else { return }
         items[i].covering = depth
     }
+
+    func fade(_ id: UUID, _ amount: Double) {
+        guard let i = items.firstIndex(where: { $0.id == id }), items[i].amount != amount else { return }
+        items[i].amount = amount
+    }
 }
 
 extension EnvironmentValues {
     @Entry var pageCover: (@MainActor (Backdrop.Depth?) -> Void)? = nil
+
+    @Entry var pageCoverAmount: (@MainActor (Double) -> Void)? = nil
 
     @Entry var pageObscured = false
 }
@@ -101,10 +111,11 @@ private struct PageOverlayHost: ViewModifier {
         let shown = covering ?? depth
         ZStack {
             content
-                .modifier(Fogged(p: covering == nil ? 0 : 1, depth: shown))
+                .modifier(Fogged(p: covering == nil ? 0 : overlays.coverAmount, depth: shown))
             ForEach(overlays.items) { item in
                 item.view
                     .environment(\.pageCover) { [overlays] d in overlays.cover(item.id, d) }
+                    .environment(\.pageCoverAmount) { [overlays] a in overlays.fade(item.id, a) }
                     .transition(.opacity)
             }
         }

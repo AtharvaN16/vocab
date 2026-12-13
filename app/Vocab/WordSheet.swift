@@ -157,131 +157,482 @@ struct WordSheet: View {
 
 struct SearchWordStage: View {
     let pick: SearchPick
-    let onAsk: (String) -> Void
+    var onAsk: ((String) -> Void)?
     let onDone: () -> Void
     var onSaved: () -> Void = {}
     var onAdded: (Word) -> Void = { _ in }
 
     @Environment(\.modelContext) private var context
+    @Environment(\.pageCover) private var pageCover
+    @Environment(\.pageCoverAmount) private var pageCoverAmount
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var saved: [Word]
     @Query(sort: WordCollection.userOrder) private var collections: [WordCollection]
 
-    @State private var job: GenerateJob
     @State private var senses: [Sense] = []
     @State private var details: WordDetails?
     @State private var headword: String
-    @State private var exit: StageExit?
+    @State private var searched: String?
+    @State private var choices: [Sense] = []
+    @State private var message: String?
+    @State private var index = 0
+    @State private var target = 0
+    @State private var swap: Task<Void, Never>?
     @State private var wasSaved = false
     @State private var adds = 0
+    @State private var flips = 0
 
-    init(pick: SearchPick, onAsk: @escaping (String) -> Void, onDone: @escaping () -> Void,
+    @State private var start = Date.now
+    @State private var landedAt: Date?
+    @State private var settled = false
+    @State private var open = false
+    @State private var risen = false
+    @State private var landed = false
+    @State private var paper = false
+    @State private var split = false
+    @State private var meaningIn = 0.0
+    @State private var footIn = 0.0
+    @State private var bloom = 0
+    @State private var added = false
+    @State private var chosen: Choice?
+    @State private var closing = false
+    @State private var drag: CGFloat = 0
+    @State private var reach = Reach()
+    @State private var tilt = Bool.random() ? 7.0 : -7.0
+
+    private static let minimumWait = 1.6
+    private static let fogLift = Animation.easeInOut(duration: 0.7)
+    private static let waitTop: CGFloat = 100
+    private static let fullTop: CGFloat = 84
+    private static let waitGap: CGFloat = 90
+    private static let fullGap: CGFloat = 64
+    private static let labelTop: CGFloat = 42
+    private static let mostChoices = 4
+    private static let waitScale: CGFloat = 0.52
+    private static let fullScale: CGFloat = 0.72
+    private static let inset: CGFloat = 8
+    private static let button: CGFloat = 52
+    private static let lift = (0.16 - Theme.cardGrey) / (1 - Theme.cardGrey)
+    private static let bloomSize: CGFloat = 544
+    private static let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
+
+    init(pick: SearchPick, onAsk: ((String) -> Void)?, onDone: @escaping () -> Void,
          onSaved: @escaping () -> Void = {}, onAdded: @escaping (Word) -> Void = { _ in }) {
-        self.onAdded = onAdded
         self.pick = pick
         self.onAsk = onAsk
         self.onDone = onDone
         self.onSaved = onSaved
-        _job = State(initialValue: GenerateJob(tag: PillTag(kind: .word, payload: pick.text), hostWord: ""))
+        self.onAdded = onAdded
         _headword = State(initialValue: pick.text)
     }
 
+    private var meaning: String? {
+        guard landed else { return nil }
+        return choices.indices.contains(index) ? choices[index].definition : message
+    }
+
+    private var footText: String? {
+        let parts = [searched.map { "from \($0)" }, choices.count > 1 ? "+\(choices.count - 1) more" : nil]
+        let text = parts.compactMap { $0 }.joined(separator: " · ")
+        return text.isEmpty ? nil : text
+    }
+
     var body: some View {
-        GenerateStage(job: job, actions: AnyView(actions), actionsHeight: 56,
-                      back: AnyView(backButton), exit: exit,
-                      onDismiss: { exit = .drop },
-                      onLanded: {}, onDone: onDone)
-            .sensoryFeedback(.success, trigger: adds)
-            .onAppear { wasSaved = saved.contains { $0.text.lowercased() == pick.text.lowercased() } }
-            .task { await load() }
-    }
-
-    private var backButton: some View {
-        Button { exit = .drop } label: {
-            Text("Back")
-                .font(.system(size: 19, weight: .semibold))
-                .foregroundStyle(Color.ink)
-                .padding(.horizontal, 32)
-                .frame(height: 50)
-                .contentShape(Rectangle())
+        GeometryReader { geo in
+            let bottom = geo.safeAreaInsets.bottom
+            let room = geo.size.height + bottom - Self.inset * 2
+            let pad = max(Self.inset, bottom - Self.inset)
+            let width = geo.size.width - Self.inset * 2
+            let cardHeight = (width - 32) * 1.4
+            let grown = landed || reduceMotion
+            let top = landed && !reduceMotion ? Self.fullTop : Self.waitTop
+            let scale = grown ? Self.fullScale : Self.waitScale
+            let height = min(top + cardHeight * scale + (grown ? Self.fullGap : Self.waitGap) + Self.button + pad, room)
+            ZStack(alignment: .bottom) {
+                StandInFog()
+                    .opacity(open && !closing ? fogAmount : 0)
+                    .animation(closing ? Self.fogLift : nil, value: closing)
+                    .allowsHitTesting(!closing)
+                    .contentShape(Rectangle())
+                    .onTapGesture { close() }
+                    .accessibilityHidden(true)
+                sheet(width: width, height: height, pad: pad, top: top, scale: scale)
+                    .padding(.bottom, Self.inset)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .ignoresSafeArea(.container, edges: .bottom)
         }
-        .buttonStyle(PressStyle())
+        .sensoryFeedback(.success, trigger: adds)
+        .sensoryFeedback(.selection, trigger: flips)
+        .onAppear(perform: appear)
+        .task { await load() }
+        .onDisappear { swap?.cancel() }
     }
 
-    private var actions: some View {
-        HStack(spacing: 12) {
-            Button {
-                exit = .fade
-                onAsk(headword)
-            } label: {
-                row("Ask AI", ink: .ink, fill: Theme.control) { AISparkle(size: 20) }
+    private func sheet(width: CGFloat, height: CGFloat, pad: CGFloat, top: CGFloat, scale: CGFloat) -> some View {
+        let cardWidth = width - 32
+        let cardHeight = cardWidth * 1.4
+        let center = top + cardHeight * scale / 2
+        let fullCenter = Self.fullTop + cardHeight * Self.fullScale / 2
+        let below = height + 12 - top
+        reach.travel = height + 48
+        let shown = open && !closing
+        return ZStack(alignment: .top) {
+            ZStack(alignment: .top) {
+                bloomLight
+                    .offset(y: (reduceMotion ? center : fullCenter) - Self.bloomSize / 2)
+                card(width: cardWidth, height: cardHeight, scale: scale)
+                    .rotationEffect(.degrees(risen || reduceMotion ? 0 : tilt))
+                    .offset(y: center - cardHeight / 2 + (risen || reduceMotion ? 0 : below))
+                    .opacity(reduceMotion && !risen ? 0 : 1)
+                searching
+                    .padding(.top, Self.labelTop)
+            }
+            .frame(width: width, height: height)
+            .clipped()
+            Capsule()
+                .fill(.tertiary)
+                .frame(width: 36, height: 5)
+                .padding(.top, 9.5)
+                .accessibilityHidden(true)
+            buttons
+                .padding(.horizontal, 16)
+                .padding(.bottom, pad)
+                .frame(width: width, height: height, alignment: .bottom)
+        }
+        .frame(width: width, height: height)
+        .background(Theme.sheet, in: Self.shape)
+        .offset(y: (shown || reduceMotion ? 0 : height + 48) + drag)
+        .opacity(reduceMotion && !shown ? 0 : 1)
+        .gesture(dragToClose)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { close() }
+    }
+
+    private func card(width: CGFloat, height: CGFloat, scale: CGFloat) -> some View {
+        let face = ZStack {
+            Theme.cardShape.fill(.white.opacity(0.045))
+                .opacity(paper ? 0 : 1)
+            ZStack {
+                CardSurface()
+                Color.white.opacity(Self.lift)
+            }
+            .clipShape(Theme.cardShape)
+            .opacity(paper ? 1 : 0)
+            Theme.cardShape.strokeBorder(.white.opacity(0.1), lineWidth: 1.5 / scale)
+            CardFace(title: headword, definition: meaning, definitionIn: meaningIn, surface: false)
+                .accessibilityHidden(true)
+        }
+        .overlay(alignment: .bottom) { foot }
+        .frame(width: width, height: height)
+        .contentShape(Theme.cardShape)
+        .onTapGesture(perform: nextMeaning)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([headword, meaning].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityHint(cycles ? "Shows meaning \((index + 1) % choices.count + 1) of \(choices.count)" : "")
+        .accessibilityAddTraits(cycles ? .isButton : [])
+        .scaleEffect(scale)
+        return TimelineView(.animation(paused: !swaying)) { ctx in
+            face.rotationEffect(.degrees(sway(at: ctx.date)))
+        }
+    }
+
+    private var cycles: Bool { landed && choices.count > 1 && !closing && !added }
+
+    private var swaying: Bool { !reduceMotion && !closing && !settled }
+
+    private func sway(at now: Date) -> Double {
+        guard !reduceMotion else { return 0 }
+        let t = now.timeIntervalSince(start)
+        var live = smoothstep(0.55, 1.2, t)
+        if let landedAt { live *= 1 - UnitCurve.strongEaseOut.value(at: min(1, max(0, now.timeIntervalSince(landedAt) / 0.5))) }
+        return 1.1 * live * sin(2 * .pi * (t - 0.55) / 2.6)
+    }
+
+    @ViewBuilder private var foot: some View {
+        if let footText {
+            Text(footText)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.ink4)
+                .opacity(footIn)
+                .padding(.bottom, 28)
+        }
+    }
+
+    private var searching: some View {
+        TimelineView(.animation(paused: landed || reduceMotion)) { ctx in
+            Text("Searching")
+                .font(.headline)
+                .foregroundStyle(AIPacing.shimmer(since: ctx.date.timeIntervalSince(start),
+                                                  base: Theme.aiShimmer, peak: Theme.aiShimmerPeak))
+        }
+        .opacity(landed ? 0 : 1)
+        .blur(radius: landed && !reduceMotion ? 4 : 0)
+        .offset(y: landed && !reduceMotion ? -6 : 0)
+        .animation(.strongEaseOut(0.25), value: landed)
+        .accessibilityHidden(landed)
+    }
+
+    private var bloomLight: some View {
+        RadialGradient(stops: [.init(color: .white, location: 0),
+                               .init(color: .white.opacity(0.42), location: 0.3),
+                               .init(color: .white.opacity(0), location: 0.66)],
+                       center: .center, startRadius: 0, endRadius: Self.bloomSize / 2)
+            .frame(width: Self.bloomSize, height: Self.bloomSize)
+            .keyframeAnimator(initialValue: BloomLight(), trigger: bloom) { content, v in
+                content.opacity(v.opacity).scaleEffect(v.scale)
+            } keyframes: { _ in
+                KeyframeTrack(\.opacity) {
+                    LinearKeyframe(0.14, duration: 0.14, timingCurve: .strongEaseOut)
+                    LinearKeyframe(0, duration: 0.7, timingCurve: .strongEaseOut)
+                }
+                KeyframeTrack(\.scale) {
+                    LinearKeyframe(1.2, duration: 0.8, timingCurve: .strongEaseOut)
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 10) {
+            Button(action: leading) {
+                ZStack {
+                    Text("Cancel")
+                        .opacity(split && onAsk != nil ? 0 : 1)
+                    if onAsk != nil {
+                        Label { Text("Ask AI") } icon: { AISparkle(size: 20) }
+                            .opacity(split ? 1 : 0)
+                    }
+                }
+                .font(.headline)
+                .foregroundStyle(.ink)
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.button)
+                .background(Theme.control, in: Capsule())
+                .contentShape(Capsule())
             }
             .buttonStyle(PressStyle(pressedScale: 0.97))
-            .accessibilityHint("Suggests questions about \(headword)")
-
-            if wasSaved {
-                row("Saved", ink: .ink3, fill: Color.ink.opacity(0.16)) { Image(systemName: "checkmark") }
-            } else {
-                Menu {
-                    Button("Just add") { add(to: nil) }
-                    ForEach(collections) { c in
-                        Button("Add to \(c.name)") { add(to: c) }
-                    }
-                } label: {
-                    row("Add", ink: senses.isEmpty ? .ink4 : Theme.page, fill: senses.isEmpty ? Theme.control : .ink) {
-                        Image(systemName: "plus")
-                    }
-                } primaryAction: {
-                    add(to: nil)
-                }
-                .disabled(senses.isEmpty)
+            .accessibilityLabel(split && onAsk != nil ? "Ask AI" : "Cancel")
+            .allowsHitTesting(chosen == nil)
+            if split {
+                addButton
+                    .allowsHitTesting(chosen == nil)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
         }
     }
 
-    private func row(_ title: String, ink: Color, fill: Color, @ViewBuilder icon: () -> some View) -> some View {
+    @ViewBuilder private var addButton: some View {
+        if wasSaved {
+            capsule("Saved", ink: .ink3, fill: Color.ink.opacity(0.16)) { Image(systemName: "checkmark") }
+        } else if added {
+            capsule("Added", ink: Theme.page, fill: .ink) { Image(systemName: "checkmark") }
+        } else {
+            Menu {
+                Button("Just add") { add(to: nil) }
+                ForEach(collections) { c in
+                    Button("Add to \(c.name)") { add(to: c) }
+                }
+            } label: {
+                capsule("Add", ink: senses.isEmpty ? .ink4 : Theme.page, fill: senses.isEmpty ? Theme.control : .ink) {
+                    Image(systemName: "plus")
+                }
+            } primaryAction: {
+                add(to: nil)
+            }
+            .menuStyle(.button)
+            .buttonStyle(PressStyle(pressedScale: 0.97))
+            .disabled(senses.isEmpty)
+        }
+    }
+
+    private func capsule(_ title: String, ink: Color, fill: Color, @ViewBuilder icon: () -> some View) -> some View {
         HStack(spacing: 8) {
             icon()
             Text(title)
         }
-        .font(.body.weight(.semibold))
+        .font(.headline)
         .foregroundStyle(ink)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(fill, in: Theme.cardActionShape)
-        .contentShape(Theme.cardActionShape)
+        .frame(maxWidth: .infinity)
+        .frame(height: Self.button)
+        .background(fill, in: Capsule())
+        .contentShape(Capsule())
+    }
+
+    private var fogAmount: Double { 1 - min(1, max(0, drag) / reach.travel) }
+
+    private var dragToClose: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { v in
+                guard !closing else { return }
+                let y = v.translation.height
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) {
+                    drag = y > 0 ? y : -2 * sqrt(-y)
+                    pageCoverAmount?(fogAmount)
+                }
+            }
+            .onEnded { v in
+                guard !closing else { return }
+                if v.translation.height > 110 || v.predictedEndTranslation.height > 260 {
+                    close(speed: max(0, v.velocity.height))
+                } else {
+                    withAnimation(.spring(duration: 0.3, bounce: 0)) {
+                        drag = 0
+                        pageCoverAmount?(1)
+                    }
+                }
+            }
+    }
+
+    private func appear() {
+        start = .now
+        #if DEBUG
+        HitchMonitor.shared.trace(3.5)
+        #endif
+        withAnimation(reduceMotion ? .strongEaseOut(0.3) : .drawerOpen) {
+            open = true
+            pageCover?(.standard)
+        }
+        withAnimation(reduceMotion ? .strongEaseOut(0.3).delay(0.1) : .spring(duration: 0.75, bounce: 0.12).delay(0.14)) {
+            risen = true
+        }
     }
 
     private func load() async {
         do {
             let entry = try await Wiktionary.resolve(pick.text)
             let found = entry.senses
+            let tags = entry.details?.senseTags
             details = entry.details
             senses = found
             headword = entry.headword
+            searched = entry.searched
             wasSaved = saved.contains { $0.text.lowercased() == entry.headword.lowercased() }
-            let shown = SenseRanker.rank(found, tags: details?.senseTags).shown
-            let top = Array((shown.isEmpty ? Array(found.prefix(1)) : shown).prefix(2))
-            var next = job
-            next.title = entry.headword
-            next.searched = entry.searched
-            next.alsoMeans = top.dropFirst().map(\.definition)
-            next.moreCount = max(0, Set(found.map(\.definition)).count - top.count)
-            next.body = top.first?.definition ?? "No definition found."
-            job = next
+            var list: [Sense] = []
+            for s in SenseRanker.rank(found, tags: tags, limit: Self.mostChoices).shown
+            where !list.contains(where: { $0.definition == s.definition }) {
+                list.append(s)
+            }
+            if list.isEmpty, let first = found.first { list = [first] }
+            choices = Array(list.prefix(Self.mostChoices))
+            if list.isEmpty { message = "No definition found." }
         } catch {
-            job.body = "Not in Wiktionary, so it can’t be added yet."
+            message = "Not in Wiktionary, so it can’t be added yet."
+        }
+        await land()
+    }
+
+    private func land() async {
+        let rest = Self.minimumWait - Date.now.timeIntervalSince(start)
+        if rest > 0 { try? await Task.sleep(for: .seconds(rest)) }
+        guard !Task.isCancelled, !closing else { return }
+        landedAt = .now
+        withAnimation(.spring(duration: 0.5, bounce: 0.1)) { landed = true }
+        withAnimation(.strongEaseOut(0.45)) { paper = true }
+        if !reduceMotion { bloom += 1 }
+        withAnimation(.strongEaseOut(0.4).delay(0.2)) { meaningIn = 1 }
+        withAnimation(.strongEaseOut(0.4).delay(0.36)) { footIn = 1 }
+        withAnimation(.strongEaseOut(0.35).delay(0.2)) { split = true }
+        try? await Task.sleep(for: .seconds(0.6))
+        settled = true
+    }
+
+    private func nextMeaning() {
+        guard cycles else { return }
+        target = (target + 1) % choices.count
+        flips += 1
+        withAnimation(.strongEaseOut(0.14)) { meaningIn = 0 }
+        swap?.cancel()
+        swap = Task {
+            try? await Task.sleep(for: .milliseconds(140))
+            guard !Task.isCancelled else { return }
+            index = target
+            withAnimation(.strongEaseOut(0.3)) { meaningIn = 1 }
+        }
+    }
+
+    private func leading() {
+        if split, let onAsk {
+            chosen = .ask
+            onAsk(headword)
+        }
+        close()
+    }
+
+    private func close(speed: CGFloat = 0) {
+        guard !closing else { return }
+        swap?.cancel()
+        #if DEBUG
+        HitchMonitor.shared.trace(1.2)
+        #endif
+        let left = max(1, reach.travel - drag)
+        let motion: Animation = reduceMotion ? .strongEaseOut(0.25)
+            : speed > 0 ? .interpolatingSpring(Spring(duration: 0.4, bounce: 0), initialVelocity: speed / left)
+            : .drawerClose
+        withAnimation(motion) {
+            closing = true
+            drag = 0
+        }
+        withAnimation(Self.fogLift) { pageCover?(nil) }
+        Task {
+            try? await Task.sleep(for: .seconds(0.4))
+            onDone()
         }
     }
 
     private func add(to collection: WordCollection?) {
-        guard !senses.isEmpty, exit == nil else { return }
+        guard !senses.isEmpty, !closing, !added else { return }
         let (word, inserted) = Word.findOrInsert(headword, senses: senses, in: context)
         guard inserted else { return }
         word.details = details
+        if index > 0, choices.indices.contains(index) {
+            word.curated = Self.curated(word, leading: choices[index], tags: details?.senseTags)
+        }
         if let collection { word.collections.append(collection) }
         try? context.save()
         adds += 1
         onAdded(word)
-        exit = .toDeck
         onSaved()
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) { added = true }
+        chosen = .add
+        Task {
+            try? await Task.sleep(for: .seconds(0.5))
+            close()
+        }
     }
+
+    static func curated(_ word: Word, leading sense: Sense, tags: [SenseTag]?) -> Curated {
+        let base = word.curate(tags: tags)
+        let definition = Wiktionary.clean(sense.definition)
+        let lead = CuratedSense(partOfSpeech: sense.partOfSpeech, definition: definition)
+        var c = Curated()
+        c.senses = [lead] + base.senses.filter { $0.definition != definition }.prefix(2)
+        if let ex = sense.examples.first {
+            c.examples.append(CuratedExample(text: Wiktionary.clean(ex), senseID: lead.id))
+        }
+        c.examples += base.examples.filter { e in c.senses.contains { $0.id == e.senseID } }
+        return c
+    }
+}
+
+private enum Choice { case ask, add }
+
+private final class Reach {
+    var travel: CGFloat = 600
+}
+
+private struct BloomLight {
+    var opacity = 0.0
+    var scale: CGFloat = 0.5
+}
+
+private func smoothstep(_ a: Double, _ b: Double, _ x: Double) -> Double {
+    let u = min(1, max(0, (x - a) / (b - a)))
+    return u * u * (3 - 2 * u)
 }
