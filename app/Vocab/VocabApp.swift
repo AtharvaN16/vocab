@@ -18,11 +18,14 @@ struct VocabApp: App {
 
     @ViewBuilder private var root: some View {
         #if DEBUG
-        if BreakUI.enabled {
-            BreakUIRoot { DeckView() }
-        } else {
-            DeckView()
+        Group {
+            if BreakUI.enabled {
+                BreakUIRoot { DeckView() }
+            } else {
+                DeckView()
+            }
         }
+        .background { if TouchSpots.enabled { TouchSpotsHost().allowsHitTesting(false) } }
         #else
         DeckView()
         #endif
