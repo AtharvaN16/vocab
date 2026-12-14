@@ -33,6 +33,15 @@ enum Theme {
 
     static let deleteFill = solidTint(.systemRed, opacity: 0.27)
     static let deleteInk = Color(uiColor: UIColor(red: 1, green: 0.482, blue: 0.447, alpha: 1))
+    static let raisedTop = grey(0.23)
+    static let raisedBottom = grey(0.17)
+    static let holdRing = Color(uiColor: .systemOrange)
+    static let addKey = Color(uiColor: hex(0x1B4429))
+    static let addTick = Color(uiColor: hex(0x5EE08A))
+    static let quizRight = Color(uiColor: hex(0x1F3524))
+    static let quizRightInk = Color(uiColor: .systemGreen)
+    static let quizWrong = Color(uiColor: hex(0x3C2220))
+    static let quizWrongInk = Color(uiColor: .systemRed)
 
     nonisolated static let aiGlowHex: (hi: UInt32, mid: UInt32, low: UInt32) = (0xE0DBF0, 0xA89ACC, 0x8677B4)
 
