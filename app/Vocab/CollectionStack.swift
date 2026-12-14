@@ -49,6 +49,7 @@ final class StackZoom {
     var active = false
     var arms = 0
     var lead: StackLead = .all
+    var nudge: CGSize = .zero
     private(set) var pinching = false
 
     @ObservationIgnored let slots = StackSlots()
@@ -56,6 +57,8 @@ final class StackZoom {
     @ObservationIgnored var leadSlot: CGRect = .zero
     @ObservationIgnored private var pinch: Pinch?
     @ObservationIgnored private var spring: Spring?
+    @ObservationIgnored private var nudgeFrom: CGSize = .zero
+    @ObservationIgnored private var nudgeStart: CFTimeInterval = 0
     @ObservationIgnored private lazy var ticker = StackTicker { [weak self] in self?.tick() }
 
     static let pinchRange: CGFloat = 0.5
@@ -65,6 +68,8 @@ final class StackZoom {
     static let contentIn: ClosedRange<CGFloat> = 0.25...0.65
     static let barIn: ClosedRange<CGFloat> = 0.55...1
     static let spring: Double = 0.34
+    static let nudgeSpring: Double = 0.3
+    private static let staleRelease: CFTimeInterval = 0.05
     private static let armAt: CGFloat = 0.3
     private static let disarmAt: CGFloat = 0.27
     private static let flick: CGFloat = 1.6
@@ -101,11 +106,15 @@ final class StackZoom {
         active = false
     }
 
-    func prepare(lead: StackLead, card: CGRect) {
+    func prepare(lead: StackLead, card: CGRect, nudge: CGSize = .zero) {
         self.lead = lead
         self.card = card
         leadSlot = slots.frames[lead]
             ?? CGRect(x: card.minX, y: card.minY, width: card.width, height: StackMetrics.tileHeight)
+        nudgeFrom = nudge
+        nudgeStart = CACurrentMediaTime()
+        setNudge(nudge)
+        if nudge != .zero { ticker.start() }
     }
 
     func begin() {
@@ -137,7 +146,8 @@ final class StackZoom {
         pinch = nil
         pinching = false
         var velocity: CGFloat = 0
-        if let a = p.samples.first, let b = p.samples.last, b.t - a.t > 0.008 {
+        if let a = p.samples.first, let b = p.samples.last, b.t - a.t > 0.008,
+           CACurrentMediaTime() - b.t < Self.staleRelease {
             velocity = (b.p - a.p) / CGFloat(b.t - a.t)
         }
         let target: CGFloat
@@ -161,8 +171,12 @@ final class StackZoom {
     }
 
     private func tick() {
-        guard var s = spring else { ticker.stop(); return }
         let now = CACurrentMediaTime()
+        stepNudge(now)
+        guard var s = spring else {
+            if nudge == .zero { ticker.stop() }
+            return
+        }
         let dt = min(0.05, now - s.last)
         s.last = now
         let omega = CGFloat(2 * Double.pi / Self.spring)
@@ -187,7 +201,21 @@ final class StackZoom {
 
     private func stopSpring() {
         spring = nil
-        ticker.stop()
+        if nudge == .zero { ticker.stop() }
+    }
+
+    private func stepNudge(_ now: CFTimeInterval) {
+        guard nudge != .zero else { return }
+        let omega = 2 * Double.pi / Self.nudgeSpring
+        let t = now - nudgeStart
+        let k = CGFloat((1 + omega * t) * exp(-omega * t))
+        setNudge(k < 0.002 ? .zero : CGSize(width: nudgeFrom.width * k, height: nudgeFrom.height * k))
+    }
+
+    private func setNudge(_ value: CGSize) {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { nudge = value }
     }
 
     private func set(_ value: CGFloat) {
@@ -564,7 +592,7 @@ struct StackPinch: UIGestureRecognizerRepresentable {
 
 enum StackMorph {
     static func geometry(progress p: CGFloat, zoom: StackZoom) -> CGRect {
-        let card = zoom.card, slot = zoom.leadSlot
+        let card = zoom.card.offsetBy(dx: zoom.nudge.width, dy: zoom.nudge.height), slot = zoom.leadSlot
         guard p >= 0 else { return card }
         let p = min(p, 1)
         let y = card.minY + (slot.minY - card.minY) * p
