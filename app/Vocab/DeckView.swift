@@ -400,8 +400,9 @@ struct DeckView: View {
         wordTouch.holding = false
         titleHolding = false
         if !stack.active {
-            if offset != .zero { withAnimation(.spring(duration: 0.3, bounce: 0)) { offset = .zero } }
-            stack.prepare(lead: StackLead(scope), card: deckRestFrame)
+            let nudge = cardProbe.value
+            if offset != .zero { withAnimation(.spring(duration: StackZoom.nudgeSpring, bounce: 0)) { offset = .zero } }
+            stack.prepare(lead: StackLead(scope), card: deckRestFrame, nudge: nudge)
         }
         stack.begin()
     }
