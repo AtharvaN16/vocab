@@ -32,10 +32,23 @@ struct PageAnswerView: View {
         }
     }
 
-    private func arrive(_ unit: Int) -> ArriveOnce {
+    private func arrive(_ unit: Int, after lead: (unit: Int, hold: Double)? = nil) -> ArriveOnce {
         let r = max(0, unit - base)
-        let delay = Self.stagger[min(r, 5)] + Double(max(0, r - 5)) * 0.01
+        var delay = Self.stagger[min(r, 5)] + Double(max(0, r - 5)) * 0.01
+        if let lead, lead.unit >= base, unit > lead.unit { delay += lead.hold }
         return ArriveOnce(delay: delay, reduceMotion: reduceMotion)
+    }
+
+    private var leadHold: (unit: Int, hold: Double)? {
+        var unit = 0
+        for s in page.sections {
+            if let lead = s.lead {
+                let words = lead.split(whereSeparator: \.isWhitespace).count
+                return (unit, max(0, Double(words) * WordHighlight.step - 0.08))
+            }
+            unit += (s.label == nil ? 0 : 1) + s.items.count
+        }
+        return nil
     }
 
     private static let stagger: [Double] = [0, 0.05, 0.09, 0.12, 0.14, 0.15]
@@ -44,6 +57,7 @@ struct PageAnswerView: View {
         let starts = page.sections.reduce(into: [0]) { acc, s in
             acc.append(acc.last! + (s.lead == nil ? 0 : 1) + (s.label == nil ? 0 : 1) + s.items.count)
         }
+        let lead = leadHold
         return VStack(alignment: .leading, spacing: 36) {
             ForEach(page.sections.indices, id: \.self) { si in
                 let s = page.sections[si]
@@ -62,14 +76,14 @@ struct PageAnswerView: View {
                             .font(.system(size: 15, weight: .semibold))
                             .tracking(-0.1)
                             .foregroundStyle(.ink4)
-                            .modifier(arrive(first + (s.lead == nil ? 0 : 1)))
+                            .modifier(arrive(first + (s.lead == nil ? 0 : 1), after: lead))
                     }
                     if !s.items.isEmpty {
                         let itemStart = first + (s.lead == nil ? 0 : 1) + (s.label == nil ? 0 : 1)
                         VStack(alignment: .leading, spacing: 24) {
                             ForEach(s.items.indices, id: \.self) { ii in
                                 item(s.items[ii])
-                                    .modifier(arrive(itemStart + ii))
+                                    .modifier(arrive(itemStart + ii, after: lead))
                             }
                         }
                     }
@@ -311,6 +325,7 @@ struct WrittenText: View {
 
     @State private var elapsed: Double = 0
     @State private var done = false
+    @State private var faded = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var words: [Int] { WordHighlight.wordMap(plain) }
@@ -322,10 +337,15 @@ struct WrittenText: View {
         text
             .textRenderer(WordHighlight(fill: .clear, elapsed: done || reduceMotion ? WordHighlight.all : elapsed,
                                         words: words))
+            .opacity(reduceMotion && !faded ? 0 : 1)
             .task {
-                guard !reduceMotion, !done else { return }
+                guard !done, !faded else { return }
                 if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
                 guard !Task.isCancelled else { return }
+                if reduceMotion {
+                    withAnimation(.easeOut(duration: 0.2)) { faded = true }
+                    return
+                }
                 withAnimation(.linear(duration: total)) { elapsed = total } completion: { done = true }
             }
     }
@@ -487,7 +507,9 @@ struct AskQuiz: View {
         .animation(pillsIn ? .easeInOut(duration: 0.5).delay(0.1 + Self.gaps[min(i, Self.gaps.count - 1)]) : nil,
                    value: pillsIn)
         .transition(.asymmetric(insertion: .identity,
-                                removal: AnyTransition(.blurReplace).animation(.easeInOut(duration: 0.45))))
+                                removal: AnyTransition.modifier(active: QuizFog(gone: true, blurs: !reduceMotion),
+                                                                identity: QuizFog(gone: false, blurs: !reduceMotion))
+                                    .animation(.easeInOut(duration: 0.45))))
         .accessibilityLabel(right ? "\(item.options[j]), correct" : wrong ? "\(item.options[j]), wrong" : item.options[j])
     }
 
@@ -524,7 +546,7 @@ struct AskQuiz: View {
         .opacity(picked == nil ? 0 : 1)
         .blur(radius: picked != nil || reduceMotion ? 0 : 2)
         .animation(picked == nil ? nil : .easeInOut(duration: 0.35).delay(0.5), value: picked)
-        .allowsHitTesting(picked != nil)
+        .allowsHitTesting(picked != nil && !swapping)
         .accessibilityHidden(picked == nil)
     }
 
@@ -534,6 +556,7 @@ struct AskQuiz: View {
     }
 
     private func advance() {
+        guard !swapping else { return }
         withAnimation(.strongEaseOut(0.15)) { swapping = true }
         Task {
             try? await Task.sleep(for: .seconds(reduceMotion ? 0 : 0.16))
@@ -547,5 +570,15 @@ struct AskQuiz: View {
             withAnimation(.strongEaseOut(0.2)) { swapping = false }
             pillsIn = true
         }
+    }
+}
+
+private struct QuizFog: ViewModifier {
+    let gone: Bool
+    let blurs: Bool
+    func body(content: Content) -> some View {
+        content
+            .opacity(gone ? 0 : 1)
+            .blur(radius: gone && blurs ? 8 : 0)
     }
 }
