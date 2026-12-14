@@ -1679,8 +1679,10 @@ struct DeckView: View {
     private func lessonFingers(words: [Word], i: Int) -> some View {
         if scope?.isLessons == true, study == nil, words.indices.contains(i),
            let gesture = LessonCards.gesture(for: words[i]) {
-            LessonFingers(gesture: gesture, card: deckRestFrame, counter: counterFrame,
-                          playing: !lessonsDone.contains(gesture) && lessonIdle)
+            let learned = lessonsDone.contains(gesture)
+            let hint: DeckGesture = learned ? .next : gesture
+            LessonFingers(gesture: hint, card: deckRestFrame, counter: counterFrame,
+                          playing: lessonIdle && (!learned || i < words.count - 1))
         }
     }
 
