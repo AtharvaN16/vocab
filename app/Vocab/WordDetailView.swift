@@ -3069,7 +3069,7 @@ private struct SectionCard<Content: View>: View {
     }
 }
 
-private struct SectionDots: View {
+struct SectionDots: View {
     let titles: [String]
     let current: Int
     var onPick: (Int) -> Void

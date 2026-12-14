@@ -33,3 +33,12 @@ The deck has many gestures and no signifiers at rest. `docs/explorations/gesture
 ## Naming (2026-12-14)
 
 The collection is shown as "Gestures". The user found "Lessons" too academic and turned down "Gesture tutorial" for the same reason. Code names (`DeckScope.lessons`, `LessonCards`, `LessonPlan`) stay as they are.
+
+## Gestures page in the Menu (2026-12-14)
+
+A "Gestures" row under Collections opens `GesturesPage`, so the gestures can be looked up again after the first start.
+
+- **Layout:** the user picked "Pages" from the picker in `docs/explorations/gestures-page/`. There is one page per `LessonPlan.order` entry: a clip, the gesture's title and its line. The word-page `SectionDots` sit underneath. Pages swipe sideways with native paging.
+- **Clips are real recordings, not faux UI.** They come from an iPhone 18 Pro simulator (`record.sh`, `-seedShowcase -showTouches`), framed in the device bezel by `frame.sh`, and bundled as `gesture-<DeckGesture rawValue>.mp4` (about 1.3 MB in all). The clip background matches `Theme.sheet`. The user rejected faux-UI previews because they looked different from the app.
+- **Playback:** muted, looping (`AVPlayerLooper`). Only the current page plays, and it plays only while the app is active. A page restarts from its first frame when it comes back into view. Tapping a clip pauses it. If Auto-Play Video Previews is off, clips start paused. Each clip fades in once its first frame is ready.
+- **Re-recording:** whenever a gesture's look changes, re-run `record.sh` and `frame.sh`, then copy the results into `app/Vocab/Gestures/`.
