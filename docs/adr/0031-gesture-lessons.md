@@ -1,4 +1,4 @@
-# 0030. Lessons: a collection that teaches the deck's gestures
+# 0031. Lessons: a collection that teaches the deck's gestures
 
 - Status: Accepted
 - Date: 2026-12-14

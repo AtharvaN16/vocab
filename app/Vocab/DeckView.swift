@@ -50,6 +50,7 @@ struct DeckView: View {
     @State private var quizLoading: QuizLoading?
     @State private var quizPending: (scope: DeckScope, queue: [Word])?
     @State private var quizLoadingStart = Date.distantPast
+    @State private var doneArmed = false
     @State private var quizLoadingTask: Task<Void, Never>?
     @State private var flipped = false
     @State private var detailWord: Word?
@@ -417,8 +418,9 @@ struct DeckView: View {
         wordTouch.holding = false
         titleHolding = false
         if !stack.active {
-            if offset != .zero { withAnimation(.spring(duration: 0.3, bounce: 0)) { offset = .zero } }
-            stack.prepare(lead: StackLead(scope), card: deckRestFrame)
+            let nudge = cardProbe.value
+            if offset != .zero { withAnimation(.spring(duration: StackZoom.nudgeSpring, bounce: 0)) { offset = .zero } }
+            stack.prepare(lead: StackLead(scope), card: deckRestFrame, nudge: nudge)
         }
         stack.begin()
     }
@@ -693,6 +695,12 @@ struct DeckView: View {
         if let word = currentWord, LessonCards.contains(word) { lessonDid(.hold) }
         underSide = nil
         unfavorited = nil
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            rowsLeaving = false
+            rowsGone = false
+        }
         deleteShown = true
         deleteOpen = true
         withAnimation(.spring(duration: 0.3, bounce: 0)) { offset = CGSize(width: 0, height: -deleteLift) }
@@ -761,7 +769,7 @@ struct DeckView: View {
                 else if LessonCards.contains(p.word) { lessonReturns += 1; dustHidden = nil }
             } completion: {
                 withTransaction(still) {
-                    deleteShown = false
+                    if !deleteOpen { deleteShown = false }
                     rowsLeaving = false
                     rowsGone = false
                     riseDelay = 0
@@ -792,7 +800,7 @@ struct DeckView: View {
         } completion: {
             if vanishing?.id == copy.id { vanishing = nil }
             withTransaction(still) {
-                deleteShown = false
+                if !deleteOpen { deleteShown = false }
                 rowsLeaving = false
                 rowsGone = false
                 riseDelay = 0
@@ -1507,12 +1515,18 @@ struct DeckView: View {
             }
             .buttonStyle(PressStyle(pressedScale: 0.97))
             .disabled(s.scope.words(from: allWords).isEmpty)
+            .allowsHitTesting(doneArmed)
             .modifier(ArrivesOnAppear(delay: 0.2, enabled: earned))
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.card, in: Theme.cardShape)
         .modifier(SucceedsOnAppear(enabled: earned))
+        .task {
+            doneArmed = false
+            guard (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
+            doneArmed = true
+        }
     }
 
     private struct StudyPress {

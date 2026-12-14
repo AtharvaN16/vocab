@@ -153,7 +153,8 @@ struct SearchView: View {
             guard !Task.isCancelled else { return }
             let found = (try? await Wiktionary.suggestions(for: q)) ?? []
             guard !Task.isCancelled else { return }
-            suggestions = found
+            let kept = dictionaryMatches.filter(found.contains)
+            suggestions = kept + found.filter { !kept.contains($0) }
             suggestionsFor = q
         }
     }

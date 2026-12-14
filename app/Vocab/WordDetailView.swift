@@ -202,7 +202,7 @@ struct WordDetailView: View {
             if !editing {
                 let respell = self.respell
                 header(respell)
-                    .padding(.bottom, respell == nil ? 48 : 30)
+                    .padding(.bottom, 30)
                     .transition(.asymmetric(insertion: reduceMotion ? .opacity : AnyTransition(SoftFocus(rise: -8)),
                                             removal: swapOut))
             }
@@ -474,9 +474,13 @@ struct WordDetailView: View {
                 PronunciationLine(respelling: respell, shown: sayShown, playing: playing)
                     .allowsHitTesting(false)
                     .transition(.identity)
+            } else {
+                Text(" ")
+                    .font(.system(size: PronunciationLine.fontSize, weight: .medium))
+                    .hidden()
+                    .accessibilityHidden(true)
             }
         }
-        .animation(Self.change, value: respell == nil)
     }
 
     private var wordButton: some View {
@@ -1637,6 +1641,7 @@ struct WordDetailView: View {
                     HStack(spacing: 6) {
                         AISparkle(size: 15, pulsing: working)
                         ZStack(alignment: .leading) {
+                            Text("Generating…").hidden()
                             let label = working ? "Generating…" : "Generate"
                             Text(label).id(label).transition(soft)
                         }
@@ -1649,7 +1654,8 @@ struct WordDetailView: View {
                     .background(Theme.control, in: Capsule())
                     .contentShape(Capsule())
                 } else {
-                    SmallAction(systemImage: nil, title: working ? "Generating…" : "Generate", sparkle: true, pulsing: working)
+                    SmallAction(systemImage: nil, title: working ? "Generating…" : "Generate", sparkle: true, pulsing: working,
+                                reserve: "Generating…")
                 }
             }
         }
@@ -2319,7 +2325,10 @@ struct WordDetailView: View {
             withAnimation(Self.change) { detailsLoading = false }
             return
         }
-        withAnimation(Self.change) { details = fetched }
+        withAnimation(Self.change) {
+            details = fetched
+            detailsLoading = false
+        }
         if word.shownSenses(tags: fetched.senseTags).map(\.definition)
             == word.shownSenses(tags: pageTags).map(\.definition) {
             pageTags = fetched.senseTags
@@ -2951,6 +2960,7 @@ private struct SmallAction: View {
     var sparkle = false
     var pulsing = false
     var tint: Color? = nil
+    var reserve: String? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -2964,6 +2974,7 @@ private struct SmallAction: View {
                 AISparkle(size: 15, pulsing: pulsing)
             }
             ZStack(alignment: .leading) {
+                if let reserve { Text(reserve).hidden() }
                 Text(title).id(title)
                     .transition(reduceMotion ? AnyTransition.opacity : AnyTransition(.blurReplace))
             }

@@ -77,7 +77,7 @@ Revised with the user on 2026-12-14 ("collection pinch and long press on the tic
 **Files:**
 - Create: `app/Vocab/LessonCards.swift` (`@MainActor enum LessonCards { static let words: [Word]; static func gesture(for word: Word) -> DeckGesture?; static func contains(_ word: Word) -> Bool }`, matched by identity)
 - Modify: `app/Vocab/Models.swift` (`DeckScope.lessons`, its `title` "Lessons", `words(from:)` returns `LessonCards.words`), `app/Vocab/CollectionStack.swift` (`StackLead.lessons`; a "Lessons" tile last in `StackPage.tiles`), `app/Vocab/DeckView.swift`, and every other exhaustive switch over `DeckScope` or `StackLead` that the compiler finds
-- Create: `docs/adr/0030-gesture-lessons.md`, and add its README row
+- Create: `docs/adr/0031-gesture-lessons.md`, and add its README row
 
 **Interfaces:**
 - Consumes: `DeckGesture`, `LessonPlan` (Task A1).
@@ -93,7 +93,7 @@ Revised with the user on 2026-12-14 ("collection pinch and long press on the tic
   4. Pinch out, tap Lessons, tap All words, pinch back.
   5. Word list on Lessons: type, pick, close.
   6. Reduce Motion and VoiceOver.
-- [ ] **Step 5: ADR 0030 and commit:** "Deck: Lessons collection on first start (ADR 0030)". Ask the user to run `/review-animations`.
+- [ ] **Step 5: ADR 0031 and commit:** "Deck: Lessons collection on first start (ADR 0031)". Ask the user to run `/review-animations`.
 
 ---
 
