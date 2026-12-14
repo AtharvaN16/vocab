@@ -346,7 +346,10 @@ struct DeckView: View {
         .padding(.horizontal, 24)
         .padding(.top, 8)
         .modifier(StackDeckGate(zoom: stack))
-        .background { Color.clear.contentShape(Rectangle()).ignoresSafeArea() }
+        .background {
+            Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                .allowsHitTesting(canStackPinch(words))
+        }
         .gesture(StackPinch(enabled: canStackPinch(words), began: { _ in stackPinchBegan() },
                             changed: stack.change, ended: stackPinchEnded))
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { safeTop = $0 }
