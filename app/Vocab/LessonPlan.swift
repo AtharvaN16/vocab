@@ -20,7 +20,7 @@ nonisolated enum DeckGesture: String, CaseIterable, Sendable {
         case .ask: "To ask AI about the word."
         case .collect: "To keep it in a collection."
         case .hold: "To favorite or delete it."
-        case .count: "To see every word."
+        case .count: "To search through the collection."
         case .collections: "To see your collections."
         }
     }
@@ -31,7 +31,7 @@ nonisolated enum DeckGesture: String, CaseIterable, Sendable {
         case .ask: "Ask AI"
         case .collect: "Collect"
         case .hold: "Favorite or delete"
-        case .count: "Every word"
+        case .count: "Search"
         case .collections: "Collections"
         }
     }

@@ -267,6 +267,7 @@ struct CardFace: View {
     private let definitionIn: Double
     private let heartHeld: Bool
     private let heartArriving: Bool
+    private let favorited: Bool
     private let light: CardLight
     enum CardLight { case live, resting, none }
     private let surface: Bool
@@ -294,6 +295,7 @@ struct CardFace: View {
         definitionIn = 1
         self.heartHeld = heartHeld
         self.heartArriving = heartArriving
+        favorited = false
         light = lit ? .live : .none
         loading = 0
         alsoMeans = []
@@ -303,14 +305,16 @@ struct CardFace: View {
 
     init(title: String, definition: String?, definitionIn: Double = 1,
          loading: Double = 0, alsoMeans: [String] = [], moreCount: Int = 0, searched: String? = nil,
-         restingLight: Bool = false, surface: Bool = true) {
+         restingLight: Bool = false, surface: Bool = true,
+         favorited: Bool = false, heartHeld: Bool = false, heartArriving: Bool = false) {
         word = nil
         self.surface = surface
         self.title = title
         self.definition = definition
         self.definitionIn = definitionIn
-        heartHeld = false
-        heartArriving = false
+        self.heartHeld = heartHeld
+        self.heartArriving = heartArriving
+        self.favorited = favorited
         light = restingLight ? .resting : .none
         self.loading = loading
         self.alsoMeans = alsoMeans
@@ -321,7 +325,7 @@ struct CardFace: View {
     var body: some View {
         let text = word?.text ?? title
         let meaning = word.map { $0.primaryDefinition } ?? definition
-        let favorite = word?.collections.contains { $0.isFavorites } ?? false
+        let favorite = word?.collections.contains { $0.isFavorites } ?? favorited
         let wordScale = CardTitle.scale(for: text, width: titleWidth)
         let definitionSize = max(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale, Theme.cardDefinitionSize * wordScale)
         let letteredMode = meaning != nil && !alsoMeans.isEmpty

@@ -25,6 +25,7 @@ struct AskSource {
     var onClose: () -> Void
     var onPick: ((SearchPick) -> Void)? = nil
     var onAddKey: (() -> Void)? = nil
+    var lesson = false
 
     var islandWord: String { word?.text ?? subject ?? "" }
 }
@@ -175,7 +176,7 @@ struct AskStage<Card: View>: View {
                      onPick: source.onPick, warm: source.warm || open, clearBackground: true,
                      onThinking: thinking, onDictation: { voice = $0 }, onSettled: settled, onAddKey: source.onAddKey, onFocus: focusChanged,
                      minimumWait: AskStageSpan.minimumWait,
-                     underlap: card.peek + AskStageSpan.gap, underEdge: card.peek)
+                     underlap: card.peek + AskStageSpan.gap, underEdge: card.peek, lesson: source.lesson)
                 .equatable()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.top, card.peek + AskStageSpan.gap)

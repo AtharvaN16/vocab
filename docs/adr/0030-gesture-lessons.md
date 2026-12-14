@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-14
-- Code: `LessonPlan.swift` (`DeckGesture`, `LessonPlan`), `LessonCards.swift`, `DeckScope.lessons`, `StackLead.lessons`, `DeckView.openLessonsOnFirstLaunch`, `lessonDone`, `holdLesson`, `jump(to:)`
+- Code: `LessonPlan.swift` (`DeckGesture`, `LessonPlan`), `LessonCards.swift`, `LessonFingers.swift`, `DeckScope.lessons`, `StackLead.lessons`, `DeckView.opensOnLessons`, `lessonDid`, `lessonHearts`, `lessonReturns`, `AskSource.lesson`, `AddToCollectionView.locked`, `LessonCollectPick`, `SheetLockedKey`, `FingerDot`
 
 ## Context
 
@@ -12,12 +12,19 @@ The deck has many gestures and no signifiers at rest. `docs/explorations/gesture
 
 - **Lessons are a collection of their own (`DeckScope.lessons`).** Its six cards are `Word` objects made in memory and never inserted into the store (`LessonCards.words`). They are absent from All words, search, study, quiz, backup and Menu → Collections. They appear as the last row of the Stack page, "Lessons", with a sky `CollectionMark`.
 - **On first start the deck opens on Lessons.** `@AppStorage("lessonsSeen")` is set at that moment, so later launches open on All words. The launch flag `-lessons` opens on Lessons every time.
-- **The six lessons, in order:** Swipe ("Left or right for the next word."), Swipe up ("To ask AI about the word."), Pull down ("To keep it in a collection."), Hold ("To favorite or delete it."), Hold the count ("To see every word."), Pinch ("To see your collections.").
+- **The six lessons, in order:** Swipe ("Left or right for the next word."), Swipe up ("To ask AI about the word."), Pull down ("To keep it in a collection."), Hold ("To favorite or delete it."), Hold the count ("To search through the collection."), Pinch ("To see your collections.").
 - **Real gestures on Lessons:** sideways swipes, the pinch and the title hold (Stack page), and the counter hold (the word list, which lists only the six lessons).
-- **Dry runs on lesson cards:** swipe up parks like Ask and springs straight back with no Ask; pull down freezes and fades the bookmark with no collect sheet; hold gives a medium haptic with no Favorite | Delete row; a tap does nothing; the face is `CardFace(title:definition:restingLight: true)`, so there is no heart. `openDelete` and `openDetail` refuse lesson cards as a backstop.
-- **Why dry runs are required:** a SwiftData probe (2026-12-14) showed that linking an unsaved model to a saved collection inserts it. Favoriting or collecting a lesson card would have saved it as a real word.
-- **Doing the current lesson's gesture turns to the next lesson** through `jump(to:)`, the word list's existing snappy index change, which is now shared. It waits 0.65 s after swipe up and pull down, 0.5 s after a hold, and 0.65 s after the word list closes without a pick on lesson 5. It is cancelled if the user has moved, or if Ask, delete or the word list is open.
-- **While on Lessons** the Study pill is hidden and the edit key gives way to search. VoiceOver gets a "Next lesson" action.
+- **Practice runs on lesson cards (revised 2026-12-14):** the user asked for the real screens with their writes switched off.
+  - Swipe up opens the real Ask view (`AskSource.lesson`). The suggested questions and the composer are faded out (opacity 0, no hit testing, hidden from VoiceOver), `ask()` refuses, and a heading says "Pull down to go back to the deck." The user asked for "swipe back up", but Ask closes by pulling down, so the copy names the real gesture.
+  - Pull down opens the collect sheet as a play-through (`LessonCollectPick`): one "Lessons" row (sky mark, count 6) and no edit pencil. After the 0.8 s lead a finger dot taps the row (it ticks, selection haptic), Done arrives, the dot glides to Done (0.65 s strong ease-in-out), presses it, and the sheet closes. Nothing in it takes touches, and `SheetLockedKey` turns off the backdrop tap and the grabber drag.
+  - Hold opens the real Favorite | Delete row. Favorite plays the burst and lands a heart that lives only in `lessonHearts`, which is cleared the next time the deck enters Lessons. Delete plays the dust with `delete(_:keep: true)`, and the same card rises back (`lessonReturns` changes its id), so nothing is deleted.
+  - A tap does nothing, and `openDetail` still refuses lesson cards.
+- **Why the writes stay off:** a SwiftData probe (2026-12-14) showed that linking an unsaved model to a saved collection inserts it. A real favorite or collection on a lesson card would save it as a real word.
+- **No auto-advance.** The deck stays on a lesson until the user moves.
+- **Progress:** doing a lesson's gesture adds it to `lessonsDone`. The Study progress bar (`progressBar`) sits 14 pt under the "Lessons" title and fills by lessons done. It resets with the hearts.
+- **Finger hints (`LessonFingers.swift`):** a 44 pt white circle (0.16 alpha, 0.32 while pressed, no stroke) demonstrates the current card's gesture. It loops every 3.4 s after a 0.8 s lead: appear 0.25 s, press 0.15 s, travel 0.65 s on the strong ease-in-out, release 0.25 s, then rest. Pinch uses two circles on the top-right to bottom-left diagonal, the natural right-hand pinch, moving inwards. Hold and Hold the count press in place, on the card and the counter. Hints play only while the deck is idle, and stop once that lesson is done. Reduce Motion swaps the travel for a fade between the start and end points.
+- **While on Lessons:** the Study pill is hidden, and `openStudyFan`/`startStudy` refuse Lessons. The edit key gives way to search. VoiceOver gets "Next lesson" and "Favorite or delete" only on lesson cards. Back is hidden while there are no saved words, so a fresh install can't strand the user on an empty All words.
+- **First start:** the deck's starting scope is set before the first frame (`opensOnLessons`). `-lessons` forces it in Debug builds.
 
 ## Consequences
 
