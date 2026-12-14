@@ -616,7 +616,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
     private func present() {
         closing = nil
         if mounted {
-            withAnimation(Self.open) { y = 0 }
+            withAnimation(.spring(duration: 0.35, bounce: 0)) { y = 0 }
             return
         }
         y = max(screen.height, 1000)

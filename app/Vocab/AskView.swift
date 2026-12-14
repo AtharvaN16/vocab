@@ -680,6 +680,8 @@ struct AskView: View {
                         .blur(radius: focused ? 0 : 4)
                 }
                 .opacity(dictation.error == nil ? 1 : 0)
+                .blur(radius: dictation.error == nil ? 0 : 4)
+                .animation(.strongEaseOut(0.15), value: dictation.error == nil)
                 .allowsHitTesting(focused && dictation.error == nil)
                 .accessibilityLabel("Hide keyboard")
                 .accessibilityHidden(!focused || dictation.error != nil)

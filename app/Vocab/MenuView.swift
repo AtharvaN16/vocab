@@ -267,8 +267,10 @@ struct MenuView: View {
                 ZStack(alignment: .topLeading) {
                     Text(footer)
                         .opacity(alert == nil ? 1 : 0)
+                        .blur(radius: alert == nil ? 0 : 2)
                     Text(alert ?? " ")
                         .opacity(alert == nil ? 0 : 1)
+                        .blur(radius: alert == nil ? 2 : 0)
                         .accessibilityHidden(alert == nil)
                 }
                 .font(.footnote).foregroundStyle(.ink3)
