@@ -198,7 +198,7 @@ enum DeckScope: Hashable {
         switch self {
         case .all: return "All words"
         case .collection(let c): return c.name
-        case .lessons: return "Lessons"
+        case .lessons: return "Gestures"
         }
     }
 

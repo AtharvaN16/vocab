@@ -304,7 +304,7 @@ struct DeckView: View {
                                            : LessonCards.contains(words[i]) ? "" : "Shows all definitions")
                         .accessibilityActions {
                             if LessonCards.contains(words[i]) {
-                                if i < words.count - 1 { Button("Next lesson") { jump(to: i + 1) } }
+                                if i < words.count - 1 { Button("Next gesture") { jump(to: i + 1) } }
                                 Button("Favorite or delete") { openDelete() }
                             } else if study == nil {
                                 Button("Delete") { openDelete() }
