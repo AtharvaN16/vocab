@@ -415,14 +415,13 @@ struct SearchWordStage: View {
             }
             .buttonStyle(PressStyle(pressedScale: 0.97))
             .accessibilityLabel(split && onAsk != nil ? "Ask AI" : "Cancel")
-            .allowsHitTesting(chosen == nil)
-            if split {
-                addButton
-                    .allowsHitTesting(chosen == nil)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
-            }
+            .allowsHitTesting(chosen == nil && (!split || settled || onAsk == nil))
+            addButton
+                .allowsHitTesting(chosen == nil && split)
         }
     }
+
+    private var addReady: Bool { split && !senses.isEmpty }
 
     @ViewBuilder private var addButton: some View {
         if wasSaved {
@@ -436,7 +435,7 @@ struct SearchWordStage: View {
                     Button("Add to \(c.name)") { add(to: c) }
                 }
             } label: {
-                capsule("Add", ink: senses.isEmpty ? .ink4 : Theme.page, fill: senses.isEmpty ? Theme.control : .ink) {
+                capsule("Add", ink: addReady ? Theme.page : .ink4, fill: addReady ? .ink : Theme.control) {
                     Image(systemName: "plus")
                 }
             } primaryAction: {
@@ -444,7 +443,7 @@ struct SearchWordStage: View {
             }
             .menuStyle(.button)
             .buttonStyle(PressStyle(pressedScale: 0.97))
-            .disabled(senses.isEmpty)
+            .disabled(!addReady)
         }
     }
 

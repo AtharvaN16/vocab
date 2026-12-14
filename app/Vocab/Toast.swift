@@ -72,6 +72,7 @@ private struct ToastView: View {
     let text: String
     var undo: (() -> Void)?
     let onDismiss: () -> Void
+    @State private var armed = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -110,6 +111,11 @@ private struct ToastView: View {
         .gesture(DragGesture(minimumDistance: 8).onEnded { v in
             if v.translation.height < 0 { onDismiss() }
         })
+        .allowsHitTesting(armed)
+        .task {
+            guard (try? await Task.sleep(for: .seconds(0.35))) != nil else { return }
+            armed = true
+        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isStaticText)
         .accessibilityActions {
