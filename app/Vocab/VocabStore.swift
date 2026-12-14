@@ -10,6 +10,10 @@ enum VocabStore {
         if args.contains("-uiTestStore") {
             do { return try inMemory() } catch { fatalError("In-memory store failed: \(error)") }
         }
+        if args.contains("-seedShowcase") {
+            let url = URL.applicationSupportDirectory.appending(path: "showcase.store")
+            do { return try open(at: url) } catch { fatalError("Showcase store failed: \(error)") }
+        }
         if !args.filter(["-seedDemo", "-seedStress", "-seedMany", "-forgetDetails"].contains).isEmpty {
             let url = URL.applicationSupportDirectory.appending(path: "debug.store")
             do { return try open(at: url) } catch { fatalError("Debug store failed: \(error)") }

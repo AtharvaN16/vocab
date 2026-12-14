@@ -2054,6 +2054,7 @@ struct DeckView: View {
         if args.contains("-hitchLog") { HitchMonitor.shared.start() }
         if args.contains("-layerDump") { LayerCensus.start() }
         if args.contains("-seedDemo") { await DemoSeed.run(context) }
+        if args.contains("-seedShowcase") { ShowcaseSeed.run(context) }
         if args.contains("-seedStress") { StressSeed.run(context) }
         if let i = args.firstIndex(of: "-seedMany") { ManySeed.run(context, count: args[safe: i + 1].flatMap { Int($0) } ?? 2000) }
         if args.contains("-seedStackStress") { StackStressSeed.run(context) }
@@ -2290,6 +2291,39 @@ enum DemoSeed {
         for (n, text) in words.enumerated() where Word.find(text, in: context) == nil {
             guard let senses = try? await Wiktionary.lookup(text) else { continue }
             let w = Word(text: text, senses: senses, createdAt: .now.addingTimeInterval(Double(-n)))
+            context.insert(w)
+            w.collections.append(literary)
+        }
+        try? context.save()
+    }
+}
+
+enum ShowcaseSeed {
+    static let words: [(String, String, String)] = [
+        ("halcyon", "adjective", "Calm, peaceful and happy."),
+        ("lambent", "adjective", "Softly glowing or flickering."),
+        ("sanguine", "adjective", "Cheerfully hopeful, even when things look bad."),
+        ("laconic", "adjective", "Using very few words."),
+        ("sonorous", "adjective", "Deep, full and pleasing to hear."),
+        ("ineffable", "adjective", "Too great to be put into words."),
+        ("perspicacious", "adjective", "Quick to notice and understand things."),
+        ("limpid", "adjective", "Clear and transparent."),
+        ("ephemeral", "adjective", "Lasting a very short time."),
+        ("obdurate", "adjective", "Stubbornly refusing to change."),
+        ("crepuscular", "adjective", "Of or like twilight."),
+        ("evanescent", "adjective", "Quickly fading from sight or memory."),
+        ("pellucid", "adjective", "Clear and easy to understand."),
+        ("susurrus", "noun", "A soft whispering or rustling sound."),
+        ("belie", "verb", "To give a false idea of."),
+        ("tacit", "adjective", "Understood without being said."),
+    ]
+
+    static func run(_ context: ModelContext) {
+        let literary = (try? context.fetch(FetchDescriptor<WordCollection>()))?.first { $0.name == "Literary" }
+            ?? { let c = WordCollection(name: "Literary"); context.insert(c); return c }()
+        for (n, (text, pos, definition)) in words.enumerated() where Word.find(text, in: context) == nil {
+            let w = Word(text: text, senses: [Sense(partOfSpeech: pos, definition: definition, examples: [])],
+                         createdAt: .now.addingTimeInterval(Double(-n)))
             context.insert(w)
             w.collections.append(literary)
         }
