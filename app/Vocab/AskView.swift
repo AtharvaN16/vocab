@@ -649,10 +649,6 @@ struct AskView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { focused = true }
 
-            if let error = dictation.error {
-                Text(error).font(.footnote).foregroundStyle(.ink3).padding(.horizontal, 8)
-            }
-
             HStack(spacing: 12) {
 
                 Button {
@@ -683,9 +679,10 @@ struct AskView: View {
                     $0.opacity(focused ? 1 : 0)
                         .blur(radius: focused ? 0 : 4)
                 }
-                .allowsHitTesting(focused)
+                .opacity(dictation.error == nil ? 1 : 0)
+                .allowsHitTesting(focused && dictation.error == nil)
                 .accessibilityLabel("Hide keyboard")
-                .accessibilityHidden(!focused)
+                .accessibilityHidden(!focused || dictation.error != nil)
 
                 Spacer(minLength: 0)
 
@@ -700,6 +697,16 @@ struct AskView: View {
                 .buttonStyle(PressStyle())
                 .disabled(!canSend)
                 .accessibilityLabel("Send")
+            }
+            .overlay {
+                if let error = dictation.error {
+                    Text(error)
+                        .font(.footnote).foregroundStyle(.ink3)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .padding(.horizontal, 60)
+                        .transition(.blurFade.animation(.strongEaseOut(0.15)))
+                }
             }
         }
         .padding(.top, 14)

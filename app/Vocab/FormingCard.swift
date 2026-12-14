@@ -68,6 +68,7 @@ struct GenerateStage: View {
                     .animation(.strongEaseOut(phase == .leaving ? 0.25 : 0.3), value: phase)
                     .contentShape(Rectangle())
                     .onTapGesture { scrimTap() }
+                    .allowsHitTesting(phase != .leaving)
                     .accessibilityHidden(true)
 
                 card

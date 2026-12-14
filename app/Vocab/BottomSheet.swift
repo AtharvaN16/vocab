@@ -457,6 +457,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
                 .ignoresSafeArea(keyboardFree ? .keyboard : [])
         }
         .ignoresSafeArea(.container)
+        .allowsHitTesting(closing == nil)
     }
 
     private func panelLayer(_ pp: CGFloat) -> some View {
@@ -614,6 +615,10 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
 
     private func present() {
         closing = nil
+        if mounted {
+            withAnimation(Self.open) { y = 0 }
+            return
+        }
         y = max(screen.height, 1000)
         mounted = true
         DispatchQueue.main.async {

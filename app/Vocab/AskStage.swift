@@ -160,7 +160,7 @@ struct AskStage<Card: View>: View {
         }
         .task(id: open) {
             let half = (reduceMotion ? 0.3 : open ? 0.65 : 0.45) / 2
-            try? await Task.sleep(for: .seconds(half))
+            guard (try? await Task.sleep(for: .seconds(half))) != nil else { return }
             inkLight = open
             guard open, (try? await Task.sleep(for: .seconds(half))) != nil else { return }
             dark = true

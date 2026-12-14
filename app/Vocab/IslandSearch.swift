@@ -160,6 +160,7 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
     @State private var probe = OffsetProbe()
     @State private var entering = false
     @State private var panelIn: CGFloat = 1
+    @State private var entryRun = 0
     @AppStorage("islandSurface") private var surfaceRaw = IslandSurface.grain.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -175,18 +176,23 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
             .onChange(of: parked) { _, isParked in
                 guard mounted, !homing else { return }
                 if isParked {
+                    let resuming = askMounted
                     askMounted = true
-                    var still = Transaction()
-                    still.disablesAnimations = true
-                    withTransaction(still) {
-                        entering = true
-                        panelIn = 0
-                    }
-                    withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Animation.islandFollow,
-                                  completionCriteria: .logicallyComplete) {
-                        panelIn = 1
-                    } completion: {
-                        entering = false
+                    if !resuming {
+                        entryRun += 1
+                        let run = entryRun
+                        var still = Transaction()
+                        still.disablesAnimations = true
+                        withTransaction(still) {
+                            entering = true
+                            panelIn = 0
+                        }
+                        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Animation.islandFollow,
+                                      completionCriteria: .logicallyComplete) {
+                            panelIn = 1
+                        } completion: {
+                            if run == entryRun { entering = false }
+                        }
                     }
                 }
                 withAnimation(reduceMotion ? .easeOut(duration: 0.2) : isParked ? Animation.islandToss : .islandPark,
