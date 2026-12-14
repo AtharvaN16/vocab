@@ -103,7 +103,7 @@ enum FindWordPrompt {
         "word for", "words for", "word that", "words that", "word which", "words which",
         "word meaning", "word to describe", "word to say", "single word", "one word",
         "word or phrase", "words or phrases", "phrase for", "phrase that", "term for",
-        "what do you call", "synonym", "another way to say", "better way to say",
+        "what do you call", "synonym", "way to say",
     ]
 
     struct Candidate: Hashable {

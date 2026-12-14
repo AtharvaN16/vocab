@@ -34,42 +34,45 @@ enum TemplateAnswers {
     }
 
     private static func conversation(_ f: Facts) -> String {
-        var out = ["“\(f.word)” is \(f.article) \(f.pos): \(f.definitionLowercased)."]
+        var out = ["LEAD: **\(f.word)** is \(f.article) \(f.pos): \(f.definitionLowercased)."]
         let ex = f.examples.prefix(2)
         if ex.isEmpty {
-            out.append("The dictionary has no example sentences for it yet, so try it in one of your own.")
+            out.append("NOTE: The dictionary has no example sentences for it yet, so try it in one of your own.")
         } else {
-            out.append("Here is how it sits in a sentence:")
-            out += ex.map { "\($0) {{add}}" }
+            out.append("## Examples")
+            out += ex.map { "EX: \($0)" }
         }
         if !f.synonyms.isEmpty {
-            out.append("Close neighbours worth knowing: \(list(f.synonyms.prefix(3))).")
+            out.append("## Close neighbours")
+            out += f.synonyms.prefix(3).map { "W: \($0) |" }
         }
-        return out.joined(separator: "\n\n")
+        return out.joined(separator: "\n")
     }
 
     private static func synonyms(_ f: Facts) -> String {
-        var out = ["“\(f.word)” means \(f.definitionLowercased)."]
+        var out = ["LEAD: **\(f.word)** means \(f.definitionLowercased)."]
         if f.synonyms.isEmpty {
-            out.append("The dictionary lists no synonyms for it. An AI engine can suggest some and explain how they differ.")
+            out.append("NOTE: The dictionary lists no synonyms for it. An AI engine can suggest some and explain how they differ.")
         } else {
-            out.append("The dictionary lists \(list(f.synonyms.prefix(4))) as its closest neighbours.")
-            out.append("Templates can only list them. An AI engine can explain how each one differs.")
+            out.append("## Closest words")
+            out += f.synonyms.prefix(4).map { "W: \($0) |" }
+            out.append("NOTE: Templates can only list them. An AI engine can explain how each one differs.")
         }
         if let opposite = f.antonyms.first {
-            out.append("Its opposite is [[\(opposite)]].")
+            out.append("## Opposite")
+            out.append("W: \(opposite) |")
         }
-        return out.joined(separator: "\n\n")
+        return out.joined(separator: "\n")
     }
 
     private static func sentences(_ f: Facts) -> String {
         let ex = f.examples.prefix(3)
-        guard !ex.isEmpty else { return "The dictionary has no example sentences for “\(f.word)” yet." }
-        var out = ex.enumerated().map { "\($0.offset + 1). \($0.element) {{add}}" }
+        guard !ex.isEmpty else { return "NOTE: The dictionary has no example sentences for “\(f.word)” yet." }
+        var out = ["## Examples"] + ex.map { "EX: \($0)" }
         if ex.count < 3 {
-            out.append(ex.count == 1 ? "That is the only example the dictionary has." : "Those are all the examples the dictionary has.")
+            out.append(ex.count == 1 ? "NOTE: That is the only example the dictionary has." : "NOTE: Those are all the examples the dictionary has.")
         }
-        return out.joined(separator: "\n\n")
+        return out.joined(separator: "\n")
     }
 
     private static func quiz(_ f: Facts) -> String {
@@ -81,20 +84,20 @@ enum TemplateAnswers {
         if !synonyms.isEmpty {
             questions.append("Name a word that means much the same as “\(f.word)”.")
         }
-        var out = questions.enumerated().map { "\($0.offset + 1). \($0.element)" }
+        var out = questions.enumerated().map { "NOTE: \($0.offset + 1). \($0.element)" }
         var answer = questions.count > 2 || (questions.count == 2 && synonyms.isEmpty)
             ? "Answers: 1 and 2 are “\(f.word)”." : "Answers: 1 is “\(f.word)”."
         if !synonyms.isEmpty {
             answer += " For \(questions.count), \(list(synonyms, joiner: "or")) would do."
         }
-        out.append(answer)
-        return out.joined(separator: "\n\n")
+        out.append("NOTE: " + answer)
+        return out.joined(separator: "\n")
     }
 
     private static func list<S: Collection>(_ words: S, joiner: String = "and") -> String where S.Element == String {
-        let pills = words.map { "[[\($0)]]" }
-        guard pills.count > 1 else { return pills.first ?? "" }
-        return pills.dropLast().joined(separator: ", ") + " \(joiner) " + pills.last!
+        let names = Array(words)
+        guard names.count > 1 else { return names.first ?? "" }
+        return names.dropLast().joined(separator: ", ") + " \(joiner) " + names.last!
     }
 
     private struct Facts {

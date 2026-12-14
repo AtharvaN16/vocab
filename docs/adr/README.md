@@ -36,3 +36,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0028 | [Pinch to Collections (Stack)](0028-pinch-to-collections.md) | 25 |
 | 0029 | [Hold the counter for every word (Morph)](0029-counter-word-list.md) | 10 |
 | 0030 | [Nothing moves under the finger; closing never eats taps](0030-jumps-and-interruptions.md) | 7 |
+| 0031 | [Ask AI answers come back in parts (Page)](0031-ask-answers-in-parts.md) | 6 |
