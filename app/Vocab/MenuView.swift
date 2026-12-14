@@ -64,7 +64,7 @@ struct MenuView: View {
                 ForEach(Engine.allCases) { engineRow($0) }
             }
 
-            section("Your API key", footer: keyFooter) {
+            section("Your API key", footer: keyFooter, alert: keyAlert) {
                 APIKeySection(catalog: catalog) { modelQuery = ""; page = .models }
             }
 
@@ -255,7 +255,7 @@ struct MenuView: View {
         .sheetEdgeFade(header: header)
     }
 
-    private func section<Content: View>(_ title: String, footer: String? = nil,
+    private func section<Content: View>(_ title: String, footer: String? = nil, alert: String? = nil,
                                         @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
@@ -264,11 +264,20 @@ struct MenuView: View {
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: 8) { content() }
             if let footer {
-                Text(footer)
-                    .font(.footnote).foregroundStyle(.ink3)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 2)
+                ZStack(alignment: .topLeading) {
+                    Text(footer)
+                        .opacity(alert == nil ? 1 : 0)
+                        .blur(radius: alert == nil ? 0 : 2)
+                    Text(alert ?? " ")
+                        .opacity(alert == nil ? 0 : 1)
+                        .blur(radius: alert == nil ? 2 : 0)
+                        .accessibilityHidden(alert == nil)
+                }
+                .font(.footnote).foregroundStyle(.ink3)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+                .padding(.top, 2)
+                .animation(.strongEaseOut(0.25), value: alert)
             }
         }
     }
@@ -382,6 +391,10 @@ struct MenuView: View {
         if AIConfig.bundledGroq != nil { text += " Debug builds fall back to the Groq key in app/.env." }
         #endif
         return text
+    }
+
+    private var keyAlert: String? {
+        if case .failed(let message) = catalog.status { message } else { nil }
     }
 
     private var keyFooter: String {
@@ -525,13 +538,6 @@ private struct APIKeySection: View {
             .background(Theme.row, in: MenuView.rowShape)
 
             modelRow
-
-            if case .failed(let message) = catalog.status {
-                Text(message)
-                    .font(.footnote).foregroundStyle(.ink3)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 16)
-            }
         }
         .onAppear { key = KeyStore.key(for: provider) }
         .onChange(of: providerRaw) {

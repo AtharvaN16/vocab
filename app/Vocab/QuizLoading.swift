@@ -35,6 +35,7 @@ struct QuizLoadingOverlay: View {
         .ignoresSafeArea()
         .contentShape(Rectangle())
         .onTapGesture { if loading.phase == .waiting { cancel() } }
+        .allowsHitTesting(loading.phase != .cancelled)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Generating quiz")
         .accessibilityAction(.escape) { cancel() }

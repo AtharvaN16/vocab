@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jumps and Interruptions</title>
+<style>
+:root {
+  --page: #000; --card: #1c1c1c; --control: #292929; --row: #292929; --hl: #363636; --edit: #2a2a2a;
+  --ink: #f5f5f5; --ink2: #ccc; --ink3: #999; --ink4: #6b6b6b; --ink5: #424242;
+  --ai: #A89ACC; --aihi: #E0DBF0; --mint: #8fe3b0; --ring: #ff9f0a;
+  --fg: var(--foreground, #ededed); --bg: var(--background, #0d0d0d); --mut: var(--muted-foreground, #9a9a9a); --line: var(--border, rgba(255,255,255,.14));
+  --bad: var(--destructive, #ff7a83); --good: var(--success, #6fd39a); --mark: #ffcc4d;
+  --out: cubic-bezier(0.23, 1, 0.32, 1); --drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--fg); font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); }
+main { max-width: 720px; margin: 0 auto; padding: 0 0 16px; }
+h1 { font-size: 26px; letter-spacing: -.02em; margin: 14px 0 12px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; font-weight: 500; color: var(--mut); background: none; border: 0;
+  padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 16px; }
+.chips button { font: inherit; font-size: 13px; color: var(--mut); background: none; border: 1px solid var(--line);
+  border-radius: 999px; padding: 6px 11px; cursor: pointer; }
+.chips button[aria-pressed="true"] { color: var(--bg); background: var(--fg); border-color: var(--fg); }
+.stage { display: flex; justify-content: center; gap: 16px; }
+figure { margin: 0; display: flex; flex-direction: column; align-items: center; }
+figcaption { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); margin-bottom: 8px; }
+.frame { position: relative; background: #000; box-shadow: 0 0 0 5px #262626; overflow: hidden; }
+.out { min-height: 2.8em; margin: 12px 0 0; font-size: 13px; line-height: 1.4; text-align: center; max-width: 260px; }
+.out.bad { color: var(--bad); } .out.good { color: var(--good); }
+.ctrl { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 4px 0 14px; }
+.ctrl .play { font: inherit; font-size: 14px; font-weight: 600; color: var(--bg); background: var(--fg); border: 0;
+  border-radius: 999px; padding: 8px 18px; cursor: pointer; }
+.say { font-size: 15px; line-height: 1.5; margin: 0 auto; max-width: 560px; }
+.say p { margin: 0 0 6px; } .say b { font-weight: 600; }
+.say .k { display: inline-block; width: 86px; color: var(--mut); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+details { max-width: 560px; margin: 10px auto 0; font-size: 13px; color: var(--mut); }
+summary { cursor: pointer; }
+details dl { display: grid; grid-template-columns: 90px 1fr; gap: 4px 10px; margin: 8px 0 0; }
+details dd { margin: 0; color: var(--fg); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+
+.screen { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; position: absolute; left: 0; top: 0; width: 260px; height: 540px; background: var(--page);
+  border-radius: 34px; overflow: hidden; transform-origin: 0 0; color: var(--ink); font-size: 15px; }
+.a { position: absolute; }
+.ic { border-radius: 50%; background: var(--control); display: flex; align-items: center; justify-content: center; font-size: 16px; color: var(--ink2); }
+.ic.ai { color: var(--ai); }
+.cap { border-radius: 999px; background: var(--control); display: flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.cap > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.cap .l2 { opacity: 0; } .cap .l2 i { color: var(--ai); font-style: normal; margin-right: 6px; }
+.cap.sm { font-size: 14px; }
+.card { background: var(--card); border-radius: 28px; padding: 18px; }
+.card.ec { background: var(--edit); }
+.dcard { background: var(--card); border-radius: 28px; display: flex; flex-direction: column; justify-content: center; padding: 24px; }
+.cw { font-size: 30px; font-weight: 700; letter-spacing: -.4px; } .cd { font-size: 17px; color: var(--ink2); margin-top: 8px; }
+.cnt { font-size: 15px; font-weight: 600; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.fog { background: rgba(0,0,0,.7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.sheet { background: var(--card); border-radius: 28px 28px 0 0; }
+.grab { position: absolute; left: 115px; top: 8px; width: 30px; height: 4px; border-radius: 2px; background: var(--ink5); }
+.lab { font-size: 13px; font-weight: 500; color: var(--ink4); }
+.swd { font-size: 26px; font-weight: 700; }
+.sk { background: rgba(255,255,255,.09); border-radius: 6px; }
+.def { font-size: 17px; color: var(--ink2); }
+.tile { border-radius: 16px; background: var(--control); display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; }
+.qt { font-size: 19px; font-weight: 600; line-height: 1.35; }
+.dn { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.dn b { font-size: 24px; } .dn span { font-size: 14px; color: var(--ink3); }
+.small { font-size: 12px; color: var(--ink4); font-variant-numeric: tabular-nums; }
+.field { border-radius: 999px; background: var(--control); display: flex; align-items: center; padding: 0 16px; font-size: 17px; }
+.caret { display: inline-block; width: 2px; height: 20px; background: var(--ai); margin-left: 1px; }
+.row { height: 44px; border-radius: 14px; background: var(--row); display: flex; align-items: center; justify-content: space-between;
+  padding: 0 14px; font-size: 16px; margin-bottom: 8px; flex-shrink: 0; }
+.row b { font-weight: 600; } .row span { font-size: 12px; color: var(--ink4); }
+.hw { font-size: 30px; font-weight: 700; letter-spacing: -.4px; } .resp { font-size: 15px; color: var(--ink3); }
+.slab { font-size: 13px; font-weight: 500; color: var(--ink3); margin-bottom: 10px; }
+.dl { font-size: 17px; line-height: 1.35; margin-bottom: 10px; }
+.guide { border-top: 1.5px dashed var(--mark); }
+.gtag { font-size: 10px; font-weight: 600; color: var(--mark); }
+.toast { border-radius: 999px; background: var(--hl); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; }
+.mt { font-size: 28px; font-weight: 700; }
+.mcol { display: flex; flex-direction: column; }
+.foot { position: relative; height: 17px; font-size: 12.5px; line-height: 17px; color: var(--ink4); margin: -2px 0 14px; flex-shrink: 0; }
+.foot.two { height: 34px; }
+.foot span { position: absolute; left: 14px; right: 14px; top: 0; }
+.foot .f2 { opacity: 0; color: var(--ink3); }
+.foot:not(.two) .f2 { display: none; }
+.err { font-size: 12.5px; line-height: 17px; color: var(--ink3); padding: 0 14px; height: 34px; margin: -2px 0 18px; flex-shrink: 0; }
+.sl { font-size: 13px; color: var(--ink3); margin: 10px 14px 8px; }
+.pills { position: absolute; left: 16px; top: 48px; width: 204px; display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { display: flex; align-items: center; height: 36px; border-radius: 18px; background: var(--control);
+  padding: 0 4px 0 14px; font-size: 15px; font-weight: 600; }
+.pill .pl { margin-right: 6px; }
+.key { width: 28px; height: 28px; border-radius: 14px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: var(--hl); color: var(--ink2); flex-shrink: 0; font-weight: 700; }
+.erow { border-radius: 16px; background: var(--row); display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 15px; }
+.grip { font-style: normal; color: var(--ink4); font-size: 14px; width: 12px; }
+.isl { background: #000; border-radius: 28px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.ifield { position: absolute; left: 14px; right: 14px; top: 54px; height: 44px; border-radius: 22px; background: var(--control);
+  display: flex; align-items: center; padding: 0 16px; font-size: 17px; }
+.askp { background: var(--card); border-radius: 28px 28px 0 0; box-shadow: 0 -24px 60px -20px rgba(168,154,204,.45); }
+.at { font-size: 22px; font-weight: 700; color: var(--aihi); padding: 20px 22px 0; }
+.aglow { border-radius: 60px 60px 0 0; filter: blur(18px);
+  background: linear-gradient(to bottom, rgba(168,154,204,0) 0%, rgba(168,154,204,.55) 25%, rgba(134,119,180,.25) 100%); }
+.ctile { border-radius: 22px; background: var(--card); padding: 14px; font-size: 15px; font-weight: 600; opacity: 0; transform: scale(.92); }
+.ctile span { display: block; font-size: 12px; color: var(--ink4); font-weight: 500; margin-top: 4px; }
+.finger { position: absolute; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.28);
+  border: 1.5px solid rgba(255,255,255,.75); opacity: 0; pointer-events: none; transform: translate(-50%,-50%); z-index: 50; }
+.flag { position: absolute; transform: translate(-50%, 0); background: rgba(255,255,255,.92); color: #000; font-size: 11px; font-weight: 700;
+  padding: 3px 8px; border-radius: 999px; pointer-events: none; z-index: 51; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Jumps and interruptions</h1>
+  <div class="seg" id="tabs">
+    <button data-g="jump" aria-pressed="true">Things that jump</button>
+    <button data-g="int" aria-pressed="false">Interrupted halfway</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="stage">
+    <figure class="ph" data-v="now"><figcaption>Now</figcaption><div class="frame"><div class="screen"></div></div><p class="out"></p></figure>
+    <figure class="ph" data-v="fix"><figcaption>Proposed</figcaption><div class="frame"><div class="screen"></div></div><p class="out"></p></figure>
+  </div>
+  <div class="ctrl">
+    <button class="play" id="play">Replay</button>
+    <div class="seg" id="speed">
+      <button data-s="1" aria-pressed="true">1×</button>
+      <button data-s="0.5" aria-pressed="false">½×</button>
+      <button data-s="0.25" aria-pressed="false">¼×</button>
+    </div>
+  </div>
+  <div class="say">
+    <p><span class="k">Now</span><span id="pb"></span></p>
+    <p><span class="k">Proposed</span><span id="fx"></span></p>
+  </div>
+  <details>
+    <summary>More</summary>
+    <dl id="more"></dl>
+  </details>
+</main>
+<script>
+const STALE = Symbol('stale');
+let RUN = 0, SPEED = 1, SCALE = 1;
+
+const A = (cls, x, y, w, h, inner = '', extra = '') =>
+  `<div class="a ${cls}" style="left:${x}px;top:${y}px;${w != null ? `width:${w}px;` : ''}${h != null ? `height:${h}px;` : ''}${extra}">${inner}</div>`;
+const bad = t => ({ ok: false, t });
+const good = t => ({ ok: true, t });
+
+const toolbar = () => A('ic', 16, 12, 40, 40, '✕') + A('ic ai', 116, 12, 40, 40, '✦') + A('ic', 162, 12, 40, 40, '▯') + A('ic edit', 208, 12, 40, 40, '✎');
+const deck = menu => (menu ? A('ic menu', 16, 10, 40, 40, '≡') : '') +
+  A('dcard', 20, 60, 220, 390, '<div class="cw">Ephemeral</div><div class="cd">Lasting a very short time.</div>') +
+  A('cnt', 34, 486, null, null, '12') + A('cap study', 152, 474, 92, 44, 'Study');
+const menuSheet = () => A('sheet sh', 0, 200, 260, 380, '<div class="grab"></div>' +
+  A('row', 16, 28, 228, 44, '<b>Collections</b>') + A('row', 16, 80, 228, 44, '<b>Favorites</b>') + A('row', 16, 132, 228, 44, '<b>Settings</b>'));
+const row = (w, s = '') => `<div class="row"><b>${w}</b><span>${s}</span></div>`;
+
+function makeCtx(screen, id) {
+  const c = {};
+  c.q = s => screen.querySelector(s);
+  c.qa = s => [...screen.querySelectorAll(s)];
+  c.wait = ms => new Promise((res, rej) => setTimeout(() => (id === RUN ? res() : rej(STALE)), ms / SPEED));
+  c.go = (el, st, ms, ease = 'var(--out)') => {
+    el.style.transition = Object.keys(st).map(k => `${k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())} ${ms / SPEED}ms ${ease}`).join(', ');
+    Object.assign(el.style, st);
+  };
+  c.set = (el, st) => { el.style.transition = 'none'; Object.assign(el.style, st); void el.offsetWidth; };
+  const F = () => c.q('.finger');
+  c.lift = f => c.go(f || F(), { transform: 'translate(-50%,-50%) scale(1)', opacity: '0' }, 280);
+  c.tap = async (x, y, o = {}) => {
+    const f = o.el || F(), fr = o.from || [x + 36, y + 110], tr = o.travel || 380;
+    c.set(f, { left: fr[0] + 'px', top: fr[1] + 'px', opacity: '0', transform: 'translate(-50%,-50%) scale(1)' });
+    c.go(f, { left: x + 'px', top: y + 'px', opacity: '1' }, tr);
+    await c.wait(tr);
+    c.go(f, { transform: 'translate(-50%,-50%) scale(.78)' }, 90);
+    await c.wait(90);
+    if (!o.hold) c.lift(f);
+  };
+  c.drag = async (x1, y1, x2, y2, ms, o = {}) => {
+    const f = o.el || F();
+    c.set(f, { left: x1 + 'px', top: y1 + 'px', opacity: '1', transform: 'translate(-50%,-50%) scale(.82)' });
+    c.go(f, { left: x2 + 'px', top: y2 + 'px' }, ms, 'linear');
+    await c.wait(ms);
+    if (!o.keep) c.lift(f);
+  };
+  c.press = el => {
+    c.set(el, { filter: 'brightness(1.8)' });
+    setTimeout(() => c.go(el, { filter: 'none' }, 300), 240 / SPEED);
+  };
+  c.flag = (x, y, t) => {
+    const d = document.createElement('div');
+    d.className = 'flag'; d.textContent = t; screen.appendChild(d);
+    c.set(d, { left: x + 'px', top: (y - 44) + 'px', opacity: '0' });
+    c.go(d, { opacity: '1' }, 120);
+    setTimeout(() => c.go(d, { opacity: '0' }, 300), 1100 / SPEED);
+  };
+  c.pos = el => {
+    const r = el.getBoundingClientRect(), s = screen.getBoundingClientRect();
+    return [(r.left + r.width / 2 - s.left) / SCALE, (r.top + r.height / 2 - s.top) / SCALE];
+  };
+  c.hitAt = (x, y) => {
+    const s = screen.getBoundingClientRect();
+    return document.elementFromPoint(s.left + x * SCALE, s.top + y * SCALE);
+  };
+  return c;
+}
+
+const SC = [
+{
+  g: 'jump', id: 'split', name: 'Cancel splits', sev: 'Mis-tap', conf: 'High',
+  where: 'WordSheet.swift:398–421, 539',
+  pb: 'At 1.8s Cancel halves and becomes Ask AI. Add appears where Cancel was.',
+  fx: 'Both slots from the start, Add dim until ready. Taps pause 0.3s after a label swaps. This is your call.',
+  build: v => deck() + A('a fog', 0, 0, 260, 540) + A('sheet', 0, 232, 260, 320,
+    A('lab', 22, 22, null, null, 'Searching') + A('swd', 22, 42, null, null, 'Ephemeral') +
+    A('sk', 22, 94, 190, 12) + A('sk', 22, 116, 140, 12) +
+    A('def', 22, 88, 216, null, 'Lasting a very short time.', 'opacity:0') +
+    (v === 'now'
+      ? A('cap c1', 16, 232, 228, 48, '<span class="l1">Cancel</span><span class="l2"><i>✦</i>Ask AI</span>') +
+        A('cap add', 136, 232, 108, 48, 'Add', 'opacity:0;transform:scale(.96)')
+      : A('cap c1', 16, 232, 108, 48, '<span class="l1">Cancel</span><span class="l2"><i>✦</i>Ask AI</span>') +
+        A('cap add', 136, 232, 108, 48, 'Add', 'opacity:.35'))),
+  play: async (c, v) => {
+    const payoff = async () => {
+      await c.wait(1600);
+      c.qa('.sk').forEach(e => c.go(e, { opacity: '0' }, 250));
+      c.go(c.q('.def'), { opacity: '1' }, 400);
+      c.go(c.q('.lab'), { opacity: '0' }, 250);
+      await c.wait(200);
+      if (v === 'now') {
+        c.go(c.q('.c1'), { width: '108px' }, 350);
+        c.go(c.q('.add'), { opacity: '1', transform: 'scale(1)' }, 350);
+      } else c.go(c.q('.add'), { opacity: '1' }, 350);
+      c.go(c.q('.l1'), { opacity: '0' }, 250);
+      c.go(c.q('.l2'), { opacity: '1' }, 250);
+    };
+    const user = async () => {
+      await c.wait(1500);
+      if (v === 'now') {
+        await c.tap(200, 488);
+        c.press(c.q('.add'));
+        return bad('Aimed at Cancel, hit Add: the word got saved');
+      }
+      await c.tap(70, 488);
+      c.flag(70, 488, 'paused');
+      return good('Label just swapped, so the tap is paused: no surprise action');
+    };
+    const [, r] = await Promise.all([payoff(), user()]);
+    await c.wait(500);
+    return r;
+  }
+},
+{
+  g: 'jump', id: 'quiz', name: 'Quiz end', sev: 'Mis-tap', conf: 'Medium',
+  where: 'DeckView.swift:1326, 1443, 1756',
+  pb: 'The last answer auto-advances. The tiles collapse and “Study everything anyway” lands under the finger.',
+  fx: 'Keep the tile area’s height. The buttons sit low and the top row’s spot stays empty.',
+  build: v => A('small', 0, 14, 260, null, '3 / 3', 'text-align:center') +
+    A('card qc', 12, 40, 236, 240, '<div class="qt">Her fame was ____; a year later no one remembered her.</div><div class="dn" style="opacity:0"><b>Done</b><span>3 of 3 right</span></div>') +
+    ['Ephemeral', 'Verbose', 'Candid', 'Austere'].map((w, i) => A('tile t' + i, i % 2 ? 136 : 12, i < 2 ? 292 : 406, 112, 104, w)).join('') +
+    (v === 'now' ? A('cap any', 24, 326, 212, 44, 'Study everything anyway', 'opacity:0')
+                 : A('cap any', 12, 404, 236, 44, 'Study everything anyway', 'opacity:0')) +
+    A('cap done', 12, 460, 236, 52, 'Done', 'opacity:0'),
+  play: async (c, v) => {
+    await c.wait(250);
+    await c.tap(68, 344);
+    const t0 = c.q('.t0');
+    c.go(t0, { background: 'var(--hl)' }, 150);
+    t0.textContent = '✓ Ephemeral';
+    const adv = async () => {
+      await c.wait(900);
+      c.qa('.tile').forEach(e => c.go(e, { opacity: '0' }, 220));
+      c.go(c.q('.qt'), { opacity: '0' }, 200);
+      if (v === 'now') c.go(c.q('.qc'), { height: '396px' }, 350);
+      await c.wait(120);
+      ['.dn', '.any', '.done'].forEach(s => c.go(c.q(s), { opacity: '1' }, 300));
+    };
+    const user = async () => {
+      await c.wait(780);
+      await c.tap(68, 344, { from: [120, 480] });
+      if (v === 'now') { c.press(c.q('.any')); return bad('The habit tap started a new study session'); }
+      c.flag(68, 344, 'empty');
+      return good('The habit tap lands on empty space');
+    };
+    const [, r] = await Promise.all([adv(), user()]);
+    await c.wait(400);
+    return r;
+  }
+},
+{
+  g: 'jump', id: 'search', name: 'Search rows', sev: 'Mis-tap', conf: 'Medium',
+  where: 'SearchView.swift:146–157, 331, 355',
+  pb: 'Network results replace the list in place while the old rows are still tappable.',
+  fx: 'Keep the old rows where they are and add new ones at the end.',
+  build: () => A('field', 12, 16, 236, 44, '<span class="ft"></span><i class="caret"></i>') + A('mcol list', 12, 76, 236, 420),
+  play: async (c, v) => {
+    const ft = c.q('.ft'), list = c.q('.list');
+    for (const ch of 'ephem') { await c.wait(70); ft.textContent += ch; }
+    list.innerHTML = row('Ephemeral', 'saved') + row('Ephemera') + row('Ephemeris');
+    const net = async () => {
+      await c.wait(600);
+      if (v === 'now') list.innerHTML = row('Ephemeral', 'saved') + row('Ephemerality') + row('Ephemera') + row('Ephemeris');
+      else {
+        list.insertAdjacentHTML('beforeend', row('Ephemerality'));
+        const n = list.lastElementChild;
+        c.set(n, { opacity: '0' });
+        c.go(n, { opacity: '1' }, 300);
+      }
+    };
+    const user = async () => {
+      await c.wait(290);
+      await c.tap(120, 150);
+      const hit = c.hitAt(120, 150)?.closest('.row');
+      if (hit) c.press(hit);
+      const w = hit ? hit.querySelector('b').textContent : 'nothing';
+      return w === 'Ephemera' ? good('Opened Ephemera, as aimed') : bad(`Aimed at Ephemera, opened ${w}`);
+    };
+    const [, r] = await Promise.all([net(), user()]);
+    await c.wait(500);
+    return r;
+  }
+},
+{
+  g: 'jump', id: 'resp', name: 'Pronunciation', sev: 'Jump', conf: 'High',
+  where: 'WordDetailView.swift:205, 473, 2322',
+  pb: 'The pronunciation arrives late and pushes the definitions down.',
+  fx: 'Reserve the pronunciation line from the start.',
+  build: v => {
+    const top = v === 'now' ? 122 : 146;
+    return toolbar() + A('hw', 20, 64, null, null, 'Ephemeral') +
+      A('resp', 20, 108, null, null, 'ih-FEM-er-ul', 'opacity:0') +
+      (v === 'fix' ? A('sk rsk', 20, 113, 110, 12) : '') +
+      A('card sc', 12, top, 236, 300, '<div class="slab">Definitions</div><div class="dl">Lasting a very short time.</div><div class="dl">A plant that lives for a single day.</div>') +
+      A('guide', 0, top, 260, 0) + A('gtag', 222, top - 15, null, null, 'start');
+  },
+  play: async (c, v) => {
+    await c.wait(1200);
+    if (v === 'now') {
+      c.set(c.q('.resp'), { opacity: '1' });
+      c.set(c.q('.sc'), { top: '146px' });
+      await c.wait(700);
+      return bad('Definitions jumped down 24pt when it arrived');
+    }
+    c.go(c.q('.rsk'), { opacity: '0' }, 250);
+    c.go(c.q('.resp'), { opacity: '1' }, 300);
+    await c.wait(700);
+    return good('The line was already there: nothing moved');
+  }
+},
+{
+  g: 'jump', id: 'gen', name: 'Generating…', sev: 'Mis-tap', conf: 'High',
+  where: 'WordDetailView.swift:1652, 2966 (1639–1641)',
+  pb: '“Generating…” is wider, so the Add button slides left, then back again.',
+  fx: 'Give the button the width of its widest label.',
+  build: v => A('card ec', 12, 40, 236, 440,
+    '<div class="slab">Examples</div><div class="dl">A fleeting, ephemeral joy.</div><div class="dl nl" style="opacity:0">Fame proved ephemeral.</div>' +
+    (v === 'now'
+      ? A('cap sm add', 50, 386, 64, 40, '+ Add') + A('cap sm gen', 122, 386, 100, 40, '<span class="l1">✦ Generate</span><span class="l2">Generating…</span>')
+      : A('cap sm add', 20, 386, 64, 40, '+ Add') + A('cap sm gen', 92, 386, 130, 40, '<span class="l1">✦ Generate</span><span class="l2">Generating…</span>'))),
+  play: async (c, v) => {
+    const gen = c.q('.gen'), add = c.q('.add');
+    await c.wait(250);
+    await c.tap(v === 'now' ? 184 : 169, 446);
+    c.go(c.q('.l1'), { opacity: '0' }, 200);
+    c.go(c.q('.l2'), { opacity: '1' }, 200);
+    if (v === 'now') { c.go(gen, { left: '92px', width: '130px' }, 250); c.go(add, { left: '20px' }, 250); }
+    await c.wait(300);
+    const x = v === 'now' ? 116 : 64;
+    await c.tap(x, 446, { from: [x + 30, 525] });
+    let r;
+    if (v === 'now') { c.press(gen); r = bad('Aimed at Add, hit Generating…'); }
+    else { c.press(add); r = good('Add stayed put and got the tap'); }
+    await c.wait(700);
+    c.go(c.q('.l1'), { opacity: '1' }, 200);
+    c.go(c.q('.l2'), { opacity: '0' }, 200);
+    c.go(c.q('.nl'), { opacity: '1' }, 400);
+    if (v === 'now') { c.go(gen, { left: '122px', width: '100px' }, 250); c.go(add, { left: '50px' }, 250); }
+    await c.wait(600);
+    return r;
+  }
+},
+{
+  g: 'jump', id: 'pills', name: 'Hold-to-add', sev: 'Mis-tap', conf: 'Medium',
+  where: 'WordDetailView.swift:2593–2610',
+  pb: 'After a hold-to-add, the + folds away and the pills after it shift or jump a line.',
+  fx: 'Keep the pill’s width and just fade the key.',
+  build: () => A('card', 12, 40, 236, 420, '<div class="slab">Synonyms</div><div class="pills">' +
+    ['Fleeting', 'Transient', 'Brief', 'Fugitive', 'Passing', 'Momentary']
+      .map(w => `<div class="pill"><span class="pl">${w}</span><span class="key">+</span></div>`).join('') + '</div>'),
+  play: async (c, v) => {
+    const pills = c.qa('.pill'), k0 = pills[0].querySelector('.key');
+    const [kx, ky] = c.pos(k0);
+    const before = pills.map(p => c.pos(p));
+    c.set(k0, { width: '0px', marginLeft: '-6px' });
+    let ti = pills.findIndex((p, i) => i > 0 && c.hitAt(...before[i])?.closest('.pill') !== p);
+    if (ti < 0) ti = 3;
+    c.set(k0, { width: '', marginLeft: '' });
+    const aimed = pills[ti].querySelector('.pl').textContent;
+    const [tx, ty] = before[ti];
+    await c.wait(250);
+    await c.tap(kx, ky, { hold: true });
+    c.go(k0, { boxShadow: 'inset 0 0 0 2px var(--ring)' }, 150);
+    await c.wait(150);
+    c.go(k0, { background: 'var(--mint)' }, 700, 'linear');
+    await c.wait(700);
+    k0.textContent = '✓'; k0.style.color = '#1e6b3a'; k0.style.boxShadow = 'none';
+    c.lift();
+    const fold = async () => {
+      await c.wait(600);
+      if (v === 'now') c.go(k0, { width: '0px', opacity: '0', marginLeft: '-6px' }, 300);
+      else c.go(k0, { opacity: '0' }, 300);
+    };
+    const user = async () => {
+      await c.wait(520);
+      await c.tap(tx, ty, { from: [tx + 20, ty + 140] });
+      const hit = c.hitAt(tx, ty)?.closest('.pill');
+      if (hit) c.press(hit);
+      const w = hit ? hit.querySelector('.pl').textContent : 'empty space';
+      return w === aimed ? good(`${aimed} stayed put and got the tap`) : bad(`Aimed at ${aimed}, hit ${w}`);
+    };
+    const [, r] = await Promise.all([fold(), user()]);
+    await c.wait(500);
+    return r;
+  }
+},
+{
+  g: 'jump', id: 'menu', name: 'Key error', sev: 'Jump', conf: 'High',
+  where: 'MenuView.swift:529–534, 603–619',
+  pb: 'A “couldn’t load” error is inserted into the menu and pushes the rows down.',
+  fx: 'Reserve a two-line footer and show the error there.',
+  build: v => A('mt', 20, 16, null, null, 'Menu') + A('mcol', 12, 62, 236, 460,
+    row('Your API key', '•••• 3f2a') +
+    `<div class="foot${v === 'fix' ? ' two' : ''}"><span class="f1">Used for Ask and Generate.</span><span class="f2">Couldn’t load models. Check the key and try again.</span></div>` +
+    (v === 'now' ? '<div class="err" style="display:none">Couldn’t load models. Check the key and try again.</div>' : '') +
+    '<div class="sl">Your words</div>' + row('Back up') + row('Restore from backup') + '<div class="sl">About</div>' + row('Privacy')),
+  play: async (c, v) => {
+    const aim = [...c.qa('.row')].find(r => r.textContent.startsWith('Restore'));
+    const [bx, by] = c.pos(aim);
+    const net = async () => {
+      await c.wait(1000);
+      if (v === 'now') c.q('.err').style.display = 'block';
+      else { c.go(c.q('.f1'), { opacity: '0' }, 200); c.go(c.q('.f2'), { opacity: '1' }, 250); }
+    };
+    const user = async () => {
+      await c.wait(640);
+      await c.tap(bx, by);
+      const hit = c.hitAt(bx, by)?.closest('.row');
+      if (hit) c.press(hit);
+      const w = hit ? hit.querySelector('b').textContent : 'nothing';
+      return w === 'Restore from backup' ? good('Restore stayed put and got the tap') : bad(`Aimed at Restore, hit ${w}`);
+    };
+    const [, r] = await Promise.all([net(), user()]);
+    await c.wait(600);
+    return r;
+  }
+},
+{
+  g: 'jump', id: 'toast', name: 'Toast', sev: 'Mis-tap', conf: 'Medium',
+  where: 'Toast.swift:40, 59–63',
+  pb: 'A late error toast slides over the toolbar, so tapping Edit just dismisses it.',
+  fx: 'Show the toast below the toolbar.',
+  build: v => toolbar() + A('hw', 20, 66, null, null, 'Ephemeral') +
+    A('card', 12, 120, 236, 360, '<div class="slab">Definitions</div><div class="dl">Lasting a very short time.</div>') +
+    (v === 'now' ? A('toast', 16, -56, 228, 44, 'Couldn’t add “Ephemeral”')
+                 : A('toast', 16, 64, 228, 44, 'Couldn’t add “Ephemeral”', 'opacity:0;transform:translateY(-6px)')),
+  play: async (c, v) => {
+    const t = c.q('.toast');
+    const net = async () => {
+      await c.wait(900);
+      if (v === 'now') c.go(t, { top: '12px' }, 300);
+      else c.go(t, { opacity: '1', transform: 'none' }, 300);
+    };
+    const user = async () => {
+      await c.wait(800);
+      await c.tap(228, 32);
+      if (v === 'now') {
+        c.press(t);
+        await c.wait(150);
+        c.go(t, { top: '-56px' }, 260);
+        return bad('The tap dismissed the toast; Edit didn’t open');
+      }
+      c.press(c.q('.edit'));
+      return good('Edit got the tap');
+    };
+    const [, r] = await Promise.all([net(), user()]);
+    await c.wait(600);
+    return r;
+  }
+},
+{
+  g: 'int', id: 'sheetclose', name: 'Sheet close', sev: 'Taps lost', conf: 'High',
+  where: 'BottomSheet.swift:441–445, 625–648 · same pattern: FormingCard.swift:66–71, QuizLoading.swift:36',
+  pb: 'While a sheet closes, an invisible layer swallows taps for 0.4s.',
+  fx: 'Stop catching taps the moment closing starts.',
+  build: () => deck() + A('fog', 0, 0, 260, 540) + menuSheet(),
+  play: async (c, v) => {
+    const sh = c.q('.sh'), fog = c.q('.fog');
+    await c.wait(300);
+    c.go(sh, { top: '280px' }, 260, 'linear');
+    await c.drag(130, 230, 130, 310, 260);
+    c.go(sh, { top: '560px' }, 400, 'var(--drawer)');
+    c.go(fog, { opacity: '0' }, 400, 'var(--drawer)');
+    await c.tap(198, 496, { from: [140, 330], travel: 160 });
+    let r;
+    if (v === 'now') { c.flag(198, 496, 'swallowed'); r = bad('The tap on Study was swallowed'); }
+    else { c.press(c.q('.study')); r = good('Study got the tap straight away'); }
+    await c.wait(800);
+    return r;
+  }
+},
+{
+  g: 'int', id: 'reopen', name: 'Reopen sheet', sev: 'Jumps', conf: 'Medium',
+  where: 'BottomSheet.swift:615–622',
+  pb: 'Reopening mid-close jumps off-screen, then rises from the bottom. Today “Sheet close” hides this.',
+  fx: 'Turn around from where it is.',
+  build: () => deck(true) + A('fog', 0, 0, 260, 540) + menuSheet(),
+  play: async (c, v) => {
+    const sh = c.q('.sh'), fog = c.q('.fog');
+    await c.wait(300);
+    c.go(sh, { top: '280px' }, 260, 'linear');
+    await c.drag(130, 230, 130, 310, 260);
+    c.go(sh, { top: '560px' }, 400, 'var(--drawer)');
+    c.go(fog, { opacity: '0' }, 400, 'var(--drawer)');
+    await c.tap(36, 30, { from: [120, 300], travel: 140 });
+    if (v === 'now') {
+      c.set(sh, { top: '560px' });
+      c.set(fog, { opacity: '0' });
+      c.go(sh, { top: '200px' }, 450, 'var(--drawer)');
+      c.go(fog, { opacity: '1' }, 450);
+      await c.wait(900);
+      return bad('Jumped off-screen, then rose all the way again');
+    }
+    c.go(sh, { top: '200px' }, 400, 'var(--drawer)');
+    c.go(fog, { opacity: '1' }, 400);
+    await c.wait(900);
+    return good('Turned around from where it was');
+  }
+},
+{
+  g: 'int', id: 'ink', name: 'Ask ink', sev: 'Re-lit cue', conf: 'Medium',
+  where: 'AskStage.swift:161–166',
+  pb: 'Closing Ask within the first 0.3s flashes the card’s “Ask is open” ink.',
+  fx: 'When Ask closes, stop the pending step instead of running it.',
+  build: () => deck() + A('aglow', 0, 540, 260, 320),
+  play: async (c, v) => {
+    const g = c.q('.aglow'), cw = c.q('.cw');
+    await c.wait(300);
+    c.go(g, { top: '430px' }, 200, 'linear');
+    await c.drag(130, 510, 130, 440, 200, { keep: true });
+    c.go(g, { top: '300px' }, 650);
+    await c.wait(110);
+    c.go(g, { top: '560px' }, 320, 'linear');
+    const back = c.drag(c.pos(c.q('.finger'))[0], 440, 130, 530, 300);
+    if (v === 'now') {
+      c.go(cw, { color: '#fff', textShadow: '0 0 16px rgba(224,219,240,.95), 0 0 4px rgba(168,154,204,.9)' }, 60);
+      await c.wait(225);
+      c.go(cw, { color: '', textShadow: '' }, 220);
+    }
+    await back;
+    await c.wait(600);
+    return v === 'now' ? bad('The open cue flashed while closing') : good('Closed quietly; nothing re-lit');
+  }
+},
+{
+  g: 'int', id: 'park', name: 'Ask park', sev: 'Snaps', conf: 'Medium',
+  where: 'IslandSearch.swift:176–196',
+  pb: 'Going back to Ask AI mid-way restarts the panel from the bottom, then a stale finish snaps it.',
+  fx: 'Start from where it is, and ignore the old animation’s finish.',
+  build: () => deck() + A('fog', 0, 0, 260, 540) +
+    A('isl', 10, 10, 240, 180, '<div class="ifield">ephem</div>') + A('cap askb', 70, 128, 120, 40, '<span><i style="color:var(--ai);font-style:normal;margin-right:6px">✦</i>Ask AI</span>') +
+    A('askp', 0, 540, 260, 440, '<div class="at">Ask AI</div>' + A('cap back', 50, 52, 160, 40, 'Back to search')),
+  play: async (c, v) => {
+    const p = c.q('.askp');
+    await c.wait(250);
+    await c.tap(130, 148);
+    c.go(p, { top: '100px' }, 450);
+    await c.wait(650);
+    await c.tap(130, 172, { from: [170, 280], travel: 250 });
+    c.go(p, { top: '540px' }, 450);
+    await c.wait(120);
+    await c.tap(130, 148, { from: [140, 210], travel: 130 });
+    if (v === 'now') {
+      c.set(p, { top: '540px' });
+      c.go(p, { top: '100px' }, 450);
+      await c.wait(110);
+      c.set(p, { top: '100px' });
+      await c.wait(700);
+      return bad('Restarted from the bottom, then snapped into place');
+    }
+    c.go(p, { top: '100px' }, 450);
+    await c.wait(800);
+    return good('Turned around from where it was');
+  }
+},
+{
+  g: 'int', id: 'reorder', name: 'Reorder', sev: 'Ignored', conf: 'Medium',
+  where: 'ReorderList.swift:79, 112–128',
+  pb: 'Grabbing another row right after dropping one is ignored.',
+  fx: 'Let the next grab start while the drop settles.',
+  build: () => A('card ec', 12, 40, 236, 440, '<div class="slab">Examples</div>' +
+    ['A fleeting joy.', 'Fame proved ephemeral.', 'An ephemeral stream.', 'Ephemeral art fades.']
+      .map((t, i) => A('erow r' + i, 12, 40 + i * 64, 212, 56, `<i class="grip">⠿</i><span>${t}</span>`)).join('')),
+  play: async (c, v) => {
+    const r = c.qa('.erow');
+    const lift = (el, on) => c.go(el, on ? { transform: 'scale(1.03)', background: 'var(--hl)' } : { transform: 'scale(1)', background: '' }, 150);
+    await c.wait(250);
+    await c.tap(42, 108, { hold: true });
+    await c.wait(250);
+    lift(r[0], true);
+    r[0].style.zIndex = 2;
+    c.go(r[0], { top: '168px', transform: 'scale(1.03)', background: 'var(--hl)' }, 300, 'linear');
+    c.go(r[1], { top: '40px' }, 250);
+    c.go(r[2], { top: '104px' }, 250);
+    await c.drag(42, 108, 42, 236, 300, { keep: true });
+    c.lift();
+    c.go(r[0], { transform: 'scale(1)', background: '' }, 300);
+    await c.tap(42, 300, { from: [42, 236], travel: 80, hold: true });
+    await c.wait(90);
+    if (v === 'now') {
+      c.flag(42, 300, 'ignored');
+      await c.drag(42, 300, 42, 170, 280);
+      await c.wait(500);
+      return bad('The second row wouldn’t pick up');
+    }
+    lift(r[3], true);
+    r[3].style.zIndex = 3;
+    c.go(r[3], { top: '104px', transform: 'scale(1.03)', background: 'var(--hl)' }, 280, 'linear');
+    c.go(r[2], { top: '168px' }, 250);
+    c.go(r[0], { top: '232px' }, 250);
+    await c.drag(42, 300, 42, 172, 280);
+    lift(r[3], false);
+    await c.wait(500);
+    return good('Picked up straight away');
+  }
+},
+{
+  g: 'int', id: 'pinch', name: 'Pinch', sev: 'Ignored', conf: 'Medium–low',
+  where: 'DeckView.swift:385–391',
+  pb: 'A pinch right after a swipe is ignored until the flying card is gone.',
+  fx: 'Let the pinch start while the card finishes flying.',
+  build: () => A('dcard b2', 30, 76, 200, 374) + A('dcard b1', 25, 68, 210, 382) +
+    A('dcard top', 20, 60, 220, 390, '<div class="cw">Ephemeral</div><div class="cd">Lasting a very short time.</div>') +
+    A('ctile', 16, 70, 108, 140, 'All words<span>214</span>') + A('ctile', 136, 70, 108, 140, 'Favorites<span>31</span>') +
+    A('ctile', 16, 222, 108, 140, 'GRE<span>96</span>') +
+    A('cnt', 34, 486, null, null, '12') + A('cap study', 152, 474, 92, 44, 'Study'),
+  play: async (c, v) => {
+    const top = c.q('.top'), f1 = c.q('.finger'), f2 = c.qa('.finger')[1];
+    await c.wait(250);
+    c.go(top, { transform: 'translateX(80px) rotate(5deg)' }, 200, 'linear');
+    await c.drag(130, 260, 210, 250, 200);
+    c.go(top, { transform: 'translateX(360px) rotate(14deg)', opacity: '0' }, 600);
+    await c.wait(80);
+    const fs = { opacity: '1', transform: 'translate(-50%,-50%) scale(.82)' };
+    c.set(f1, { left: '70px', top: '240px', ...fs });
+    c.set(f2, { left: '190px', top: '290px', ...fs });
+    c.go(f1, { left: '112px', top: '256px' }, 300, 'linear');
+    c.go(f2, { left: '150px', top: '272px' }, 300, 'linear');
+    if (v === 'fix') {
+      c.qa('.b1, .b2').forEach(e => c.go(e, { transform: 'scale(.6)', opacity: '0' }, 350));
+      c.qa('.ctile').forEach(e => c.go(e, { transform: 'scale(1)', opacity: '1' }, 350));
+    }
+    await c.wait(300);
+    c.lift(f1); c.lift(f2);
+    if (v === 'now') { c.flag(130, 262, 'ignored'); await c.wait(900); return bad('The pinch was ignored while the card flew'); }
+    await c.wait(900);
+    return good('Collections opened straight away');
+  }
+}
+];
+
+let group = 'jump', cur = SC[0];
+
+function fit() {
+  const stage = document.querySelector('.stage');
+  const w = Math.min(260, (stage.clientWidth - 16) / 2);
+  SCALE = w / 260;
+  document.querySelectorAll('.frame').forEach(f => {
+    f.style.width = w + 'px'; f.style.height = 540 * SCALE + 'px'; f.style.borderRadius = 34 * SCALE + 'px';
+  });
+  document.querySelectorAll('.screen').forEach(s => { s.style.transform = `scale(${SCALE})`; });
+}
+
+function chips() {
+  const el = document.getElementById('chips');
+  el.innerHTML = '';
+  SC.filter(s => s.g === group).forEach(s => {
+    const b = document.createElement('button');
+    b.textContent = s.name;
+    b.setAttribute('aria-pressed', s === cur);
+    b.onclick = () => select(s);
+    el.appendChild(b);
+  });
+}
+
+function select(s) {
+  cur = s;
+  chips();
+  document.getElementById('pb').textContent = s.pb;
+  document.getElementById('fx').textContent = s.fx;
+  document.getElementById('more').innerHTML =
+    `<dt>Severity</dt><dd>${s.sev}</dd><dt>Code</dt><dd>${s.where}</dd><dt>Confidence</dt><dd>${s.conf}, read from code</dd>`;
+  play();
+}
+
+function play() {
+  const id = ++RUN;
+  document.querySelectorAll('.ph').forEach(async ph => {
+    const v = ph.dataset.v, scr = ph.querySelector('.screen'), out = ph.querySelector('.out');
+    scr.innerHTML = cur.build(v) + '<div class="finger"></div><div class="finger"></div>';
+    out.textContent = ''; out.className = 'out';
+    try {
+      const r = await cur.play(makeCtx(scr, id), v);
+      if (id !== RUN) return;
+      out.textContent = (r.ok ? '✓ ' : '✕ ') + r.t;
+      out.className = 'out ' + (r.ok ? 'good' : 'bad');
+    } catch (e) { if (e !== STALE) console.error(e); }
+  });
+}
+
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  group = b.dataset.g;
+  document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  select(SC.find(s => s.g === group));
+});
+document.querySelectorAll('#speed button').forEach(b => b.onclick = () => {
+  SPEED = +b.dataset.s;
+  document.querySelectorAll('#speed button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  play();
+});
+document.getElementById('play').onclick = play;
+window.addEventListener('resize', fit);
+fit();
+select(cur);
+</script>
+</body>
+</html>

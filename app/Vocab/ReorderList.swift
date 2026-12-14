@@ -15,6 +15,7 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
     @State private var dy: CGFloat = 0
     @State private var target = 0
     @State private var pickups = 0
+    @State private var settles = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.fogPace) private var pace
 
@@ -76,7 +77,13 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
     }
 
     private func lift(_ item: Item) {
-        guard active == nil, let from = items.firstIndex(where: { $0.id == item.id }) else { return }
+        guard active == nil || !dragging, let from = items.firstIndex(where: { $0.id == item.id }) else { return }
+        settles += 1
+        if active != nil {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { dy = 0 }
+        }
         active = item.id
         target = from
         dy = 0
@@ -124,7 +131,9 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
                 dy -= a < t ? passed : -passed
             }
         }
-        withAnimation(Self.slide) { dy = 0 } completion: { reset() }
+        settles += 1
+        let run = settles
+        withAnimation(Self.slide) { dy = 0 } completion: { if run == settles { reset() } }
         dragging = false
     }
 
