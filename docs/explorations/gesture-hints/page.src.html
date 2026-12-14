@@ -1,0 +1,953 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gesture Hints</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28);
+  --out: cubic-bezier(0.23, 1, 0.32, 1); --inout: cubic-bezier(0.77, 0, 0.175, 1); --drawer: cubic-bezier(0.32, 0.72, 0, 1); --back: cubic-bezier(0.34, 1.56, 0.64, 1); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 76px 16px 24px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; gap: 20px; } aside { order: 2; } }
+aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 12px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.vname { font-size: 15px; font-weight: 600; margin: 4px 0 0; }
+.rule { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 9px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.notes { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; resize: vertical; min-height: 76px; width: 100%; }
+.notes::placeholder { color: var(--muted); }
+.notes:focus { outline: none; border-color: rgba(127,127,127,.6); }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+#stage { display: flex; justify-content: center; }
+.phonebox { position: relative; }
+
+/* phone, Theme.swift tokens (dark only) */
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 62px; background: #0a0a0a; padding: 10px; transform-origin: top left;
+  box-shadow: 0 30px 60px rgba(0,0,0,.25), inset 0 0 0 1.5px #2a2a2a;
+  --page:#000; --card:#1c1c1c; --control:#292929; --quiet:#212121; --row:#292929; --ink:#f5f5f5; --ink2:#ccc; --ink3:#999; --ink4:#6b6b6b; --ink5:#424242; --highlight:#363636; --cardControl:#383838;
+  --deleteFill:#451310; --deleteInk:#ff7b72; --island:#e6e6e6; }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 52px; overflow: hidden; background: var(--page); color: var(--ink); isolation: isolate;
+  user-select: none; -webkit-user-select: none; touch-action: none; }
+.sb { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 4px 36px 0 48px; font-size: 16px; font-weight: 600; z-index: 40; pointer-events: none; }
+.sb .bat { width: 25px; height: 12px; border-radius: 4px; border: 1px solid currentColor; opacity: .45; }
+.home { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--ink); z-index: 40; pointer-events: none; }
+svg.g { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* island: the hardware pill, widened by a clip */
+.isl { position: absolute; top: 11px; left: 37.5px; width: 300px; height: 37px; background: #000; z-index: 41; clip-path: inset(0 87.5px round 18.5px);
+  display: flex; align-items: center; justify-content: center; transition: clip-path 380ms var(--drawer); }
+.isl span { font-size: 15px; font-weight: 600; color: var(--island); white-space: nowrap; opacity: 0; filter: blur(2px); transition: opacity 160ms var(--out), filter 160ms var(--out); }
+.isl.talk span { opacity: 1; filter: none; transition-delay: 140ms; transition-duration: 220ms; }
+
+/* toast: the real ToastView, rendered from SwiftUI */
+.toast { position: absolute; top: 35px; left: 50%; z-index: 45; pointer-events: none; opacity: 0; filter: blur(4px);
+  transform: translate(-50%, -110px); transition: transform 350ms var(--out), opacity 300ms var(--out), filter 300ms var(--out); }
+.toast.on { opacity: 1; filter: none; transform: translate(-50%, 0); }
+
+/* deck */
+#chrome { position: absolute; inset: 0; z-index: 1; transition: filter 350ms var(--out), opacity 350ms var(--out); }
+#chrome.fogged { filter: blur(8px) !important; }
+#chrome .num34, #chrome .study { transition: opacity 250ms var(--out), transform 120ms var(--out); }
+#chrome.coaching .num34, #chrome.coaching .study { opacity: 0; }
+.topbar { position: absolute; left: 24px; right: 24px; top: 62px; height: 44px; }
+.ckey { position: absolute; top: 0; width: 44px; height: 44px; border-radius: 50%; background: var(--control); color: var(--ink); display: flex; align-items: center; justify-content: center; }
+.title { position: absolute; left: 60px; right: 60px; top: 0; line-height: 44px; text-align: center; font-size: 20px; font-weight: 700; white-space: nowrap; }
+.title span { display: inline-block; transition: transform 120ms var(--out); }
+.hold-press { transform: scale(.94) !important; transition: transform 350ms linear !important; }
+.study { position: absolute; right: 24px; top: 702px; height: 48px; border-radius: 24px; font: 600 17px/48px -apple-system, system-ui; padding: 0 26px; background: var(--control); color: var(--ink); }
+.num34 { position: absolute; left: 24px; top: 694px; height: 64px; padding-right: 16px; font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.4px; line-height: 64px;
+  transform-origin: 0 50%; transition: transform 120ms var(--out); }
+.num34 .tot { color: var(--ink3); }
+
+.hint { position: absolute; left: 50%; width: 60px; height: 60px; margin-left: -30px; z-index: 11; pointer-events: none; }
+.hint img { position: absolute; inset: 0; width: 60px; height: 60px; }
+.hint .arm { transition: transform 300ms var(--back); }
+.hint.gone { transition: opacity 200ms var(--out), filter 200ms var(--out); }
+
+.card, .under { position: absolute; left: 24px; width: 327px; border-radius: 28px; background: var(--card); overflow: hidden; }
+.card { z-index: 12; }
+.under { z-index: 11; opacity: 0; }
+.fc { position: absolute; inset: 0; padding: 32px; display: flex; flex-direction: column; }
+.w { font-size: 44px; font-weight: 700; letter-spacing: -.6px; line-height: 1.1; white-space: nowrap; }
+.d { margin-top: 14px; font-size: 30px; font-weight: 700; letter-spacing: -.3px; line-height: 1.18; color: var(--ink3); }
+
+.lrow { position: absolute; left: 24px; right: 24px; height: 56px; z-index: 12; display: flex; gap: 10px; opacity: 0; filter: blur(6px); pointer-events: none;
+  transition: opacity 250ms var(--out), filter 250ms var(--out); }
+.lrow.on { opacity: 1; filter: none; pointer-events: auto; }
+.lrow div { flex: 1; border-radius: 16px; background: var(--cardControl); display: flex; align-items: center; justify-content: center; gap: 8px; font: 600 17px -apple-system, system-ui; }
+.lrow .del { background: var(--deleteFill); color: var(--deleteInk); }
+
+.fog { position: absolute; inset: 0; background: var(--page); opacity: 0; z-index: 10; pointer-events: none; transition: opacity 450ms var(--out); }
+.fog.on { opacity: .7; }
+
+/* coach */
+.cbar { position: absolute; left: 24px; right: 24px; top: 694px; height: 64px; z-index: 13; opacity: 0; pointer-events: none; transition: opacity 350ms var(--out); }
+.cbar.on { opacity: 1; }
+.clab { position: absolute; left: 0; top: 0; line-height: 64px; font-size: 22px; font-weight: 600; white-space: nowrap; transition: opacity 180ms var(--out), transform 260ms var(--out), filter 180ms var(--out); }
+.clab.out { opacity: 0; transform: translateY(6px); filter: blur(4px); }
+.cnext { position: absolute; right: 0; top: 8px; height: 48px; border-radius: 24px; padding: 0 26px; background: var(--control); font: 600 17px/48px -apple-system, system-ui; }
+
+/* demo finger */
+.finger { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; z-index: 60; pointer-events: none;
+  background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55); opacity: 0; transition: opacity .2s var(--out), background .15s linear; }
+.finger.on { opacity: 1; }
+.finger.down { background: rgba(255,255,255,.34); }
+
+/* guide page */
+.gpage { position: absolute; inset: 0; z-index: 30; background: var(--page); transition: opacity 350ms var(--out), filter 350ms var(--out); }
+.gpage.off { opacity: 0; filter: blur(8px); pointer-events: none; }
+.gpage .topbar { z-index: 2; }
+.glist { position: absolute; left: 0; right: 0; top: 114px; bottom: 0; overflow-y: auto; padding: 8px 24px 40px; scrollbar-width: none; touch-action: pan-y; }
+.glist::-webkit-scrollbar { display: none; }
+.gsec { font-size: 13px; font-weight: 500; color: var(--ink4); margin: 18px 4px 10px; }
+.gsec:first-child { margin-top: 4px; }
+.grow { height: 76px; border-radius: 16px; background: var(--card); display: flex; align-items: center; gap: 14px; padding: 0 18px 0 14px; margin-bottom: 10px; }
+.grow .nm { flex: 1; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grow .gs { font-size: 17px; color: var(--ink4); white-space: nowrap; }
+.mini { position: relative; width: 48px; height: 48px; flex: none; }
+.mc { position: absolute; left: 12px; top: 6px; width: 24px; height: 36px; border-radius: 7px; background: var(--cardControl); }
+.mp { position: absolute; left: 6px; top: 16px; width: 36px; height: 16px; border-radius: 8px; background: var(--cardControl); overflow: hidden; }
+.mp i { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0); }
+.mf { position: absolute; left: 24px; top: 24px; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: rgba(255,255,255,.3); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); opacity: 0; }
+.mf.b { left: 24px; }
+.grow .mini * { animation-duration: 3.2s; animation-iteration-count: infinite; animation-timing-function: var(--inout); animation-fill-mode: both; }
+@keyframes mcL { 0%,18% { transform: none } 40%,52% { transform: translateX(-12px) } 74%,100% { transform: none } }
+@keyframes mfL { 0%,8% { opacity: 0; transform: none } 18% { opacity: 1; transform: none } 40%,52% { opacity: 1; transform: translateX(-12px) } 62%,100% { opacity: 0; transform: translateX(-12px) } }
+@keyframes mcU { 0%,18% { transform: none } 40%,52% { transform: translateY(-7px) } 74%,100% { transform: none } }
+@keyframes mfU { 0%,8% { opacity: 0; transform: translateY(8px) } 18% { opacity: 1; transform: translateY(8px) } 40%,52% { opacity: 1; transform: translateY(-6px) } 62%,100% { opacity: 0; transform: translateY(-6px) } }
+@keyframes mcD { 0%,18% { transform: none } 40%,52% { transform: translateY(9px) } 74%,100% { transform: none } }
+@keyframes mfD { 0%,8% { opacity: 0; transform: translateY(-8px) } 18% { opacity: 1; transform: translateY(-8px) } 40%,52% { opacity: 1; transform: translateY(6px) } 62%,100% { opacity: 0; transform: translateY(6px) } }
+@keyframes mcT { 0%,26% { transform: none } 32% { transform: scale(.9) } 40%,100% { transform: none } }
+@keyframes mfT { 0%,14% { opacity: 0 } 22%,34% { opacity: 1 } 46%,100% { opacity: 0 } }
+@keyframes mcH { 0%,18% { transform: none } 40%,60% { transform: translateY(-5px) scale(.94) } 80%,100% { transform: none } }
+@keyframes mfH { 0%,8% { opacity: 0 } 16%,60% { opacity: 1 } 72%,100% { opacity: 0 } }
+@keyframes mcP { 0%,18% { transform: none } 40%,52% { transform: scale(.7) } 74%,100% { transform: none } }
+@keyframes mfP1 { 0%,8% { opacity: 0; transform: translate(-9px,-12px) } 18% { opacity: 1; transform: translate(-9px,-12px) } 40%,52% { opacity: 1; transform: translate(-3px,-4px) } 62%,100% { opacity: 0; transform: translate(-3px,-4px) } }
+@keyframes mfP2 { 0%,8% { opacity: 0; transform: translate(9px,12px) } 18% { opacity: 1; transform: translate(9px,12px) } 40%,52% { opacity: 1; transform: translate(3px,4px) } 62%,100% { opacity: 0; transform: translate(3px,4px) } }
+@keyframes mpS { 0%,18% { transform: none } 30%,70% { transform: scale(.9) } 82%,100% { transform: none } }
+@keyframes mfS { 0%,8% { opacity: 0; transform: none } 16%,30% { opacity: 1; transform: none } 52%,62% { opacity: 1; transform: translateY(-16px) } 74%,100% { opacity: 0; transform: translateY(-16px) } }
+@keyframes mcR { 0%,18% { transform: none } 30% { transform: scale(1.08) } 52%,60% { transform: translateY(-9px) scale(1.08) } 72%,100% { transform: translateY(-9px) } }
+@keyframes mfR { 0%,8% { opacity: 0; transform: none } 16%,30% { opacity: 1; transform: none } 52%,60% { opacity: 1; transform: translateY(-9px) } 70%,100% { opacity: 0; transform: translateY(-9px) } }
+@keyframes miF { 0%,16% { transform: scaleX(0) } 60%,70% { transform: scaleX(1) } 78%,100% { transform: scaleX(0) } }
+@keyframes mfF { 0%,8% { opacity: 0 } 16%,64% { opacity: 1 } 74%,100% { opacity: 0 } }
+.grow .miF { animation-timing-function: linear !important; }
+@media (prefers-reduced-motion: reduce) { .grow .mini * { animation: none !important; } .mf { opacity: 1; } }
+.rm .grow .mini * { animation: none !important; }
+.rm .mf { opacity: 1; }
+
+/*PICKER*/
+</style>
+</head>
+<body>
+<nav class="proto-picker" data-position="top" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Today</button>
+  <button class="proto-picker-item">Nudge</button>
+  <button class="proto-picker-item">Glyphs</button>
+  <button class="proto-picker-item">Lessons</button>
+  <button class="proto-picker-item">Coach</button>
+  <button class="proto-picker-item">Misses</button>
+  <button class="proto-picker-item">Island</button>
+  <button class="proto-picker-item">Guide</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay (R)">↻</button>
+</nav>
+<main>
+<aside>
+  <div class="num" id="seen"></div>
+  <h1 class="vname" id="vname"></h1>
+  <p class="rule" id="built"></p>
+  <textarea class="notes" id="notes" rows="3" aria-label="Comments on this option"></textarea>
+  <div class="row"><button class="btn" id="play">Show me</button></div>
+  <details class="more"><summary>More</summary><div class="inner">
+    <div class="rule" id="how"></div>
+    <div class="seg" id="segRm"><button data-v="0">Motion</button><button data-v="1">Reduce</button></div>
+    <div class="rule">1–8 switch · R replay · trackpad pinch works</div>
+    <button class="btn" id="copyNotes" style="align-self:flex-start">Copy all comments</button>
+  </div></details>
+</aside>
+<div id="stage"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const NAMES = ['Today', 'Nudge', 'Glyphs', 'Lessons', 'Coach', 'Misses', 'Island', 'Guide'];
+const SEEN = ['Rune today', 'Seen in · iOS Lock Screen bounce', 'Seen in · sheet grabbers, card stacks', 'Seen in · Clear, Things',
+  'Seen in · first-run tours', 'Seen in · camera apps', 'Seen in · Apple TipKit', 'Seen in · Procreate'];
+const BUILT = [
+  'Hints show only while you pull: the bookmark above, the sparkle below.',
+  'Once, after a pause, the card leans up, down and aside so the hints peek out. The count and title dip.',
+  'A shorter card leaves the bookmark and sparkle faintly in view, and the next card\'s edge shows under it.',
+  'The first cards are lessons, written like words. Doing the gesture turns the card.',
+  'First launch: the fog comes up and a finger plays each gesture on the real card.',
+  'Nothing until you miss. A tap on a hold-only part, or a pull let go too soon, gets a toast.',
+  'The island teaches the next gesture once you\'ve earned it, or took the long way round.',
+  'Menu → Gestures: every gesture in one list, each with a tiny looping demo.',
+];
+const HOW = [
+  'Drag the card: sideways for the next word, up to ask, down to collect. Hold the card, the count or the title.',
+  'Wait 2.5 s without touching. It plays once more after 8 s idle, then never again. Any touch stops it.',
+  'Pull a little and the resting glyphs grow and light up, like today.',
+  'Do what each card says. Swiping sideways also moves through the lessons.',
+  'Tap anywhere for the next step. The finger loops each gesture until you move on.',
+  'Tap the count or the title. Pull up or down part way and let go.',
+  'Swipe three words. Tap the back key. Swipe three more.',
+  'Close with the X, then use the deck. The back key opens Gestures again.',
+];
+const WORDS = [
+  ['Halcyon', 'Calm, happy and peaceful.'], ['Lambent', 'Softly bright or glowing.'], ['Recondite', 'Little known; obscure.'],
+  ['Sibylline', 'Mysterious, like a prophecy.'], ['Penumbra', 'A partly shaded outer edge.'], ['Ineffable', 'Too great to put into words.'],
+  ['Pellucid', 'Clear and easy to understand.'], ['Sanguine', 'Hopeful, even when things look bad.'], ['Laconic', 'Using very few words.'],
+  ['Perfidy', 'Deliberate breaking of trust.'], ['Ebullient', 'Cheerful and full of energy.'], ['Equivocate', 'Use vague language to avoid committing.'],
+  ['Obdurate', 'Stubbornly refusing to change.'], ['Mendacious', 'Not telling the truth.'], ['Pugnacious', 'Eager to argue or fight.'],
+  ['Loquacious', 'Talking a great deal.'], ['Susurrus', 'A soft whispering sound.'], ['Petrichor', 'The smell of rain on dry earth.'],
+  ['Evanescent', 'Quickly fading from sight.'], ['Crepuscular', 'Of or like twilight.'], ['Sonorous', 'Deep and full in sound.'],
+  ['Quixotic', 'Idealistic to the point of folly.'], ['Mellifluous', 'Sweet and smooth to hear.'], ['Ephemeral', 'Lasting a very short time.'],
+];
+const LESSONS = [
+  ['Swipe', 'Left or right for the next word.', ['next', 'prev']],
+  ['Swipe up', 'To ask AI about the word.', ['ask']],
+  ['Pull down', 'To keep it in a collection.', ['collect']],
+  ['Hold', 'To favorite or delete it.', ['hold']],
+  ['Hold the count', 'To see every word.', ['count']],
+  ['Pinch', 'To see your collections.', ['pinch', 'title']],
+];
+const SET = { rm: matchMedia('(prefers-reduced-motion: reduce)').matches };
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ic = {
+  back: '<svg class="g" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  edit: '<svg class="g" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+  x: '<svg class="g" viewBox="0 0 24 24" style="width:16px;height:16px;stroke-width:2.6"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  heart: '<svg class="g" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+  trash: '<svg class="g" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>',
+};
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = s => ((ax * s + bx) * s + cx) * s, Y = s => ((ay * s + by) * s + cy) * s, DX = s => (3 * ax * s + 2 * bx) * s + cx;
+  return t => { let s = t; for (let i = 0; i < 8; i++) { const e = X(s) - t, d = DX(s); if (Math.abs(e) < 1e-6 || Math.abs(d) < 1e-6) break; s -= e / d; } return Y(clamp(s, 0, 1)); };
+}
+const easeOut = bezier(0.23, 1, 0.32, 1), easeInOut = bezier(0.77, 0, 0.175, 1);
+
+/* ---------- engine ---------- */
+let scr, $, opt, S, gen = 0, demoTok = null;
+const alive = tok => tok && tok.ok && tok.gen === gen;
+const newTok = () => ({ ok: true, gen });
+
+const PARK = 320, UP_COMMIT = 170, DOWN_COMMIT = 110, SIDE_COMMIT = 110, FLICK = 700, HOLD_CARD = 450, HOLD_SMALL = 350;
+const resist = t => PARK * (1 - Math.exp(-0.5 * t / PARK));
+
+function geo() { return opt.short ? { top: 160, h: 470 } : { top: 122, h: 548 }; }
+function deckItem(j) {
+  if (opt.lessons && j < LESSONS.length) return LESSONS[j];
+  const k = opt.lessons ? j - LESSONS.length : j;
+  return WORDS[((k % WORDS.length) + WORDS.length) % WORDS.length];
+}
+function deckLen() { return (opt.lessons ? LESSONS.length : 0) + WORDS.length; }
+function setFace(fw, fd, j) {
+  const it = deckItem(j);
+  fw.textContent = it[0]; fd.textContent = it[1];
+  fw.style.fontSize = '44px';
+  const over = fw.scrollWidth / Math.max(1, fw.clientWidth);
+  if (over > 1) fw.style.fontSize = Math.max(32, 44 / over) + 'px';
+}
+function setCount() {
+  const inLesson = opt.lessons && S.cur < LESSONS.length;
+  const n = inLesson ? S.cur + 1 : (opt.lessons ? S.cur - LESSONS.length + 1 : S.cur + 1);
+  $('count').innerHTML = `<span>${n}</span><span class="tot">/${inLesson ? LESSONS.length : WORDS.length}</span>`;
+}
+
+function shellHTML() {
+  const g = { top: 122, h: 548 };
+  return `<div class="phonebox" id="pbox"><div class="phone" id="phone"><div class="screen" id="scr">
+    <div class="sb"><span>9:41</span><span class="bat"></span></div>
+    <div class="isl" id="isl"><span id="islt"></span></div>
+    <img class="toast" id="toast" alt="">
+    <div id="chrome">
+      <div class="topbar"><div class="ckey" style="left:0" id="kback">${ic.back}</div><div class="title"><span id="title">Literary</span></div><div class="ckey" style="right:0">${ic.edit}</div></div>
+      <div class="study" id="study">Study</div>
+      <div class="num34" id="count"></div>
+    </div>
+    <div class="fog" id="fog"></div>
+    <div class="hint" id="hDown"><div class="arm" id="hDownArm"><img id="bmGrey" src="${IMG['bookmark-grey']}"><img id="bmOn" src="${IMG['bookmark-on']}"><img id="bmArmed" src="${IMG['bookmark-armed']}"></div></div>
+    <div class="hint" id="hUp"><div class="arm" id="hUpArm"><img id="spMuted" src="${IMG['sparkle-muted']}"><img id="spLit" src="${IMG['sparkle-lit']}"></div></div>
+    <div class="under" id="under"><div class="fc"><div class="w" id="uw"></div><div class="d" id="ud"></div></div></div>
+    <div class="card" id="card"><div class="fc" id="fc"><div class="w" id="fw"></div><div class="d" id="fd"></div></div></div>
+    <div class="lrow" id="lrow"><div id="kfav">${ic.heart}Favorite</div><div class="del" id="kdel">${ic.trash}Delete</div></div>
+    <div class="cbar" id="cbar"><div class="clab" id="clab"></div><div class="cnext" id="cnext">Next</div></div>
+    ${opt.page ? guideHTML() : ''}
+    <div class="home"></div><div class="finger" id="f1"></div><div class="finger" id="f2"></div>
+  </div></div></div>`;
+}
+
+function layout() {
+  const g = geo();
+  for (const id of ['card', 'under']) { $(id).style.top = g.top + 'px'; $(id).style.height = g.h + 'px'; }
+  const areaTop = 106, areaBot = 686;
+  $('hDown').style.top = (opt.short ? 104 : areaTop + 4) + 'px';
+  $('hUp').style.top = (opt.short ? 634 : areaBot - 4 - 60) + 'px';
+}
+
+function draw() {
+  const g = geo();
+  const cy = S.fy > 0 ? S.fy : -resist(-S.fy);
+  $('card').style.transform = `translate(${S.dx}px, ${cy + S.lift}px) scale(${S.scale})`;
+  const p = clamp(S.fy / DOWN_COMMIT, 0, 1), q = clamp(-S.fy / UP_COMMIT, 0, 1);
+  hint($('hDown'), p, 1, S.goneDown);
+  hint($('hUp'), q, -1, S.goneUp);
+  $('bmGrey').style.opacity = 1 - p; $('bmOn').style.opacity = S.armDown ? 0 : p; $('bmArmed').style.opacity = S.armDown ? 1 : 0;
+  $('spMuted').style.opacity = 1 - q; $('spLit').style.opacity = q;
+  $('hDownArm').style.transform = `scale(${S.armDown && !SET.rm ? 1.1 : 1})`;
+  $('hUpArm').style.transform = `scale(${S.armUp && !SET.rm ? 1.1 : 1}) rotate(${SET.rm ? 0 : 45 * (1 - q)}deg)`;
+  const side = Math.abs(S.dx), u = $('under');
+  if (side > 0.5) {
+    const k = clamp(side / 260, 0, 1);
+    u.style.opacity = 1;
+    u.style.transform = opt.short ? `translateY(${22 * (1 - k)}px) scale(${lerp(.94, 1, k)})` : `scale(${lerp(.95, 1, k)})`;
+    const j = S.cur + (S.dx < 0 ? 1 : -1);
+    if (u.dataset.j !== String(j)) { setFace($('uw'), $('ud'), j); u.dataset.j = j; }
+    $('uw').parentNode.style.opacity = opt.short ? k : 1;
+  } else if (opt.short) {
+    u.style.opacity = 1 - clamp(Math.abs(S.fy) / 40 + S.liftP, 0, 1); u.style.transform = 'translateY(22px) scale(.94)'; $('uw').parentNode.style.opacity = 0;
+  } else { u.style.opacity = 0; }
+  const v = Math.max(p, q, S.liftP);
+  const ch = $('chrome');
+  ch.style.opacity = 1 - v;
+  ch.style.filter = `blur(${8 * Math.min(1, v / 0.4)}px)`;
+}
+function hint(el, t, dir, gone) {
+  if (gone) { el.classList.add('gone'); el.style.opacity = 0; el.style.filter = 'blur(2px)'; return; }
+  el.classList.remove('gone');
+  if (opt.short) {
+    el.style.opacity = lerp(.32, 1, t);
+    el.style.filter = 'none';
+    el.style.transform = `scale(${SET.rm ? 1 : lerp(.6, 1, t)})`;
+    return;
+  }
+  el.style.opacity = t;
+  el.style.filter = `blur(${4 * (1 - t)}px)`;
+  el.style.transform = SET.rm ? 'none' : `translateY(${18 * (1 - t) * dir}px) scale(${.5 + .5 * t})`;
+}
+
+/* critically damped springs on S keys, interruptible */
+function spring(targets, dur = 0.3, vel = {}) {
+  const w = 2 * Math.PI / dur, t0 = performance.now(), from = {}, tk = {};
+  for (const k in targets) { from[k] = S[k] - targets[k]; tk[k] = (S.anims[k] = {}); }
+  return new Promise(res => {
+    const step = now => {
+      const t = (now - t0) / 1000;
+      let live = false;
+      for (const k in targets) {
+        if (S.anims[k] !== tk[k]) continue;
+        const x0 = from[k], v0 = vel[k] || 0, x = (x0 + (v0 + w * x0) * t) * Math.exp(-w * t);
+        if (t > dur * 2.2) { S[k] = targets[k]; delete S.anims[k]; } else { S[k] = targets[k] + x; live = true; }
+      }
+      draw();
+      if (live) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+function tween(targets, ms, ease = easeInOut) {
+  const from = {}, tk = {}, t0 = performance.now();
+  for (const k in targets) { from[k] = S[k]; tk[k] = (S.anims[k] = {}); }
+  return new Promise(res => {
+    const step = now => {
+      const t = clamp((now - t0) / ms, 0, 1), e = ease(t);
+      let live = false;
+      for (const k in targets) if (S.anims[k] === tk[k]) { S[k] = lerp(from[k], targets[k], e); live = true; }
+      draw();
+      if (t < 1 && live) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+function stopAnims() { S.anims = {}; }
+
+/* island + toast */
+let islTok = 0;
+function say(text, hold = 1400) {
+  const my = ++islTok, isl = $('isl'), t = $('islt');
+  const show = () => {
+    t.textContent = text;
+    const w = Math.min(300, t.scrollWidth + 52);
+    isl.style.clipPath = `inset(0 ${(300 - w) / 2}px round 18.5px)`;
+    isl.classList.add('talk');
+    setTimeout(() => { if (my !== islTok || !scr) return; isl.classList.remove('talk'); setTimeout(() => { if (my === islTok && scr) isl.style.clipPath = ''; }, 150); }, hold);
+  };
+  if (isl.classList.contains('talk')) { isl.classList.remove('talk'); setTimeout(() => { if (my === islTok && scr) show(); }, 160); } else show();
+}
+let toastTok = 0;
+function toast(name) {
+  const my = ++toastTok, el = $('toast');
+  const show = () => {
+    el.onload = () => { el.style.width = el.naturalWidth / 3 + 'px'; };
+    el.src = IMG['toast-' + name];
+    requestAnimationFrame(() => el.classList.add('on'));
+    setTimeout(() => { if (my === toastTok && scr) el.classList.remove('on'); }, 1800 + 350);
+  };
+  if (el.classList.contains('on')) { el.classList.remove('on'); setTimeout(() => { if (my === toastTok && scr) show(); }, 260); }
+  else show();
+}
+
+/* hold row */
+function openRow() {
+  S.row = true;
+  const g = geo();
+  $('lrow').style.top = (g.top + g.h - 96 + 16) + 'px';
+  $('lrow').classList.add('on');
+  spring({ lift: -96, liftP: 1 }, 0.35);
+  emit('hold');
+}
+function closeRow() {
+  if (!S.row) return;
+  S.row = false;
+  $('lrow').classList.remove('on');
+  spring({ lift: 0, liftP: 0 }, 0.35);
+}
+
+/* outcomes */
+function emit(ev) {
+  if (opt.onEvent && opt.onEvent(ev) === false) return;
+  const words = { ask: 'Ask AI', collect: 'Collect', count: 'Every word', title: 'Collections', pinch: 'Collections', tapBack: 'Collections' };
+  if (words[ev]) say(words[ev], 1100);
+}
+function flyOff(dir, vx) {
+  S.busy = true;
+  const target = dir * 430;
+  const v = Math.max(Math.abs(vx), 900);
+  const ms = clamp(Math.abs(target - S.dx) / v * 1000, 160, 300);
+  tween({ dx: target }, ms, easeOut).then(() => {
+    S.cur += dir < 0 ? 1 : -1;
+    S.cur = ((S.cur % deckLen()) + deckLen()) % deckLen();
+    setFace($('fw'), $('fd'), S.cur); setCount();
+    S.dx = 0; S.busy = false; $('under').dataset.j = '';
+    draw();
+    emit(dir < 0 ? 'next' : 'prev');
+  });
+}
+
+/* pointer handling */
+let P = null;
+const pointers = new Map();
+function hit(x, y) {
+  const g = geo(), cy = S.fy > 0 ? S.fy : -resist(-S.fy);
+  if (x >= 24 + S.dx && x <= 351 + S.dx && y >= g.top + cy + S.lift && y <= g.top + g.h + cy + S.lift) return 'card';
+  if (y >= 694 && y <= 758 && x >= 20 && x <= 160) return 'count';
+  if (y >= 62 && y <= 106 && x >= 84 && x <= 291) return 'title';
+  if (y >= 62 && y <= 106 && x <= 72) return 'back';
+  if (y >= 694 && y <= 758 && x >= 240) return 'study';
+  return null;
+}
+function pDown(x, y, synthetic) {
+  if (!synthetic && demoTok) { demoTok.ok = false; demoTok = null; hideFingers(); }
+  if (opt.coach && S.coach && !synthetic) { opt.coachNext(); return; }
+  if (S.pageOpen) return;
+  S.touched = true;
+  if (opt.onTouch) opt.onTouch();
+  if (S.row) {
+    const inRow = y >= parseFloat($('lrow').style.top) && y <= parseFloat($('lrow').style.top) + 56;
+    closeRow();
+    if (inRow) say(x < 187 ? 'Favorited' : 'Hold to delete', 1000);
+    return;
+  }
+  const zone = hit(x, y);
+  P = { zone, x0: x, y0: y, x, y, t: performance.now(), moved: false, held: false, axis: null, samples: [[performance.now(), x, y]] };
+  if (zone === 'card') {
+    if (S.busy) { P = null; return; }
+    stopAnims();
+    P.dx0 = S.dx; P.fy0 = S.fy;
+    P.timer = setTimeout(() => { if (P && !P.moved) { P.held = true; openRow(); } }, HOLD_CARD);
+  } else if (zone === 'count' || zone === 'title') {
+    const el = zone === 'count' ? $('count') : $('title');
+    el.classList.add('hold-press');
+    P.timer = setTimeout(() => { if (!P) return; P.held = true; el.classList.remove('hold-press'); emit(zone); }, HOLD_SMALL);
+  }
+}
+function pMove(x, y) {
+  if (!P) return;
+  P.x = x; P.y = y;
+  P.samples.push([performance.now(), x, y]); if (P.samples.length > 6) P.samples.shift();
+  const dx = x - P.x0, dy = y - P.y0;
+  if (P.zone === 'count' || P.zone === 'title') {
+    if (!P.held && Math.hypot(dx, dy) > 10) { clearTimeout(P.timer); (P.zone === 'count' ? $('count') : $('title')).classList.remove('hold-press'); P.zone = null; }
+    return;
+  }
+  if (P.zone !== 'card' || P.held) return;
+  if (!P.moved && Math.hypot(dx, dy) > 8) {
+    P.moved = true; clearTimeout(P.timer);
+    P.axis = Math.abs(dy) > 1.5 * Math.abs(dx) ? 'v' : 'h';
+  }
+  if (!P.moved) return;
+  if (P.axis === 'h') S.dx = P.dx0 + dx;
+  else {
+    S.fy = P.fy0 + dy;
+    const travelUp = -S.fy, travelDown = S.fy;
+    S.armDown = travelDown >= DOWN_COMMIT || (S.armDown && travelDown > DOWN_COMMIT - 15);
+    S.armUp = travelUp >= UP_COMMIT || (S.armUp && travelUp > UP_COMMIT - 15);
+  }
+  draw();
+}
+function velocity(p) {
+  const s = p.samples, a = s[0], b = s[s.length - 1], dt = (b[0] - a[0]) / 1000;
+  return dt > 0 ? { vx: (b[1] - a[1]) / dt, vy: (b[2] - a[2]) / dt } : { vx: 0, vy: 0 };
+}
+function pUp() {
+  if (!P) return;
+  const p = P; P = null;
+  clearTimeout(p.timer);
+  if (p.zone === 'count' || p.zone === 'title') {
+    (p.zone === 'count' ? $('count') : $('title')).classList.remove('hold-press');
+    if (!p.held) emit(p.zone === 'count' ? 'tapCount' : 'tapTitle');
+    return;
+  }
+  if (p.zone === 'back') { emit('tapBack'); return; }
+  if (p.zone !== 'card' || p.held) return;
+  if (!p.moved) { emit('tapCard'); return; }
+  const { vx, vy } = velocity(p);
+  if (p.axis === 'h') {
+    const dir = Math.sign(S.dx);
+    if (Math.abs(S.dx) > SIDE_COMMIT || (Math.abs(vx) > FLICK && Math.sign(vx) === dir)) { flyOff(dir, vx); return; }
+    spring({ dx: 0 }, 0.3, { dx: vx });
+    return;
+  }
+  const down = S.fy > 0;
+  if (down && S.armDown && vy > -FLICK) {
+    S.goneDown = true; draw(); emit('collect');
+  } else if (!down && S.armUp && vy < FLICK) {
+    S.goneUp = true; draw(); emit('ask');
+  } else if (down && S.fy / DOWN_COMMIT > 0.3) emit('missDown');
+  else if (!down && -S.fy / UP_COMMIT > 0.3) emit('missUp');
+  S.armDown = S.armUp = false;
+  spring({ fy: 0 }, 0.3).then(() => { if (!P && Math.abs(S.fy) < 1) { S.goneDown = S.goneUp = false; draw(); } });
+}
+
+/* pinch: two touch points, or trackpad ctrl+wheel */
+let pinch = null, wheelAcc = 0, wheelTimer = null;
+function pinchFire() {
+  if (S.pageOpen || (opt.coach && S.coach)) return;
+  emit('pinch');
+  spring({ scale: 1 }, 0.34);
+}
+function onWheel(e) {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  if (S.pageOpen) return;
+  wheelAcc += e.deltaY;
+  S.scale = clamp(1 - Math.max(0, wheelAcc) / 300, .85, 1); draw();
+  clearTimeout(wheelTimer);
+  if (wheelAcc > 50) { wheelAcc = -1e9; pinchFire(); }
+  wheelTimer = setTimeout(() => { wheelAcc = 0; spring({ scale: 1 }, 0.34); }, 160);
+}
+
+/* synthetic gestures (Show me, Coach) */
+function fingerAt(id, x, y, on, down) {
+  const f = $(id); if (!f) return;
+  f.style.transform = `translate(${x}px, ${y}px)`;
+  f.classList.toggle('on', on); f.classList.toggle('down', !!down);
+}
+function hideFingers() { if (!scr) return; fingerAt('f1', 0, 0, false); fingerAt('f2', 0, 0, false); }
+async function path(tok, pts, ms, ease = easeInOut) {
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], t0 = performance.now();
+    await new Promise(res => {
+      const step = now => {
+        if (!alive(tok)) return res();
+        const t = clamp((now - t0) / ms, 0, 1), e = ease(t), x = lerp(ax, bx, e), y = lerp(ay, by, e);
+        fingerAt('f1', x, y, true, true); pMove(x, y);
+        if (t < 1) requestAnimationFrame(step); else res();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+}
+async function sDrag(tok, x, y, dx, dy, ms, back = false, pause = 220) {
+  if (!alive(tok)) return;
+  fingerAt('f1', x, y, true, false); await sleep(220); if (!alive(tok)) return;
+  fingerAt('f1', x, y, true, true); pDown(x, y, true);
+  await path(tok, [[x, y], [x + dx, y + dy]], ms);
+  if (back && alive(tok)) { await sleep(pause); await path(tok, [[x + dx, y + dy], [x, y]], ms * .8); }
+  pUp(); fingerAt('f1', x + (back ? 0 : dx), y + (back ? 0 : dy), true, false);
+  await sleep(200); fingerAt('f1', x, y, false);
+}
+async function sHold(tok, x, y, ms) {
+  if (!alive(tok)) return;
+  fingerAt('f1', x, y, true, false); await sleep(220); if (!alive(tok)) return;
+  fingerAt('f1', x, y, true, true); pDown(x, y, true);
+  await sleep(ms); pUp(); fingerAt('f1', x, y, true, false); await sleep(200); fingerAt('f1', x, y, false);
+}
+async function sTap(tok, x, y) {
+  if (!alive(tok)) return;
+  fingerAt('f1', x, y, true, false); await sleep(200); if (!alive(tok)) return;
+  fingerAt('f1', x, y, true, true); pDown(x, y, true); await sleep(90); pUp();
+  fingerAt('f1', x, y, true, false); await sleep(220); fingerAt('f1', x, y, false);
+}
+async function sPinch(tok) {
+  const c = [187, 400];
+  fingerAt('f1', c[0] - 70, c[1] - 90, true); fingerAt('f2', c[0] + 70, c[1] + 90, true);
+  await sleep(240); if (!alive(tok)) return;
+  const t0 = performance.now();
+  await new Promise(res => {
+    const step = now => {
+      if (!alive(tok)) return res();
+      const t = clamp((now - t0) / 650, 0, 1), e = easeInOut(t), k = lerp(1, .35, e);
+      fingerAt('f1', c[0] - 70 * k, c[1] - 90 * k, true, true); fingerAt('f2', c[0] + 70 * k, c[1] + 90 * k, true, true);
+      S.scale = lerp(1, .9, e); draw();
+      if (t < 1) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+  if (!alive(tok)) return;
+  emit('pinch');
+  spring({ scale: 1 }, 0.34);
+  fingerAt('f1', c[0] - 25, c[1] - 32, true, false); fingerAt('f2', c[0] + 25, c[1] + 32, true, false);
+  await sleep(220); hideFingers();
+}
+
+/* ---------- variants ---------- */
+const base = { onEvent: null, init() {}, demo: async tok => {
+  await sDrag(tok, 187, 330, 0, 150, 650);
+  await sleep(700);
+  await sDrag(tok, 187, 470, 0, -195, 800, true, 320);
+  await sleep(300);
+  await sDrag(tok, 250, 400, -170, 0, 380);
+} };
+
+function makeNudge() {
+  let runs = 0, timer = null, tok = null;
+  async function run() {
+    if (S.touched || runs >= 2) return;
+    runs++;
+    tok = newTok();
+    const t = tok, ok = () => alive(t) && !S.touched;
+    const pulse = async () => { for (const id of ['count', 'title']) $(id).style.transition = 'transform 200ms var(--inout)'; $('count').style.transform = $('title').style.transform = 'scale(.94)';
+      await sleep(220); $('count').style.transition = $('title').style.transition = 'transform 180ms var(--out)'; $('count').style.transform = $('title').style.transform = ''; };
+    if (SET.rm) { $('hUp').style.transition = $('hDown').style.transition = 'opacity 400ms var(--out)'; S.fy = 0; await pulse(); return; }
+    await tween({ fy: -120 }, 420); if (!ok()) return;
+    await sleep(140); if (!ok()) return;
+    await spring({ fy: 0 }, 0.42); if (!ok()) return;
+    await tween({ fy: 64 }, 380); if (!ok()) return;
+    await sleep(140); if (!ok()) return;
+    await spring({ fy: 0 }, 0.42); if (!ok()) return;
+    await tween({ dx: -72 }, 380); if (!ok()) return;
+    await sleep(140); if (!ok()) return;
+    await spring({ dx: 0 }, 0.42); if (!ok()) return;
+    await pulse();
+    if (ok()) timer = setTimeout(run, 8000);
+  }
+  return { ...base,
+    init() { runs = 0; timer = setTimeout(run, 2500); },
+    onTouch() { clearTimeout(timer); if (tok) { tok.ok = false; } if (!P) spring({ fy: 0, dx: 0 }, 0.3); },
+    demo: async t => { S.touched = false; runs = 0; clearTimeout(timer); await run(); },
+  };
+}
+
+function makeLessons() {
+  return { ...base, lessons: true,
+    onEvent(ev) {
+      if (S.cur >= LESSONS.length) return;
+      const want = LESSONS[S.cur][2];
+      if (ev === 'next' || ev === 'prev') return;
+      if (!want.includes(ev)) return;
+      const advance = () => {
+        const fc = $('fc');
+        fc.style.transition = 'opacity 150ms var(--out), filter 150ms var(--out)'; fc.style.opacity = 0; fc.style.filter = SET.rm ? 'none' : 'blur(6px)';
+        setTimeout(() => { S.cur++; setFace($('fw'), $('fd'), S.cur); setCount(); fc.style.transition = 'opacity 250ms var(--out), filter 250ms var(--out)'; fc.style.opacity = 1; fc.style.filter = 'none'; }, 160);
+      };
+      if (ev === 'hold') setTimeout(() => { closeRow(); setTimeout(advance, 250); }, 900);
+      else setTimeout(advance, 350);
+    },
+    demo: async tok => {
+      await sDrag(tok, 250, 400, -170, 0, 380); await sleep(500);
+      await sDrag(tok, 187, 470, 0, -200, 800); await sleep(900);
+      await sDrag(tok, 187, 330, 0, 140, 650); await sleep(900);
+      await sHold(tok, 187, 400, 650); await sleep(1500);
+      await sHold(tok, 60, 726, 600); await sleep(900);
+      await sPinch(tok);
+    },
+  };
+}
+
+function makeCoach() {
+  let step = -1, tok = null;
+  const STEPS = [
+    ['Next word', t => sDrag(t, 250, 400, -150, 0, 520, true, 260)],
+    ['Ask AI', t => sDrag(t, 187, 470, 0, -195, 750, true, 320)],
+    ['Collect', t => sDrag(t, 187, 330, 0, 128, 620, true, 320)],
+    ['Favorite or delete', async t => { await sHold(t, 187, 400, 650); await sleep(1000); if (alive(t)) closeRow(); }],
+    ['Every word', t => sHold(t, 60, 726, 600)],
+    ['Collections', t => sPinch(t)],
+  ];
+  function setLabel(text) {
+    const l = $('clab');
+    if (!l.textContent) { l.textContent = text; return; }
+    l.classList.add('out');
+    setTimeout(() => { if (!scr) return; l.textContent = text; l.classList.remove('out'); }, 180);
+  }
+  async function loop(i, t) {
+    await sleep(400);
+    while (alive(t) && step === i) { await STEPS[i][1](t); await sleep(1100); }
+  }
+  function go(i) {
+    if (tok) tok.ok = false;
+    hideFingers(); closeRow(); P = null;
+    S.armDown = S.armUp = false; spring({ fy: 0, dx: 0, scale: 1 }, 0.3);
+    if (i >= STEPS.length) { end(); return; }
+    step = i;
+    setLabel(STEPS[i][0]);
+    $('cnext').textContent = i === STEPS.length - 1 ? 'Done' : 'Next';
+    tok = newTok(); loop(i, tok);
+  }
+  function end() {
+    S.coach = false; step = -1;
+    $('fog').classList.remove('on'); $('chrome').classList.remove('fogged', 'coaching'); $('cbar').classList.remove('on');
+  }
+  return { ...base, coach: true,
+    init() {
+      S.coach = true; step = -1; $('clab').textContent = '';
+      setTimeout(() => {
+        if (!scr || !S.coach) return;
+        $('fog').classList.add('on'); $('chrome').classList.add('coaching'); if (!SET.rm) $('chrome').classList.add('fogged'); $('cbar').classList.add('on');
+        go(0);
+      }, 600);
+    },
+    coachNext() { go(step + 1); },
+    demo: async () => {},
+  };
+}
+
+function makeMisses() {
+  return { ...base,
+    onEvent(ev) {
+      const map = { tapCount: 'counter', tapTitle: 'title', missUp: 'up', missDown: 'down' };
+      if (map[ev]) toast(map[ev]);
+    },
+    demo: async tok => {
+      await sTap(tok, 60, 726); await sleep(2600);
+      await sDrag(tok, 187, 470, 0, -110, 600); await sleep(2600);
+      await sTap(tok, 187, 84);
+    },
+  };
+}
+
+function makeIsland() {
+  let swipes = 0, shown = {};
+  const tip = (key, text, delay = 500) => { if (shown[key]) return; shown[key] = true; setTimeout(() => scr && say(text, 2800), delay); };
+  return { ...base,
+    init() { swipes = 0; shown = {}; },
+    onEvent(ev) {
+      if (ev === 'next' || ev === 'prev') {
+        swipes++;
+        if (swipes === 3) tip('ask', 'Swipe up to ask AI');
+        if (swipes === 6) tip('count', 'Hold the count for every word');
+      }
+      if (ev === 'tapBack') { say('Collections', 900); tip('pinch', 'Pinch the deck next time', 1300); return false; }
+      if (ev === 'ask') shown.ask = true;
+      if (ev === 'count') shown.count = true;
+      if (ev === 'pinch' || ev === 'title') shown.pinch = true;
+    },
+    demo: async tok => {
+      for (let i = 0; i < 3; i++) { await sDrag(tok, 250, 400, -170, 0, 340); await sleep(250); }
+      await sleep(3600);
+      await sTap(tok, 46, 84);
+    },
+  };
+}
+
+const GUIDE = [
+  ['Deck'],
+  ['Next word', 'Swipe', 'L'], ['Ask AI', 'Swipe up', 'U'], ['Collect', 'Pull down', 'D'], ['Open word', 'Tap', 'T'],
+  ['Favorite or delete', 'Hold', 'H'], ['Every word', 'Hold the count', 'C'], ['Collections', 'Pinch', 'P'], ['Study', 'Hold and slide', 'S'],
+  ['Word page'],
+  ['Next section', 'Swipe', 'L'], ['Jump to a section', 'Hold Next', 'S'], ['Close', 'Pull down', 'D'],
+  ['Lists'],
+  ['Add a word', 'Hold Add', 'F'], ['Reorder', 'Hold, then drag', 'R'], ['Delete', 'Hold', 'X'],
+];
+function miniHTML(kind, i) {
+  const d = `animation-delay:${(i * 0.37) % 1.6}s`;
+  const a = n => `animation-name:${n};${d}`;
+  switch (kind) {
+    case 'P': return `<div class="mini"><div class="mc" style="${a('mcP')}"></div><div class="mf" style="${a('mfP1')}"></div><div class="mf" style="${a('mfP2')}"></div></div>`;
+    case 'S': return `<div class="mini"><div class="mp" style="${a('mpS')}"></div><div class="mf" style="${a('mfS')}"></div></div>`;
+    case 'C': return `<div class="mini"><div class="mp" style="${a('mpS')}"></div><div class="mf" style="${a('mfH')}"></div></div>`;
+    case 'F': return `<div class="mini"><div class="mp"><i class="miF" style="background:var(--ink4);${a('miF')}"></i></div><div class="mf" style="${a('mfF')}"></div></div>`;
+    case 'X': return `<div class="mini"><div class="mp"><i class="miF" style="background:var(--deleteInk);${a('miF')}"></i></div><div class="mf" style="${a('mfF')}"></div></div>`;
+    default: return `<div class="mini"><div class="mc" style="${a('mc' + kind)}"></div><div class="mf" style="${a('mf' + kind)}"></div></div>`;
+  }
+}
+function guideHTML() {
+  let i = 0;
+  const rows = GUIDE.map(r => r.length === 1 ? `<div class="gsec">${r[0]}</div>`
+    : `<div class="grow">${miniHTML(r[2], i++)}<div class="nm">${r[0]}</div><div class="gs">${r[1]}</div></div>`).join('');
+  return `<div class="gpage" id="gpage"><div class="topbar"><div class="ckey" style="left:0" id="gx">${ic.x}</div><div class="title">Gestures</div></div>
+    <div class="glist" id="glist">${rows}</div></div>`;
+}
+function makeGuide() {
+  const setOpen = on => { S.pageOpen = on; $('gpage').classList.toggle('off', !on); };
+  return { ...base, page: true,
+    init() {
+      S.pageOpen = true;
+      $('glist').style.webkitMaskImage = $('glist').style.maskImage = smoothMask(16, 48);
+      $('gx').addEventListener('pointerdown', e => { e.stopPropagation(); setOpen(false); });
+    },
+    onEvent(ev) { if (ev === 'tapBack') { setOpen(true); return false; } },
+    demo: async () => {},
+  };
+}
+function smoothMask(top, bottom) {
+  const s = [0, .104, .352, .648, .896, 1];
+  const a = s.map((v, i) => `rgba(0,0,0,${v}) ${(top * i / 5).toFixed(1)}px`);
+  const b = s.slice().reverse().map((v, i) => `rgba(0,0,0,${v}) calc(100% - ${(bottom * (1 - i / 5)).toFixed(1)}px)`);
+  return `linear-gradient(to bottom, ${a.join(', ')}, ${b.join(', ')})`;
+}
+
+const VARIANTS = [
+  () => ({ ...base }),
+  makeNudge,
+  () => ({ ...base, short: true }),
+  makeLessons,
+  makeCoach,
+  makeMisses,
+  makeIsland,
+  makeGuide,
+];
+
+/* ---------- comments ---------- */
+const NOTES_KEY = 'vocab.gesture-hints.notes';
+let NOTES = [];
+try { NOTES = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'); } catch { NOTES = []; }
+document.getElementById('notes').addEventListener('input', e => {
+  NOTES[current] = e.target.value;
+  try { localStorage.setItem(NOTES_KEY, JSON.stringify(NOTES)); } catch {}
+});
+document.getElementById('copyNotes').onclick = async e => {
+  const text = NAMES.map((n, i) => `${n}: ${(NOTES[i] || '').trim() || '—'}`).join('\n');
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; }
+  setTimeout(() => (b.textContent = 'Copy all comments'), 1200);
+};
+
+/* ---------- harness ---------- */
+const stage = document.getElementById('stage');
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+
+function fit() {
+  const box = document.getElementById('pbox'), ph = document.getElementById('phone');
+  if (!box) return;
+  const k = Math.min(1, (innerHeight - 110) / 832, (stage.clientWidth || 395) / 395);
+  ph.style.transform = `scale(${k})`;
+  box.style.width = 395 * k + 'px'; box.style.height = 832 * k + 'px';
+}
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+function local(e) { const r = scr.getBoundingClientRect(), k = r.width / 375; return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; }
+function mount(i) {
+  gen++; demoTok = null; P = null; pinch = null; pointers.clear();
+  stage.innerHTML = '';
+  scr = null;
+  requestAnimationFrame(() => {
+    opt = VARIANTS[i]();
+    S = { dx: 0, fy: 0, lift: 0, liftP: 0, scale: 1, cur: 0, armUp: false, armDown: false, goneUp: false, goneDown: false, anims: {}, row: false, busy: false, touched: false, coach: false, pageOpen: false };
+    stage.innerHTML = shellHTML();
+    scr = document.getElementById('scr');
+    scr.classList.toggle('rm', SET.rm);
+    $ = id => scr.querySelector('#' + id);
+    layout();
+    setFace($('fw'), $('fd'), S.cur); setCount(); draw();
+    opt.init();
+    scr.addEventListener('pointerdown', e => {
+      if (e.target.closest('#glist') && S.pageOpen) return;
+      e.preventDefault();
+      pointers.set(e.pointerId, local(e));
+      if (pointers.size === 2 && !S.pageOpen) {
+        if (P) { clearTimeout(P.timer); P = null; S.armDown = S.armUp = false; spring({ dx: 0, fy: 0 }, 0.3); }
+        const [a, b] = [...pointers.values()];
+        pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y), fired: false };
+        return;
+      }
+      const { x, y } = local(e); pDown(x, y, false);
+    });
+    scr.addEventListener('wheel', onWheel, { passive: false });
+    fit();
+  });
+  document.getElementById('seen').textContent = SEEN[i];
+  document.getElementById('vname').textContent = NAMES[i];
+  document.getElementById('built').textContent = BUILT[i];
+  document.getElementById('how').textContent = HOW[i];
+  const nt = document.getElementById('notes');
+  nt.value = NOTES[i] || '';
+  nt.placeholder = `Comments on ${NAMES[i]}…`;
+}
+window.addEventListener('pointermove', e => {
+  if (!scr) return;
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, local(e));
+  if (pinch && pointers.size === 2) {
+    const [a, b] = [...pointers.values()], r = Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0;
+    S.scale = clamp(lerp(1, r, .35), .85, 1.04); draw();
+    if (!pinch.fired && r < .7) { pinch.fired = true; pinchFire(); }
+    return;
+  }
+  if (!pinch && P) { const { x, y } = local(e); pMove(x, y); }
+});
+const lift = e => {
+  if (!scr) return;
+  pointers.delete(e.pointerId);
+  if (pinch) { if (pointers.size === 0) { pinch = null; spring({ scale: 1 }, 0.34); } return; }
+  pUp();
+};
+window.addEventListener('pointerup', lift);
+window.addEventListener('pointercancel', lift);
+
+function setActive(i) {
+  if (i < 0 || i >= VARIANTS.length) return;
+  current = i;
+  items.forEach((el, j) => { el.toggleAttribute('data-active', j === i); if (j === i) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current'); });
+  moveHighlight();
+  const url = new URL(location); url.searchParams.set('v', i + 1); history.replaceState(null, '', url);
+  mount(i);
+}
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', () => { moveHighlight(); fit(); });
+document.addEventListener('keydown', e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= VARIANTS.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % VARIANTS.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + VARIANTS.length) % VARIANTS.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+document.getElementById('play').addEventListener('click', async () => {
+  mount(current);
+  await sleep(120);
+  const tok = newTok(); demoTok = tok;
+  try { await sleep(300); await opt.demo(tok); } catch (e) { console.error(e); }
+  if (demoTok === tok) demoTok = null;
+});
+const seg = document.getElementById('segRm');
+function syncSeg() { seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (SET.rm ? '1' : '0')))); }
+seg.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; SET.rm = b.dataset.v === '1'; syncSeg(); mount(current); });
+syncSeg();
+const requested = parseInt(new URLSearchParams(location.search).get('v'), 10);
+setActive(requested >= 1 && requested <= VARIANTS.length ? requested - 1 : 0);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+</script>
+</body>
+</html>
