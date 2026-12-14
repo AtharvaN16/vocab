@@ -35,3 +35,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0027 | [Privacy policy, terms and support pages](0027-legal-pages-and-support-links.md) | 4 |
 | 0028 | [Pinch to Collections (Stack)](0028-pinch-to-collections.md) | 25 |
 | 0029 | [Hold the counter for every word (Morph)](0029-counter-word-list.md) | 10 |
+| 0030 | [Lessons: a collection that teaches the deck's gestures](0030-gesture-lessons.md) | 9 |

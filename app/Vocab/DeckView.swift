@@ -8,6 +8,8 @@ struct DeckView: View {
     @Query(filter: #Predicate<WordCollection> { $0.isFavorites }) private var favorites: [WordCollection]
 
     @State private var scope: DeckScope?
+    @AppStorage("lessonsSeen") private var lessonsSeen = false
+    @State private var lessonHolds = 0
     @State private var index = 0
     @State private var offset: CGSize = .zero
     @State private var showSearch = false
@@ -221,9 +223,11 @@ struct DeckView: View {
             heartArriving = nil
         }
         .task {
+            openLessonsOnFirstLaunch()
             WordCollection.ensureDefaults(in: context)
             await debugHooks()
         }
+        .sensoryFeedback(.impact(weight: .medium), trigger: lessonHolds)
         .task { await backfillDetails(); await backfillPronunciations() }
         .task { await MeaningSorter.sweep(context) }
         .onChange(of: scenePhase) { _, phase in
@@ -295,6 +299,9 @@ struct DeckView: View {
                         .accessibilityHint(askOpen ? "Closes Ask AI" : deleteOpen ? "Hides delete"
                                            : study != nil ? "Turns the card over" : "Shows all definitions")
                         .accessibilityAction(named: "Delete") { if study == nil { openDelete() } }
+                        .accessibilityAction(named: "Next lesson") {
+                            if scope?.isLessons == true, i < words.count - 1 { jump(to: i + 1) }
+                        }
                         .accessibilityAction(named: "Collections") { if canStackPinch(words) { zoomOutToStack() } }
                         .frame(height: cardHeight(geo.size))
                         .opacity(dustHidden == words[i].persistentModelID || searchCardOut ? 0 : 1)
@@ -433,6 +440,7 @@ struct DeckView: View {
         let next: DeckScope?
         switch lead {
         case .all: next = nil
+        case .lessons: next = .lessons
         case .collection(let id):
             guard let c = context.model(for: id) as? WordCollection else { return }
             next = .collection(c)
@@ -639,6 +647,7 @@ struct DeckView: View {
     }
 
     private func tapCard(_ word: Word) {
+        if LessonCards.contains(word), !askOpen, !deleteOpen { return }
         if askOpen { closeAsk() } else if deleteOpen { closeDelete() }
         else if study?.mode == .quiz {
             if quizPicked != nil { advanceQuiz() }
@@ -656,7 +665,7 @@ struct DeckView: View {
     }
 
     private func openDelete() {
-        guard !askOpen, !deleteOpen else { return }
+        guard !askOpen, !deleteOpen, scope?.isLessons != true else { return }
         underSide = nil
         unfavorited = nil
         deleteShown = true
@@ -777,6 +786,7 @@ struct DeckView: View {
     }
 
     private func openDetail(_ word: Word) {
+        guard !LessonCards.contains(word) else { return }
         underSide = nil
         detailWord = word
     }
@@ -1233,7 +1243,7 @@ struct DeckView: View {
                 .offset(x: -nudgeX)
                 Spacer()
                 ZStack {
-                    if let scope {
+                    if let scope, !scope.isLessons {
                         Button { editScope = scope } label: {
                             CircleKey {
                                 EditIcon()
@@ -1296,7 +1306,9 @@ struct DeckView: View {
                 .animation(.spring(duration: 0.12, bounce: 0), value: studyPress != nil)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { studyFrame = $0 }
                 .gesture(studyDrag)
-                .allowsHitTesting(count > 0)
+                .opacity(scope?.isLessons == true ? 0 : 1)
+                .allowsHitTesting(count > 0 && scope?.isLessons != true)
+                .accessibilityHidden(scope?.isLessons == true)
                 .sensoryFeedback(.selection, trigger: studyFan?.hovered) { _, now in now != nil }
                 .accessibilityElement()
                 .accessibilityLabel("Study")
@@ -1307,7 +1319,7 @@ struct DeckView: View {
     }
 
     private var longPress: (() -> Void)? {
-        study == nil ? { openDelete() } : nil
+        study == nil ? { if scope?.isLessons == true { holdLesson() } else { openDelete() } } : nil
     }
 
     @ViewBuilder
@@ -1335,7 +1347,9 @@ struct DeckView: View {
 
     @ViewBuilder
     private func face(_ word: Word, flipped: Bool) -> some View {
-        if study?.mode == .quiz {
+        if let lesson = LessonCards.gesture(for: word) {
+            CardFace(title: lesson.title, definition: lesson.line, restingLight: true)
+        } else if study?.mode == .quiz {
             QuizCard(question: quizFeed.question(for: word), answered: flipped)
         } else if study != nil {
             StudyCard(word: word, flipped: flipped)
@@ -1569,21 +1583,53 @@ struct DeckView: View {
             guard fan.words.indices.contains(j),
                   let target = words.firstIndex(where: { $0.text == fan.words[j] }),
                   target != min(index, words.count - 1) else { return }
-            var still = Transaction()
-            still.disablesAnimations = true
-            withTransaction(still) {
-                offset = .zero
-                riseFrom = 0
-                riseSimple = false
-                underSide = nil
-                flipped = false
-            }
-            withAnimation(.snappy(duration: 0.3)) { index = target }
+            jump(to: target)
+        }
+    }
+
+    private func jump(to target: Int) {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            offset = .zero
+            riseFrom = 0
+            riseSimple = false
+            underSide = nil
+            flipped = false
+        }
+        withAnimation(.snappy(duration: 0.3)) { index = target }
+    }
+
+    private func openLessonsOnFirstLaunch() {
+        guard study == nil, !lessonsSeen || ProcessInfo.processInfo.arguments.contains("-lessons") else { return }
+        lessonsSeen = true
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            scope = .lessons
+            index = 0
+        }
+    }
+
+    private func holdLesson() {
+        lessonHolds += 1
+        lessonDone(.hold, after: 0.5)
+    }
+
+    private func lessonDone(_ gesture: DeckGesture, after delay: Double) {
+        let from = index
+        guard scope?.isLessons == true, let next = LessonPlan.advance(from: from, after: gesture) else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(delay))
+            guard scope?.isLessons == true, index == from, !askOpen, !deleteOpen, wordTouch.fan == nil else { return }
+            jump(to: next)
         }
     }
 
     private func closeWordFan() {
         guard wordTouch.fan?.shown == true else { return }
+        let lessonUnpicked = scope?.isLessons == true && wordTouch.fan?.picked == nil
+        if lessonUnpicked { lessonDone(.count, after: 0.65) }
         wordTouch.fan?.shown = false
         wordTouch.hovered = nil
         wordTouch.fieldLit = false
@@ -1842,6 +1888,14 @@ struct DeckView: View {
     private func handle(_ dir: SwipeDirection, words: [Word], i: Int) {
         switch dir {
         case .left, .right: break
+        case .up where scope?.isLessons == true:
+            Task { @MainActor in
+                withAnimation(.spring(duration: 0.4, bounce: 0)) { offset = .zero }
+            }
+            lessonDone(.ask, after: 0.65)
+        case .down where scope?.isLessons == true:
+            holdBookmark()
+            lessonDone(.collect, after: 0.65)
         case .up:
             askWord = nil
             askQuestion = nil

@@ -4,10 +4,12 @@ import SwiftData
 enum StackLead: Hashable {
     case all
     case collection(PersistentIdentifier)
+    case lessons
 
     init(_ scope: DeckScope?) {
         switch scope {
         case .collection(let c): self = .collection(c.persistentModelID)
+        case .lessons: self = .lessons
         default: self = .all
         }
     }
@@ -305,6 +307,7 @@ struct StackPage<Face: View>: View {
             list.append(StackTile(lead: .collection(c.persistentModelID), name: c.name,
                                   count: c.words.count, icon: .mark(c.color)))
         }
+        list.append(StackTile(lead: .lessons, name: DeckScope.lessons.title, count: LessonCards.words.count, icon: .mark(.sky)))
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-stackBigCounts") {
             list = list.map { StackTile(lead: $0.lead, name: $0.name, count: $0.count == 0 ? 0 : $0.count + 12_468, icon: $0.icon) }

@@ -192,17 +192,23 @@ final class WordCollection {
 enum DeckScope: Hashable {
     case all
     case collection(WordCollection)
+    case lessons
 
     var title: String {
         switch self {
         case .all: return "All words"
         case .collection(let c): return c.name
+        case .lessons: return "Lessons"
         }
     }
+
+    var isLessons: Bool { self == .lessons }
 
     func words(from allWords: [Word]) -> [Word] {
         let mine: [Word]
         switch self {
+        case .lessons:
+            return LessonCards.words
         case .all:
             mine = allWords
         case .collection(let c):
@@ -216,6 +222,7 @@ enum DeckScope: Hashable {
         switch self {
         case .all: return AllWordsOrder.shared.sort
         case .collection(let c): return WordSort(rawValue: c.sortKey) ?? .newest
+        case .lessons: return .custom
         }
     }
 
@@ -223,6 +230,7 @@ enum DeckScope: Hashable {
         switch self {
         case .all: return AllWordsOrder.shared.order
         case .collection(let c): return c.wordOrder
+        case .lessons: return []
         }
     }
 
@@ -230,6 +238,7 @@ enum DeckScope: Hashable {
         switch self {
         case .all: AllWordsOrder.shared.sort = sort
         case .collection(let c): c.sortKey = sort.rawValue
+        case .lessons: break
         }
     }
 
@@ -241,6 +250,7 @@ enum DeckScope: Hashable {
         case .collection(let c):
             c.wordOrder = texts
             c.sortKey = WordSort.custom.rawValue
+        case .lessons: break
         }
     }
 }
