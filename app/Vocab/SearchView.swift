@@ -408,16 +408,20 @@ struct SearchView: View {
             }
             if reduceMotion {
                 micButton
-                    .frame(maxWidth: .infinity, alignment: left ? .leading : .trailing)
+                    .offset(x: left ? -Self.micShift : 0)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                     .id(left)
                     .transition(.opacity)
             } else {
                 micButton
-                    .frame(maxWidth: .infinity, alignment: left ? .leading : .trailing)
+                    .offset(x: left ? -Self.micShift : 0)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .animation(park > 0.5 ? nil : reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.28), value: left)
     }
+
+    private static let micShift: CGFloat = 44 + 12
 
     private var micButton: some View {
         let on = dictation.isRecording
@@ -425,7 +429,7 @@ struct SearchView: View {
             MicWaveGlyph(dictation: dictation, reduceMotion: reduceMotion)
                 .foregroundStyle(on ? Color.black : Color.ink)
                 .frame(width: 44, height: 44)
-                .background(on ? Color.ink : Theme.control, in: Circle())
+                .background(on ? Color.ink3 : Theme.control, in: Circle())
                 .animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.3), value: on)
         }
         .buttonStyle(PressStyle())
@@ -436,9 +440,9 @@ struct SearchView: View {
         Button { ask(trimmed) } label: {
             Image(systemName: "arrow.up")
                 .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(Color.black)
+                .foregroundStyle(Theme.aiKeyInk)
                 .frame(width: 44, height: 44)
-                .background(Color.ink, in: Circle())
+                .background(Theme.aiKey, in: Circle())
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel("Ask")
@@ -450,8 +454,7 @@ struct SearchView: View {
                 .font(.footnote)
                 .foregroundStyle(.ink4)
                 .lineLimit(2)
-                .padding(.leading, left ? 44 + 12 : 0)
-                .padding(.trailing, 44 + 12)
+                .padding(.trailing, left ? 44 + 12 + Self.micShift : 44 + 12)
                 .transition(.blurFade.animation(.strongEaseOut(0.15)))
         }
     }
