@@ -1219,7 +1219,7 @@ struct DeckView: View {
         let nudgeY = topBarFrame == .zero ? 0 : keyTarget.midY - topBarFrame.midY
         return ZStack {
             Text(scope?.title ?? "All words")
-                .font(.system(size: 20, weight: .bold))
+                .font(.system(size: WordFanOverlay.titleSize, weight: .bold))
                 .foregroundStyle(.ink)
                 .lineLimit(1)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { titleFrame = $0 }
@@ -1254,6 +1254,7 @@ struct DeckView: View {
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel(scope == nil ? "Menu" : "Back")
+                .modifier(FanKeyHidden(touch: wordTouch, early: true))
                 .offset(x: -nudgeX)
                 Spacer()
                 ZStack {
