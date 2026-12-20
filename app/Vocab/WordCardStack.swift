@@ -34,7 +34,8 @@ struct CardStack<Card: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { height = $0 }
         .contentShape(Rectangle())
-        .gesture(swipe)
+        .gesture(swipe, including: current > 0 ? .all : .subviews)
+        .simultaneousGesture(swipe, including: current == 0 ? .all : .subviews)
     }
 
     private struct Pose {
@@ -111,7 +112,8 @@ struct CardStack<Card: View>: View {
                 if axis == .horizontal {
                     if paged { onSwipeX(v.translation.width) }
                 } else if !reduceMotion {
-                    withAnimation(Self.follow) { drag = v.translation.height }
+                    let dy = current == 0 ? min(0, v.translation.height) : v.translation.height
+                    withAnimation(Self.follow) { drag = dy }
                 }
             }
             .onEnded { v in
