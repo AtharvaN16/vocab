@@ -275,25 +275,6 @@ struct RedoPills: View {
     }
 }
 
-nonisolated struct RedoIcon: Shape {
-    func path(in rect: CGRect) -> Path {
-        let s = min(rect.width, rect.height) / 24
-        let ox = rect.midX - 12 * s, oy = rect.midY - 12 * s
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: ox + x * s, y: oy + y * s) }
-        var path = Path()
-        let end = atan2(5.3 - 12, 17.2 - 12) + 2 * .pi
-        path.move(to: p(20.5, 12))
-        for i in 1...48 {
-            let a = end * CGFloat(i) / 48
-            path.addLine(to: p(12 + 8.5 * cos(a), 12 + 8.5 * sin(a)))
-        }
-        path.move(to: p(20.5, 3.5))
-        path.addLine(to: p(20.5, 8))
-        path.addLine(to: p(16, 8))
-        return path
-    }
-}
-
 nonisolated enum RedoPrompt {
     static func instructions(example: Bool) -> String {
         example
