@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page in the Sudoku language</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+.top { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: flex-start; position: sticky; top: 0; z-index: 9; padding: 10px 0; background: var(--bg); }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.tg { font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 14px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg small { font-size: 11px; font-weight: 500; opacity: .7; margin-left: 6px; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+details { font-size: 13px; color: var(--muted); }
+details summary { cursor: pointer; padding: 8px 4px; list-style: none; font-weight: 600; }
+details summary::-webkit-details-marker { display: none; }
+details[open] summary { color: var(--fg); }
+.more { display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 6px 0 2px; }
+.more .num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; font-weight: 600; margin-bottom: 5px; }
+.more .tg { font-size: 12.5px; padding: 5px 11px; font-weight: 500; }
+.stage { display: flex; gap: 40px; padding-top: 8px; justify-content: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.hint { font-size: 12px; color: var(--muted); height: 16px; margin-bottom: 14px; }
+.pw { width: 337.5px; height: 731px; position: relative; }
+@media (max-width: 760px) { .pw { width: 270px; height: 585px; } .pw .scr { transform: scale(.72) !important; } .stage { gap: 10px; } }
+
+/* phone */
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.9); transform-origin: top left; background: var(--card); color: var(--ink); box-shadow: 0 0 0 14px #000, 0 0 0 15.5px #262626; user-select: none; touch-action: pan-y; }
+.abs { position: absolute; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; pointer-events: none; }
+.status { position: absolute; top: 15px; left: 42px; font-size: 16px; font-weight: 600; z-index: 3; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.sym { display: block; position: relative; width: 20px; height: 20px; color: var(--ink); }
+.cb.sm .sym { width: 17px; height: 17px; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--o) center / contain no-repeat; mask: var(--o) center / contain no-repeat; }
+[data-filled='1'] .sym::before { -webkit-mask-image: var(--f); mask-image: var(--f); }
+.ttl { font-weight: var(--tw); letter-spacing: var(--tt); }
+.word { font-size: 40px; line-height: 48px; }
+.respell { font-size: 20px; font-weight: 500; color: var(--ink4); }
+
+/* section type, from WordDetailView */
+.lab { display: flex; align-items: center; gap: 11px; height: 32px; }
+.lab img { width: 32px; height: 32px; }
+.lab span { font-size: 26px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
+.sbody { margin-top: 29px; display: flex; flex-direction: column; gap: 16px; }
+.body { margin: 0; font-size: 22px; font-weight: 500; line-height: 26.4px; color: var(--inkBody); }
+.hl { color: var(--ink); background: color-mix(in srgb, var(--ink) 9%, transparent); border-radius: 7px; padding: 0 3px; margin: 0 -3px; }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { height: 44px; padding: 0 18px; border-radius: 22px; display: grid; place-items: center; font-size: 17px; font-weight: 600; color: var(--ink2); background: var(--control); }
+.pill.un { background: var(--quiet); box-shadow: inset 0 0 0 1.5px var(--outline); color: var(--ink3); }
+.skel { display: block; height: 44px; border-radius: 22px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+
+/* section cards */
+.sc { position: absolute; border-radius: 28px; background: var(--editCard); overflow: hidden; }
+.sc .sin { position: absolute; left: 16px; right: 16px; top: 21px; }
+.l-row .sc { transition: transform 320ms var(--ease-drawer); }
+.dots { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
+.dots i { display: block; height: 7px; border-radius: 4px; margin: 0 7px; background: var(--ink5); width: 7px; transition: width 320ms var(--ease-drawer), background-color 320ms var(--ease-drawer); cursor: pointer; }
+.dots i.on { width: 22px; background: var(--ink); }
+
+/* stack */
+:is(.l-stack, .l-stacktabs, .l-stackedge) .sc { transform-origin: 50% 100%; transition: transform 340ms var(--ease-drawer), opacity 220ms var(--ease-out), filter 220ms var(--ease-out), background-color 340ms var(--ease-drawer); cursor: pointer; }
+:is(.l-stack, .l-stacktabs, .l-stackedge) .sc .sin { transition: opacity 180ms var(--ease-out); }
+.l-stackedge .sc { transition-duration: 240ms, 220ms, 220ms, 240ms; }
+:is(.l-stack, .l-stacktabs, .l-stackedge) .sc.top .sin { transition-delay: 90ms; }
+.counter { position: absolute; font-size: 34px; font-variant-numeric: tabular-nums; }
+.counter span { color: var(--ink4); }
+
+/* tabs */
+.pane { position: absolute; left: 32px; right: 32px; top: 243px; opacity: 0; transition: opacity 150ms var(--ease-out); pointer-events: none; }
+.pane.on { opacity: 1; }
+.tabs { position: absolute; left: 0; right: 0; top: 724px; height: 52px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs .in { display: flex; gap: 6px; padding: 0 16px; width: max-content; }
+.tb { display: flex; align-items: center; gap: 9px; height: 52px; padding: 0 20px 0 14px; border-radius: 26px; font-size: 20px; font-weight: 700; color: var(--ink3); cursor: pointer; white-space: nowrap; }
+.tb img { width: 26px; height: 26px; opacity: .5; }
+.tb.on { background: var(--control); color: var(--ink); }
+.tb.on img { opacity: 1; }
+
+/* tiles */
+.tile { position: absolute; border-radius: 28px; background: var(--editCard); cursor: pointer; overflow: hidden; }
+.tile .tc { position: absolute; inset: 0; transition: opacity 150ms var(--ease-out); }
+.tile .cnt { position: absolute; right: 18px; top: 12px; font-size: 30px; font-variant-numeric: tabular-nums; }
+.tile .tl { position: absolute; left: 16px; bottom: 16px; font-size: 22px; font-weight: 600; color: var(--ink2); }
+.tile.empty .tl { color: var(--ink4); }
+.tile.empty .cnt { color: var(--ink5); }
+.tile.empty img { filter: brightness(0) invert(.26); }
+.grow { position: absolute; inset: 0; background: var(--editCard); z-index: 5; pointer-events: none;
+  clip-path: inset(var(--ct) var(--cr) var(--cbm) var(--cl) round 28px); visibility: hidden; transition: clip-path 350ms var(--ease-drawer), visibility 0s 350ms; }
+.opened .grow { clip-path: inset(0px 0px 0px 0px round 46px); visibility: visible; transition: clip-path 450ms var(--ease-drawer), visibility 0s; }
+.opened .tile.src .tc { opacity: 0; }
+.tile.src .tc { transition-delay: 200ms; }
+.opened .tile.src .tc { transition-delay: 0ms; }
+.openview [data-close] { cursor: pointer; background: var(--cardControl); }
+.openview { position: absolute; inset: 0; z-index: 6; opacity: 0; pointer-events: none; transition: opacity 150ms var(--ease-out); }
+.opened .openview { opacity: 1; pointer-events: auto; transition: opacity 260ms var(--ease-out) 200ms; }
+
+/* sheet */
+.fog { position: absolute; inset: 0; z-index: 4; background: rgba(0,0,0,.7); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  opacity: 0; pointer-events: none; transition: opacity 450ms var(--ease-drawer); }
+.raised .fog { opacity: 1; pointer-events: auto; }
+.fsheet { position: absolute; left: 8px; width: 359px; top: 150px; height: 654px; border-radius: 38px; background: var(--editCard); z-index: 5;
+  transform: translateY(534px); transition: transform 450ms var(--ease-drawer); cursor: pointer; overflow: hidden; }
+.raised .fsheet { transform: none; cursor: default; }
+.fsheet .list { position: absolute; inset: 0; padding: 24px 24px 60px; overflow: hidden; display: flex; flex-direction: column; gap: 52px; scrollbar-width: none; }
+.raised .fsheet .list { overflow-y: auto; }
+
+
+/* edge pill tabs: the scrubber from word-page-scrubber, on the right edge as in the reference */
+:is(.l-edge, .l-stackedge) { touch-action: none; }
+:is(.l-edge, .l-stackedge) svg.dent { position: absolute; left: 0; top: 0; width: 375px; height: 812px; z-index: 40; pointer-events: none; }
+.epill { position: absolute; left: 0; top: 0; width: 260px; height: 60px; z-index: 41; --pf: var(--control); pointer-events: none; clip-path: inset(26px 126px round 4px); }
+.l-stackedge .epill { --pf: var(--cardControl); }
+.epill .win { position: absolute; inset: 0; perspective: 700px; }
+.epill span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding-right: 6px; font-size: 23px; font-weight: 700; color: var(--ink); white-space: nowrap;
+  backface-visibility: hidden; transform: translateZ(-30px) rotateX(0deg) translateZ(30px);
+  transition: transform 190ms var(--ease-out), opacity 190ms var(--ease-out); }
+.epill span.above { transform: translateZ(-30px) rotateX(88deg) translateZ(30px); opacity: .25; }
+.epill span.below { transform: translateZ(-30px) rotateX(-88deg) translateZ(30px); opacity: .25; }
+.pg { position: absolute; inset: 0; }
+.pgdim { position: absolute; inset: 0; z-index: 39; background: #000; opacity: 0; pointer-events: none; }
+.efinger { position: absolute; z-index: 42; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.22); pointer-events: none; opacity: 0; transition: opacity 90ms var(--ease-out); }
+.efinger.on { opacity: 1; }
+.epill span img { width: 30px; height: 30px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .epill span { transition: opacity 120ms ease-out; transform: none !important; }
+  .epill span.above, .epill span.below { opacity: 0; transform: none; }
+  .l-row .sc, :is(.l-stack, .l-stacktabs, .l-stackedge) .sc, .fsheet { transition-property: opacity !important; }
+  :is(.l-stack, .l-stacktabs, .l-stackedge) .sc { filter: none !important; }
+  .grow { transition: opacity 250ms ease, visibility 0s 250ms; clip-path: none; opacity: 0; }
+  .opened .grow { opacity: 1; transition: opacity 250ms ease; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="seg" id="opts"></div>
+    <details id="moreBox"><summary>More</summary><div class="more" id="more"></div></details>
+  </div>
+  <div class="stage" id="stage"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const g = w => { const v = Math.round(Math.min(1, Math.max(0, w)) * 255).toString(16).padStart(2, '0'); return '#' + v + v + v; };
+const GREYS = {
+  Today:  { card: .11,  control: .16, editCard: .165, quiet: .13, outline: .16, cardControl: .22 },
+  Middle: { card: .13,  control: .18, editCard: .185, quiet: .15, outline: .18, cardControl: .24 },
+  Sudoku: { card: .149, control: .20, editCard: .20,  quiet: .17, outline: .20, cardControl: .26 },
+};
+const INKS = { Today: [.96, .80, .60, .42, .26, .70], Softer: [.88, .74, .56, .40, .26, .66] };
+const G = { greys: 'Middle', icons: 'Filled', tilt: 'Off', today: 'On' };
+const MORE = [['greys', 'Greys', ['Today', 'Middle', 'Sudoku']], ['icons', 'Icons', ['Filled', 'Outline']], ['tilt', 'Tilt', ['Off', 'On']], ['today', 'Today beside', ['On', 'Off']]];
+const OPTIONS = [['row', 'Row', 'today'], ['stack', 'Stack', 'cards under'], ['tabs', 'Tabs', 'bottom tabs'], ['edge', 'Edge tabs', 'tabs as the edge pill'], ['stacktabs', 'Stack + Tabs', 'combined'], ['stackedge', 'Stack + Edge', 'combined'], ['tiles', 'Tiles', 'collect + count'], ['sheet', 'Sheet', 'floating sheet']];
+const HINTS = { row: 'Swipe the card, or tap a dot.', stack: 'Tap the card for the next section. Swipe right to go back.',
+  tabs: 'Tap a tab, or swipe the page.', edge: 'Hold the pill on the right edge and drag up or down. Or swipe the page up or down.', tiles: 'Tap a tile. X closes it.', stacktabs: 'Tap a tab, tap the card, or swipe it.', stackedge: 'Drag the edge pill, tap the card, or swipe up or down.', sheet: 'Tap the sheet at the bottom. Tap the fog to drop it.' };
+let opt = 'stackedge';
+
+const SECTIONS = [
+  { id: 'definitions', label: 'Definition' },
+  { id: 'examples', label: 'Examples', count: 2 },
+  { id: 'synonyms', label: 'Synonyms', count: 5 },
+  { id: 'antonyms', label: 'Antonyms', count: 0 },
+  { id: 'origin', label: 'Origin' },
+];
+const N = SECTIONS.length;
+
+document.head.insertAdjacentHTML('beforeend', `<style>${['x', 'spark', 'mark', 'pen'].map(n => `.s-${n}{--o:url(${IMG['sym/' + n + '-o']});--f:url(${IMG['sym/' + n + '-f']})}`).join('')}</style>`);
+const cb = (x, y, d, n, extra = '') => `<div class="cb ${d < 44 ? 'sm' : ''}" ${extra} style="left:${x}px;top:${y}px;width:${d}px;height:${d}px"><i class="sym s-${n}"></i></div>`;
+
+function vars(p) {
+  const gr = GREYS[p ? G.greys : 'Today'], ink = INKS[p ? 'Softer' : 'Today'];
+  const v = { ...Object.fromEntries(Object.entries(gr).map(([k, w]) => [k, g(w)])),
+    ink: g(ink[0]), ink2: g(ink[1]), ink3: g(ink[2]), ink4: g(ink[3]), ink5: g(ink[4]), inkBody: g(ink[5]),
+    tw: p ? 800 : 700, tt: p ? '-1.1px' : '-0.6px', grain: `url(${IMG.grain})` };
+  return Object.entries(v).map(([k, x]) => `--${k}:${x}`).join(';');
+}
+
+function body(id, p) {
+  switch (id) {
+    case 'definitions': return `<p class="body">Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil with good water retention.</p>`;
+    case 'examples': return `<p class="body">The <span class="hl">loamy</span> soil along the river grew the best tomatoes in the valley.</p>
+      <p class="body">She knelt and ran her hands through the dark, <span class="hl">loamy</span> earth.</p>`;
+    case 'synonyms': return `<div class="pills"><span class="pill">Fertile</span>${['Rich', 'Crumbly', 'Earthy', 'Friable'].map(w => `<span class="pill un">${w}</span>`).join('')}</div>`;
+    case 'antonyms': return p ? `<div class="pills">${[84, 104, 72].map(w => `<i class="skel" style="width:${w}px"></i>`).join('')}</div>`
+                              : `<p class="body" style="color:var(--ink5)">No antonyms yet</p>`;
+    case 'origin': return `<p class="body">From Old English <i>lām</i>, “clay”, plus <i>-y</i>, “full of”. Loam first meant the clay mixed for bricks and plaster.</p>`;
+  }
+}
+const label = s => `<div class="lab"><img src="${IMG['motif-' + s.id]}" alt=""><span>${s.label}</span></div>`;
+const section = (s, p) => `${label(s)}<div class="sbody">${body(s.id, p)}</div>`;
+
+function header(p) {
+  const d = p ? 44 : 36, top = p ? 48 : 52, l = p ? 16 : 20, gap = p ? 52 : 44, r = 375 - l - d;
+  return `<div class="status">9:41</div>
+    ${cb(l, top, d, 'x')}${cb(r - 2 * gap, top, d, 'spark')}${cb(r - gap, top, d, 'mark')}${cb(r, top, d, 'pen')}
+    <div class="abs" style="left:32px;top:${p ? 119 : 115}px;display:flex;align-items:center;gap:14px"><div class="ttl word">Loamy</div><img src="${IMG.speaker}" style="width:24px;height:18px;margin-top:4px" alt=""></div>
+    <div class="abs respell" style="left:32px;top:${p ? 171 : 167}px">LOH-mee</div>`;
+}
+const tilt = () => G.tilt === 'On' ? ' rotate(-1deg)' : '';
+
+function swipe(el, onLeft, onRight, onTap) {
+  let x0 = null, y0 = 0;
+  el.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; });
+  el.addEventListener('pointerup', e => {
+    if (x0 == null) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+    if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) (dx < 0 ? onLeft : onRight)();
+    else if (Math.abs(dx) < 6 && Math.abs(dy) < 6 && onTap) onTap(e);
+  });
+}
+
+function stackSet(cards, cur, exit) {
+  cards.forEach((c, i) => {
+    const k = i - cur, inner = c.querySelector('.sin');
+    c.classList.toggle('top', k === 0);
+    c.style.zIndex = 20 - Math.abs(k);
+    if (k < 0) Object.assign(c.style, { transform: exit === 'up' ? 'translateY(-70%) scale(.96)' : 'translateX(-125%) rotate(-7deg)', opacity: 0, filter: 'blur(8px)', pointerEvents: 'none' });
+    else {
+      const kk = Math.min(k, 2);
+      Object.assign(c.style, { transform: kk ? `translateY(${14 * kk}px) scale(${1 - 0.1 * kk})` : (tilt().trim() || 'none'),
+        opacity: k > 2 ? 0 : 1, filter: 'none', pointerEvents: k === 0 ? 'auto' : 'none',
+        backgroundColor: kk === 0 ? 'var(--editCard)' : `color-mix(in srgb, var(--editCard) ${kk === 1 ? 72 : 42}%, var(--card))` });
+    }
+    inner.style.opacity = k === 0 ? 1 : 0;
+  });
+}
+const tabStrip = () => `<div class="tabs"><div class="in">${SECTIONS.map((s, i) => `<div class="tb" data-tab="${i}"><img src="${IMG['motif-' + s.id]}" alt="">${s.label}</div>`).join('')}</div></div>`;
+const cardsHtml = (p, w, h) => SECTIONS.map((s, i) => `<div class="sc" data-i="${i}" style="left:16px;top:222px;width:${w}px;height:${h}px"><div class="sin">${section(s, p)}</div></div>`).join('');
+
+const LAYOUTS = {
+  row: {
+    html: p => `${header(p)}
+      ${SECTIONS.map((s, i) => `<div class="sc" data-i="${i}" style="left:16px;top:222px;width:343px;height:510px"><div class="sin">${section(s, p)}</div></div>`).join('')}
+      <div class="dots" style="top:754.5px">${SECTIONS.map((s, i) => `<i data-dot="${i}"></i>`).join('')}</div>`,
+    init(scr) {
+      let cur = 0; const prev = {};
+      const cards = [...scr.querySelectorAll('.sc')], dots = [...scr.querySelectorAll('[data-dot]')];
+      const wrap = k => ((k % N) + N + 2) % N - 2;
+      const set = () => {
+        cards.forEach((c, i) => {
+          const o = wrap(i - cur);
+          if (prev[i] !== undefined && Math.abs(o - prev[i]) > 1) { c.style.transition = 'none'; c.offsetWidth; }
+          c.style.transform = `translateX(${o * 351}px)` + (o === 0 ? tilt() : '');
+          if (c.style.transition === 'none') { c.offsetWidth; c.style.transition = ''; }
+          prev[i] = o;
+        });
+        dots.forEach((d, i) => d.classList.toggle('on', i === cur));
+      };
+      swipe(scr, () => { cur = (cur + 1) % N; set(); }, () => { cur = (cur + N - 1) % N; set(); });
+      dots.forEach((d, i) => d.addEventListener('pointerup', e => { e.stopPropagation(); cur = i; set(); }));
+      set();
+    },
+  },
+  stack: {
+    html: p => `${header(p)}
+      ${SECTIONS.map((s, i) => `<div class="sc" data-i="${i}" style="left:16px;top:222px;width:343px;height:470px"><div class="sin">${section(s, p)}</div></div>`).join('')}
+      <div class="counter ttl" style="left:26px;top:728px"><b style="font-weight:inherit" data-n>1</b><span>/${N}</span></div>`,
+    init(scr) {
+      let cur = 0;
+      const cards = [...scr.querySelectorAll('.sc')], num = scr.querySelector('[data-n]');
+      const set = () => {
+        cards.forEach((c, i) => {
+          const k = i - cur, inner = c.querySelector('.sin');
+          c.classList.toggle('top', k === 0);
+          c.style.zIndex = 20 - Math.abs(k);
+          if (k < 0) Object.assign(c.style, { transform: 'translateX(-125%) rotate(-7deg)', opacity: 0, filter: 'blur(8px)', pointerEvents: 'none' });
+          else {
+            const kk = Math.min(k, 2);
+            Object.assign(c.style, { transform: kk ? `translateY(${14 * kk}px) scale(${1 - 0.1 * kk})` : (tilt().trim() || 'none'),
+              opacity: k > 2 ? 0 : 1, filter: 'none', pointerEvents: k === 0 ? 'auto' : 'none',
+              backgroundColor: kk === 0 ? 'var(--editCard)' : `color-mix(in srgb, var(--editCard) ${kk === 1 ? 72 : 42}%, var(--card))` });
+          }
+          inner.style.opacity = k === 0 ? 1 : 0;
+        });
+        num.textContent = cur + 1;
+      };
+      swipe(scr, () => { if (cur < N - 1) { cur++; set(); } }, () => { if (cur > 0) { cur--; set(); } },
+        e => { if (!e.target.closest('.sc')) return; cur = (cur + 1) % N; set(); });
+      set();
+    },
+  },
+  tabs: {
+    html: p => `${header(p)}
+      ${SECTIONS.map((s, i) => `<div class="pane" data-i="${i}">${section(s, p)}</div>`).join('')}
+      <div class="tabs"><div class="in">${SECTIONS.map((s, i) => `<div class="tb" data-tab="${i}"><img src="${IMG['motif-' + s.id]}" alt="">${s.label}</div>`).join('')}</div></div>`,
+    init(scr) {
+      let cur = 0;
+      const panes = [...scr.querySelectorAll('.pane')], tabs = [...scr.querySelectorAll('[data-tab]')], strip = scr.querySelector('.tabs');
+      const set = (scroll) => {
+        panes.forEach((el, i) => el.classList.toggle('on', i === cur));
+        tabs.forEach((t, i) => t.classList.toggle('on', i === cur));
+        if (scroll) { const t = tabs[cur]; strip.scrollTo({ left: Math.max(0, t.offsetLeft + t.offsetWidth / 2 - 187.5), behavior: 'smooth' }); }
+      };
+      tabs.forEach((t, i) => t.addEventListener('click', () => { cur = i; set(true); }));
+      swipe(scr, () => { if (cur < N - 1) { cur++; set(true); } }, () => { if (cur > 0) { cur--; set(true); } });
+      set(false);
+    },
+  },
+
+  edge: {
+    html: p => `<div class="pg">${header(p)}
+      ${SECTIONS.map((s, i) => `<div class="pane" data-i="${i}">${section(s, p)}</div>`).join('')}</div><div class="pgdim"></div>
+      <svg class="dent" viewBox="0 0 375 812" aria-hidden="true"><path fill="#000"/></svg>
+      <div class="epill"><div class="win"></div></div><div class="efinger"></div>`,
+    init(scr, p, onIndex, onTap, hooks = {}) {
+      const panes = [...scr.querySelectorAll('.pane')];
+      onIndex = onIndex || (i => panes.forEach((el, k) => el.classList.toggle('on', k === i)));
+      const pill = scr.querySelector('.epill'), win = pill.querySelector('.win'), pg = scr.querySelector('.pg'), dim = scr.querySelector('.pgdim'), dentP = scr.querySelector('svg.dent path'), finger = scr.querySelector('.efinger');
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const BOX_W = 260, BLUR = 8, DIM = 0.3, TOP = 236, BOT = 700, H = 60, DOT = 8, M_REST = 7, M_HELD = 38, DEPTH = 18, FLAT = 26, L = 42, R = 14, F = 16, WAVE = 80, DENT_MIN = 78, DENT_MAX = 712;
+      const spring = (v, response, damping) => ({ v, t: v, vel: 0, response, damping });
+      const step = (s, dt) => {
+        const k = (2 * Math.PI / s.response) ** 2, c = 4 * Math.PI * s.damping / s.response, n = 6, h = dt / n;
+        for (let i = 0; i < n; i++) { s.vel += (-k * (s.v - s.t) - c * s.vel) * h; s.v += s.vel * h; }
+        if (Math.abs(s.v - s.t) < 1e-4 && Math.abs(s.vel) < 1e-3) { s.v = s.t; s.vel = 0; }
+      };
+      const S = { hold: spring(0, 0.3, 0.78), dent: spring(0, 0.26, 0.72), w: spring(80, 0.22, 0.9), y: spring(TOP, 0.3, 0.9) };
+      const pending = []; let clock = 0;
+      const later = (sec, fn) => pending.push({ at: clock + sec, fn });
+      const ctx = document.createElement('canvas').getContext('2d');
+      const textW = t => { ctx.font = '700 23px -apple-system, system-ui, sans-serif'; return ctx.measureText(t).width; };
+      const yAt = i => TOP + i / (N - 1) * (BOT - TOP);
+      const indexAt = y => Math.max(0, Math.min(N - 1, Math.round((y - TOP) / (BOT - TOP) * (N - 1))));
+      let shown = -1, cur = null;
+      const setLabel = (i, dir) => {
+        if (i === shown) return;
+        const sp = document.createElement('span'); sp.innerHTML = `<img src="${IMG['motif-' + SECTIONS[i].id]}" alt="">${SECTIONS[i].label}`;
+        if (cur && dir) sp.className = dir > 0 ? 'below' : 'above';
+        [...win.children].forEach(c => { if (c !== cur) c.remove(); });
+        win.appendChild(sp);
+        if (cur) { const old = cur; void sp.offsetWidth; sp.className = ''; old.className = dir > 0 ? 'above' : 'below'; setTimeout(() => old.remove(), 200); }
+        cur = sp; shown = i; S.w.t = textW(SECTIONS[i].label) + 86;
+        wake(); onIndex(i);
+      };
+      let touch = null, swipe = null;
+      const ELASTIC = 0.2, band = v => v < TOP ? TOP - (TOP - v) * ELASTIC : v > BOT ? BOT + (v - BOT) * ELASTIC : v;
+      const track = (o, y) => { const dt = clock - o.t; if (dt > 0.008) { o.vy = 0.7 * ((y - o.ly) / dt) + 0.3 * (o.vy || 0); o.ly = y; o.t = clock; } };
+      const down = (x, y) => {
+        touch = { off: Math.abs(y - S.y.v) < 34 ? S.y.v - y : 0, x, y, ly: y, t: clock, vy: 0 };
+        S.hold.response = 0.4; S.hold.damping = 0.86; S.hold.t = 1;
+        later(0.05, () => { if (touch) { S.dent.response = 0.36; S.dent.damping = 0.8; S.dent.t = 1; } });
+        wake(); drag(x, y);
+      };
+      const drag = (x, y) => {
+        if (!touch) return;
+        touch.x = x; touch.y = y; track(touch, y);
+        const py = band(y + touch.off);
+        S.y.v = S.y.t = py; S.y.vel = 0; wake();
+        const i = indexAt(Math.max(TOP, Math.min(BOT, py))); if (i !== shown) setLabel(i, i > shown ? 1 : -1);
+      };
+      const up = () => {
+        if (!touch) return;
+        S.y.t = Math.max(TOP, Math.min(BOT, S.y.v)); S.y.vel = S.y.t !== S.y.v ? touch.vy * ELASTIC : 0;
+        touch = null;
+        S.dent.response = 0.09; S.dent.damping = 1; S.dent.t = 0;
+        later(0.05, () => { if (!touch) { S.hold.response = 0.3; S.hold.damping = 0.95; S.hold.t = 0; } });
+        wake();
+      };
+      const local = e => { const r = scr.getBoundingClientRect(), k = r.width / 375; return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; };
+      const pillRect = () => { const g = Math.max(0, S.hold.v), w = DOT + (S.w.v - DOT) * g, mr = M_REST + (M_HELD - M_REST) * g; return { x: 375 - mr - w, w, y: S.y.v }; };
+      const showFinger = q => { finger.style.left = q.x + 'px'; finger.style.top = q.y + 'px'; finger.classList.add('on'); };
+      scr.addEventListener('pointerdown', e => {
+        if (touch || swipe) return;
+        scr.setPointerCapture(e.pointerId);
+        const q = local(e), r = pillRect();
+        if (q.x > 375 - 44 || (q.x > r.x - 20 && Math.abs(q.y - r.y) < 34)) { down(q.x, q.y); showFinger(q); }
+        else swipe = { ...q, ly: q.y, t: clock, vy: 0 };
+      });
+      scr.addEventListener('pointermove', e => {
+        const q = local(e);
+        if (touch) { drag(q.x, q.y); showFinger(q); }
+        else if (swipe) { track(swipe, q.y); if (hooks.move) hooks.move(q.y - swipe.y, shown); }
+      });
+      const end = e => {
+        finger.classList.remove('on');
+        if (touch) up();
+        else if (swipe) {
+          const q = local(e), dy = q.y - swipe.y, dx = q.x - swipe.x, vy = swipe.vy; swipe = null;
+          const go = i => { if (i != null && i !== shown) { setLabel(i, i > shown ? 1 : -1); S.y.t = yAt(i); wake(); } };
+          if (onTap && Math.abs(dx) < 6 && Math.abs(dy) < 6) { if (hooks.end) hooks.end(0, 0, shown); go(onTap(e, shown)); }
+          else if (hooks.end) go(hooks.end(dy, vy, shown));
+          else if (Math.abs(dy) > 30 || Math.abs(vy) > 500) go(Math.max(0, Math.min(N - 1, shown + ((Math.abs(dy) > 30 ? dy : vy) < 0 ? 1 : -1))));
+        }
+      };
+      scr.addEventListener('pointerup', end); scr.addEventListener('pointercancel', end);
+      const tabDepth = (z, r, f) => {
+        if (z <= 0) return 1;
+        if (z <= r) return (f + Math.sqrt(Math.max(0, r * r - z * z))) / (r + f);
+        if (z <= r + f) { const q = z - r - f; return (f - Math.sqrt(Math.max(0, f * f - q * q))) / (r + f); }
+        return 0;
+      };
+      const dentPath = (yc, e) => {
+        if (e <= 0.002) return '';
+        const ec = Math.min(1, Math.max(0, e)), d = DEPTH * e, a = FLAT * ec;
+        const kk = Math.min(1, Math.max(0, (ec - 0.3) / 0.7)), k = kk * kk * (3 - 2 * kk);
+        const span = Math.max(a + L, WAVE * (1 - k) + (a + L) * k);
+        const soft = z => { if (z <= 0) return 1; if (z >= L) return 0; const t = z / L; return 1 - t * t * t * (t * (6 * t - 15) + 10); };
+        const y0 = yc - span, y1 = yc + span, pts = [`M376 ${y0.toFixed(1)}`];
+        for (let y = y0; y <= y1 + 0.01; y += 1) {
+          const dy = Math.abs(y - yc), wave = dy < WAVE ? 0.5 * (1 + Math.cos(Math.PI * dy / WAVE)) : 0;
+          pts.push(`L${(375 - d * (wave * (1 - k) + soft(dy - a) * k)).toFixed(2)} ${y.toFixed(1)}`);
+        }
+        pts.push(`L376 ${y1.toFixed(1)}Z`);
+        return pts.join('');
+      };
+      let last = 0, manual = false, running = false;
+      const settled = () => !touch && !pending.length && Object.values(S).every(s => s.v === s.t && s.vel === 0);
+      const tick = now => {
+        if (!scr.isConnected || manual) { running = false; return; }
+        const dt = Math.min(0.05, (now - last) / 1000); last = now;
+        advance(dt);
+        if (settled()) { running = false; return; }
+        requestAnimationFrame(tick);
+      };
+      function wake() { if (running || manual) return; running = true; last = performance.now(); requestAnimationFrame(tick); }
+      setLabel(0, 0); S.w.v = S.w.t;
+      const advance = dt => {
+        clock += dt;
+        for (let i = pending.length - 1; i >= 0; i--) if (pending[i].at <= clock) pending.splice(i, 1)[0].fn();
+        for (const k in S) step(S[k], dt);
+        const g = S.hold.v, gc = Math.max(0, Math.min(1, g)), gs = Math.max(0, g);
+        const sz = reduce ? 1 : gs, w = DOT + (S.w.v - DOT) * sz, h = DOT + (H - DOT) * sz, mr = reduce ? M_HELD : M_REST + (M_HELD - M_REST) * g;
+        const cx = 375 - mr - w / 2, ix = Math.max(0, (BOX_W - w) / 2), iy = Math.max(0, (H - h) / 2);
+        pill.style.transform = `translate(${(cx - BOX_W / 2).toFixed(2)}px, ${(S.y.v - H / 2).toFixed(2)}px)`;
+        pill.style.clipPath = `inset(${iy.toFixed(2)}px ${ix.toFixed(2)}px round ${(h / 2).toFixed(2)}px)`;
+        pill.style.background = reduce ? 'var(--pf)' : `color-mix(in srgb, var(--pf) ${Math.round(gc * 100)}%, var(--ink3))`;
+        pill.style.opacity = reduce ? gc.toFixed(3) : '';
+        const t = reduce ? 1 : Math.max(0, Math.min(1, (gc - 0.35) / 0.55));
+        win.style.opacity = t * t * (3 - 2 * t);
+        pg.style.filter = gc > 0.005 && !reduce ? `blur(${(BLUR * gc).toFixed(2)}px)` : 'none';
+        dim.style.opacity = (DIM * gc).toFixed(3);
+        const fy = touch ? band(touch.y + touch.off) : S.y.v;
+        dentP.setAttribute('d', reduce ? '' : dentPath(Math.max(DENT_MIN, Math.min(DENT_MAX, fy)), S.dent.v));
+      };
+      wake();
+      scr.__edge = { down, drag, up, swipeDown: (x, y) => { swipe = { x, y, ly: y, t: clock, vy: 0 }; }, swipeMove: y => { track(swipe, y); if (hooks.move) hooks.move(y - swipe.y, shown); }, step: sec => { manual = true; for (let i = 0; i < Math.round(sec * 240); i++) advance(1 / 240); } };
+    },
+  },
+  stacktabs: {
+    html: p => `${header(p)}${cardsHtml(p, 343, 440)}${tabStrip()}`,
+    init(scr) {
+      let cur = 0;
+      const cards = [...scr.querySelectorAll('.sc')], tabs = [...scr.querySelectorAll('[data-tab]')], strip = scr.querySelector('.tabs');
+      const set = (i, scroll) => {
+        cur = i; stackSet(cards, cur, 'left');
+        tabs.forEach((t, k) => t.classList.toggle('on', k === cur));
+        if (scroll) { const t = tabs[cur]; strip.scrollTo({ left: Math.max(0, t.offsetLeft + t.offsetWidth / 2 - 187.5), behavior: 'smooth' }); }
+      };
+      tabs.forEach((t, i) => t.addEventListener('click', () => set(i, true)));
+      swipe(scr, () => { if (cur < N - 1) set(cur + 1, true); }, () => { if (cur > 0) set(cur - 1, true); },
+        e => { if (e.target.closest('.sc')) set((cur + 1) % N, true); });
+      set(0, false);
+    },
+  },
+  stackedge: {
+    html: p => `<div class="pg">${header(p)}${cardsHtml(p, 343, 470)}</div><div class="pgdim"></div>
+      <svg class="dent" viewBox="0 0 375 812" aria-hidden="true"><path fill="#000"/></svg>
+      <div class="epill"><div class="win"></div></div><div class="efinger"></div>`,
+    init(scr, p) {
+      const cards = [...scr.querySelectorAll('.sc')], EXIT = 0.7 * 470;
+      const SNAP = 'transform 200ms var(--ease-out), opacity 200ms var(--ease-out), filter 200ms var(--ease-out), background-color 200ms var(--ease-out)';
+      const hold = (els, on) => els.forEach(c => { if (c) c.style.transition = on ? 'none' : ''; });
+      const mix = l => l <= 0 ? 'var(--editCard)' : `color-mix(in srgb, var(--editCard) ${(l <= 1 ? 100 - 28 * l : 72 - 30 * (l - 1)).toFixed(1)}%, var(--card))`;
+      const layer = (c, l) => { if (c) Object.assign(c.style, { transform: l > 0 ? `translateY(${14 * l}px) scale(${1 - 0.1 * l})` : 'none', backgroundColor: mix(l), opacity: l > 2 ? Math.max(0, 3 - l) : 1 }); };
+      const move = (dy, cur) => {
+        const top = cards[cur], prev = cards[cur - 1], next = cards[cur + 1], next2 = cards[cur + 2], next3 = cards[cur + 3];
+        hold([top, prev, next, next2, next3], true);
+        if (dy <= 0) {
+          if (prev) Object.assign(prev.style, { transform: `translateY(-${EXIT}px) scale(.96)`, opacity: 0, filter: 'blur(8px)' });
+          if (cur < N - 1) {
+            const t = Math.min(1, -dy / EXIT);
+            Object.assign(top.style, { transform: `translateY(${dy}px) scale(${1 - 0.04 * t})`, opacity: 1 - t, filter: `blur(${8 * t}px)` });
+            layer(next, 1 - t); layer(next2, 2 - t); layer(next3, 3 - t);
+          } else top.style.transform = `translateY(${dy * 0.2}px)`;
+        } else {
+          if (prev) {
+            const t = Math.min(1, dy / EXIT);
+            Object.assign(prev.style, { transform: `translateY(${-EXIT + Math.min(EXIT, dy)}px) scale(${0.96 + 0.04 * t})`, opacity: t, filter: `blur(${8 * (1 - t)}px)`, zIndex: 25 }); prev.querySelector('.sin').style.opacity = 1;
+            layer(top, t); layer(next, 1 + t); layer(next2, 2 + t);
+          } else top.style.transform = `translateY(${dy * 0.2}px)`;
+        }
+      };
+      const end = (dy, vy, cur) => {
+        let i = cur;
+        if ((dy < -90 || vy < -500) && cur < N - 1) i = cur + 1;
+        else if ((dy > 90 || vy > 500) && cur > 0) i = cur - 1;
+        const near = cards.slice(Math.max(0, cur - 1), cur + 4);
+        if (i === cur && dy !== 0) { near.forEach(c => { c.style.transition = SNAP; }); setTimeout(() => near.forEach(c => { if (c.style.transition === SNAP) c.style.transition = ''; }), 240); }
+        else hold(cards, false);
+        requestAnimationFrame(() => stackSet(cards, i, 'up'));
+        return i;
+      };
+      LAYOUTS.edge.init.call(LAYOUTS.edge, scr, p, i => stackSet(cards, i, 'up'),
+        (e, cur) => e.target.closest('.sc') ? (cur + 1) % N : null, { move, end });
+    },
+  },
+  tiles: {
+    rects: [[16, 222, 343, 244], [16, 478, 165.5, 122], [193.5, 478, 165.5, 122], [16, 612, 165.5, 122], [193.5, 612, 165.5, 122]],
+    html(p) {
+      const tiles = SECTIONS.map((s, i) => {
+        const [x, y, w, h] = this.rects[i], empty = s.count === 0;
+        const inner = i === 0
+          ? `<div class="abs" style="left:16px;right:16px;top:21px">${section(s, p)}</div>`
+          : `<img src="${IMG['motif-' + s.id]}" class="abs" style="left:16px;top:16px;width:32px;height:32px" alt="">
+             ${s.count !== undefined ? `<div class="cnt ttl">${s.count}</div>` : ''}<div class="tl">${s.label}</div>`;
+        return `<div class="tile ${empty ? 'empty' : ''}" data-t="${i}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${i === 0 && tilt() ? 'transform:' + tilt() : ''}"><div class="tc">${inner}</div></div>`;
+      }).join('');
+      return `${header(p)}${tiles}<div class="grow"><div class="grain"></div></div>
+        <div class="openview" data-ov></div>`;
+    },
+    init(scr, p) {
+      const grow = scr.querySelector('.grow'), ov = scr.querySelector('[data-ov]'), d = p ? 44 : 36;
+      scr.querySelectorAll('[data-t]').forEach(t => t.addEventListener('click', () => {
+        const i = +t.dataset.t, [x, y, w, h] = this.rects[i], s = SECTIONS[i];
+        scr.querySelectorAll('.tile').forEach(o => o.classList.toggle('src', o === t));
+        grow.style.cssText = `--ct:${y}px;--cl:${x}px;--cr:${375 - x - w}px;--cbm:${812 - y - h}px`;
+        ov.innerHTML = `${cb(p ? 16 : 20, p ? 48 : 52, d, 'x', 'data-close')}<div class="status">9:41</div>
+          <div class="abs" style="left:0;right:0;top:${p ? 60 : 58}px;text-align:center;font-size:19px;font-weight:600">Loamy</div>
+          <div class="abs" style="left:32px;right:32px;top:128px">${section(s, p)}</div>`;
+        grow.offsetWidth;
+        scr.classList.add('opened');
+        ov.querySelector('[data-close]').addEventListener('click', () => scr.classList.remove('opened'));
+      }));
+    },
+  },
+  sheet: {
+    html: p => `${header(p)}
+      <div class="pane on" style="pointer-events:auto">${section(SECTIONS[0], p)}</div>
+      <div class="fog" data-fog></div>
+      <div class="fsheet" data-sheet><div class="list">${SECTIONS.slice(1).map(s => `<div>${section(s, p)}</div>`).join('')}</div></div>`,
+    init(scr) {
+      const sh = scr.querySelector('[data-sheet]'), list = sh.querySelector('.list');
+      const open = v => { scr.classList.toggle('raised', v); if (!v) list.scrollTo({ top: 0, behavior: 'smooth' }); };
+      sh.addEventListener('click', () => { if (!scr.classList.contains('raised')) open(true); });
+      scr.querySelector('[data-fog]').addEventListener('click', () => open(false));
+      let y0 = null;
+      sh.addEventListener('pointerdown', e => { y0 = e.clientY; });
+      sh.addEventListener('pointerup', e => { if (y0 == null) return; const dy = e.clientY - y0; y0 = null;
+        if (dy < -30) open(true); else if (dy > 30 && list.scrollTop <= 0) open(false); });
+    },
+  },
+};
+
+function phone(key, p) {
+  const L = LAYOUTS[key];
+  return `<div class="pw"><div class="scr l-${key}" data-key="${key}" data-p="${p ? 1 : 0}" data-filled="${p && G.icons === 'Filled' ? 1 : 0}" style="${vars(p)}">
+    <div class="grain"></div>${L.html.call(L, p)}</div></div>`;
+}
+function render() {
+  document.getElementById('opts').innerHTML = OPTIONS.map(([k, name, from]) => `<button class="tg" data-opt="${k}" aria-pressed="${opt === k}">${name}<small>${from}</small></button>`).join('');
+  document.getElementById('more').innerHTML = MORE.map(([k, l, vs]) => `<div><div class="num">${l}</div><div class="seg">${vs.map(v => `<button class="tg" data-g="${k}" data-v="${v}" aria-pressed="${G[k] === v}">${v}</button>`).join('')}</div></div>`).join('');
+  const name = OPTIONS.find(o => o[0] === opt)[1];
+  document.getElementById('stage').innerHTML = (G.today === 'On' ? `<div class="col"><div class="cap">Today</div><div class="hint">${HINTS.row}</div>${phone('row', false)}</div>` : '')
+    + `<div class="col"><div class="cap">${name}</div><div class="hint">${HINTS[opt]}</div>${phone(opt, true)}</div>`;
+  document.querySelectorAll('.scr').forEach(scr => { const L = LAYOUTS[scr.dataset.key]; L.init.call(L, scr, scr.dataset.p === '1'); });
+  document.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => { opt = b.dataset.opt; render(); });
+  document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { G[b.dataset.g] = b.dataset.v; render(); });
+}
+render();
+</script>
+</body>
+</html>
