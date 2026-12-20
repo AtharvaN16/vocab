@@ -35,6 +35,7 @@ enum Theme {
     }
 
     static let deleteFill = solidTint(.systemRed, opacity: 0.27)
+    static let deleteSolid = Color(uiColor: .systemRed)
     static let deleteInk = Color(uiColor: UIColor(red: 1, green: 0.482, blue: 0.447, alpha: 1))
     static let raisedTop = grey(0.25)
     static let raisedBottom = grey(0.19)

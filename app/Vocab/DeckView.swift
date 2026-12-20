@@ -19,7 +19,6 @@ struct DeckView: View {
     @State private var searchAsk: String?
     @State private var searchSubject: String?
     @State private var collectWord: Word?
-    @State private var editScope: DeckScope?
     @State private var showCollections = false
     @State private var menuOnCollections = false
     @State private var menuOnEdit = false
@@ -120,7 +119,7 @@ struct DeckView: View {
     private var deleteLift: CGFloat { deleteHeight + liftGap }
 
     private var words: [Word] {
-        let words = study?.queue ?? scope.map { scopedWords.words(in: $0, from: allWords, reuse: offset != .zero) } ?? allWords
+        let words = study?.queue ?? scopedWords.words(in: scope ?? .all, from: allWords, reuse: offset != .zero)
         return deleting.isEmpty ? words : words.filter { !deleting.contains($0.persistentModelID) }
     }
 
@@ -189,11 +188,6 @@ struct DeckView: View {
             if q != nil { searchSubject = nil }
         }
         .bottomSheet(item: $collectWord, size: .tall) { AddToCollectionView(word: $0) }
-        .bottomSheet(item: $editScope, size: .large) { scope in
-            WordsEditor(scope: scope) { deleted in
-                if let held = panelHold, deleted.contains(held.persistentModelID) { panelHold = nil }
-            }
-        }
         .bottomSheet(isPresented: $showCollections, size: .tall) {
             menuSheet
         }
@@ -202,7 +196,8 @@ struct DeckView: View {
                                pick: pickStudy, frames: { studyRows = $0 },
                                dropFailed: dropFailedQuizWords,
                                problem: { if study?.mode == .quiz { toaster.show($0) } }))
-        .modifier(WordFanHost(touch: wordTouch, close: closeWordFan, pick: pickWord))
+        .modifier(WordFanHost(touch: wordTouch, scope: scope, close: closeWordFan, pick: pickWord,
+                               refresh: refreshWordFan, deleted: wordFanDeleted))
         .modifier(QuizLoadingHost(loading: quizLoading, ready: quizLoadingReady, failures: quizFeed.failed.count,
                                   cancel: cancelQuizLoading, finish: finishQuizLoading, failed: failQuizLoadingIfEmpty))
         .fullScreenCover(item: $detailWord, onDismiss: {
@@ -393,7 +388,7 @@ struct DeckView: View {
     private func canStackPinch(_ words: [Word]) -> Bool {
         study == nil && !askOpen && !deleteOpen && !showSearch && collectHeld == nil
             && flying.isEmpty && detailWord == nil && !words.isEmpty
-            && !showCollections && collectWord == nil && editScope == nil
+            && !showCollections && collectWord == nil
             && searchPick == nil && pageGhost == nil && quizLoading == nil && vanishing == nil
             && wordTouch.fan == nil
     }
@@ -1258,7 +1253,7 @@ struct DeckView: View {
                 Spacer()
                 ZStack {
                     if let scope {
-                        Button { editScope = scope } label: {
+                        Button { openWordFan(edit: true) } label: {
                             CircleKey {
                                 FilledIcon(glyph: EditIcon(), lineWidth: 2)
                                     .frame(width: 18, height: 18)
@@ -1567,6 +1562,10 @@ struct DeckView: View {
                 let press = counterPress
                 counterPress = nil
                 defer { wordTouch.finger = nil }
+                if let press, !press.held, !press.ignore {
+                    openWordFan()
+                    return
+                }
                 guard let press, press.held, !press.ignore, wordTouch.fan?.shown == true, wordTouch.fan?.picked == nil else { return }
                 if wordTouch.fieldLit {
                     wordTouch.focusRequests += 1
@@ -1577,13 +1576,16 @@ struct DeckView: View {
             }
     }
 
-    private func openWordFan(pressed: Bool = false) {
+    private func openWordFan(pressed: Bool = false, edit: Bool = false) {
         let words = self.words
         guard study == nil, !words.isEmpty, !askOpen, !deleteOpen else { return }
         wordFanRemoval?.cancel()
         wordTouch.hovered = nil
         wordTouch.fieldLit = false
         wordTouch.moved = false
+        wordTouch.editing = edit
+        wordTouch.editSeed = nil
+        wordTouch.editDirect = edit
         wordTouch.fan = WordFan(anchor: counterFrame, title: scope?.title ?? "All words", titleFrame: titleFrame,
                           listTop: topBarFrame.minY + 30,
                           words: words.map(\.text), current: min(index, words.count - 1), pressed: pressed)
@@ -1613,9 +1615,23 @@ struct DeckView: View {
         }
     }
 
+    private func refreshWordFan() {
+        let words = self.words
+        guard !words.isEmpty else { closeWordFan(); return }
+        wordTouch.fan?.words = words.map(\.text)
+        wordTouch.fan?.current = min(index, words.count - 1)
+    }
+
+    private func wordFanDeleted(_ ids: Set<PersistentIdentifier>) {
+        if let held = panelHold, ids.contains(held.persistentModelID) { panelHold = nil }
+    }
+
     private func closeWordFan() {
         guard wordTouch.fan?.shown == true else { return }
         wordTouch.fan?.shown = false
+        wordTouch.editing = false
+        wordTouch.editSeed = nil
+        wordTouch.editDirect = false
         wordTouch.hovered = nil
         wordTouch.fieldLit = false
         wordFanRemoval = Task {
