@@ -60,6 +60,7 @@ struct DeckView: View {
     @State private var safeTop: CGFloat = 0
     @State private var topBarFrame: CGRect = .zero
     @State private var keySlotX: CGFloat = 0
+    @State private var studyKeyX: CGFloat = 0
     @State private var keyTarget = IslandGeometry.current.closeFrame
     @State private var cardArea: CGRect = .zero
     @State private var askPullCloses = 0
@@ -1368,29 +1369,33 @@ struct DeckView: View {
     private func studyTopBar(_ s: StudySession) -> some View {
         let count = s.queue.count
         let i = min(index, max(count - 1, 0))
+        let mirrorX = KeyWindow.metrics.size.width - keyTarget.midX
+        let nudgeX = studyKeyX == 0 || keyTarget == .zero ? 0 : mirrorX - studyKeyX
+        let nudgeY = topBarFrame == .zero ? 0 : keyTarget.midY - topBarFrame.midY
         return ZStack {
-            studyProgress(s)
+            VStack(spacing: 8) {
+                if count > 0 {
+                    studyCounterText(i: i, count: count)
+                        .font(.system(size: 22, weight: Theme.titleWeight).monospacedDigit())
+                        .contentTransition(.identity)
+                        .lineLimit(1)
+                        .accessibilityLabel("Card \(i + 1) of \(count) left")
+                }
+                studyProgress(s)
+            }
             HStack {
                 Button(action: endStudy) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 28, weight: Theme.glyphWeight))
-                        .frame(width: 44, height: 44, alignment: .leading)
-                        .contentShape(Rectangle())
+                    CircleKey { PlusCloseGlyph(morph: 1) }
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel("End study")
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midX } action: { studyKeyX = $0 }
+                .offset(x: nudgeX)
                 Spacer()
-                if count > 0 {
-                    studyCounterText(i: i, count: count)
-                        .font(.system(size: 34, weight: Theme.titleWeight).monospacedDigit())
-                        .contentTransition(.identity)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .frame(maxWidth: 120, alignment: .trailing)
-                        .accessibilityLabel("Card \(i + 1) of \(count) left")
-                }
             }
         }
+        .frame(height: Theme.headerKey)
+        .offset(y: nudgeY)
     }
 
     private func studyProgress(_ s: StudySession) -> some View {
