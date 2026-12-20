@@ -69,6 +69,11 @@ struct WordDetailView: View {
     @State private var rowFrames = RowFrames()
     private static let originRowID = UUID()
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
+    @AppStorage(WordPageStyle.key) private var pageStyleRaw = WordPageStyle.standard
+    @State private var edgeHold: CGFloat = 0
+    @State private var stackFrame: CGRect = .zero
+    private var usesStack: Bool { pageStyleRaw == WordPageStyle.stackEdge.rawValue && !editing }
+    private var usesEdge: Bool { usesStack && !typingEntry }
     private let accent = Accent.ink
 
     enum AIState: Equatable { case idle, working, failed }
@@ -133,6 +138,21 @@ struct WordDetailView: View {
         let list = chunks
         let index = position(in: list)
         wordPage(list, index)
+        .blur(radius: usesEdge && !reduceMotion ? 8 * edgeHold : 0)
+        .overlay {
+            if usesEdge {
+                Color.black.opacity(0.3 * edgeHold)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay {
+            if usesEdge && stackFrame.height > 0 {
+                EdgePill(items: list.map { EdgePill.Item(title: $0.title, motif: Self.motif(for: $0)) },
+                         current: index, card: stackFrame, hold: $edgeHold) { pickStacked($0) }
+                    .ignoresSafeArea()
+            }
+        }
         .environment(\.fogPace, redoFog ? .slow : .snappy)
         .overlay {
             if let still = editStill {
@@ -206,8 +226,10 @@ struct WordDetailView: View {
                     .transition(.asymmetric(insertion: reduceMotion ? .opacity : AnyTransition(SoftFocus(rise: -8)),
                                             removal: swapOut))
             }
-            pageStack(list, index)
-                .backdropFaded(spotlit ? 1 : 0)
+            Group {
+                if usesStack { cardStack(list, index) } else { pageStack(list, index) }
+            }
+            .backdropFaded(spotlit ? 1 : 0)
         }
         .padding(.horizontal, 32)
         .padding(.top, 8)
@@ -215,7 +237,7 @@ struct WordDetailView: View {
             Color.clear.frame(height: editing ? 0 : Self.sectionBarHeight)
         }
         .overlay(alignment: .bottom) {
-            let away = editing || typingEntry
+            let away = editing || typingEntry || usesStack
             bottomBar(list, index)
                 .backdropFaded(spotlit ? 1 : 0)
                 .opacity(away ? 0 : 1)
@@ -1933,6 +1955,30 @@ struct WordDetailView: View {
         pager(list)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { glowAnchor = $0 }
             .onChange(of: ai.values.contains(.working)) { _, working in trackGlow(working) }
+    }
+
+    private func cardStack(_ list: [Chunk], _ index: Int) -> some View {
+        CardStack(count: list.count, current: index, onPick: { pickStacked($0) }) { i in
+            SectionCard(scrollable: false, fogged: focusing) { page(list[i]) }
+        }
+        .padding(.horizontal, -16)
+        .padding(.bottom, Self.cardFoot)
+        .onGeometryChange(for: CGRect.self) { g in
+            let r = g.frame(in: .global)
+            return CGRect(x: r.minX.rounded(), y: r.minY.rounded(), width: r.width.rounded(),
+                          height: (r.height - CGFloat(CardStack<EmptyView>.peek) - Self.cardFoot).rounded())
+        } action: { r in
+            stackFrame = r
+            glowAnchor = r
+        }
+        .onChange(of: ai.values.contains(.working)) { _, working in trackGlow(working) }
+    }
+
+    private func pickStacked(_ target: Int) {
+        let list = chunks
+        guard list.indices.contains(target), list[target].id != currentID else { return }
+        if typingEntry { cancelTyping() }
+        currentID = list[target].id
     }
 
     private func trackGlow(_ working: Bool) {
