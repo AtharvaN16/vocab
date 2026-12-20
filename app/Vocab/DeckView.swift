@@ -1536,7 +1536,7 @@ struct DeckView: View {
                         guard !Task.isCancelled, let press = counterPress, !press.ignore, !press.held else { return }
                         counterPress?.held = true
                         wordTouch.holding = false
-                        openWordFan()
+                        openWordFan(pressed: true)
                     }
                 }
                 guard let press = counterPress, !press.ignore else { return }
@@ -1572,7 +1572,7 @@ struct DeckView: View {
             }
     }
 
-    private func openWordFan() {
+    private func openWordFan(pressed: Bool = false) {
         let words = self.words
         guard study == nil, !words.isEmpty, !askOpen, !deleteOpen else { return }
         wordFanRemoval?.cancel()
@@ -1581,7 +1581,7 @@ struct DeckView: View {
         wordTouch.moved = false
         wordTouch.fan = WordFan(anchor: counterFrame, title: scope?.title ?? "All words", titleFrame: titleFrame,
                           listTop: topBarFrame.minY + 30,
-                          words: words.map(\.text), current: min(index, words.count - 1))
+                          words: words.map(\.text), current: min(index, words.count - 1), pressed: pressed)
     }
 
     private func pickWord(_ j: Int) {
@@ -2027,7 +2027,10 @@ struct DeckView: View {
                 for round in 0..<3 {
                     try? await Task.sleep(for: .seconds(1))
                     HitchMonitor.shared.trace(2.8)
-                    openWordFan()
+                    wordTouch.holding = true
+                    try? await Task.sleep(for: .milliseconds(350))
+                    wordTouch.holding = false
+                    openWordFan(pressed: true)
                     try? await Task.sleep(for: .milliseconds(450))
                     let x = counterFrame.midX, from = counterFrame.midY, to = topBarFrame.maxY + 50
                     wordTouch.moved = true

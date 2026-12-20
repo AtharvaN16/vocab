@@ -8,6 +8,7 @@ struct WordFan: Identifiable, Equatable {
     let listTop: CGFloat
     let words: [String]
     let current: Int
+    var pressed = false
     var shown = true
     var picked: Int?
 }
@@ -68,7 +69,7 @@ struct DeckCounter: View {
                 .contentTransition(.identity)
             Image(systemName: "chevron.up.chevron.down")
                 .font(.system(size: 20, weight: Theme.glyphWeight))
-                .foregroundStyle(.ink3)
+                .foregroundStyle(.ink4)
                 .accessibilityHidden(true)
         }
     }
@@ -171,7 +172,7 @@ struct WordFanOverlay: View {
                     .position(x: left + 120, y: rowMid)
                 ZStack {
                     if appeared && !fan.shown {
-                        counterText
+                        DeckCounter(i: fan.picked ?? fan.current, count: fan.words.count)
                             .frame(width: 240, alignment: .leading)
                             .transition(.asymmetric(insertion: .modifier(active: Emerge(t: 0, reduce: reduceMotion),
                                                                          identity: Emerge(t: 1, reduce: reduceMotion)),
@@ -226,15 +227,9 @@ struct WordFanOverlay: View {
         DispatchQueue.main.async { focused = true }
     }
 
-    private var counterText: some View {
-        deckCounterText(i: fan.picked ?? fan.current, count: fan.words.count)
-            .font(.system(size: 34, weight: Theme.titleWeight).monospacedDigit())
-            .contentTransition(.identity)
-    }
-
     private var counterStandIn: some View {
         DeckCounter(i: fan.picked ?? fan.current, count: fan.words.count)
-            .scaleEffect(reduceMotion ? 1 : appeared ? 0.6 : 0.94, anchor: .leading)
+            .scaleEffect(reduceMotion ? 1 : appeared ? 0.6 : fan.pressed ? 0.94 : 1, anchor: .leading)
             .offset(x: appeared && !reduceMotion ? 8 : 0)
             .blur(radius: appeared && !reduceMotion ? 4 : 0)
             .opacity(appeared ? 0 : 1)
@@ -256,10 +251,10 @@ struct WordFanOverlay: View {
             .buttonStyle(PressStyle())
             .scaleEffect(visible || reduceMotion ? 1 : appeared ? 0.6 : 0.9)
             .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04)
-                       : .strongEaseOut(0.24).delay(reduceMotion ? 0 : 0.12), value: visible)
+                       : .strongEaseOut(0.2).delay(reduceMotion ? 0 : 0.04), value: visible)
             .opacity(visible ? 1 : 0)
             .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04)
-                       : .easeOut(duration: 0.16).delay(reduceMotion ? 0 : 0.14), value: visible)
+                       : .easeOut(duration: 0.12).delay(reduceMotion ? 0 : 0.04), value: visible)
             .allowsHitTesting(choosing)
             .accessibilityLabel("Close")
             searchBar(width: barWidth)
@@ -298,7 +293,7 @@ struct WordFanOverlay: View {
         .animation(visible ? .strongEaseOut(0.38).delay(reduceMotion ? 0 : 0.08) : .strongEaseOut(0.24), value: visible)
         .opacity(visible ? 1 : 0)
         .animation(visible ? .strongEaseOut(0.38).delay(reduceMotion ? 0 : 0.08)
-                   : .easeOut(duration: 0.1).delay(reduceMotion ? 0 : 0.14), value: visible)
+                   : .easeOut(duration: 0.12).delay(reduceMotion ? 0 : 0.04), value: visible)
         .animation(.linear(duration: 0.12), value: touch.fieldLit)
         .frame(width: width, alignment: .leading)
         .contentShape(Capsule())
