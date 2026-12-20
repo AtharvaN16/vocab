@@ -6,7 +6,7 @@ struct WordFan: Identifiable, Equatable {
     let anchor: CGRect
     let title: String
     let titleFrame: CGRect
-    let listTop: CGFloat
+    let keyX: CGFloat
     var words: [String]
     var current: Int
     var pressed = false
@@ -27,6 +27,9 @@ final class WordFanTouch {
     var editing = false
     var editSeed: String?
     var editDirect = false
+    var renaming = false
+    @ObservationIgnored var editStart: CGFloat?
+    @ObservationIgnored var editEnd: CGFloat?
 }
 
 private struct ScrollSpan: Equatable {
@@ -94,15 +97,16 @@ struct WordFanOverlay: View {
     @State private var results: Results
     @State private var keyboard: CGFloat = 0
     @State private var fieldReady = false
+    @State private var titleWidth: CGFloat = 0
     @FocusState private var focused: Bool
     @Environment(\.pageCover) private var pageCover
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let font = Font.system(size: 22, weight: .semibold)
     private static let rowHeight: CGFloat = 44
-    private static let padTop: CGFloat = 40
-    private static let padBottom: CGFloat = 20
     private static let key: CGFloat = 48
+    private static let titleSize: CGFloat = 24
+    private static let deckTitleSize: CGFloat = 20
     private static let gap: CGFloat = 8
     private static let edge: CGFloat = 24
 
@@ -142,6 +146,9 @@ struct WordFanOverlay: View {
     private var visible: Bool { appeared && fan.shown }
     private var editing: Bool { touch.editing && visible }
     private var choosing: Bool { visible && fan.picked == nil && !touch.editing }
+    private var barOn: Bool { visible && !touch.editing }
+    private var isCollection: Bool { if case .collection = scope { true } else { false } }
+    private var keyOn: Bool { isCollection ? fan.shown : visible }
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
 
     private var shown: [Int] { results.shown }
@@ -153,11 +160,17 @@ struct WordFanOverlay: View {
         GeometryReader { geo in
             let box = geo.frame(in: .global)
             let rowMid = fan.anchor.midY - box.minY
-            let lift = keyboard > 0 ? min(0, box.height - keyboard - 8 - (rowMid + Self.key / 2)) : 0
-            let listTop = fan.listTop - box.minY
-            let listHeight = max(Self.rowHeight, rowMid + lift - Self.key / 2 - 32 - listTop)
+            let lift = keyboard > 0 && !touch.editing
+                ? min(0, box.height - keyboard - 8 - (rowMid + Self.key / 2)) : 0
+            let titleMid = CGPoint(x: fan.titleFrame.midX - box.minX, y: fan.titleFrame.midY - box.minY)
+            let keyX = fan.keyX > 0 ? fan.keyX - box.minX : box.width - Self.edge - Self.key / 2 + 6
+            let leftX = box.width - keyX
+            let fieldWidth = max(120, 2 * min(titleMid.x - leftX - Self.key / 2 - 10,
+                                              keyX - Self.key / 2 - 10 - titleMid.x))
+            let listTop = titleMid.y
+            let listHeight = max(Self.rowHeight, rowMid + lift + Self.key / 2 + FanListMask.below - listTop)
             let left = fan.anchor.minX - box.minX
-            let barWidth = box.width - left - Self.edge - 2 * (Self.key + Self.gap)
+            let barWidth = box.width - left - Self.edge - Self.key - Self.gap
             ZStack(alignment: .topLeading) {
                 ZStack {
                     if visible {
@@ -171,19 +184,13 @@ struct WordFanOverlay: View {
                 .animation(.strongEaseOut(0.35), value: visible)
                 list(display, first: shown.first, height: listHeight)
                     .frame(width: box.width, height: listHeight)
-                    .offset(y: listTop)
+                    .offset(x: editing && !reduceMotion ? Self.editShift : 0, y: listTop)
                     .opacity(editing ? 0 : 1)
                     .animation(Self.swap, value: editing)
-                Text(fan.title)
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(.ink)
-                    .lineLimit(1)
-                    .frame(width: fan.titleFrame.width + 1)
-                    .position(x: fan.titleFrame.midX - box.minX, y: fan.titleFrame.midY - box.minY)
-                    .allowsHitTesting(false)
-                    .accessibilityAddTraits(.isHeader)
-                    .opacity(editing ? 0 : 1)
-                    .animation(Self.swap, value: editing)
+                title(maxWidth: fieldWidth - 40)
+                    .position(titleMid)
+                editKey
+                    .position(x: keyX, y: titleMid.y)
                 counterStandIn
                     .frame(width: 240, alignment: .leading)
                     .position(x: left + 120, y: rowMid)
@@ -206,16 +213,14 @@ struct WordFanOverlay: View {
                 bottomRow(barWidth: barWidth)
                     .offset(x: left, y: rowMid - Self.key / 2 + lift)
                     .animation(.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500), value: lift)
-                    .opacity(editing ? 0 : 1)
-                    .animation(Self.swap, value: editing)
                 ZStack(alignment: .topLeading) {
                     if editing {
-                        FanEditor(scope: scope, seed: touch.editSeed,
-                                  layout: FanEditLayout(size: box.size,
-                                                        titleCenter: CGPoint(x: fan.titleFrame.midX - box.minX,
-                                                                             y: fan.titleFrame.midY - box.minY),
-                                                        listTop: listTop,
-                                                        listHeight: max(Self.rowHeight, rowMid - Self.key / 2 - 56 - listTop),
+                        FanEditor(scope: scope, seed: touch.editSeed, touch: touch,
+                                  layout: FanEditLayout(size: box.size, titleCenter: titleMid,
+                                                        titleWidth: titleWidth, fieldWidth: fieldWidth,
+                                                        keyX: keyX, listTop: listTop,
+                                                        listHeight: max(Self.rowHeight, rowMid + Self.key / 2
+                                                                        + FanListMask.below - listTop),
                                                         barTop: rowMid - Self.key / 2, left: left),
                                   done: endEdit, deleted: deleted)
                             .transition(.blurFade)
@@ -231,7 +236,7 @@ struct WordFanOverlay: View {
             fieldReady = true
         }
         .onChange(of: visible, initial: true) { _, v in
-            withAnimation(.strongEaseOut(0.35)) { pageCover?(v ? .deep : nil) }
+            withAnimation(.strongEaseOut(0.35)) { pageCover?(v ? .dim : nil) }
             if !v { focused = false }
         }
         .onChange(of: touch.focusRequests) { focusField() }
@@ -256,13 +261,17 @@ struct WordFanOverlay: View {
     }
 
     private static let swap = Animation.strongEaseOut(0.2)
+    private static let editShift: CGFloat = 28
 
     private func startEdit(_ seed: String?) {
         guard choosing else { return }
+        touch.editStart = trimmed.isEmpty ? geo.scroll.offset : nil
+        touch.editEnd = nil
         focused = false
         query = ""
         touch.hovered = nil
         touch.editSeed = seed
+        touch.renaming = false
         touch.editing = true
     }
 
@@ -270,7 +279,11 @@ struct WordFanOverlay: View {
         if touch.editDirect { close(); return }
         touch.editing = false
         touch.editSeed = nil
+        touch.renaming = false
         refresh()
+        if let y = touch.editEnd { position.scrollTo(y: y) }
+        touch.editStart = nil
+        touch.editEnd = nil
     }
 
     private var prompt: String {
@@ -280,6 +293,39 @@ struct WordFanOverlay: View {
     private func focusField() {
         fieldReady = true
         DispatchQueue.main.async { focused = true }
+    }
+
+    private func title(maxWidth: CGFloat) -> some View {
+        Text(scope?.title ?? fan.title)
+            .font(.system(size: Self.titleSize, weight: .bold))
+            .foregroundStyle(.ink)
+            .lineLimit(1)
+            .frame(maxWidth: maxWidth)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { titleWidth = $0 }
+            .scaleEffect(visible ? 1 : Self.deckTitleSize / Self.titleSize)
+            .animation(.strongEaseOut(0.35), value: visible)
+            .opacity(touch.renaming ? 0 : 1)
+            .allowsHitTesting(false)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var editKey: some View {
+        Button { startEdit(nil) } label: {
+            CircleKey {
+                FilledIcon(glyph: EditIcon(), lineWidth: 2)
+                    .frame(width: 19, height: 19)
+                    .modifier(GlyphSwap(on: !editing, reduce: reduceMotion))
+                    .animation(Self.swap, value: editing)
+            }
+        }
+        .buttonStyle(PressStyle())
+        .scaleEffect(keyOn || reduceMotion || isCollection ? 1 : 0.9)
+        .opacity(keyOn ? 1 : 0)
+        .animation(keyOn ? (isCollection ? nil : .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.12))
+                   : .easeOut(duration: 0.12).delay(reduceMotion ? 0 : 0.04), value: keyOn)
+        .allowsHitTesting(choosing)
+        .accessibilityHidden(editing)
+        .accessibilityLabel("Edit words")
     }
 
     private var counterStandIn: some View {
@@ -298,7 +344,10 @@ struct WordFanOverlay: View {
             Button(action: close) {
                 ZStack {
                     Circle().fill(Theme.control)
-                    PlusCloseGlyph(morph: 1).foregroundStyle(Color.ink)
+                    PlusCloseGlyph(morph: 1)
+                        .foregroundStyle(Color.ink)
+                        .modifier(GlyphSwap(on: !editing, reduce: reduceMotion))
+                        .animation(Self.swap, value: editing)
                 }
                 .frame(width: Self.key, height: Self.key)
                 .contentShape(Circle())
@@ -307,27 +356,19 @@ struct WordFanOverlay: View {
             .scaleEffect(visible || reduceMotion ? 1 : appeared ? 0.6 : 0.9)
             .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04)
                        : .strongEaseOut(0.2).delay(reduceMotion ? 0 : 0.04), value: visible)
-            .opacity(visible ? 1 : 0)
+            .opacity(visible && !touch.renaming ? 1 : 0)
             .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04)
                        : .easeOut(duration: 0.12).delay(reduceMotion ? 0 : 0.04), value: visible)
+            .animation(Self.swap, value: touch.renaming)
             .allowsHitTesting(choosing)
+            .accessibilityHidden(editing)
             .accessibilityLabel("Close")
             searchBar(width: barWidth)
-            Button { startEdit(nil) } label: {
-                CircleKey { FilledIcon(glyph: EditIcon(), lineWidth: 2).frame(width: 19, height: 19) }
-            }
-            .buttonStyle(PressStyle())
-            .scaleEffect(visible || reduceMotion ? 1 : 0.9)
-            .opacity(visible ? 1 : 0)
-            .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.12)
-                       : .easeOut(duration: 0.12).delay(reduceMotion ? 0 : 0.04), value: visible)
-            .allowsHitTesting(choosing)
-            .accessibilityLabel("Edit words")
         }
     }
 
     private func searchBar(width: CGFloat) -> some View {
-        let grown = visible || reduceMotion
+        let grown = barOn || reduceMotion
         return HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 17, weight: .semibold))
@@ -355,10 +396,10 @@ struct WordFanOverlay: View {
         .frame(width: width, height: Self.key, alignment: .leading)
         .background(touch.fieldLit ? Theme.highlight : Theme.control, in: Capsule())
         .clipShape(LeadingCapsule(width: grown ? width : Self.key))
-        .animation(visible ? .strongEaseOut(0.38).delay(reduceMotion ? 0 : 0.08) : .strongEaseOut(0.24), value: visible)
-        .opacity(visible ? 1 : 0)
-        .animation(visible ? .strongEaseOut(0.38).delay(reduceMotion ? 0 : 0.08)
-                   : .easeOut(duration: 0.12).delay(reduceMotion ? 0 : 0.04), value: visible)
+        .animation(barOn ? .strongEaseOut(0.38).delay(reduceMotion ? 0 : 0.08) : .strongEaseOut(0.24), value: barOn)
+        .opacity(barOn ? 1 : 0)
+        .animation(barOn ? .strongEaseOut(0.38).delay(reduceMotion ? 0 : 0.08)
+                   : .easeOut(duration: 0.12).delay(reduceMotion ? 0 : 0.04), value: barOn)
         .animation(.linear(duration: 0.12), value: touch.fieldLit)
         .frame(width: width, alignment: .leading)
         .contentShape(Capsule())
@@ -384,8 +425,8 @@ struct WordFanOverlay: View {
                 }
             }
             .scrollTargetLayout()
-            .padding(.top, Self.padTop)
-            .padding(.bottom, Self.padBottom)
+            .padding(.top, FanListMask.fadeTop)
+            .padding(.bottom, FanListMask.padBottom)
             .frame(minHeight: height, alignment: .bottom)
         }
         .scrollPosition($position, anchor: UnitPoint(x: 0, y: 0.55))
@@ -397,13 +438,7 @@ struct WordFanOverlay: View {
             geo.scroll = s
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [geo] in geo.listFrame = $0 }
-        .mask {
-            VStack(spacing: 0) {
-                LinearGradient(stops: EasedFade.fadeIn, startPoint: .top, endPoint: .bottom).frame(height: 88)
-                Color.black
-                LinearGradient(stops: EasedFade.fadeOut, startPoint: .top, endPoint: .bottom).frame(height: 28)
-            }
-        }
+        .mask { FanListMask() }
         .allowsHitTesting(choosing)
     }
 
@@ -425,11 +460,11 @@ struct WordFanOverlay: View {
 
     private func rowAt(_ y: CGFloat) -> Int? {
         let listFrame = geo.listFrame, scroll = geo.scroll
-        guard listFrame.height > 0, y >= listFrame.minY, y <= listFrame.maxY else { return nil }
+        guard listFrame.height > 0, y >= listFrame.minY + 24, y <= listFrame.maxY - FanListMask.under else { return nil }
         let display = self.display
         let content = max(scroll.content, scroll.container)
-        let lead = content - Self.padBottom - CGFloat(max(display.count, 1)) * Self.rowHeight
-        let top = max(Self.padTop, lead)
+        let lead = content - FanListMask.padBottom - CGFloat(max(display.count, 1)) * Self.rowHeight
+        let top = max(FanListMask.fadeTop, lead)
         let k = Int(((y - listFrame.minY + scroll.offset - top) / Self.rowHeight).rounded(.down))
         return k >= 0 && k < display.count ? display[k] : nil
     }
@@ -455,7 +490,7 @@ struct WordFanOverlay: View {
         guard let y = touch.finger?.y, let last, choosing, geo.listFrame.height > 0 else { return }
         let dt = date.timeIntervalSince(last)
         guard dt > 0, dt < 0.1 else { return }
-        let top = geo.listFrame.minY, bottom = geo.listFrame.maxY
+        let top = geo.listFrame.minY + 40, bottom = geo.listFrame.maxY - FanListMask.under
         var speed: CGFloat = 0
         if y >= top && y < top + 72 { speed = -600 * (1 - (y - top) / 72) }
         else if y > bottom - 44 && y <= bottom { speed = 600 * (1 - (bottom - y) / 44) }
@@ -547,6 +582,53 @@ private struct FanRow: View, Equatable {
         .accessibilityAction(named: "Edit words", hold)
         .modifier(FanEntrance(on: on, shown: shown, delay: delay, exit: exit))
         .accessibilityAddTraits(current ? .isSelected : [])
+    }
+}
+
+struct FanListMask: View {
+    static let fadeTop: CGFloat = 116
+    static let below: CGFloat = 16
+    static let rest: CGFloat = 28
+    static let under = Theme.headerKey + below
+    static let padBottom = under + rest
+    static let fadeBottom = padBottom + 8
+
+    static let light: [Gradient.Stop] = EasedFade.stops { u in
+        let cut = 1 - below / fadeBottom
+        func smooth(_ t: Double) -> Double { let t = min(max(t, 0), 1); return t * t * (3 - 2 * t) }
+        return u <= cut ? 1 - 0.7 * smooth(u / cut) : 0.3 * (1 - smooth((u - cut) / (1 - cut)))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            LinearGradient(stops: EasedFade.fadeIn, startPoint: .top, endPoint: .bottom).frame(height: Self.fadeTop)
+            Color.black
+            LinearGradient(stops: Self.light, startPoint: .top, endPoint: .bottom).frame(height: Self.fadeBottom)
+        }
+    }
+}
+
+struct GlyphSwap: ViewModifier {
+    let on: Bool
+    var reduce = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(on || reduce ? 1 : 0.6)
+            .blur(radius: on || reduce ? 0 : 4)
+            .opacity(on ? 1 : 0)
+    }
+}
+
+struct FanKeyHidden: ViewModifier {
+    let touch: WordFanTouch
+    let early: Bool
+
+    func body(content: Content) -> some View {
+        let hidden = early ? touch.fan?.shown == true : touch.fan != nil
+        content
+            .opacity(hidden ? 0 : 1)
+            .animation(early ? .easeOut(duration: 0.15) : nil, value: hidden)
     }
 }
 

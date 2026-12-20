@@ -1272,6 +1272,7 @@ struct DeckView: View {
                         .transition(.blurReplace)
                     }
                 }
+                .modifier(FanKeyHidden(touch: wordTouch, early: scope == nil))
                 .offset(x: nudgeX)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midX } action: { keySlotX = $0 }
             }
@@ -1586,8 +1587,10 @@ struct DeckView: View {
         wordTouch.editing = edit
         wordTouch.editSeed = nil
         wordTouch.editDirect = edit
+        wordTouch.editStart = nil
+        wordTouch.editEnd = nil
         wordTouch.fan = WordFan(anchor: counterFrame, title: scope?.title ?? "All words", titleFrame: titleFrame,
-                          listTop: topBarFrame.minY + 30,
+                          keyX: keySlotX == 0 ? 0 : keyTarget.midX,
                           words: words.map(\.text), current: min(index, words.count - 1), pressed: pressed)
     }
 
@@ -1632,6 +1635,7 @@ struct DeckView: View {
         wordTouch.editing = false
         wordTouch.editSeed = nil
         wordTouch.editDirect = false
+        wordTouch.renaming = false
         wordTouch.hovered = nil
         wordTouch.fieldLit = false
         wordFanRemoval = Task {

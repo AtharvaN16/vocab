@@ -5,8 +5,14 @@ enum Backdrop {
     static let blur: CGFloat = 8
 
     enum Depth: Comparable {
-        case standard, deep
-        var fog: Double { self == .deep ? 1 : Backdrop.fog }
+        case standard, dim, deep
+        var fog: Double {
+            switch self {
+            case .standard: Backdrop.fog
+            case .dim: 0.85
+            case .deep: 1
+            }
+        }
         var blur: CGFloat { self == .deep ? 0 : Backdrop.blur }
     }
 }

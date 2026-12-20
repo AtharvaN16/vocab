@@ -4,6 +4,9 @@ import SwiftData
 struct FanEditLayout {
     let size: CGSize
     let titleCenter: CGPoint
+    let titleWidth: CGFloat
+    let fieldWidth: CGFloat
+    let keyX: CGFloat
     let listTop: CGFloat
     let listHeight: CGFloat
     let barTop: CGFloat
@@ -13,6 +16,7 @@ struct FanEditLayout {
 struct FanEditor: View {
     let scope: DeckScope?
     let seed: String?
+    let touch: WordFanTouch
     let layout: FanEditLayout
     let done: () -> Void
     let deleted: (Set<PersistentIdentifier>) -> Void
@@ -34,13 +38,14 @@ struct FanEditor: View {
     @State private var sortOpen = false
     @State private var renaming = false
     @State private var renameText = ""
+    @State private var shownCount = 0
     @FocusState private var renameFocused: Bool
 
     private static let rowHeight: CGFloat = 44
     private static let key = Theme.headerKey
     private static let edge: CGFloat = 24
-    private static let corner: CGFloat = 18
     private static let swap = Animation.strongEaseOut(0.2)
+    private static let morph = Animation.strongEaseOut(0.32)
 
     private var collection: WordCollection? {
         if case .collection(let c) = scope { return c }
@@ -57,11 +62,6 @@ struct FanEditor: View {
                 .frame(width: layout.size.width, height: layout.listHeight)
                 .offset(y: layout.listTop)
             header
-            ZStack {
-                if !selection.isEmpty && !renaming { selectAllChip.transition(.blurFade) }
-            }
-            .animation(.strongEaseOut(0.15), value: selection.isEmpty)
-            .position(x: layout.size.width / 2, y: layout.barTop - 30)
             bottomRow
                 .offset(x: layout.left, y: layout.barTop)
                 .opacity(renaming ? 0 : 1)
@@ -87,9 +87,12 @@ struct FanEditor: View {
 
     private func start() {
         rows = editScope.words(from: allWords)
-        if let seed, let word = rows.first(where: { $0.text == seed }) {
-            selection = [word.persistentModelID]
-            position.scrollTo(id: word.persistentModelID, anchor: UnitPoint(x: 0, y: 0.55))
+        let seeded = seed.flatMap { s in rows.first { $0.text == s } }
+        if let seeded { selection = [seeded.persistentModelID] }
+        if let y = touch.editStart {
+            position.scrollTo(y: y)
+        } else if let seeded {
+            position.scrollTo(id: seeded.persistentModelID, anchor: UnitPoint(x: 0, y: 0.55))
         } else {
             position.scrollTo(edge: .bottom)
         }
@@ -103,111 +106,105 @@ struct FanEditor: View {
 
     private var header: some View {
         let mid = layout.titleCenter
-        let right = layout.size.width - Self.corner - Self.key / 2
-        let leftKey = Self.corner + Self.key / 2
+        let leftX = layout.size.width - layout.keyX
         return ZStack(alignment: .topLeading) {
-            if renaming {
-                Button(action: cancelRename) {
-                    CircleKey { Image(systemName: "xmark").font(.system(size: 16, weight: Theme.glyphWeight)) }
-                }
-                .buttonStyle(PressStyle())
-                .accessibilityLabel("Cancel rename")
-                .position(x: leftKey, y: mid.y)
-                .transition(.blurFade)
-                renameField
-                    .frame(width: layout.size.width - 2 * (Self.corner + Self.key + 10), height: Self.key)
-                    .position(x: layout.size.width / 2, y: mid.y)
-                    .transition(.blurFade)
-                Button(action: commitRename) {
-                    CircleKey(inked: 1) { Image(systemName: "checkmark").font(.system(size: 17, weight: Theme.glyphWeight)) }
-                }
-                .buttonStyle(PressStyle())
-                .accessibilityLabel("Save name")
-                .position(x: right, y: mid.y)
-                .transition(.blurFade)
-            } else {
-                namePill
-                    .position(x: mid.x, y: mid.y)
-                    .transition(.blurFade)
-                Button { withAnimation(reduceMotion ? .easeOut(duration: 0.15) : Self.swap) { sortOpen = true } } label: {
-                    CircleKey { Image(systemName: "arrow.up.arrow.down").font(.system(size: 17, weight: .black)) }
-                }
-                .buttonStyle(PressStyle())
-                .accessibilityLabel("Sort")
-                .accessibilityValue(editScope.sort.title)
-                .position(x: right, y: mid.y)
-                .transition(.blurFade)
+            if collection != nil {
+                namePill.position(mid)
             }
-        }
-        .animation(Self.swap, value: renaming)
-    }
-
-    @ViewBuilder private var namePill: some View {
-        let title = Text(editScope.title)
-            .font(.system(size: 20, weight: Theme.titleWeight))
-            .lineLimit(1)
-        if collection != nil {
-            Button(action: beginRename) {
-                title
-                    .foregroundStyle(.ink2)
-                    .padding(.horizontal, 20)
-                    .frame(height: 38)
-                    .overlay {
-                        Capsule().strokeBorder(Color.ink5, style: StrokeStyle(lineWidth: 1.5, dash: [9, 6]))
+            Button { renaming ? cancelRename() : openSort() } label: {
+                CircleKey {
+                    ZStack {
+                        Image(systemName: "arrow.up.arrow.down")
+                            .font(.system(size: 17, weight: .black))
+                            .modifier(GlyphSwap(on: !renaming, reduce: reduceMotion))
+                        Image(systemName: "xmark")
+                            .font(.system(size: 16, weight: Theme.glyphWeight))
+                            .modifier(GlyphSwap(on: renaming, reduce: reduceMotion))
                     }
-                    .frame(maxWidth: layout.size.width - 2 * (Self.corner + Self.key + 10))
-                    .frame(height: 44)
-                    .contentShape(Capsule())
+                }
             }
             .buttonStyle(PressStyle())
-            .accessibilityLabel(editScope.title)
-            .accessibilityHint("Rename collection")
-            .accessibilityAddTraits(.isHeader)
-        } else {
-            title.foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
+            .accessibilityLabel(renaming ? "Cancel rename" : "Sort")
+            .accessibilityValue(renaming ? "" : editScope.sort.title)
+            .position(x: leftX, y: mid.y)
+            Button { renaming ? commitRename() : toggleAll() } label: {
+                CircleKey(inked: renaming || allSelected ? 1 : 0) {
+                    ZStack {
+                        Image(systemName: "circle.grid.2x2.fill")
+                            .font(.system(size: 18, weight: .bold))
+                            .modifier(GlyphSwap(on: !renaming, reduce: reduceMotion))
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 17, weight: Theme.glyphWeight))
+                            .modifier(GlyphSwap(on: renaming, reduce: reduceMotion))
+                    }
+                }
+                .animation(.strongEaseOut(0.2), value: allSelected)
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel(renaming ? "Save name" : allSelected ? "Deselect all" : "Select all")
+            .position(x: layout.keyX, y: mid.y)
         }
+        .animation(Self.morph, value: renaming)
     }
 
-    private var selectAllChip: some View {
-        Button {
-            selection = allSelected ? [] : Set(rows.map(\.persistentModelID))
-        } label: {
-            Text(allSelected ? "Deselect all" : "Select all")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(.ink2)
-                .padding(.horizontal, 12)
-                .frame(height: 26)
-                .background(Theme.control, in: Capsule())
-                .frame(height: 44)
-                .contentShape(Rectangle())
+    private var namePill: some View {
+        let width = renaming ? layout.fieldWidth : min(layout.titleWidth + 40, layout.fieldWidth)
+        return ZStack {
+            Capsule().fill(Theme.control).opacity(renaming ? 1 : 0)
+            Capsule()
+                .strokeBorder(Color.ink5, style: StrokeStyle(lineWidth: 1.5, dash: [9, 6]))
+                .opacity(renaming ? 0 : 1)
+            if renaming { renameField.transition(.identity) }
         }
-        .buttonStyle(PressStyle())
+        .frame(width: width, height: renaming ? Self.key : 42)
+        .contentShape(Capsule())
+        .onTapGesture { if !renaming { beginRename() } }
+        .accessibilityElement(children: renaming ? .contain : .ignore)
+        .accessibilityLabel(editScope.title)
+        .accessibilityHint(renaming ? "" : "Rename collection")
+        .accessibilityAddTraits(renaming ? [] : .isButton)
+        .accessibilityAction { if !renaming { beginRename() } }
+    }
+
+    private func toggleAll() {
+        selection = allSelected ? [] : Set(rows.map(\.persistentModelID))
+    }
+
+    private func openSort() {
+        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : Self.swap) { sortOpen = true }
     }
 
     private var renameField: some View {
         TextField("", text: $renameText, prompt: Text("Collection name").foregroundStyle(.ink4))
             .capped($renameText, at: TextLimit.collectionName)
-            .font(.system(size: 20, weight: Theme.titleWeight))
+            .font(.system(size: 24, weight: .bold))
             .foregroundStyle(.ink)
             .multilineTextAlignment(.center)
             .submitLabel(.done)
             .focused($renameFocused)
             .onSubmit(commitRename)
             .padding(.horizontal, 18)
-            .frame(maxHeight: .infinity)
-            .background(Theme.control, in: Capsule())
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func beginRename() {
         guard let c = collection else { return }
         renameText = c.name
-        renaming = true
+        setTitleHidden(true)
+        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : Self.morph) { renaming = true }
         DispatchQueue.main.async { renameFocused = true }
     }
 
     private func cancelRename() {
         renameFocused = false
-        renaming = false
+        setTitleHidden(false)
+        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : Self.morph) { renaming = false }
+    }
+
+    private func setTitleHidden(_ hidden: Bool) {
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) { touch.renaming = hidden }
     }
 
     private func commitRename() {
@@ -234,20 +231,17 @@ struct FanEditor: View {
                 }
             }
             .scrollTargetLayout()
-            .padding(.top, 40)
-            .padding(.bottom, 20)
+            .padding(.top, FanListMask.fadeTop)
+            .padding(.bottom, FanListMask.padBottom)
             .frame(minHeight: layout.listHeight, alignment: .bottom)
         }
         .scrollPosition($position, anchor: UnitPoint(x: 0, y: 0.55))
         .scrollIndicators(.hidden)
         .scrollDisabled(dragging != nil)
-        .mask {
-            VStack(spacing: 0) {
-                LinearGradient(stops: EasedFade.fadeIn, startPoint: .top, endPoint: .bottom).frame(height: 88)
-                Color.black
-                LinearGradient(stops: EasedFade.fadeOut, startPoint: .top, endPoint: .bottom).frame(height: 28)
-            }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
+            touch.editEnd = y
         }
+        .mask { FanListMask() }
         .allowsHitTesting(!renaming)
     }
 
@@ -347,63 +341,73 @@ struct FanEditor: View {
     }
 
     private var bottomRow: some View {
-        let n = selection.count
+        let on = !selection.isEmpty
         return HStack(spacing: 8) {
             Button(action: finish) {
                 CircleKey(inked: 1) { Image(systemName: "checkmark").font(.system(size: 17, weight: Theme.glyphWeight)) }
             }
             .buttonStyle(PressStyle())
             .accessibilityLabel("Done")
-            ZStack(alignment: .trailing) {
-                if n > 0 {
-                    HStack(spacing: 8) {
-                        if collection != nil {
-                            Button(action: remove) {
-                                Text("Remove from collection")
-                                    .font(.headline)
-                                    .foregroundStyle(Theme.page)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
-                                    .padding(.horizontal, 16)
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: Self.key)
-                                    .background(Color.ink, in: Capsule())
-                                    .contentShape(Capsule())
-                            }
-                            .buttonStyle(PressStyle(pressedScale: 0.97))
-                            .accessibilityLabel("Remove \(countLabel) from \(editScope.title)")
-                            Button { pendingDelete = selectedWords } label: {
-                                trash
-                                    .frame(width: Self.key, height: Self.key)
-                                    .background(Theme.deleteSolid, in: Circle())
-                                    .contentShape(Circle())
-                            }
-                            .buttonStyle(PressStyle())
-                            .accessibilityLabel("Delete \(countLabel) from the app")
-                        } else {
-                            Spacer(minLength: 0)
-                            Button { pendingDelete = selectedWords } label: {
-                                HStack(spacing: 8) {
-                                    trash
-                                    Text("Delete").font(.headline)
-                                }
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 22)
-                                .frame(height: Self.key)
-                                .background(Theme.deleteSolid, in: Capsule())
-                                .contentShape(Capsule())
-                            }
-                            .buttonStyle(PressStyle(pressedScale: 0.97))
-                            .accessibilityLabel("Delete \(countLabel) from the app")
-                        }
-                    }
-                    .transition(.blurFade)
+            Spacer(minLength: 0)
+            if on, collection != nil {
+                Button(action: remove) {
+                    Text("Remove \(shownCount.formatted())")
+                        .font(.headline.monospacedDigit())
+                        .contentTransition(.numericText(value: Double(shownCount)))
+                        .foregroundStyle(.ink)
+                        .lineLimit(1)
+                        .padding(.horizontal, 22)
+                        .frame(height: Self.key)
+                        .background(Theme.control, in: Capsule())
+                        .contentShape(Capsule())
                 }
+                .buttonStyle(PressStyle(pressedScale: 0.97))
+                .accessibilityLabel("Remove \(countLabel) from \(editScope.title)")
+                .transition(Self.pop(anchor: .trailing, delay: 0.05, reduce: reduceMotion))
             }
-            .frame(maxWidth: .infinity)
-            .animation(.strongEaseOut(0.2), value: n > 0)
+            if on {
+                Group {
+                    if collection != nil {
+                        Button { pendingDelete = selectedWords } label: {
+                            trash
+                                .frame(width: Self.key, height: Self.key)
+                                .background(Theme.deleteSolid, in: Circle())
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(PressStyle())
+                    } else {
+                        Button { pendingDelete = selectedWords } label: {
+                            HStack(spacing: 8) {
+                                trash
+                                Text("Delete").font(.headline)
+                            }
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 22)
+                            .frame(height: Self.key)
+                            .background(Theme.deleteSolid, in: Capsule())
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(PressStyle(pressedScale: 0.97))
+                    }
+                }
+                .accessibilityLabel("Delete \(countLabel) from the app")
+                .transition(Self.pop(anchor: collection != nil ? .center : .trailing, delay: 0, reduce: reduceMotion))
+            }
         }
+        .animation(.strongEaseOut(0.3), value: on)
+        .animation(.strongEaseOut(0.2), value: shownCount)
         .frame(width: layout.size.width - layout.left - Self.edge)
+        .onChange(of: selection.count, initial: true) { _, n in if n > 0 { shownCount = n } }
+    }
+
+    private static func pop(anchor: UnitPoint, delay: Double, reduce: Bool) -> AnyTransition {
+        .asymmetric(
+            insertion: .modifier(active: Pop(on: false, anchor: anchor, reduce: reduce),
+                                 identity: Pop(on: true, anchor: anchor, reduce: reduce))
+                .animation(.strongEaseOut(0.34).delay(reduce ? 0 : delay)),
+            removal: .modifier(active: Pop(on: false, anchor: anchor, reduce: reduce),
+                               identity: Pop(on: true, anchor: anchor, reduce: reduce))
+                .animation(.easeOut(duration: 0.14)))
     }
 
     private var trash: some View {
@@ -447,7 +451,7 @@ struct FanEditor: View {
     }
 
     private var sortLayer: some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack(alignment: .topLeading) {
             if sortOpen {
                 Color.clear
                     .contentShape(Rectangle())
@@ -469,7 +473,7 @@ struct FanEditor: View {
             .frame(width: 232)
             .background(Theme.control, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
             .padding(.top, layout.titleCenter.y + Self.key / 2 + 8)
-            .padding(.trailing, Self.corner)
+            .padding(.leading, layout.size.width - layout.keyX - Self.key / 2)
     }
 
     private func sortRow(_ s: WordSort) -> some View {
@@ -517,7 +521,20 @@ private struct SortPop: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(on || reduce ? 1 : 0.95, anchor: .topTrailing)
+            .scaleEffect(on || reduce ? 1 : 0.95, anchor: .topLeading)
+            .opacity(on ? 1 : 0)
+    }
+}
+
+private struct Pop: ViewModifier {
+    let on: Bool
+    let anchor: UnitPoint
+    let reduce: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(on || reduce ? 1 : 0.88, anchor: anchor)
+            .blur(radius: on || reduce ? 0 : 5)
             .opacity(on ? 1 : 0)
     }
 }
