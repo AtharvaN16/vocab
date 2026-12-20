@@ -21,6 +21,7 @@ struct MenuView: View {
     @State private var modelQuery = ""
     @State private var page = Page.menu
     @AppStorage("speechAccent") private var speechAccentRaw = SpeechAccent.american.rawValue
+    @AppStorage(WordPageStyle.key) private var wordPageRaw = WordPageStyle.standard
     @State private var picks = 0
     @State private var holds = 0
     @Namespace private var segment
@@ -59,6 +60,13 @@ struct MenuView: View {
             .buttonStyle(PressStyle(pressedScale: 0.97))
 
             section("Pronunciation") { speechAccentPicker }
+
+            #if DEBUG
+            section("Word page") {
+                segmented([(WordPageStyle.row.rawValue, "Row"), (WordPageStyle.stackEdge.rawValue, "Stack + Edge")],
+                          $wordPageRaw, id: "wordPageThumb")
+            }
+            #endif
 
             section("AI", footer: aiFooter) {
                 ForEach(Engine.allCases) { engineRow($0) }
