@@ -315,6 +315,7 @@ struct StackPage<Face: View>: View {
     let zoom: StackZoom
     let current: StackLead
     let allCount: Int
+    let layers: Int
     let open: (StackLead) -> Void
     let close: () -> Void
     let edit: () -> Void
@@ -342,7 +343,7 @@ struct StackPage<Face: View>: View {
     }
 
     var body: some View {
-        StackPageBody(progress: zoom.progress, zoom: zoom, current: current, tiles: tiles, open: open,
+        StackPageBody(progress: zoom.progress, zoom: zoom, current: current, tiles: tiles, layers: layers, open: open,
                       close: close, edit: edit, face: face)
             .background {
                 Color.clear
@@ -359,6 +360,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
     let zoom: StackZoom
     let current: StackLead
     let tiles: [StackTile]
+    let layers: Int
     let open: (StackLead) -> Void
     let close: () -> Void
     let edit: () -> Void
@@ -459,15 +461,20 @@ private struct StackPageBody<Face: View>: View, Animatable {
         return GeometryReader { geo in
             let o = geo.frame(in: .global).origin
             ZStack {
-                ZStack(alignment: .top) {
-                    Theme.card
-                    face()
-                        .frame(width: zoom.card.width, height: zoom.card.height)
-                        .opacity(1 - gone)
-                        .blur(radius: Backdrop.blur * gone)
+                ZStack {
+                    if layers >= 2 { deckLayer(DeckStack.far, Theme.stackFar, rect: rect, tuck: gone) }
+                    if layers >= 1 { deckLayer(DeckStack.near, Theme.stackNear, rect: rect, tuck: gone) }
+                    ZStack(alignment: .top) {
+                        Theme.card
+                        face()
+                            .frame(width: zoom.card.width, height: zoom.card.height)
+                            .opacity(1 - gone)
+                            .blur(radius: Backdrop.blur * gone)
+                    }
+                    .frame(width: rect.width, height: rect.height, alignment: .top)
+                    .clipShape(Theme.cardShape)
                 }
-                .frame(width: rect.width, height: rect.height, alignment: .top)
-                .clipShape(Theme.cardShape)
+                .frame(width: rect.width, height: rect.height)
                 .modifier(StackTilt(amount: 1 - pc))
                 .scaleEffect(grow)
                 .position(x: rect.midX - o.x, y: rect.midY - o.y)
@@ -482,6 +489,14 @@ private struct StackPageBody<Face: View>: View, Animatable {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func deckLayer(_ g: (inset: CGFloat, drop: CGFloat), _ fill: Color, rect: CGRect, tuck: CGFloat) -> some View {
+        Theme.cardShape
+            .fill(fill)
+            .frame(width: max(0, rect.width - 2 * g.inset), height: rect.height)
+            .offset(y: g.drop * (1 - tuck))
+            .opacity(1 - tuck)
     }
 
     private func tileView(_ tile: StackTile, moving: Bool, cards: CGFloat, names: CGFloat) -> some View {
@@ -517,7 +532,8 @@ private struct StackPageBody<Face: View>: View, Animatable {
             .frame(height: StackMetrics.listTop)
             .frame(maxWidth: .infinity)
             .background(alignment: .bottom) {
-                LinearGradient(stops: EasedFade.fadeOut, startPoint: .top, endPoint: .bottom)
+                Theme.page
+                    .mask(LinearGradient(stops: EasedFade.fadeOut, startPoint: .top, endPoint: .bottom))
                     .ignoresSafeArea(edges: .top)
             }
     }

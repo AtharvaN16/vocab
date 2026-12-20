@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page: centred word, label and dots</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.top { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 0; z-index: 9; padding: 10px 0; background: var(--bg); }
+.row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.row .num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; font-weight: 600; color: var(--muted); width: 64px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.tg { font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 14px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg small { font-size: 11px; font-weight: 500; opacity: .7; margin-left: 6px; }
+#scrub { flex: 1; min-width: 160px; max-width: 420px; accent-color: #9a9a9a; }
+.pct { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; width: 56px; }
+.snap, .snap * { transition: none !important; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+details { font-size: 13px; color: var(--muted); }
+details summary { cursor: pointer; padding: 4px; list-style: none; font-weight: 600; }
+details summary::-webkit-details-marker { display: none; }
+details[open] summary { color: var(--fg); }
+.more { display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 6px 0 2px; }
+.more .num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; font-weight: 600; margin-bottom: 5px; }
+.more .tg { font-size: 12.5px; padding: 5px 11px; font-weight: 500; }
+.stage { display: flex; gap: 40px; padding-top: 8px; justify-content: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.hint { font-size: 12px; color: var(--muted); min-height: 16px; max-width: 330px; text-align: center; margin-bottom: 14px; }
+.pw { width: 337.5px; height: 731px; position: relative; }
+@media (max-width: 760px) { .pw { width: 270px; height: 585px; } .pw .scr { transform: scale(.72) !important; } .stage { gap: 10px; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.9); transform-origin: top left; background: var(--card); color: var(--ink); box-shadow: 0 0 0 14px #000, 0 0 0 15.5px #262626; user-select: none; touch-action: none; }
+.abs { position: absolute; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; pointer-events: none; }
+.status { position: absolute; top: 15px; left: 42px; font-size: 16px; font-weight: 600; z-index: 3; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.sym { display: block; position: relative; width: 20px; height: 20px; color: var(--ink); }
+.cb.sm .sym { width: 17px; height: 17px; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--o) center / contain no-repeat; mask: var(--o) center / contain no-repeat; }
+[data-filled='1'] .sym::before { -webkit-mask-image: var(--f); mask-image: var(--f); }
+
+.hw { display: flex; justify-content: center; align-items: center; gap: 9px; font-size: 22px; font-weight: 800; letter-spacing: -.3px; height: 28px; }
+.hw img { width: 21px; height: 16px; }
+.chip { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 9px; background: var(--control); font-size: 14px; font-weight: 650; color: var(--ink2); }
+
+.slab { display: flex; align-items: center; gap: 10px; font-size: 30px; font-weight: 800; letter-spacing: -.9px; color: var(--ink2); white-space: nowrap; line-height: 36px; }
+.slab img { width: 30px; height: 30px; }
+.l-overlap .slab { font-size: 22px; letter-spacing: -.4px; gap: 8px; }
+.l-overlap .slab img { width: 24px; height: 24px; }
+.chipbg { position: absolute; height: 48px; border-radius: 24px; background: var(--cardControl); }
+.tabbg { position: absolute; background: var(--editCard); border-radius: 22px 22px 0 0; }
+.fillet { position: absolute; width: 18px; height: 18px; background: radial-gradient(circle at 100% 0, transparent 17.5px, var(--editCard) 18px); }
+.scr[data-p='1'] .ttl { font-weight: 800; letter-spacing: -1.1px; }
+.rsp span { display: inline-block; opacity: 0; filter: blur(5px); transform: translateY(6px);
+  transition: opacity 300ms var(--ease-out), filter 300ms var(--ease-out), transform 300ms var(--ease-out); }
+.rsp.on span { opacity: 1; filter: none; transform: none; transition-duration: 450ms; }
+.rsp.on span:nth-child(2) { transition-delay: 70ms; }
+[data-say] { cursor: pointer; }
+.spotfog { position: absolute; inset: 0; z-index: 30; background: var(--card); opacity: 0; pointer-events: none; transition: opacity 600ms cubic-bezier(0.77, 0, 0.175, 1); }
+.spot .spotfog { opacity: .7; transition: opacity 250ms var(--ease-out); }
+.say { z-index: 31; }
+.cardbg { position: absolute; border-radius: 28px; background: var(--editCard); overflow: hidden; }
+.page { position: absolute; left: 0; top: 0; width: 100%; padding: 24px; }
+.body { margin: 0 0 16px; font-size: 22px; font-weight: 500; line-height: 26.4px; color: var(--inkBody); }
+.hl { color: var(--ink); background: color-mix(in srgb, var(--ink) 9%, transparent); border-radius: 7px; padding: 0 3px; margin: 0 -3px; }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { height: 44px; padding: 0 18px; border-radius: 22px; display: grid; place-items: center; font-size: 17px; font-weight: 600; color: var(--ink2); background: var(--cardControl); }
+.pill.un { background: var(--quiet); box-shadow: inset 0 0 0 1.5px var(--outline); color: var(--ink3); }
+.empty { color: var(--ink5); }
+
+.pd { position: absolute; height: 20px; }
+.pnum { position: absolute; left: 0; top: 0; width: 40px; height: 20px; overflow: hidden; pointer-events: none; transition: transform 260ms var(--ease-drawer); }
+.pnum span { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs, 13px); font-weight: 700; letter-spacing: -.1px; font-variant-numeric: tabular-nums; color: var(--nc, var(--editCard));
+  transition: transform 260ms var(--ease-drawer), opacity 200ms var(--ease-out); }
+.pnum span.below { transform: translateY(100%); opacity: 0; }
+.pnum span.above { transform: translateY(-100%); opacity: 0; }
+.pd i { position: absolute; left: 0; top: 0; width: 40px; height: 20px; border-radius: 10px; background: var(--off, var(--ink5));
+  transition: transform 260ms var(--ease-drawer), clip-path 260ms var(--ease-drawer), background-color 260ms var(--ease-drawer); }
+.pd i.on { background: var(--on, var(--ink)); }
+.pchip { position: absolute; left: -12px; top: -5px; height: 30px; border-radius: 15px; background: var(--cardControl); }
+.pd b.pp { position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 14px; background: var(--cardControl); transition: transform 260ms var(--ease-drawer); }
+.pd.ps-numerals i { display: grid; place-items: center; font-style: normal; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink4); background: none; clip-path: none; transition: color 200ms var(--ease-out); }
+.pd.ps-numerals i.on { color: var(--ink); background: none; }
+
+.blk { position: absolute; inset: 0; pointer-events: none; }
+.blk { z-index: var(--z, 2); }
+.blk .cardbg { transition: opacity 200ms var(--ease-out); }
+.m-lift .blk { transform-origin: 50% 100%; transition: transform 240ms var(--ease-drawer), opacity 220ms var(--ease-out), filter 220ms var(--ease-out); }
+.m-lift .blk.up { transform: translateY(-62%) scale(.96); opacity: 0; filter: blur(8px); }
+.m-lift .blk.down { transform: translateY(14px) scale(.94); opacity: 0; }
+.m-recede .blk { transform-origin: 50% 222px; transition: transform 300ms var(--ease-drawer), opacity 240ms var(--ease-out), filter 240ms var(--ease-out); }
+.m-recede .blk.up { transform: translateY(-24px) scale(.86); opacity: 0; filter: blur(10px); }
+.m-recede .blk.down { transform: translateY(96px); opacity: 0; filter: blur(4px); }
+.m-cover .blk { transform-origin: 50% 480px; transition: transform 320ms var(--ease-drawer), opacity 280ms var(--ease-out), filter 280ms var(--ease-out); }
+.m-cover .blk.up { transform: translateY(-16px) scale(.92); opacity: 0; filter: blur(4px); }
+.m-cover .blk.down { transform: translateY(105%); }
+.m-drum .blk { transition: transform 300ms var(--ease-out), opacity 300ms var(--ease-out); }
+.m-drum .blk.up { transform: perspective(900px) translateZ(-258px) rotateX(62deg) translateZ(258px); transform-origin: 50% 480px; opacity: 0; }
+.m-drum .blk.down { transform: perspective(900px) translateZ(-258px) rotateX(-62deg) translateZ(258px); transform-origin: 50% 480px; opacity: 0; }
+.m-drum .blk.cur { transform: perspective(900px) translateZ(-258px) rotateX(0deg) translateZ(258px); transform-origin: 50% 480px; }
+.m-wipe .blk { clip-path: inset(0 0 0 0 round 0); transform-origin: 50% 480px; transition: clip-path 300ms var(--ease-drawer), transform 300ms var(--ease-drawer), filter 300ms var(--ease-drawer); }
+.m-wipe .blk.down { transform: scale(.96); filter: brightness(.75); }
+.m-wipe .blk.up { clip-path: inset(0 16px 590px 16px round 28px); }
+.m-still .blk :is(.page, .slab, .pd) { transition: opacity 200ms var(--ease-out), filter 200ms var(--ease-out); }
+.m-still .blk:not(.cur) :is(.page, .slab, .pd) { opacity: 0 !important; filter: blur(6px); }
+.m-still .blk:not(.cur) .cardbg { background: transparent; }
+.m-still .blk .cardbg { transition: none; }
+.peekc { position: absolute; left: 16px; width: 343px; border-radius: 28px; z-index: 1; pointer-events: none; transform-origin: 50% 100%;
+  transition: opacity 240ms var(--ease-out); }
+
+
+
+svg.dent { position: absolute; left: 0; top: 0; width: 375px; height: 812px; z-index: 40; pointer-events: none; }
+.epill { position: absolute; left: 0; top: 0; width: 260px; height: 60px; z-index: 41; --pf: var(--cardControl); pointer-events: none; clip-path: inset(26px 126px round 4px); }
+.epill .win { position: absolute; inset: 0; overflow: hidden; }
+.epill .strip { position: absolute; left: 0; top: 0; width: 260px; }
+.epill .strip div { position: absolute; left: 0; width: 260px; height: 60px; display: flex; align-items: center; justify-content: center; font-size: 23px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.erim { position: absolute; pointer-events: none; opacity: 0; box-shadow: inset 0 0 10px 3px rgba(255,255,255,.075); }
+.m-q .blk { transition: none !important; }
+.m-window .blk .cardbg, .m-handoff .blk .cardbg { background: transparent; }
+.m-handoff .blk .slab { visibility: hidden; }
+.wframe { position: absolute; border-radius: 28px; background: var(--editCard); z-index: 1; pointer-events: none; }
+.lstrip { position: absolute; overflow: hidden; z-index: 25; pointer-events: none; }
+.lstrip .col { position: absolute; left: 0; top: 0; }
+.epill span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding-right: 6px; font-size: 23px; font-weight: 700; color: var(--ink); white-space: nowrap;
+  backface-visibility: hidden; transform: translateZ(-30px) rotateX(0deg) translateZ(30px);
+  transition: transform 190ms var(--ease-out), opacity 190ms var(--ease-out); }
+.epill span.above { transform: translateZ(-30px) rotateX(88deg) translateZ(30px); opacity: .25; }
+.epill span.below { transform: translateZ(-30px) rotateX(-88deg) translateZ(30px); opacity: .25; }
+.epill span img { width: 30px; height: 30px; }
+.epill span img.quiet { filter: grayscale(1); opacity: .6; }
+.epill span .qi { display: block; width: 26px; height: 26px; background: var(--ink3); -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.pg { position: absolute; inset: 0; }
+.pgdim { position: absolute; inset: 0; z-index: 39; background: #000; opacity: 0; pointer-events: none; }
+.efinger { position: absolute; z-index: 42; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.22); pointer-events: none; opacity: 0; transition: opacity 90ms var(--ease-out); }
+.efinger.on { opacity: 1; }
+
+.sc { position: absolute; border-radius: 28px; background: var(--editCard); overflow: hidden; transition: transform 320ms var(--ease-drawer); }
+.sc .sin { position: absolute; left: 16px; right: 16px; top: 21px; }
+.ttl { font-weight: 700; letter-spacing: -0.6px; }
+.word { font-size: 40px; line-height: 48px; }
+.respell { font-size: 20px; font-weight: 500; color: var(--ink4); }
+.lab { display: flex; align-items: center; gap: 11px; height: 32px; }
+.lab img { width: 32px; height: 32px; }
+.lab span { font-size: 26px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
+.sbody { margin-top: 29px; display: flex; flex-direction: column; gap: 16px; }
+.sbody .body { margin: 0; }
+.dots { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
+.dots i { display: block; height: 7px; border-radius: 4px; margin: 0 7px; background: var(--ink5); width: 7px; transition: width 320ms var(--ease-drawer), background-color 320ms var(--ease-drawer); }
+.dots i.on { width: 22px; background: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .epill span { transition: opacity 120ms ease-out; transform: none !important; }
+  .epill span.above, .epill span.below { opacity: 0; transform: none; }
+  .blk, .blk .slab, .blk .cw, .cardbg, .page, .m-wipe .blk, .pd i, .pd b.pp, .pnum, .pnum span, .sc { transform: none !important; filter: none !important; clip-path: none !important; transition-property: opacity, background-color !important; }
+  .m-cover .blk.down, .m-wipe .blk.up { opacity: 0; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="row"><span class="num">Exit</span><div class="seg" id="motions"></div></div>
+    <div class="row"><span class="num">Play</span><div class="seg"><button class="tg" id="playUp">Up</button><button class="tg" id="playDown">Down</button><button class="tg" id="slow" aria-pressed="false">Slow ×4</button></div>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Scrub the exit"><span class="pct" id="pct">0 ms</span></div>
+    <details id="moreBox"><summary>More</summary><div class="more" id="more"></div></details>
+  </div>
+  <div class="stage" id="stage"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const g = w => { const v = Math.round(Math.min(1, Math.max(0, w)) * 255).toString(16).padStart(2, '0'); return '#' + v + v + v; };
+const GREYS = {
+  Today:  { card: .11, control: .16, editCard: .165, quiet: .13, outline: .16, cardControl: .22 },
+  Middle: { card: .13, control: .18, editCard: .185, quiet: .15, outline: .18, cardControl: .24 },
+};
+const INKS = { Today: [.96, .80, .60, .42, .26, .70], Softer: [.88, .74, .56, .40, .26, .66] };
+
+const MOTIONS = [['cover', 'Cover', 'on the phone'], ['window', 'Window', 'card is a window'], ['scrub', 'Scrubbed', 'cover follows the pill'], ['parallax', 'Parallax', 'text lags the card'], ['handoff', 'Hand-off', 'labels move as one']];
+const QM = new Set(['window', 'scrub', 'parallax', 'handoff']);
+const behind = '0';
+const MORE = [['dot', 'Edge dot', ['Small', 'Medium', 'Large']], ['dotInk', 'Dot ink', ['Faint', 'Mid', 'Bright']], ['dent', 'Dent', ['Fluid', 'Still']],
+  ['under', 'Under the pill', ['Blur', 'Live']], ['today', 'Today beside', ['On', 'Off']]];
+const G = { dot: 'Medium', dotInk: 'Mid', dent: 'Fluid', under: 'Blur', today: 'On' };
+const DOTS = { Small: 8, Medium: 12, Large: 16 }, DOT_INK = { Faint: 'var(--ink4)', Mid: 'var(--ink3)', Bright: 'var(--ink)' };
+const HINT = 'Edge pill for sections. Swipe the card for meanings.';
+let opt = 'inside', motion = 'cover', pstyle = 'numerals';
+const frac = (p, n) => `${p + 1}/${n}`;
+const PS = {
+  capsule: { act: 40, ah: 20, dot: 10, gap: 8, rh: 20, x0: 0, num: 'active', nw: 40, nc: 'var(--editCard)', on: 'var(--ink)', off: 'var(--ink5)', txt: frac },
+  digit: { act: 14, ah: 8, dot: 8, gap: 10, rh: 20, x0: 0, num: 'active', nw: 14, nc: 'var(--ink)', fs: 16, on: 'transparent', off: 'var(--ink5)', txt: p => `${p + 1}` },
+  numerals: { cell: 28, gap: 2, rh: 28 },
+  chip: { act: 18, ah: 8, dot: 8, gap: 7, rh: 20, x0: 36, num: 'start', nw: 28, nc: 'var(--ink2)', on: 'var(--ink2)', off: 'var(--ink4)', chip: true, txt: frac },
+  trail: { act: 22, ah: 8, dot: 8, gap: 8, rh: 20, x0: 0, num: 'end', nw: 30, nc: 'var(--ink4)', on: 'var(--ink)', off: 'var(--ink5)', txt: frac },
+};
+
+const SECTIONS = [
+  { id: 'definitions', label: 'Definition', pages: [
+    'Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil.',
+    'Rich and dark, like good garden earth after rain.',
+    'Of a wine or a smell: earthy, soft and full.'].map(t => `<p class="body">${t}</p>`) },
+  { id: 'examples', label: 'Examples', pages: [
+    'The <span class="hl">loamy</span> soil along the river grew the best tomatoes in the valley.',
+    'She knelt and ran her hands through the dark, <span class="hl">loamy</span> earth.',
+    'The cellar had a cool, <span class="hl">loamy</span> smell.'].map(t => `<p class="body">${t}</p>`) },
+  { id: 'synonyms', label: 'Synonyms', pages: [`<div class="pills"><span class="pill">Fertile</span>${['Rich', 'Crumbly', 'Earthy', 'Friable'].map(w => `<span class="pill un">${w}</span>`).join('')}</div>`] },
+  { id: 'antonyms', label: 'Antonyms', pages: ['<p class="body empty">No antonyms yet</p>'] },
+  { id: 'origin', label: 'Origin', pages: ['<p class="body">From Old English <i>lām</i>, “clay”, plus <i>-y</i>, “full of”. Loam first meant the clay mixed for bricks and plaster.</p>'] },
+];
+const N = SECTIONS.length;
+
+document.head.insertAdjacentHTML('beforeend', `<style>${['x', 'spark', 'mark', 'pen'].map(n => `.s-${n}{--o:url(${IMG['sym/' + n + '-o']});--f:url(${IMG['sym/' + n + '-f']})}`).join('')}</style>`);
+const cb = (x, y, d, n) => `<div class="cb ${d < 44 ? 'sm' : ''}" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px"><i class="sym s-${n}"></i></div>`;
+
+function vars(p) {
+  const gr = GREYS[p ? 'Middle' : 'Today'], ink = INKS[p ? 'Softer' : 'Today'];
+  const v = { ...Object.fromEntries(Object.entries(gr).map(([k, w]) => [k, g(w)])),
+    ink: g(ink[0]), ink2: g(ink[1]), ink3: g(ink[2]), ink4: g(ink[3]), ink5: g(ink[4]), inkBody: g(ink[5]), grain: `url(${IMG.grain})` };
+  return Object.entries(v).map(([k, x]) => `--${k}:${x}`).join(';');
+}
+
+const GEO = {
+  above:   { card: [16, 262, 343, 476], label: [32, 214], dots: 'left' },
+  tab:     { card: [16, 262, 343, 476], label: [34, 220], dots: 'left', tab: true },
+  overlap: { card: [16, 248, 343, 490], label: [44, 224], dots: 'left', chip: true, bodyTop: 36 },
+  inside:  { card: [16, 222, 343, 516], label: [18, 20], dots: 'left', labelIn: true, bodyTop: 76 },
+  foot:    { card: [16, 222, 343, 516], label: [18, -56], dots: 'right', labelIn: true },
+};
+
+function header() {
+  const d = 44, top = 48, l = 16, gap = 52, r = 375 - l - d;
+  return `<div class="status">9:41</div>
+    ${cb(l, top, d, 'x')}${cb(r - 2 * gap, top, d, 'spark')}${cb(r - gap, top, d, 'mark')}${cb(r, top, d, 'pen')}
+    <div class="abs say" style="left:32px;top:119px;display:flex;align-items:center;gap:14px"><div class="ttl word">Loamy</div><img data-say src="${IMG.speaker}" style="width:24px;height:18px;margin-top:4px" alt=""></div>
+    <div class="abs respell rsp say" style="left:32px;top:171px"><span>LOH</span><span>-mee</span></div>`;
+}
+
+const dotsW = (S, n) => S.act + (n - 1) * (S.dot + S.gap);
+const pdW = (S, n) => pstyle === 'numerals' ? n * S.cell + (n - 1) * S.gap
+  : S.num === 'end' ? dotsW(S, n) + 12 + S.nw : S.x0 + dotsW(S, n);
+function dotsHtml(n, geo) {
+  if (n < 2) return '';
+  const S = PS[pstyle], [x, y, w, h] = geo.card, W = pdW(S, n), rh = S.rh;
+  const left = { left: x + 24 + (S.chip ? 12 : 0), centre: x + (w - W) / 2, right: x + w - 24 - W - (S.chip ? 12 : 0) }[geo.dots];
+  const top = (geo.dots === 'right' ? y + h - 30 : y + h - 34) - rh / 2;
+  const inner = pstyle === 'numerals'
+    ? `<b class="pp"></b>${Array.from({ length: n }, (_, i) => `<i data-dot="${i}" style="left:${i * (S.cell + S.gap)}px;width:${S.cell}px;height:${S.cell}px">${i + 1}</i>`).join('')}`
+    : `${S.chip ? `<div class="pchip" style="width:${W + 24}px"></div>` : ''}${Array.from({ length: n }, (_, i) => `<i data-dot="${i}" style="width:${S.act}px;height:${rh}px"></i>`).join('')}<div class="pnum" style="width:${S.nw}px;height:${rh}px;--nc:${S.nc};--fs:${S.fs || 13}px"><span>${S.txt(0, n)}</span></div>`;
+  return `<div class="pd ps-${pstyle}" style="left:${left}px;top:${top}px;width:${W}px;height:${rh}px;--on:${S.on};--off:${S.off}">${inner}</div>`;
+}
+
+const textW = (t, px) => { const c = textW.c || (textW.c = document.createElement('canvas').getContext('2d')); c.font = `800 ${px}px -apple-system, system-ui, sans-serif`; return c.measureText(t).width; };
+
+function blockHtml(s, i, geo) {
+  const n = s.pages.length, [x, y, w, h] = geo.card;
+  const lx = geo.labelIn ? x + geo.label[0] : geo.label[0], ly = geo.labelIn ? (geo.label[1] < 0 ? y + h + geo.label[1] : y + geo.label[1]) : geo.label[1];
+  const lab = `<div class="slab abs" style="left:${lx}px;top:${ly}px"><img src="${IMG['motif-' + s.id]}" alt="">${s.label}</div>`;
+  const full = s.label;
+  let deco = '';
+  if (geo.tab) {
+    const tw = 30 + 10 + textW(full, 30) + 36;
+    deco = `<div class="tabbg" style="left:${x}px;top:${y - 48}px;width:${tw}px;height:49px"></div><div class="fillet" style="left:${x + tw}px;top:${y - 18}px"></div>`;
+  }
+  if (geo.chip) {
+    const cw = 24 + 8 + textW(full, 22) + 32;
+    deco = `<div class="chipbg" style="left:${geo.label[0] - 14}px;top:${geo.label[1] - 6}px;width:${cw}px"></div>`;
+  }
+  const radius = geo.tab ? 'border-top-left-radius:0;' : '';
+  const page = (c, k) => `<div class="page" data-p="${k}" style="padding-top:${geo.bodyTop || 24}px">${c}</div>`;
+  const card = `<div class="cardbg" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${radius}">${s.pages.map(page).join('')}</div>`;
+  return `<div class="blk" data-s="${i}"><div class="cw">${geo.chip ? '' : deco}${card}${dotsHtml(n, geo)}${geo.chip ? deco : ''}</div>${lab}</div>`;
+}
+
+function newHtml() {
+  const geo = GEO[opt];
+  const [px, py, pw, ph] = geo.card;
+  const peek = Array.from({ length: +behind }, (_, k) => `<div class="peekc" style="left:${px}px;top:${py}px;width:${pw}px;height:${ph}px;transform:translateY(${14 * (k + 1)}px) scale(${1 - 0.1 * (k + 1)});background:color-mix(in srgb, var(--card) ${k ? 58 : 28}%, var(--editCard))"></div>`).join('');
+  const LP = 40;
+  const extra = !QM.has(motion) ? '' : (motion === 'window' || motion === 'handoff' ? `<div class="wframe" style="left:${px}px;top:${py}px;width:${pw}px;height:${ph}px"></div>` : '')
+    + (motion === 'handoff' ? `<div class="lstrip" style="left:${px + 18}px;top:${py + 16}px;width:${pw - 36}px;height:${LP}px"><div class="col">${SECTIONS.map((s, k) => `<div class="slab" style="position:absolute;left:0;top:${k * LP + 4}px"><img src="${IMG['motif-' + s.id]}" alt="">${s.label}</div>`).join('')}</div></div>` : '');
+  return `<div class="pg">${header()}${peek}${extra}${SECTIONS.map((s, i) => blockHtml(s, i, geo)).join('')}<div class="spotfog"></div></div><div class="pgdim"></div>
+    <svg class="dent" viewBox="0 0 375 812" aria-hidden="true"><path fill="#000"/></svg>
+    <div class="epill"><div class="win"></div><div class="erim"></div></div><div class="efinger"></div>`;
+}
+
+function newInit(scr) {
+  const geo = GEO[opt], [cx, cy, cwid, ch] = geo.card;
+  const blks = [...scr.querySelectorAll('.blk')];
+  const idx = SECTIONS.map(() => 0);
+  let cur = 0, axis = null;
+  const step = cwid;
+
+  const over = motion === 'cover' || motion === 'recede' || QM.has(motion);
+  const peeks = [...scr.querySelectorAll('.peekc')];
+  const setSections = i => {
+    cur = i;
+    blks.forEach((b, k) => { b.classList.toggle('cur', k === i); b.classList.toggle('up', k < i); b.classList.toggle('down', k > i); b.style.setProperty('--z', over ? 2 + k : 15 - k); });
+    peeks.forEach((c, k) => { c.style.opacity = k < N - 1 - i ? 1 : 0; });
+  };
+  const setPages = (si, dx = 0, live = false) => {
+    const b = blks[si], s = SECTIONS[si], n = s.pages.length, p = idx[si];
+    b.querySelectorAll('.page').forEach(e => {
+      const k = +e.dataset.p - p;
+      e.style.transition = live ? 'none' : 'transform 260ms var(--ease-drawer), opacity 220ms var(--ease-out)';
+      e.style.transform = `translateX(${k * step + dx}px)`;
+    });
+    const dots = [...b.querySelectorAll('[data-dot]')], S = PS[pstyle];
+    if (pstyle === 'numerals') {
+      dots.forEach((d, k) => d.classList.toggle('on', k === p));
+      const pp = b.querySelector('.pp');
+      if (pp) pp.style.transform = `translateX(${p * (S.cell + S.gap)}px)`;
+      return;
+    }
+    let x = S.x0, at = 0;
+    dots.forEach((d, k) => {
+      const on = k === p, w = on ? S.act : S.dot, hh = on ? S.ah : S.dot, hy = (S.rh - hh) / 2;
+      if (on) at = x;
+      d.classList.toggle('on', on);
+      d.style.transform = `translateX(${x - (S.act - w) / 2}px)`;
+      d.style.clipPath = `inset(${hy}px ${(S.act - w) / 2}px round ${hh / 2}px)`;
+      x += w + S.gap;
+    });
+    const num = b.querySelector('.pnum');
+    if (num) {
+      num.style.transform = `translateX(${S.num === 'active' ? at : S.num === 'start' ? 0 : x - S.gap + 12}px)`;
+      const was = +(num.dataset.p ?? p);
+      if (was !== p) {
+        const dir = p > was ? 1 : -1, old = num.querySelector('span:not(.above):not(.below)');
+        [...num.children].forEach(c => { if (c !== old) c.remove(); });
+        const sp = document.createElement('span');
+        sp.textContent = S.txt(p, n); sp.className = dir > 0 ? 'below' : 'above';
+        num.appendChild(sp); void sp.offsetWidth;
+        sp.className = '';
+        if (old) { old.className = dir > 0 ? 'above' : 'below'; setTimeout(() => old.remove(), 280); }
+      }
+      num.dataset.p = p;
+    }
+  };
+  const band = (dx, si) => {
+    const n = SECTIONS[si].pages.length, p = idx[si];
+    if ((dx > 0 && p === 0) || (dx < 0 && p === n - 1)) return dx * 0.2;
+    return dx;
+  };
+  const turn = (si, d) => {
+    const n = SECTIONS[si].pages.length;
+    const p = Math.max(0, Math.min(n - 1, idx[si] + d));
+    idx[si] = p; setPages(si);
+  };
+
+  const qmode = QM.has(motion), HOFF = 812 - cy + 20, QSTEP = motion === 'window' || motion === 'handoff' ? ch : HOFF;
+  const move = (dy, shown, dx) => {
+    if (!axis && Math.hypot(dx, dy) > 8) axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (axis === 'x' && SECTIONS[shown].pages.length > 1) setPages(shown, band(dx, shown), true);
+    if (axis === 'y' && qmode) return shown - dy / QSTEP;
+    return null;
+  };
+  const lcol = scr.querySelector('.lstrip .col');
+  const placeQ = q => {
+    blks.forEach((b, i) => {
+      const d = i - q;
+      let ty = 0, sc = 1, op = 1, bl = 0, rel = 0, clip = 'none';
+      if (motion === 'window' || motion === 'handoff') {
+        ty = d * ch;
+        clip = `inset(${Math.max(0, cy - ty).toFixed(1)}px 16px ${Math.max(0, 812 - cy - ch + ty).toFixed(1)}px 16px round 28px)`;
+        op = Math.abs(d) < 0.999 ? 1 : 0;
+      } else {
+        if (d >= 1) ty = HOFF;
+        else if (d > 0) { ty = d * HOFF; if (motion === 'parallax') rel = -0.3 * ty; }
+        else if (d > -1) { const c = -d; ty = -16 * c; sc = 1 - 0.08 * c; op = 1 - c; bl = 4 * c; }
+        else op = 0;
+        if (motion === 'parallax') clip = `inset(${cy}px 16px ${812 - cy - ch}px 16px round 28px)`;
+      }
+      b.style.transformOrigin = `50% ${cy + ch / 2}px`;
+      b.style.transform = `translateY(${ty.toFixed(2)}px) scale(${sc.toFixed(4)})`;
+      b.style.opacity = op.toFixed(3);
+      b.style.filter = bl > 0.01 ? `blur(${bl.toFixed(2)}px)` : 'none';
+      b.style.clipPath = clip;
+      b.style.setProperty('--z', 2 + i);
+      if (motion === 'parallax') b.querySelectorAll('.slab, .pd, .page').forEach(e => { e.style.translate = `0 ${rel.toFixed(2)}px`; });
+    });
+    if (lcol) lcol.style.transform = `translateY(${(-q * 40).toFixed(2)}px)`;
+  };
+  const end = (dy, vy, shown, dx = 0, vx = 0) => {
+    const a = axis; axis = null;
+    if (a === 'x') {
+      if (SECTIONS[shown].pages.length > 1) {
+        if ((dx < -70 || vx < -500) && idx[shown] < SECTIONS[shown].pages.length - 1) turn(shown, 1);
+        else if ((dx > 70 || vx > 500) && idx[shown] > 0) turn(shown, -1);
+        else setPages(shown);
+      }
+      return shown;
+    }
+    if (a === 'y' && (Math.abs(dy) > 30 || Math.abs(vy) > 500)) return Math.max(0, Math.min(N - 1, shown + ((Math.abs(dy) > 30 ? dy : vy) < 0 ? 1 : -1)));
+    return shown;
+  };
+  const tap = (e, shown) => {
+    const say = scr.querySelector('[data-say]').getBoundingClientRect();
+    if (e.clientX > say.left - 14 && e.clientX < say.right + 14 && e.clientY > say.top - 14 && e.clientY < say.bottom + 14) { pronounce(scr); return null; }
+    const b = blks[shown], pd = b.querySelector('.pd');
+    if (pd) {
+      const r = pd.getBoundingClientRect();
+      if (e.clientY > r.top - 18 && e.clientY < r.bottom + 18 && e.clientX > r.left - 12 && e.clientX < r.right + 12) {
+        const dots = [...pd.querySelectorAll('i')].map(d => { const q = d.getBoundingClientRect(); return (q.left + q.right) / 2; });
+        let best = 0; dots.forEach((c, k) => { if (Math.abs(c - e.clientX) < Math.abs(dots[best] - e.clientX)) best = k; });
+        idx[shown] = best; setPages(shown); return null;
+      }
+    }
+    return null;
+  };
+
+  SECTIONS.forEach((_, si) => setPages(si));
+  scr.__page = (si, p) => { idx[si] = p; setPages(si); };
+  scr.classList.add('m-' + motion);
+  if (qmode) scr.classList.add('m-q');
+  edgeInit(scr, i => setSections(i), tap, { move, end, frame: qmode ? placeQ : null, qStep: QSTEP, top: cy + 24, bot: cy + ch - 16, icon: () => '', pad: 46, live: G.under === 'Live',
+    dot: DOTS[G.dot], dotInk: DOT_INK[G.dotInk], fluid: G.dent === 'Fluid' });
+}
+
+let sayRun = 0;
+function pronounce(scr) {
+  const run = ++sayRun, pg = scr.querySelector('.pg'), line = scr.querySelector('.rsp');
+  line.classList.add('on'); pg.classList.add('spot');
+  setTimeout(() => { if (run === sayRun) pg.classList.remove('spot'); }, 800 + 1200);
+  setTimeout(() => { if (run === sayRun) line.classList.remove('on'); }, 800 + 5000);
+}
+
+/*EDGE*/
+
+function todayHtml() {
+  const d = 36, top = 52, l = 20, gap = 44, r = 375 - l - d;
+  const lab = s => `<div class="lab"><img src="${IMG['motif-' + s.id]}" alt=""><span>${s.label}</span></div>`;
+  return `<div class="status">9:41</div>
+    ${cb(l, top, d, 'x')}${cb(r - 2 * gap, top, d, 'spark')}${cb(r - gap, top, d, 'mark')}${cb(r, top, d, 'pen')}
+    <div class="abs" style="left:32px;top:115px;display:flex;align-items:center;gap:14px"><div class="ttl word">Loamy</div><img src="${IMG.speaker}" style="width:24px;height:18px;margin-top:4px" alt=""></div>
+    <div class="abs respell" style="left:32px;top:167px">LOH-mee</div>
+    ${SECTIONS.map((s, i) => `<div class="sc" data-i="${i}" style="left:16px;top:222px;width:343px;height:510px"><div class="sin">${lab(s)}<div class="sbody">${s.pages.join('')}</div></div></div>`).join('')}
+    <div class="dots" style="top:754.5px">${SECTIONS.map((s, i) => `<i data-dot="${i}"></i>`).join('')}</div>`;
+}
+function todayInit(scr) {
+  let cur = 0, x0 = null, y0 = 0; const prev = {};
+  const cards = [...scr.querySelectorAll('.sc')], dots = [...scr.querySelectorAll('[data-dot]')];
+  const wrap = k => ((k % N) + N + 2) % N - 2;
+  const set = () => {
+    cards.forEach((c, i) => {
+      const o = wrap(i - cur);
+      if (prev[i] !== undefined && Math.abs(o - prev[i]) > 1) { c.style.transition = 'none'; c.offsetWidth; }
+      c.style.transform = `translateX(${o * 351}px)`;
+      if (c.style.transition === 'none') { c.offsetWidth; c.style.transition = ''; }
+      prev[i] = o;
+    });
+    dots.forEach((d, i) => d.classList.toggle('on', i === cur));
+  };
+  scr.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; });
+  scr.addEventListener('pointerup', e => {
+    if (x0 == null) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+    if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) { cur = (cur + (dx < 0 ? 1 : N - 1)) % N; set(); }
+  });
+  set();
+}
+
+function phone(p) {
+  return `<div class="pw"><div class="scr ${p ? 'l-' + opt : ''}" data-p="${p ? 1 : 0}" data-filled="1" style="${vars(p)}">
+    <div class="grain"></div>${p ? newHtml() : todayHtml()}</div></div>`;
+}
+const segHtml = (list, cur, attr) => list.map(([k, name, from]) => `<button class="tg" ${attr}="${k}" aria-pressed="${cur === k}">${name}<small>${from}</small></button>`).join('');
+function render() {
+  document.getElementById('motions').innerHTML = segHtml(MOTIONS, motion, 'data-motion');
+  document.getElementById('more').innerHTML = MORE.map(([k, l, vs]) => `<div><div class="num">${l}</div><div class="seg">${vs.map(v => `<button class="tg" data-g="${k}" data-v="${v}" aria-pressed="${G[k] === v}">${v}</button>`).join('')}</div></div>`).join('');
+  const mname = MOTIONS.find(o => o[0] === motion)[1];
+  document.getElementById('stage').innerHTML = (G.today === 'On' ? `<div class="col"><div class="cap">Today</div><div class="hint">Swipe the card.</div>${phone(false)}</div>` : '')
+    + `<div class="col"><div class="cap">${mname}</div><div class="hint">${HINT}</div>${phone(true)}</div>`;
+  const [today, next] = G.today === 'On' ? document.querySelectorAll('.scr') : [null, document.querySelector('.scr')];
+  if (today) todayInit(today);
+  newInit(next);
+  document.querySelectorAll('[data-motion]').forEach(b => b.onclick = () => { motion = b.dataset.motion; render(); });
+  document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { G[b.dataset.g] = b.dataset.v; render(); });
+}
+render();
+
+const exitScr = () => document.querySelector('.scr[data-p="1"]');
+let scrub = null, scrubDir = 1, playing = 0;
+const setPct = t => { document.getElementById('pct').textContent = `${Math.round(t)} ms`; };
+function arm(dir) {
+  const sc = exitScr(), [a, b] = dir > 0 ? [0, 1] : [1, 0];
+  sc.classList.add('snap'); sc.__edge.go(a, true); void sc.offsetWidth; sc.classList.remove('snap'); void sc.offsetWidth;
+  sc.__edge.go(b); void sc.offsetWidth;
+  const anims = sc.getAnimations({ subtree: true }).filter(x => x instanceof CSSTransition);
+  const dur = Math.max(1, ...anims.map(x => x.effect.getComputedTiming().endTime));
+  return { sc, anims, dur };
+}
+function scrubTo(v) {
+  if (QM.has(motion)) {
+    const q = scrubDir > 0 ? v / 1000 : 1 - v / 1000;
+    exitScr().__edge.setQ(q);
+    document.getElementById('pct').textContent = `${Math.round(q * 100)}%`;
+    return;
+  }
+  if (!scrub || !scrub.sc.isConnected) { scrub = arm(scrubDir); scrub.anims.forEach(x => x.pause()); }
+  const t = v / 1000 * scrub.dur;
+  scrub.anims.forEach(x => { x.currentTime = t; });
+  setPct(t);
+}
+function playQ(dir) {
+  const sc = exitScr(), e = sc.__edge, [a, b] = dir > 0 ? [0, 1] : [1, 0];
+  const run = ++playing, slow = document.getElementById('slow').getAttribute('aria-pressed') === 'true', range = document.getElementById('scrub');
+  e.rate(1); e.go(a, true); e.rate(slow ? 0.25 : 1); e.go(b);
+  const follow = () => {
+    if (run !== playing || !sc.isConnected) { e.rate(1); return; }
+    const q = e.q(), p = dir > 0 ? q : 1 - q;
+    range.value = Math.round(Math.max(0, Math.min(1, p)) * 1000);
+    document.getElementById('pct').textContent = `${Math.round(p * 100)}%`;
+    if (Math.abs(q - b) > 0.0005) requestAnimationFrame(follow); else e.rate(1);
+  };
+  requestAnimationFrame(follow);
+}
+function play(dir) {
+  scrubDir = dir; scrub = null;
+  if (QM.has(motion)) { playQ(dir); return; }
+  const run = ++playing, slow = document.getElementById('slow').getAttribute('aria-pressed') === 'true';
+  const s = arm(dir), rate = slow ? 0.25 : 1, range = document.getElementById('scrub'), t0 = performance.now();
+  s.anims.forEach(x => { x.playbackRate = rate; });
+  const follow = now => {
+    if (run !== playing) return;
+    const t = Math.min(s.dur, (now - t0) * rate);
+    range.value = Math.round(t / s.dur * 1000); setPct(t);
+    if (t < s.dur) requestAnimationFrame(follow);
+  };
+  requestAnimationFrame(follow);
+}
+document.getElementById('playUp').onclick = () => play(1);
+document.getElementById('playDown').onclick = () => play(-1);
+document.getElementById('slow').onclick = e => { const b = e.currentTarget; b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); };
+document.getElementById('scrub').addEventListener('pointerdown', () => { playing++; scrub = null; });
+document.getElementById('scrub').addEventListener('input', e => { playing++; scrubTo(+e.target.value); });
+</script>
+</body>
+</html>

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>More from Sudoku: home buttons, ticker, study</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46); --light: rgb(61,61,61);
+  --stack1: rgb(27,27,27); --stack2: rgb(22,22,22);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px; }
+section { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: start; }
+@media (max-width: 900px) { section { grid-template-columns: 1fr; } }
+.pair { display: flex; gap: 18px; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.pw { width: 300px; height: 650px; position: relative; }
+@media (max-width: 680px) { .pw { width: 230px; height: 498px; } .pw .scr { transform: scale(calc(230 / 375)); } .pair { gap: 10px; } }
+.side h2 { margin: 0 0 4px; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+.side .hint { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
+.part { padding: 10px 0 12px; }
+.part .lab { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; margin-bottom: 7px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.note { font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-top: 7px; min-height: 18px; }
+.more { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: rgba(127,127,127,.18); border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px 18px; margin-top: 10px; }
+.crop { position: relative; width: 300px; overflow: hidden; border-radius: 14px; box-shadow: 0 0 0 1px #2a2a2a; cursor: pointer; }
+.crop .scr { border-radius: 0; box-shadow: none; }
+.crop.on { box-shadow: 0 0 0 2px #d9d9d9; }
+.clab { font-size: 12px; color: var(--muted); margin: 6px 2px 0; }
+[hidden] { display: none !important; }
+.ideas { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.ideas li { font-size: 13px; color: var(--muted); } .ideas b { color: var(--fg); font-weight: 600; }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.8); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; }
+.abs { position: absolute; }
+.status { position: absolute; top: 15px; left: 33px; font-size: 16px; font-weight: 600; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.cb.inv { background: var(--ink); color: var(--page); }
+.sym { display: block; position: relative; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.card { position: absolute; background: var(--card); border-radius: 28px; overflow: hidden; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: .55; pointer-events: none; }
+.stack { position: absolute; border-radius: 28px; }
+.pill { position: absolute; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.word { font-weight: 800; letter-spacing: -1.1px; }
+</style>
+</head>
+<body>
+<main>
+  <section id="home"></section>
+  <div id="homeStrips"></div>
+  <section id="studyS"></section>
+  <div>
+    <button class="more" id="moreBtn" aria-expanded="false">More ideas from Sudoku</button>
+    <ul class="ideas" id="ideas" hidden>
+      <li><b>Two-tone titles.</b> Same size, one part faint, like “Sunday / December 20”. Could carry a collection name over “All words”.</li>
+      <li><b>Days strip.</b> A row of recent days, each with a ring for how much you studied. A streak, without numbers.</li>
+      <li><b>Corner circles in the quiz.</b> Undo and hint in the bottom corners, concentric with the screen. Waits on what the hint says.</li>
+      <li><b>Bare type for answers.</b> Quiz words as plain big type, no tiles. Only icon actions get circles.</li>
+    </ul>
+  </div>
+</main>
+<script>
+const IMG = __IMG__;
+const SYM = Object.keys(IMG).filter(k => k.startsWith('sym/')).map(k => k.slice(4));
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--m:url(${IMG['sym/' + n]})}`).join('')}.scr{--grain:url(${IMG.grain})}</style>`);
+const sym = (n, size, extra = '') => `<i class="sym s-${n}" style="width:${size}px;height:${size}px;${extra}"></i>`;
+const cb = (x, y, d, glyph, cls = '') => `<div class="cb ${cls}" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px">${glyph}</div>`;
+
+const OPTS = {
+  top: [
+    ['today', 'Today', '44 pt circles, bold dots, thin plus.'],
+    ['big', 'Bigger circles', '52 pt, heavy glyphs, pulled toward the corners like Sudoku’s.'],
+    ['pair', 'Pair on the left', 'Menu and Collections side by side; plus alone on the right. Collections is the pinch, now also a tap.'],
+    ['ink', 'Ink plus', 'Plus is the one filled button on the page; the menu stays grey.'],
+  ],
+  ticker: [
+    ['today', 'Today', '1 in ink, /27 faint. Hold it for every word.'],
+    ['chev', 'Chevrons', 'One ink for the whole count, an up-down chevron after it.'],
+    ['cap', 'Capsule', 'Count and chevron in a grey capsule the height of Study.'],
+    ['light', 'Light capsule', 'The same capsule one step lighter than Study, so the two do not read as a pair.'],
+  ],
+  study: [
+    ['today', 'Today', 'Grey capsule (picked 2026-12-11).'],
+    ['ink', 'Ink pill', 'Sudoku’s one inverted pill: the only ink-filled button on the page.'],
+    ['play', 'Ink + play', 'Inverted, with a play glyph like Sudoku’s Play.'],
+  ],
+  size: [
+    ['44', '44 pt', 'Today’s size, same centre.'],
+    ['48', '48 pt', 'One step up; glyphs heavy.'],
+    ['52', '52 pt', 'Sudoku’s home size.'],
+  ],
+  chev: [
+    ['faint', 'Small, faint', 'Last round: 15 pt in faint ink.'],
+    ['ink22', 'Heavy, ink', 'How Sudoku draws its chevrons: heavy, round ends, the same ink as the text, about as tall as the digits.'],
+    ['ink26', 'Heavy, larger', 'The same at 26 pt, as tall as the digits’ caps.'],
+    ['circle', 'In a circle', 'Sudoku’s chevron key: a heavy chevron in a small grey circle beside the count.'],
+  ],
+  head: [
+    ['today', 'Today', 'Bare X, accent bar in the middle, count on the right.'],
+    ['circles', 'Circles + cluster', 'X in a 52 pt corner circle; count and bar stacked in the middle, like Sudoku’s game header.'],
+  ],
+};
+const state = { top: 'ink', ticker: 'chev', study: 'today', head: 'circles', size: '48', chev: 'ink22' };
+const TODAY = { top: 'today', ticker: 'today', study: 'today', head: 'today', size: '44', chev: 'faint' };
+
+function topBar(o, size) {
+  const title = `<div class="abs" style="left:0;right:0;top:63px;text-align:center;font-size:20px;font-weight:700">All words</div>`;
+  if (o === 'today') return title + cb(20, 55, 44, sym('ellipsis-b', 18)) + cb(311, 55, 44, sym('plus-s', 18));
+  const d = +size, g = Math.round(d * 0.42), L = (x, inv = '') => (n) => cb(x - d / 2, 77 - d / 2, d, sym(n, n === 'stack-f' ? Math.round(d * 0.37) : g), inv);
+  const menu = L(42)('ellipsis-h'), plus = L(333, o === 'ink' ? 'inv' : '')('plus-h');
+  if (o === 'pair') return title + menu + L(42 + d + 8)('stack-f') + plus;
+  return title + menu + plus;
+}
+
+function chevron(c) {
+  if (c === 'faint') return sym('updown-h', 15, 'color:var(--ink3)');
+  if (c === 'ink22') return sym('updown-h', 22);
+  if (c === 'ink26') return sym('updown-h', 26);
+  return `<span style="width:36px;height:36px;border-radius:50%;background:var(--control);display:grid;place-items:center">${sym('updown-h', 17)}</span>`;
+}
+
+function bottomBar(t, s, c) {
+  const y = 715;
+  let left;
+  if (t === 'today') left = `<div class="abs word" style="left:27px;top:${y + 2}px;font-size:34px;font-variant-numeric:tabular-nums">1<span style="color:var(--ink3)">/27</span></div>`;
+  else if (t === 'chev') left = `<div class="abs" style="left:27px;top:${y}px;height:48px;display:flex;align-items:center;gap:${c === 'circle' ? 10 : 8}px"><span class="word" style="font-size:34px;font-variant-numeric:tabular-nums">1/27</span>${chevron(c)}</div>`;
+  else left = `<div class="pill" style="left:24px;top:${y}px;height:48px;padding:0 18px 0 20px;background:${t === 'light' ? 'var(--light)' : 'var(--control)'}"><span class="word" style="font-size:20px;letter-spacing:-.4px;font-variant-numeric:tabular-nums">1/27</span>${sym('updown-h', c === 'faint' ? 12 : 15, c === 'faint' ? 'color:var(--ink3)' : '')}</div>`;
+  const inv = s !== 'today';
+  const study = `<div class="pill" style="right:25px;top:${y}px;height:48px;padding:0 24px;font-size:18px;font-weight:600;background:${inv ? 'var(--ink)' : 'var(--control)'};color:${inv ? 'var(--page)' : 'var(--ink)'}">${s === 'play' ? sym('play-f', 14) : ''}Study</div>`;
+  return left + study;
+}
+
+function homeScreen(o) {
+  const C = { l: 25, t: 173, w: 325, h: 457 };
+  return `<div class="status">9:41</div>${topBar(o.top, o.size)}
+    <div class="stack" style="left:${C.l + 36}px;width:${C.w - 72}px;top:${C.t}px;height:${C.h + 22}px;background:var(--stack2)"></div>
+    <div class="stack" style="left:${C.l + 18}px;width:${C.w - 36}px;top:${C.t}px;height:${C.h + 11}px;background:var(--stack1)"></div>
+    <div class="card" style="left:${C.l}px;top:${C.t}px;width:${C.w}px;height:${C.h}px"><div class="grain"></div>
+      <div class="abs word" style="left:32px;top:28px;font-size:44px">Loamy</div>
+      <div class="abs" style="left:32px;right:30px;top:92px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:1.18;color:var(--ink3)">Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil.</div></div>
+    ${bottomBar(o.ticker, o.study, o.chev)}`;
+}
+
+function studyScreen(o) {
+  const C = { l: 25, t: 150, w: 325, h: 455 };
+  const head = o.head === 'today'
+    ? `<div class="abs" style="left:24px;top:55px;width:44px;height:44px;display:grid;place-items:center">${sym('x-h', 22)}</div>
+       <div class="abs" style="left:159px;top:74px;width:56px;height:6px;border-radius:3px;background:rgba(224,224,224,.1);overflow:hidden"><div style="width:30%;height:100%;background:var(--ink2)"></div></div>
+       <div class="abs word" style="right:24px;top:56px;font-size:34px;font-variant-numeric:tabular-nums">3<span style="color:var(--ink3)">/10</span></div>`
+    : cb(16, 51, 52, sym('x-h', 20)) + `
+       <div class="abs" style="left:0;right:0;top:56px;text-align:center"><span class="word" style="font-size:22px;letter-spacing:-.5px;font-variant-numeric:tabular-nums">3<span style="color:var(--ink3)">/10</span></span></div>
+       <div class="abs" style="left:159px;top:90px;width:56px;height:6px;border-radius:3px;background:rgba(224,224,224,.1);overflow:hidden"><div style="width:30%;height:100%;background:var(--ink2)"></div></div>`;
+  const grade = [['Forgot', '255,69,58'], ['Almost', '255,159,10'], ['Knew it', '48,209,88']].map(([t, c], i) =>
+    `<div class="pill" style="left:${24 + i * 113}px;top:676px;width:101px;height:64px;font-size:17px;font-weight:600;color:rgb(${c});background:color-mix(in srgb, rgb(${c}) 14%, var(--page))">${t}</div>`).join('');
+  return `<div class="status">9:41</div>${head}
+    <div class="card" style="left:${C.l}px;top:${C.t}px;width:${C.w}px;height:${C.h}px"><div class="grain"></div>
+      <div class="abs word" style="left:32px;top:28px;font-size:44px">Laconic</div></div>${grade}`;
+}
+
+const phone = (html, h) => `<div class="pw"${h ? ` style="height:${h * .8}px"` : ''}><div class="scr">${html}</div></div>`;
+const btns = (key) => OPTS[key].map(([id, l]) => `<button class="tg" data-k="${key}" data-v="${id}" aria-pressed="${state[key] === id}">${l}</button>`).join('');
+const part = (key, label) => `<div class="part"><div class="lab">${label}</div><div class="seg">${btns(key)}</div><div class="note">${OPTS[key].find(x => x[0] === state[key])[2]}</div></div>`;
+
+function crop(html, top, height, key, id) {
+  return `<div><div class="crop ${state[key] === id ? 'on' : ''}" data-k="${key}" data-v="${id}" style="height:${height * .8}px"><div class="scr" style="top:${-top * .8}px">${html}</div></div><div class="clab">${OPTS[key].find(x => x[0] === id)[1]}</div></div>`;
+}
+
+function render() {
+  const now = { ...TODAY };
+  document.getElementById('home').innerHTML = `
+    <div class="pair"><div class="col"><div class="cap">Today</div>${phone(homeScreen(TODAY))}</div>
+      <div class="col"><div class="cap">Proposal</div>${phone(homeScreen(state))}</div></div>
+    <div class="side"><h2>Home</h2><div class="hint">Pick one option per part; the strips below show them all.</div>
+      ${part('top', 'Menu and plus')}${state.top === 'today' ? '' : part('size', 'Circle size')}${part('ticker', 'Ticker')}${state.ticker === 'today' ? '' : part('chev', 'Chevron')}${part('study', 'Study button')}</div>`;
+  document.getElementById('homeStrips').innerHTML = `
+    <div class="lab cap">Menu and plus, all options</div>
+    <div class="strip">${OPTS.top.map(([id]) => crop(homeScreen({ ...state, top: id }), 42, 80, 'top', id)).join('')}</div>
+    <div class="lab cap" style="margin-top:22px">Circle size</div>
+    <div class="strip">${OPTS.size.map(([id]) => crop(homeScreen({ ...state, top: state.top === 'today' ? 'ink' : state.top, size: id }), 42, 80, 'size', id)).join('')}</div>
+    <div class="lab cap" style="margin-top:22px">Chevron</div>
+    <div class="strip">${OPTS.chev.map(([id]) => crop(homeScreen({ ...state, ticker: state.ticker === 'today' ? 'chev' : state.ticker, chev: id }), 690, 92, 'chev', id)).join('')}</div>
+    <div class="lab cap" style="margin-top:22px">Ticker, all options</div>
+    <div class="strip">${OPTS.ticker.map(([id]) => crop(homeScreen({ ...state, ticker: id }), 690, 92, 'ticker', id)).join('')}</div>`;
+  document.getElementById('studyS').innerHTML = `
+    <div class="pair"><div class="col"><div class="cap">Today</div>${phone(studyScreen(TODAY))}</div>
+      <div class="col"><div class="cap">Proposal</div>${phone(studyScreen(state))}</div></div>
+    <div class="side"><h2>Study</h2><div class="hint">Flashcards header. Quiz shares it.</div>${part('head', 'Header')}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-k]');
+  if (b) { state[b.dataset.k] = b.dataset.v; render(); return; }
+  if (e.target.id === 'moreBtn') {
+    const ul = document.getElementById('ideas'); ul.hidden = !ul.hidden;
+    e.target.setAttribute('aria-expanded', String(!ul.hidden));
+  }
+});
+render();
+</script>
+</body>
+</html>

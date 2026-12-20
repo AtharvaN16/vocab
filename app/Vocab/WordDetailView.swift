@@ -1084,7 +1084,7 @@ struct WordDetailView: View {
     private func emptyEditNote(_ text: String) -> some View {
         Text(text)
             .font(Self.editFont)
-            .foregroundStyle(.ink5)
+            .foregroundStyle(.ink4)
             .fixedSize(horizontal: false, vertical: true)
             .modifier(quiet(focusing))
             .transition(swap)
@@ -1097,7 +1097,19 @@ struct WordDetailView: View {
         Button(action: action) {
             FilledIcon(glyph: glyph, lineWidth: 1.6)
                 .frame(width: 16, height: 16)
-                .foregroundStyle(.ink4)
+                .foregroundStyle(.ink3)
+                .frame(width: 48, height: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(label)
+    }
+
+    private func rowIcon(_ label: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 15, weight: Theme.glyphWeight))
+                .foregroundStyle(.ink3)
                 .frame(width: 48, height: 48)
                 .contentShape(Rectangle())
         }
@@ -1127,7 +1139,7 @@ struct WordDetailView: View {
                         rowIcon("Edit", EditIcon()) { startRewrite(id, current) }
                         rowIcon(label, TrashIcon(), action: onRemove)
                         if id != Self.originRowID {
-                            rowIcon("Rewrite with AI", RedoIcon()) { openRedo(id, letter: letter, hangs: hangs, sub: sub) }
+                            rowIcon("Rewrite with AI", systemImage: "arrow.clockwise") { openRedo(id, letter: letter, hangs: hangs, sub: sub) }
                         }
                     }
                     .padding(.leading, -16)
@@ -1156,7 +1168,7 @@ struct WordDetailView: View {
         .opacity(thinking ? 0.4 : 1)
         .blur(radius: thinking && !reduceMotion ? 1.5 : 0)
         .animation(thinking ? .strongEaseInOut(0.6) : .strongEaseOut(0.25), value: thinking)
-        .foregroundStyle(lit ? Color.ink : sub ? Color.ink4 : Color.ink3)
+        .foregroundStyle(lit ? Color.ink : Color.inkBody)
         .animation(.easeInOut(duration: lit ? 0.45 : 0.7), value: lit)
     }
 
@@ -1485,7 +1497,7 @@ struct WordDetailView: View {
                             Self.hung(hangs) {
                                 Text("No examples yet")
                                     .font(Self.subEditFont)
-                                    .foregroundStyle(.ink5)
+                                    .foregroundStyle(.ink4)
                             }
                             .padding(.top, 9)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1519,7 +1531,7 @@ struct WordDetailView: View {
     private func meaningHeader(_ sense: CuratedSense, letter: Int?) -> some View {
         let text = Text(sense.definition.capitalizedFirst)
             .font(Self.editFont)
-            .foregroundStyle(.ink3)
+            .foregroundStyle(.ink2)
         return HStack(alignment: .top, spacing: 8) {
             Group {
                 if let letter { Self.lettered(letter) { text } } else { text }
@@ -1534,8 +1546,8 @@ struct WordDetailView: View {
                         AISparkle(size: 16, pulsing: true).transition(soft)
                     } else {
                         Image(systemName: "plus")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(.ink4)
+                            .font(.system(size: 17, weight: Theme.glyphWeight))
+                            .foregroundStyle(.ink3)
                             .transition(soft)
                     }
                 }
@@ -1577,7 +1589,7 @@ struct WordDetailView: View {
                     Text("Add")
                 }
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.ink4)
+                .foregroundStyle(.inkAction)
                 .frame(height: 44)
                 .contentShape(Rectangle())
             }
@@ -1681,8 +1693,7 @@ struct WordDetailView: View {
                     .background(Theme.control, in: Capsule())
                     .contentShape(Capsule())
                 } else {
-                    SmallAction(systemImage: nil, title: working ? "Generating…" : "Generate", sparkle: true, pulsing: working,
-                                reserve: "Generating…")
+                    SmallAction(systemImage: nil, title: "Generate", sparkle: true, pulsing: working)
                 }
             }
         }
@@ -2833,8 +2844,6 @@ private struct SmallAction: View {
     var sparkle = false
     var pulsing = false
     var tint: Color? = nil
-    var reserve: String? = nil
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 6) {
@@ -2846,11 +2855,7 @@ private struct SmallAction: View {
             } else if sparkle {
                 AISparkle(size: 15, pulsing: pulsing)
             }
-            ZStack(alignment: .leading) {
-                if let reserve { Text(reserve).hidden() }
-                Text(title).id(title)
-                    .transition(reduceMotion ? AnyTransition.opacity : AnyTransition(.blurReplace))
-            }
+            Text(title)
         }
         .font(.system(size: 17, weight: .semibold))
         .foregroundStyle(.ink)
