@@ -676,7 +676,7 @@ private struct IslandKey: View, Animatable {
         let morph = window * window * (3 - 2 * window)
         let frame = geometry.closeFrame
         Button(action: close) {
-            CircleKey(inked: 1 - morph) { PlusCloseGlyph(morph: morph, reduceMotion: reduceMotion) }
+            CircleKey(inked: 1) { PlusCloseGlyph(morph: morph, reduceMotion: reduceMotion) }
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel("Close")

@@ -657,16 +657,24 @@ private struct MicWaveGlyph: View {
             Group {
                 if reduceMotion {
                     ZStack {
-                        MicWaveShape(progress: 0).stroke(style: Self.stroke).opacity(listening ? 0 : 1)
-                        MicWaveShape(progress: 1).stroke(style: Self.stroke).opacity(listening ? 1 : 0)
+                        Self.glyph(MicWaveShape(progress: 0)).opacity(listening ? 0 : 1)
+                        Self.glyph(MicWaveShape(progress: 1)).opacity(listening ? 1 : 0)
                     }
                 } else {
-                    MicWaveShape(progress: listening ? 1 : 0,
-                                 levels: Self.levels(at: context.date, loudness: CGFloat(dictation.level)))
-                        .stroke(style: Self.stroke)
+                    Self.glyph(MicWaveShape(progress: listening ? 1 : 0,
+                                            levels: Self.levels(at: context.date, loudness: CGFloat(dictation.level))))
                 }
             }
             .frame(width: Self.size, height: Self.size)
+        }
+    }
+
+    private static func glyph(_ shape: MicWaveShape) -> some View {
+        var capsule = shape
+        capsule.capsuleOnly = true
+        return ZStack {
+            shape.stroke(style: stroke)
+            capsule.fill()
         }
     }
 
@@ -688,6 +696,7 @@ private struct MicWaveGlyph: View {
 nonisolated private struct MicWaveShape: Shape {
     var progress: CGFloat
     var levels: [CGFloat] = [1, 1, 1, 1, 1]
+    var capsuleOnly = false
     static let grid: CGFloat = 24
 
     var animatableData: CGFloat {
@@ -725,6 +734,7 @@ nonisolated private struct MicWaveShape: Shape {
         path.addRoundedRect(in: CGRect(origin: place(12 - width / 2, top),
                                        size: CGSize(width: width * k, height: (bottom - top) * k)),
                             cornerSize: CGSize(width: width / 2 * k, height: width / 2 * k))
+        if capsuleOnly { return path }
 
         for side: CGFloat in [-1, 1] {
             let mirror = { (p: CGPoint) in side < 0 ? p : CGPoint(x: 24 - p.x, y: p.y) }
