@@ -372,7 +372,9 @@ struct DeckView: View {
     }
 
     private func stackLayer(words: [Word], i: Int) -> some View {
-        StackPage(zoom: stack, current: StackLead(scope), allCount: allWords.count, open: zoomIntoDeck,
+        StackPage(zoom: stack, current: StackLead(scope), allCount: allWords.count,
+                  layers: study == nil && !stackHidden && !words.isEmpty ? min(2, words.count - 1 - i) : 0,
+                  open: zoomIntoDeck,
                   close: { if stack.settledOnStack { zoomIntoDeck(StackLead(scope)) } },
                   edit: { menuOnEdit = true; showCollections = true },
                   pinch: StackPinch(enabled: true, began: { _ in stackPinchBegan() },
@@ -2671,7 +2673,7 @@ private struct PageGhostView: View, Animatable {
     }
 }
 
-private struct DeckStack: View {
+struct DeckStack: View {
     let layers: Int
     let lift: CGFloat
     let hidden: Bool
