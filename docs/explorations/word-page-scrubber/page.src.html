@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page edge scrubber</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); --rate: 1; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 76px 16px 32px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; gap: 20px; } aside { order: 2; } }
+aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 10px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; margin-top: 6px; }
+.btn { font: inherit; font-size: 13.5px; font-weight: 500; color: var(--fg); background: rgba(127,127,127,.18); border: 0; border-radius: 999px;
+  padding: 9px 14px; cursor: pointer; text-align: left; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.btn:active { transform: scale(0.97); }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 12px; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 10px; }
+.tg .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.tg[aria-pressed="true"] .dot { background: currentColor; }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.notes { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; resize: vertical; min-height: 64px; width: 100%; }
+.notes::placeholder { color: var(--muted); }
+
+#stage { display: flex; justify-content: center; gap: 24px; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.cap { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.refbox { position: relative; overflow: hidden; border-radius: 18px; background: #000; }
+.refbox video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.refbox .missing { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; font-size: 13px; color: var(--muted); }
+.phonebox { position: relative; }
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 56px; background: #000; padding: 10px; transform-origin: top left;
+  box-shadow: inset 0 0 0 1.5px #262626; }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+
+/* Vocab skin: Theme.swift tokens, dark only */
+.m { --ink:#f5f5f5; --ink2:#cccccc; --ink3:#999999; --ink4:#6b6b6b; --ink5:#424242;
+  --pillFill:#000; --pillInk:#f5f5f5;
+  position: absolute; inset: 0; color: var(--ink); background-color: #1c1c1c; background-size: 128px 128px; }
+.m.inkpill { --pillFill:#f5f5f5; --pillInk:#111; }
+.m .bar { position: absolute; left: 0; top: 0; width: 375px; height: 94.16px; display: block; z-index: 3; }
+.m .head { position: absolute; left: 32px; top: 115px; z-index: 3; }
+.word { font-size: 40px; font-weight: 700; letter-spacing: -0.6px; line-height: 48px; white-space: nowrap; position: relative; }
+.word .spk { position: absolute; left: 140.9px; top: 13.2px; width: 29.2px; height: 22.3px; }
+.viewport { position: absolute; left: 0; top: 200px; width: 375px; bottom: 0; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.16) 6px, rgba(0,0,0,.5) 11px, rgba(0,0,0,.84) 16px, #000 22px);
+          mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.16) 6px, rgba(0,0,0,.5) 11px, rgba(0,0,0,.84) 16px, #000 22px); }
+.rail { position: absolute; left: 0; top: 0; width: 375px; will-change: transform; }
+.sec { position: absolute; left: 32px; right: 72px; height: 612px; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 76px; }
+.lab { display: flex; align-items: center; gap: 11px; margin-bottom: 20px; }
+.lab img { width: 32px; height: 32px; display: block; }
+.lab span { font-size: 26px; font-weight: 600; color: var(--ink2); line-height: 32px; letter-spacing: 0.1px; }
+.body { font-size: 22px; font-weight: 500; line-height: 26.4px; color: var(--ink3); letter-spacing: -0.1px; }
+.body p { margin: 0 0 18px; } .body p:last-child { margin: 0; }
+.body .l { color: var(--ink4); margin-right: 6px; }
+.body .w { margin: 0 0 14px; } .body .w:last-child { margin: 0; }
+
+/* Reference skin: blank light screen, black pill, months */
+.m.ref { background: #ebe7e1 !important; --pillFill:#0b0b0b; --pillInk:#fff; }
+.m.ref .bar, .m.ref .head, .m.ref .viewport { display: none; }
+.island { position: absolute; left: 124.5px; top: 11px; width: 126px; height: 37px; border-radius: 19px; background: #000; z-index: 4; display: none; }
+.m.ref .island { display: block; }
+
+/* scrubber */
+svg.dent { position: absolute; left: 0; top: 0; width: 375px; height: 812px; z-index: 8; pointer-events: none; }
+.pill { position: absolute; left: 0; top: 0; z-index: 9; height: 43px; border-radius: 22px; background: var(--pillFill); overflow: hidden; pointer-events: none;
+  transform-origin: 50% 50%; will-change: transform, width; }
+.pill span { position: absolute; left: 0; right: 0; top: 0; text-align: center; line-height: 43px; font-size: 21px; font-weight: 600; letter-spacing: -0.2px; color: var(--pillInk); white-space: nowrap;
+  transition: transform calc(150ms / var(--rate)) cubic-bezier(0.23, 1, 0.32, 1); }
+.m.ref .pill span { font-family: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif; }
+.pill span.above { transform: translateY(-100%); }
+.pill span.below { transform: translateY(100%); }
+.m.reduce .pill span { transition: opacity calc(120ms / var(--rate)) ease-out; transform: none; }
+.m.reduce .pill span.above, .m.reduce .pill span.below { opacity: 0; transform: none; }
+.finger { position: absolute; z-index: 10; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.28); pointer-events: none; opacity: 0; transition: opacity 90ms ease-out; }
+.m.ref .finger { background: rgba(0,0,0,.18); }
+.finger.on { opacity: 1; }
+
+/* picker (verbatim from the /prototype picker) */
+.proto-picker { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); transition: opacity .15s; }
+.proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1), width 250ms cubic-bezier(0.23, 1, 0.32, 1), opacity .15s; }
+@media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } }
+.proto-picker-item { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent;
+  color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer; transition: color 150ms ease-out, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) { .proto-picker-item:hover { color: rgba(255, 255, 255, 0.85); } }
+.proto-picker-item:active { transform: scale(0.97); }
+.proto-picker-item:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 2px; }
+.proto-picker-item[data-active] { color: #fff; }
+.proto-picker[data-position="top"] { bottom: auto; top: 24px; }
+</style>
+</head>
+<body>
+<nav class="proto-picker" data-position="top" aria-label="Skin">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-skin="ref">Reference</button>
+  <button class="proto-picker-item" data-skin="vocab" data-active aria-current="true">Vocab · Open</button>
+</nav>
+
+<main>
+  <aside>
+    <button class="btn" id="both">Play side by side</button>
+    <button class="btn" id="demo">Play demo</button>
+    <button class="tg" id="slowBtn"><span class="dot"></span>Quarter speed</button>
+    <textarea class="notes" placeholder="Notes"></textarea>
+    <details class="more">
+      <summary>More</summary>
+      <div class="inner">
+        <button class="tg" data-k="inkpill"><span class="dot"></span>Ink pill</button>
+        <button class="tg" data-k="reduce"><span class="dot"></span>Reduce motion</button>
+      </div>
+    </details>
+  </aside>
+
+  <div id="stage">
+    <div class="col">
+      <div class="cap">Reference</div>
+      <div class="refbox" id="refbox">
+        <video id="vid" src="word-page-scrubber/reference.mp4" muted playsinline preload="auto"></video>
+        <div class="missing" id="missing" hidden>Reference video is kept on this Mac only</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="cap">Ours</div>
+      <div class="phonebox"><div class="phone"><div class="screen" id="screen">
+        <div class="m" id="m">
+          <img class="bar" id="bar" alt="">
+          <div class="island"></div>
+          <div class="head"><div class="word">Loamy<img class="spk" id="spk" alt=""></div></div>
+          <div class="viewport"><div class="rail" id="rail"></div></div>
+          <svg class="dent" viewBox="0 0 375 812" aria-hidden="true"><path id="dentP" fill="#000"/></svg>
+          <div class="pill" id="pill"></div>
+          <div class="finger" id="finger"></div>
+        </div>
+      </div></div></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const IMG = __IMG__;
+const $ = id => document.getElementById(id);
+const m = $('m'), rail = $('rail'), pill = $('pill'), dentP = $('dentP'), finger = $('finger'), screen = $('screen'), vid = $('vid');
+$('bar').src = IMG.topbar; $('spk').src = IMG.speaker; m.style.backgroundImage = `url(${IMG.grain})`;
+
+const SECTIONS = [
+  { name: 'Definition', motif: 'definitions', body: '<p>Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil with good water retention.</p>' },
+  { name: 'Examples', motif: 'examples', body: '<p><span class="l">a.</span>The loamy soil along the river grew the best tomatoes in the valley.</p><p><span class="l">b.</span>She dug her hands into the dark, loamy earth.</p>' },
+  { name: 'Synonyms', motif: 'synonyms', body: '<div class="w">Fertile</div><div class="w">Rich</div><div class="w">Crumbly</div><div class="w">Earthy</div>' },
+  { name: 'Antonyms', motif: 'antonyms', body: '<div class="w">Barren</div><div class="w">Sandy</div><div class="w">Stony</div>' },
+  { name: 'Origin', motif: 'origin', body: '<p>From loam, Old English lām, "clay", with the suffix -y. First recorded in the 14th century.</p>' },
+];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+const PITCH = 612;
+rail.innerHTML = SECTIONS.map((s, i) => `<div class="sec" style="top:${i * PITCH}px"><div class="lab"><img src="${IMG['motif-' + s.motif]}" alt=""><span>${s.name}</span></div><div class="body">${s.body}</div></div>`).join('');
+
+/* Geometry, measured from the reference (0.954 pt per reference pt).
+   Rest pill 49 x 24, 10 from the edge. Held pill x1.8 (88 x 43), 41 from the edge.
+   Dent 21 deep, 32 flat half-height plus a 21 S-curve each end, centred on the pill. */
+let TOP = 236, BOT = 700; const H = 43, REST = 24 / 43, M_REST = 10, M_HELD = 41;
+const DEPTH = 21, FLAT = 34, DENT_MIN = 78, DENT_MAX = 712;
+
+let skin = 'vocab', rate = 1, opt = { inkpill: false, reduce: matchMedia('(prefers-reduced-motion: reduce)').matches };
+const labels = () => skin === 'ref' ? MONTHS : SECTIONS.map(s => s.name);
+
+function spring(v, response, damping) { return { v, t: v, vel: 0, response, damping }; }
+function step(s, dt) {
+  const k = (2 * Math.PI / s.response) ** 2, c = 4 * Math.PI * s.damping / s.response, n = 6, h = dt / n;
+  for (let i = 0; i < n; i++) { s.vel += (-k * (s.v - s.t) - c * s.vel) * h; s.v += s.vel * h; }
+  if (Math.abs(s.v - s.t) < 1e-4 && Math.abs(s.vel) < 1e-3) { s.v = s.t; s.vel = 0; }
+}
+const S = { hold: spring(0, 0.3, 0.78), dent: spring(0, 0.26, 0.72), w: spring(80, 0.22, 0.9), scroll: spring(0, 0.42, 0.92), pillY: spring(TOP, 0.3, 0.9) };
+const pending = [];
+const later = (sec, fn) => pending.push({ at: clock + sec, fn });
+let clock = 0;
+
+const ctx = document.createElement('canvas').getContext('2d');
+const textW = t => { ctx.font = `600 21px ${skin === 'ref' ? 'ui-rounded, -apple-system' : '-apple-system'}, system-ui, sans-serif`; return ctx.measureText(t).width; };
+
+let shown = -1, cur = null;
+function setLabel(i, dir) {
+  if (i === shown) return;
+  const sp = document.createElement('span'); sp.textContent = labels()[i];
+  if (cur && dir) sp.className = dir > 0 ? 'below' : 'above';
+  pill.appendChild(sp);
+  if (cur) { const old = cur; requestAnimationFrame(() => { sp.className = ''; old.className = dir > 0 ? 'above' : 'below'; setTimeout(() => old.remove(), 200 / rate); }); }
+  cur = sp; shown = i; S.w.t = textW(labels()[i]) + 44;
+}
+const indexAt = y => Math.max(0, Math.min(labels().length - 1, Math.round((y - TOP) / (BOT - TOP) * (labels().length - 1))));
+
+let touch = null;
+function down(y, x) {
+  touch = { off: Math.abs(y - S.pillY.v) < 34 ? S.pillY.v - y : 0, y, x };
+  S.hold.response = 0.4; S.hold.damping = 0.86; S.hold.t = 1;
+  later(0.05, () => { if (touch) { S.dent.response = 0.36; S.dent.damping = 0.8; S.dent.t = 1; } });
+  drag(y, x);
+}
+function drag(y, x) {
+  if (!touch) return;
+  touch.y = y; touch.x = x;
+  const py = Math.max(TOP, Math.min(BOT, y + touch.off));
+  S.pillY.v = S.pillY.t = py; S.pillY.vel = 0;
+  const i = indexAt(py);
+  if (i !== shown) { setLabel(i, i > shown ? 1 : -1); if (skin === 'vocab') S.scroll.t = i * PITCH; }
+}
+function up() {
+  if (!touch) return;
+  touch = null;
+  S.dent.response = 0.09; S.dent.damping = 1; S.dent.t = 0;
+  later(0.05, () => { if (!touch) { S.hold.response = 0.3; S.hold.damping = 0.95; S.hold.t = 0; } });
+}
+
+/* page swipe (Vocab skin) */
+let swipe = null;
+function local(e) { const r = screen.getBoundingClientRect(), k = r.width / 375; return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k, t: performance.now() }; }
+function pillRect() { const g = S.hold.v, s = REST + (1 - REST) * g, w = S.w.v * s, mr = M_REST + (M_HELD - M_REST) * g; return { x: 375 - mr - w, w, h: H * s, y: S.pillY.v }; }
+screen.addEventListener('pointerdown', e => {
+  if (demo) return; screen.setPointerCapture(e.pointerId);
+  const p = local(e), r = pillRect();
+  if (p.x > 375 - 40 || (p.x > r.x - 20 && Math.abs(p.y - r.y) < 34)) { down(p.y, p.x); showFinger(p); }
+  else if (skin === 'vocab') swipe = { y0: p.y, s0: S.scroll.v, last: p, vel: 0 };
+});
+screen.addEventListener('pointermove', e => {
+  if (demo) return; const p = local(e);
+  if (touch) { drag(p.y, p.x); showFinger(p); }
+  else if (swipe) {
+    const dt = Math.max(1, p.t - swipe.last.t); swipe.vel = 0.8 * (-(p.y - swipe.last.y) / dt * 1000) + 0.2 * swipe.vel; swipe.last = p;
+    const raw = swipe.s0 - (p.y - swipe.y0), max = (SECTIONS.length - 1) * PITCH;
+    S.scroll.v = S.scroll.t = raw < 0 ? raw * 0.2 : raw > max ? max + (raw - max) * 0.2 : raw; S.scroll.vel = 0;
+  }
+});
+const end = () => {
+  if (demo) return; finger.classList.remove('on');
+  if (touch) up();
+  else if (swipe) {
+    const cur0 = Math.round(swipe.s0 / PITCH); let i = Math.round((S.scroll.v + swipe.vel * 0.2) / PITCH);
+    i = Math.max(0, Math.min(SECTIONS.length - 1, Math.max(cur0 - 1, Math.min(cur0 + 1, i))));
+    S.scroll.vel = swipe.vel; S.scroll.t = i * PITCH; S.pillY.t = TOP + i / (SECTIONS.length - 1) * (BOT - TOP); setLabel(i, i > shown ? 1 : -1);
+    swipe = null;
+  }
+};
+screen.addEventListener('pointerup', end); screen.addEventListener('pointercancel', end);
+function showFinger(p) { finger.style.left = p.x + 'px'; finger.style.top = p.y + 'px'; finger.classList.add('on'); }
+
+/* the demo follows the reference's timeline, in video seconds */
+const MY = i => TOP + i / 11 * (BOT - TOP);
+let PATH;
+function buildPath() { PATH = [
+  [1.93, 'down', TOP], [2.73, 'hold', TOP], [3.05, 'to', MY(1)], [3.3, 'to', MY(2.2)], [3.62, 'to', MY(3.3)], [3.9, 'to', MY(5)], [4.15, 'to', MY(6.4)],
+  [4.4, 'to', MY(8)], [4.62, 'to', MY(9.6)], [4.85, 'to', BOT], [5.05, 'to', BOT + 26], [5.33, 'up', BOT + 26],
+  [7.2, 'down', BOT], [7.45, 'hold', BOT], [7.8, 'to', MY(9.4)], [8.1, 'to', MY(7.6)], [8.4, 'to', MY(5.6)], [8.7, 'to', MY(3.6)], [9.0, 'to', MY(1.6)], [9.33, 'to', TOP], [9.8, 'up', TOP],
+]; }
+buildPath();
+let demo = null;
+function startDemo(withVideo) {
+  reset(); demo = { t: 0, video: withVideo, k: 0 };
+  if (withVideo && !vid.error) { vid.currentTime = 0; vid.playbackRate = rate; vid.play().catch(() => {}); }
+}
+function demoTick(dt) {
+  if (!demo) return;
+  demo.t = demo.video && !vid.error && !vid.paused ? vid.currentTime : demo.t + dt;
+  while (demo.k < PATH.length && PATH[demo.k][0] <= demo.t) {
+    const [, kind, y] = PATH[demo.k];
+    if (kind === 'down') { down(y, 330); }
+    if (kind === 'up') { up(); finger.classList.remove('on'); }
+    demo.k++;
+  }
+  if (touch) {
+    const prev = [...PATH.slice(0, demo.k)].reverse().find(p => p[1] !== 'up'), next = PATH[demo.k];
+    let y = prev ? prev[2] : TOP;
+    if (next && next[1] === 'to' && prev) { const u = Math.min(1, (demo.t - prev[0]) / (next[0] - prev[0])); y = prev[2] + (next[2] - prev[2]) * u; }
+    drag(y, 0);
+    const r = pillRect(); showFinger({ x: r.x - 6, y: y });
+  }
+  if (demo.t > 11.4) { demo = null; finger.classList.remove('on'); }
+}
+
+function reset() {
+  touch = null; swipe = null; demo = null; pending.length = 0;
+  for (const k in S) { S[k].v = S[k].t = k === 'pillY' ? TOP : 0; S[k].vel = 0; }
+  pill.innerHTML = ''; shown = -1; cur = null; setLabel(0, 0); S.w.v = S.w.t;
+  finger.classList.remove('on');
+}
+
+/* Tab = flat inner face, a convex arc (R) and a concave fillet (F) at each end: the screen edge bends in like the island.
+   Early in its growth the tab is blended with a wide, shallow wave, as in the reference. */
+const R = 11, F = 10, WAVE = 80;
+function tabDepth(z, r, f) {
+  if (z <= 0) return 1;
+  if (z <= r) return (f + Math.sqrt(Math.max(0, r * r - z * z))) / (r + f);
+  if (z <= r + f) { const q = z - r - f; return (f - Math.sqrt(Math.max(0, f * f - q * q))) / (r + f); }
+  return 0;
+}
+function dentPath(yc, e) {
+  if (e <= 0.002) return '';
+  const ec = Math.min(1, Math.max(0, e)), d = DEPTH * e;
+  const r = R, f = F, a = FLAT * ec;
+  const kk = Math.min(1, Math.max(0, (ec - 0.3) / 0.7)), k = kk * kk * (3 - 2 * kk);
+  const span = Math.max(a + r + f, WAVE * (1 - k) + (a + r + f) * k);
+  const y0 = yc - span, y1 = yc + span, pts = [`M376 ${y0.toFixed(1)}`];
+  for (let y = y0; y <= y1 + 0.01; y += 1) {
+    const dy = Math.abs(y - yc), wave = dy < WAVE ? 0.5 * (1 + Math.cos(Math.PI * dy / WAVE)) : 0;
+    const tab = tabDepth(dy - a, r, f);
+    pts.push(`L${(375 - d * (wave * (1 - k) + tab * k)).toFixed(2)} ${y.toFixed(1)}`);
+  }
+  pts.push(`L376 ${y1.toFixed(1)}Z`);
+  return pts.join('');
+}
+
+let last = performance.now(), manual = false;
+function frame(now) {
+  const real = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!manual) tick(real * rate);
+  requestAnimationFrame(frame);
+}
+window.__step = sec => { manual = true; for (let i = 0; i < Math.round(sec * 240); i++) tick(1 / 240); };
+function tick(dt) {
+  clock += dt;
+  for (let i = pending.length - 1; i >= 0; i--) if (pending[i].at <= clock) { const p = pending.splice(i, 1)[0]; p.fn(); }
+  demoTick(dt);
+  for (const k in S) step(S[k], dt);
+  rail.style.transform = `translateY(${-S.scroll.v}px)`;
+  const g = S.hold.v, s = REST + (1 - REST) * g, mr = M_REST + (M_HELD - M_REST) * g, w = S.w.v;
+  const cx = 375 - mr - w * s / 2;
+  pill.style.width = w + 'px';
+  pill.style.transform = `translate(${cx - w / 2}px, ${S.pillY.v - H / 2}px) scale(${s})`;
+  const fy = touch ? touch.y + touch.off : S.pillY.v;
+  const dy = Math.max(DENT_MIN, Math.min(DENT_MAX, opt.reduce ? S.pillY.v : fy));
+  dentP.setAttribute('d', dentPath(dy, opt.reduce ? Math.min(1, S.dent.v) : S.dent.v));
+}
+
+/* controls */
+$('both').onclick = () => startDemo(true);
+$('demo').onclick = () => { vid.pause(); startDemo(false); };
+$('slowBtn').onclick = () => {
+  rate = rate === 1 ? 0.25 : 1; $('slowBtn').setAttribute('aria-pressed', rate !== 1);
+  document.documentElement.style.setProperty('--rate', rate); vid.playbackRate = rate;
+};
+document.querySelectorAll('.tg[data-k]').forEach(b => b.onclick = () => {
+  const k = b.dataset.k; opt[k] = !opt[k]; b.setAttribute('aria-pressed', opt[k]);
+  m.classList.toggle('inkpill', opt.inkpill); m.classList.toggle('reduce', opt.reduce);
+});
+vid.addEventListener('error', () => { $('missing').hidden = false; });
+vid.addEventListener('ended', () => { if (demo) demo.video = false; });
+
+const picker = document.querySelector('.proto-picker'), hl = picker.querySelector('.proto-picker-highlight'), items = [...picker.querySelectorAll('.proto-picker-item')];
+function moveHL(el) { const r = el.getBoundingClientRect(), pr = picker.getBoundingClientRect(); hl.style.width = r.width + 'px'; hl.style.transform = `translateX(${r.left - pr.left}px)`; }
+function useSkin(el) {
+  items.forEach(i => { i.removeAttribute('data-active'); i.removeAttribute('aria-current'); });
+  el.setAttribute('data-active', ''); el.setAttribute('aria-current', 'true'); moveHL(el);
+  skin = el.dataset.skin; m.classList.toggle('ref', skin === 'ref'); vid.pause();
+  TOP = skin === 'ref' ? 126 : 236; BOT = skin === 'ref' ? 690 : 700; buildPath(); reset();
+}
+items.forEach(i => i.onclick = () => useSkin(i));
+window.addEventListener('keydown', e => { if (e.target.closest('textarea')) return; const n = Number(e.key); if (n >= 1 && n <= items.length) useSkin(items[n - 1]); if (e.key === ' ') { e.preventDefault(); startDemo(true); } });
+
+function fit() {
+  const avail = Math.max(320, innerHeight - 150), stageW = $('stage').clientWidth;
+  const two = stageW > 560;
+  const sc = Math.max(0.35, Math.min(0.9, avail / 832, two ? (stageW - 24) / (395 + 832 * 720 / 1280) : (stageW - 4) / 395));
+  const box = document.querySelector('.phonebox');
+  box.style.width = 395 * sc + 'px'; box.style.height = 832 * sc + 'px';
+  box.querySelector('.phone').style.transform = `scale(${sc})`;
+  const rb = $('refbox'); rb.style.height = 832 * sc + 'px'; rb.style.width = 832 * sc * 720 / 1280 + 'px';
+}
+addEventListener('resize', fit); fit();
+window.__demo = (withVideo, r) => { if (r) { rate = r; document.documentElement.style.setProperty('--rate', r); vid.playbackRate = r; } startDemo(withVideo); };
+window.__skin = s => useSkin(items.find(i => i.dataset.skin === s));
+reset(); requestAnimationFrame(frame);
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
+  reset(); moveHL(picker.querySelector('[data-active]'));
+  requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+});
+</script>
+</body>
+</html>

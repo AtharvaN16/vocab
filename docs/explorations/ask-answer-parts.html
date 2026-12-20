@@ -249,6 +249,7 @@ button.fu { font: inherit; border: 0; background: none; padding: 0; cursor: poin
 .phone[data-look="light"] { --hl: #cbcbcb; --cctl: #d5d5d5; --tileDim: #ededed;
   --rT: #ffffff; --rB: #f1f1f1; --rEdge: rgba(0,0,0,.14); --rHi: rgba(255,255,255,.85); --rDrop: rgba(0,0,0,.08); }
 .aside-ref { font-size: 12.5px; color: var(--muted); }
+#segCmp[hidden] { display: none; }
 .aside-ref a { color: inherit; }
 
 /* shared: the one-line answer, like a definition */
@@ -379,6 +380,51 @@ button.rw.dim .wd, button.rw.dim em { color: var(--ink4); }
 .nb { white-space: nowrap; }
 .rk.ik { display: inline-block; vertical-align: -5px; margin-left: 8px; }
 
+/* Page quiz: the answer writes into the blank; meanings write in under the pills */
+.qb { position: relative; display: inline-grid; vertical-align: baseline; margin: 0 1px; }
+.qb > span { grid-area: 1 / 1; white-space: pre; }
+.qg { visibility: hidden; }
+.qb::after { content: ""; position: absolute; left: 0; right: 0; bottom: 4px; height: 3px; border-radius: 2px; background: var(--ink4); transition: opacity .2s var(--ease-out); }
+.qb.filled::after { opacity: 0; }
+.qb.filled + .qpend { display: none; }
+.qa .qt { color: var(--ink); font-weight: 500; }
+.qa { color: var(--gink); font-weight: 600; }
+.qmean { display: flex; flex-direction: column; gap: 16px; margin-top: 22px; }
+.qmean:empty { display: none; }
+.qmw { font-size: 17px; font-weight: 600; line-height: 22px; letter-spacing: -.2px; }
+.qmw.right { color: var(--gink); } .qmw.wrong { color: var(--rink); }
+.qmt { margin-top: 2px; font-size: 20px; font-weight: 500; line-height: 26px; letter-spacing: -.3px; color: var(--ink2); }
+.ans.on .pre .w { opacity: 0; transform: translateY(6px); filter: blur(5px); transition: none; }
+.rp.go:not([hidden]) { animation: goIn .3s var(--ease-out) .25s both; }
+@keyframes goIn { from { opacity: 0; filter: blur(2px); } }
+
+/* Page examples: the word in plain ink (no fill), raised + key at the end */
+.le .tx .wk { color: var(--ink); }
+.le .tx .rk.ik { vertical-align: -4px; }
+
+/* Page compare: small forming cards (CardFace: title, closest definition), raised + key top right */
+.fcards { display: flex; gap: 12px; margin: 0 -36px; padding: 2px 36px 6px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 36px; scrollbar-width: none; }
+.fcards::-webkit-scrollbar { display: none; }
+.fcard { position: relative; flex: none; width: 236px; min-height: 236px; padding: 24px 22px; border-radius: 28px; scroll-snap-align: start;
+  background: radial-gradient(120% 90% at 18% 12%, var(--pool), transparent 70%), var(--card); }
+.fcard .ct { padding-right: 34px; font-size: 26px; font-weight: 700; line-height: 31px; letter-spacing: -.5px; color: var(--ink); }
+.fcard .cd { margin-top: 18px; font-size: 21px; font-weight: 600; line-height: 26px; letter-spacing: -.4px; color: var(--ink3); }
+.fcard .rk { position: absolute; top: 18px; right: 18px; }
+.fcards.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; padding: 0; overflow: visible; }
+.fcards.grid .fcard { width: auto; min-height: 176px; padding: 16px; border-radius: 24px; display: flex; flex-direction: column; justify-content: flex-end; }
+.fcards.grid .ct { padding-right: 0; font-size: 20px; line-height: 24px; letter-spacing: -.3px; }
+.fcards.grid .cd { margin-top: 6px; font-size: 15px; line-height: 19px; letter-spacing: -.2px; }
+.fcards.grid .rk { top: 12px; right: 12px; }
+.phone { --pool: rgba(255,255,255,.05); }
+.phone[data-look="light"] { --pool: rgba(255,255,255,.5); }
+
+/* Page origin: the word page's origin section */
+.orx { font-size: 22px; font-weight: 500; line-height: 28px; letter-spacing: -.3px; color: var(--ink3); }
+.orx b { color: var(--ink); font-weight: 600; }
+.orr { margin-top: 40px; font-size: 15px; line-height: 18px; color: var(--ink4); }
+.bflow { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.bflow .bp { margin-top: 0; }
+
 @media (prefers-reduced-motion: reduce) { .fstep { transition: none !important; transform: none !important; filter: none !important; }
   .ar.rpw { transition: opacity .2s ease-in-out !important; filter: none !important; } }
 </style>
@@ -399,6 +445,7 @@ button.rw.dim .wd, button.rw.dim em { color: var(--ink4); }
   <h1 class="vname" id="vname"></h1>
   <p class="rule" id="axis"></p>
   <p class="aside-ref" id="ref"></p>
+  <div class="seg" id="segCmp" hidden><button data-v="row">Carousel</button><button data-v="grid">Grid</button></div>
   <div class="num" style="margin-top:6px">On a word</div>
   <div class="seg" id="segWord"></div>
   <div class="num">Open question</div>
@@ -430,9 +477,12 @@ const PLUS = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-
 const TICK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>';
 
 const QUIZ = [
-  { prompt: 'The board stayed ___ about the merger, even after the audit.', options: ['Sanguine', 'Sullen', 'Sanguinary', 'Skittish'], answer: 0, why: 'Calm hope despite a reason to worry.' },
-  { prompt: 'Which is closest in meaning to sanguine?', options: ['Anxious', 'Confident', 'Indifferent', 'Bloody'], answer: 1, why: 'Sanguinary means bloody. Sanguine means confidently hopeful.' },
-  { prompt: 'Which is its opposite?', options: ['Buoyant', 'Assured', 'Despondent', 'Cheerful'], answer: 2, why: 'Despondent is hope already lost.' }];
+  { prompt: 'The board stayed ___ about the merger, even after the audit.', options: ['Sanguine', 'Sullen', 'Sanguinary', 'Skittish'], answer: 0, why: 'Calm hope despite a reason to worry.',
+    means: ['Hopeful and confident, even when things look bad', 'Bad-tempered and silent', 'Bloodthirsty, or full of bloodshed', 'Nervous and easily startled'] },
+  { prompt: 'Sanguine is closest in meaning to ___.', options: ['Anxious', 'Confident', 'Indifferent', 'Bloody'], answer: 1, why: 'Sanguinary means bloody. Sanguine means confidently hopeful.',
+    means: ['Worried about what might happen', 'Sure that things will go well', 'Not caring either way', 'Covered in, or involving, blood'] },
+  { prompt: 'The opposite of sanguine is ___.', options: ['Buoyant', 'Assured', 'Despondent', 'Cheerful'], answer: 2, why: 'Despondent is hope already lost.',
+    means: ['Cheerful, and quick to bounce back', 'Calmly sure of yourself', 'Low in spirits, with hope already lost', 'Noticeably happy'] }];
 
 /* prose/now/lines feed Now (today's rules, unchanged); lead + parts feed Page, Rows and Focus */
 const SC = {
@@ -444,7 +494,7 @@ const SC = {
   compare: { group: 'word', label: 'Compare', q: 'How is it different from its closest synonyms?',
     lead: '**Sanguine** is calm hope that has already weighed the odds.',
     prose: ['[[Optimistic]] is the plain, everyday word. [[Buoyant]] adds a lightness that bounces back after a setback. [[Upbeat]] is casual, more a tone than a belief. [[Hopeful]] is softer and still admits doubt.'],
-    parts: [{ t: 'words', label: 'Closest words', items: [{ w: 'Optimistic', g: 'The plain, everyday word' }, { w: 'Buoyant', g: 'Light, and bounces back after a setback' }, { w: 'Upbeat', g: 'Casual; a tone more than a belief' }, { w: 'Hopeful', g: 'Softer; still admits doubt' }] }] },
+    parts: [{ t: 'words', label: 'Closest words', items: [{ w: 'Optimistic', g: 'The plain, everyday word', d: 'Expecting things to turn out well' }, { w: 'Buoyant', g: 'Light, and bounces back after a setback', d: 'Cheerful, and quick to bounce back' }, { w: 'Upbeat', g: 'Casual; a tone more than a belief', d: 'Cheerful and positive in tone' }, { w: 'Hopeful', g: 'Softer; still admits doubt', d: 'Wanting something, still unsure it will come' }] }] },
   sentences: { group: 'word', label: 'Sentences', q: 'Give me three sentences that use it well.',
     prose: ['1. Despite the forecast, the farmers stayed **sanguine** about the harvest. {{add}}', '2. He took a **sanguine** view of the merger, betting the teams would mesh. {{add}}', '3. Investors were less **sanguine** once the second-quarter figures arrived. {{add}}'],
     parts: [{ t: 'ex', label: 'Examples', items: ['Despite the forecast, the farmers stayed **sanguine** about the harvest.', 'He took a **sanguine** view of the merger, betting the teams would mesh.', 'Investors were less **sanguine** once the second-quarter figures arrived.'] }] },
@@ -452,6 +502,7 @@ const SC = {
     prose: ['Which word fits? “The board stayed ___ about the merger, even after the audit.”', 'a. Sanguine', 'b. Sullen', 'c. Sanguinary', 'd. Skittish', 'a. Calm hope despite a reason to worry.'] },
   origin: { group: 'word', label: 'Origin', q: 'Where does it come from?',
     lead: 'From Latin **sanguis**, blood.',
+    detail: { text: 'From Latin *sanguis*, blood, by way of Old French *sanguin*, blood-red. Medieval medicine held that a body ruled by blood was ruddy and cheerful, so the word came to mean hopeful.', roots: ['sanguinary', 'exsanguinate', 'consanguinity'] },
     prose: ['Medieval medicine held that a body ruled by blood was ruddy and cheerful, so the word came to mean hopeful. It reached English in the 1300s through Old French **sanguin**, blood-red.', 'Same root: [[sanguinary]], bloodthirsty, and [[exsanguinate]], to drain of blood.'],
     parts: [{ t: 'notes', label: 'Etymology', items: [{ h: 'Latin', x: '**Sanguis**, blood' }, { h: 'Old French', x: '**Sanguin**, blood-red' }, { h: 'English, 1300s', x: 'Ruddy, then hopeful: medieval medicine held that a body ruled by blood was cheerful' }] },
             { t: 'words', label: 'Same root', items: [{ w: 'Sanguinary', g: 'Bloodthirsty' }, { w: 'Exsanguinate', g: 'To drain of blood' }] }] },
@@ -479,7 +530,7 @@ const NEXT = { use: ['compare', 'sentences'], compare: ['sentences', 'quiz'], se
 const MB = 'https://mobbin.com/screens/';
 const VARIANTS = [
   { name: 'Now', axis: 'Today, as shipped.' },
-  { name: 'Page', axis: 'Built like the word page: small labels, lettered lines, the word highlighted in examples, and the word page’s + Add on each thing you can save. Quiz answers are the edit-mode redo pills.',
+  { name: 'Page', axis: 'Built like the word page: small labels and lettered lines. Examples end in the raised + key, the word in full ink. Closest words are small forming cards. Origin is the word page’s origin section. Quiz answers are the edit-mode redo pills.',
     ref: [['Speak dictionary sheet', MB + '6cda687c-0218-4908-9d4c-86fa22cfc242']] },
   { name: 'Rows', axis: 'Everything you can save sits in a grey row with the raised plus key on the right. Tips stay plain text. Quiz answers are rows too.',
     ref: [['Hypelist', MB + '16417417-ba63-44e6-8252-ff0e4a5a3aeb'], ['Speak', MB + '6cda687c-0218-4908-9d4c-86fa22cfc242']] },
@@ -528,27 +579,76 @@ function paintAdd(el, on) {
   const name = el.getAttribute('aria-label').replace(/^(Add|Added) /, '');
   el.setAttribute('aria-label', (on ? 'Added ' : 'Add ') + name);
   if (el.classList.contains('ta')) el.innerHTML = on ? TICK + 'Added' : PLUS + 'Add';
-  if (el.classList.contains('bp')) el.lastElementChild.textContent = on ? 'Added' : 'Add';
+  if (el.classList.contains('bp') && !el.closest('.bflow')) el.lastElementChild.textContent = on ? 'Added' : 'Add';
 }
 
 /* ---------- Page ---------- */
 function pageItem(g, gi, it, i) {
   const k = keyOf(g, gi, it, i);
   if (g.t === 'words') return `<div class="wl"><span class="wd">${esc(it.w)}</span>${addText(k, it.w)}</div><div class="gl">${esc(it.g)}</div>`;
-  if (g.t === 'ex') return `<div class="tx">${quote(it)}</div>${addText(k, 'example')}`;
+  if (g.t === 'ex') return `<div class="tx">${endKey(inkWord(`“${it}”`), k)}</div>`;
   return it.h ? `<div class="wd">${esc(it.h)}</div><div class="gl">${rich(it.x)}</div>` : `<div class="tx">${rich(it.x)}</div>`;
+}
+const inkWord = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<span class="wk">$1</span>').replace(/~~([^~]+)~~/g, '<s>$1</s>');
+function endKey(html, k) {
+  const on = S.added.has(k);
+  let cut = -1, inTag = false;
+  for (let i = 0; i < html.length; i++) { const c = html[i]; if (c === '<') inTag = true; else if (c === '>') inTag = false; else if (c === ' ' && !inTag) cut = i; }
+  return `${html.slice(0, cut + 1)}<span class="nb">${html.slice(cut + 1)}<button class="rk ik${on ? ' added' : ''}" data-act="add" data-k="${esc(k)}" aria-label="${on ? 'Added' : 'Add'} example"><span class="rz"></span></button></span>`;
+}
+let cmpLayout = 'row';
+function cardsPage(g, gi) {
+  return `<div class="grp"><div class="ar lab">${esc(g.label)}</div><div class="fcards${cmpLayout === 'grid' ? ' grid' : ''}">${g.items.map((it, i) =>
+    `<div class="ar fcard"><div class="ct">${esc(it.w)}</div><div class="cd">${esc(it.d || it.g)}</div>${rowKey(keyOf(g, gi, it, i), it.w)}</div>`).join('')}</div></div>`;
+}
+function originPage(o) {
+  const text = esc(o.text).replace(/\*([^*]+)\*/g, '<b>$1</b>');
+  return `<div class="ar orx">${text}</div><div class="ar orr">Same root</div><div class="bflow">${o.roots.map(w => `<span class="ar">${bigAdd(w, w).replace('</span><span>Add</span>', `</span><span>${esc(w)}</span>`).replace('</span><span>Added</span>', `</span><span>${esc(w)}</span>`)}</span>`).join('')}</div>`;
 }
 function renderPage(sc) {
   if (sc.quiz) return `<div class="qbody" id="qbody">${quizPage()}</div>`;
-  return lead(sc) + sc.parts.map((g, gi) => `<div class="grp"><div class="ar lab">${esc(g.label)}</div>${g.items.map((it, i) =>
+  if (sc.detail) return originPage(sc.detail);
+  return lead(sc) + sc.parts.map((g, gi) => g.t === 'words' && S.sc === 'compare' ? cardsPage(g, gi) : `<div class="grp"><div class="ar lab">${esc(g.label)}</div>${g.items.map((it, i) =>
     `<div class="ar le"><em>(${LET[i]})</em><div>${pageItem(g, gi, it, i)}</div></div>`).join('')}</div>`).join('');
 }
 function quizState(j) { const q = QUIZ[QZ.i], p = QZ.picked; return p == null ? '' : j === q.answer ? 'right' : j === p ? 'wrong' : 'dim'; }
-function quizPage() {
+/* the blank is as wide as the longest option, so filling it never moves the line */
+function blankHTML(q, filled) {
+  const ghosts = q.options.map(o => `<span class="qg">${esc(o.toLowerCase())}</span>`).join('');
+  return `<span class="qb${filled ? ' filled' : ''}" id="qb">${ghosts}<span class="qa">${filled ? esc(q.options[q.answer].toLowerCase()) + tailHTML(q) : ''}</span></span>`;
+}
+/* a full stop right after the blank joins the word once it's filled, so no gap opens before it */
+const tailOf = q => (q.prompt.split('___')[1] || '').match(/^[.,;:?!]*/)[0];
+const tailHTML = q => tailOf(q) ? `<span class="qt">${esc(tailOf(q))}</span>` : '';
+const letters = w => [...w].map(c => `<span class="w">${esc(c)}</span>`).join('');
+function meaningsHTML(q, p) {
+  const one = (j, cls) => `<div class="qm"><div class="qmw ${cls}">${words(q.options[j])}</div><div class="qmt">${words(q.means[j])}</div></div>`;
+  return p === q.answer ? one(p, 'right') : one(q.answer, 'right') + one(p, 'wrong');
+}
+/* the word page's write-in: each word fades up 6px out of a 5px blur, 0.02s apart */
+function writeIn(el, start, step) {
+  const ws = [...el.querySelectorAll('.w')];
+  ws.forEach((w, i) => w.style.setProperty('--d', (reduce ? 0 : start + i * step).toFixed(3) + 's'));
+  el.classList.add('pre'); void el.offsetWidth; el.classList.remove('pre');
+}
+function revealAnswer(box) {
   const q = QUIZ[QZ.i], p = QZ.picked;
-  return `<div class="ar"><div class="qcount">${QZ.i + 1} of ${QUIZ.length}</div><div class="lead2">${rich(q.prompt.replace('___', '______'))}</div></div>
+  const qb = box.querySelector('#qb'), qa = qb.querySelector('.qa');
+  qa.innerHTML = letters(q.options[q.answer].toLowerCase()) + tailHTML(q);
+  qb.classList.add('filled');
+  writeIn(qa, .06, .025);
+  const m = box.querySelector('.qmean');
+  m.innerHTML = meaningsHTML(q, p);
+  writeIn(m, .22, .02);
+  const sc = $('scroll'), over = m.getBoundingClientRect().bottom + 70 - sc.getBoundingClientRect().bottom;
+  if (over > 0) sc.scrollTo({ top: sc.scrollTop + over / (parseFloat(getComputedStyle($('phone')).transform.split(',')[3]) || 1), behavior: reduce ? 'auto' : 'smooth' });
+}
+function quizPage() {
+  const q = QUIZ[QZ.i], p = QZ.picked, [before, after] = q.prompt.split('___');
+  const t = tailOf(q), rest = (after || '').slice(t.length);
+  return `<div class="ar"><div class="qcount">${QZ.i + 1} of ${QUIZ.length}</div><div class="lead2">${esc(before)}${blankHTML(q, p != null)}${t ? `<span class="qpend">${esc(t)}</span>` : ''}${esc(rest)}</div></div>
     <div class="rpills">${q.options.map((o, j) => `<span class="ar rpw"><button class="rp ${quizState(j)}" data-act="pick" data-j="${j}">${esc(o)}</button></span>`).join('')}</div>
-    <div class="why ${p != null ? 'show' : ''}">${esc(q.why)}</div>
+    <div class="qmean">${p != null ? meaningsHTML(q, p) : ''}</div>
     <span class="ar rpw nx"><button class="rp go" data-act="next"${p == null ? ' hidden' : ''}>${QZ.i < QUIZ.length - 1 ? 'Next question' : 'Start again'}</button></span>`;
 }
 /* pills enter like RedoPills: fade + 2px blur, 0.5s, 0.1s lead, gaps 0/.05/.09/.12/.14 */
@@ -682,6 +782,8 @@ function shell() {
 }
 
 function syncAside() {
+  $('segCmp').hidden = !(v === 1 && S.sc === 'compare');
+  $('segCmp').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === cmpLayout)));
   [$('segWord'), $('segOpen')].forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.sc))));
   const n = v === 0 ? document.querySelectorAll('#ans .added').length : S.added.size;
   $('added').textContent = n ? `${n} added in this answer` : 'Tap Add to save a word or example';
@@ -747,7 +849,7 @@ function onClick(e) {
     if (v !== 1) { $('qbody').innerHTML = QUIZR[v](); return; }
     const box = $('qbody');
     box.querySelectorAll('[data-act=pick]').forEach(el => el.classList.add(quizState(+el.dataset.j)));
-    box.querySelector('.why').classList.add('show');
+    revealAnswer(box);
     box.querySelector('[data-act=next]').hidden = false;
   }
   else if (act === 'next') nextQuestion();
@@ -840,6 +942,15 @@ addEventListener('resize', fit); fit();
 
 const params = new URLSearchParams(location.search);
 if (SC[params.get('s')]) S.sc = params.get('s');
+if (params.get('cmp') === 'grid') cmpLayout = 'grid';
+$('segCmp').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.v === cmpLayout) return;
+  cmpLayout = b.dataset.v;
+  const url = new URL(location); url.searchParams.set('cmp', cmpLayout); history.replaceState(null, '', url);
+  syncAside();
+  const box = document.querySelector('#ans .fcards'); if (!box) return;
+  box.classList.add('swap'); box.classList.toggle('grid', cmpLayout === 'grid'); box.classList.remove('swap');
+});
 let look = params.get('look') === 'light' ? 'light' : 'dark';
 $('phone').dataset.look = look;
 const seg = $('segLook'), syncSeg = () => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === look)));

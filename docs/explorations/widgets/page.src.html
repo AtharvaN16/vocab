@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rune widgets</title>
+<style>
+:root { --fg:#ededed; --bg:#111111; --muted:#9a9a9a; --line:rgba(127,127,127,.28); color-scheme: dark;
+  --ink:#f5f5f5; --ink2:#cccccc; --ink3:#999999; --ink4:#6b6b6b; --ink5:#424242;
+  --control:#292929; --cardControl:#383838;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 16px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 760px; margin: 0 auto; display: grid; grid-template-columns: 220px auto; gap: 40px; align-items: start; justify-content: center; }
+@media (max-width: 720px) { main { grid-template-columns: 1fr; justify-items: center; gap: 24px; } aside { width: 100%; max-width: 420px; position: static !important; } }
+aside { position: sticky; top: 32px; display: flex; flex-direction: column; gap: 14px; }
+h1 { font-size: 15px; font-weight: 600; margin: 0; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button, .opts button, .small { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.opts { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.opts button { font-size: 13px; padding: 6px 10px; }
+.opts button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.opts button .star { margin-left: 6px; color: var(--fg); }
+.acts { display: flex; gap: 6px; }
+.small { border: 1px solid var(--line); }
+.small[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.picks { font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+.picks b { color: var(--fg); font-weight: 600; }
+.notes { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; resize: vertical; min-height: 64px; width: 100%; }
+.notes::placeholder { color: var(--muted); }
+.moretext { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 0; padding-left: 16px; }
+.moretext[hidden] { display: none; }
+
+.stage { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.phonebox { position: relative; }
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 56px; background: #0a0a0a; padding: 10px; transform-origin: top left;
+  box-shadow: inset 0 0 0 1.5px #2a2a2a; }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; user-select: none; -webkit-user-select: none;
+  font-family: -apple-system, "SF Pro Display", "SF Pro Text", system-ui, sans-serif; }
+.out { font-size: 13px; color: var(--muted); min-height: 18px; text-align: center; transition: opacity .2s var(--ease); }
+
+.scr { position: absolute; inset: 0; background: radial-gradient(120% 70% at 50% 0%, #1d1d22 0%, #0d0d10 60%, #070708 100%); }
+.notch { position: absolute; left: 83px; top: 0; width: 209px; height: 30px; background: #000; border-radius: 0 0 20px 20px; z-index: 5; }
+.time { position: absolute; left: 33px; top: 13px; font-size: 15px; font-weight: 600; color: #fff; letter-spacing: -.2px; }
+.batt { position: absolute; right: 26px; top: 17px; width: 24px; height: 11px; border: 1px solid rgba(255,255,255,.45); border-radius: 3.5px; padding: 1.5px; }
+.batt i { display: block; width: 70%; height: 100%; background: #fff; border-radius: 1.5px; }
+.ic { position: absolute; width: 60px; height: 60px; border-radius: 14px; background: #232327; }
+.ic.r { background-size: cover; }
+.dock { position: absolute; left: 8px; top: 712px; width: 359px; height: 92px; border-radius: 34px; background: rgba(120,120,128,.16); }
+.hi { position: absolute; left: 120px; bottom: 8px; width: 134px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.6); }
+.wl { position: absolute; font-size: 12px; color: rgba(255,255,255,.85); text-align: center; }
+
+.w { position: absolute; border-radius: 22px; overflow: hidden; color: var(--ink); background-color: #1c1c1c; background-image: var(--grain); background-size: 128px 128px; isolation: isolate; cursor: pointer; transition: filter .1s var(--ease); }
+.w.down { filter: brightness(.82); }
+.w .pool, .w .rim { position: absolute; inset: 0; pointer-events: none; }
+.w .rim { border-radius: inherit; padding: 1px; background: linear-gradient(135deg, rgba(255,255,255,.08), rgba(255,255,255,0) 40%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.c { position: absolute; pointer-events: none; display: flex; flex-direction: column; gap: 8px; will-change: transform, opacity, filter; }
+.word { font-weight: 700; white-space: nowrap; line-height: 1.12; color: var(--ink); hyphens: auto; -webkit-hyphens: auto; }
+.word.wrap { white-space: normal; }
+.def { font-weight: 600; color: var(--ink3); line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.ex { font-weight: 500; color: var(--ink4); line-height: 1.28; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.defs { display: flex; flex-direction: column; gap: 12px; }
+.ld { display: flex; gap: 6px; align-items: baseline; font-weight: 600; color: var(--ink3); line-height: 1.2; }
+.lm { font-weight: 400; color: var(--ink4); flex: none; }
+.hid { opacity: 0; }
+.count { position: absolute; top: 11px; left: 0; right: 0; text-align: center; font-size: 12px; font-weight: 500; color: var(--ink4); pointer-events: none; }
+
+.key { position: absolute; width: 32px; height: 32px; border-radius: 16px; background: var(--cardControl); color: var(--ink2); border: 0; padding: 0; display: grid; place-items: center; cursor: pointer; transition: opacity .1s var(--ease); }
+.key::after { content: ""; position: absolute; inset: -6px; }
+.key svg { width: 15px; height: 15px; }
+.key:active, .cap:active, .tile:active { opacity: .6; }
+.row { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 32px; }
+.layer { position: absolute; inset: 0; display: flex; gap: 6px; opacity: 0; pointer-events: none; transition: opacity 140ms var(--ease); }
+.layer.on { opacity: 1; pointer-events: auto; transition-duration: 200ms; }
+.cap { flex: 1; height: 32px; border-radius: 16px; border: 0; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity .1s var(--ease); }
+.cap.n { background: var(--cardControl); color: var(--ink); }
+.cap.again { background: #3C2220; color: #FF453A; }
+.cap.hard { background: #3C2E19; color: #FF9F0A; }
+.cap.good { background: #1F3524; color: #30D158; }
+.dots { position: absolute; bottom: 18.5px; left: 0; right: 0; display: flex; justify-content: center; gap: 7px; pointer-events: none; }
+.dots i { display: block; width: 7px; height: 7px; border-radius: 4px; background: var(--ink5); transition: width .2s var(--ease), background-color .2s var(--ease); }
+.dots i.on { width: 22px; background: var(--ink); }
+
+.skey { position: absolute; width: 72px; height: 72px; border-radius: 21px; display: grid; place-items: center; color: #000;
+  background: linear-gradient(180deg, #fbfbfb, #e7e7e7);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), inset 0 -1px 0 rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.3), 0 1px 1px rgba(0,0,0,.4), 0 2px 3px rgba(0,0,0,.35); }
+.skey svg { width: 24px; height: 24px; }
+.field { position: absolute; left: 16px; top: 16px; right: 16px; display: flex; align-items: center; gap: 9px; color: var(--ink4); font-size: 24px; font-weight: 600; letter-spacing: -.3px; }
+.field svg { width: 22px; height: 22px; flex: none; }
+.tile { position: absolute; top: 6px; bottom: 6px; border-radius: 16px; background: var(--control); border: 0; padding: 0; cursor: pointer; transition: opacity .1s var(--ease); }
+.tile .g { position: absolute; left: 14px; top: 14px; width: 26px; height: 26px; color: var(--ink2); }
+.tile .g svg { width: 100%; height: 100%; display: block; }
+.key, .row, .dots { z-index: 2; }
+.tile .t { position: absolute; left: 14px; bottom: 12px; font-size: 17px; font-weight: 600; color: var(--ink); letter-spacing: -.2px; }
+
+.ldate { position: absolute; top: 64px; left: 0; right: 0; text-align: center; font-size: 19px; font-weight: 600; color: rgba(255,255,255,.82); }
+.lclock { position: absolute; top: 84px; left: 0; right: 0; text-align: center; font-size: 92px; font-weight: 600; letter-spacing: -2px; color: rgba(255,255,255,.92); line-height: 1.05; }
+.acc { position: absolute; top: 206px; height: 68px; color: #fff; cursor: pointer; }
+.acc.circ { width: 68px; border-radius: 34px; background: rgba(255,255,255,.16); display: grid; place-items: center; }
+.acc.circ svg { width: 28px; height: 28px; }
+.acc.rect { width: 172px; padding: 8px 2px; }
+.acc.rect b { display: block; font-size: 17px; font-weight: 700; }
+.acc.rect span { display: block; font-size: 14px; font-weight: 500; color: rgba(255,255,255,.7); margin-top: 2px; }
+.lbtn { position: absolute; bottom: 44px; width: 50px; height: 50px; border-radius: 25px; background: rgba(255,255,255,.14); color: #fff; display: grid; place-items: center; border: 0; padding: 0; cursor: pointer; }
+.lbtn svg { width: 22px; height: 22px; }
+.lbtn:active, .acc:active { opacity: .6; }
+</style>
+</head>
+<body>
+<main>
+  <aside>
+    <h1>Widgets</h1>
+    <div class="seg" id="tabs"></div>
+    <div class="num">Layout</div>
+    <div class="opts" id="opts"></div>
+    <div class="acts">
+      <button class="small" id="pick" aria-pressed="false">Pick</button>
+      <button class="small" id="reset">Reset</button>
+    </div>
+    <div class="picks" id="picks"></div>
+    <textarea class="notes" id="notes" placeholder="Notes"></textarea>
+    <div class="acts"><button class="small" id="moreBtn" aria-expanded="false">More</button></div>
+    <ul class="moretext" id="more" hidden>
+      <li>Widgets take taps only. No swipes, no typing.</li>
+      <li>Taps here wait 0.2s, roughly like a real widget.</li>
+      <li>Grey squares stand in for other apps.</li>
+    </ul>
+  </aside>
+  <div class="stage">
+    <div class="phonebox" id="box"><div class="phone" id="phone"><div class="screen" id="screen"></div></div></div>
+    <div class="out" id="out"></div>
+  </div>
+</main>
+
+<script>
+const IMG = __IMG__;
+document.documentElement.style.setProperty('--grain', `url(${IMG.grain})`);
+
+const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
+const DELAY = 200;
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+const $ = (s, r = document) => r.querySelector(s);
+
+const WORDS = [
+  { w: 'Lacuna', d: ['A gap or missing part, especially in a text or an argument.', 'A small cavity in bone or tissue.'], e: 'The diary has a lacuna of three years.' },
+  { w: 'Sonorous', d: ['Deep and full in sound.', 'Grand and impressive in style.'], e: 'Her sonorous voice filled the hall.' },
+  { w: 'Perspicacious', d: ['Quick to notice and understand things.'], e: 'A perspicacious reader spots the twist early.' },
+  { w: 'Quotidian', d: ['Ordinary and everyday.', 'Happening every day.'], e: 'He wrote about quotidian things: rain, buses, bread.' },
+  { w: 'Limn', d: ['To describe or depict in words or paint.', 'To outline in clear detail.'], e: 'The essay limns a city at dawn.' },
+  { w: 'Ebullient', d: ['Cheerful and full of energy.', 'Boiling or bubbling up.'], e: 'The crowd was ebullient after the win.' },
+];
+
+const SVG = {
+  search: w => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>`,
+  mic: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>`,
+  next: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>`,
+  prev: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>`,
+  sparkle: `<svg viewBox="0 0 48 48"><defs><linearGradient id="sp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E0DBF0"/><stop offset="1" stop-color="#8677B4"/></linearGradient></defs><path fill="url(#sp)" d="M24 3A25.2 25.2 0 0 0 45 24A25.2 25.2 0 0 0 24 45A25.2 25.2 0 0 0 3 24A25.2 25.2 0 0 0 24 3Z"/></svg>`,
+  flash: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 3h8v4l-2 3v11h-4V10L8 7z"/><path d="M8 7h8"/></svg>`,
+  camera: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H7l1.5-2h7L17 7h2.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.5"/></svg>`,
+};
+
+const POOL = [1, .957, .844, .684, .5, .316, .156, .043, 0].map((s, i) => `rgba(255,255,255,${(0.05 * s).toFixed(4)}) ${i * 12.5}%`).join(', ');
+const SLOT = { small: [23, 60, 155, 155], medium: [23, 60, 329, 155], large: [23, 60, 329, 345] };
+const COLS = [27, 112, 197, 282];
+
+function home(kind, inner) {
+  const [x, y, w, h] = SLOT[kind];
+  const icons = kind === 'small' ? [[197, 60], [282, 60], [197, 155], [282, 155]] : [];
+  (kind === 'large' ? [440] : [250, 345]).forEach(yy => COLS.forEach(xx => icons.push([xx, yy])));
+  const runeAt = kind === 'large' ? 2 : icons.length - 3;
+  const R = 0.95 * Math.hypot(w, h);
+  return `<div class="scr"></div><div class="notch"></div><div class="time">9:41</div><div class="batt"><i></i></div>
+    ${icons.map(([a, b], i) => `<div class="ic${i === runeAt ? ' r' : ''}" style="left:${a}px;top:${b}px${i === runeAt ? `;background-image:url(${IMG.icon})` : ''}"></div>`).join('')}
+    <div class="w" id="w" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">
+      <div class="pool" style="background:radial-gradient(circle ${R.toFixed(1)}px at 20% 20%, ${POOL})"></div><div class="rim"></div>${inner}
+    </div>
+    <div class="wl" style="left:${x}px;top:${y + h + 6}px;width:${w}px">Rune</div>
+    <div class="dock"></div>${[32, 116, 200, 284].map(a => `<div class="ic" style="left:${a}px;top:728px"></div>`).join('')}
+    <div class="hi"></div>`;
+}
+
+function lockScreen(inner, leftGlyph, leftId) {
+  return `<div class="scr"></div><div class="notch"></div><div class="batt"><i></i></div>
+    <div class="ldate">Saturday 19 December</div><div class="lclock">9:41</div>${inner}
+    <button class="lbtn" id="${leftId || ''}" style="left:38px">${leftGlyph}</button>
+    <button class="lbtn" style="right:38px">${SVG.camera}</button><div class="hi"></div>`;
+}
+
+function track(size) { return (-0.6 * size / 44).toFixed(2); }
+
+function block(it, k, hideDef) {
+  const h = hideDef ? ' hid' : '';
+  let s = `<div class="word" data-size="${k.word}" style="font-size:${k.word}px;letter-spacing:${track(k.word)}px">${it.w}</div>`;
+  if (k.lettered) {
+    s += `<div class="defs${h}">` + it.d.map((d, i) => `<div class="ld" style="font-size:${k.def}px;letter-spacing:${(-0.3 * k.def / 30).toFixed(2)}px"><span class="lm" style="font-size:${Math.round(k.def * 17 / 28)}px">(${'abc'[i]})</span><span>${d}</span></div>`).join('') + `</div>`;
+  } else {
+    s += `<div class="def${h}" style="font-size:${k.def}px;letter-spacing:${(-0.3 * k.def / 30).toFixed(2)}px;-webkit-line-clamp:${k.lines}">${it.d[0]}</div>`;
+  }
+  if (k.ex) s += `<div class="ex${h}" style="font-size:${k.ex}px;${k.exInset ? `margin-right:${k.exInset}px;` : ''}${k.exGap ? `margin-top:${k.exGap}px` : ''}">“${it.e}”</div>`;
+  return s;
+}
+
+function doneBlock(k) {
+  return `<div class="word" data-size="${k.word}" style="font-size:${k.word}px;letter-spacing:${track(k.word)}px">Done for now</div>`;
+}
+
+function fit(root) {
+  root.querySelectorAll('.word').forEach(el => {
+    const base = +el.dataset.size;
+    let size = base;
+    el.classList.remove('wrap');
+    el.style.fontSize = size + 'px';
+    while (el.scrollWidth > el.clientWidth + 0.5 && size > base * 32 / 44) {
+      size -= 1;
+      el.style.fontSize = size + 'px';
+      el.style.letterSpacing = track(size) + 'px';
+    }
+    if (el.scrollWidth > el.clientWidth + 0.5) el.classList.add('wrap');
+  });
+}
+
+function freeze(el) {
+  const cs = getComputedStyle(el);
+  const o = cs.opacity, t = cs.transform, f = cs.filter;
+  el.getAnimations().forEach(a => a.cancel());
+  el.style.opacity = o;
+  el.style.transform = t === 'none' ? '' : t;
+  el.style.filter = f === 'none' ? '' : f;
+}
+
+function place(host, html, animate, dir) {
+  host.querySelectorAll('.c').forEach(old => {
+    if (old.dataset.leaving) return;
+    old.dataset.leaving = '1';
+    if (!animate) { old.remove(); return; }
+    freeze(old);
+    const to = RM.matches ? [{ opacity: 0 }] : [{ opacity: 0, transform: `translateX(${-12 * dir}px)`, filter: 'blur(4px)' }];
+    old.animate(to, { duration: 180, easing: EASE, fill: 'forwards' }).finished.then(() => old.remove(), () => {});
+  });
+  const el = document.createElement('div');
+  el.className = 'c';
+  el.style.cssText = host.dataset.box;
+  el.innerHTML = html;
+  host.appendChild(el);
+  fit(el);
+  if (animate) {
+    const from = RM.matches ? [{ opacity: 0 }, { opacity: 1 }]
+      : [{ opacity: 0, transform: `translateX(${16 * dir}px)`, filter: 'blur(4px)' }, { opacity: 1, transform: 'translateX(0px)', filter: 'blur(0px)' }];
+    el.animate(from, { duration: 340, delay: 60, easing: EASE, fill: 'backwards' });
+  }
+  return el;
+}
+
+function current(host) { return host.querySelector('.c:not([data-leaving])'); }
+
+function reveal(host) {
+  current(host).querySelectorAll('.hid').forEach(el => {
+    el.classList.remove('hid');
+    const from = RM.matches ? [{ opacity: 0 }, { opacity: 1 }]
+      : [{ opacity: 0, filter: 'blur(6px)', transform: 'translateY(8px)' }, { opacity: 1, filter: 'blur(0px)', transform: 'translateY(0px)' }];
+    el.animate(from, { duration: 320, easing: EASE });
+  });
+}
+
+function setRow(host, which) {
+  host.querySelectorAll('.layer').forEach(l => l.classList.toggle('on', l.dataset.l === which));
+}
+
+let busy = false;
+function tap(fn) {
+  if (busy) return;
+  busy = true;
+  setTimeout(() => { busy = false; fn(); }, DELAY);
+}
+
+let sayTimer;
+function say(t) {
+  const o = $('#out');
+  o.style.opacity = 0;
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => { o.textContent = t; o.style.opacity = 1; }, 120);
+}
+
+function pressable(w) {
+  w.addEventListener('pointerdown', e => { if (!e.target.closest('button')) w.classList.add('down'); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => w.addEventListener(ev, () => w.classList.remove('down')));
+}
+
+function words(scr, kind, k, box, keys) {
+  scr.innerHTML = home(kind, keys);
+  const w = $('#w', scr);
+  w.dataset.box = box;
+  pressable(w);
+  let i = 0;
+  const dots = () => w.querySelectorAll('.dots i').forEach((d, j) => d.classList.toggle('on', j === i));
+  place(w, block(WORDS[i], k), false);
+  dots();
+  const go = dir => tap(() => { i = (i + dir + WORDS.length) % WORDS.length; place(w, block(WORDS[i], k), true, dir); dots(); });
+  w.querySelector('[data-a=next]')?.addEventListener('click', e => { e.stopPropagation(); go(1); });
+  w.querySelector('[data-a=prev]')?.addEventListener('click', e => { e.stopPropagation(); go(-1); });
+  w.addEventListener('click', e => { if (!e.target.closest('button')) say(`Opens the word page for ${WORDS[i].w}`); });
+}
+
+function practice(scr, kind, k, box, grades) {
+  const labels = { again: 'Forgot', hard: 'Almost', good: 'Knew it' };
+  scr.innerHTML = home(kind, `<div class="count"></div>
+    <div class="row"><div class="layer on" data-l="show"><button class="cap n" data-a="show">Show</button></div>
+    <div class="layer" data-l="grades">${grades.map(g => `<button class="cap ${g}" data-g="${g}">${labels[g]}</button>`).join('')}</div></div>`);
+  const w = $('#w', scr);
+  w.dataset.box = box;
+  pressable(w);
+  const queue = Array.from({ length: 12 }, (_, n) => n % WORDS.length);
+  const count = () => { $('.count', w).textContent = queue.length ? `${queue.length} to study` : ''; };
+  count();
+  place(w, block(WORDS[queue[0]], k, true), false);
+  w.querySelector('[data-a=show]').addEventListener('click', e => {
+    e.stopPropagation();
+    tap(() => { reveal(w); setRow(w, 'grades'); });
+  });
+  w.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    tap(() => {
+      const it = queue.shift();
+      if (b.dataset.g === 'again') queue.push(it);
+      count();
+      if (!queue.length) { place(w, doneBlock(k), true, 1); setRow(w, 'none'); return; }
+      place(w, block(WORDS[queue[0]], k, true), true, 1);
+      setRow(w, 'show');
+    });
+  }));
+  w.addEventListener('click', e => { if (!e.target.closest('button')) say('Opens Study'); });
+}
+
+const BUILD = {
+  search: {
+    a: { label: 'Small key', run(scr) {
+      scr.innerHTML = home('small', `<div class="skey" style="left:41.5px;top:41.5px">${SVG.search(3)}</div>`);
+      const w = $('#w', scr); pressable(w);
+      w.addEventListener('click', () => say('Opens search, keyboard up'));
+    } },
+    b: { label: 'Medium field', run(scr) {
+      scr.innerHTML = home('medium', `<div class="field">${SVG.search(2.4)}<span>Search a word</span></div><button class="key" data-a="mic" style="right:6px;bottom:6px">${SVG.mic}</button>`);
+      const w = $('#w', scr); pressable(w);
+      w.querySelector('[data-a=mic]').addEventListener('click', e => { e.stopPropagation(); say('Opens search, dictation on'); });
+      w.addEventListener('click', e => { if (!e.target.closest('button')) say('Opens search, keyboard up'); });
+    } },
+    c: { label: 'Search and Ask', run(scr) {
+      scr.innerHTML = home('medium', `<button class="tile" data-a="s" style="left:6px;width:155.5px"><span class="g">${SVG.search(2.4)}</span><span class="t">Search</span></button>
+        <button class="tile" data-a="ai" style="right:6px;width:155.5px"><span class="g" style="color:inherit">${SVG.sparkle}</span><span class="t">Ask AI</span></button>`);
+      const w = $('#w', scr);
+      w.querySelector('[data-a=s]').addEventListener('click', () => say('Opens search, keyboard up'));
+      w.querySelector('[data-a=ai]').addEventListener('click', () => say('Opens Ask AI, keyboard up'));
+    } },
+    d: { label: 'Lock Screen', run(scr) {
+      scr.innerHTML = lockScreen(`<div class="acc circ" id="acc" style="left:153.5px">${SVG.search(2.2)}</div>`, SVG.search(2), 'ctl');
+      $('#acc', scr).addEventListener('click', () => say('Widget: opens search, keyboard up'));
+      $('#ctl', scr).addEventListener('click', () => say('Control (replaces the torch): opens search'));
+    } },
+  },
+  words: {
+    a: { label: 'Small', run(scr) {
+      words(scr, 'small', { word: 26, def: 15, lines: 3 }, 'left:16px;top:16px;right:16px;bottom:44px',
+        `<button class="key" data-a="next" style="right:6px;bottom:6px">${SVG.next}</button>`);
+    } },
+    b: { label: 'Medium with example', run(scr) {
+      words(scr, 'medium', { word: 28, def: 16, lines: 2, ex: 14, exInset: 64 }, 'left:16px;top:16px;right:16px;bottom:12px',
+        `<button class="key" data-a="prev" style="right:44px;bottom:6px">${SVG.prev}</button><button class="key" data-a="next" style="right:6px;bottom:6px">${SVG.next}</button>`);
+    } },
+    c: { label: 'Large with meanings', run(scr) {
+      words(scr, 'large', { word: 34, def: 19, lettered: true, ex: 16, exGap: 8 }, 'left:20px;top:22px;right:20px;bottom:50px',
+        `<button class="key" data-a="prev" style="left:6px;bottom:6px">${SVG.prev}</button><div class="dots">${WORDS.map(() => '<i></i>').join('')}</div><button class="key" data-a="next" style="right:6px;bottom:6px">${SVG.next}</button>`);
+    } },
+  },
+  practice: {
+    a: { label: 'Medium', run(scr) {
+      practice(scr, 'medium', { word: 28, def: 16, lines: 2 }, 'left:16px;top:32px;right:16px;bottom:44px', ['again', 'hard', 'good']);
+    } },
+    b: { label: 'Small', run(scr) {
+      practice(scr, 'small', { word: 24, def: 14, lines: 2 }, 'left:14px;top:32px;right:14px;bottom:44px', ['again', 'good']);
+    } },
+    c: { label: 'Large', run(scr) {
+      practice(scr, 'large', { word: 34, def: 19, lettered: true, ex: 16, exGap: 8 }, 'left:20px;top:38px;right:20px;bottom:50px', ['again', 'hard', 'good']);
+    } },
+    d: { label: 'Lock Screen', run(scr) {
+      scr.innerHTML = lockScreen(`<div class="acc rect" id="acc" style="left:101.5px"><b>Lacuna</b><span>12 to study</span></div>`, SVG.flash);
+      $('#acc', scr).addEventListener('click', () => say('Opens Study'));
+    } },
+  },
+};
+const TAB_NAMES = { search: 'Search', words: 'Words', practice: 'Practice' };
+
+let store = {};
+try { store = JSON.parse(localStorage.getItem('rune-widgets') || '{}'); } catch (e) {}
+const save = () => { try { localStorage.setItem('rune-widgets', JSON.stringify(store)); } catch (e) {} };
+store.picks = store.picks || {};
+let tab = store.tab || 'search';
+let opt = (store.opt && store.opt[tab]) || 'a';
+store.opt = store.opt || {};
+
+function renderSide() {
+  $('#tabs').innerHTML = Object.keys(BUILD).map(t => `<button data-t="${t}" aria-pressed="${t === tab}">${TAB_NAMES[t]}</button>`).join('');
+  $('#opts').innerHTML = Object.entries(BUILD[tab]).map(([l, o]) => `<button data-o="${l}" aria-pressed="${l === opt}">${l}. ${o.label}${store.picks[tab] === l ? '<span class="star">✓</span>' : ''}</button>`).join('');
+  $('#pick').setAttribute('aria-pressed', String(store.picks[tab] === opt));
+  $('#reset').style.visibility = tab === 'search' ? 'hidden' : 'visible';
+  const p = Object.keys(BUILD).filter(t => store.picks[t]).map(t => `${TAB_NAMES[t]}: <b>${store.picks[t]}. ${BUILD[t][store.picks[t]].label}</b>`);
+  $('#picks').innerHTML = p.join('<br>');
+}
+
+function show() {
+  busy = false;
+  $('#out').textContent = '';
+  BUILD[tab][opt].run($('#screen'));
+  renderSide();
+}
+
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  tab = b.dataset.t; opt = store.opt[tab] || 'a'; store.tab = tab; save(); show();
+});
+$('#opts').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  opt = b.dataset.o; store.opt[tab] = opt; save(); show();
+});
+$('#pick').addEventListener('click', () => {
+  if (store.picks[tab] === opt) delete store.picks[tab]; else store.picks[tab] = opt;
+  save(); renderSide();
+});
+$('#reset').addEventListener('click', show);
+$('#notes').value = store.notes || '';
+$('#notes').addEventListener('input', e => { store.notes = e.target.value; save(); });
+$('#moreBtn').addEventListener('click', e => {
+  const m = $('#more'); m.hidden = !m.hidden; e.target.setAttribute('aria-expanded', String(!m.hidden));
+});
+
+function scale() {
+  const narrow = innerWidth <= 720;
+  const k = narrow ? Math.min(1, (innerWidth - 32) / 395) : Math.max(0.62, Math.min(1, (innerHeight - 96) / 832));
+  $('#phone').style.transform = `scale(${k})`;
+  $('#box').style.width = 395 * k + 'px';
+  $('#box').style.height = 832 * k + 'px';
+}
+addEventListener('resize', scale);
+scale();
+show();
+</script>
+</body>
+</html>

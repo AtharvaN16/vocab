@@ -77,7 +77,7 @@ Revised with the user on 2026-12-14 ("collection pinch and long press on the tic
 **Files:**
 - Create: `app/Vocab/LessonCards.swift` (`@MainActor enum LessonCards { static let words: [Word]; static func gesture(for word: Word) -> DeckGesture?; static func contains(_ word: Word) -> Bool }`, matched by identity)
 - Modify: `app/Vocab/Models.swift` (`DeckScope.lessons`, its `title` "Lessons", `words(from:)` returns `LessonCards.words`), `app/Vocab/CollectionStack.swift` (`StackLead.lessons`; a "Lessons" tile last in `StackPage.tiles`), `app/Vocab/DeckView.swift`, and every other exhaustive switch over `DeckScope` or `StackLead` that the compiler finds
-- Create: `docs/adr/0031-gesture-lessons.md`, and add its README row
+- Create: `docs/adr/0032-gesture-lessons.md`, and add its README row
 
 **Interfaces:**
 - Consumes: `DeckGesture`, `LessonPlan` (Task A1).
@@ -93,7 +93,7 @@ Revised with the user on 2026-12-14 ("collection pinch and long press on the tic
   4. Pinch out, tap Lessons, tap All words, pinch back.
   5. Word list on Lessons: type, pick, close.
   6. Reduce Motion and VoiceOver.
-- [ ] **Step 5: ADR 0031 and commit:** "Deck: Lessons collection on first start (ADR 0031)". Ask the user to run `/review-animations`.
+- [ ] **Step 5: ADR 0032 and commit:** "Deck: Lessons collection on first start (ADR 0032)". Ask the user to run `/review-animations`.
 
 ---
 
@@ -170,4 +170,4 @@ Revised with the user on 2026-12-14 ("collection pinch and long press on the tic
   2. Scrolling past a stage pauses it.
   3. With Reduce Motion on, the stills step between key poses.
   4. "Show lessons again" lands on lesson 1.
-- [ ] **Step 5: ADR 0031.** Record why it uses Stageshow's model in SwiftUI and not videos (live parts, exact colours, no re-recording when the UI changes) and what the stage's rules are. Commit: "Menu: Gestures page with live gesture stages (ADR 0031)". Ask the user to run `/review-animations`.
+- [ ] **Step 5: ADR 0032.** Record why it uses Stageshow's model in SwiftUI and not videos (live parts, exact colours, no re-recording when the UI changes) and what the stage's rules are. Commit: "Menu: Gestures page with live gesture stages (ADR 0032)". Ask the user to run `/review-animations`.

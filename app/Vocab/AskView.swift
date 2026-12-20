@@ -44,6 +44,10 @@ struct AskView: View {
     @State private var stale = false
     @State private var askCount = 0
     @State private var pillStates: [String: PillState] = [:]
+    @State private var page = PageAnswer()
+    @State private var pageBase = 0
+    @State private var toaster = Toaster()
+    @Environment(\.modelContext) private var context
     @State private var job: GenerateJob?
     @State private var landedCount = 0
     @Query private var deck: [Word]
@@ -76,6 +80,14 @@ struct AskView: View {
         "Words for the smell after rain",
         "How do I sound confident without bragging?",
     ]
+    private static let wordFollowUps = [
+        "How would I use it in conversation?",
+        "How is it different from its closest synonyms?",
+        "Give me synonyms for it.",
+        "Give me three sentences that use it well.",
+        "Quiz me on it.",
+        "Where does it come from?",
+    ]
     private static let refinements = ["More literary", "One word only", "Less harsh", "More formal"]
     private static let subjectPresets = [
         "How would I use %@ in conversation?",
@@ -102,7 +114,11 @@ struct AskView: View {
     @State private var arrivalBase = 0
 
     private var followUps: [String] {
-        if word != nil { return presets.filter { $0 != asked } }
+        if word != nil {
+            let pool = Self.wordFollowUps
+            let at = pool.firstIndex { $0 == asked } ?? -1
+            return (1...3).map { pool[(at + $0 + pool.count) % pool.count] }
+        }
         if isFind { return Self.refinements }
         if subject != nil { return presets.filter { spelledOut($0) != asked } }
         return []
@@ -198,7 +214,7 @@ struct AskView: View {
             .accessibilityAction(named: act ?? "") { if failure == .noKey { onAddKey?() } else if let asked { ask(asked) } }
     }
 
-    private var thinking: Bool { answering && !revealing && candidates.isEmpty && error == nil }
+    private var thinking: Bool { answering && !revealing && candidates.isEmpty && page.isEmpty && error == nil }
 
     private var canSend: Bool { !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -230,6 +246,10 @@ struct AskView: View {
                                 if let failure {
                                     failureLine(failure)
                                         .transition(.blurFade)
+                                } else if !page.isEmpty {
+                                    PageAnswerView(page: page, base: pageBase, word: word?.text ?? subject ?? "",
+                                                   actions: pageActions)
+                                        .id(asked)
                                 } else if isFind, !candidates.isEmpty {
                                     candidateList
                                 } else if !tokens.isEmpty {
@@ -348,12 +368,14 @@ struct AskView: View {
             } else {
                 GenerateStage(job: job,
                               onLanded: {
+                                  if pillStates[job.tag.id] != .added { saveExample(job.tag.payload) }
                                   pillStates[job.tag.id] = .added
                                   landedCount += 1
                               },
                               onDone: { self.job = nil })
             }
         }
+        .toastHost(toaster)
         .simultaneousGesture(pullGesture, including: onPull == nil ? .none : job == nil ? .all : .subviews)
         .accessibilityAction(named: "Close Ask AI") { onClose?() }
         .onChange(of: dictation.transcript) { _, t in
@@ -569,6 +591,8 @@ struct AskView: View {
             askedOpening = nil
             question = ""
             pillStates = [:]
+            page = PageAnswer()
+            pageBase = 0
         }
     }
 
@@ -775,6 +799,55 @@ struct AskView: View {
             onTap: { tapPill($0) })
     }
 
+    private var pageActions: PageActions {
+        let inDeck = Set(deck.map { $0.text.lowercased() })
+        return PageActions(
+            isAdded: { key in
+                pillStates[key] == .added || (key.hasPrefix("w:") && inDeck.contains(String(key.dropFirst(2))))
+            },
+            canAddExamples: word != nil,
+            addWord: { addWord($0) },
+            addExample: { text in
+                pillStates[PageActions.exampleKey(text)] = .added
+                saveExample(text)
+            },
+            openWord: { tapPill(PillTag(kind: .word, payload: $0)) },
+            openExample: { tapPill(PillTag(kind: .example, payload: $0)) })
+    }
+
+    private func addWord(_ text: String) {
+        let key = PageActions.wordKey(text)
+        guard pillStates[key] != .added else { return }
+        pillStates[key] = .added
+        Task {
+            do {
+                let entry = try await Wiktionary.resolve(text)
+                let (added, inserted) = Word.findOrInsert(entry.headword, senses: entry.senses, in: context)
+                if inserted { added.details = entry.details }
+                try context.save()
+                toaster.show("Word added")
+            } catch {
+                pillStates[key] = nil
+                toaster.show("Couldn’t add “\(text)”")
+            }
+        }
+    }
+
+    private func saveExample(_ text: String) {
+        guard let word else { return }
+        var c = word.curate(tags: word.details?.senseTags)
+        guard !c.examples.contains(where: { $0.text == text }) else { return }
+        c.addExample(text, to: c.senses.first?.id)
+        word.curated = c
+        do {
+            try context.save()
+            toaster.show("Example added")
+        } catch {
+            pillStates[PageActions.exampleKey(text)] = nil
+            toaster.show("Couldn’t add the example")
+        }
+    }
+
     private func tapPill(_ tag: PillTag) {
         guard job == nil, (pillStates[tag.id] ?? .new) == .new else { return }
         pillStates[tag.id] = .generating
@@ -807,8 +880,6 @@ struct AskView: View {
         let quick = fromPresets && (presetsIn == 0 || keyboardHidesPresets) && !fresh
         let exitTime = quick ? 0.2 : reduceMotion ? 0.25 : 0.85
         let floor = Date.now.addingTimeInterval(max(minimumWait, exitTime + (reduceMotion ? 0 : 0.65)))
-        var pending: [RevealToken] = []
-        var pendingFound: [FindWordPrompt.Candidate] = []
         var entered = false
 
         choreo = Task {
@@ -828,6 +899,8 @@ struct AskView: View {
                 tokens = []
                 candidates = []
                 arrivalBase = 0
+                page = PageAnswer()
+                pageBase = 0
                 isFind = find
                 error = nil
                 failure = nil
@@ -838,15 +911,11 @@ struct AskView: View {
             withAnimation(reduceMotion ? .easeOut(duration: 0.35) : .spring(duration: 0.65, bounce: 0)) {
                 asked = q
             }
-            withTransaction(plain) {
-                contentOut = false
-                tokens = pending
-            }
-            update(candidates: pendingFound)
+            withTransaction(plain) { contentOut = false }
             entered = true
 
             try? await Task.sleep(for: .seconds(reduceMotion ? 0 : 0.65))
-            guard !Task.isCancelled, tokens.isEmpty, candidates.isEmpty, error == nil else { return }
+            guard !Task.isCancelled, tokens.isEmpty, candidates.isEmpty, page.isEmpty, error == nil else { return }
             withAnimation(.strongEaseOut(0.5)) { waiting = true }
         }
 
@@ -855,53 +924,59 @@ struct AskView: View {
         let word = host?.text ?? "", facts = host?.facts ?? ""
         let senses = host?.senses ?? [], details = host?.details
         let about = subject
+        let kind: PageKind = find ? .open : PageKind.of(q, aboutWord: host != nil || about != nil)
+        let term = host?.text ?? about ?? ""
+        let saved = host?.origin
+        let definitions = host?.shownSenses(tags: details?.senseTags).map(\.definition) ?? []
         answering = true
         task = Task {
             do {
                 #if DEBUG
                 if ProcessInfo.processInfo.arguments.contains("-slowAI") { try await Task.sleep(for: .seconds(3)) }
                 #endif
-                var shown = ""
-                let source = host == nil
-                    ? explainer.respond(instructions: find ? FindWordPrompt.instructions : GeneralPrompt.instructions,
-                                        prompt: GeneralPrompt.user(question: q, previous: previous, about: about))
-                    : await TemplateAnswers.stream(explainer, word: word, facts: facts, senses: senses,
-                                                   details: details, question: q)
+                let source: AsyncThrowingStream<String, Error>
+                if find {
+                    source = explainer.respond(instructions: FindWordPrompt.instructions,
+                                               prompt: GeneralPrompt.user(question: q, previous: previous, about: about))
+                } else if kind == .origin, let saved {
+                    let text = "ORIGIN: \(saved.text)\nSAME ROOT: \(saved.relatives.joined(separator: ", "))"
+                    source = AsyncThrowingStream { $0.yield(text); $0.finish() }
+                } else if kind == .origin {
+                    source = explainer.respond(instructions: OriginPrompt.instructions,
+                                               prompt: OriginPrompt.user(word: term, definitions: definitions,
+                                                                         etymology: details?.etymology))
+                } else if host != nil, explainer is TemplateExplainer {
+                    source = await TemplateAnswers.stream(explainer, word: word, facts: facts, senses: senses,
+                                                          details: details, question: q)
+                } else if host != nil {
+                    source = explainer.respond(instructions: PagePrompt.instructions(kind),
+                                               prompt: TutorPrompt.user(word: word, facts: facts, question: q))
+                } else {
+                    source = explainer.respond(instructions: PagePrompt.instructions(kind, grounded: false),
+                                               prompt: GeneralPrompt.user(question: q, previous: previous, about: about))
+                }
+                @MainActor func parsed(_ text: String, complete: Bool) -> PageAnswer {
+                    guard find else { return PageAnswer.parse(text, complete: complete, kind: kind, word: term) }
+                    let found = FindWordPrompt.parse(text, complete: complete)
+                    guard !found.isEmpty else { return PageAnswer() }
+                    let items = found.map { PageItem(kind: .word, head: $0.word.capitalizedFirst, text: $0.gloss) }
+                    return PageAnswer(sections: [PageSection(label: "Words", items: items)])
+                }
                 for try await partial in source {
                     answerText = partial
-                    if find {
-                        let found = FindWordPrompt.parse(partial, complete: false)
-                        if entered { update(candidates: found) } else { pendingFound = found }
-                        continue
-                    }
-                    var list = entered ? tokens : pending
-                    if partial.hasPrefix(shown) {
-                        list += RevealToken.schedule(String(partial.dropFirst(shown.count)),
-                                                     after: max(floor, list.last?.born ?? floor),
-                                                     instant: reduceMotion)
-                    } else {
-                        list = RevealToken.schedule(partial, after: max(floor, .now), instant: true)
-                    }
-                    shown = partial
-                    if entered {
-                        if waiting { withAnimation(.strongEaseOut(0.4)) { waiting = false } }
-                        tokens = list
-                    } else { pending = list }
-                    revealEnd = (list.last?.born ?? .now).addingTimeInterval(StreamingAnswer.duration)
+                    if entered, Date.now >= floor { show(parsed(partial, complete: false)) }
                 }
-                if find {
-                    let all = FindWordPrompt.parse(answerText, complete: true)
-                    await choreo?.value
-                    if all.isEmpty {
-                        isFind = false
-                        tokens = RevealToken.schedule(answerText, after: .now, instant: reduceMotion)
-                        revealEnd = (tokens.last?.born ?? .now).addingTimeInterval(StreamingAnswer.duration)
-                    } else {
-                        update(candidates: all)
-                        revealEnd = .now.addingTimeInterval(0.3)
-                    }
-                    if waiting { withAnimation(.strongEaseOut(0.3)) { waiting = false } }
+                var all = parsed(answerText, complete: true)
+                if all.isEmpty, find {
+                    all = PageAnswer.parse(answerText, complete: true, kind: .open, word: term)
                 }
+                await choreo?.value
+                let wait = floor.timeIntervalSinceNow
+                if wait > 0 { try await Task.sleep(for: .seconds(wait)) }
+                show(all)
+                if waiting { withAnimation(.strongEaseOut(0.3)) { waiting = false } }
+                let fresh = max(0, all.units - pageBase)
+                revealEnd = .now.addingTimeInterval(min(0.15, Double(fresh) * 0.03) + 0.45)
                 try await Task.sleep(for: .seconds(max(0, revealEnd.timeIntervalSinceNow) + 0.15))
                 showSuggestions = true
                 answering = false
@@ -914,6 +989,13 @@ struct AskView: View {
                 answering = false
             }
         }
+    }
+
+    private func show(_ next: PageAnswer) {
+        guard !next.isEmpty, next != page else { return }
+        if waiting { withAnimation(.strongEaseOut(0.25)) { waiting = false } }
+        pageBase = page.units
+        page = next
     }
 }
 

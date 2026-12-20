@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Answer Page</title>
+<style>
+:root { --fg: #161616; --bg: #ffffff; --muted: #6b6b6b; --line: rgba(127,127,127,.28);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; } }
+:root[data-theme="dark"] { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 16px 24px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; align-items: start; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; gap: 20px; } aside { order: 2; } }
+aside { position: sticky; top: 32px; display: flex; flex-direction: column; gap: 12px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.vname { font-size: 15px; font-weight: 600; margin: 4px 0 0; }
+.rule { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+.rule b { color: var(--fg); font-weight: 600; }
+.seg { display: inline-flex; align-self: flex-start; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.seg button { position: relative; }
+.seg button.noted::after { content: ""; position: absolute; top: 5px; right: 3px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .8; }
+.fb { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.fb textarea { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-height: 96px; resize: vertical; outline: 0; }
+.fb textarea:focus { border-color: var(--muted); }
+.fb textarea::placeholder { color: var(--muted); }
+.fb .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fb .count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fb button { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--bg); background: var(--fg); border: 1px solid var(--fg); border-radius: 999px; padding: 6px 14px; cursor: pointer; min-width: 112px; transition: transform .12s cubic-bezier(0.23, 1, 0.32, 1); }
+.fb button:active { transform: scale(.97); }
+.fb button:disabled { opacity: .4; cursor: default; transform: none; }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+pre.schema { margin: 0; font: 11.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+.stagecol { display: flex; justify-content: center; }
+.phonebox { position: relative; }
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 62px; background: #0a0a0a; padding: 10px; transform-origin: top left;
+  box-shadow: 0 30px 60px rgba(0,0,0,.25), inset 0 0 0 1.5px #2a2a2a;
+  --glass: rgba(255,255,255,.07); --spec: rgba(255,255,255,.5); --spec2: rgba(255,255,255,.22);
+  --page: #000; --card: #1c1c1c; --row: #292929; --control: #292929; --quiet: #212121; --outline: #2e2e2e;
+  --ink: #f5f5f5; --ink2: #ccc; --ink3: #999; --ink4: #6b6b6b; --ink5: #424242;
+  --gfill: #1f3524; --gink: #30d158; --rfill: #3c2220; --rink: #ff453a;
+  --glowA: rgba(180,136,242,.34); --glowB: rgba(157,110,221,.16); }
+.phone[data-look="light"] { --glass: rgba(255,255,255,.55); --spec: rgba(255,255,255,.95); --spec2: rgba(255,255,255,.6);
+  --page: #f6f6f6; --card: #e4e4e4; --row: #eaeaea; --control: #d5d5d5; --quiet: #dfdfdf; --outline: #c2c2c2;
+  --ink: #121212; --ink2: #333; --ink3: #595959; --ink4: #808080; --ink5: #adadad;
+  --gfill: #cbe0d0; --gink: #248a3d; --rfill: #e8ccca; --rink: #d70015;
+  --glowA: rgba(157,110,221,.26); --glowB: rgba(157,110,221,.1); }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 52px; overflow: hidden; background: var(--page); color: var(--ink); isolation: isolate;
+  user-select: none; -webkit-user-select: none; }
+
+.sb { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 4px 36px 0 48px; font-size: 16px; font-weight: 600; z-index: 20; color: var(--ink); }
+.sb .bat { width: 25px; height: 12px; border-radius: 4px; border: 1px solid currentColor; opacity: .5; position: relative; }
+.sb .bat::after { content: ""; position: absolute; inset: 1.5px; right: 5px; border-radius: 2px; background: currentColor; }
+.pill { position: absolute; left: 50%; top: 11px; width: 156px; height: 69px; margin-left: -78px; border-radius: 24px; background: #000; z-index: 60; }
+.pill span { position: absolute; left: 50%; top: 53px; transform: translate(-50%, -50%); font-size: 15px; line-height: 18px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; color: #e6e6e6;
+  transition: opacity .2s var(--ease-out), filter .2s var(--ease-out); }
+.pill .think { display: flex; align-items: center; gap: 6px; opacity: 0; filter: blur(3px); }
+.pill .think b { font-weight: 600; color: transparent; background: linear-gradient(100deg, #8a8a8a 30%, #f0f0f0 50%, #8a8a8a 70%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: shim 2.4s linear infinite; }
+.pill .think svg { width: 14px; height: 14px; }
+@keyframes shim { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+.screen[data-thinking] .pill .word { opacity: 0; filter: blur(3px); }
+.screen[data-thinking] .pill .think { opacity: 1; filter: none; }
+
+.card { position: absolute; left: 24px; right: 24px; top: -355px; height: 458px; border-radius: 28px; background: var(--card); z-index: 5; }
+.glow { position: absolute; left: 0; right: 0; top: 60px; height: 360px; z-index: 1; pointer-events: none;
+  background: radial-gradient(120% 70% at 50% 12%, var(--glowA), var(--glowB) 45%, transparent 78%);
+  opacity: .45; transition: opacity .5s var(--ease-out); }
+.screen[data-thinking] .glow { opacity: 1; animation: breathe 2.4s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .55; } }
+
+.scroll { position: absolute; left: 0; right: 0; top: 103px; bottom: 167px; overflow-y: auto; overflow-x: hidden; z-index: 3; scrollbar-width: none;
+  -webkit-mask: linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 40px), transparent 100%);
+          mask: linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 40px), transparent 100%); }
+.scroll::-webkit-scrollbar { display: none; }
+.inner { padding: 44px 36px 48px; }
+.content { transition: opacity .25s var(--ease-out), filter .25s var(--ease-out); }
+.content.out { opacity: 0; filter: blur(10px); }
+.q { font-size: 24px; font-weight: 600; line-height: 29px; letter-spacing: -.4px; color: var(--ink); }
+.q.rise { animation: rise .55s var(--ease-out) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } }
+.ans { margin-top: 28px; min-height: 28px; }
+
+/* reveal units: words write in; blocks arrive whole (one entrance per block) */
+.w { display: inline-block; white-space: pre; opacity: 0; transform: translateY(6px); filter: blur(5px);
+  transition: opacity .5s var(--ease-out) var(--d, 0s), transform .5s var(--ease-out) var(--d, 0s), filter .5s var(--ease-out) var(--d, 0s); }
+.ar { opacity: 0; transform: translateY(var(--rise, 6px)); filter: blur(6px);
+  transition: opacity .42s var(--ease-out) var(--d, 0s), transform .42s var(--ease-out) var(--d, 0s), filter .42s var(--ease-out) var(--d, 0s); }
+.ans.on .w, .ans.on .ar { opacity: 1; transform: none; filter: none; }
+
+.prose { font-size: 20px; font-weight: 500; line-height: 28px; letter-spacing: -.3px; color: var(--ink2); }
+.prose b { font-weight: 600; color: var(--ink); }
+.prose .line + .line { margin-top: 14px; }
+
+/* word pill: same face as WordPill (quiet fill, outline, raised plus key) */
+.pl { font: inherit; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 5px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--quiet); box-shadow: inset 0 0 0 1px var(--outline); color: var(--ink3); font-size: 17px; font-weight: 600; letter-spacing: -.2px; line-height: 1; vertical-align: middle; white-space: nowrap;
+  transition: background-color .3s var(--ease-out), color .3s var(--ease-out), padding .3s var(--ease-out), box-shadow .3s var(--ease-out), transform .12s var(--ease-out); }
+.pl:active { transform: scale(.97); }
+.pl i { position: relative; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--control); box-shadow: 0 1px 2px rgba(0,0,0,.18);
+  transition: width .3s var(--ease-out), opacity .3s var(--ease-out), transform .3s var(--ease-out), filter .3s var(--ease-out); }
+.pl i::before, .pl i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 1.8px; margin: -.9px 0 0 -4.5px; border-radius: 1px; background: var(--ink); }
+.pl i::after { transform: rotate(90deg); }
+.pl.added { background: var(--control); color: var(--ink); box-shadow: inset 0 0 0 1px transparent; padding: 0 16px; gap: 0; }
+.pl.added i { width: 0; opacity: 0; transform: scale(.4); filter: blur(2px); }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.lab { font-size: 15px; font-weight: 600; line-height: 18px; letter-spacing: -.1px; color: var(--ink4); }
+/* follow-ups: the shipped Trail */
+.trail { margin-top: 72px; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.fu { opacity: 0; transform: translateY(var(--rise, 8px)); filter: blur(6px);
+  transition: opacity .42s var(--ease-out) var(--d, 0s), transform .42s var(--ease-out) var(--d, 0s), filter .42s var(--ease-out) var(--d, 0s), color .15s ease-out; }
+.fu.in { opacity: 1; transform: none; filter: none; }
+button.fu { font: inherit; border: 0; background: none; padding: 0; cursor: pointer; font-size: 18px; font-weight: 500; line-height: 23px; letter-spacing: -.2px; color: var(--ink3); text-align: left; }
+.trail .lab.fu { --rise: 6px; margin-bottom: -2px; }
+@media (hover: hover) and (pointer: fine) { button.fu:hover { color: var(--ink2); } .opt:hover:not(.right):not(.wrong) { color: var(--ink2); } }
+
+/* composer */
+.comp { position: absolute; left: 16px; right: 16px; bottom: 42px; height: 121px; padding: 14px 12px 12px; z-index: 4; }
+.field { position: relative; height: 33px; }
+.field input { position: absolute; inset: 0; width: 100%; padding: 6px 8px 0; border: 0; outline: 0; background: none; color: var(--ink); caret-color: var(--ink);
+  font: 600 22px/27px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; letter-spacing: -.3px; text-align: center; }
+.ph { position: absolute; left: 0; right: 0; top: 6px; text-align: center; font-size: 22px; font-weight: 600; line-height: 27px; letter-spacing: -.3px; color: var(--ink4); white-space: nowrap; pointer-events: none; transition: opacity .2s var(--ease-out); }
+.ph.off { opacity: 0; }
+.keys { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+.key { position: relative; width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; color: var(--ink); border: 0; padding: 0; cursor: pointer;
+  background: var(--glass); -webkit-backdrop-filter: blur(6px) saturate(1.8) brightness(1.12); backdrop-filter: blur(6px) saturate(1.8) brightness(1.12);
+  box-shadow: inset 0 0 6px rgba(255,255,255,.05), 0 2px 10px rgba(0,0,0,.18); transition: transform .12s var(--ease-out), background-color .15s ease-out, color .15s ease-out; }
+.key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(135deg, var(--spec) 0%, rgba(255,255,255,.06) 38%, rgba(255,255,255,.03) 62%, var(--spec2) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.key:active { transform: scale(.94); }
+.key.armed { background: var(--ink); color: var(--page); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.key.armed::before { display: none; }
+.home { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--ink); z-index: 50; }
+
+@media (prefers-reduced-motion: reduce) {
+  .w, .ar, .fu { transform: none !important; filter: none !important; transition-delay: 0s !important; }
+  .q.rise { animation-name: fadeOnly; }
+  .content.out, .qbody.swap { filter: none; }
+  .mbody { transform: none !important; }
+  .mwrap, .morebtn svg { transition: none; }
+  .screen[data-thinking] .glow { animation: none; }
+}
+@keyframes fadeOnly { from { opacity: 0; } }
+
+/* tokens, mirrored from Theme.swift / RaisedFace (dark only, like the app) */
+.phone { --hl: #363636; --cctl: #383838;
+  --rT: #3b3b3b; --rB: #2b2b2b; --rEdge: rgba(255,255,255,.07); --rHi: rgba(255,255,255,.16); --rDrop: rgba(0,0,0,.35);
+  --write: cubic-bezier(.33, 1, .68, 1); }
+
+.lead2 { font-size: 22px; font-weight: 500; line-height: 28px; letter-spacing: -.3px; color: var(--ink); }
+.lead2 b { font-weight: 600; }
+.grp + .grp, .lead2 + .grp { margin-top: 36px; }
+.grp > .lab { margin-bottom: 16px; }
+s { color: var(--ink4); text-decoration-thickness: 1.5px; }
+
+/* the word page's reading text: definition font, ink3, the word in plain ink */
+.tx { font-size: 22px; font-weight: 500; line-height: 28px; letter-spacing: -.3px; color: var(--ink3); }
+.tx .wk { color: var(--ink); }
+.items { display: flex; flex-direction: column; gap: 24px; }
+.nb { white-space: nowrap; }
+/* today's add pill (WordPill), sitting inline at the end of a line without growing it */
+.tx .pl, .cp .pl { margin: -6px 0 -4px 6px; }
+.cp .pl:first-child { margin-left: 0; margin-right: 4px; }
+.wl { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wd { font-size: 22px; font-weight: 600; line-height: 28px; letter-spacing: -.3px; color: var(--ink); }
+.gl { margin-top: 2px; font-size: 18px; font-weight: 500; line-height: 24px; letter-spacing: -.2px; color: var(--ink3); }
+.gl b { color: var(--ink2); font-weight: 600; }
+.cp { font-size: 22px; font-weight: 500; line-height: 30px; letter-spacing: -.3px; color: var(--ink3); }
+
+
+
+/* Origin: the word page's origin section */
+.orx { font-size: 22px; font-weight: 500; line-height: 28px; letter-spacing: -.3px; color: var(--ink3); }
+.orx b { color: var(--ink); font-weight: 600; }
+.orr { margin-top: 40px; font-size: 15px; line-height: 18px; color: var(--ink4); }
+.bflow { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
+/* hold to add (HoldToAdd): press 0.97; after 0.15s the raised key gives way to a ring that fills orange
+   to 1s; then a mint key springs in with a tick, and after 0.6s it folds away and the label goes full ink */
+.pl.hold { touch-action: none; -webkit-touch-callout: none; transform-origin: left center; transition: background-color .3s var(--ease-out), color .3s var(--ease-out), padding .3s var(--ease-out), gap .3s var(--ease-out), box-shadow .3s var(--ease-out), transform .2s var(--ease-out); }
+.pl.hold:active { transform: none; }
+.pl.hold.press { transform: scale(.97); transition-duration: .3s, .3s, .3s, .3s, .3s, .12s; }
+.pl.hold i { background: none; box-shadow: none; transition: width .3s var(--ease-out), opacity .3s var(--ease-out), transform .3s var(--ease-out), filter .3s var(--ease-out); }
+.pl.hold i::before, .pl.hold i::after { display: none; }
+.pl.hold .face { position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(var(--rT), var(--rB));
+  box-shadow: inset 0 1px 0 var(--rHi), inset 0 0 0 .5px var(--rEdge), 0 1px 1px var(--rDrop), 0 2px 3px var(--rDrop);
+  transition: opacity .2s var(--ease-out), transform .2s var(--ease-out); }
+.pl.hold .ring { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .2s var(--ease-out); overflow: visible; }
+.pl.hold .ring circle { fill: none; stroke-width: 4; }
+.pl.hold .ring .trk { stroke: #333; }
+.pl.hold .ring .prg { stroke: #ff9f0a; stroke-linecap: round; stroke-dasharray: 1 2; stroke-dashoffset: 1; transform: rotate(-90deg); transform-origin: 13px 13px; transition: stroke-dashoffset .2s var(--ease-out); }
+.pl.hold .mint { position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(#22512f, #1b4429);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 1px 1px var(--rDrop), 0 2px 3px var(--rDrop);
+  opacity: 0; transform: scale(.6); transition: opacity .15s var(--ease-out), transform .35s cubic-bezier(.34, 1.36, .64, 1); }
+.pl.hold .gl { position: absolute; left: 50%; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; overflow: visible;
+  transition: width .15s var(--ease-out), height .15s var(--ease-out), margin .15s var(--ease-out), opacity .15s var(--ease-out); }
+.pl.hold .gl path { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+  d: path("M5.5 0L5.5 11M0 5.5L11 5.5"); transition: d .2s var(--ease-out), stroke .15s var(--ease-out), stroke-width .15s var(--ease-out); }
+.pl.hold.holding .face { opacity: 0; transform: scale(.9); }
+.pl.hold.holding .ring { opacity: 1; }
+.pl.hold.holding .ring .prg { stroke-dashoffset: 0; transition: stroke-dashoffset .85s linear; }
+.pl.hold.holding .gl { opacity: 0; }
+.pl.hold.holding .gl path { d: path("M5.5 5.5L5.5 5.5M5.5 5.5L5.5 5.5"); }
+.pl.hold.done .face { opacity: 0; transform: scale(.9); }
+.pl.hold.done .mint { opacity: 1; transform: none; }
+.pl.hold.done .gl { width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; opacity: 1; }
+.pl.hold.done .gl path { stroke: #5ee08a; stroke-width: 2.8; d: path("M0.2 6.05L3.96 9.68M3.96 9.68L11 1.54"); transition: d .35s cubic-bezier(.34, 1.36, .64, 1), stroke .15s, stroke-width .15s; }
+.pl.hold.added { cursor: default; }
+.pl.hold.added i { transition: width .3s var(--ease-out), opacity .3s var(--ease-out), transform .3s var(--ease-out), filter .3s var(--ease-out); }
+/* the word page's BigPill size, for Origin's same-root words */
+.pl.big { height: 44px; padding: 0 18px 0 8px; border-radius: 22px; background: var(--quiet); box-shadow: none; font-size: 15px; }
+.pl.big i { width: 28px; height: 28px; }
+.pl.big.added { padding: 0 18px; background: var(--quiet); }
+.pl.big.added i { width: 0; }
+
+/* Quiz: edit-mode redo pills; the others go into the fog; the meaning writes in under its pill */
+.qcount { font-size: 13px; font-weight: 500; color: var(--ink5); margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.qbody { transition: opacity .15s var(--ease-out), filter .15s var(--ease-out); }
+.qbody.swap { opacity: 0; filter: blur(6px); }
+.rpills { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 28px; }
+.ar.rpw { transform: none; filter: blur(2px);
+  transition: opacity .5s ease-in-out calc(var(--d, 0s) + .1s), filter .5s ease-in-out calc(var(--d, 0s) + .1s); }
+.ans.on .qbody.pre .ar.rpw { opacity: 0; filter: blur(2px); transition: none; }
+.ans.on .rpills .ar.rpw.fog { opacity: 0; filter: blur(8px); transition: opacity .45s ease-in-out, filter .45s ease-in-out; pointer-events: none; }
+.rp { font: inherit; height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: var(--cctl); color: var(--ink2);
+  font-size: 15px; font-weight: 600; letter-spacing: -.2px; cursor: pointer;
+  transition: background-color .3s var(--ease-out), color .3s var(--ease-out), transform .12s var(--ease-out); }
+.rp:active { transform: scale(.97); }
+.rp.right { background: var(--gfill); color: var(--gink); }
+.rp.wrong { background: var(--rfill); color: var(--rink); }
+.go { font: inherit; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px 0 20px; border: 0; border-radius: 22px; cursor: pointer;
+  background: linear-gradient(var(--rT), var(--rB)); color: var(--ink); font-size: 15px; font-weight: 600; letter-spacing: -.2px;
+  box-shadow: inset 0 1px 0 var(--rHi), inset 0 0 0 .5px var(--rEdge), 0 1px 1px var(--rDrop), 0 2px 3px var(--rDrop); transition: transform .12s var(--ease-out); }
+.go svg { width: 15px; height: 15px; }
+.go:active { transform: scale(.97); }
+.go[hidden] { display: inline-flex; visibility: hidden; }
+.go:not([hidden]) { animation: goIn .35s ease-in-out .5s both; }
+@keyframes goIn { from { opacity: 0; filter: blur(2px); } }
+.qbody .rpw.nx { display: flex; justify-content: flex-end; margin-top: 32px; }
+.qm { margin: -2px 0 12px; max-width: 100%; font-size: 18px; font-weight: 500; line-height: 24px; letter-spacing: -.2px; color: var(--ink2); }
+/* the blank is as wide as the longest option, so filling it never moves the line */
+.qb { position: relative; display: inline-grid; vertical-align: baseline; margin: 0 1px; }
+.qb > span { grid-area: 1 / 1; white-space: pre; }
+.qg { visibility: hidden; }
+.qb::after { content: ""; position: absolute; left: 0; right: 0; bottom: 4px; height: 3px; border-radius: 2px; background: var(--ink4); transition: opacity .2s var(--ease-out); }
+.qb.filled::after { opacity: 0; }
+.qb.filled + .qpend { display: none; }
+.qa { color: var(--gink); font-weight: 600; }
+.qa .qt { color: var(--ink); font-weight: 500; }
+/* the word page's write-in (WordHighlight): per word, 0.5s cubic ease-out, 6pt rise, 5pt blur, 0.02s apart */
+.ww { display: inline-block; white-space: pre; transition: opacity .5s var(--write) var(--d, 0s), transform .5s var(--write) var(--d, 0s), filter .5s var(--write) var(--d, 0s); }
+.pre .ww { opacity: 0; transform: translateY(6px); filter: blur(5px); transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ar.rpw { transition: opacity .2s ease-in-out !important; filter: none !important; }
+  .ans.on .rpills .ar.rpw.fog { filter: none; }
+  .ww { transform: none !important; filter: none !important; transition: opacity .2s ease-in-out !important; }
+}
+</style>
+</head>
+<body>
+<main>
+<aside>
+  <div class="num">Ask AI · Page</div>
+  <h1 class="vname">Page</h1>
+  <p class="rule">Answers built like the word page.</p>
+  <div class="num" style="margin-top:6px">On a word</div>
+  <div class="seg" id="segWord"></div>
+  <div class="num">Open question</div>
+  <div class="seg" id="segOpen"></div>
+  <p class="rule" id="added"></p>
+  <div class="fb">
+    <label class="num" for="fbText" id="fbLabel">Feedback</label>
+    <textarea id="fbText" placeholder="What works, what doesn't…"></textarea>
+    <div class="row"><span class="count" id="fbCount"></span><button id="fbCopy" type="button">Copy feedback</button></div>
+  </div>
+  <details class="more"><summary>More</summary><div class="inner">
+    <p class="rule">Examples: the word in full ink, a hold-to-add pill at the end. Compare stays text, with word pills. Synonyms read like Compare, with the definition after each word. Every add pill is hold to add, like the word page. Quiz answers are the edit-mode redo pills; the others go into the fog and the meaning writes in under its pill, like the word page.</p>
+    <p class="rule"><button id="replay" type="button" style="font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer">Replay</button> · R</p>
+  </div></details>
+</aside>
+<div class="stagecol"><div class="phonebox" id="phonebox"><div class="phone" id="phone"><div id="stage"></div></div></div></div>
+</main>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const SPARK = '<svg viewBox="-8 -8 16 16"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E8D5FF"/><stop offset="1" stop-color="#9D6EDD"/></linearGradient></defs><path fill="url(#sg)" d="M0-7.5C.6-3 3-.6 7.5 0 3 .6.6 3 0 7.5-.6 3-3 .6-7.5 0-3-.6-.6-3 0-7.5Z"/></svg>';
+const MIC = '<svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5"/><path d="M3 8a5 5 0 0 0 10 0M8 13v2"/></svg>';
+const ARROW = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>';
+const UP = '<svg width="21" height="21" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5V2.5M3.5 7L8 2.5 12.5 7"/></svg>';
+
+const QUIZ = [
+  { prompt: 'The board stayed ___ about the merger, even after the audit.', options: ['Sanguine', 'Sullen', 'Sanguinary', 'Skittish'], answer: 0,
+    means: ['Hopeful and confident, even when things look bad', 'Bad-tempered and silent', 'Bloodthirsty, or full of bloodshed', 'Nervous and easily startled'] },
+  { prompt: 'Sanguine is closest in meaning to ___.', options: ['Anxious', 'Confident', 'Indifferent', 'Bloody'], answer: 1,
+    means: ['Worried about what might happen', 'Sure that things will go well', 'Not caring either way', 'Covered in, or involving, blood'] },
+  { prompt: 'The opposite of sanguine is ___.', options: ['Buoyant', 'Assured', 'Despondent', 'Cheerful'], answer: 2,
+    means: ['Cheerful, and quick to bounce back', 'Calmly sure of yourself', 'Low in spirits, with hope already lost', 'Noticeably happy'] }];
+
+const SC = {
+  use: { group: 'word', label: 'Use', q: 'How would I use it in conversation?',
+    lead: 'Use **sanguine** for steady hope about something uncertain, once the risks are on the table.',
+    parts: [{ t: 'ex', label: 'Examples', items: ['The numbers are thin, but the team is **sanguine**.', 'Honestly, I’m pretty **sanguine** about the move.'] },
+            { t: 'notes', label: 'Avoid', items: [{ x: 'Moods in the moment. “I feel sanguine today” sounds odd.' }] }] },
+  compare: { group: 'word', label: 'Compare', q: 'How is it different from its closest synonyms?',
+    lead: '**Sanguine** is calm hope that has already weighed the odds.',
+    parts: [{ t: 'cmp', label: 'Closest words', items: [
+      { w: 'Optimistic', x: 'is the plain, everyday word. It expects a good outcome but says nothing about whether the risks were weighed.' },
+      { w: 'Buoyant', x: 'adds lightness: a mood that bounces back after a setback, more about spirit than judgement.' },
+      { w: 'Upbeat', x: 'is casual, more a tone of voice than a belief. A pitch can be upbeat; a forecast is sanguine.' },
+      { w: 'Hopeful', x: 'is softer and still admits doubt, where sanguine has already made up its mind.' }] }] },
+  synonyms: { group: 'word', label: 'Synonyms', q: 'Give me synonyms for it.',
+    parts: [{ t: 'syn', label: 'Closest first', items: [
+      { w: 'Optimistic', d: 'Expecting things to turn out well' }, { w: 'Buoyant', d: 'Cheerful, and quick to recover from a setback' },
+      { w: 'Hopeful', d: 'Wanting something, and expecting it may happen' }, { w: 'Confident', d: 'Sure that things will go well' },
+      { w: 'Upbeat', d: 'Cheerful and positive in tone' }, { w: 'Assured', d: 'Calmly sure of yourself' }] }] },
+  sentences: { group: 'word', label: 'Sentences', q: 'Give me three sentences that use it well.',
+    parts: [{ t: 'ex', label: 'Examples', items: ['Despite the forecast, the farmers stayed **sanguine** about the harvest.', 'He took a **sanguine** view of the merger, betting the teams would mesh.', 'Investors were less **sanguine** once the second-quarter figures arrived.'] }] },
+  quiz: { group: 'word', label: 'Quiz', q: 'Quiz me on it.', quiz: true },
+  origin: { group: 'word', label: 'Origin', q: 'Where does it come from?',
+    detail: { text: 'From Latin *sanguis*, blood, by way of Old French *sanguin*, blood-red. Medieval medicine held that a body ruled by blood was ruddy and cheerful, so the word came to mean hopeful.', roots: ['sanguinary', 'exsanguinate', 'consanguinity'] } },
+  find: { group: 'open', label: 'Find', q: 'A word for someone who never gives up',
+    parts: [{ t: 'words', label: 'Words', items: [{ w: 'Indefatigable', g: 'Never tiring, however long it takes' }, { w: 'Tenacious', g: 'Holds on and won’t let go' }, { w: 'Dogged', g: 'Keeps going, stubbornly and without flair' }, { w: 'Unflagging', g: 'Effort that never dips' }, { w: 'Pertinacious', g: 'Persistent to the point of stubborn' }] }] },
+  rephrase: { group: 'open', label: 'Rephrase', q: 'A more vivid way to say “very tired”',
+    parts: [{ t: 'words', label: 'Words', items: [{ w: 'Bone-weary', g: 'Tired deep in the body' }, { w: 'Wrung out', g: 'Emptied by strain or worry' }, { w: 'Spent', g: 'Nothing left to give' }, { w: 'Enervated', g: 'Drained of energy and will' }, { w: 'Depleted', g: 'Run down to nothing' }] }] },
+  check: { group: 'open', label: 'Check', q: 'Is this right: “She was disinterested in the lecture.”',
+    lead: 'Almost. Use **uninterested** for bored; **disinterested** means impartial.',
+    parts: [{ t: 'ex', label: 'Corrected', items: ['She was ~~disinterested~~ **uninterested** in the lecture.'] },
+            { t: 'words', label: 'Words', items: [{ w: 'Uninterested', g: 'Bored; not paying attention' }, { w: 'Impartial', g: 'Fair; nothing to gain either way' }] }] },
+  advice: { group: 'open', label: 'Advice', q: 'How do I sound confident without bragging?',
+    lead: 'Let facts carry the weight, and leave the adjectives to others.',
+    parts: [{ t: 'notes', label: 'How', items: [{ h: 'Name the result', x: '“The launch shipped two weeks early,” not “I’m great under pressure.”' }, { h: 'Credit once', x: 'Thank the team by name, then move on.' }, { h: 'Drop intensifiers', x: '“Really” and “super” read as selling.' }] },
+            { t: 'words', label: 'Words for the tone', items: [{ w: 'Assured', g: 'Confident without needing proof' }, { w: 'Understated', g: 'Says less than it could' }, { w: 'Self-possessed', g: 'Calm and in control' }] }] },
+};
+const ORDER = ['use', 'compare', 'synonyms', 'sentences', 'quiz', 'origin', 'find', 'rephrase', 'check', 'advice'];
+const NEXT = { use: ['compare', 'sentences'], compare: ['synonyms', 'quiz'], synonyms: ['compare', 'use'], sentences: ['quiz', 'origin'], quiz: ['use', 'origin'], origin: ['synonyms', 'use'],
+  find: ['rephrase', 'advice'], rephrase: ['find', 'check'], check: ['advice', 'find'], advice: ['find', 'check'] };
+
+/* ---------- parts ---------- */
+const S = { sc: 'use', added: new Set() };
+const QZ = { i: 0, picked: null };
+const rich = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/~~([^~]+)~~/g, '<s>$1</s>');
+const inkWord = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<span class="wk">$1</span>').replace(/~~([^~]+)~~/g, '<s>$1</s>');
+function lead(sc) {
+  if (!sc.lead) return '';
+  const html = sc.lead.split(/(\*\*[^*]+\*\*)/).filter(Boolean).map(p => p.startsWith('**')
+    ? p.slice(2, -2).split(' ').map((w, i, a) => `<span class="w"><b>${esc(w)}</b>${i < a.length - 1 ? ' ' : ''}</span>`).join('')
+    : p.split(/(?<= )/).map(w => `<span class="w">${esc(w)}</span>`).join('')).join('');
+  return `<div class="lead2">${html}</div>`;
+}
+/* the add pill, hold to add: "Add" for sentences and list rows, the word itself for words */
+const addPill = (k, label, name, big) => { const on = S.added.has(k), word = label !== 'Add';
+  return `<button class="pl hold${big ? ' big' : ''}${on ? ' added' : ''}" data-hold data-k="${esc(k)}" data-l="${word ? 'word' : 'add'}" aria-label="${esc(name || (word ? label : 'example'))}${on ? ', added' : ', hold to add'}"><i><span class="face"></span><svg class="ring" viewBox="0 0 26 26"><circle class="trk" cx="13" cy="13" r="11"/><circle class="prg" cx="13" cy="13" r="11" pathLength="1"/></svg><span class="mint"></span><svg class="gl" viewBox="0 0 11 11"><path/></svg></i><span>${esc(word ? label : on ? 'Added' : 'Add')}</span></button>`; };
+/* the last word and the pill never split across lines */
+function endPill(html, pillHTML) {
+  let cut = -1, inTag = false;
+  for (let i = 0; i < html.length; i++) { const c = html[i]; if (c === '<') inTag = true; else if (c === '>') inTag = false; else if (c === ' ' && !inTag) cut = i; }
+  return `${html.slice(0, cut + 1)}<span class="nb">${html.slice(cut + 1)}${pillHTML}</span>`;
+}
+
+/* ---------- groups ---------- */
+function group(g, gi) {
+  const k = i => `${S.sc}:${gi}:${i}`;
+  let body;
+  if (g.t === 'ex') body = `<div class="items">${g.items.map((it, i) => `<div class="ar tx">${endPill(inkWord(`“${it}”`), addPill(k(i), 'Add'))}</div>`).join('')}</div>`;
+  else if (g.t === 'words') body = `<div class="items">${g.items.map(it => `<div class="ar"><div class="wl"><span class="wd">${esc(it.w)}</span>${addPill(it.w, 'Add', it.w)}</div><div class="gl">${esc(it.g)}</div></div>`).join('')}</div>`;
+  else if (g.t === 'notes') body = `<div class="items">${g.items.map(it => it.h ? `<div class="ar"><div class="wd">${esc(it.h)}</div><div class="gl">${rich(it.x)}</div></div>` : `<div class="ar tx">${rich(it.x)}</div>`).join('')}</div>`;
+  else body = `<div class="items">${g.items.map(it => `<div class="ar cp">${addPill(it.w, it.w)}${esc(it.x || it.d + '.')}</div>`).join('')}</div>`;
+  return `<div class="grp"><div class="ar lab">${esc(g.label)}</div>${body}</div>`;
+}
+function originPage(o) {
+  return `<div class="ar orx">${esc(o.text).replace(/\*([^*]+)\*/g, '<b>$1</b>')}</div><div class="ar orr">Same root</div><div class="bflow">${o.roots.map(w => `<span class="ar">${addPill(w, w, w, true)}</span>`).join('')}</div>`;
+}
+
+/* ---------- quiz ---------- */
+const tailOf = q => (q.prompt.split('___')[1] || '').match(/^[.,;:?!]*/)[0];
+const tailHTML = q => tailOf(q) ? `<span class="qt">${esc(tailOf(q))}</span>` : '';
+const writeWords = t => t.split(' ').map((w, i, a) => `<span class="ww">${esc(w)}${i < a.length - 1 ? ' ' : ''}</span>`).join('');
+function quizHTML() {
+  const q = QUIZ[QZ.i], [before, after] = q.prompt.split('___'), t = tailOf(q), rest = (after || '').slice(t.length);
+  const ghosts = q.options.map(o => `<span class="qg">${esc(o.toLowerCase())}</span>`).join('');
+  return `<div class="ar"><div class="qcount">${QZ.i + 1} of ${QUIZ.length}</div><div class="lead2">${esc(before)}<span class="qb" id="qb">${ghosts}<span class="qa"></span></span>${t ? `<span class="qpend">${esc(t)}</span>` : ''}${esc(rest)}</div></div>
+    <div class="rpills" id="rpills">${q.options.map((o, j) => `<span class="ar rpw" data-j="${j}"><button class="rp" data-act="pick" data-j="${j}">${esc(o)}</button></span>`).join('')}</div>
+    <span class="ar rpw nx"><button class="go" data-act="next" hidden>${QZ.i < QUIZ.length - 1 ? 'Next question' : 'Start again'}${ARROW}</button></span>`;
+}
+/* the word page's write-in: each word 0.5s, 0.02s apart */
+function writeIn(el, start) {
+  el.querySelectorAll('.ww').forEach((w, i) => w.style.setProperty('--d', (reduce ? 0 : start + i * .02).toFixed(3) + 's'));
+  el.classList.add('pre'); void el.offsetWidth; el.classList.remove('pre');
+}
+function pillsIn(box) {
+  const gaps = [0, .05, .09, .12, .14];
+  box.querySelectorAll('.rpw').forEach((el, i) => el.style.setProperty('--d', (reduce ? 0 : gaps[Math.min(i, 4)]) + 's'));
+  box.classList.add('pre'); void box.offsetWidth; box.classList.remove('pre');
+}
+function pick(j) {
+  if (QZ.picked != null) return;
+  QZ.picked = j;
+  const q = QUIZ[QZ.i], list = $('rpills'), wraps = [...list.querySelectorAll('.rpw')];
+  const keep = wraps.filter(w => +w.dataset.j === q.answer || +w.dataset.j === j);
+  const gone = wraps.filter(w => !keep.includes(w));
+  const before = new Map(keep.map(w => [w, w.offsetTop]));
+  /* colour lands with the tap */
+  keep.forEach(w => w.firstElementChild.classList.add(+w.dataset.j === q.answer ? 'right' : 'wrong'));
+  /* the others leave the layout at once and dissolve into the fog where they stood */
+  gone.forEach(w => { const t = w.offsetTop, l = w.offsetLeft; w.style.position = 'absolute'; w.style.top = t + 'px'; w.style.left = l + 'px'; w.classList.add('fog'); });
+  /* each kept pill gets its meaning underneath */
+  keep.forEach(w => w.insertAdjacentHTML('afterend', `<div class="qm">${writeWords(q.means[+w.dataset.j])}</div>`));
+  /* kept pills glide to their new places while the others fade */
+  keep.forEach(w => {
+    const dy = before.get(w) - w.offsetTop; if (!dy || reduce) return;
+    w.style.transition = 'none'; w.style.transform = `translateY(${dy}px)`; void w.offsetWidth;
+    w.style.transition = 'transform .45s cubic-bezier(0.23, 1, 0.32, 1)'; w.style.transform = 'translateY(0)';
+  });
+  /* the answer writes into the blank with the tap; the meanings follow as the pills settle */
+  const qb = $('qb'), qa = qb.querySelector('.qa');
+  qa.innerHTML = writeWords(q.options[q.answer].toLowerCase()) + tailHTML(q);
+  qb.classList.add('filled');
+  writeIn(qa, 0);
+  list.querySelectorAll('.qm').forEach((m, i) => writeIn(m, .18 + i * .12));
+  $('qbody').querySelector('[data-act=next]').hidden = false;
+  const sc = $('scroll'), nx = $('qbody').querySelector('.nx');
+  const k = $('phone').getBoundingClientRect().width / 395;
+  const over = (nx.getBoundingClientRect().bottom - sc.getBoundingClientRect().bottom) / k + 70;
+  if (over > 0) sc.scrollTo({ top: sc.scrollTop + over, behavior: reduce ? 'auto' : 'smooth' });
+}
+function nextQuestion() {
+  const box = $('qbody'); box.classList.add('swap');
+  later(reduce ? 0 : 160, () => { QZ.i = (QZ.i + 1) % QUIZ.length; QZ.picked = null; box.innerHTML = quizHTML(); pillsIn(box); box.classList.remove('swap'); });
+}
+
+function render(sc) {
+  if (sc.quiz) return `<div class="qbody" id="qbody">${quizHTML()}</div>`;
+  if (sc.detail) return originPage(sc.detail);
+  return lead(sc) + sc.parts.map(group).join('');
+}
+
+/* ---------- reveal choreography (same as today) ---------- */
+const STG = [0, .05, .09, .12, .14, .15];
+function play(root) {
+  const units = [...root.querySelectorAll('.w, .ar')].filter(u => !u.parentElement.closest('.ar'));
+  const nW = units.filter(u => u.classList.contains('w')).length;
+  const pace = Math.max(.01, Math.min(.02, 3.5 / Math.max(nW, 1)));
+  let t = 0, run = -1, runStart = 0;
+  units.forEach(u => {
+    if (u.classList.contains('w')) { run = -1; u.style.setProperty('--d', (reduce ? 0 : t).toFixed(3) + 's'); t += pace; return; }
+    if (run < 0) { run = 0; runStart = Math.max(0, t - .08); } else run++;
+    const d = runStart + STG[Math.min(run, 5)] + Math.max(0, run - 5) * .01;
+    u.style.setProperty('--d', (reduce ? 0 : d).toFixed(3) + 's');
+    t = d + .04;
+  });
+  void root.offsetWidth;
+  root.classList.add('on');
+  return reduce ? .3 : t + .45;
+}
+
+/* ---------- shell + flow ---------- */
+let gen = 0, timers = [];
+const later = (ms, fn) => { const g = gen; timers.push(setTimeout(() => { if (g === gen) fn(); }, ms)); };
+function shell() {
+  return `<div class="screen" id="screen">
+    <div class="glow"></div>
+    <div class="sb"><span>9:41</span><span class="bat"></span></div>
+    <div class="scroll" id="scroll"><div class="inner"><div class="content" id="content">
+      <div class="q" id="q"></div><div class="ans" id="ans"></div><div id="trail"></div>
+    </div></div></div>
+    <div class="comp">
+      <div class="field"><input id="input" aria-label="Ask anything" autocomplete="off"><div class="ph" id="ph">Ask anything…</div></div>
+      <div class="keys"><button class="key" aria-label="Dictate">${MIC}</button><button class="key" id="send" aria-label="Send">${UP}</button></div>
+    </div>
+    <div class="card"></div>
+    <div class="pill"><span class="word" id="iword"></span><span class="think">${SPARK}<b>Thinking</b></span></div>
+    <div class="home"></div>
+  </div>`;
+}
+function syncAside() {
+  [$('segWord'), $('segOpen')].forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.sc))));
+  $('added').textContent = S.added.size ? `${S.added.size} added in this answer` : 'Hold a pill to add a word or example';
+}
+function ask(id) {
+  gen++; timers.forEach(clearTimeout); timers = [];
+  S.sc = id; S.added = new Set(); QZ.i = 0; QZ.picked = null;
+  showNote();
+  const url = new URL(location); url.searchParams.set('s', id); history.replaceState(null, '', url);
+  const sc = SC[id], content = $('content'), had = $('q').textContent !== '';
+  if (had) content.classList.add('out');
+  later(had ? 260 : 0, () => {
+    $('scroll').scrollTop = 0;
+    content.classList.remove('out');
+    $('iword').textContent = sc.group === 'word' ? 'Sanguine' : 'Ask AI';
+    const q = $('q'); q.textContent = sc.q; q.classList.remove('rise'); void q.offsetWidth; q.classList.add('rise');
+    const ans = $('ans'); ans.className = 'ans'; ans.innerHTML = '';
+    $('trail').innerHTML = '';
+    syncAside();
+    $('screen').setAttribute('data-thinking', '');
+    later(reduce ? 300 : 900, () => {
+      $('screen').removeAttribute('data-thinking');
+      ans.innerHTML = render(sc);
+      const settle = play(ans);
+      later(settle * 1000, () => trail(id));
+    });
+  });
+}
+function trail(id) {
+  const box = $('trail');
+  box.className = 'trail';
+  box.innerHTML = `<div class="lab fu">Follow-up</div>` + NEXT[id].map(n => `<button class="fu" data-act="fu" data-n="${n}">${esc(SC[n].q)}</button>`).join('');
+  const els = [...box.children], d = [0, .05, .09, .12];
+  els.forEach((el, i) => el.style.setProperty('--d', (reduce ? 0 : d[i]) + 's'));
+  void box.offsetWidth;
+  els.forEach(el => el.classList.add('in'));
+}
+/* hold to add: 0.15s grace, ring to 1s, mint tick, fold after 0.6s; letting go early resets */
+let H = null;
+function holdStart(e) {
+  const b = e.target.closest('[data-hold]');
+  if (!b || b.classList.contains('added') || b.classList.contains('done') || e.button > 0) return;
+  e.preventDefault();
+  b.classList.add('press');
+  H = { b, x: e.clientX, y: e.clientY, grace: setTimeout(() => b.classList.add('holding'), reduce ? 0 : 150), full: setTimeout(() => complete(b), 1000) };
+}
+function holdEnd() {
+  if (!H) return;
+  clearTimeout(H.grace); clearTimeout(H.full);
+  H.b.classList.remove('press', 'holding'); H = null;
+}
+function holdMove(e) { if (H && Math.hypot(e.clientX - H.x, e.clientY - H.y) > 12) holdEnd(); }
+function complete(b) {
+  if (H && H.b === b) { clearTimeout(H.grace); clearTimeout(H.full); H = null; }
+  b.classList.remove('press', 'holding'); b.classList.add('done');
+  const k = b.dataset.k; S.added.add(k); syncAside();
+  b.setAttribute('aria-label', b.getAttribute('aria-label').replace(', hold to add', ', added'));
+  setTimeout(() => {
+    document.querySelectorAll(`#ans [data-k="${CSS.escape(k)}"]`).forEach(el => {
+      el.classList.add('done', 'added');
+      if (el.dataset.l === 'add') el.lastElementChild.textContent = 'Added';
+    });
+  }, reduce ? 200 : 600);
+}
+function onClick(e) {
+  const h = e.target.closest('[data-hold]');
+  if (h && e.detail === 0 && !h.classList.contains('done')) { complete(h); return; }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'fu') ask(b.dataset.n);
+  else if (act === 'pick') pick(+b.dataset.j);
+  else if (act === 'next') nextQuestion();
+}
+function route(t) {
+  const s = t.toLowerCase();
+  if (/quiz|test me/.test(s)) return 'quiz';
+  if (/synonym|similar word|words like/.test(s) && !/differ|compare|vs|versus/.test(s)) return 'synonyms';
+  if (/differ|compare|\bvs\b|versus/.test(s)) return 'compare';
+  if (/sentence|example/.test(s)) return 'sentences';
+  if (/come from|origin|etymolog|root/.test(s)) return 'origin';
+  if (/is this right|correct|grammar|is it right|proper/.test(s)) return 'check';
+  if (/another way|vivid|instead of|way to say|better word/.test(s)) return 'rephrase';
+  if (/word for|a word|name for/.test(s)) return 'find';
+  if (/use it|conversation|how do i use/.test(s)) return 'use';
+  return 'advice';
+}
+
+/* ---------- feedback, per question ---------- */
+const FB_KEY = 'vocab.ask-answer-page.feedback.v1';
+let notes = {};
+try { notes = JSON.parse(localStorage.getItem(FB_KEY) || '{}') || {}; } catch { notes = {}; }
+const saveNotes = () => { try { localStorage.setItem(FB_KEY, JSON.stringify(notes)); } catch {} };
+const noteOf = k => (notes[k] || '').trim();
+function feedbackText() {
+  const lines = ORDER.filter(noteOf).map(k => `- ${SC[k].label} (“${SC[k].q}”): ${noteOf(k)}`);
+  return lines.length ? `Ask AI answers, Page (docs/explorations/ask-answer-page.html)\n\n${lines.join('\n')}` : '';
+}
+function syncFeedback() {
+  const n = ORDER.filter(noteOf).length;
+  $('fbCount').textContent = n ? `${n} ${n === 1 ? 'note' : 'notes'}` : '';
+  $('fbCopy').disabled = n === 0;
+  document.querySelectorAll('#segWord button, #segOpen button').forEach(b => b.classList.toggle('noted', !!noteOf(b.dataset.v)));
+}
+function showNote() {
+  $('fbLabel').textContent = `Feedback on ${SC[S.sc].label}`;
+  $('fbText').value = notes[S.sc] || '';
+  syncFeedback();
+}
+$('fbText').addEventListener('input', e => { notes[S.sc] = e.target.value; saveNotes(); syncFeedback(); });
+let copyTimer;
+$('fbCopy').addEventListener('click', async () => {
+  const text = feedbackText(); if (!text) return;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch {} t.remove();
+  }
+  const b = $('fbCopy'); b.textContent = ok ? 'Copied' : 'Copy failed';
+  clearTimeout(copyTimer); copyTimer = setTimeout(() => { b.textContent = 'Copy feedback'; }, 1500);
+});
+
+function mount() {
+  gen++; timers.forEach(clearTimeout); timers = [];
+  $('stage').innerHTML = shell();
+  $('screen').addEventListener('click', onClick);
+  $('screen').addEventListener('pointerdown', holdStart);
+  $('screen').addEventListener('contextmenu', e => { if (e.target.closest('[data-hold]')) e.preventDefault(); });
+  const input = $('input'), ph = $('ph'), send = $('send');
+  const sync = () => { ph.classList.toggle('off', input.value.length > 0); send.classList.toggle('armed', input.value.trim().length > 0); };
+  input.addEventListener('input', sync);
+  const submit = () => { const t = input.value.trim(); if (!t) return; input.value = ''; sync(); input.blur(); ask(route(t)); };
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+  send.addEventListener('click', submit);
+  ask(S.sc);
+}
+function buildSeg(el, grp) {
+  el.innerHTML = ORDER.filter(k => SC[k].group === grp).map(k => `<button data-v="${k}">${SC[k].label}</button>`).join('');
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) ask(b.dataset.v); });
+}
+buildSeg($('segWord'), 'word'); buildSeg($('segOpen'), 'open');
+function fit() {
+  const box = $('phonebox'), avail = Math.min(box.parentElement.clientWidth, 520), h = innerHeight - 60;
+  const s = Math.min(1, avail / 395, Math.max(.5, h / 832));
+  $('phone').style.transform = `scale(${s})`; box.style.width = 395 * s + 'px'; box.style.height = 832 * s + 'px';
+}
+addEventListener('resize', fit); fit();
+addEventListener('pointerup', holdEnd); addEventListener('pointercancel', holdEnd); addEventListener('pointermove', holdMove);
+const params = new URLSearchParams(location.search);
+if (SC[params.get('s')]) S.sc = params.get('s');
+$('replay').addEventListener('click', mount);
+document.addEventListener('keydown', e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'r' || e.key === 'R') mount();
+});
+mount();
+})();
+</script>
+</body>
+</html>

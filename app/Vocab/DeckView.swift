@@ -2509,7 +2509,7 @@ private struct HoldToDelete: View {
     @State private var pressing = false
     @State private var done = 0
     @State private var completed = false
-    private static let hold = 1.0
+    private static let hold = 0.8
 
     var body: some View {
         label(ink: Theme.deleteInk)
