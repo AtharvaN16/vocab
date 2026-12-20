@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search box: two keys</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --key: rgb(60,60,60); --ink: #e0e0e0; --page: #0f0f0f; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: center; }
+.tg { font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: #111; background: #dcdcdc; border-color: #dcdcdc; }
+.stage { display: flex; gap: 40px; justify-content: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; }
+.cap { margin-bottom: 14px; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+/* phone capture: 323 × 700 px of a 375 × 812 pt screen, drawn at 0.9 */
+.scr { position: relative; width: 337.5px; height: 730.8px; border-radius: 41px; overflow: hidden; background: var(--shot) top left / 100% 100% no-repeat;
+  box-shadow: 0 0 0 12px #000, 0 0 0 13.5px #262626; }
+.pt { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(.9); transform-origin: top left; }
+.key { position: absolute; border-radius: 50%; display: grid; place-items: center; color: var(--ink); background: var(--key); }
+.key.inked { background: var(--ink); color: var(--page); }
+.key svg { display: block; }
+.strip { display: flex; gap: 22px; justify-content: center; align-items: flex-end; margin-top: 8px; flex-wrap: wrap; }
+.k { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.k .key { position: relative; width: 96px; height: 96px; }
+.k .key.sm { width: 88px; height: 88px; }
+.arrow { color: #555; font-size: 20px; padding-bottom: 52px; }
+.gap { width: 1px; align-self: stretch; background: var(--line); margin: 0 10px 22px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="seg" id="parts"></div>
+  <div class="stage" id="stage"></div>
+  <div class="strip" id="strip"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const PARTS = [['close', 'Close X ink, like the deck plus'], ['mic', 'Mic filled']];
+const on = { close: true, mic: true };
+document.head.insertAdjacentHTML('beforeend', `<style>.scr{--shot:url(${IMG['today-search']})}</style>`);
+
+// PlusCrossShape (IslandSearch.swift): progress 0 = plus, 1 = X; 2.8 pt round stroke in a 20 pt box
+const cross = (t, px = 20) => {
+  const a = t * Math.PI / 4, h = 7 + 7 * (Math.SQRT2 - 1) * t, dx = Math.cos(a) * h, dy = Math.sin(a) * h;
+  return `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.36" stroke-linecap="round">
+    <path d="M${12 - dx} ${12 - dy}L${12 + dx} ${12 + dy}M${12 + dy} ${12 - dx}L${12 - dy} ${12 + dx}"/></svg>`;
+};
+// MicWaveShape (SearchView.swift) at rest, 2.2 stroke on a 24 grid; filled = capsule filled, cup and stem unchanged
+const mic = (filled, px = 22) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="8.5" y="2.5" width="7" height="11" rx="3.5" ${filled ? 'fill="currentColor"' : ''}/>
+  <path d="M5.5 10.5C5.5 12.45 6.225 14.2 7.4 15.46C8.575 16.725 10.2 17.5 12 17.5C13.8 17.5 15.425 16.725 16.6 15.46C17.775 14.2 18.5 12.45 18.5 10.5M12 17.5V21.5"/></svg>`;
+const bars = (px = 22) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+  ${[[4, 2.6], [8, 5.4], [12, 7.6], [16, 4.2], [20, 3]].map(([x, h]) => `<path d="M${x} ${12 - h}V${12 + h}"/>`).join('')}</svg>`;
+
+// key centres measured on the capture, in pt: X (330.3, 76.0) 48 pt, mic (322.8, 395.9) 44 pt
+const over = (cx, cy, size, cls, glyph) => `<div class="key ${cls}" style="left:${cx - size / 2 - .5}px;top:${cy - size / 2 - .5}px;width:${size + 1}px;height:${size + 1}px">${glyph}</div>`;
+
+function draw() {
+  const proposal = (on.close ? over(330.3, 76, 48, 'inked', cross(1)) : '') + (on.mic ? over(322.8, 395.9, 44, '', mic(true)) : '');
+  document.getElementById('stage').innerHTML =
+    `<div class="col"><div class="cap">Today (phone)</div><div class="scr"></div></div>
+     <div class="col"><div class="cap">Proposal</div><div class="scr"><div class="pt">${proposal}</div></div></div>`;
+  document.getElementById('parts').innerHTML = PARTS.map(([k, l]) => `<button class="tg" data-p="${k}" aria-pressed="${on[k]}">${l}</button>`).join('');
+  const k = (label, cls, glyph) => `<div class="k"><div class="key ${cls}">${glyph}</div>${label}</div>`;
+  document.getElementById('strip').innerHTML =
+    k('Deck plus', 'inked', cross(0, 40)) + `<span class="arrow">→</span>` + k('Close today', '', cross(1, 40)) + k('Close proposal', on.close ? 'inked' : '', cross(1, 40))
+    + `<span class="gap"></span>` + k('Mic today', 'sm', mic(false, 44)) + k('Mic proposal', 'sm', mic(on.mic, 44)) + k('Listening', 'sm inked', bars(44));
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-p]');
+  if (!b) return;
+  on[b.dataset.p] = !on[b.dataset.p];
+  draw();
+});
+draw();
+</script>
+</body>
+</html>
