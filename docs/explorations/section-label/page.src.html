@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section label frames</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 76px 16px 32px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 900px; margin: 0 auto; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; align-items: start; }
+@media (max-width: 700px) { main { grid-template-columns: 1fr; } aside { order: 2; position: static !important; } }
+aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 14px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.notes { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; resize: vertical; min-height: 64px; width: 100%; }
+.notes::placeholder { color: var(--muted); }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+details.more label { display: flex; flex-direction: column; gap: 6px; }
+#stage { display: flex; justify-content: center; }
+.phonebox { position: relative; }
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 56px; background: #0a0a0a; padding: 10px; transform-origin: top left;
+  box-shadow: 0 30px 60px rgba(0,0,0,.25), inset 0 0 0 1.5px #2a2a2a; }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; background: #1c1c1c; isolation: isolate; }
+
+/* word page mock: Theme.swift tokens; geometry measured from the Loamy screenshot */
+.m { --ink:#f5f5f5; --ink2:#cccccc; --inkBody:#b3b3b3; --ink5:#424242; --editCard:#2a2a2a; --highlight:#363636; --tint:#36394a;
+  position: absolute; inset: 0; color: var(--ink); background-color: #1c1c1c; background-size: 128px 128px; }
+.m .bar { position: absolute; left: 0; top: 0; width: 375px; height: 94.16px; display: block; }
+.m .head { position: absolute; left: 32px; top: 115px; }
+.m .word { font-size: 40px; font-weight: 700; letter-spacing: -0.6px; line-height: 48px; white-space: nowrap; }
+.m .spk { position: absolute; left: 140.9px; top: 13.2px; width: 29.2px; height: 22.3px; }
+.m .peek { position: absolute; top: 222px; height: 510px; width: 335px; border-radius: 28px; background: var(--editCard); overflow: hidden; }
+.m .peek.l { left: -327px; } .m .peek.r { left: 359px; }
+.m.v-stack .peek { background: var(--ptint); }
+.m.v-stack .peek .panel { display: block; }
+.m .card { position: absolute; left: 16px; width: 335px; top: 222px; height: 510px; border-radius: 28px; background: var(--editCard); overflow: hidden; }
+.m .frame { position: absolute; display: none; }
+.m .lab { position: absolute; left: 16px; top: 21px; display: flex; align-items: center; gap: 11px; }
+.m .mw { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; flex: none; }
+.m .mw img { width: 32px; height: 32px; display: block; }
+.m .lab span { font-size: 26px; font-weight: 600; color: var(--ink2); line-height: 32px; letter-spacing: 0.1px; white-space: nowrap; }
+.m .body { position: absolute; left: 16px; right: 16px; top: 82px; font-size: 22px; font-weight: 500; line-height: 26.4px; color: var(--inkBody); letter-spacing: -0.1px; }
+.m .body mark { color: var(--ink); background: var(--highlight); border-radius: 6px; padding: 0 2px; margin: 0 -2px; }
+.m .dots { position: absolute; left: 127.5px; top: 754.5px; display: flex; height: 7px; }
+.m .dots i { display: block; width: 7px; height: 7px; border-radius: 4px; background: var(--ink5); margin: 0 7px; }
+.m .dots i.on { width: 22px; background: var(--ink); }
+
+/* Stacked: the card takes the fill; the content sits on its own panel with the card's top corners */
+.m { --strip: 56px; }
+.m .panel { position: absolute; left: 0; right: 0; bottom: 0; top: var(--strip); border-radius: 28px 28px 0 0; background: var(--editCard); display: none; }
+.m.v-stack .card { background: var(--tint); }
+.m.v-stack .panel { display: block; }
+.m.v-stack .lab { top: calc((var(--strip) - 32px) / 2); }
+.m.v-stack .body { top: calc(var(--strip) + 22px); }
+/* Rim: the fill runs round the card; content sits on an inset panel, corners 28 − rim */
+.m { --rim: 8px; }
+.m.v-rim .card { background: var(--tint); }
+.m.v-rim .panel { display: block; left: var(--rim); right: var(--rim); bottom: var(--rim); top: var(--strip); border-radius: calc(28px - var(--rim)); }
+.m.v-rim .lab { top: calc((var(--strip) - 32px) / 2); }
+.m.v-rim .body { top: calc(var(--strip) + 22px); }
+.m.v-rim .peek { background: var(--ptint); }
+.m.v-rim .peek .panel { display: block; left: var(--rim); right: var(--rim); bottom: var(--rim); top: var(--strip); border-radius: calc(28px - var(--rim)); }
+.m.grain .card, .m.grain .peek, .m.grain .frame, .m.grain .lab, .m.grain .mw { background-blend-mode: overlay, normal; }
+.m.black { --editCard: #000; }
+.m.tintpanel .panel { background: var(--pfill); }
+.m.tintpanel.grain .panel { background-blend-mode: overlay, normal; }
+.m.tintpanel:not(.v-rim):not(.v-stack) .card, .m.tintpanel:not(.v-rim):not(.v-stack) .peek { background: var(--pfill); }
+.m.pageblack { background: #000 !important; }
+.m .shade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+.m.pagedim .shade { opacity: var(--dim); }
+/* Band: inset 8, radius 28 − 8 = 20 */
+.m.v-band .frame { display: block; left: 8px; right: 8px; top: 8px; height: 56px; border-radius: 20px; background: var(--tint); }
+.m.v-band .lab { top: 20px; }
+.m.v-band .body { top: 88px; }
+/* Header: the card's top, full bleed */
+.m.v-header .frame { display: block; left: 0; right: 0; top: 0; height: var(--strip); background: var(--tint); }
+.m.v-header .lab { top: calc((var(--strip) - 32px) / 2); }
+.m.v-header .body { top: calc(var(--strip) + 24px); }
+/* Chip: a frame hugging the label */
+.m.v-chip .lab { left: 8px; top: 8px; padding: 8px 18px 8px 8px; border-radius: 20px; background: var(--tint); }
+/* Tile: only the motif gets the frame */
+.m.v-tile .lab { left: 8px; top: 8px; gap: 11px; }
+.m.v-tile .mw { width: 48px; height: 48px; border-radius: 20px; background: var(--tint); }
+.m.v-tile .body { top: 82px; }
+
+.guides { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 3; }
+.guides.on { display: block; }
+.guides i { position: absolute; background: rgba(255, 90, 90, .75); }
+
+.proto-picker { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
+.proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1), width 250ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } }
+.proto-picker-item { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent;
+  color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer; transition: color 150ms ease-out, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) { .proto-picker-item:hover { color: rgba(255, 255, 255, 0.85); } }
+.proto-picker-item:active { transform: scale(0.97); }
+.proto-picker-item:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 2px; }
+.proto-picker-item[data-active] { color: #fff; }
+.proto-picker[data-position="top"] { bottom: auto; top: 24px; }
+</style>
+</head>
+<body>
+<nav class="proto-picker" data-position="top" aria-label="Label styles">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-v="today">Today</button>
+  <button class="proto-picker-item" data-v="band">Band</button>
+  <button class="proto-picker-item" data-v="stack">Stacked</button>
+  <button class="proto-picker-item" data-v="rim" data-active aria-current="true">Rim</button>
+  <button class="proto-picker-item" data-v="header">Header</button>
+  <button class="proto-picker-item" data-v="chip">Chip</button>
+  <button class="proto-picker-item" data-v="tile">Tile</button>
+</nav>
+
+<main>
+  <aside>
+    <div class="num">Fill</div>
+    <div class="seg" id="fill"><button data-v="tint" aria-pressed="true">Colour</button><button data-v="grey">Grey</button><button data-v="dark">Dark</button></div>
+    <div id="finishRow" style="display:flex;flex-direction:column;gap:14px">
+      <div class="num">Finish</div>
+      <div class="seg" id="finish"><button data-v="soft">Soft</button><button data-v="rich">Rich</button><button data-v="sweep">Sweep</button><button data-v="grain" aria-pressed="true">Grain</button></div>
+    </div>
+    <div class="num">Page</div>
+    <div class="seg" id="page"><button data-v="grain">Grain</button><button data-v="dim" aria-pressed="true">Dim</button><button data-v="black">Black</button></div>
+    <div class="num">Content</div>
+    <div class="seg" id="content"><button data-v="grey">Grey card</button><button data-v="black">Black</button><button data-v="tint" aria-pressed="true">Filled</button></div>
+    <div class="num">Section</div>
+    <div class="seg" id="sec"><button data-v="definitions" aria-pressed="true">Definitions</button><button data-v="examples">Examples</button></div>
+    <div class="seg" id="guides"><button data-v="off" aria-pressed="true">No guides</button><button data-v="on">Guides</button></div>
+    <textarea class="notes" placeholder="Notes"></textarea>
+    <details class="more">
+      <summary>More</summary>
+      <div class="inner">
+        <label>Tint strength <span id="tv"></span>
+          <input type="range" id="tint" min="6" max="30" value="14">
+        </label>
+        <label>Dim page <span id="dv"></span>
+          <input type="range" id="dim" min="20" max="85" value="50">
+        </label>
+        <label>Filled content shade <span id="pv"></span>
+          <input type="range" id="ptint" min="30" max="140" value="60">
+        </label>
+        <label>Header height <span id="hv"></span>
+          <input type="range" id="strip" min="44" max="76" value="56">
+        </label>
+        <label>Rim width <span id="rv"></span>
+          <input type="range" id="rim" min="4" max="14" value="8">
+        </label>
+      </div>
+    </details>
+  </aside>
+
+  <div id="stage">
+    <div class="phonebox"><div class="phone"><div class="screen">
+      <div class="m v-rim pagedim" id="m">
+        <div class="shade"></div>
+        <img class="bar" id="bar" alt="">
+        <div class="head"><div class="word">Loamy</div><img class="spk" id="spk" alt=""></div>
+        <div class="peek l" id="pl"><div class="panel"></div></div><div class="peek r" id="pr"><div class="panel"></div></div>
+        <div class="card" id="card">
+          <div class="frame"></div>
+          <div class="panel"></div>
+          <div class="lab"><div class="mw"><img id="motif" alt=""></div><span id="ltext">Definition</span></div>
+          <div class="body" id="body"></div>
+        </div>
+        <div class="dots" id="dots"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="guides" id="g"></div>
+      </div>
+    </div></div></div>
+  </div>
+</main>
+
+<script>
+const IMG = __IMG__;
+const $ = s => document.querySelector(s);
+$('#bar').src = IMG['topbar-clear']; $('#spk').src = IMG['speaker-clear']; $('#m').style.backgroundImage = `url(${IMG.grain})`;
+
+const SECTIONS = {
+  definitions: { label: 'Definition', motif: IMG['today-definitions'], tone: 'definitions', dot: 0, prev: 'origin', next: 'examples',
+    body: 'Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil with good water retention.' },
+  examples: { label: 'Example', motif: IMG['today-examples'], tone: 'examples', dot: 1, prev: 'definitions', next: 'synonyms',
+    body: '“The garden’s <mark>loamy</mark> soil held the rain for days.”' },
+};
+const CARD = 0x2A2A2A;
+const ST = { v: 'rim', sec: 'definitions', guides: false, tint: 14, fill: 'tint', rim: 8, finish: 'grain', content: 'tint', ptint: 60, page: 'dim', dim: 50, strip: 56 };
+const FILLS = { grey: '#363636', dark: '#212121' };
+const TONES = {
+  definitions: [0x6F8DF5, 0x3A4ED2], examples: [0xF2B04F, 0xD9801A],
+  synonyms: [0x6CC99D, 0x2A9068], origin: [0xE2906A, 0xB0582F],
+};
+function surface(key, k = 1) {
+  if (FILLS[ST.fill]) return k === 1 ? FILLS[ST.fill] : 'var(--editCard)';
+  const [mid, deep] = TONES[key];
+  if (ST.finish === 'soft') return mix(CARD, mid, ST.tint * k / 100);
+  if (ST.finish === 'rich') return mix(0, deep, 0.42 * k);
+  const sweep = `linear-gradient(135deg, ${mix(0, mid, 0.5 * k)}, ${mix(0, deep, 0.3 * k)})`;
+  return ST.finish === 'grain' ? `url(${IMG["grain-neutral"]}) 0 0 / 128px 128px, ${sweep}` : sweep;
+}
+
+function mix(a, b, t) {
+  const c = s => Math.round((a >> s & 255) + ((b >> s & 255) - (a >> s & 255)) * t);
+  return `rgb(${c(16)}, ${c(8)}, ${c(0)})`;
+}
+
+function guides() {
+  const g = $('#g'); g.innerHTML = '';
+  if (!ST.guides) return;
+  const sr = $('.screen').getBoundingClientRect(), s = sr.width / 375;
+  const at = el => { const r = el.getBoundingClientRect(); return { x: (r.left - sr.left) / s, y: (r.top - sr.top) / s, w: r.width / s, h: r.height / s }; };
+  const body = at($('#body')), label = at($('#ltext')), motif = at($('#motif'));
+  const v = x => { const i = document.createElement('i'); i.style.cssText = `left:${x}px;top:0;bottom:0;width:1px`; g.appendChild(i); };
+  const h = y => { const i = document.createElement('i'); i.style.cssText = `top:${y}px;left:0;right:0;height:1px`; g.appendChild(i); };
+  v(body.x); v(label.x); h(motif.y + motif.h / 2);
+}
+
+function render() {
+  const sec = SECTIONS[ST.sec];
+  $('#m').className = 'm v-' + ST.v + (ST.content === 'black' ? ' black' : ST.content === 'tint' ? ' tintpanel' : '') + (ST.page === 'black' ? ' pageblack' : ST.page === 'dim' ? ' pagedim' : '');
+  $('#m').style.setProperty('--dim', ST.dim / 100);
+  $('#dv').textContent = Math.round(28 * (1 - ST.dim / 100)) + ' / 255 grey';
+  [...$('#page').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.v === ST.page));
+  [...$('#content').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.v === ST.content));
+  const panelFill = key => surface(key, ST.ptint / 100);
+  $('#card').style.setProperty('--pfill', panelFill(sec.tone));
+  $('#pl').style.setProperty('--pfill', panelFill(sec.prev));
+  $('#pr').style.setProperty('--pfill', panelFill(sec.next));
+  $('#pv').textContent = ST.ptint + '% of the rim';
+  $('#m').style.setProperty('--tint', surface(sec.tone));
+  $('#pl').style.setProperty('--ptint', surface(sec.prev));
+  $('#pr').style.setProperty('--ptint', surface(sec.next));
+  $('#m').classList.toggle('grain', ST.fill === 'tint' && ST.finish === 'grain');
+  [...$('#finish').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.v === ST.finish));
+  $('#finishRow').style.display = ST.fill === 'tint' ? '' : 'none';
+  [...$('#fill').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.v === ST.fill));
+  $('#motif').src = sec.motif; $('#ltext').textContent = sec.label; $('#body').innerHTML = sec.body;
+  [...$('#dots').children].forEach((d, i) => d.classList.toggle('on', i === sec.dot));
+  $('#g').classList.toggle('on', ST.guides);
+  $('#tv').textContent = ST.tint + '%';
+  $('#rv').textContent = ST.rim + ' pt';
+  $('#hv').textContent = ST.strip + ' pt';
+  $('#m').style.setProperty('--strip', ST.strip + 'px');
+  $('#m').style.setProperty('--rim', ST.rim + 'px');
+  [...$('#sec').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.v === ST.sec));
+  [...$('#guides').children].forEach(b => b.setAttribute('aria-pressed', (b.dataset.v === 'on') === ST.guides));
+  requestAnimationFrame(guides);
+}
+
+const picker = $('.proto-picker'), hl = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item')];
+function moveHL(el) {
+  const r = el.getBoundingClientRect(), pr = picker.getBoundingClientRect();
+  hl.style.width = r.width + 'px'; hl.style.transform = `translateX(${r.left - pr.left}px)`;
+}
+function pick(el) {
+  items.forEach(i => { i.removeAttribute('data-active'); i.removeAttribute('aria-current'); });
+  el.setAttribute('data-active', ''); el.setAttribute('aria-current', 'true');
+  ST.v = el.dataset.v; moveHL(el); render();
+}
+items.forEach(i => i.addEventListener('click', () => pick(i)));
+window.addEventListener('keydown', e => {
+  if (e.target.closest('textarea, input')) return;
+  const n = Number(e.key); if (n >= 1 && n <= items.length) pick(items[n - 1]);
+});
+$('#sec').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { ST.sec = b.dataset.v; render(); } });
+$('#guides').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { ST.guides = b.dataset.v === 'on'; render(); } });
+$('#fill').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { ST.fill = b.dataset.v; render(); } });
+$('#page').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { ST.page = b.dataset.v; render(); } });
+$('#content').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { ST.content = b.dataset.v; render(); } });
+$('#finish').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { ST.finish = b.dataset.v; render(); } });
+$('#dim').addEventListener('input', e => { ST.dim = +e.target.value; render(); });
+$('#ptint').addEventListener('input', e => { ST.ptint = +e.target.value; render(); });
+$('#strip').addEventListener('input', e => { ST.strip = +e.target.value; render(); });
+$('#rim').addEventListener('input', e => { ST.rim = +e.target.value; render(); });
+$('#tint').addEventListener('input', e => { ST.tint = +e.target.value; render(); });
+
+function fit() {
+  const s = Math.max(0.45, Math.min(0.9, (innerHeight - 110) / 832));
+  const b = $('.phonebox'); b.style.width = 395 * s + 'px'; b.style.height = 832 * s + 'px';
+  $('.phone').style.transform = `scale(${s})`;
+  guides();
+}
+addEventListener('resize', fit);
+fit(); render();
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
+  moveHL(picker.querySelector('[data-active]'));
+  requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+});
+</script>
+</body>
+</html>

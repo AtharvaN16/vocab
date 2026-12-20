@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collections UX: today vs proposal</title>
+<style>
+  :root {
+    --page:#121212; --pcard:#1c1c1c; --row:#292929; --cc:#383838;
+    --ink:#f5f5f5; --ink2:#cccccc; --ink3:#999999; --ink4:#6b6b6b; --ink5:#424242;
+    --tap:#ffd60a;
+  }
+  :root {
+    --bg:var(--background, #0b0b0b); --fg:var(--foreground, #ededed); --mut:var(--muted-foreground, #a3a3a3);
+    --box:var(--card, #1a1a1a); --sec:var(--secondary, #262626); --secfg:var(--secondary-foreground, #e5e5e5);
+    --wrn:var(--warning, #f5a524);
+  }
+  body { margin:0; padding:12px; background:var(--bg); color:var(--fg); font-family:var(--font-sans, -apple-system, system-ui, sans-serif); }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+  .tabs button, .more {
+    font:inherit; font-size:13px; padding:6px 12px; border-radius:999px; border:0; cursor:pointer;
+    background:var(--sec); color:var(--secfg);
+  }
+  .tabs button.on { background:var(--fg); color:var(--bg); }
+  .lane { margin-bottom:18px; }
+  .lane h3 { font-size:12px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; margin:0 0 8px; color:var(--mut); display:flex; gap:10px; align-items:baseline; }
+  .lane h3 .tally { text-transform:none; letter-spacing:0; font-weight:500; }
+  .lane.prop h3 { color:var(--fg); }
+  .flow { display:flex; flex-wrap:wrap; align-items:flex-start; row-gap:14px; }
+  .step { display:flex; flex-direction:column; align-items:center; width:140px; margin-right:10px; }
+  .cap { font-size:11px; line-height:1.35; text-align:center; margin-top:6px; color:var(--mut); max-width:140px; }
+  .cap.warn { color:var(--wrn); }
+  .arr { width:52px; height:284px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:10.5px; text-align:center; color:var(--mut); }
+  .arr b { font-size:16px; font-weight:400; color:var(--fg); }
+  .notes { display:none; font-size:12.5px; line-height:1.5; color:var(--mut); margin:4px 0 16px; padding-left:16px; }
+  .notes.on { display:block; }
+
+  .ph { width:140px; height:284px; border-radius:22px; background:var(--page); position:relative; overflow:hidden;
+        box-shadow:0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent);
+        font-family:-apple-system, system-ui, sans-serif; color:var(--ink); }
+  .bar { position:absolute; top:12px; left:8px; right:8px; height:20px; display:flex; align-items:center; justify-content:space-between; }
+  .bar .ttl { position:absolute; left:0; right:0; text-align:center; font-size:9.5px; font-weight:700; pointer-events:none; }
+  .keys { display:flex; gap:4px; }
+  .k { width:18px; height:18px; border-radius:50%; background:var(--row); font-size:9px; display:grid; place-items:center; position:relative; color:var(--ink); }
+  .card { position:absolute; top:42px; left:10px; right:10px; height:176px; border-radius:12px; background:var(--pcard);
+          display:grid; place-items:center; font-size:15px; font-weight:600; }
+  .card.empty { color:var(--ink4); font-size:11px; font-weight:500; }
+  .bot { position:absolute; bottom:14px; left:10px; right:10px; display:flex; justify-content:space-between; align-items:center; }
+  .cnt { font-size:9px; color:var(--ink3); }
+  .pill { height:18px; padding:0 14px; border-radius:9px; background:var(--row); font-size:8.5px; display:grid; place-items:center; }
+  .fog { position:absolute; inset:0; background:rgba(18,18,18,.72); }
+  .sh { position:absolute; left:0; right:0; bottom:0; background:var(--pcard); border-radius:18px 18px 22px 22px; padding:10px 8px; }
+  .shh { display:flex; justify-content:space-between; align-items:center; height:18px; margin-bottom:8px; }
+  .shh b { font-size:9.5px; }
+  .shh .sp { width:18px; }
+  .r { height:22px; border-radius:7px; background:var(--row); display:flex; align-items:center; gap:5px; padding:0 6px; margin-bottom:4px; font-size:8px; position:relative; }
+  .r .n { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .r .c { color:var(--ink4); }
+  .r .ul { border-bottom:1px dashed var(--ink4); }
+  .r.ghost { background:transparent; color:var(--ink3); }
+  .r.field { background:var(--cc); }
+  .caret { display:inline-block; width:1px; height:9px; background:var(--ink); vertical-align:-1px; margin-left:1px; }
+  .dot { width:7px; height:7px; border-radius:50%; flex:none; }
+  .grip { width:5px; height:8px; flex:none; background:radial-gradient(circle, var(--ink4) 0.9px, transparent 1.1px) 0 0/2.5px 2.7px; }
+  .dim { opacity:.4; }
+  .btn { height:22px; border-radius:11px; background:var(--cc); font-size:8px; display:grid; place-items:center; position:absolute; left:8px; right:8px; bottom:12px; }
+  .btn.ink { background:var(--ink); color:var(--page); font-weight:600; }
+  .tiles { display:flex; gap:4px; margin-bottom:8px; }
+  .tile { flex:1; height:40px; border-radius:8px; background:var(--row); font-size:7.5px; padding:5px; box-sizing:border-box; position:relative; }
+  .tile i.c { display:block; color:var(--ink4); font-style:normal; margin-top:2px; }
+  .stk { position:absolute; top:40px; left:10px; right:10px; }
+  .sc { height:34px; border-radius:10px; background:var(--pcard); display:flex; align-items:center; gap:6px; padding:0 8px; margin-bottom:5px; font-size:8.5px; font-weight:600; position:relative; }
+  .sc .n { flex:1; }
+  .sc .c { color:var(--ink4); font-weight:500; }
+  .sc.ghost { background:transparent; color:var(--ink3); font-weight:500; }
+  .kb { position:absolute; left:0; right:0; bottom:0; height:86px; background:#2b2b2b; display:grid; place-items:center; font-size:8px; color:var(--ink4); }
+  .namef { position:absolute; top:70px; left:0; right:0; text-align:center; font-size:12px; font-weight:600; }
+  .isl { position:absolute; top:8px; left:12px; right:12px; height:24px; border-radius:12px; background:#000; display:flex; align-items:center; padding:0 9px; font-size:8.5px; gap:4px; }
+  .res { position:absolute; top:44px; left:10px; right:10px; height:150px; border-radius:12px; background:var(--pcard); padding:10px; box-sizing:border-box; font-size:12px; font-weight:600; }
+  .res p { font-size:7.5px; font-weight:400; color:var(--ink3); margin:6px 0 0; line-height:1.4; }
+  .addb { position:absolute; left:10px; right:10px; top:204px; height:22px; border-radius:11px; background:var(--ink); color:var(--page); font-size:8.5px; font-weight:600; display:grid; place-items:center; }
+  .ctx { position:absolute; left:28px; right:10px; top:122px; border-radius:9px; background:var(--cc); font-size:7.5px; overflow:hidden; }
+  .ctx div { padding:5px 8px; border-bottom:1px solid #444; }
+  .pullhint { position:absolute; top:24px; left:0; right:0; text-align:center; font-size:12px; color:var(--ink3); }
+  .t { position:absolute; left:50%; top:50%; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%;
+       border:2px solid var(--tap); box-shadow:0 0 0 4px rgba(255,214,10,.22); pointer-events:none; box-sizing:border-box; }
+  .t.wide { width:auto; left:-3px; right:-3px; margin-left:0; height:auto; top:-3px; bottom:-3px; margin-top:0; border-radius:10px; }
+  .r.newc { color:var(--ink3); }
+  .srch { height:20px; border-radius:10px; background:var(--row); font-size:7.5px; color:var(--ink4); display:flex; align-items:center; padding:0 8px; margin-bottom:6px; }
+  .cardin { display:flex; flex-direction:column; align-items:center; gap:10px; }
+  .cardbtn { height:20px; padding:0 14px; border-radius:10px; background:var(--row); color:var(--ink); font-size:8.5px; font-weight:600; display:grid; place-items:center; position:relative; }
+  .why { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
+  .why > div { background:var(--box); border-radius:var(--radius, 10px); padding:12px 14px; }
+  .why h4 { margin:0 0 6px; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--mut); }
+  .why .fix h4 { color:var(--fg); }
+  .why ul { margin:0; padding-left:16px; font-size:12.5px; line-height:1.45; }
+  .why li + li { margin-top:3px; }
+  .lead { font-size:12.5px; color:var(--mut); margin:0 0 12px; }
+  @media (max-width:520px) { .why { grid-template-columns:1fr; } }
+  .bad { position:absolute; z-index:2; font-size:7.5px; font-weight:600; background:var(--wrn); color:#111; border-radius:6px; padding:2px 5px; white-space:nowrap; }
+</style>
+</head>
+<body>
+<div class="tabs" id="tabs"></div>
+<p class="lead">Fix 1 first: it is close to a bug. 2 and 3 are where people get stuck.</p>
+<div id="view"></div>
+<button class="more" id="more">More</button>
+<div class="notes" id="notes"></div>
+
+<script>
+const T = '<i class="t"></i>', TW = '<i class="t wide"></i>';
+const key = g => { const tap = g.startsWith('*'); g = tap ? g.slice(1) : g; return `<div class="k">${g}${tap ? T : ''}</div>`; };
+const keys = list => `<div class="keys">${(Array.isArray(list) ? list : [list]).filter(Boolean).map(key).join('')}</div>`;
+const bar = (left, title, right) => `<div class="bar">${keys(left)}<div class="ttl">${title}</div>${keys(right)}</div>`;
+const badge = (txt, css) => `<div class="bad" style="${css}">${txt}</div>`;
+
+const deck = ({ left = '···', title = 'All words', right = '+', word = 'Lucid', count = '1 / 34', empty, pull, extra = '' }) =>
+  `${bar(left, title, right)}<div class="card ${empty ? 'empty' : ''}" ${pull ? 'style="top:66px"' : ''}>${word}</div>
+   ${pull ? '<div class="pullhint">↓</div>' : ''}
+   <div class="bot"><span class="cnt">${count}</span><span class="pill">Study</span></div>${extra}`;
+
+const heart = '<span class="dot" style="background:#ff6b9a"></span>';
+const mk = c => `<span class="dot" style="background:${c}"></span>`;
+const COL = { gre:'#7aa7ff', lit:'#9be29b', poe:'#e6b26a', next:'#c39be6', all:'#cccccc' };
+
+const row = ({ mark = '', name, count = '', trail = '', tap, dim, cls = '', ul }) =>
+  `<div class="r ${cls} ${dim ? 'dim' : ''}">${mark}<span class="n">${ul ? `<span class="ul">${name}</span>` : name}</span>${count !== '' ? `<span class="c">${count}</span>` : ''}${trail}${tap ? TW : ''}</div>`;
+const tick = on => `<span style="font-size:9px;color:${on ? 'var(--ink)' : 'var(--ink4)'}">${on ? '●' : '○'}</span>`;
+
+const sheet = (top, head, body, foot = '', under = deck({})) =>
+  `${under}<div class="fog"></div><div class="sh" style="top:${top}px">${head}${body}${foot}</div>`;
+const sh = (left, title, right) => `<div class="shh">${left ? keys(left) : '<span class="sp"></span>'}<b>${title}</b>${right ? keys(right) : '<span class="sp"></span>'}</div>`;
+
+const saveTo = ({ pencilTap, poetry, newRow, field, done }) => sheet(field ? 34 : 70,
+  sh(null, 'Save to', pencilTap ? '*✎' : '✎'),
+  row({ mark: heart, name: 'Favorites', count: 12, trail: tick(false) }) +
+  row({ mark: mk(COL.gre), name: 'GRE', count: 40, trail: tick(true) }) +
+  row({ mark: mk(COL.lit), name: 'Literary', count: 9, trail: tick(false) }) +
+  (poetry ? row({ mark: mk(COL.poe), name: 'Poetry', count: 1, trail: tick(true) }) : '') +
+  (field ? `<div class="r field">${mk(COL.poe)}<span class="n">${field === 'empty'
+      ? '<span class="caret"></span><span style="color:var(--ink4)">Name</span>'
+      : 'Poetry<span class="caret"></span>'}</span></div>` : '') +
+  (newRow ? row({ mark: mk(poetry ? COL.next : COL.poe), name: 'New collection', cls: 'newc', tap: newRow === 'tap' }) : ''),
+  done ? '<div class="btn">Done</div>' : '',
+  deck({ pull: true })) + (field ? '<div class="kb">keyboard</div>' : '');
+
+const WORDS = ['Lucid', 'Opine', 'Laconic', 'Ephemeral', 'Garrulous'];
+const emptyPoetry = (tapBtn, tapPlus) => deck({ left: '‹', title: 'Poetry', right: ['✎', tapPlus ? '*+' : '+'], empty: true, count: '0',
+  word: `<div class="cardin">No words yet<div class="cardbtn">Add words${tapBtn ? TW : ''}</div></div>` });
+const addWords = ({ picked = [], tapIdx, doneTap }) => sheet(34,
+  sh(null, picked.length ? `${picked.length} added to Poetry` : 'Add to Poetry', null),
+  `<div class="srch">⌕&nbsp; Search 34 words</div>` +
+  WORDS.map((w, i) => row({ name: w, trail: tick(picked.includes(i)), tap: tapIdx === i })).join(''),
+  picked.length ? `<div class="btn">Done${doneTap ? TW : ''}</div>` : '', emptyPoetry());
+
+const editCols = ({ newTap, poetry, doneTap }) => sheet(70,
+  sh(null, 'Edit collections', doneTap ? '*✓' : '✓'),
+  ['GRE', 'Literary'].concat(poetry ? ['Poetry'] : []).map((n, i) =>
+    row({ mark: `<span class="grip"></span>${mk([COL.gre, COL.lit, COL.poe][i])}`, name: n, ul: true, trail: '<span style="color:var(--ink3);font-size:8px">🗑</span>' })).join(''),
+  `<div class="btn">+ New collection${newTap ? TW : ''}</div>`, deck({ pull: true }));
+
+const nameStep = () => sheet(70, sh('‹', 'New collection', null).replace('<span class="sp"></span></div>', '<span style="font-size:8.5px;font-weight:600">Save</span></div>'),
+  `<div class="namef">Poetry<span class="caret"></span></div>`, '', deck({ pull: true })) + '<div class="kb">keyboard</div>';
+
+const menu = ({ colTap }) => sheet(54, sh(null, 'Menu', null),
+  row({ mark: mk('#888'), name: 'Collections', count: 4, tap: colTap, trail: '<span style="color:var(--ink4)">›</span>' }) +
+  '<div style="height:8px"></div>' + row({ name: 'AI model', count: 'Automatic' }) + row({ name: 'Backup' }) + row({ name: 'About' }));
+
+const menuCols = ({ allTap, holdRow, pencilTap, poetryTap }) => sheet(54, sh('‹', 'Collections', pencilTap ? '*✎' : '✎'),
+  `<div class="tiles"><div class="tile">All words<i class="c">34</i>${allTap ? TW : ''}</div><div class="tile">Favorites<i class="c">12</i></div></div>` +
+  row({ mark: mk(COL.gre), name: 'GRE', count: 40, trail: '<span style="color:var(--ink4)">›</span>', tap: holdRow }) +
+  row({ mark: mk(COL.lit), name: 'Literary', count: 9, trail: '<span style="color:var(--ink4)">›</span>' }) +
+  row({ mark: mk(COL.poe), name: 'Poetry', count: 0, dim: true, tap: poetryTap }));
+
+const stack = ({ allTap, poetryDim = true, poetryTap, pencilTap, newCard, extra = '' }) =>
+  `<div class="bar">${keys('✕')}<div class="ttl">Collections</div>${keys(pencilTap ? '*✎' : '✎')}</div>
+   <div class="stk">
+     <div class="sc">${mk(COL.all)}<span class="n">All words</span><span class="c">34</span>${allTap ? TW : ''}</div>
+     <div class="sc">${heart}<span class="n">Favorites</span><span class="c">12</span></div>
+     <div class="sc">${mk(COL.gre)}<span class="n">GRE</span><span class="c">40</span></div>
+     <div class="sc">${mk(COL.lit)}<span class="n">Literary</span><span class="c">9</span></div>
+     <div class="sc ${poetryDim ? 'dim' : ''}">${mk(COL.poe)}<span class="n">Poetry</span><span class="c">0</span>${poetryTap ? TW : ''}</div>
+     ${newCard ? '<div class="sc ghost"><span class="n">+ New collection</span></div>' : ''}
+   </div>${extra}`;
+
+const search = ({ ctx, addTap }) =>
+  `<div class="isl"><span style="color:var(--ink4)">⌕</span>lucid</div>
+   <div class="res">Lucid<p>Expressed clearly; easy to understand.</p></div>
+   <div class="addb">Add${addTap ? TW : ''}</div>
+   ${ctx ? '<div class="ctx"><div>Just add</div><div>Add to GRE</div><div>Add to Poetry</div></div>' : ''}`;
+
+const S = (html, cap, warn) => ({ html, cap, warn });
+const A = (label) => ({ arrow: label });
+
+const TABS = [
+  {
+    id: 'all', name: '1 · All words',
+    why: {
+      today: ['Two screens share the name “All words”.',
+              'Home: newest first, + but no Edit.',
+              'Menu → Collections → All words: a second screen with Back, Edit and your sort.',
+              'Back from it lands on home, also “All words”.'],
+      fix: ['One All words: the home screen.',
+            'Every path leads there.',
+            'It uses your sort and has both Edit and +.'],
+    },
+    today: { tally: 'Same name, two decks', steps: [
+      S(deck({ left: '*···' }), 'Home: newest first, no Edit'),
+      A('tap ···'),
+      S(menu({ colTap: true }), 'Menu'),
+      A('tap Collections'),
+      S(menuCols({ allTap: true }), 'Collections page'),
+      A('tap All words'),
+      S(deck({ left: '*‹', right: '✎', word: 'Opine' }), 'A second All words: your sort, Edit, Back', true),
+      A('tap ‹'),
+      S(deck({}), 'Back to… All words (home)', true),
+    ]},
+    prop: { tally: 'Every path lands on home', steps: [
+      S(deck({ left: '*···', right: ['✎', '+'], word: 'Opine' }), 'One All words: your sort, Edit and Add'),
+      A('··· → Collections'),
+      S(stack({ allTap: true, poetryDim: false }), 'Same stack as pinch'),
+      A('tap All words'),
+      S(deck({ right: ['✎', '+'], word: 'Opine' }), 'Home again'),
+    ]},
+    notes: ['Home ignores the All words sort today (DeckView.swift:121); the menu tile opens a separate `.all` deck.',
+            'Where Edit sits on home is open: a pencil beside +, or inside the counter-hold word list.'],
+  },
+  {
+    id: 'new', name: '2 · New collection',
+    why: {
+      today: ['Saving a word into a new collection takes 4 taps and 3 screen changes.',
+              'Pencil → Edit collections → New collection → name page → back to Edit → ✓.',
+              'You only see the word ticked at the very end.'],
+      fix: ['Save to gets a last row: New collection.',
+            'Tap it, type the name, press Return.',
+            'Created and ticked. You never leave Save to. Every app checked does this.'],
+    },
+    today: { tally: '4 taps + typing, two screens away from Save to', steps: [
+      S(deck({}), 'Card'),
+      A('pull ↓'),
+      S(saveTo({ pencilTap: true }), 'Save to'),
+      A('tap ✎'),
+      S(editCols({ newTap: true }), 'Edit collections'),
+      A('tap New'),
+      S(nameStep(), 'Name page'),
+      A('type, Save'),
+      S(editCols({ poetry: true, doneTap: true }), 'Back in Edit, not Save to', true),
+      A('tap ✓'),
+      S(saveTo({ poetry: true, done: true }), 'Only now is it ticked'),
+    ]},
+    prop: { tally: '1 tap + typing, never leaves Save to', steps: [
+      S(deck({}), 'Card'),
+      A('pull ↓'),
+      S(saveTo({ newRow: 'tap' }), 'Last row: New collection, next colour'),
+      A('tap'),
+      S(saveTo({ field: 'empty' }), 'Same row, now a field. Sheet rises with the keyboard'),
+      A('type'),
+      S(saveTo({ field: 'typed' }), 'Field stays above the keyboard'),
+      A('Return'),
+      S(saveTo({ poetry: true, newRow: true, done: true }), 'Created, ticked, stays where it was typed'),
+    ]},
+    notes: ['Every app checked puts Create inside the save picker (Instagram, Photos, Apple Music, Quizlet, Omnivore).',
+            'Stay in the sheet like Omnivore, not close + toast like Instagram: our Save to ticks several collections.',
+            'Inline field, not a name page: we only ask for a name; the colour comes from nextColor.',
+            'The new row stays in place instead of jumping to the top (a state change never moves its neighbours).',
+            'Open: check on the phone that the field stays above the keyboard in the tall sheet.'],
+  },
+  {
+    id: 'empty', name: '3 · Empty collection',
+    why: {
+      today: ['A new collection is empty, so it is dimmed and won’t open.',
+              'Inside a collection there is no +.',
+              'To fill it: pull down each card one by one, or find the hidden hold-Add menu.'],
+      fix: ['Empty collections open: “No words yet” + Add words.',
+            'Add words lists the words you already saved. Each tap adds one.',
+            '+ is back inside a collection and adds new words there.'],
+    },
+    today: { tally: 'Dead end, then one word at a time', steps: [
+      S(stack({ poetryTap: true }) + badge('nothing happens', 'top:228px;left:40px'), 'Poetry: 0 words, dimmed, can’t open', true),
+      A('so open GRE'),
+      S(deck({ left: '‹', title: 'GRE', right: '✎', count: '1 / 40' }) + badge('no +', 'top:10px;right:30px'), 'Inside a collection: no Add', true),
+      A('instead'),
+      S(deck({}), 'Home card'),
+      A('pull ↓'),
+      S(saveTo({ poetry: true }), 'Tick Poetry'),
+      A('× every word'),
+      S(search({ ctx: true, addTap: true }), 'Or the hidden one: hold Add', true),
+    ]},
+    prop: { tally: 'Open it, pick from words you already have', steps: [
+      S(stack({ poetryDim: false, poetryTap: true }), 'Poetry opens like any other'),
+      A('tap'),
+      S(emptyPoetry(true), 'No words yet + Add words'),
+      A('tap Add words'),
+      S(addWords({ tapIdx: 0 }), 'Your words, with search'),
+      A('tap, tap, tap'),
+      S(addWords({ picked: [0, 2, 3], doneTap: true }), 'Each tap adds at once. Title counts'),
+      A('Done'),
+      S(deck({ left: '‹', title: 'Poetry', right: ['✎', '+'], count: '1 / 3' }), 'Poetry has 3 words'),
+    ]},
+    prop2: { label: 'Or a new word', tally: '+ inside a collection adds into it', steps: [
+      S(emptyPoetry(false, true), 'Tap +'),
+      A('search'),
+      S(search({ addTap: true }), 'Look it up as usual'),
+      A('Add'),
+      S(deck({ left: '‹', title: 'Poetry', right: ['✎', '+'], count: '1 / 1' }), 'Saved into Poetry'),
+    ]},
+    notes: ['Nobody checked dims or blocks an empty collection (Quizlet "Add a set", Apple Music "Add Music", Pinterest).',
+            'Fill from what you already have first, like Apple Music\u2019s Your Library tab and Quizlet\u2019s set picker.',
+            'Ticks change instantly, like Save to. The title swaps to the count, no subtitle.',
+            'If search finds no saved word, offer a lookup to add it as a new word.',
+            '+ inside a collection adds there; on home it stays "Just add". The hold-Add menu can stay as a shortcut.'],
+  },
+  {
+    id: 'lists', name: '4 · Two lists',
+    why: {
+      today: ['Your collections appear in two lists that look different: menu tiles and rows, and pinch cards.',
+              'Edit collections opens from four places.',
+              'The pinch page pencil opens the whole menu over it.'],
+      fix: ['One list: the pinch page.',
+            'Menu → Collections zooms into it.',
+            'Its pencil opens Edit directly. A New collection card sits at the bottom.'],
+    },
+    today: { tally: 'Two looks for one list, four ways into Edit', steps: [
+      S(menuCols({}), 'Menu list: tiles + rows'),
+      A('<b>≠</b>'),
+      S(stack({}), 'Pinch list: cards'),
+      A('Edit from'),
+      S(saveTo({ pencilTap: true }), '1 · Save to ✎'),
+      S(menuCols({ pencilTap: true }), '2 · Menu ✎'),
+      S(menuCols({ holdRow: true }), '3 · Hold a row'),
+      S(stack({ pencilTap: true }), '4 · Stack ✎ opens the whole menu sheet', true),
+    ]},
+    prop: { tally: 'One list (the stack), Edit opens straight away', steps: [
+      S(menu({ colTap: true }), 'Menu → Collections'),
+      A('zooms to'),
+      S(stack({ pencilTap: true, newCard: true, poetryDim: false }), 'The stack, with a New card'),
+      A('tap ✎'),
+      S(sheet(54, sh(null, 'Edit collections', '✓'), ['GRE', 'Literary', 'Poetry'].map((n, i) =>
+        row({ mark: `<span class="grip"></span>${mk([COL.gre, COL.lit, COL.poe][i])}`, name: n, ul: true, trail: '<span style="color:var(--ink3);font-size:8px">🗑</span>' })).join(''),
+        '<div class="btn">+ New collection</div>', stack({ newCard: true, poetryDim: false })), 'Edit over the stack'),
+    ]},
+    notes: ['The menu’s Collections page goes away; its tiles and rows become the stack.',
+            'Save to keeps its ✎. The hold-a-row shortcut goes.'],
+  },
+];
+
+let cur = 0;
+const lane = (label, data, prop) => `<div class="lane ${prop ? 'prop' : ''}"><h3>${label}<span class="tally">${data.tally}</span></h3><div class="flow">${
+  data.steps.map(s => s.arrow !== undefined
+    ? `<div class="arr">${s.arrow.includes('<b>') ? s.arrow : `<span>${s.arrow}</span><b>→</b>`}</div>`
+    : `<div class="step"><div class="ph">${s.html}</div><div class="cap ${s.warn ? 'warn' : ''}">${s.cap}</div></div>`
+  ).join('')}</div></div>`;
+
+function render() {
+  document.getElementById('tabs').innerHTML = TABS.map((t, i) => `<button class="${i === cur ? 'on' : ''}" data-i="${i}">${t.name}</button>`).join('');
+  const t = TABS[cur];
+  const li = a => '<ul>' + a.map(x => `<li>${x}</li>`).join('') + '</ul>';
+  document.getElementById('view').innerHTML = `<div class="why"><div><h4>What happens</h4>${li(t.why.today)}</div><div class="fix"><h4>What the proposal fixes</h4>${li(t.why.fix)}</div></div>` + lane('Today', t.today) + lane('Proposal', t.prop, true) + (t.prop2 ? lane(t.prop2.label, t.prop2, true) : '');
+  document.getElementById('notes').innerHTML = t.notes.map(n => `<li>${n}</li>`).join('');
+}
+document.getElementById('tabs').onclick = e => { const i = e.target.dataset.i; if (i !== undefined) { cur = +i; render(); } };
+document.getElementById('more').onclick = () => document.getElementById('notes').classList.toggle('on');
+const q = new URLSearchParams(location.search).get('tab');
+if (q) cur = Math.max(0, TABS.findIndex(t => t.id === q));
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Definitions motif</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 16px 32px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: 200px auto minmax(0, 1fr); gap: 32px; align-items: start; }
+@media (max-width: 1060px) { main { grid-template-columns: 1fr; justify-items: center; } aside, .right { width: 100%; max-width: 640px; } aside { position: static !important; } }
+aside { position: sticky; top: 32px; display: flex; flex-direction: column; gap: 14px; }
+h1 { font-size: 15px; font-weight: 600; margin: 0; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.pick { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.pick img { width: 32px; height: 32px; }
+.pick b { color: var(--fg); font-weight: 600; }
+.notes { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; resize: vertical; min-height: 64px; width: 100%; }
+.notes::placeholder { color: var(--muted); }
+
+.phonebox { position: relative; }
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 56px; background: #0a0a0a; padding: 10px; transform-origin: top left;
+  box-shadow: 0 30px 60px rgba(0,0,0,.25), inset 0 0 0 1.5px #2a2a2a; }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; background: #1c1c1c; isolation: isolate; }
+
+/* word page mock: Theme.swift tokens, geometry measured from the Loamy screenshot */
+.m { --ink:#f5f5f5; --ink2:#cccccc; --ink3:#999999; --ink5:#424242; --editCard:#2a2a2a;
+  position: absolute; inset: 0; color: var(--ink); background-color: #1c1c1c; background-size: 128px 128px; }
+.m .bar { position: absolute; left: 0; top: 0; width: 375px; height: 94.16px; display: block; }
+.m .head { position: absolute; left: 32px; top: 115px; }
+.m .word { font-size: 40px; font-weight: 700; letter-spacing: -0.6px; line-height: 48px; white-space: nowrap; }
+.m .spk { position: absolute; left: 140.9px; top: 13.2px; width: 29.2px; height: 22.3px; }
+.m .peek { position: absolute; top: 222px; height: 510px; width: 30px; border-radius: 28px; background: var(--editCard); }
+.m .peek.l { left: -22px; } .m .peek.r { left: 359px; }
+.m .card { position: absolute; left: 16px; width: 335px; top: 222px; height: 510px; border-radius: 28px; background: var(--editCard); }
+.m .lab { position: absolute; left: 16px; top: 21px; display: flex; align-items: center; gap: 11px; }
+.m .lab img { width: 32px; height: 32px; display: block; }
+.m .lab span { font-size: 26px; font-weight: 600; color: var(--ink2); line-height: 32px; letter-spacing: 0.1px; }
+.m .def { position: absolute; left: 16px; right: 16px; top: 82px; font-size: 22px; font-weight: 500; line-height: 26.4px; color: #b3b3b3; letter-spacing: -0.1px; }
+.m .dots { position: absolute; left: 127.5px; top: 754.5px; display: flex; height: 7px; }
+.m .dots i { display: block; width: 7px; height: 7px; border-radius: 4px; background: var(--ink5); margin: 0 7px; }
+.m .dots i:first-child { width: 22px; background: var(--ink); }
+
+.right { display: flex; flex-direction: column; gap: 22px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 10px; }
+.tile { position: relative; background: #2a2a2a; border: 0; border-radius: 16px; padding: 16px 8px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; color: var(--muted); font: inherit;
+  box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .2s ease, transform .16s cubic-bezier(0.23, 1, 0.32, 1); }
+.tile:active { transform: scale(.97); }
+.tile[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px #9a9a9a; }
+.tile img { width: 64px; height: 64px; display: block; }
+.tile .nm { font-size: 11.5px; line-height: 1.25; text-align: center; }
+.tile .nm b { display: block; color: var(--fg); font-weight: 600; font-size: 12px; }
+.tile.today .nm b { color: var(--muted); }
+.tile.new::after { content: ''; position: absolute; top: 10px; right: 10px; width: 6px; height: 6px; border-radius: 3px; background: #9a9a9a; }
+.row { background: #2a2a2a; border-radius: 28px; padding: 22px 24px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; flex: 1; }
+.row img { width: 56px; height: 56px; display: block; }
+.row figcaption { font-size: 12px; color: var(--muted); }
+.row figure:first-child figcaption { color: var(--fg); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <aside>
+    <h1>Definitions motif</h1>
+    <div class="num">Pick</div>
+    <div class="pick" id="pick"></div>
+    <textarea class="notes" placeholder="Notes"></textarea>
+  </aside>
+
+  <div class="phonebox"><div class="phone"><div class="screen">
+    <div class="m" id="m">
+      <img class="bar" id="bar" alt="">
+      <div class="head"><div class="word">Loamy</div><img class="spk" id="spk" alt=""></div>
+      <div class="peek l"></div><div class="peek r"></div>
+      <div class="card">
+        <div class="lab"><img id="motif" alt=""><span>Definition</span></div>
+        <div class="def">Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil with good water retention.</div>
+      </div>
+      <div class="dots"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div></div></div>
+
+  <div class="right">
+    <div class="grid" id="grid"></div>
+    <div class="row" id="row"></div>
+  </div>
+</main>
+
+<script>
+const IMG = __IMG__;
+const OPTS = [
+  ['cube', 'Cube'], ['cube-open', 'Cube, open'], ['slab', 'Slab'], ['pyramid', 'Pyramid'],
+  ['crystal', 'Crystal'], ['open-fold', 'Open fold'], ['lit-edge', 'Lit edge'], ['daybreak', 'Daybreak'],
+];
+const ST = { k: 0 };
+try { const v = JSON.parse(localStorage.getItem('definition-motif-2') || 'null'); if (v) Object.assign(ST, v); } catch (e) {}
+const save = () => { try { localStorage.setItem('definition-motif-2', JSON.stringify(ST)); } catch (e) {} };
+
+const $ = s => document.querySelector(s);
+$('#bar').src = IMG.topbar; $('#spk').src = IMG.speaker; $('#m').style.backgroundImage = `url(${IMG.grain})`;
+
+const src = k => {
+  if (k < 0) return IMG['today-definitions'];
+  return IMG['opt-' + OPTS[k][0]];
+};
+const code = k => k < 0 ? 'Today' : 'F' + (k + 1);
+const name = k => k < 0 ? 'Starburst' : OPTS[k][1];
+
+function render() {
+  $('#grid').innerHTML = [-1, ...OPTS.keys()].map(k =>
+    `<button class="tile${k < 0 ? ' today' : ''}" data-k="${k}" aria-pressed="${ST.k === k}"><img src="${src(k)}" alt=""><span class="nm"><b>${code(k)}</b>${name(k)}</span></button>`).join('');
+  $('#motif').src = src(ST.k);
+  $('#pick').innerHTML = `<img src="${src(ST.k)}" alt=""><b>${code(ST.k)}</b><span>${name(ST.k)}</span>`;
+  const row = [[src(ST.k), 'Definitions'], [IMG['today-examples'], 'Examples'], [IMG['today-synonyms'], 'Synonyms'], [IMG['today-antonyms'], 'Antonyms'], [IMG['today-origin'], 'Origin']];
+  $('#row').innerHTML = row.map(([s, t]) => `<figure><img src="${s}" alt=""><figcaption>${t}</figcaption></figure>`).join('');
+}
+$('#grid').addEventListener('click', e => { const b = e.target.closest('.tile'); if (b) { ST.k = +b.dataset.k; save(); render(); } });
+document.addEventListener('keydown', e => {
+  if (e.target.closest('textarea')) return;
+  const n = OPTS.length + 1, i = ST.k + 1;
+  if (e.key === 'ArrowRight') ST.k = (i + 1) % n - 1; else if (e.key === 'ArrowLeft') ST.k = (i + n - 1) % n - 1; else return;
+  save(); render();
+});
+
+function fit() {
+  const s = Math.max(0.45, Math.min(0.82, (innerHeight - 64) / 832));
+  const b = $('.phonebox');
+  b.style.width = 395 * s + 'px'; b.style.height = 832 * s + 'px';
+  $('.phone').style.transform = `scale(${s})`;
+}
+addEventListener('resize', fit);
+fit(); render();
+</script>
+</body>
+</html>

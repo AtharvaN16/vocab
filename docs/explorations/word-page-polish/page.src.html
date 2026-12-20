@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page polish</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 76px 16px 32px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1060px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; gap: 20px; } aside { order: 2; } }
+aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 14px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.toggles { display: flex; flex-direction: column; gap: 6px; }
+.tg { font: inherit; font-size: 13.5px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 8px 14px; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 10px; transition: color .15s, background .15s; }
+.tg .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.tg[aria-pressed="true"] .dot { background: currentColor; }
+.tg .who { margin-left: auto; font-size: 11px; color: var(--muted); font-weight: 500; }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+details.more ul { margin: 4px 0 0; padding-left: 16px; }
+details.more li { margin: 3px 0; }
+details.more b { color: var(--fg); font-weight: 600; }
+details.more label { display: flex; flex-direction: column; gap: 6px; }
+.notes { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; resize: vertical; min-height: 64px; width: 100%; }
+.notes::placeholder { color: var(--muted); }
+
+#stage { display: flex; justify-content: center; gap: 28px; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.cap { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.phonebox { position: relative; }
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 56px; background: #0a0a0a; padding: 10px; transform-origin: top left;
+  box-shadow: 0 30px 60px rgba(0,0,0,.25), inset 0 0 0 1.5px #2a2a2a; }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; background: #1c1c1c; isolation: isolate; }
+.shot { position: absolute; inset: 0; width: 375px; height: 812px; display: block; }
+
+/* mock — Theme.swift tokens, dark only. Geometry measured from the screenshot (2.464 px/pt). */
+.m { --ink:#f5f5f5; --ink2:#cccccc; --ink3:#999999; --ink4:#6b6b6b; --ink5:#424242;
+  --inkAction:#b3b3b3; --editCard:#2a2a2a; --highlight:#363636;
+  --cardTop: 222px; --cardBottom: 732px;
+  position: absolute; inset: 0; color: var(--ink); background-color: #1c1c1c; background-size: 128px 128px; }
+.m .bar { position: absolute; left: 0; top: 0; width: 375px; height: 94.16px; display: block; }
+.m .head { position: absolute; left: 32px; top: 115px; }
+.m .word { font-size: 40px; font-weight: 700; letter-spacing: -0.6px; line-height: 48px; display: flex; align-items: flex-start; white-space: nowrap; }
+.m .spk { position: absolute; left: 140.9px; top: 13.2px; width: 29.2px; height: 22.3px; }
+.m .respell { position: absolute; left: 0; top: 52px; font-size: 20px; font-weight: 500; line-height: 24px; color: var(--ink3); white-space: nowrap; opacity: 0; transition: opacity .3s; }
+.m .respell b { font-weight: 600; color: var(--ink2); }
+.m.respell .respell { opacity: 1; }
+.m .peek { position: absolute; top: var(--cardTop); bottom: calc(812px - var(--cardBottom)); width: 30px; border-radius: 28px; background: var(--editCard); }
+.m .peek.l { left: -22px; }
+.m .peek.r { left: 359px; }
+.m .card { position: absolute; left: 16px; width: 335px; top: var(--cardTop); height: calc(var(--cardBottom) - var(--cardTop)); border-radius: 28px; background: var(--editCard); }
+.m.lighter .card, .m.lighter .peek { background: var(--highlight); }
+.m .lab { position: absolute; left: 16px; top: 21px; display: flex; align-items: center; gap: 11px; }
+.m .lab img { width: 32px; height: 32px; display: block; }
+.m .lab span { font-size: 26px; font-weight: 600; color: var(--ink2); line-height: 32px; letter-spacing: 0.1px; }
+.m .def { position: absolute; left: 16px; right: 16px; top: 82px; font-size: 22px; font-weight: 500; line-height: 26.4px; color: var(--ink3); letter-spacing: -0.1px; }
+.m.action .def { color: var(--inkAction); }
+.m.big .def { font-size: 30px; font-weight: 600; letter-spacing: -0.3px; line-height: 36px; top: 80px; }
+.m .foot { position: absolute; left: 16px; right: 16px; bottom: 26px; font-size: 22px; font-weight: 500; line-height: 26.4px; color: var(--ink4); opacity: 0; transition: opacity .3s; }
+.m.foot .foot { opacity: 1; }
+.m.tight { --cardTop: 202px; }
+.m .dots { position: absolute; left: 127.5px; top: 754.5px; display: flex; height: 7px; }
+.m .dots i { display: block; width: 7px; height: 7px; border-radius: 4px; background: var(--ink5); margin: 0 7px; }
+.m .dots i:first-child { width: 22px; background: var(--ink); }
+.m .card, .m .peek, .m .def, .m .lab span { transition: top .35s cubic-bezier(.23,1,.32,1), height .35s cubic-bezier(.23,1,.32,1), bottom .35s cubic-bezier(.23,1,.32,1), color .2s, background .2s, font-size .2s, line-height .2s; }
+.ov { position: absolute; inset: 0; width: 375px; height: 812px; opacity: 0; pointer-events: none; z-index: 5; }
+
+/* picker (verbatim from the /prototype picker) */
+.proto-picker { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); transition: opacity .15s; }
+.proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1), width 250ms cubic-bezier(0.23, 1, 0.32, 1), opacity .15s; }
+@media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } }
+.proto-picker-item { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent;
+  color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer; transition: color 150ms ease-out, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) { .proto-picker-item:hover { color: rgba(255, 255, 255, 0.85); } }
+.proto-picker-item:active { transform: scale(0.97); }
+.proto-picker-item:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 2px; }
+.proto-picker-item[data-active] { color: #fff; }
+.proto-picker[data-position="top"] { bottom: auto; top: 24px; }
+</style>
+</head>
+<body>
+<nav class="proto-picker" data-position="top" aria-label="Presets">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-preset="today">Today</button>
+  <button class="proto-picker-item" data-preset="ink" data-active aria-current="true">Your ink</button>
+</nav>
+
+<main>
+  <aside>
+    <div class="num">Definition</div>
+    <div class="toggles">
+      <button class="tg" data-k="action"><span class="dot"></span>Ink: inkAction 0.70</button>
+    </div>
+    <textarea class="notes" placeholder="Notes"></textarea>
+    <details class="more">
+      <summary>More</summary>
+      <div class="inner">
+        <div>
+          <b>Greys on the card</b> (#2A2A2A)
+          <ul>
+            <li>Word: ink 0.96</li>
+            <li>Label: ink2 0.80 · 8.9:1</li>
+            <li>Definition today: ink3 0.60 · 5.0:1</li>
+            <li>Your ink: inkAction 0.70 · 6.8:1</li>
+          </ul>
+        </div>
+        <label>Screenshot over mock
+          <input type="range" id="ov" min="0" max="100" value="0">
+        </label>
+      </div>
+    </details>
+  </aside>
+
+  <div id="stage">
+    <div class="col">
+      <div class="cap">Today</div>
+      <div class="phonebox"><div class="phone"><div class="screen"><img class="shot" id="shot" alt="Today: screenshot of the Loamy word page"></div></div></div>
+    </div>
+    <div class="col">
+      <div class="cap">Proposal</div>
+      <div class="phonebox"><div class="phone"><div class="screen">
+        <div class="m" id="m">
+          <img class="bar" id="bar" alt="">
+          <div class="head">
+            <div class="word">Loamy</div>
+            <img class="spk" id="spk" alt="">
+          </div>
+          <div class="peek l"></div>
+          <div class="peek r"></div>
+          <div class="card">
+            <div class="lab"><img id="motif" alt=""><span>Definition</span></div>
+            <div class="def">Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil with good water retention.</div>
+          </div>
+          <div class="dots"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <img class="ov" id="ovimg" alt="">
+      </div></div></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const IMG = __IMG__;
+document.getElementById('shot').src = IMG.today;
+document.getElementById('ovimg').src = IMG.today;
+document.getElementById('bar').src = IMG.topbar;
+document.getElementById('spk').src = IMG.speaker;
+document.getElementById('motif').src = IMG['motif-definitions'];
+document.getElementById('m').style.backgroundImage = `url(${IMG.grain})`;
+
+const KEYS = ['action'];
+const PRESETS = { today: [], ink: ['action'] };
+const m = document.getElementById('m');
+const tgs = [...document.querySelectorAll('.tg')];
+let on = new Set(PRESETS.ink);
+
+function render() {
+  KEYS.forEach(k => m.classList.toggle(k, on.has(k)));
+  tgs.forEach(b => b.setAttribute('aria-pressed', on.has(b.dataset.k)));
+}
+
+const picker = document.querySelector('.proto-picker');
+const hl = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item')];
+function moveHL(el) {
+  if (!el) { hl.style.opacity = 0; return; }
+  hl.style.opacity = 1;
+  const r = el.getBoundingClientRect(), pr = picker.getBoundingClientRect();
+  hl.style.width = r.width + 'px';
+  hl.style.transform = `translateX(${r.left - pr.left}px)`;
+}
+function pick(el) {
+  items.forEach(i => { i.removeAttribute('data-active'); i.removeAttribute('aria-current'); });
+  if (el) { el.setAttribute('data-active', ''); el.setAttribute('aria-current', 'true'); on = new Set(PRESETS[el.dataset.preset]); }
+  moveHL(el); render();
+}
+items.forEach(i => i.addEventListener('click', () => pick(i)));
+tgs.forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.k; on.has(k) ? on.delete(k) : on.add(k);
+  const match = items.find(i => { const p = PRESETS[i.dataset.preset]; return p.length === on.size && p.every(x => on.has(x)); });
+  items.forEach(i => { i.removeAttribute('data-active'); i.removeAttribute('aria-current'); });
+  if (match) { match.setAttribute('data-active', ''); match.setAttribute('aria-current', 'true'); }
+  moveHL(match); render();
+}));
+window.addEventListener('keydown', e => {
+  if (e.target.closest('textarea')) return;
+  const n = Number(e.key); if (n >= 1 && n <= items.length) pick(items[n - 1]);
+});
+
+document.getElementById('ov').addEventListener('input', e => { document.getElementById('ovimg').style.opacity = e.target.value / 100; });
+
+function fit() {
+  const narrow = innerWidth < 760;
+  const avail = Math.max(320, innerHeight - 140);
+  const stageW = document.getElementById('stage').clientWidth;
+  const byW = narrow ? (stageW - 4) / 395 : (stageW - 28) / 2 / 395;
+  const s = Math.max(0.4, Math.min(0.9, avail / 832, byW));
+  document.querySelectorAll('.phonebox').forEach(b => {
+    b.style.width = 395 * s + 'px'; b.style.height = 832 * s + 'px';
+    b.querySelector('.phone').style.transform = `scale(${s})`;
+  });
+}
+addEventListener('resize', fit);
+fit(); render(); moveHL(items[1]);
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
+  moveHL(picker.querySelector('[data-active]'));
+  requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+});
+</script>
+</body>
+</html>

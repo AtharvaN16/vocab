@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sudoku greys in Vocab</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 40px 16px 32px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 820px) { main { grid-template-columns: 1fr; gap: 20px; } }
+aside { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 16px; }
+@media (max-width: 820px) { aside { position: static; } }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.group { display: flex; flex-direction: column; gap: 6px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.tg { font: inherit; font-size: 13.5px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 13px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: color .15s, background .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.tg .sw { display: flex; gap: 3px; }
+.tg .sw i { width: 10px; height: 10px; border-radius: 3px; display: block; box-shadow: 0 0 0 1px rgba(127,127,127,.35); }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+details.more a { color: var(--fg); }
+table { border-collapse: collapse; width: 100%; font-size: 11px; }
+td { padding: 3px 0; }
+td:first-child { color: var(--muted); padding-right: 6px; }
+td + td { padding-right: 8px; }
+td .c { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; color: var(--fg); }
+td .c i { width: 11px; height: 11px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(127,127,127,.35); }
+
+#stage { display: flex; gap: 32px; justify-content: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.cap { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.wrap { width: 330px; height: calc(330px * var(--ratio)); position: relative; }
+.phone { position: absolute; left: 0; top: 0; transform-origin: top left; overflow: hidden; isolation: isolate; user-select: none;
+  background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; transition: background .25s; }
+.phone * { transition: background-color .25s, color .25s; }
+.status { position: absolute; top: 18px; left: 56px; font-size: 17px; font-weight: 600; }
+.cbtn { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.cbtn svg { stroke: var(--ink); fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.cbtn svg.fill { fill: var(--ink); stroke: none; }
+
+/* Deck — geometry from deck-colours (402 × 874) */
+.deck { width: 402px; height: 874px; border-radius: 56px; }
+.deck .cbtn { top: 56px; width: 44px; height: 44px; }
+.deck .cbtn svg { width: 20px; height: 20px; stroke-width: 2.6; }
+.ptitle { position: absolute; top: 64px; width: 100%; text-align: center; font-size: 19px; font-weight: 600; }
+.foot { position: absolute; left: 26px; right: 25px; bottom: 50px; display: flex; justify-content: space-between; align-items: center; }
+.counter { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.3px; }
+.counter span { color: var(--ink4); }
+.study { height: 47px; padding: 0 24px; border-radius: 999px; background: var(--control); color: var(--ink); display: grid; place-items: center; font-size: 18px; font-weight: 600; }
+.ink-pill .study { background: var(--ink); color: var(--page); }
+.dcard { position: absolute; left: 24.5px; top: 193.5px; width: 353px; height: 495px; border-radius: 28px; overflow: hidden; isolation: isolate; cursor: pointer; background: var(--card); }
+.dcard .grain, .wp .grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: var(--grainOp); pointer-events: none; }
+.dcard .pool { position: absolute; inset: 0; background: var(--pool); }
+.dcard .txt { position: relative; padding: 32px; display: flex; flex-direction: column; gap: 20px; }
+.dcard .w { font-size: 44px; font-weight: 700; letter-spacing: -.6px; line-height: 1.12; color: var(--ink); }
+.dcard .d { font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 1.18; color: var(--ink3); }
+.stack { position: absolute; border-radius: 28px; display: none; }
+.stacked .stack { display: block; }
+.stack.s1 { left: 42px; width: 318px; top: 193.5px; height: 511px; background: var(--stack1); }
+.stack.s2 { left: 62px; width: 278px; top: 193.5px; height: 525px; background: var(--stack2); }
+
+/* Word page — geometry from word-page-polish (375 × 812) */
+.wp { width: 375px; height: 812px; border-radius: 46px; background: var(--card); }
+.wp .cbtn { top: 52px; width: 36px; height: 36px; }
+.wp .cbtn svg { width: 17px; height: 17px; stroke-width: 2.4; }
+.wp .head { position: absolute; left: 32px; top: 115px; }
+.wp .word { font-size: 40px; font-weight: 700; letter-spacing: -0.6px; line-height: 48px; white-space: nowrap; }
+.wp .spk { position: absolute; left: 140.9px; top: 13.2px; width: 29.2px; height: 22.3px; background: var(--ink3);
+  -webkit-mask: var(--spk) center / contain no-repeat; mask: var(--spk) center / contain no-repeat; }
+.wp .peek { position: absolute; top: 222px; height: 510px; width: 30px; border-radius: 28px; background: var(--editCard); }
+.wp .peek.l { left: -22px; } .wp .peek.r { left: 359px; }
+.wp .sec { position: absolute; left: 16px; width: 343px; top: 222px; height: 510px; border-radius: 28px; background: var(--editCard); }
+.wp .lab { position: absolute; left: 16px; top: 21px; display: flex; align-items: center; gap: 11px; }
+.wp .lab img { width: 32px; height: 32px; display: block; }
+.wp .lab span { font-size: 26px; font-weight: 600; color: var(--ink2); line-height: 32px; letter-spacing: 0.1px; }
+.wp .def { position: absolute; left: 16px; right: 16px; top: 82px; font-size: 22px; font-weight: 500; line-height: 26.4px; color: var(--ink3); letter-spacing: -0.1px; }
+.wp .dots { position: absolute; left: 127.5px; top: 754.5px; display: flex; height: 7px; }
+.wp .dots i { display: block; width: 7px; height: 7px; border-radius: 4px; background: var(--ink5); margin: 0 7px; }
+.wp .dots i:first-child { width: 22px; background: var(--ink); }
+.note { font-size: 12px; color: var(--muted); text-align: center; max-width: 330px; line-height: 1.4; }
+</style>
+</head>
+<body>
+<main>
+<aside>
+  <div class="group"><div class="num">Proposal</div><div class="seg" id="themes"></div></div>
+  <div class="group"><div class="num">Screen</div><div class="seg" id="screens"></div></div>
+  <details class="more">
+    <summary>More</summary>
+    <div class="inner">
+      <div class="group"><div class="num">Study button</div><div class="seg" id="pills"></div></div>
+      <div class="group"><div class="num">Card stack</div><div class="seg" id="stacks"></div></div>
+      <div class="group"><div class="num">Tokens</div><table id="tokens"></table></div>
+      <div>Sudoku captures and these tokens as Figma variables: <a href="https://www.figma.com/design/2GFEVb2DtpT0sshxGOqvNY" target="_blank">Figma file</a></div>
+    </div>
+  </details>
+</aside>
+<div id="stage">
+  <div class="col"><div class="cap">Today</div><div class="wrap" id="w0"></div></div>
+  <div class="col"><div class="cap" id="capB">Sudoku dark</div><div class="wrap" id="w1"></div><div class="note" id="note"></div></div>
+</div>
+</main>
+<script>
+const IMG = __IMG__;
+const g = w => { const v = Math.round(w * 255).toString(16).padStart(2, '0').toUpperCase(); return '#' + v + v + v; };
+const THEMES = {
+  Today:          { page: 0.00, card: 0.11,  control: 0.16, editCard: 0.165, ink: 0.96,  ink2: 0.80, ink3: 0.60, ink4: 0.42, ink5: 0.26, stack1: 0.07,  stack2: 0.04,  grainOp: 1 },
+  'Sudoku dark':  { page: 0.098, card: 0.149, control: 0.20, editCard: 0.20, ink: 0.855, ink2: 0.71, ink3: 0.55, ink4: 0.40, ink5: 0.25, stack1: 0.122, stack2: 0.114, grainOp: 1 },
+  'Sudoku light': { page: 0.90, card: 1.00,  control: 0.95, editCard: 0.95, ink: 0.08,  ink2: 0.25, ink3: 0.39, ink4: 0.58, ink5: 0.75, stack1: 0.95,  stack2: 0.918, grainOp: .35 },
+};
+const NOTES = {
+  'Sudoku dark': 'Grey page instead of black. Each layer is one 0.05 step lighter. Ink stops at 85%.',
+  'Sudoku light': 'White cards on a light grey page. Lilac glows and shimmer would need a light version.',
+};
+const TOKEN_ROWS = [['page', 'Theme.page'], ['card', 'Theme.card · sheet'], ['control', 'Theme.control · row'], ['editCard', 'Theme.editCard'],
+  ['ink', '.ink'], ['ink2', '.ink2'], ['ink3', '.ink3'], ['ink4', '.ink4'], ['ink5', '.ink5']];
+let SPK = IMG.speaker;
+function speakerMask(done) {
+  const im = new Image();
+  im.onload = () => {
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+    const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height);
+    for (let i = 0; i < d.data.length; i += 4) {
+      const a = Math.max(0, Math.min(1, (d.data[i] - 28) / (153 - 28)));
+      d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; d.data[i + 3] = Math.round(a * 255);
+    }
+    x.putImageData(d, 0, 0); SPK = c.toDataURL(); done();
+  };
+  im.src = IMG.speaker;
+}
+const state = { theme: 'Sudoku dark', screen: 'Deck', pill: 'Grey', stack: 'Off' };
+
+const ICON = {
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  pen: '<path d="M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  mark: '<path d="M7 4h10v16l-5-4-5 4z"/>',
+  spark: '<path d="M12 2.5c.7 5 2.6 6.9 7.5 7.5-4.9.6-6.8 2.5-7.5 7.5-.7-5-2.6-6.9-7.5-7.5 4.9-.6 6.8-2.5 7.5-7.5z"/>',
+};
+const btn = (style, icon, fill) => `<div class="cbtn" style="${style}"><svg class="${fill ? 'fill' : ''}" viewBox="0 0 24 24">${ICON[icon]}</svg></div>`;
+
+function deck() {
+  return `<div class="phone deck">
+    <div class="status">9:41</div>
+    ${btn('left:20px', 'back')}<div class="ptitle">All words</div>${btn('right:20px', 'pen')}
+    <div class="stack s2"></div><div class="stack s1"></div>
+    <div class="dcard"><div class="grain"></div><div class="pool"></div>
+      <div class="txt"><div class="w">Lambent</div><div class="d">Brushing or flickering gently over a surface.</div></div></div>
+    <div class="foot"><div class="counter">1<span>/9</span></div><div class="study">Study</div></div>
+  </div>`;
+}
+function word() {
+  return `<div class="phone wp"><div class="grain"></div>
+    <div class="status" style="left:42px">9:41</div>
+    ${btn('left:20px', 'x')}${btn('left:231px', 'spark', true)}${btn('left:275px', 'mark')}${btn('left:319px', 'pen')}
+    <div class="head"><div class="word">Loamy</div><div class="spk"></div></div>
+    <div class="peek l"></div><div class="peek r"></div>
+    <div class="sec"><div class="lab"><img src="${IMG['motif-definitions']}" alt=""><span>Definition</span></div>
+      <div class="def">Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil with good water retention.</div></div>
+    <div class="dots"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>`;
+}
+function paint(host, name, applyOptions) {
+  const t = THEMES[name], isDeck = state.screen === 'Deck';
+  host.style.setProperty('--ratio', isDeck ? 874 / 402 : 812 / 375);
+  host.innerHTML = isDeck ? deck() : word();
+  const ph = host.firstChild;
+  ph.style.transform = `scale(${330 / (isDeck ? 402 : 375)})`;
+  for (const k of ['page', 'card', 'control', 'editCard', 'ink', 'ink2', 'ink3', 'ink4', 'ink5', 'stack1', 'stack2']) ph.style.setProperty('--' + k, g(t[k]));
+  ph.style.setProperty('--grain', `url(${IMG.grain})`);
+  ph.style.setProperty('--grainOp', t.grainOp);
+  ph.style.setProperty('--spk', `url(${SPK})`);
+  ph.style.setProperty('--pool', t.page > .5 ? 'none' : 'radial-gradient(circle at 20% 20%, rgba(255,255,255,.05), rgba(255,255,255,0) 70%)');
+  ph.classList.toggle('ink-pill', applyOptions && state.pill === 'Ink');
+  ph.classList.toggle('stacked', applyOptions && state.stack === 'On');
+}
+function render() {
+  paint(document.getElementById('w0'), 'Today', false);
+  paint(document.getElementById('w1'), state.theme, true);
+  document.getElementById('capB').textContent = state.theme;
+  document.getElementById('note').textContent = NOTES[state.theme];
+  const a = THEMES.Today, b = THEMES[state.theme];
+  const cell = w => `<span class="c"><i style="background:${g(w)}"></i>${g(w)}</span>`;
+  document.getElementById('tokens').innerHTML = TOKEN_ROWS.map(([k, label]) => `<tr><td>${label}</td><td>${cell(a[k])}</td><td>${cell(b[k])}</td></tr>`).join('');
+  for (const [id, key] of [['themes', 'theme'], ['screens', 'screen'], ['pills', 'pill'], ['stacks', 'stack']])
+    document.querySelectorAll(`#${id} .tg`).forEach(el => el.setAttribute('aria-pressed', el.dataset.v === state[key]));
+}
+const OPTIONS = [['themes', 'theme', ['Sudoku dark', 'Sudoku light']], ['screens', 'screen', ['Deck', 'Word page']],
+  ['pills', 'pill', ['Grey', 'Ink']], ['stacks', 'stack', ['Off', 'On']]];
+for (const [id, key, list] of OPTIONS) for (const v of list) {
+  const el = document.createElement('button');
+  el.className = 'tg'; el.dataset.v = v;
+  const t = THEMES[v];
+  el.innerHTML = t ? `${v.replace('Sudoku ', '')}<span class="sw"><i style="background:${g(t.page)}"></i><i style="background:${g(t.card)}"></i><i style="background:${g(t.ink)}"></i></span>` : v;
+  el.onclick = () => { state[key] = v; render(); };
+  document.getElementById(id).append(el);
+}
+render();
+speakerMask(render);
+</script>
+</body>
+</html>

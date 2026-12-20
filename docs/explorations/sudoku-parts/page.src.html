@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sudoku ideas, part by part</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 44px; }
+.top { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; position: sticky; top: 0; z-index: 9; padding: 12px 0; background: var(--bg); }
+.group { display: flex; flex-direction: column; gap: 6px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+section { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: start; }
+@media (max-width: 900px) { section { grid-template-columns: 1fr; } }
+.pair { display: flex; gap: 18px; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.pw { width: 300px; height: 650px; position: relative; }
+@media (max-width: 680px) { .pw { width: 230px; height: 498px; } .pw .scr { transform: scale(calc(230 / 375)); } .pair { gap: 10px; } }
+.side h2 { margin: 0 0 4px; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+.side .hint { font-size: 12.5px; color: var(--muted); margin-bottom: 16px; }
+.part { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; }
+.sw { flex: none; width: 38px; height: 22px; border-radius: 11px; background: rgba(127,127,127,.3); position: relative; cursor: pointer; border: 0; padding: 0; }
+.sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #bbb; transition: transform .2s var(--ease-out); }
+.sw[aria-pressed="true"] { background: #d9d9d9; }
+.sw[aria-pressed="true"]::after { transform: translateX(16px); background: #111; }
+.part b { display: block; font-size: 14px; font-weight: 650; }
+.part b em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; margin-left: 6px; }
+.part span { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.replay { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: rgba(127,127,127,.18); border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; margin-top: 6px; }
+
+/* phone */
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.8); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; }
+.abs { position: absolute; }
+.status { position: absolute; top: 15px; left: 33px; font-size: 16px; font-weight: 600; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.cb svg { width: 20px; height: 20px; color: var(--ink); }
+.cb.sm svg { width: 17px; height: 17px; }
+.cb.ai svg, .cb.ai .sym { color: #A89ACC; }
+.sym { display: block; position: relative; width: 100%; height: 100%; }
+.cb .sym { width: 20px; height: 20px; color: var(--ink); } .cb.sm .sym { width: 17px; height: 17px; }
+.mrow .ic .sym { width: 19px; height: 19px; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--o) center / contain no-repeat; mask: var(--o) center / contain no-repeat; }
+[data-filled='1'] .sym::before { -webkit-mask-image: var(--f); mask-image: var(--f); }
+.s-speaker::before { inset: -10%; }
+svg { overflow: visible; display: block; }
+.ttl { font-weight: var(--tw); letter-spacing: var(--tt); }
+.card { position: absolute; background: var(--card); border-radius: 28px; overflow: hidden; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; pointer-events: none; }
+.stack { position: absolute; border-radius: 28px; }
+.study { position: absolute; height: 47px; padding: 0 24px; border-radius: 999px; background: var(--control); display: grid; place-items: center; font-size: 18px; font-weight: 600; cursor: pointer; }
+.counter { position: absolute; font-size: 34px; font-variant-numeric: tabular-nums; }
+.counter span { color: var(--ink4); }
+
+/* quiz grow */
+.grow { position: absolute; inset: 0; background: var(--card); clip-path: inset(var(--ct) var(--cr) var(--cbm) var(--cl) round 28px);
+  transition: clip-path 500ms var(--ease-drawer); pointer-events: none; }
+.quizzing .grow { clip-path: inset(0 0 0 0 round 46px); }
+.fadeout { transition: opacity 150ms var(--ease-out), filter 150ms var(--ease-out); }
+.quizzing .fadeout { opacity: 0; filter: blur(8px); pointer-events: none; }
+.fadein { opacity: 0; filter: blur(8px); transition: opacity 260ms var(--ease-out), filter 260ms var(--ease-out); pointer-events: none; }
+.quizzing .fadein { opacity: 1; filter: blur(0); transition-delay: 220ms; pointer-events: auto; }
+.quizzing .fadein.late { transition-delay: 300ms; }
+.rise { transform: translateY(14px); transition: opacity 260ms var(--ease-out), filter 260ms var(--ease-out), transform 300ms var(--ease-out); }
+.quizzing .rise { transform: none; }
+.quizzing.leaving .fadein, .leaving .fadein { transition-delay: 0ms; transition-duration: 150ms; }
+.leaving .fadeout { transition-delay: 200ms; transition-duration: 220ms; }
+.leaving .grow { transition-duration: 350ms; }
+@media (prefers-reduced-motion: reduce) {
+  .grow { transition: opacity 250ms ease; } .rise { transform: none; }
+  .fadein, .fadeout { filter: none !important; }
+}
+.tile { position: absolute; height: 92px; border-radius: 22px; display: grid; place-items: center; font-size: 30px; font-weight: 700; letter-spacing: -.3px; color: var(--ink4); }
+.blank { display: inline-block; width: 88px; height: 22px; border-radius: 11px; background: var(--ink5); vertical-align: -3px; }
+
+/* sheet */
+.fog { position: absolute; inset: 0; background: rgba(0,0,0,.7); }
+.sheet { position: absolute; left: 8px; right: 8px; bottom: 8px; top: 214px; border-radius: 32px; background: var(--sheet); }
+.mrow { position: absolute; left: 16px; right: 16px; border-radius: 16px; background: var(--row); display: flex; align-items: center; gap: 12px; padding: 0 16px; cursor: pointer; }
+.mrow .ic { width: 24px; display: grid; place-items: center; color: var(--ink3); }
+.mrow .ic svg { width: 19px; height: 19px; }
+.mrow .tx { flex: 1; min-width: 0; }
+.mrow .t1 { font-size: 17px; color: var(--ink); }
+.mrow .t2 { font-size: 15px; color: var(--ink3); margin-top: 2px; }
+.mrow .ck { width: 24px; height: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top" id="globals"></div>
+  <div id="sections" style="display:flex;flex-direction:column;gap:56px"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const g = w => { const v = Math.round(Math.min(1, Math.max(0, w)) * 255).toString(16).padStart(2, '0'); return '#' + v + v + v; };
+const GREYS = {
+  Today:  { page: 0,    card: .11,  control: .16, row: .16, sheet: .11,  editCard: .165, stack1: .075, stack2: .045 },
+  Middle: { page: .06,  card: .13,  control: .18, row: .18, sheet: .13,  editCard: .185, stack1: .105, stack2: .085 },
+  Sudoku: { page: .098, card: .149, control: .20, row: .20, sheet: .149, editCard: .20,  stack1: .126, stack2: .114 },
+};
+const INKS = { Today: [.96, .80, .60, .42, .26], Softer: [.88, .74, .56, .40, .26] };
+const G = { greys: 'Middle', ink: 'Softer', titles: 'Bolder', icons: 'Filled' };
+const GLOBALS = [
+  ['greys', 'Greys', ['Today', 'Middle', 'Sudoku'], 'Page 0% → 6% or 10% grey; each layer one step lighter.'],
+  ['ink', 'Ink', ['Today', 'Softer'], 'Brightest text 96% → 88%.'],
+  ['titles', 'Titles', ['Today', 'Bolder'], 'Headwords, counter and sheet titles: bold → heavy, tighter.'],
+  ['icons', 'Icons', ['Today', 'Filled'], 'Real SF Symbols. Filled: .fill where one exists (bookmark, key, book, phone), heavy weight for line glyphs (X, back, pencil).'],
+];
+const PARTS = {
+  deck: [['stack', 'Cards under the card', 'Take', 'Up to two layers peek below. They thin out as you reach the last words.']],
+  word: [['big', 'Round buttons 36 → 44 pt', 'Take', 'Fatter circles, and they meet the 44 pt touch rule.']],
+  quiz: [['grow', 'The card grows into the quiz', 'Take', 'Tap Study → Quiz. The card’s grey fills the screen; X shrinks it back.'],
+         ['hint', 'AI hint in the corner', 'Take · new', 'Lilac sparkle, bottom-right, concentric with the corner.']],
+  menu: [['reveal', 'Only the chosen row shows its line', 'Take', 'Tap a row. It changes at once (selection never animates).']],
+  empty: [['shape', 'Empty deck shows the shape', 'Take', 'Placeholder at the real headword and definition sizes, faint.']],
+};
+const on = { stack: true, big: true, grow: true, hint: true, reveal: true, shape: true };
+const state = { deckI: 0, engine: 'automatic', quizA: false, quizB: false };
+
+const P = (d, extra = '') => `<path d="${d}" fill="none" stroke="currentColor" style="stroke-width:var(--iw)" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
+const F = d => `<path d="${d}" fill="currentColor"/>`;
+const ICON = {
+  back: P('M15 5l-7 7 7 7'), pen: P('M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z'), x: P('M6 6l12 12M18 6L6 18'),
+  mark: P('M7 4h10v16l-5-4-5 4z'), spark: F('M12 2.5c.7 5 2.6 6.9 7.5 7.5-4.9.6-6.8 2.5-7.5 7.5-.7-5-2.6-6.9-7.5-7.5 4.9-.6 6.8-2.5 7.5-7.5z'),
+  speaker: F('M3 9.2a1.2 1.2 0 0 1 1.2-1.2H7l4.6-4c.7-.6 1.9-.1 1.9.9v14.2c0 1-1.2 1.5-1.9.9L7 16H4.2A1.2 1.2 0 0 1 3 14.8z') + P('M16.5 8.5a5 5 0 0 1 0 7') + P('M19.5 6a8.5 8.5 0 0 1 0 12'),
+  sparkles: F('M10 3c.6 3.8 2 5.2 5.8 5.8-3.8.6-5.2 2-5.8 5.8-.6-3.8-2-5.2-5.8-5.8C8 8.2 9.4 6.8 10 3zM18 13c.3 2 1 2.7 3 3-2 .3-2.7 1-3 3-.3-2-1-2.7-3-3 2-.3 2.7-1 3-3z'),
+  phone: P('M8 2.8h8a2 2 0 0 1 2 2v14.4a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4.8a2 2 0 0 1 2-2zM10.5 18h3'),
+  key: P('M14.5 3.5a6 6 0 1 1-4.9 9.5L3.5 19v1.5H6v-2h2v-2h2l1.6-1.6') + `<circle cx="16" cy="8" r="1.4" fill="currentColor"/>`,
+  book: P('M5 19V5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5 2.5 2.5 0 0 0 7.5 23H19'),
+  ckOn: `<circle cx="12" cy="12" r="10" fill="currentColor"/>` + `<path d="M7.5 12.3l3 3 6-6.5" fill="none" stroke="var(--sheet)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  ckOff: `<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/>`,
+};
+const SYM = ['back','pen','x','mark','sparkles','phone','key','book','speaker','spark'];
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--o:url(${IMG['sym/' + n + '-o']});--f:url(${IMG['sym/' + n + '-f']})}`).join('')}</style>`);
+const icon = n => SYM.includes(n) ? `<i class="sym s-${n}"></i>` : `<svg viewBox="0 0 24 24">${ICON[n]}</svg>`;
+const cb = (x, y, d, n, cls = '', style = '') => `<div class="cb ${cls}" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px;${style}">${icon(n)}</div>`;
+
+function vars(proposal) {
+  const gr = GREYS[proposal ? G.greys : 'Today'], ink = INKS[proposal ? G.ink : 'Today'];
+  const bold = proposal && G.titles === 'Bolder', heavy = false;
+  const v = { ...Object.fromEntries(Object.entries(gr).map(([k, w]) => [k, g(w)])),
+    ink: g(ink[0]), ink2: g(ink[1]), ink3: g(ink[2]), ink4: g(ink[3]), ink5: g(ink[4]),
+    tw: bold ? 800 : 700, tt: bold ? '-1.1px' : '-0.6px', iw: heavy ? 3.2 : 2.5, grain: `url(${IMG.grain})` };
+  return Object.entries(v).map(([k, x]) => `--${k}:${x}`).join(';');
+}
+
+const WORDS = [['Lambent', 'Brushing or flickering gently over a surface.'], ['Laconic', 'Using very few words.'], ['Sanguine', 'Hopeful, especially when things look bad.'],
+  ['Limpid', 'Clear and easy to see through.'], ['Penumbra', 'The partly shaded edge around a shadow.']];
+const CARD = { l: 22, t: 176, w: 331, h: 462 };
+
+function deckScreen(p, stacked) {
+  const n = WORDS.length, i = state.deckI, left = n - 1 - i, layers = stacked ? Math.min(2, left) : 0;
+  const [w, d] = WORDS[i];
+  return `<div class="status">9:41</div>
+    ${cb(20, 54, 44, 'back')}<div class="abs" style="left:0;right:0;top:64px;text-align:center;font-size:19px;font-weight:600">All words</div>${cb(311, 54, 44, 'pen')}
+    ${layers >= 2 ? `<div class="stack" style="left:${CARD.l + 36}px;width:${CARD.w - 72}px;top:${CARD.t}px;height:${CARD.h + 22}px;background:var(--stack2)"></div>` : ''}
+    ${layers >= 1 ? `<div class="stack" style="left:${CARD.l + 18}px;width:${CARD.w - 36}px;top:${CARD.t}px;height:${CARD.h + 11}px;background:var(--stack1)"></div>` : ''}
+    <div class="card" data-next style="left:${CARD.l}px;top:${CARD.t}px;width:${CARD.w}px;height:${CARD.h}px;cursor:pointer"><div class="grain"></div>
+      <div class="abs ttl" style="left:30px;top:30px;font-size:44px;line-height:1.12">${w}</div>
+      <div class="abs" style="left:30px;right:30px;top:94px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:1.18;color:var(--ink3)">${d}</div></div>
+    <div class="counter ttl" style="left:26px;bottom:44px">${i + 1}<span>/${n}</span></div>
+    <div class="study" style="right:24px;bottom:44px">Study</div>`;
+}
+function wordScreen(p, big) {
+  const d = big ? 44 : 36, top = big ? 48 : 52, l = big ? 16 : 20, gap = big ? 52 : 44, r = 375 - l - d;
+  return `<div class="grain" style="opacity:1"></div><div class="status" style="left:42px">9:41</div>
+    ${cb(l, top, d, 'x', big ? '' : 'sm')}${cb(r - 2 * gap, top, d, 'spark', big ? '' : 'sm')}${cb(r - gap, top, d, 'mark', big ? '' : 'sm')}${cb(r, top, d, 'pen', big ? '' : 'sm')}
+    <div class="abs" style="left:32px;top:${big ? 119 : 115}px;display:flex;align-items:center;gap:16px"><div class="ttl" style="font-size:40px;line-height:48px">Loamy</div><div style="width:29px;height:22px;color:var(--ink3)">${icon('speaker')}</div></div>
+    <div class="abs" style="left:-22px;top:222px;width:30px;height:510px;border-radius:28px;background:var(--editCard)"></div>
+    <div class="abs" style="left:359px;top:222px;width:30px;height:510px;border-radius:28px;background:var(--editCard)"></div>
+    <div class="abs" style="left:16px;width:343px;top:222px;height:510px;border-radius:28px;background:var(--editCard)">
+      <div class="abs" style="left:16px;top:21px;display:flex;align-items:center;gap:11px"><img src="${IMG['motif-definitions']}" style="width:32px;height:32px" alt=""><span style="font-size:26px;font-weight:600;color:var(--ink2)">Definition</span></div>
+      <div class="abs" style="left:16px;right:16px;top:82px;font-size:22px;font-weight:500;line-height:26.4px;color:var(--ink3)">Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil with good water retention.</div></div>
+    <div class="abs" style="left:127.5px;top:754.5px;display:flex">${[22, 7, 7, 7, 7].map((w, k) => `<i style="display:block;width:${w}px;height:7px;border-radius:4px;margin:0 7px;background:${k ? 'var(--ink5)' : 'var(--ink)'}"></i>`).join('')}</div>`;
+}
+function quizScreen(p, grow, hint, playing) {
+  const c = CARD, qTop = 120, qH = 420;
+  const tiles = ['Scathing', 'Laconic', 'Limpid', 'Sanguine'].map((o, k) => {
+    const x = 16 + (k % 2) * 177.5, y = (hint ? 566 : 578) + Math.floor(k / 2) * (hint ? 96 : 104);
+    return `<div class="tile" style="left:${x}px;top:${y}px;width:165.5px;height:${hint ? 86 : 92}px;background:${grow ? 'var(--control)' : 'color-mix(in srgb, var(--card) 50%, var(--page))'}">${o}</div>`;
+  }).join('');
+  const sentence = `<div class="abs" style="left:32px;right:32px;top:32px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:1.2">The critic’s <span class="blank"></span> review left the whole cast in tears.</div>`;
+  const quizChrome = `<div class="abs" style="left:24px;top:52px;width:44px;height:44px;display:grid;place-items:center;cursor:pointer" data-endquiz><div style="width:26px;height:26px;color:var(--ink)">${icon('x')}</div></div>
+    <div class="counter ttl" style="right:28px;top:50px">1<span>/10</span></div>`;
+  if (!grow) {
+    return `<div class="status">9:41</div>
+      <div class="fadeout">${cb(20, 54, 44, 'back')}<div class="abs" style="left:0;right:0;top:64px;text-align:center;font-size:19px;font-weight:600">All words</div>${cb(311, 54, 44, 'pen')}
+        <div class="counter ttl" style="left:26px;bottom:44px">1<span>/5</span></div><div class="study" data-startquiz style="right:24px;bottom:44px">Study</div></div>
+      <div class="card" style="left:${c.l}px;top:${playing ? qTop : c.t}px;width:${c.w}px;height:${playing ? qH : c.h}px;transition:top 300ms var(--ease-out),height 300ms var(--ease-out)"><div class="grain"></div>
+        <div class="fadeout"><div class="abs ttl" style="left:30px;top:30px;font-size:44px">Lambent</div><div class="abs" style="left:30px;right:30px;top:94px;font-size:30px;font-weight:600;line-height:1.18;color:var(--ink3)">Brushing or flickering gently over a surface.</div></div>
+        <div class="fadein">${sentence}</div></div>
+      <div class="fadein">${quizChrome}</div><div class="fadein late rise">${tiles}</div>`;
+  }
+  return `<div class="status" style="z-index:2">9:41</div>
+    <div class="fadeout">${cb(20, 54, 44, 'back')}<div class="abs" style="left:0;right:0;top:64px;text-align:center;font-size:19px;font-weight:600">All words</div>${cb(311, 54, 44, 'pen')}
+      <div class="counter ttl" style="left:26px;bottom:44px">1<span>/5</span></div><div class="study" data-startquiz style="right:24px;bottom:44px">Study</div></div>
+    <div class="grow" style="--ct:${c.t}px;--cl:${c.l}px;--cr:${375 - c.l - c.w}px;--cbm:${812 - c.t - c.h}px"><div class="grain"></div></div>
+    <div class="abs fadeout" style="left:${c.l}px;top:${c.t}px;width:${c.w}px"><div class="abs ttl" style="left:30px;top:30px;font-size:44px">Lambent</div><div class="abs" style="left:30px;width:271px;top:94px;font-size:30px;font-weight:600;line-height:1.18;color:var(--ink3)">Brushing or flickering gently over a surface.</div></div>
+    <div class="fadein"><div class="abs" style="left:${c.l - 8}px;width:${c.w + 16}px;top:${qTop + 10}px">${sentence}</div>${quizChrome}</div>
+    <div class="fadein late rise">${tiles}${hint ? cb(297, 742, 54, 'spark', 'ai', '') : ''}</div>`;
+}
+const ENGINES = [['automatic', 'sparkles', 'Automatic', 'The best one available'], ['apple', 'phone', 'On-device', 'Apple Intelligence · Unavailable'],
+  ['cloud', 'key', 'Your API key', 'Add a key below'], ['templates', 'book', 'Templates', 'Dictionary text, no AI']];
+function menuScreen(p, reveal) {
+  let y = 92;
+  const rows = ENGINES.map(([id, ic, t, sub]) => {
+    const sel = state.engine === id, showSub = !reveal || sel, h = showSub ? 72 : 60;
+    const r = `<div class="mrow" data-engine="${id}" style="top:${y}px;height:${h}px"><div class="ic">${icon(ic)}</div>
+      <div class="tx"><div class="t1">${t}</div>${showSub ? `<div class="t2">${sub}</div>` : ''}</div>
+      <div class="ck" style="color:${sel ? 'var(--ink)' : 'var(--ink4)'}">${icon(sel ? 'ckOn' : 'ckOff')}</div></div>`;
+    y += h + 8; return r;
+  }).join('');
+  return `${deckScreen(p, false)}<div class="fog"></div><div class="sheet">
+    <div class="abs" style="left:32px;top:64px;font-size:13px;font-weight:500;color:var(--ink3)">AI</div>${rows}</div>`;
+}
+function emptyScreen(p, shape) {
+  const body = shape
+    ? `<div class="abs ttl" style="left:30px;top:30px;font-size:44px;color:var(--ink5)">No words yet</div>
+       <div class="abs" style="left:30px;right:30px;top:94px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:1.18;color:var(--ink4)">Tap search to find a word worth keeping.</div>`
+    : `<div class="abs" style="left:32px;top:32px;font-size:40px;font-weight:700">No words yet</div>
+       <div class="abs" style="left:32px;right:32px;top:92px;font-size:20px;color:var(--ink3);line-height:1.3">Tap search to find a word worth keeping.</div>`;
+  return `<div class="status">9:41</div>${cb(20, 54, 44, 'back')}<div class="abs" style="left:0;right:0;top:64px;text-align:center;font-size:19px;font-weight:600">All words</div>
+    <div class="card" style="left:${CARD.l}px;top:${CARD.t}px;width:${CARD.w}px;height:${CARD.h}px"><div class="grain"></div>${body}</div>
+    <div class="counter ttl" style="left:26px;bottom:44px;color:var(--ink4)">0</div>`;
+}
+
+const SCREENS = [
+  ['deck', 'Deck', 'Tap the card for the next word.', (p) => deckScreen(p, p && on.stack)],
+  ['word', 'Word page', '', (p) => wordScreen(p, p && on.big), 'card'],
+  ['quiz', 'Quiz', 'Tap Study on each phone to start, X to end.', (p) => quizScreen(p, p && on.grow, p && on.hint, p ? state.quizB : state.quizA)],
+  ['menu', 'Menu · AI', 'Tap a row.', (p) => menuScreen(p, p && on.reveal)],
+  ['empty', 'Empty deck', '', (p) => emptyScreen(p, p && on.shape)],
+];
+
+function phone(key, fn, p, bg) {
+  return `<div class="pw"><div class="scr ${key === 'quiz' && (p ? state.quizB : state.quizA) ? 'quizzing' : ''}" data-key="${key}" data-p="${p ? 1 : 0}" data-filled="${p && G.icons === 'Filled' ? 1 : 0}" style="${vars(p)};${bg ? 'background:var(--card)' : ''}">${fn(p)}</div></div>`;
+}
+function renderSection(key) {
+  const [, title, hint, fn, bg] = SCREENS.find(s => s[0] === key);
+  const el = document.getElementById('sec-' + key);
+  el.innerHTML = `<div class="pair"><div class="col"><div class="cap">Today</div>${phone(key, fn, false, bg)}</div>
+    <div class="col"><div class="cap">Proposal</div>${phone(key, fn, true, bg)}</div></div>
+    <div class="side"><h2>${title}</h2>${hint ? `<div class="hint">${hint}</div>` : ''}
+      ${PARTS[key].map(([id, t, call, line]) => `<div class="part"><button class="sw" data-part="${id}" data-sec="${key}" aria-pressed="${on[id]}" aria-label="${t}"></button>
+        <div><b>${t}<em>${call}</em></b><span>${line}</span></div></div>`).join('')}
+      ${key === 'quiz' ? '<button class="replay" data-replay>Play both</button>' : ''}</div>`;
+  bind(el, key);
+}
+function setQuiz(scr, p, v) {
+  const k = p ? 'quizB' : 'quizA';
+  if (state[k] === v) return;
+  state[k] = v;
+  scr.classList.toggle('leaving', !v);
+  scr.classList.toggle('quizzing', v);
+  if (!on.grow || !p) {
+    const card = scr.querySelector('.card');
+    if (card) { card.style.top = (v ? 120 : CARD.t) + 'px'; card.style.height = (v ? 420 : CARD.h) + 'px'; }
+  }
+}
+function bind(el, key) {
+  el.querySelectorAll('[data-part]').forEach(b => b.onclick = () => { on[b.dataset.part] = !on[b.dataset.part]; state.quizA = state.quizB = false; renderSection(key); });
+  el.querySelectorAll('.scr').forEach(scr => {
+    const p = scr.dataset.p === '1';
+    scr.querySelectorAll('[data-next]').forEach(c => c.onclick = () => { state.deckI = (state.deckI + 1) % WORDS.length; renderSection('deck'); });
+    scr.querySelectorAll('[data-engine]').forEach(r => r.onclick = () => { state.engine = r.dataset.engine; renderSection('menu'); });
+    scr.querySelectorAll('[data-startquiz]').forEach(s => s.onclick = () => setQuiz(scr, p, true));
+    scr.querySelectorAll('[data-endquiz]').forEach(s => s.onclick = () => setQuiz(scr, p, false));
+  });
+  const rp = el.querySelector('[data-replay]');
+  if (rp) rp.onclick = () => {
+    const scrs = [...el.querySelectorAll('.scr')];
+    const going = !(state.quizA || state.quizB);
+    scrs.forEach(s => setQuiz(s, s.dataset.p === '1', going));
+    rp.textContent = going ? 'Back to deck' : 'Play both';
+  };
+}
+function renderAll() {
+  document.getElementById('globals').innerHTML = GLOBALS.map(([k, label, opts, line]) => `<div class="group" title="${line}"><div class="num">${label}</div>
+    <div class="seg">${opts.map(o => `<button class="tg" data-g="${k}" data-v="${o}" aria-pressed="${G[k] === o}">${o}</button>`).join('')}</div></div>`).join('');
+  document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { G[b.dataset.g] = b.dataset.v; state.quizA = state.quizB = false; renderAll(); });
+  SCREENS.forEach(([k]) => renderSection(k));
+}
+document.getElementById('sections').innerHTML = SCREENS.map(([k]) => `<section id="sec-${k}"></section>`).join('');
+renderAll();
+</script>
+</body>
+</html>

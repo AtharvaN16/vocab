@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page edge scrubber</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); --slow: 1; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 76px 16px 32px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 900px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; gap: 20px; } aside { order: 2; } }
+aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 14px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.btn { font: inherit; font-size: 13.5px; font-weight: 500; color: var(--fg); background: rgba(127,127,127,.18); border: 0; border-radius: 999px;
+  padding: 9px 14px; cursor: pointer; text-align: left; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.btn:active { transform: scale(0.97); }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 12px; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 10px; }
+.tg .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.tg[aria-pressed="true"] .dot { background: currentColor; }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.notes { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; resize: vertical; min-height: 64px; width: 100%; }
+.notes::placeholder { color: var(--muted); }
+.hint { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+#stage { display: flex; justify-content: center; }
+.phonebox { position: relative; }
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 56px; background: #0a0a0a; padding: 10px; transform-origin: top left;
+  box-shadow: 0 30px 60px rgba(0,0,0,.25), inset 0 0 0 1.5px #2a2a2a; }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; background: #1c1c1c; isolation: isolate;
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+
+/* Theme.swift tokens, dark only */
+.m { --ink:#f5f5f5; --ink2:#cccccc; --ink3:#999999; --ink4:#6b6b6b; --ink5:#424242; --editCard:#2a2a2a; --highlight:#363636;
+  --pillFill: #363636; --pillInk: #f5f5f5;
+  position: absolute; inset: 0; color: var(--ink); background-color: #1c1c1c; background-size: 128px 128px; }
+.m.inkpill { --pillFill: #f5f5f5; --pillInk: #1c1c1c; }
+.m .bar { position: absolute; left: 0; top: 0; width: 375px; height: 94.16px; display: block; z-index: 3; }
+.m .head { position: absolute; left: 32px; top: 115px; z-index: 3; }
+.word { font-size: 40px; font-weight: 700; letter-spacing: -0.6px; line-height: 48px; white-space: nowrap; color: var(--ink); position: relative; }
+.word .spk { position: absolute; left: 140.9px; top: 13.2px; width: 29.2px; height: 22.3px; }
+.m.nohead .head { display: none; }
+
+.viewport { position: absolute; left: 0; top: 200px; width: 375px; bottom: 0; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.16) 6px, rgba(0,0,0,.5) 11px, rgba(0,0,0,.84) 16px, #000 22px);
+          mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.16) 6px, rgba(0,0,0,.5) 11px, rgba(0,0,0,.84) 16px, #000 22px); }
+.rail { position: absolute; left: 0; top: 0; width: 375px; will-change: transform; }
+.lab { display: flex; align-items: center; gap: 11px; }
+.lab img { width: 32px; height: 32px; display: block; }
+.lab span { font-size: 26px; font-weight: 600; color: var(--ink2); line-height: 32px; letter-spacing: 0.1px; }
+.body { font-size: 22px; font-weight: 500; line-height: 26.4px; color: var(--ink3); letter-spacing: -0.1px; }
+.body p { margin: 0 0 18px; }
+.body p:last-child { margin-bottom: 0; }
+.body .l { color: var(--ink4); margin-right: 6px; }
+.body .w { margin: 0 0 14px; }
+.body .w:last-child { margin-bottom: 0; }
+
+/* Cards: today's look */
+.L-cards .sec { position: absolute; left: 16px; width: 335px; height: 510px; border-radius: 28px; background: var(--editCard); }
+.L-cards .lab { position: absolute; left: 16px; top: 21px; }
+.L-cards .body { position: absolute; left: 16px; right: 16px; top: 82px; }
+
+/* Open: no surface, text on the page, one section per screen */
+.L-open .sec { position: absolute; left: 32px; right: 48px; height: 612px; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 76px; }
+.L-open .lab { margin-bottom: 20px; }
+
+/* Motif: big motif leads each screen, centred */
+.L-motif .sec { position: absolute; left: 40px; right: 40px; height: 612px; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 64px; }
+.L-motif .big { width: 112px; height: 112px; display: block; }
+.L-motif .lab { margin-top: 36px; }
+.L-motif .lab img { display: none; }
+.L-motif .body { margin-top: 20px; }
+
+/* Read: one continuous page, the word scrolls away with it */
+.L-read .doc { position: absolute; left: 32px; right: 48px; top: 0; padding: 22px 0 470px; }
+.L-read .doc .word { margin-bottom: 56px; }
+.L-read .sec { margin-bottom: 64px; }
+.L-read .lab { margin-bottom: 18px; }
+
+/* Roll: one section in place; the pill is its only title */
+.L-roll .sec { position: absolute; left: 32px; right: 64px; top: 60px; will-change: transform, opacity, filter; }
+.L-roll .lab { display: none; }
+
+/* fog (Backdrop: page black at 70% + 8 pt blur), full screen through both safe areas */
+.fog { position: absolute; inset: 0; z-index: 6; background: rgba(0,0,0,.7); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  opacity: 0; pointer-events: none; transition: opacity calc(200ms * var(--slow)) cubic-bezier(0.23, 1, 0.32, 1); }
+.fog.on { opacity: 1; transition-duration: calc(300ms * var(--slow)); }
+.names { position: absolute; inset: 0; z-index: 7; pointer-events: none; opacity: 0; transition: opacity calc(160ms * var(--slow)) cubic-bezier(0.23, 1, 0.32, 1); }
+.names.on { opacity: 1; transition-duration: calc(240ms * var(--slow)); }
+.names div { position: absolute; right: 64px; font-size: 26px; font-weight: 600; line-height: 32px; color: var(--ink4); transform: translateY(-50%); white-space: nowrap; }
+.names div.cur { color: var(--ink); }
+
+.bigname { position: absolute; left: 32px; right: 32px; top: 372px; height: 52px; z-index: 7; pointer-events: none; opacity: 0;
+  transition: opacity calc(160ms * var(--slow)) cubic-bezier(0.23, 1, 0.32, 1); }
+.bigname.on { opacity: 1; transition-duration: calc(240ms * var(--slow)); }
+.bigname .roll { position: relative; height: 52px; }
+.bigname span { position: absolute; left: 0; top: 0; line-height: 52px; font-size: 40px; font-weight: 700; letter-spacing: -0.6px; white-space: nowrap; color: var(--ink);
+  transition: transform calc(260ms * var(--slow)) cubic-bezier(0.23, 1, 0.32, 1), opacity calc(150ms * var(--slow)) cubic-bezier(0.23, 1, 0.32, 1), filter calc(260ms * var(--slow)) cubic-bezier(0.23, 1, 0.32, 1); }
+.bigname span.up { transform: translateY(-46%); opacity: 0; filter: blur(6px); }
+.bigname span.down { transform: translateY(46%); opacity: 0; filter: blur(6px); }
+.m.reduce .bigname span.up, .m.reduce .bigname span.down { transform: none; filter: none; }
+.lbl span img { width: 22px; height: 22px; display: block; margin-top: 6px; }
+svg.goo { position: absolute; left: 0; top: 0; width: 375px; height: 812px; z-index: 8; pointer-events: none; overflow: visible; }
+.lbl { position: absolute; left: 0; top: 0; z-index: 9; pointer-events: none; height: 34px; will-change: transform; }
+.lbl .roll { position: relative; height: 34px; }
+.lbl span { position: absolute; left: 50%; top: 0; line-height: 34px; font-size: 17px; font-weight: 600; letter-spacing: -0.1px; white-space: nowrap; color: var(--pillInk);
+  transform: translateX(-50%); transition: transform calc(220ms * var(--slow)) cubic-bezier(0.23, 1, 0.32, 1), opacity calc(130ms * var(--slow)) cubic-bezier(0.23, 1, 0.32, 1), filter calc(220ms * var(--slow)) cubic-bezier(0.23, 1, 0.32, 1); }
+.lbl span.up { transform: translate(-50%, -62%); opacity: 0; filter: blur(3px); }
+.lbl span.down { transform: translate(-50%, 62%); opacity: 0; filter: blur(3px); }
+@media (prefers-reduced-motion: reduce) { .lbl span.up, .lbl span.down { transform: translateX(-50%); filter: none; } }
+.m.reduce .lbl span.up, .m.reduce .lbl span.down { transform: translateX(-50%); filter: none; }
+
+.touch { position: absolute; z-index: 10; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,255,255,.22); pointer-events: none; opacity: 0; transition: opacity 120ms ease-out; }
+.touch.on { opacity: 1; }
+
+/* picker (verbatim from the /prototype picker) */
+.proto-picker { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); transition: opacity .15s; }
+.proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1), width 250ms cubic-bezier(0.23, 1, 0.32, 1), opacity .15s; }
+@media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } }
+.proto-picker-item { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent;
+  color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer; transition: color 150ms ease-out, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) { .proto-picker-item:hover { color: rgba(255, 255, 255, 0.85); } }
+.proto-picker-item:active { transform: scale(0.97); }
+.proto-picker-item:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 2px; }
+.proto-picker-item[data-active] { color: #fff; }
+.proto-picker[data-position="top"] { bottom: auto; top: 24px; }
+</style>
+</head>
+<body>
+<nav class="proto-picker" data-position="top" aria-label="Layouts">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-layout="cards">Cards</button>
+  <button class="proto-picker-item" data-layout="open" data-active aria-current="true">Open</button>
+  <button class="proto-picker-item" data-layout="motif">Motif</button>
+  <button class="proto-picker-item" data-layout="read">Read</button>
+  <button class="proto-picker-item" data-layout="roll">Roll</button>
+</nav>
+
+<main>
+  <aside>
+    <div class="num">Edge scrubber</div>
+    <button class="btn" id="demo">Play demo</button>
+    <div class="num">Scrubber</div>
+    <button class="tg st" data-st="pill"><span class="dot"></span>Pill</button>
+    <button class="tg st" data-st="motif"><span class="dot"></span>Motif pill</button>
+    <button class="tg st" data-st="big"><span class="dot"></span>Big name</button>
+    <button class="tg st" data-st="list"><span class="dot"></span>List</button>
+    <div class="hint">Drag the pill on the right edge. Swipe the page to scroll.</div>
+    <textarea class="notes" placeholder="Notes"></textarea>
+    <details class="more">
+      <summary>More</summary>
+      <div class="inner">
+        <button class="tg" data-k="always"><span class="dot"></span>Label always shown</button>
+        <button class="tg" data-k="inkpill"><span class="dot"></span>Ink pill</button>
+        <button class="tg" data-k="live"><span class="dot"></span>Page follows finger live</button>
+        <button class="tg" data-k="nogoo"><span class="dot"></span>No goo</button>
+        <button class="tg" data-k="slow"><span class="dot"></span>Slow motion 4×</button>
+        <button class="tg" data-k="reduce"><span class="dot"></span>Reduce motion</button>
+      </div>
+    </details>
+  </aside>
+
+  <div id="stage">
+    <div class="phonebox"><div class="phone"><div class="screen" id="screen">
+      <div class="m" id="m">
+        <img class="bar" id="bar" alt="">
+        <div class="head"><div class="word">Loamy<img class="spk" alt=""></div></div>
+        <div class="viewport" id="vp"><div class="rail" id="rail"></div></div>
+        <div class="fog" id="fog"></div>
+        <div class="names" id="names"></div>
+        <div class="bigname" id="bigname"><div class="roll" id="bigroll"></div></div>
+        <svg class="goo" viewBox="0 0 375 812" aria-hidden="true">
+          <defs>
+            <filter id="gooF" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b"/>
+              <feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" result="g"/>
+              <feComposite in="SourceGraphic" in2="g" operator="over"/>
+            </filter>
+          </defs>
+          <g id="gooG" filter="url(#gooF)" fill="var(--pillFill)">
+            <rect id="pillR" rx="12" ry="12"/>
+            <ellipse id="blobE"/>
+          </g>
+        </svg>
+        <div class="lbl" id="lbl"><div class="roll" id="roll"></div></div>
+        <div class="touch" id="touch"></div>
+      </div>
+    </div></div></div>
+  </div>
+</main>
+
+<script>
+const IMG = __IMG__;
+document.getElementById('bar').src = IMG.topbar;
+const m = document.getElementById('m');
+m.style.backgroundImage = `url(${IMG.grain})`;
+
+const SECTIONS = [
+  { name: 'Definition', motif: 'definitions', body: '<p>Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil with good water retention.</p>' },
+  { name: 'Examples', motif: 'examples', body: '<p><span class="l">a.</span>The loamy soil along the river grew the best tomatoes in the valley.</p><p><span class="l">b.</span>She dug her hands into the dark, loamy earth.</p>' },
+  { name: 'Synonyms', motif: 'synonyms', body: '<div class="w">Fertile</div><div class="w">Rich</div><div class="w">Crumbly</div><div class="w">Earthy</div>' },
+  { name: 'Antonyms', motif: 'antonyms', body: '<div class="w">Barren</div><div class="w">Sandy</div><div class="w">Stony</div>' },
+  { name: 'Origin', motif: 'origin', body: '<p>From loam, Old English lām, "clay", with the suffix -y. First recorded in the 14th century.</p>' },
+];
+const N = SECTIONS.length;
+const TRACK_TOP = 236, TRACK_BOT = 716, RANGE = TRACK_BOT - TRACK_TOP;
+const vp = document.getElementById('vp'), rail = document.getElementById('rail');
+const lab = s => `<div class="lab"><img src="${IMG['motif-' + s.motif]}" alt=""><span>${s.name}</span></div>`;
+const wordHTML = `<div class="word">Loamy<img class="spk" src="${IMG.speaker}" alt=""></div>`;
+document.querySelector('.head .spk').src = IMG.speaker;
+
+function paged(pitch, top, html) {
+  return {
+    build() {
+      rail.innerHTML = SECTIONS.map((s, i) => `<div class="sec" style="top:${top + i * pitch}px">${html(s)}</div>`).join('');
+      this.offsets = SECTIONS.map((_, i) => i * pitch); this.max = (N - 1) * pitch;
+    },
+    render(s) { rail.style.transform = `translateY(${-s}px)`; },
+    labelAt(s) { return clampI(Math.round(s / pitch)); },
+    snap: 'page',
+  };
+}
+const clampI = i => Math.max(0, Math.min(N - 1, i));
+const LAYOUTS = {
+  cards: Object.assign(paged(526, 22, s => lab(s) + `<div class="body">${s.body}</div>`), { vpTop: 200 }),
+  open: Object.assign(paged(612, 0, s => lab(s) + `<div class="body">${s.body}</div>`), { vpTop: 200 }),
+  motif: Object.assign(paged(612, 0, s => `<img class="big" src="${IMG['motifxl-' + s.motif]}" alt="">` + lab(s) + `<div class="body">${s.body}</div>`), { vpTop: 200 }),
+  read: {
+    vpTop: 94, nohead: true, snap: 'free', live: true,
+    build() {
+      rail.innerHTML = `<div class="doc">${wordHTML}${SECTIONS.map(s => `<div class="sec">${lab(s)}<div class="body">${s.body}</div></div>`).join('')}</div>`;
+      const doc = rail.firstChild, secs = [...doc.querySelectorAll('.sec')];
+      this.max = doc.offsetHeight - vp.clientHeight;
+      this.offsets = secs.map((e, i) => i === 0 ? 0 : Math.min(this.max, e.offsetTop - 22));
+    },
+    render(s) { rail.style.transform = `translateY(${-s}px)`; },
+    labelAt(s) { let k = 0; this.offsets.forEach((o, i) => { if (s >= o - 2) k = i; }); return s >= this.max - 2 ? N - 1 : k; },
+  },
+  roll: {
+    vpTop: 200, snap: 'page', always: true, pitch: 260,
+    build() {
+      rail.innerHTML = SECTIONS.map(s => `<div class="sec">${lab(s)}<div class="body">${s.body}</div></div>`).join('');
+      this.els = [...rail.children];
+      this.offsets = SECTIONS.map((_, i) => i * this.pitch); this.max = (N - 1) * this.pitch;
+    },
+    render(s) {
+      rail.style.transform = '';
+      this.els.forEach((e, i) => {
+        const d = s / this.pitch - i, a = Math.max(0, 1 - Math.abs(d) * 2.2);
+        e.style.visibility = a > 0 ? '' : 'hidden';
+        e.style.opacity = a;
+        e.style.transform = opt.reduce ? '' : `translateY(${-d * 56}px)`;
+        e.style.filter = opt.reduce ? '' : `blur(${Math.min(10, Math.abs(d) * 14)}px)`;
+      });
+    },
+    labelAt(s) { return clampI(Math.round(s / this.pitch)); },
+  },
+};
+
+const opt = { layout: 'open', style: 'pill', always: false, inkpill: false, live: false, nogoo: false, slow: false, reduce: matchMedia('(prefers-reduced-motion: reduce)').matches };
+let L = LAYOUTS.open;
+
+function spring(v, response, damping) { return { v, t: v, vel: 0, response, damping }; }
+function step(s, dt) {
+  const k = (2 * Math.PI / s.response) ** 2, c = 4 * Math.PI * s.damping / s.response;
+  const sub = 4, h = dt / sub;
+  for (let i = 0; i < sub; i++) { const a = -k * (s.v - s.t) - c * s.vel; s.vel += a * h; s.v += s.vel * h; }
+  if (Math.abs(s.v - s.t) < 0.01 && Math.abs(s.vel) < 0.01) { s.v = s.t; s.vel = 0; }
+}
+const S = {
+  scroll: spring(0, 0.34, 0.9),
+  pillY: spring(TRACK_TOP, 0.3, 0.86),
+  blobY: spring(TRACK_TOP, 0.12, 0.7),
+  grow: spring(0, 0.32, 0.72),
+  textW: spring(0, 0.24, 0.9),
+  nub: spring(0, 0.26, 0.85),
+  show: spring(0, 0.3, 0.86),
+};
+let lastMove = -1e9, lastScroll = 0;
+
+const ctx = document.createElement('canvas').getContext('2d');
+ctx.font = '600 17px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif';
+const widthOf = t => ctx.measureText(t).width;
+
+const roll = document.getElementById('roll'), bigroll = document.getElementById('bigroll'), bigEl = document.getElementById('bigname');
+const fogStyle = () => opt.style === 'big' || opt.style === 'list';
+let bigShown = null;
+function rollIn(box, prev, content, dir) {
+  const sp = document.createElement('span'); sp.innerHTML = content;
+  if (prev && dir) sp.className = dir > 0 ? 'down' : 'up';
+  box.appendChild(sp);
+  if (prev) requestAnimationFrame(() => { sp.className = ''; prev.className = dir >= 0 ? 'up' : 'down'; setTimeout(() => prev.remove(), 280 * (opt.slow ? 4 : 1)); });
+  return sp;
+}
+const namesEl = document.getElementById('names');
+let nameDivs = [];
+let shown = -1, shownSpan = null;
+function setLabel(i, dir) {
+  if (i === shown) return;
+  const motif = opt.style === 'motif';
+  const sp = rollIn(roll, shownSpan, motif ? `<img src="${IMG['motif-' + SECTIONS[i].motif]}" alt="">` : SECTIONS[i].name, dir);
+  bigShown = rollIn(bigroll, bigShown, SECTIONS[i].name, dir);
+  shown = i; shownSpan = sp;
+  S.textW.t = motif ? 22 : widthOf(SECTIONS[i].name);
+  nameDivs.forEach((d, j) => d.classList.toggle('cur', j === i));
+}
+
+const progressY = sc => TRACK_TOP + Math.max(0, Math.min(1, sc / L.max)) * RANGE;
+const scrollForY = y => (Math.max(TRACK_TOP, Math.min(TRACK_BOT, y)) - TRACK_TOP) / RANGE * L.max;
+const band = (x, lo, hi) => x < lo ? lo - (lo - x) * 0.2 : x > hi ? hi + (x - hi) * 0.2 : x;
+const isLive = () => opt.live || L.live;
+
+function useLayout(id) {
+  opt.layout = id; L = LAYOUTS[id];
+  m.className = 'm L-' + id + (L.nohead ? ' nohead' : '') + (opt.inkpill ? ' inkpill' : '') + (opt.reduce ? ' reduce' : '');
+  vp.style.top = L.vpTop + 'px';
+  L.build();
+  namesEl.innerHTML = ''; nameDivs = SECTIONS.map((s, i) => {
+    const d = document.createElement('div'); d.textContent = s.name; d.style.top = progressY(L.offsets[i]) + 'px';
+    namesEl.appendChild(d); return d;
+  });
+  drag = null;
+  S.scroll.v = S.scroll.t = 0; S.scroll.vel = 0;
+  S.pillY.v = S.pillY.t = S.blobY.v = S.blobY.t = TRACK_TOP;
+  roll.innerHTML = ''; bigroll.innerHTML = ''; shown = -1; shownSpan = null; bigShown = null; setLabel(0, 0); S.textW.v = S.textW.t;
+  L.render(0);
+}
+
+let drag = null;
+const screen = document.getElementById('screen');
+const touch = document.getElementById('touch');
+const fog = document.getElementById('fog');
+function local(e) {
+  const r = screen.getBoundingClientRect(), s = r.width / 375;
+  return { x: (e.clientX - r.left) / s, y: (e.clientY - r.top) / s, t: performance.now() };
+}
+function pillW() {
+  const g = S.grow.v, sc = 13 / 17 + (1 - 13 / 17) * g;
+  const full = S.textW.v * sc + 20 + 8 * g;
+  const nubW = 24 + 10 * g;
+  const open = full + (nubW - full) * S.nub.v;
+  return 5 + (open - 5) * S.show.v;
+}
+function pillBox() {
+  const g = S.grow.v, sh = S.show.v, h = 36 + (24 - 36) * sh + 10 * g, w = pillW(), right = 370 - 3 * sh - 12 * g;
+  return { x: right - w, y: S.pillY.v - h / 2, w, h };
+}
+
+function press(p) {
+  const b = pillBox();
+  const onEdge = p.x > 375 - 44 || (p.x > b.x - 16 && p.y > b.y - 16 && p.y < b.y + b.h + 16);
+  touch.style.left = p.x + 'px'; touch.style.top = p.y + 'px'; touch.classList.add('on');
+  if (onEdge) {
+    const near = Math.abs(p.y - S.pillY.v) < 30;
+    drag = { kind: 'scrub', off: near ? S.pillY.v - p.y : 0 };
+    S.grow.t = 1;
+    if (fogStyle()) { S.nub.t = 1; fog.classList.add('on'); (opt.style === 'list' ? namesEl : bigEl).classList.add('on'); }
+    scrubTo(p.y);
+  } else {
+    drag = { kind: 'page', y0: p.y, s0: S.scroll.v, last: p, vel: 0 };
+  }
+}
+function move(p) {
+  if (!drag) return;
+  touch.style.left = p.x + 'px'; touch.style.top = p.y + 'px';
+  if (drag.kind === 'scrub') scrubTo(p.y);
+  else {
+    const raw = drag.s0 - (p.y - drag.y0);
+    const dt = Math.max(1, p.t - drag.last.t);
+    drag.vel = 0.8 * (-(p.y - drag.last.y) / dt * 1000) + 0.2 * drag.vel; drag.last = p;
+    S.scroll.v = S.scroll.t = band(raw, 0, L.max); S.scroll.vel = 0;
+  }
+}
+function scrubTo(fy) {
+  const y = band(fy + drag.off, TRACK_TOP, TRACK_BOT);
+  S.pillY.v = S.pillY.t = y; S.pillY.vel = 0;
+  const sc = scrollForY(y), i = L.labelAt(sc);
+  if (i !== shown) { setLabel(i, i > shown ? 1 : -1); if (navigator.vibrate) navigator.vibrate(4); }
+  if (fogStyle()) return;
+  if (isLive()) { S.scroll.v = S.scroll.t = sc; S.scroll.vel = 0; }
+  else S.scroll.t = L.offsets[i];
+}
+function release() {
+  if (!drag) return;
+  touch.classList.remove('on');
+  if (drag.kind === 'scrub') {
+    const i = shown;
+    S.scroll.t = L.offsets[i];
+    if (fogStyle()) { S.scroll.v = S.scroll.t; S.scroll.vel = 0; }
+    S.grow.t = 0; S.nub.t = 0;
+    fog.classList.remove('on'); namesEl.classList.remove('on'); bigEl.classList.remove('on');
+  } else if (L.snap === 'free') {
+    S.scroll.vel = drag.vel; S.scroll.t = Math.max(0, Math.min(L.max, S.scroll.v + drag.vel * 0.32));
+  } else {
+    const pitch = L.offsets[1];
+    const proj = S.scroll.v + drag.vel * 0.2;
+    const cur = Math.round(drag.s0 / pitch);
+    let i = Math.round(proj / pitch);
+    i = clampI(Math.max(cur - 1, Math.min(cur + 1, i)));
+    S.scroll.vel = drag.vel; S.scroll.t = L.offsets[i];
+  }
+  drag = null;
+}
+
+screen.addEventListener('pointerdown', e => { if (demoRun) return; screen.setPointerCapture(e.pointerId); press(local(e)); });
+screen.addEventListener('pointermove', e => { if (demoRun) return; move(local(e)); });
+screen.addEventListener('pointerup', () => { if (!demoRun) release(); });
+screen.addEventListener('pointercancel', () => { if (!demoRun) release(); });
+let wheelLock = 0;
+screen.addEventListener('wheel', e => {
+  e.preventDefault(); if (drag) return;
+  if (L.snap === 'free') { S.scroll.t = Math.max(0, Math.min(L.max, S.scroll.t + e.deltaY)); return; }
+  if (performance.now() < wheelLock || Math.abs(e.deltaY) < 8) return;
+  const cur = L.labelAt(S.scroll.t), i = clampI(cur + Math.sign(e.deltaY));
+  S.scroll.t = L.offsets[i]; wheelLock = performance.now() + 450;
+}, { passive: false });
+
+const pillR = document.getElementById('pillR'), blobE = document.getElementById('blobE'), gooG = document.getElementById('gooG'), lbl = document.getElementById('lbl');
+let lastT = performance.now();
+function frame(now) {
+  let dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  if (opt.slow) dt /= 4;
+  for (const k in S) step(S[k], dt);
+  if (!drag || drag.kind === 'page') {
+    S.pillY.t = progressY(S.scroll.v);
+    if (drag || L.snap === 'free') { S.pillY.v = S.pillY.t; S.pillY.vel = 0; }
+    const i = L.labelAt(L.snap === 'free' ? S.scroll.v : S.scroll.t);
+    if (i !== shown) setLabel(i, i > shown ? 1 : -1);
+  }
+  if (Math.abs(S.scroll.v - lastScroll) > 0.3) lastMove = now; lastScroll = S.scroll.v;
+  S.show.t = (opt.always || L.always || drag || now - lastMove < 900) ? 1 : 0;
+  S.blobY.t = S.pillY.v;
+  L.render(S.scroll.v);
+
+  const g = Math.max(0, S.grow.v), b = pillBox();
+  pillR.setAttribute('x', b.x); pillR.setAttribute('y', b.y); pillR.setAttribute('width', b.w); pillR.setAttribute('height', b.h);
+  pillR.setAttribute('rx', b.h / 2); pillR.setAttribute('ry', b.h / 2);
+  const bulge = opt.nogoo ? 0 : g;
+  blobE.setAttribute('cx', 375 + 22 - 16 * bulge); blobE.setAttribute('cy', opt.reduce ? S.pillY.v : S.blobY.v);
+  blobE.setAttribute('rx', 22); blobE.setAttribute('ry', 10 + 26 * bulge);
+  blobE.style.display = bulge > 0.02 ? '' : 'none';
+
+  const sc = 13 / 17 + (1 - 13 / 17) * g;
+  lbl.style.width = (S.textW.v + 40) + 'px';
+  lbl.style.transform = `translate(${b.x + b.w / 2 - (S.textW.v + 40) / 2}px, ${S.pillY.v - 17}px) scale(${sc})`;
+  lbl.style.opacity = Math.max(0, Math.min(1, (S.show.v - 0.35) / 0.65)) * (1 - S.nub.v);
+  requestAnimationFrame(frame);
+}
+
+let demoRun = false;
+const wait = ms => new Promise(r => setTimeout(r, ms * (opt.slow ? 4 : 1)));
+async function glide(from, to, ms, linear) {
+  const t0 = performance.now(), dur = ms * (opt.slow ? 4 : 1);
+  return new Promise(res => {
+    function f(now) {
+      const k = Math.min(1, (now - t0) / dur), e = linear ? k : k < .5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+      move({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, t: now });
+      k < 1 ? requestAnimationFrame(f) : res();
+    }
+    requestAnimationFrame(f);
+  });
+}
+document.getElementById('demo').addEventListener('click', async () => {
+  if (demoRun) return; demoRun = true;
+  release();
+  S.scroll.t = 0; await wait(700);
+  let p = { x: 352, y: S.pillY.v, t: performance.now() };
+  press(p); await wait(380);
+  await glide(p, { x: 352, y: TRACK_BOT }, 1700); await wait(420);
+  release(); await wait(1100);
+  p = { x: 352, y: S.pillY.v, t: performance.now() };
+  press(p); await wait(300);
+  await glide(p, { x: 352, y: progressY(L.offsets[1]) + 4 }, 1100); await wait(380);
+  release(); await wait(900);
+  p = { x: 190, y: 560, t: performance.now() };
+  press(p); await glide(p, { x: 190, y: 380 }, 220, true); release();
+  demoRun = false;
+});
+
+const picker = document.querySelector('.proto-picker');
+const hl = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item')];
+function moveHL(el) {
+  const r = el.getBoundingClientRect(), pr = picker.getBoundingClientRect();
+  hl.style.width = r.width + 'px'; hl.style.transform = `translateX(${r.left - pr.left}px)`;
+}
+function pick(el) {
+  if (demoRun) return;
+  items.forEach(i => { i.removeAttribute('data-active'); i.removeAttribute('aria-current'); });
+  el.setAttribute('data-active', ''); el.setAttribute('aria-current', 'true');
+  moveHL(el); useLayout(el.dataset.layout);
+}
+items.forEach(i => i.addEventListener('click', () => pick(i)));
+window.addEventListener('keydown', e => { if (e.target.closest('textarea')) return; const n = Number(e.key); if (n >= 1 && n <= items.length) pick(items[n - 1]); });
+const sts = [...document.querySelectorAll('.st')];
+function useStyle(st) { opt.style = st; sts.forEach(b => b.setAttribute('aria-pressed', b.dataset.st === st)); useLayout(opt.layout); }
+sts.forEach(b => b.addEventListener('click', () => { if (!demoRun) useStyle(b.dataset.st); }));
+document.querySelectorAll('.tg:not(.st)').forEach(b => {
+  b.setAttribute('aria-pressed', !!opt[b.dataset.k]);
+  b.addEventListener('click', () => {
+    const k = b.dataset.k; opt[k] = !opt[k]; b.setAttribute('aria-pressed', opt[k]);
+    m.classList.toggle('inkpill', opt.inkpill); m.classList.toggle('reduce', opt.reduce);
+    document.documentElement.style.setProperty('--slow', opt.slow ? 4 : 1);
+    gooG.setAttribute('filter', opt.nogoo ? '' : 'url(#gooF)');
+  });
+});
+
+function fit() {
+  const avail = Math.max(320, innerHeight - 140);
+  const stageW = document.getElementById('stage').clientWidth;
+  const s = Math.max(0.4, Math.min(0.95, avail / 832, (stageW - 4) / 395));
+  const box = document.querySelector('.phonebox');
+  box.style.width = 395 * s + 'px'; box.style.height = 832 * s + 'px';
+  box.querySelector('.phone').style.transform = `scale(${s})`;
+}
+addEventListener('resize', fit);
+fit();
+sts.forEach(b => b.setAttribute('aria-pressed', b.dataset.st === opt.style));
+useLayout('open');
+requestAnimationFrame(frame);
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
+  useLayout(opt.layout);
+  moveHL(picker.querySelector('[data-active]'));
+  requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+});
+</script>
+</body>
+</html>
