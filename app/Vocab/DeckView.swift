@@ -264,7 +264,7 @@ struct DeckView: View {
                     } else {
                         let width = geo.size.width
                         DeckStack(layers: study == nil ? min(2, words.count - 1 - i) : 0,
-                                  resting: stackResting)
+                                  lift: offset.height, hidden: stackHidden)
                             .frame(height: cardHeight(geo.size))
                         behindCard(words: words, i: i, width: width)
                             .frame(height: cardHeight(geo.size))
@@ -1126,8 +1126,8 @@ struct DeckView: View {
         }
     }
 
-    private var stackResting: Bool {
-        offset == .zero && flying.isEmpty && dust == nil && !askOpen && !deleteOpen && !deleteShown && !searchCardOut
+    private var stackHidden: Bool {
+        dust != nil || askOpen || deleteOpen || searchCardOut
     }
 
     private func panelWord(words: [Word], i: Int) -> Word {
@@ -2625,10 +2625,17 @@ private struct PageGhostView: View, Animatable {
 
 private struct DeckStack: View {
     let layers: Int
-    let resting: Bool
+    let lift: CGFloat
+    let hidden: Bool
 
     static let near = (inset: CGFloat(18), drop: CGFloat(11))
     static let far = (inset: CGFloat(36), drop: CGFloat(22))
+    static let fadeDistance: CGFloat = 30
+
+    private var trackedOpacity: Double {
+        let t = min(1, abs(lift) / Self.fadeDistance)
+        return Double(1 - t * t * (3 - 2 * t))
+    }
 
     var body: some View {
         ZStack {
@@ -2636,8 +2643,10 @@ private struct DeckStack: View {
             if layers >= 1 { layer(Self.near, Theme.stackNear) }
         }
         .modifier(CardTilt(on: true))
-        .opacity(resting ? 1 : 0)
-        .animation(resting ? .strongEaseOut(0.25) : .strongEaseOut(0.12), value: resting)
+        .offset(y: lift)
+        .opacity(trackedOpacity)
+        .opacity(hidden ? 0 : 1)
+        .animation(.strongEaseOut(0.25), value: hidden)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
