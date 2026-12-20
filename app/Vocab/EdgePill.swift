@@ -1,25 +1,15 @@
 import SwiftUI
 import UIKit
 
-enum EdgePillTone: String {
-    case grey
-    case black
-
-    static let key = "edgePillTone"
-    static let standard = EdgePillTone.grey.rawValue
-
-    var held: Color { self == .black ? .black : Theme.cardControl }
-}
-
 struct EdgePill: View {
     let items: [String]
     let current: Int
     let card: CGRect
     @Binding var hold: CGFloat
+    @Binding var scrub: CGFloat?
     var onPick: (Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(EdgePillTone.key) private var toneRaw = EdgePillTone.standard
     @State private var pinned: CGFloat?
     @State private var touchOffset: CGFloat?
     @State private var dent: CGFloat = 0
@@ -51,8 +41,7 @@ struct EdgePill: View {
                         .allowsHitTesting(false)
                 }
                 PillBody(g: hold, y: y, pull: pull, titles: items, widths: items.map(Self.labelWidth),
-                         top: range.lowerBound, gap: gap, held: (EdgePillTone(rawValue: toneRaw) ?? .grey).held,
-                         edge: proxy.size.width, reduce: reduceMotion)
+                         top: range.lowerBound, gap: gap, edge: proxy.size.width, reduce: reduceMotion)
                     .animation(touchOffset == nil ? .spring(response: 0.3, dampingFraction: 0.9) : nil, value: current)
                     .allowsHitTesting(false)
                 strip(range, size: proxy.size)
@@ -75,6 +64,12 @@ struct EdgePill: View {
     private func yAt(_ i: Int, _ r: ClosedRange<CGFloat>) -> CGFloat {
         guard items.count > 1 else { return r.lowerBound }
         return r.lowerBound + CGFloat(i) / CGFloat(items.count - 1) * (r.upperBound - r.lowerBound)
+    }
+
+    private func position(_ y: CGFloat, _ r: ClosedRange<CGFloat>) -> CGFloat {
+        guard items.count > 1, r.upperBound > r.lowerBound else { return 0 }
+        let t = (y - r.lowerBound) / (r.upperBound - r.lowerBound)
+        return min(1, max(0, t)) * CGFloat(items.count - 1)
     }
 
     private func indexAt(_ y: CGFloat, _ r: ClosedRange<CGFloat>) -> Int {
@@ -132,6 +127,7 @@ struct EdgePill: View {
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) { pinned = y }
+        withAnimation(.interactiveSpring(response: 0.1, dampingFraction: 1)) { scrub = position(y, r) }
         let i = indexAt(min(max(y, r.lowerBound), r.upperBound), r)
         if i != current { onPick(i) }
     }
@@ -144,6 +140,9 @@ struct EdgePill: View {
             let distance = yAt(current, r) - y
             let rel = abs(distance) < 4 ? 0 : min(20, max(-20, speed / distance))
             withAnimation(.interpolatingSpring(duration: 0.3, bounce: 0.1, initialVelocity: rel)) { pinned = nil }
+            withAnimation(.interpolatingSpring(duration: 0.3, bounce: 0, initialVelocity: rel)) { scrub = nil }
+        } else {
+            scrub = nil
         }
         withAnimation(.spring(response: 0.09, dampingFraction: 1)) { dent = 0 }
         withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) { pull = 0 }
@@ -164,7 +163,6 @@ private struct PillBody: View, Animatable {
     let widths: [CGFloat]
     let top: CGFloat
     let gap: CGFloat
-    let held: Color
     let edge: CGFloat
     let reduce: Bool
 
@@ -187,7 +185,7 @@ private struct PillBody: View, Animatable {
         let mr = reduce ? EdgePill.held : EdgePill.rest + (EdgePill.held - EdgePill.rest) * g
         let t = reduce ? 1 : min(1, max(0, (gc - 0.35) / 0.55))
         ZStack {
-            Rectangle().fill(reduce ? held : Color.ink3.mix(with: held, by: Double(gc), in: .device))
+            Rectangle().fill(reduce ? Theme.cardControl : Color.ink3.mix(with: Theme.cardControl, by: Double(gc), in: .device))
             VStack(spacing: 0) {
                 ForEach(titles.indices, id: \.self) { i in
                     Text(titles[i])

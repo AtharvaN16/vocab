@@ -73,6 +73,7 @@ struct WordDetailView: View {
     @State private var edgeHold: CGFloat = 0
     @State private var stackFrame: CGRect = .zero
     @State private var meaningPage: [String: Int] = [:]
+    @State private var edgeScrub: CGFloat?
     @State private var meaningDrag: CGFloat = 0
     @State private var meaningExit: CGFloat = 0
     private var usesStack: Bool { pageStyleRaw == WordPageStyle.stackEdge.rawValue && !editing }
@@ -152,7 +153,7 @@ struct WordDetailView: View {
         .overlay {
             if usesEdge && stackFrame.height > 0 {
                 EdgePill(items: list.map(\.title),
-                         current: index, card: stackFrame, hold: $edgeHold) { pickStacked($0) }
+                         current: index, card: stackFrame, hold: $edgeHold, scrub: $edgeScrub) { pickStacked($0) }
                     .ignoresSafeArea()
             }
         }
@@ -1968,6 +1969,7 @@ struct WordDetailView: View {
         let shown = list[index]
         let pages = meanings(shown).count
         return CardStack(count: list.count, current: index, onPick: { pickStacked($0) }, paged: pages > 1,
+                         scrub: usesEdge ? edgeScrub : nil,
                          onSwipeX: { dragMeaning(shown.id, pages, $0) },
                          onSwipeXEnd: { endMeaning(shown.id, pages, $0, $1) },
                          onTap: { pickMeaning(shown.id, ((meaningPage[shown.id] ?? 0) + 1) % max(1, pages)) }) { i in

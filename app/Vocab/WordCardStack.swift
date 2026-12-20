@@ -13,6 +13,7 @@ struct CardStack<Card: View>: View {
     let current: Int
     var onPick: (Int) -> Void
     var paged = false
+    var scrub: CGFloat? = nil
     var onSwipeX: (CGFloat) -> Void = { _ in }
     var onSwipeXEnd: (CGFloat, CGFloat) -> Void = { _, _ in }
     var onTap: () -> Void = {}
@@ -24,6 +25,7 @@ struct CardStack<Card: View>: View {
     @State private var axis: Axis?
 
     private var below: CGFloat { max(1, height + 160) }
+    private static var follow: Animation { .interactiveSpring(response: 0.1, dampingFraction: 1) }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -47,23 +49,23 @@ struct CardStack<Card: View>: View {
         }
     }
 
+    private var position: CGFloat {
+        if let scrub { return min(CGFloat(count - 1), max(0, scrub)) }
+        if drag < 0 && current < count - 1 { return CGFloat(current) + min(1, -drag / below) }
+        if drag > 0 && current > 0 { return CGFloat(current) - min(1, drag / below) }
+        return CGFloat(current)
+    }
+
     private func pose(_ i: Int) -> Pose {
-        let k = i - current
-        if reduceMotion { return Pose(opacity: k == 0 ? 1 : 0) }
-        let up = drag < 0 && current < count - 1
-        let down = drag > 0 && current > 0
-        let tUp = up ? min(1, -drag / below) : 0
-        let tDown = down ? min(1, drag / below) : 0
-        switch k {
-        case ..<(-1): return .covered(0)
-        case -1: return .covered(tDown)
-        case 0:
-            if up { return .covered(1 - tUp) }
-            if down { return Pose(offset: drag) }
-            return Pose(offset: drag * 0.2)
-        case 1: return Pose(offset: below + (up ? drag : 0))
-        default: return Pose(offset: below, opacity: 0)
-        }
+        if reduceMotion { return Pose(opacity: i == current ? 1 : 0) }
+        let p = position
+        if scrub == nil, p == CGFloat(current), i == current { return Pose(offset: drag * 0.2) }
+        let d = CGFloat(i) - p
+        if d >= 2 { return Pose(offset: below, opacity: 0) }
+        if d >= 1 { return Pose(offset: below) }
+        if d > 0 { return Pose(offset: d * below) }
+        if d > -1 { return .covered(1 + d) }
+        return .covered(0)
     }
 
     private func layer(_ i: Int) -> some View {
@@ -75,15 +77,29 @@ struct CardStack<Card: View>: View {
         }
         .frame(height: height > 0 ? height : nil)
         .scaleEffect(p.scale)
-        .blur(radius: p.blur)
+        .blur(radius: scrub == nil ? p.blur : 0)
         .offset(y: p.offset)
-        .animation(.drawer(0.32), value: current)
         .opacity(p.opacity)
-        .animation(.strongEaseOut(reduceMotion ? 0.2 : 0.28), value: current)
+        .transaction(value: current) { t in
+            guard t.animation == nil else { return }
+            t.animation = reduceMotion ? .strongEaseOut(0.2) : (scrub == nil ? .drawer(0.32) : Self.follow)
+        }
         .zIndex(Double(i))
         .allowsHitTesting(k == 0)
         .accessibilityHidden(k != 0)
         .onTapGesture { if k == 0, paged { onTap() } }
+    }
+
+    private func settle(from dy: CGFloat, velocity vy: CGFloat, to next: Int) -> Animation {
+        if reduceMotion { return .strongEaseOut(0.2) }
+        let edge = next == current && !((dy < 0 && current < count - 1) || (dy > 0 && current > 0))
+        let remaining: CGFloat = if next > current { -(below + dy) }
+            else if next < current { below - dy }
+            else if edge { -dy * 0.2 }
+            else { -dy }
+        let speed = edge ? vy * 0.2 : vy
+        let rel = abs(remaining) < 4 ? 0 : min(20, max(-20, speed / remaining))
+        return .interpolatingSpring(duration: 0.3, bounce: 0, initialVelocity: rel)
     }
 
     private var swipe: some Gesture {
@@ -95,7 +111,7 @@ struct CardStack<Card: View>: View {
                 if axis == .horizontal {
                     if paged { onSwipeX(v.translation.width) }
                 } else if !reduceMotion {
-                    drag = v.translation.height
+                    withAnimation(Self.follow) { drag = v.translation.height }
                 }
             }
             .onEnded { v in
@@ -105,15 +121,14 @@ struct CardStack<Card: View>: View {
                     if paged { onSwipeXEnd(v.translation.width, v.velocity.width) }
                     return
                 }
-                let dy = v.translation.height, vy = v.velocity.height
+                let dy = reduceMotion ? v.translation.height : drag, vy = v.velocity.height
+                let projected = dy + vy * 0.18
                 var next = current
-                if (dy < -90 || vy < -500) && current < count - 1 { next += 1 }
-                else if (dy > 90 || vy > 500) && current > 0 { next -= 1 }
-                if next == current {
-                    withAnimation(.strongEaseOut(0.2)) { drag = 0 }
-                } else {
+                if projected < -90 && current < count - 1 { next += 1 }
+                else if projected > 90 && current > 0 { next -= 1 }
+                withAnimation(settle(from: dy, velocity: vy, to: next)) {
                     drag = 0
-                    onPick(next)
+                    if next != current { onPick(next) }
                 }
             }
     }

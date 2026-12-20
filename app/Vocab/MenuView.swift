@@ -22,7 +22,6 @@ struct MenuView: View {
     @State private var page = Page.menu
     @AppStorage("speechAccent") private var speechAccentRaw = SpeechAccent.american.rawValue
     @AppStorage(WordPageStyle.key) private var wordPageRaw = WordPageStyle.standard
-    @AppStorage(EdgePillTone.key) private var edgePillToneRaw = EdgePillTone.standard
     @State private var picks = 0
     @State private var holds = 0
     @Namespace private var segment
@@ -66,8 +65,6 @@ struct MenuView: View {
             section("Word page") {
                 segmented([(WordPageStyle.row.rawValue, "Row"), (WordPageStyle.stackEdge.rawValue, "Stack + Edge")],
                           $wordPageRaw, id: "wordPageThumb")
-                segmented([(EdgePillTone.grey.rawValue, "Grey pill"), (EdgePillTone.black.rawValue, "Black pill")],
-                          $edgePillToneRaw, id: "edgePillToneThumb")
             }
             #endif
 
