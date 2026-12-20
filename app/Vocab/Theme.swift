@@ -90,6 +90,7 @@ extension ShapeStyle where Self == Color {
     static var ink4: Color { Theme.grey(0.42) }
     static var ink5: Color { Theme.grey(0.26) }
     static var inkAction: Color { Theme.grey(0.70) }
+    static var inkBody: Color { Theme.grey(0.70) }
 }
 
 enum Accent {

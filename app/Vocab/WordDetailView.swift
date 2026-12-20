@@ -650,7 +650,7 @@ struct WordDetailView: View {
                     Self.originText(origin.text)
                         .font(Theme.detailDefinitionFont)
                         .tracking(Theme.definitionTracking)
-                        .foregroundStyle(.ink3)
+                        .foregroundStyle(.inkBody)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityLabel(origin.text.replacingOccurrences(of: "*", with: ""))
                         .transition(swap)
@@ -728,7 +728,7 @@ struct WordDetailView: View {
         if defs.isEmpty {
             emptyReadingSection("No definitions yet", target: .definitions)
         } else if defs.count == 1 {
-            big(defs[0].capitalizedFirst, ink: AnyShapeStyle(.ink3))
+            big(defs[0].capitalizedFirst, ink: AnyShapeStyle(.inkBody))
                 .modifier(StreamIn(renderer: streamed(defs[0].capitalizedFirst)))
         } else {
             VStack(alignment: .leading, spacing: 32) {
@@ -737,7 +737,7 @@ struct WordDetailView: View {
                         Text(d.capitalizedFirst)
                             .font(Theme.detailDefinitionFont)
                             .tracking(Theme.definitionTracking)
-                            .foregroundStyle(.ink3)
+                            .foregroundStyle(.inkBody)
                             .minimumScaleFactor(0.6)
                             .modifier(StreamIn(renderer: streamed(d.capitalizedFirst)))
                     }
@@ -772,7 +772,7 @@ struct WordDetailView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func big(_ text: String, ink: AnyShapeStyle = AnyShapeStyle(Color.ink3)) -> some View {
+    private func big(_ text: String, ink: AnyShapeStyle = AnyShapeStyle(Color.inkBody)) -> some View {
         Text(text)
             .font(Theme.detailDefinitionFont)
             .tracking(Theme.definitionTracking)
@@ -788,7 +788,7 @@ struct WordDetailView: View {
                 let line = quote
                     .font(Theme.detailDefinitionFont)
                     .tracking(Theme.definitionTracking)
-                    .foregroundStyle(.ink3)
+                    .foregroundStyle(.inkBody)
                     .minimumScaleFactor(0.6)
                     .textRenderer(streamed("“\(ex.text.capitalizedFirst)”") ?? WordHighlight(fill: Theme.highlight))
                 let first = i == 0 || examples[i - 1].index != ex.index
