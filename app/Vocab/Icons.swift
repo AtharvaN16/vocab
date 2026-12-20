@@ -80,3 +80,34 @@ nonisolated struct BookmarkIcon: Shape {
         return path
     }
 }
+
+nonisolated struct EditIconCut: Shape {
+    func path(in rect: CGRect) -> Path {
+        let s = min(rect.width, rect.height) / 24
+        let ox = rect.midX - 12 * s, oy = rect.midY - 12 * s
+        var path = Path()
+        path.move(to: CGPoint(x: ox + 14 * s, y: oy + 6 * s))
+        path.addLine(to: CGPoint(x: ox + 18 * s, y: oy + 10 * s))
+        return path
+    }
+}
+
+struct FilledIcon<Glyph: Shape>: View {
+    let glyph: Glyph
+    var lineWidth: CGFloat = 1.8
+
+    var body: some View {
+        ZStack {
+            glyph.fill()
+            glyph.stroke(style: TrashIcon.style(lineWidth))
+        }
+        .overlay {
+            if glyph is EditIcon {
+                EditIconCut()
+                    .stroke(style: TrashIcon.style(lineWidth * 0.9))
+                    .blendMode(.destinationOut)
+            }
+        }
+        .compositingGroup()
+    }
+}

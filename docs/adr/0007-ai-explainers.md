@@ -44,6 +44,8 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **A first-person "I" is detected only as "I'm", "I've" or "I" before a lowercase word.** A regnal "Henry I." and words like "Italian" must not count as the model speaking for itself, so a plain search for "I" was rejected. (`OriginPrompt.isRefusal(_:)`)
 - **Origin parsing tolerates the decoration small models add around labels.** A bullet, number or heading mark before the label ("- ORIGIN:", "1. ORIGIN:", "## ORIGIN:") and bold around it ("**ORIGIN:**", "**ORIGIN**:") are stripped, but asterisks in the value itself are kept because they mark the *root* words. (`OriginPrompt.value(of:in:)`)
 
+- **In the Menu only the chosen engine shows its subtitle (2026-12-20).** The other rows show just the name, so the list reads as one choice with its explanation; the change is instant like every selection. VoiceOver still reads each row's subtitle as its hint. (`MenuView.engineRow`)
+
 ## Consequences
 
 Change any of these only on purpose: each one was chosen over a simpler-looking alternative. When one changes, update this record in the same commit.

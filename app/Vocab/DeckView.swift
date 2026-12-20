@@ -19,7 +19,6 @@ struct DeckView: View {
     @State private var searchAsk: String?
     @State private var searchSubject: String?
     @State private var collectWord: Word?
-    @State private var editScope: DeckScope?
     @State private var showCollections = false
     @State private var menuOnCollections = false
     @State private var menuOnEdit = false
@@ -60,6 +59,7 @@ struct DeckView: View {
     @State private var safeTop: CGFloat = 0
     @State private var topBarFrame: CGRect = .zero
     @State private var keySlotX: CGFloat = 0
+    @State private var studyKeyX: CGFloat = 0
     @State private var keyTarget = IslandGeometry.current.closeFrame
     @State private var cardArea: CGRect = .zero
     @State private var askPullCloses = 0
@@ -76,6 +76,7 @@ struct DeckView: View {
     @State private var searchCardOut = false
     @State private var askCrossTaps = 0
     @State private var flying: [FlyingCard] = []
+    @State private var quizFrom: CGRect = .zero
     @State private var underSide: SwipeDirection?
     @State private var riseFrom: CGFloat = 1
     @State private var quick = false
@@ -91,6 +92,7 @@ struct DeckView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var pendingDelete: PendingDelete?
     @State private var dustHidden: PersistentIdentifier?
+    @State private var stackHeld = false
     @State private var hearts = 0
     @State private var bursts: [UUID] = []
     @State private var heartHeld: PersistentIdentifier?
@@ -118,7 +120,7 @@ struct DeckView: View {
     private var deleteLift: CGFloat { deleteHeight + liftGap }
 
     private var words: [Word] {
-        let words = study?.queue ?? scope.map { scopedWords.words(in: $0, from: allWords, reuse: offset != .zero) } ?? allWords
+        let words = study?.queue ?? scopedWords.words(in: scope ?? .all, from: allWords, reuse: offset != .zero)
         return deleting.isEmpty ? words : words.filter { !deleting.contains($0.persistentModelID) }
     }
 
@@ -131,6 +133,7 @@ struct DeckView: View {
                                restBottom: askRestBottom, parkDistance: askParkDistance, peek: askPeek),
                  source: words.isEmpty ? nil : askSource(panelWord(words: words, i: i)), landed: askLandTick) {
             deck(words: words, i: i)
+                .background { QuizSurface(on: study?.mode == .quiz, from: quizFrom) }
                 .ignoresSafeArea(.keyboard)
         }
         .task(id: words.isEmpty ? nil : PanelSync(word: words[i].persistentModelID,
@@ -186,11 +189,6 @@ struct DeckView: View {
             if q != nil { searchSubject = nil }
         }
         .bottomSheet(item: $collectWord, size: .tall) { AddToCollectionView(word: $0) }
-        .bottomSheet(item: $editScope, size: .large) { scope in
-            WordsEditor(scope: scope) { deleted in
-                if let held = panelHold, deleted.contains(held.persistentModelID) { panelHold = nil }
-            }
-        }
         .bottomSheet(isPresented: $showCollections, size: .tall) {
             menuSheet
         }
@@ -199,7 +197,8 @@ struct DeckView: View {
                                pick: pickStudy, frames: { studyRows = $0 },
                                dropFailed: dropFailedQuizWords,
                                problem: { if study?.mode == .quiz { toaster.show($0) } }))
-        .modifier(WordFanHost(touch: wordTouch, close: closeWordFan, pick: pickWord))
+        .modifier(WordFanHost(touch: wordTouch, scope: scope, close: closeWordFan, pick: pickWord,
+                               refresh: refreshWordFan, deleted: wordFanDeleted))
         .modifier(QuizLoadingHost(loading: quizLoading, ready: quizLoadingReady, failures: quizFeed.failed.count,
                                   cancel: cancelQuizLoading, finish: finishQuizLoading, failed: failQuizLoadingIfEmpty))
         .fullScreenCover(item: $detailWord, onDismiss: {
@@ -261,6 +260,10 @@ struct DeckView: View {
                                                     removal: .identity))
                     } else {
                         let width = geo.size.width
+                        DeckStack(layers: study == nil ? min(2, words.count - 1 - i) : 0,
+                                  lift: offset.height, hidden: stackHidden,
+                                  reveal: riseDelay > 0 ? .strongEaseOut(0.18).delay(riseDelay) : .strongEaseOut(0.25))
+                            .frame(height: cardHeight(geo.size))
                         behindCard(words: words, i: i, width: width)
                             .frame(height: cardHeight(geo.size))
                         if deleteShown {
@@ -387,7 +390,7 @@ struct DeckView: View {
     private func canStackPinch(_ words: [Word]) -> Bool {
         study == nil && !askOpen && !deleteOpen && !showSearch && collectHeld == nil
             && flying.isEmpty && detailWord == nil && !words.isEmpty
-            && !showCollections && collectWord == nil && editScope == nil
+            && !showCollections && collectWord == nil
             && searchPick == nil && pageGhost == nil && quizLoading == nil && vanishing == nil
             && wordTouch.fan == nil
     }
@@ -683,6 +686,7 @@ struct DeckView: View {
 
     private func delete(_ word: Word, keep: Bool = false) {
         let start = CACurrentMediaTime()
+        stackHeld = true
         let rect = liftedCardRect(lift: offset.height)
         let center = CGPoint(x: (rect.width - rowGap) / 2 + rowGap + (rect.width - rowGap) / 4,
                              y: rect.height - deleteHeight / 2 - offset.height)
@@ -732,6 +736,7 @@ struct DeckView: View {
             }
             withAnimation(.strongEaseOut(0.22), completionCriteria: .logicallyComplete) {
                 if !p.keep { deleting.insert(p.word.persistentModelID) }
+                stackHeld = false
             } completion: {
                 withTransaction(still) {
                     if !deleteOpen { deleteShown = false }
@@ -761,6 +766,7 @@ struct DeckView: View {
             vanishing = copy
             rowsGone = true
             if !keep { deleting.insert(word.persistentModelID) }
+            stackHeld = false
         } completion: {
             if vanishing?.id == copy.id { vanishing = nil }
             withTransaction(still) {
@@ -1121,6 +1127,10 @@ struct DeckView: View {
         }
     }
 
+    private var stackHidden: Bool {
+        stackHeld || askOpen || deleteOpen || searchCardOut
+    }
+
     private func panelWord(words: [Word], i: Int) -> Word {
         if askOpen || (offset.height != 0 && !deleteShown) { return askWord ?? words[i] }
         return panelHold.flatMap { held in
@@ -1186,11 +1196,17 @@ struct DeckView: View {
     private var emptyCard: some View {
         SwipeCard(offset: $offset, allowed: [], flyOff: []) { _ in
         } content: {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("No words yet").font(.system(size: 40, weight: .bold))
+            VStack(alignment: .leading, spacing: 14) {
+                Text("No words yet")
+                    .font(.system(size: Theme.cardWordSize, weight: Theme.titleWeight))
+                    .tracking(Theme.wordTracking)
+                    .foregroundStyle(.ink5)
                 Text("Tap search to find a word worth keeping.")
-                    .font(.title3).foregroundStyle(.ink3)
-                Spacer()
+                    .font(.system(size: Theme.cardDefinitionSize, weight: .semibold))
+                    .tracking(Theme.definitionTracking)
+                    .foregroundStyle(.ink4)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
             }
             .padding(32)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -1232,7 +1248,7 @@ struct DeckView: View {
                 } label: {
                     CircleKey {
                         Image(systemName: scope == nil ? "ellipsis" : "chevron.left")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(.system(size: 18, weight: Theme.glyphWeight))
                             .contentTransition(.symbolEffect(.replace))
                     }
                 }
@@ -1242,10 +1258,9 @@ struct DeckView: View {
                 Spacer()
                 ZStack {
                     if let scope {
-                        Button { editScope = scope } label: {
+                        Button { openWordFan(edit: true) } label: {
                             CircleKey {
-                                EditIcon()
-                                    .stroke(style: TrashIcon.style(2))
+                                FilledIcon(glyph: EditIcon(), lineWidth: 2)
                                     .frame(width: 18, height: 18)
                             }
                         }
@@ -1254,7 +1269,7 @@ struct DeckView: View {
                         .transition(.blurReplace)
                     } else {
                         Button(action: openSearch) {
-                            CircleKey { PlusCloseGlyph(morph: 0) }
+                            CircleKey(inked: 1) { PlusCloseGlyph(morph: 0) }
                         }
                         .buttonStyle(PressStyle())
                         .accessibilityLabel("Add word")
@@ -1262,6 +1277,7 @@ struct DeckView: View {
                         .transition(.blurReplace)
                     }
                 }
+                .modifier(FanKeyHidden(touch: wordTouch, early: scope == nil))
                 .offset(x: nudgeX)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midX } action: { keySlotX = $0 }
             }
@@ -1272,16 +1288,14 @@ struct DeckView: View {
         .onAppear { keyTarget = IslandGeometry.current.closeFrame }
     }
 
-    private func counterText(i: Int, count: Int) -> Text {
-        deckCounterText(i: i, count: count)
+    private func studyCounterText(i: Int, count: Int) -> Text {
+        Text("\(Text(verbatim: (i + 1).formatted()).foregroundStyle(.ink))\(Text(verbatim: "/" + count.formatted()).foregroundStyle(.ink3))")
     }
 
     private func bottomBar(count: Int, i: Int) -> some View {
         HStack(alignment: .center) {
             if count > 0 {
-                counterText(i: i, count: count)
-                    .font(.system(size: 34, weight: .bold).monospacedDigit())
-                    .contentTransition(.identity)
+                DeckCounter(i: i, count: count)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { counterFrame = $0 }
                     .modifier(CounterHoldLook(touch: wordTouch))
                     .padding(.trailing, 16)
@@ -1356,29 +1370,33 @@ struct DeckView: View {
     private func studyTopBar(_ s: StudySession) -> some View {
         let count = s.queue.count
         let i = min(index, max(count - 1, 0))
+        let mirrorX = KeyWindow.metrics.size.width - keyTarget.midX
+        let nudgeX = studyKeyX == 0 || keyTarget == .zero ? 0 : mirrorX - studyKeyX
+        let nudgeY = topBarFrame == .zero ? 0 : keyTarget.midY - topBarFrame.midY
         return ZStack {
-            studyProgress(s)
+            VStack(spacing: 8) {
+                if count > 0 {
+                    studyCounterText(i: i, count: count)
+                        .font(.system(size: 22, weight: Theme.titleWeight).monospacedDigit())
+                        .contentTransition(.identity)
+                        .lineLimit(1)
+                        .accessibilityLabel("Card \(i + 1) of \(count) left")
+                }
+                studyProgress(s)
+            }
             HStack {
                 Button(action: endStudy) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 28, weight: .bold))
-                        .frame(width: 44, height: 44, alignment: .leading)
-                        .contentShape(Rectangle())
+                    CircleKey { PlusCloseGlyph(morph: 1) }
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel("End study")
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midX } action: { studyKeyX = $0 }
+                .offset(x: nudgeX)
                 Spacer()
-                if count > 0 {
-                    counterText(i: i, count: count)
-                        .font(.system(size: 34, weight: .bold).monospacedDigit())
-                        .contentTransition(.identity)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .frame(maxWidth: 120, alignment: .trailing)
-                        .accessibilityLabel("Card \(i + 1) of \(count) left")
-                }
             }
         }
+        .frame(height: Theme.headerKey)
+        .offset(y: nudgeY)
     }
 
     private func studyProgress(_ s: StudySession) -> some View {
@@ -1437,7 +1455,7 @@ struct DeckView: View {
         let earned = s.reviewed > 0
         return VStack(alignment: .leading, spacing: 12) {
             Text(s.reviewed > 0 ? "Done for now" : s.dropped > 0 ? "No questions" : "Nothing due")
-                .font(.system(size: 40, weight: .bold))
+                .font(.system(size: 40, weight: Theme.titleWeight))
                 .modifier(ArrivesOnAppear(delay: 0.08, enabled: earned))
             Text(s.reviewed == 0 && s.dropped > 0
                  ? "Questions couldn't be written for these words. Try again later."
@@ -1524,7 +1542,7 @@ struct DeckView: View {
                         guard !Task.isCancelled, let press = counterPress, !press.ignore, !press.held else { return }
                         counterPress?.held = true
                         wordTouch.holding = false
-                        openWordFan()
+                        openWordFan(pressed: true)
                     }
                 }
                 guard let press = counterPress, !press.ignore else { return }
@@ -1550,6 +1568,10 @@ struct DeckView: View {
                 let press = counterPress
                 counterPress = nil
                 defer { wordTouch.finger = nil }
+                if let press, !press.held, !press.ignore {
+                    openWordFan()
+                    return
+                }
                 guard let press, press.held, !press.ignore, wordTouch.fan?.shown == true, wordTouch.fan?.picked == nil else { return }
                 if wordTouch.fieldLit {
                     wordTouch.focusRequests += 1
@@ -1560,16 +1582,21 @@ struct DeckView: View {
             }
     }
 
-    private func openWordFan() {
+    private func openWordFan(pressed: Bool = false, edit: Bool = false) {
         let words = self.words
         guard study == nil, !words.isEmpty, !askOpen, !deleteOpen else { return }
         wordFanRemoval?.cancel()
         wordTouch.hovered = nil
         wordTouch.fieldLit = false
         wordTouch.moved = false
+        wordTouch.editing = edit
+        wordTouch.editSeed = nil
+        wordTouch.editDirect = edit
+        wordTouch.editStart = nil
+        wordTouch.editEnd = nil
         wordTouch.fan = WordFan(anchor: counterFrame, title: scope?.title ?? "All words", titleFrame: titleFrame,
-                          listTop: topBarFrame.minY + 30,
-                          words: words.map(\.text), current: min(index, words.count - 1))
+                          keyX: keySlotX == 0 ? 0 : keyTarget.midX,
+                          words: words.map(\.text), current: min(index, words.count - 1), pressed: pressed)
     }
 
     private func pickWord(_ j: Int) {
@@ -1596,9 +1623,24 @@ struct DeckView: View {
         }
     }
 
+    private func refreshWordFan() {
+        let words = self.words
+        guard !words.isEmpty else { closeWordFan(); return }
+        wordTouch.fan?.words = words.map(\.text)
+        wordTouch.fan?.current = min(index, words.count - 1)
+    }
+
+    private func wordFanDeleted(_ ids: Set<PersistentIdentifier>) {
+        if let held = panelHold, ids.contains(held.persistentModelID) { panelHold = nil }
+    }
+
     private func closeWordFan() {
         guard wordTouch.fan?.shown == true else { return }
         wordTouch.fan?.shown = false
+        wordTouch.editing = false
+        wordTouch.editSeed = nil
+        wordTouch.editDirect = false
+        wordTouch.renaming = false
         wordTouch.hovered = nil
         wordTouch.fieldLit = false
         wordFanRemoval = Task {
@@ -1746,6 +1788,7 @@ struct DeckView: View {
             flipped = false
             quizPicked = nil
         }
+        if mode == .quiz, study?.mode != .quiz { quizFrom = deckRestFrame }
         withTransaction(animated ? Transaction(animation: .snappy(duration: 0.3)) : still) {
             study = StudySession(scope: scope, queue: queue, total: queue.count, returnIndex: back, mode: mode)
             index = 0
@@ -2014,7 +2057,10 @@ struct DeckView: View {
                 for round in 0..<3 {
                     try? await Task.sleep(for: .seconds(1))
                     HitchMonitor.shared.trace(2.8)
-                    openWordFan()
+                    wordTouch.holding = true
+                    try? await Task.sleep(for: .milliseconds(350))
+                    wordTouch.holding = false
+                    openWordFan(pressed: true)
                     try? await Task.sleep(for: .milliseconds(450))
                     let x = counterFrame.midX, from = counterFrame.midY, to = topBarFrame.maxY + 50
                     wordTouch.moved = true
@@ -2038,6 +2084,23 @@ struct DeckView: View {
                     closeStudyFan()
                     try? await Task.sleep(for: .seconds(1))
                     print("WORDFAN studyround")
+                }
+            case "wordfanrehold":
+                for _ in 0..<3 {
+                    try? await Task.sleep(for: .seconds(1))
+                    wordTouch.holding = true
+                    try? await Task.sleep(for: .milliseconds(350))
+                    wordTouch.holding = false
+                    openWordFan(pressed: true)
+                    try? await Task.sleep(for: .seconds(1))
+                    closeWordFan()
+                    try? await Task.sleep(for: .milliseconds(150))
+                    wordTouch.holding = true
+                    try? await Task.sleep(for: .milliseconds(350))
+                    wordTouch.holding = false
+                    openWordFan(pressed: true)
+                    try? await Task.sleep(for: .seconds(1))
+                    closeWordFan()
                 }
             case "wordfaninterrupt":
                 openWordFan()
@@ -2155,7 +2218,7 @@ struct DeckView: View {
                 for _ in 0..<3 {
                     openDelete()
                     try? await Task.sleep(for: .seconds(1.3))
-                    if let w = words.first { delete(w, keep: true) }
+                    if let w = words.first { delete(w, keep: !args.contains("-seedDemo")) }
                     try? await Task.sleep(for: .seconds(2.2))
                 }
             default: break
@@ -2404,7 +2467,7 @@ private struct HoldToDelete: View {
     }
 
     private func label(ink: Color) -> some View {
-        Label("Hold", systemImage: "trash")
+        Label("Hold", systemImage: "trash.fill")
             .font(.body.weight(.semibold))
             .foregroundStyle(ink)
             .frame(maxWidth: .infinity)
@@ -2605,5 +2668,97 @@ private struct PageGhostView: View, Animatable {
         .frame(width: w, height: h, alignment: .topLeading)
         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         .offset(x: x, y: y)
+    }
+}
+
+private struct DeckStack: View {
+    let layers: Int
+    let lift: CGFloat
+    let hidden: Bool
+    let reveal: Animation
+
+    static let near = (inset: CGFloat(18), drop: CGFloat(11))
+    static let far = (inset: CGFloat(36), drop: CGFloat(22))
+    static let fadeDistance: CGFloat = 30
+
+    private var trackedOpacity: Double {
+        let t = min(1, abs(lift) / Self.fadeDistance)
+        return Double(1 - t * t * (3 - 2 * t))
+    }
+
+    var body: some View {
+        ZStack {
+            if layers >= 2 { layer(Self.far, Theme.stackFar) }
+            if layers >= 1 { layer(Self.near, Theme.stackNear) }
+        }
+        .modifier(CardTilt(on: true))
+        .offset(y: lift)
+        .opacity(trackedOpacity)
+        .opacity(hidden ? 0 : 1)
+        .animation(hidden ? .strongEaseOut(0.25) : reveal, value: hidden)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func layer(_ g: (inset: CGFloat, drop: CGFloat), _ fill: Color) -> some View {
+        Theme.cardShape
+            .fill(fill)
+            .padding(.horizontal, g.inset)
+            .offset(y: g.drop)
+            .transition(.opacity)
+    }
+}
+
+private struct QuizSurface: View {
+    let on: Bool
+    let from: CGRect
+    @State private var grown = false
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static let screenCorner: CGFloat = 39
+    static let grow = Animation.drawer(0.5)
+    static let shrink = Animation.drawer(0.35)
+
+    var body: some View {
+        GeometryReader { g in
+            let full = g.frame(in: .global)
+            let r = grown || from.isEmpty ? full : from
+            RoundedRectangle(cornerRadius: grown ? Self.screenCorner : 28, style: .continuous)
+                .fill(Theme.card)
+                .frame(width: r.width, height: r.height)
+                .position(x: r.midX - full.minX, y: r.midY - full.minY)
+                .opacity(shown ? 1 : 0)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear { if on { shown = true; grown = true } }
+        .onChange(of: on) { _, now in now ? open() : close() }
+    }
+
+    private func open() {
+        if reduceMotion {
+            grown = true
+            withAnimation(.strongEaseOut(0.25)) { shown = true }
+            return
+        }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { shown = true }
+        withAnimation(Self.grow) { grown = true }
+    }
+
+    private func close() {
+        if reduceMotion {
+            withAnimation(.strongEaseOut(0.2)) { shown = false } completion: { if !on { grown = false } }
+            return
+        }
+        withAnimation(Self.shrink) { grown = false } completion: {
+            guard !on else { return }
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { shown = false }
+        }
     }
 }

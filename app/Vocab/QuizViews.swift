@@ -86,7 +86,7 @@ struct QuizTiles: View {
                 ForEach(question.options, id: \.self) { tile($0, answer: question.answer, size: size) }
             } else {
                 ForEach(0..<4, id: \.self) { _ in
-                    Self.shape.fill(Theme.card.opacity(0.5)).frame(height: 104)
+                    Self.shape.fill(Theme.control).frame(height: 104)
                 }
             }
         }
@@ -114,7 +114,7 @@ struct QuizTiles: View {
     private func tile(_ word: String, answer: String, size: CGFloat) -> some View {
         let state = picked.map { p in word == answer ? 1 : word == p ? -1 : 0 }
         let tint: UIColor? = state == 1 ? .systemGreen : state == -1 ? .systemRed : nil
-        let fill: Color = tint.map { Theme.solidTint($0, opacity: 0.14) } ?? Theme.card.opacity(state == 0 ? 0.5 : 1)
+        let fill: Color = tint.map { Theme.solidTint($0, opacity: 0.14) } ?? Theme.control
         let ink: Color = tint.map { Color(uiColor: $0) } ?? (state == 0 ? .ink4 : .ink)
         return Button {
             if picked == nil { pick(word) } else { next() }

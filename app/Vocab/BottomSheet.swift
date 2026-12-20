@@ -79,7 +79,7 @@ struct SheetLeadingButton: View {
     var body: some View {
         Button { (action ?? dismiss)() } label: {
             Image(systemName: kind == .close ? "xmark" : "chevron.left")
-                .font(.system(size: 13, weight: .bold))
+                .font(.system(size: 13, weight: Theme.glyphWeight))
                 .contentTransition(.symbolEffect(.replace))
                 .sheetCircle()
         }
@@ -114,7 +114,7 @@ struct SheetIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 13, weight: .bold))
+                .font(.system(size: 13, weight: Theme.glyphWeight))
                 .contentTransition(.symbolEffect(.replace))
                 .sheetCircle()
         }

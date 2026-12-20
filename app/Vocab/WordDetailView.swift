@@ -69,6 +69,15 @@ struct WordDetailView: View {
     @State private var rowFrames = RowFrames()
     private static let originRowID = UUID()
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
+    @AppStorage(WordPageStyle.key) private var pageStyleRaw = WordPageStyle.standard
+    @State private var edgeHold: CGFloat = 0
+    @State private var stackFrame: CGRect = .zero
+    @State private var meaningPage: [String: Int] = [:]
+    @State private var edgeScrub: CGFloat?
+    @State private var meaningDrag: CGFloat = 0
+    @State private var meaningExit: CGFloat = 0
+    private var usesStack: Bool { pageStyleRaw == WordPageStyle.stackEdge.rawValue && !editing }
+    private var usesEdge: Bool { usesStack && !typingEntry }
     private let accent = Accent.ink
 
     enum AIState: Equatable { case idle, working, failed }
@@ -133,6 +142,21 @@ struct WordDetailView: View {
         let list = chunks
         let index = position(in: list)
         wordPage(list, index)
+        .blur(radius: usesEdge && !reduceMotion ? 8 * edgeHold : 0)
+        .overlay {
+            if usesEdge {
+                Color.black.opacity(0.3 * edgeHold)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay {
+            if usesEdge && stackFrame.height > 0 {
+                EdgePill(items: list.map(\.title),
+                         current: index, card: stackFrame, hold: $edgeHold, scrub: $edgeScrub) { pickStacked($0) }
+                    .ignoresSafeArea()
+            }
+        }
         .environment(\.fogPace, redoFog ? .slow : .snappy)
         .overlay {
             if let still = editStill {
@@ -206,8 +230,10 @@ struct WordDetailView: View {
                     .transition(.asymmetric(insertion: reduceMotion ? .opacity : AnyTransition(SoftFocus(rise: -8)),
                                             removal: swapOut))
             }
-            pageStack(list, index)
-                .backdropFaded(spotlit ? 1 : 0)
+            Group {
+                if usesStack { cardStack(list, index) } else { pageStack(list, index) }
+            }
+            .backdropFaded(spotlit ? 1 : 0)
         }
         .padding(.horizontal, 32)
         .padding(.top, 8)
@@ -215,7 +241,7 @@ struct WordDetailView: View {
             Color.clear.frame(height: editing ? 0 : Self.sectionBarHeight)
         }
         .overlay(alignment: .bottom) {
-            let away = editing || typingEntry
+            let away = editing || typingEntry || usesStack
             bottomBar(list, index)
                 .backdropFaded(spotlit ? 1 : 0)
                 .opacity(away ? 0 : 1)
@@ -252,8 +278,8 @@ struct WordDetailView: View {
             ZStack(alignment: .leading) {
                 Button { if let onClose { onClose() } else { dismiss() } } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .bold))
-                        .frame(width: 36, height: 36)
+                        .font(.system(size: 17, weight: Theme.glyphWeight))
+                        .frame(width: Theme.headerButton, height: Theme.headerButton)
                         .background(Theme.control, in: Circle())
                 }
                 .buttonStyle(PressStyle())
@@ -269,8 +295,8 @@ struct WordDetailView: View {
             ZStack(alignment: .trailing) {
                 HStack(spacing: 8) {
                     Button { askAI(nil) } label: {
-                        AISparkle(size: 19, tint: .ink)
-                            .frame(width: 36, height: 36)
+                        AISparkle(size: 22, tint: .ink)
+                            .frame(width: Theme.headerButton, height: Theme.headerButton)
                             .background(Theme.control, in: Circle())
                     }
                     .buttonStyle(PressStyle())
@@ -278,21 +304,19 @@ struct WordDetailView: View {
                     .accessibilityHint("Closes the page and opens Ask AI about \(word.text)")
                     .transition(soft)
                     Button { collecting = word } label: {
-                        BookmarkIcon()
-                            .stroke(style: TrashIcon.style(1.8))
-                            .frame(width: 16, height: 16)
+                        FilledIcon(glyph: BookmarkIcon(), lineWidth: 2)
+                            .frame(width: 19, height: 19)
                             .foregroundStyle(.ink)
-                            .frame(width: 36, height: 36)
+                            .frame(width: Theme.headerButton, height: Theme.headerButton)
                             .background(Theme.control, in: Circle())
                     }
                     .buttonStyle(PressStyle())
                     .accessibilityLabel("Add to collection")
                     Button { toggleEditing() } label: {
-                        EditIcon()
-                            .stroke(style: TrashIcon.style(1.8))
-                            .frame(width: 16, height: 16)
+                        FilledIcon(glyph: EditIcon(), lineWidth: 2)
+                            .frame(width: 19, height: 19)
                             .foregroundStyle(canEdit ? Color.ink : Color.ink4)
-                            .frame(width: 36, height: 36)
+                            .frame(width: Theme.headerButton, height: Theme.headerButton)
                             .background(Theme.control, in: Circle())
                     }
                     .buttonStyle(PressStyle())
@@ -329,8 +353,8 @@ struct WordDetailView: View {
         Text(title)
             .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(ink)
-            .padding(.horizontal, 16)
-            .frame(height: 36)
+            .padding(.horizontal, 18)
+            .frame(height: Theme.headerButton)
             .background(fill, in: Capsule())
     }
 
@@ -561,12 +585,12 @@ struct WordDetailView: View {
 
     private static let speakerSize: CGFloat = 24
     private static let speakerLift: CGFloat = {
-        let word = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: .bold).capHeight
+        let word = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: Theme.titleUIWeight).capHeight
         let glyph = UIFont.systemFont(ofSize: speakerSize, weight: .semibold).capHeight
         return (word - glyph) / 2
     }()
     private static let speakerGap: CGFloat = {
-        let font = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: .bold)
+        let font = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: Theme.titleUIWeight)
         return ("\u{00A0}\u{00A0}" as NSString).size(withAttributes: [.font: font]).width
     }()
     private static let speakerRoom: CGFloat = {
@@ -578,7 +602,7 @@ struct WordDetailView: View {
     }()
 
     private static func width(of text: String) -> CGFloat {
-        let font = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: .bold)
+        let font = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: Theme.titleUIWeight)
         return ceil((text as NSString).size(withAttributes: [.font: font, .kern: Theme.wordTracking]).width)
     }
 
@@ -601,7 +625,7 @@ struct WordDetailView: View {
     private var chunks: [Chunk] {
         let senses = word.shownSenses(tags: pageTags)
         var out: [Chunk] = []
-        out.append(Chunk(id: Chunk.meaningID, title: senses.count == 1 ? "Definition" : "Definitions",
+        out.append(Chunk(id: Chunk.meaningID, title: senses.count == 1 || usesStack ? "Definition" : "Definitions",
                          kind: .definitions(senses.map(\.definition))))
         let examples: [(index: Int?, text: String)]
         if let c = word.curated {
@@ -768,7 +792,7 @@ struct WordDetailView: View {
         Text(text)
             .font(Theme.detailDefinitionFont)
             .tracking(Theme.definitionTracking)
-            .foregroundStyle(.ink5)
+            .foregroundStyle(.ink4)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -784,13 +808,7 @@ struct WordDetailView: View {
         VStack(alignment: .leading, spacing: 32) {
             if examples.isEmpty { emptyReadingSection("No examples yet", target: .usage) }
             ForEach(Array(examples.enumerated()), id: \.offset) { i, ex in
-                let quote = Self.highlighting(word.text, in: "“\(ex.text.capitalizedFirst)”")
-                let line = quote
-                    .font(Theme.detailDefinitionFont)
-                    .tracking(Theme.definitionTracking)
-                    .foregroundStyle(.inkBody)
-                    .minimumScaleFactor(0.6)
-                    .textRenderer(streamed("“\(ex.text.capitalizedFirst)”") ?? WordHighlight(fill: Theme.highlight))
+                let line = exampleLine(ex.text)
                 let first = i == 0 || examples[i - 1].index != ex.index
                 Group {
                     if lettered, let index = ex.index {
@@ -803,6 +821,16 @@ struct WordDetailView: View {
                 .accessibilityLabel(ex.text)
             }
         }
+    }
+
+    private func exampleLine(_ text: String) -> some View {
+        let quoted = "“\(text.capitalizedFirst)”"
+        return Self.highlighting(word.text, in: quoted)
+            .font(Theme.detailDefinitionFont)
+            .tracking(Theme.definitionTracking)
+            .foregroundStyle(.inkBody)
+            .minimumScaleFactor(0.6)
+            .textRenderer(streamed(quoted) ?? WordHighlight(fill: Theme.highlight))
     }
 
     static func highlighting(_ word: String, in sentence: String) -> Text {
@@ -1067,8 +1095,7 @@ struct WordDetailView: View {
 
     private func rowIcon<Glyph: Shape>(_ label: String, _ glyph: Glyph, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            glyph
-                .stroke(style: TrashIcon.style(1.6))
+            FilledIcon(glyph: glyph, lineWidth: 1.6)
                 .frame(width: 16, height: 16)
                 .foregroundStyle(.ink4)
                 .frame(width: 48, height: 48)
@@ -1938,6 +1965,102 @@ struct WordDetailView: View {
             .onChange(of: ai.values.contains(.working)) { _, working in trackGlow(working) }
     }
 
+    private func cardStack(_ list: [Chunk], _ index: Int) -> some View {
+        let shown = list[index]
+        let pages = meanings(shown).count
+        return CardStack(count: list.count, current: index, onPick: { pickStacked($0) }, paged: pages > 1,
+                         scrub: usesEdge ? edgeScrub : nil,
+                         onSwipeX: { dragMeaning(shown.id, pages, $0) },
+                         onSwipeXEnd: { endMeaning(shown.id, pages, $0, $1) },
+                         onTap: { pickMeaning(shown.id, ((meaningPage[shown.id] ?? 0) + 1) % max(1, pages)) }) { i in
+            let n = meanings(list[i]).count
+            SectionCard(scrollable: false, fogged: focusing, footer: n > 1 ? meaningFooter(list[i].id, n) : nil) {
+                if n > 1 { pagedPage(list[i]) } else { page(list[i]) }
+            }
+        }
+        .padding(.horizontal, -16)
+        .padding(.bottom, Self.cardFoot)
+        .onGeometryChange(for: CGRect.self) { g in
+            let r = g.frame(in: .global)
+            return CGRect(x: r.minX.rounded(), y: r.minY.rounded(), width: r.width.rounded(),
+                          height: (r.height - Self.cardFoot).rounded())
+        } action: { r in
+            stackFrame = r
+            glowAnchor = r
+        }
+        .onChange(of: ai.values.contains(.working)) { _, working in trackGlow(working) }
+    }
+
+    private func meanings(_ chunk: Chunk) -> [AnyView] {
+        switch chunk.kind {
+        case .definitions(let defs):
+            return defs.map { d in
+                AnyView(big(d.capitalizedFirst).modifier(StreamIn(renderer: streamed(d.capitalizedFirst))))
+            }
+        case .usage(let examples, _):
+            return examples.map { ex in AnyView(exampleLine(ex.text).accessibilityLabel(ex.text)) }
+        case .related, .origin:
+            return []
+        }
+    }
+
+    private func pagedPage(_ chunk: Chunk) -> some View {
+        let items = meanings(chunk)
+        let p = min(meaningPage[chunk.id] ?? 0, items.count - 1)
+        return VStack(alignment: .leading, spacing: Self.labelGap) {
+            sectionLabel(chunk.title, motif: Self.motif(for: chunk))
+                .modifier(quiet(focusing))
+            MeaningPages(count: items.count, current: p, drag: chunk.id == currentID ? meaningDrag : 0,
+                         exit: meaningExit) { items[$0] }
+        }
+        .modifier(quiet(focusing && typingSection != chunk.id))
+        .environment(\.motifSkipEntrance, chunk.id == landedInto)
+    }
+
+    private func meaningFooter(_ id: String, _ count: Int) -> AnyView {
+        AnyView(NumberPager(count: count, current: min(meaningPage[id] ?? 0, count - 1)) { pickMeaning(id, $0) }
+            .padding(.leading, 8)
+            .padding(.bottom, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(quiet(focusing)))
+    }
+
+    private func pickMeaning(_ id: String, _ target: Int, flung: CGFloat = 0) {
+        guard (meaningPage[id] ?? 0) != target else { return }
+        withAnimation(reduceMotion ? .strongEaseOut(0.2) : .drawer(0.26)) {
+            meaningPage[id] = target
+            meaningExit = abs(flung)
+            meaningDrag = 0
+        }
+    }
+
+    private func dragMeaning(_ id: String, _ count: Int, _ dx: CGFloat) {
+        let p = meaningPage[id] ?? 0
+        let atEnd = (dx > 0 && p == 0) || (dx < 0 && p == count - 1)
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { meaningDrag = reduceMotion ? 0 : (atEnd ? dx * 0.2 : dx) }
+    }
+
+    private func endMeaning(_ id: String, _ count: Int, _ dx: CGFloat, _ vx: CGFloat) {
+        let p = meaningPage[id] ?? 0
+        var next = p
+        if (dx < -70 || vx < -500) && p < count - 1 { next += 1 }
+        else if (dx > 70 || vx > 500) && p > 0 { next -= 1 }
+        if next == p {
+            withAnimation(.strongEaseOut(0.2)) { meaningDrag = 0 }
+        } else {
+            pickMeaning(id, next, flung: dx)
+        }
+    }
+
+    private func pickStacked(_ target: Int) {
+        let list = chunks
+        guard list.indices.contains(target), list[target].id != currentID else { return }
+        if typingEntry { cancelTyping() }
+        currentID = list[target].id
+    }
+
     private func trackGlow(_ working: Bool) {
         glowClear?.cancel()
         if working {
@@ -2671,7 +2794,7 @@ private struct InlineGenerate: View {
         return plain("\(failure).")
     }
 
-    private func plain(_ s: String) -> Text { Text(verbatim: s).foregroundStyle(.ink5) }
+    private func plain(_ s: String) -> Text { Text(verbatim: s).foregroundStyle(.ink4) }
 
     private func action(_ s: String, _ host: String) -> Text {
         var run = AttributedString(s)
@@ -2815,6 +2938,81 @@ private struct SectionCard<Content: View>: View {
             let s = 1 - edge
             let e = s * s * (3 - 2 * s)
             return .init(color: .black.opacity(1 - Double(strength) * 0.96 * (1 - e)), location: t)
+        }
+    }
+}
+
+private struct MeaningPages: View {
+    let count: Int
+    let current: Int
+    let drag: CGFloat
+    let exit: CGFloat
+    let item: (Int) -> AnyView
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let travel: CGFloat = 40
+    private static let blur: CGFloat = 6
+
+    var body: some View {
+        let away = max(Self.travel, exit + 24)
+        let progress = min(1, abs(drag) / 200)
+        ZStack(alignment: .topLeading) {
+            ForEach(0..<count, id: \.self) { k in
+                let on = k == current
+                item(k)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .blur(radius: reduceMotion ? 0 : (on ? Self.blur * progress : Self.blur))
+                    .opacity(on ? 1 - 0.6 * Double(progress) : 0)
+                    .offset(x: reduceMotion ? 0 : (on ? drag : (k < current ? -away : away)))
+                    .allowsHitTesting(on)
+                    .accessibilityHidden(!on)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+
+private struct NumberPager: View {
+    let count: Int
+    let current: Int
+    var onPick: (Int) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let cell: CGFloat = 28
+    private static let gap: CGFloat = 2
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Capsule()
+                .fill(Theme.cardControl)
+                .frame(width: Self.cell, height: Self.cell)
+                .offset(x: CGFloat(current) * (Self.cell + Self.gap))
+                .animation(reduceMotion ? nil : .drawer(0.26), value: current)
+            HStack(spacing: Self.gap) {
+                ForEach(0..<count, id: \.self) { k in
+                    Button { onPick(k) } label: {
+                        Text("\(k + 1)")
+                            .font(.system(size: 14, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(k == current ? Color.ink : Color.ink4)
+                            .animation(.strongEaseOut(0.2), value: current)
+                            .frame(width: Self.cell, height: Self.cell)
+                            .contentShape(Rectangle().inset(by: -8))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Meaning")
+        .accessibilityValue("\(current + 1) of \(count)")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: if current < count - 1 { onPick(current + 1) }
+            case .decrement: if current > 0 { onPick(current - 1) }
+            @unknown default: break
+            }
         }
     }
 }

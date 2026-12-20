@@ -679,7 +679,7 @@ struct AskView: View {
                     if !dictation.isRecording { dictationBase = question.trimmingCharacters(in: .whitespaces) }
                     Task { await dictation.toggle() }
                 } label: {
-                    Image(systemName: "mic")
+                    Image(systemName: "mic.fill")
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(dictation.isRecording ? Theme.page : Color.ink)
                         .frame(width: 48, height: 48)

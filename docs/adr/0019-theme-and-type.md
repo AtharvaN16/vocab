@@ -45,6 +45,17 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **Every button is a pill; rows and cards keep rounded corners.** Full-width buttons (Delete all, sheet actions) use `Theme.actionShape`, a Capsule, like every button in the app; list rows and cards use continuous rounded rectangles. (`Theme.actionShape`)
 - **The deck card's action rows are small cards, not pills.** Favorite and Delete use the card's continuous corner scaled down to 16 pt, so a 56 pt row reads as a small card under the card it belongs to rather than as a pill button. (`Theme.cardActionShape`)
 
+### Sudoku language parts (2026-12-20)
+
+Chosen part by part in docs/explorations/sudoku-parts.html (Today vs Proposal on each screen), after the user said they liked the greys of a reference puzzle app but did not want to copy it.
+
+- **The page is lifted off black to 0.06 and every layer moves up one 0.02 step.** Card 0.13, sheet 0.13, quietControl 0.15, control/row/outline 0.18, editCard 0.185, highlight 0.23, cardControl 0.24, cardOutline 0.271, raised keys 0.25/0.19. Black reads harsh next to the hardware's true black; the 0.02 step keeps each layer's offset from its neighbour as before, while the page-to-card step shrinks from 0.11 to 0.07, which is the softer look the user picked ("Middle"; a 0.098 page was the stronger option). `CardGrain` dark.png is re-centred on 33 (0.13) by shifting every pixel +5, and `import_portfolio_grain.py` now bakes dark at 33. (`Theme`, `CardSurface`)
+- **`Theme.controlGrey` is a number** because the word sheet's lift is computed from it. (`WordSheet.lift`)
+- **Ink is softer at the top: 0.88, 0.74, 0.56, 0.40, ink5 stays 0.26; inkAction and inkBody both 0.65,** halfway between ink2 and ink3 as before. Pure 0.96 on the lifted page glared; the lower tiers move less so contrast on the card stays above 4.5:1 for ink3. (`Color.ink`…)
+- **Titles are heavy with tighter tracking.** Headwords (deck card, word page, word sheet), the deck and study counters and the big deck headings use `Theme.titleWeight` (.heavy) and `wordTracking` −1.1 (was bold, −0.6). The measuring code uses `Theme.titleUIWeight` so card titles still wrap and scale where they did. (`Theme.wordFont`, `CardTitle`, `WordDetailView.width(of:)`)
+- **Icons are filled.** See DESIGN.md. `.fill` symbols where one exists; the custom bookmark, pencil and trash shapes draw through `FilledIcon` (fill plus the stroke, and the pencil's ferrule line punched out with `.destinationOut`); line-only symbols on round buttons use `Theme.glyphWeight` (.heavy). The `.fill` ratchet in design_check.py is removed. (`FilledIcon`, `Theme.glyphWeight`)
+- **Stack greys sit between page and card:** `stackNear` 0.105, `stackFar` 0.085, used by the deck stack (ADR 0015). (`Theme.stackNear`)
+
 ## Consequences
 
 Change any of these only on purpose: each one was chosen over a simpler-looking alternative. When one changes, update this record in the same commit.
