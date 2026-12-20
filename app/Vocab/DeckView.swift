@@ -2055,6 +2055,23 @@ struct DeckView: View {
                     try? await Task.sleep(for: .seconds(1))
                     print("WORDFAN studyround")
                 }
+            case "wordfanrehold":
+                for _ in 0..<3 {
+                    try? await Task.sleep(for: .seconds(1))
+                    wordTouch.holding = true
+                    try? await Task.sleep(for: .milliseconds(350))
+                    wordTouch.holding = false
+                    openWordFan(pressed: true)
+                    try? await Task.sleep(for: .seconds(1))
+                    closeWordFan()
+                    try? await Task.sleep(for: .milliseconds(150))
+                    wordTouch.holding = true
+                    try? await Task.sleep(for: .milliseconds(350))
+                    wordTouch.holding = false
+                    openWordFan(pressed: true)
+                    try? await Task.sleep(for: .seconds(1))
+                    closeWordFan()
+                }
             case "wordfaninterrupt":
                 openWordFan()
                 try? await Task.sleep(for: .milliseconds(150))

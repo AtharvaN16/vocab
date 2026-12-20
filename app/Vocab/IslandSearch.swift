@@ -628,8 +628,7 @@ struct CircleKey<Glyph: View>: View {
         ZStack {
             Circle().fill(Theme.control)
             if inked > 0 { Circle().fill(Color.ink).opacity(inked) }
-            if inked < 1 { glyph().foregroundStyle(Color.ink).opacity(1 - inked) }
-            if inked > 0 { glyph().foregroundStyle(Theme.page).opacity(inked) }
+            glyph().foregroundStyle(inked > 0.5 ? Theme.page : Color.ink)
         }
         .frame(width: Theme.headerKey, height: Theme.headerKey)
         .contentShape(Circle())

@@ -173,6 +173,8 @@ struct WordFanOverlay: View {
                 ZStack {
                     if appeared && !fan.shown {
                         DeckCounter(i: fan.picked ?? fan.current, count: fan.words.count)
+                            .scaleEffect(touch.holding ? 0.94 : 1, anchor: .leading)
+                            .animation(touch.holding ? .linear(duration: 0.35) : .strongEaseOut(0.12), value: touch.holding)
                             .frame(width: 240, alignment: .leading)
                             .transition(.asymmetric(insertion: .modifier(active: Emerge(t: 0, reduce: reduceMotion),
                                                                          identity: Emerge(t: 1, reduce: reduceMotion)),
@@ -229,7 +231,7 @@ struct WordFanOverlay: View {
 
     private var counterStandIn: some View {
         DeckCounter(i: fan.picked ?? fan.current, count: fan.words.count)
-            .scaleEffect(reduceMotion ? 1 : appeared ? 0.6 : fan.pressed ? 0.94 : 1, anchor: .leading)
+            .scaleEffect(appeared && !reduceMotion ? 0.6 : fan.pressed ? 0.94 : 1, anchor: .leading)
             .offset(x: appeared && !reduceMotion ? 8 : 0)
             .blur(radius: appeared && !reduceMotion ? 4 : 0)
             .opacity(appeared ? 0 : 1)
