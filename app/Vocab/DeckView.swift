@@ -92,6 +92,7 @@ struct DeckView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var pendingDelete: PendingDelete?
     @State private var dustHidden: PersistentIdentifier?
+    @State private var stackHeld = false
     @State private var hearts = 0
     @State private var bursts: [UUID] = []
     @State private var heartHeld: PersistentIdentifier?
@@ -260,7 +261,8 @@ struct DeckView: View {
                     } else {
                         let width = geo.size.width
                         DeckStack(layers: study == nil ? min(2, words.count - 1 - i) : 0,
-                                  lift: offset.height, hidden: stackHidden)
+                                  lift: offset.height, hidden: stackHidden,
+                                  reveal: riseDelay > 0 ? .strongEaseOut(0.18).delay(riseDelay) : .strongEaseOut(0.25))
                             .frame(height: cardHeight(geo.size))
                         behindCard(words: words, i: i, width: width)
                             .frame(height: cardHeight(geo.size))
@@ -684,6 +686,7 @@ struct DeckView: View {
 
     private func delete(_ word: Word, keep: Bool = false) {
         let start = CACurrentMediaTime()
+        stackHeld = true
         let rect = liftedCardRect(lift: offset.height)
         let center = CGPoint(x: (rect.width - rowGap) / 2 + rowGap + (rect.width - rowGap) / 4,
                              y: rect.height - deleteHeight / 2 - offset.height)
@@ -733,6 +736,7 @@ struct DeckView: View {
             }
             withAnimation(.strongEaseOut(0.22), completionCriteria: .logicallyComplete) {
                 if !p.keep { deleting.insert(p.word.persistentModelID) }
+                stackHeld = false
             } completion: {
                 withTransaction(still) {
                     if !deleteOpen { deleteShown = false }
@@ -762,6 +766,7 @@ struct DeckView: View {
             vanishing = copy
             rowsGone = true
             if !keep { deleting.insert(word.persistentModelID) }
+            stackHeld = false
         } completion: {
             if vanishing?.id == copy.id { vanishing = nil }
             withTransaction(still) {
@@ -1123,7 +1128,7 @@ struct DeckView: View {
     }
 
     private var stackHidden: Bool {
-        dust != nil || askOpen || deleteOpen || searchCardOut
+        stackHeld || askOpen || deleteOpen || searchCardOut
     }
 
     private func panelWord(words: [Word], i: Int) -> Word {
@@ -2213,7 +2218,7 @@ struct DeckView: View {
                 for _ in 0..<3 {
                     openDelete()
                     try? await Task.sleep(for: .seconds(1.3))
-                    if let w = words.first { delete(w, keep: true) }
+                    if let w = words.first { delete(w, keep: !args.contains("-seedDemo")) }
                     try? await Task.sleep(for: .seconds(2.2))
                 }
             default: break
@@ -2670,6 +2675,7 @@ private struct DeckStack: View {
     let layers: Int
     let lift: CGFloat
     let hidden: Bool
+    let reveal: Animation
 
     static let near = (inset: CGFloat(18), drop: CGFloat(11))
     static let far = (inset: CGFloat(36), drop: CGFloat(22))
@@ -2689,7 +2695,7 @@ private struct DeckStack: View {
         .offset(y: lift)
         .opacity(trackedOpacity)
         .opacity(hidden ? 0 : 1)
-        .animation(.strongEaseOut(0.25), value: hidden)
+        .animation(hidden ? .strongEaseOut(0.25) : reveal, value: hidden)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
