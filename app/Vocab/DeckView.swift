@@ -1247,7 +1247,7 @@ struct DeckView: View {
                 } label: {
                     CircleKey {
                         Image(systemName: scope == nil ? "ellipsis" : "chevron.left")
-                            .font(.system(size: 16, weight: Theme.glyphWeight))
+                            .font(.system(size: 18, weight: Theme.glyphWeight))
                             .contentTransition(.symbolEffect(.replace))
                     }
                 }
@@ -1268,7 +1268,7 @@ struct DeckView: View {
                         .transition(.blurReplace)
                     } else {
                         Button(action: openSearch) {
-                            CircleKey { PlusCloseGlyph(morph: 0) }
+                            CircleKey(inked: 1) { PlusCloseGlyph(morph: 0) }
                         }
                         .buttonStyle(PressStyle())
                         .accessibilityLabel("Add word")
@@ -1286,16 +1286,14 @@ struct DeckView: View {
         .onAppear { keyTarget = IslandGeometry.current.closeFrame }
     }
 
-    private func counterText(i: Int, count: Int) -> Text {
-        deckCounterText(i: i, count: count)
+    private func studyCounterText(i: Int, count: Int) -> Text {
+        Text("\(Text(verbatim: (i + 1).formatted()).foregroundStyle(.ink))\(Text(verbatim: "/" + count.formatted()).foregroundStyle(.ink3))")
     }
 
     private func bottomBar(count: Int, i: Int) -> some View {
         HStack(alignment: .center) {
             if count > 0 {
-                counterText(i: i, count: count)
-                    .font(.system(size: 34, weight: Theme.titleWeight).monospacedDigit())
-                    .contentTransition(.identity)
+                DeckCounter(i: i, count: count)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { counterFrame = $0 }
                     .modifier(CounterHoldLook(touch: wordTouch))
                     .padding(.trailing, 16)
@@ -1383,7 +1381,7 @@ struct DeckView: View {
                 .accessibilityLabel("End study")
                 Spacer()
                 if count > 0 {
-                    counterText(i: i, count: count)
+                    studyCounterText(i: i, count: count)
                         .font(.system(size: 34, weight: Theme.titleWeight).monospacedDigit())
                         .contentTransition(.identity)
                         .lineLimit(1)

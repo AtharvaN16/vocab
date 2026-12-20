@@ -54,7 +54,24 @@ private struct FanTracker: View {
 }
 
 func deckCounterText(i: Int, count: Int) -> Text {
-    Text("\(Text(verbatim: (i + 1).formatted()).foregroundStyle(.ink))\(Text(verbatim: "/" + count.formatted()).foregroundStyle(.ink3))")
+    Text(verbatim: (i + 1).formatted() + "/" + count.formatted()).foregroundStyle(.ink2)
+}
+
+struct DeckCounter: View {
+    let i: Int
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            deckCounterText(i: i, count: count)
+                .font(.system(size: 34, weight: Theme.titleWeight).monospacedDigit())
+                .contentTransition(.identity)
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.system(size: 20, weight: Theme.glyphWeight))
+                .foregroundStyle(.ink3)
+                .accessibilityHidden(true)
+        }
+    }
 }
 
 struct WordFanOverlay: View {
@@ -216,7 +233,7 @@ struct WordFanOverlay: View {
     }
 
     private var counterStandIn: some View {
-        counterText
+        DeckCounter(i: fan.picked ?? fan.current, count: fan.words.count)
             .scaleEffect(reduceMotion ? 1 : appeared ? 0.6 : 0.94, anchor: .leading)
             .offset(x: appeared && !reduceMotion ? 8 : 0)
             .blur(radius: appeared && !reduceMotion ? 4 : 0)

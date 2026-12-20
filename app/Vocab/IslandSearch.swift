@@ -24,8 +24,9 @@ struct IslandGeometry: Equatable {
 
     var parkedHeight: CGFloat { contentTop + Self.headerHeight + Self.headerBottom }
     var closeFrame: CGRect {
-        CGRect(x: open.maxX - Self.edgeInset - Self.headerHeight, y: open.minY + contentTop,
-               width: Self.headerHeight, height: Self.headerHeight)
+        CGRect(x: open.maxX - Self.edgeInset - Theme.headerKey,
+               y: open.minY + contentTop - (Theme.headerKey - Self.headerHeight) / 2,
+               width: Theme.headerKey, height: Theme.headerKey)
     }
 
     static var current: IslandGeometry {
@@ -620,14 +621,17 @@ private struct StripSwap<Sheet: View, Card: View>: View {
 }
 
 struct CircleKey<Glyph: View>: View {
+    var inked: CGFloat = 0
     @ViewBuilder var glyph: () -> Glyph
 
     var body: some View {
         ZStack {
             Circle().fill(Theme.control)
-            glyph().foregroundStyle(Color.ink)
+            if inked > 0 { Circle().fill(Color.ink).opacity(inked) }
+            if inked < 1 { glyph().foregroundStyle(Color.ink).opacity(1 - inked) }
+            if inked > 0 { glyph().foregroundStyle(Theme.page).opacity(inked) }
         }
-        .frame(width: IslandGeometry.headerHeight, height: IslandGeometry.headerHeight)
+        .frame(width: Theme.headerKey, height: Theme.headerKey)
         .contentShape(Circle())
     }
 }
@@ -650,8 +654,8 @@ struct PlusCloseGlyph: View {
         .frame(width: Self.size, height: Self.size)
     }
 
-    static let size: CGFloat = 18
-    private static let stroke = StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round)
+    static let size: CGFloat = 20
+    private static let stroke = StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round)
 }
 
 private struct IslandKey: View, Animatable {
@@ -673,7 +677,7 @@ private struct IslandKey: View, Animatable {
         let morph = window * window * (3 - 2 * window)
         let frame = geometry.closeFrame
         Button(action: close) {
-            CircleKey { PlusCloseGlyph(morph: morph, reduceMotion: reduceMotion) }
+            CircleKey(inked: 1 - morph) { PlusCloseGlyph(morph: morph, reduceMotion: reduceMotion) }
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel("Close")

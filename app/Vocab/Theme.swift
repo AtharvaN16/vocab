@@ -62,6 +62,7 @@ enum Theme {
     static let titleUIWeight = UIFont.Weight.heavy
     static let glyphWeight = Font.Weight.heavy
     static let headerButton: CGFloat = 44
+    static let headerKey: CGFloat = 48
     static let wordFont = Font.system(size: 44, weight: titleWeight)
     static let cardWordSize: CGFloat = 44
     static let wordTracking: CGFloat = -1.1
