@@ -8,23 +8,24 @@ function edgeInit(scr, onIndex, onTap, hooks = {}) {
     for (let i = 0; i < n; i++) { s.vel += (-k * (s.v - s.t) - c * s.vel) * h; s.v += s.vel * h; }
     if (Math.abs(s.v - s.t) < 1e-4 && Math.abs(s.vel) < 1e-3) { s.v = s.t; s.vel = 0; }
   };
-  const S = { hold: spring(0, 0.3, 0.78), dent: spring(0, 0.26, 0.72), w: spring(80, 0.22, 0.9), y: spring(TOP, 0.3, 0.9), dy: spring(TOP, 0.09, 0.6), pull: spring(0, 0.2, 0.85) };
+  const S = { hold: spring(0, 0.3, 0.78), dent: spring(0, 0.26, 0.72), y: spring(TOP, 0.3, 0.9), dy: spring(TOP, 0.09, 0.6), pull: spring(0, 0.2, 0.85) };
+  const PITCH = 60, rim = pill.querySelector('.erim');
+  let rate = 1;
   const pending = []; let clock = 0;
   const later = (sec, fn) => pending.push({ at: clock + sec, fn });
   const ctx = document.createElement('canvas').getContext('2d');
   const textW = t => { ctx.font = '700 23px -apple-system, system-ui, sans-serif'; return ctx.measureText(t).width; };
   const yAt = i => TOP + i / (N - 1) * (BOT - TOP);
   const indexAt = y => Math.max(0, Math.min(N - 1, Math.round((y - TOP) / (BOT - TOP) * (N - 1))));
-  let shown = -1, cur = null;
-  const setLabel = (i, dir) => {
+  let shown = -1;
+  const WIDTHS = SECTIONS.map(s => textW(s.label) + (hooks.pad ?? 86));
+  win.innerHTML = `<div class="strip">${SECTIONS.map((s, i) => `<div style="top:${i * PITCH}px">${s.label}</div>`).join('')}</div>`;
+  const strip = win.firstChild;
+  const qOf = y => (y - TOP) / (BOT - TOP) * (N - 1);
+  const widthAt = q => { const c = Math.max(0, Math.min(N - 1, q)), i0 = Math.floor(c), i1 = Math.min(N - 1, i0 + 1); return WIDTHS[i0] + (WIDTHS[i1] - WIDTHS[i0]) * (c - i0); };
+  const setLabel = i => {
     if (i === shown) return;
-    const sp = document.createElement('span'); sp.innerHTML = `${hooks.icon ? hooks.icon(i) : `<img src="${IMG['motif-' + SECTIONS[i].id]}" alt="">`}${SECTIONS[i].label}`;
-    if (cur && dir) sp.className = dir > 0 ? 'below' : 'above';
-    [...win.children].forEach(c => { if (c !== cur) c.remove(); });
-    win.appendChild(sp);
-    if (cur) { const old = cur; void sp.offsetWidth; sp.className = ''; old.className = dir > 0 ? 'above' : 'below'; setTimeout(() => old.remove(), 200); }
-    cur = sp; shown = i; S.w.t = textW(SECTIONS[i].label) + 86;
-    wake(); onIndex(i);
+    shown = i; wake(); onIndex(i);
   };
   let touch = null, swipe = null;
   const ELASTIC = 0.2, band = v => v < TOP ? TOP - (TOP - v) * ELASTIC : v > BOT ? BOT + (v - BOT) * ELASTIC : v;
@@ -41,7 +42,7 @@ function edgeInit(scr, onIndex, onTap, hooks = {}) {
     touch.x = x; touch.y = y; track(touch, y);
     const py = band(y + touch.off);
     S.y.v = S.y.t = py; S.y.vel = 0; wake();
-    const i = indexAt(Math.max(TOP, Math.min(BOT, py))); if (i !== shown) setLabel(i, i > shown ? 1 : -1);
+    const i = indexAt(Math.max(TOP, Math.min(BOT, py))); if (i !== shown) setLabel(i);
   };
   const up = () => {
     if (!touch) return;
@@ -52,7 +53,7 @@ function edgeInit(scr, onIndex, onTap, hooks = {}) {
     wake();
   };
   const local = e => { const r = scr.getBoundingClientRect(), k = r.width / 375; return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; };
-  const pillRect = () => { const g = Math.max(0, S.hold.v), w = DOT + (S.w.v - DOT) * g, mr = M_REST + (M_HELD - M_REST) * g; return { x: 375 - mr - w, w, y: S.y.v }; };
+  const pillRect = () => { const g = Math.max(0, S.hold.v), w = DOT + (widthAt(qOf(S.y.v)) - DOT) * g, mr = M_REST + (M_HELD - M_REST) * g; return { x: 375 - mr - w, w, y: S.y.v }; };
   const showFinger = q => { finger.style.left = q.x + 'px'; finger.style.top = q.y + 'px'; finger.classList.add('on'); };
   scr.addEventListener('pointerdown', e => {
     if (touch || swipe) return;
@@ -64,14 +65,21 @@ function edgeInit(scr, onIndex, onTap, hooks = {}) {
   scr.addEventListener('pointermove', e => {
     const q = local(e);
     if (touch) { drag(q.x, q.y); showFinger(q); }
-    else if (swipe) { track(swipe, q.y, q.x); if (hooks.move) hooks.move(q.y - swipe.y, shown, q.x - swipe.x); }
+    else if (swipe) {
+      track(swipe, q.y, q.x);
+      const fq = hooks.move ? hooks.move(q.y - swipe.y, shown, q.x - swipe.x) : null;
+      if (fq != null) { swipe.follow = true; S.y.v = S.y.t = band(TOP + fq / (N - 1) * (BOT - TOP)); S.y.vel = 0; const i = indexAt(Math.max(TOP, Math.min(BOT, S.y.v))); if (i !== shown) setLabel(i); wake(); }
+    }
   });
   const end = e => {
     finger.classList.remove('on');
     if (touch) up();
     else if (swipe) {
-      const q = local(e), dy = q.y - swipe.y, dx = q.x - swipe.x, vy = swipe.vy, swipe0vx = swipe.vx || 0; swipe = null;
-      const go = i => { if (i != null && i !== shown) { setLabel(i, i > shown ? 1 : -1); S.y.t = yAt(i); wake(); } };
+      const q = local(e), dy = q.y - swipe.y, dx = q.x - swipe.x, vy = swipe.vy, swipe0vx = swipe.vx || 0, follow = swipe.follow; swipe = null;
+      const go = i => {
+        if (i != null && i !== shown) { setLabel(i); S.y.t = yAt(i); wake(); }
+        if (follow) { S.y.t = yAt(i ?? shown); S.y.vel = hooks.qStep ? -vy * (BOT - TOP) / (N - 1) / hooks.qStep : 0; wake(); }
+      };
       if (onTap && Math.abs(dx) < 6 && Math.abs(dy) < 6) { if (hooks.end) hooks.end(0, 0, shown); go(onTap(e, shown)); }
       else if (hooks.end) go(hooks.end(dy, vy, shown, dx, swipe0vx));
       else if (Math.abs(dy) > 30 || Math.abs(vy) > 500) go(Math.max(0, Math.min(N - 1, shown + ((Math.abs(dy) > 30 ? dy : vy) < 0 ? 1 : -1))));
@@ -103,19 +111,19 @@ function edgeInit(scr, onIndex, onTap, hooks = {}) {
   const settled = () => !touch && !pending.length && Object.values(S).every(s => s.v === s.t && s.vel === 0);
   const tick = now => {
     if (!scr.isConnected || manual) { running = false; return; }
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const dt = Math.min(0.05, (now - last) / 1000) * rate; last = now;
     advance(dt);
     if (settled()) { running = false; return; }
     requestAnimationFrame(tick);
   };
   function wake() { if (running || manual) return; running = true; last = performance.now(); requestAnimationFrame(tick); }
-  setLabel(0, 0); S.w.v = S.w.t;
+  setLabel(0);
   const advance = dt => {
     clock += dt;
     for (let i = pending.length - 1; i >= 0; i--) if (pending[i].at <= clock) pending.splice(i, 1)[0].fn();
     for (const k in S) step(S[k], dt);
     const g = S.hold.v, gc = Math.max(0, Math.min(1, g)), gs = Math.max(0, g);
-    const sz = reduce ? 1 : gs, w = DOT + (S.w.v - DOT) * sz, h = DOT + (H - DOT) * sz, mr = reduce ? M_HELD : M_REST + (M_HELD - M_REST) * g;
+    const q = qOf(S.y.v), sz = reduce ? 1 : gs, w = DOT + (widthAt(q) - DOT) * sz, h = DOT + (H - DOT) * sz, mr = reduce ? M_HELD : M_REST + (M_HELD - M_REST) * g;
     const cx = 375 - mr - w / 2 - PULL_X * S.pull.v, ix = Math.max(0, (BOX_W - w) / 2), iy = Math.max(0, (H - h) / 2);
     pill.style.transform = `translate(${(cx - BOX_W / 2).toFixed(2)}px, ${(S.y.v - H / 2).toFixed(2)}px)`;
     pill.style.clipPath = `inset(${iy.toFixed(2)}px ${ix.toFixed(2)}px round ${(h / 2).toFixed(2)}px)`;
@@ -123,6 +131,9 @@ function edgeInit(scr, onIndex, onTap, hooks = {}) {
     pill.style.opacity = reduce ? gc.toFixed(3) : '';
     const t = reduce ? 1 : Math.max(0, Math.min(1, (gc - 0.35) / 0.55));
     win.style.opacity = t * t * (3 - 2 * t);
+    strip.style.transform = `translateY(${(-(reduce ? Math.round(q) : q) * PITCH).toFixed(2)}px)`;
+    if (rim) { const rs = rim.style; rs.left = ix.toFixed(2) + 'px'; rs.top = iy.toFixed(2) + 'px'; rs.width = w.toFixed(2) + 'px'; rs.height = h.toFixed(2) + 'px'; rs.borderRadius = (h / 2).toFixed(2) + 'px'; rs.opacity = gc.toFixed(3); }
+    if (hooks.frame) hooks.frame(q, !!touch);
     pg.style.filter = gc > 0.005 && !reduce && !hooks.live ? `blur(${(BLUR * gc).toFixed(2)}px)` : 'none';
     dim.style.opacity = ((hooks.live ? 0 : DIM) * gc).toFixed(3);
     const fy = touch ? band(touch.y + touch.off) : S.y.v;
@@ -132,5 +143,7 @@ function edgeInit(scr, onIndex, onTap, hooks = {}) {
     dentP.setAttribute('d', reduce ? '' : dentPath(Math.max(DENT_MIN, Math.min(DENT_MAX, yc)), S.dent.v, st, hooks.fluid ? S.pull.v : 0));
   };
   wake();
-  scr.__edge = { down, drag, up, swipeDown: (x, y) => { swipe = { x, y, ly: y, t: clock, vy: 0 }; }, swipeMove: y => { track(swipe, y); if (hooks.move) hooks.move(y - swipe.y, shown); }, step: sec => { manual = true; for (let i = 0; i < Math.round(sec * 240); i++) advance(1 / 240); } };
+  scr.__edge = { go: (i, snap) => { if (i !== shown) setLabel(i); S.y.t = yAt(i); if (snap) { S.y.v = S.y.t; S.y.vel = 0; } wake(); },
+    setQ: q => { S.y.v = S.y.t = TOP + q / (N - 1) * (BOT - TOP); S.y.vel = 0; const i = indexAt(S.y.v); if (i !== shown) setLabel(i); wake(); },
+    q: () => qOf(S.y.v), target: () => qOf(S.y.t), rate: r => { rate = r; }, down, drag, up, swipeDown: (x, y) => { swipe = { x, y, ly: y, t: clock, vy: 0 }; }, swipeMove: y => { track(swipe, y); if (hooks.move) hooks.move(y - swipe.y, shown); }, step: sec => { manual = true; for (let i = 0; i < Math.round(sec * 240); i++) advance(1 / 240); } };
 }
