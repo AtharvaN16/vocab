@@ -1,8 +1,4 @@
 {
-  "filled-symbol": {
-    "app/Vocab/DeckView.swift": 1,
-    "app/Vocab/WordDetailView.swift": 2
-  },
   "raw-colour": {
     "app/Vocab/AskGlow.swift": 1,
     "app/Vocab/AskIsland.swift": 4,
@@ -12,7 +8,6 @@
     "app/Vocab/IslandSearch.swift": 1,
     "app/Vocab/QuizViews.swift": 2,
     "app/Vocab/SectionMotif.swift": 1,
-    "app/Vocab/WordPills.swift": 1,
     "app/Vocab/WordsEditor.swift": 1
   },
   "spinner": {

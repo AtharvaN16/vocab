@@ -252,8 +252,8 @@ struct WordDetailView: View {
             ZStack(alignment: .leading) {
                 Button { if let onClose { onClose() } else { dismiss() } } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .bold))
-                        .frame(width: 36, height: 36)
+                        .font(.system(size: 17, weight: Theme.glyphWeight))
+                        .frame(width: Theme.headerButton, height: Theme.headerButton)
                         .background(Theme.control, in: Circle())
                 }
                 .buttonStyle(PressStyle())
@@ -269,8 +269,8 @@ struct WordDetailView: View {
             ZStack(alignment: .trailing) {
                 HStack(spacing: 8) {
                     Button { askAI(nil) } label: {
-                        AISparkle(size: 19, tint: .ink)
-                            .frame(width: 36, height: 36)
+                        AISparkle(size: 22, tint: .ink)
+                            .frame(width: Theme.headerButton, height: Theme.headerButton)
                             .background(Theme.control, in: Circle())
                     }
                     .buttonStyle(PressStyle())
@@ -278,21 +278,19 @@ struct WordDetailView: View {
                     .accessibilityHint("Closes the page and opens Ask AI about \(word.text)")
                     .transition(soft)
                     Button { collecting = word } label: {
-                        BookmarkIcon()
-                            .stroke(style: TrashIcon.style(1.8))
-                            .frame(width: 16, height: 16)
+                        FilledIcon(glyph: BookmarkIcon(), lineWidth: 2)
+                            .frame(width: 19, height: 19)
                             .foregroundStyle(.ink)
-                            .frame(width: 36, height: 36)
+                            .frame(width: Theme.headerButton, height: Theme.headerButton)
                             .background(Theme.control, in: Circle())
                     }
                     .buttonStyle(PressStyle())
                     .accessibilityLabel("Add to collection")
                     Button { toggleEditing() } label: {
-                        EditIcon()
-                            .stroke(style: TrashIcon.style(1.8))
-                            .frame(width: 16, height: 16)
+                        FilledIcon(glyph: EditIcon(), lineWidth: 2)
+                            .frame(width: 19, height: 19)
                             .foregroundStyle(canEdit ? Color.ink : Color.ink4)
-                            .frame(width: 36, height: 36)
+                            .frame(width: Theme.headerButton, height: Theme.headerButton)
                             .background(Theme.control, in: Circle())
                     }
                     .buttonStyle(PressStyle())
@@ -329,8 +327,8 @@ struct WordDetailView: View {
         Text(title)
             .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(ink)
-            .padding(.horizontal, 16)
-            .frame(height: 36)
+            .padding(.horizontal, 18)
+            .frame(height: Theme.headerButton)
             .background(fill, in: Capsule())
     }
 
@@ -561,12 +559,12 @@ struct WordDetailView: View {
 
     private static let speakerSize: CGFloat = 24
     private static let speakerLift: CGFloat = {
-        let word = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: .bold).capHeight
+        let word = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: Theme.titleUIWeight).capHeight
         let glyph = UIFont.systemFont(ofSize: speakerSize, weight: .semibold).capHeight
         return (word - glyph) / 2
     }()
     private static let speakerGap: CGFloat = {
-        let font = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: .bold)
+        let font = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: Theme.titleUIWeight)
         return ("\u{00A0}\u{00A0}" as NSString).size(withAttributes: [.font: font]).width
     }()
     private static let speakerRoom: CGFloat = {
@@ -578,7 +576,7 @@ struct WordDetailView: View {
     }()
 
     private static func width(of text: String) -> CGFloat {
-        let font = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: .bold)
+        let font = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: Theme.titleUIWeight)
         return ceil((text as NSString).size(withAttributes: [.font: font, .kern: Theme.wordTracking]).width)
     }
 
@@ -1067,8 +1065,7 @@ struct WordDetailView: View {
 
     private func rowIcon<Glyph: Shape>(_ label: String, _ glyph: Glyph, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            glyph
-                .stroke(style: TrashIcon.style(1.6))
+            FilledIcon(glyph: glyph, lineWidth: 1.6)
                 .frame(width: 16, height: 16)
                 .foregroundStyle(.ink4)
                 .frame(width: 48, height: 48)

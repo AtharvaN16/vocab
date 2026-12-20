@@ -2,19 +2,22 @@ import SwiftUI
 import AVFoundation
 
 enum Theme {
-    nonisolated private static let pageGrey: CGFloat = 0.0
-    nonisolated static let cardGrey: CGFloat = 0.11
+    nonisolated private static let pageGrey: CGFloat = 0.06
+    nonisolated static let cardGrey: CGFloat = 0.13
+    nonisolated static let controlGrey: CGFloat = 0.18
     static let page = grey(pageGrey)
     static let card = grey(cardGrey)
-    static let control = grey(0.16)
-    static let outline = grey(0.16)
-    static let quietControl = grey(0.13)
-    static let sheet = grey(0.11)
-    static let row = grey(0.16)
-    static let highlight = grey(0.21)
-    static let editCard = grey(0.165)
-    static let cardControl = grey(0.22)
-    static let cardOutline = grey(0.251)
+    static let control = grey(controlGrey)
+    static let outline = grey(0.18)
+    static let quietControl = grey(0.15)
+    static let sheet = grey(0.13)
+    static let row = grey(0.18)
+    static let highlight = grey(0.23)
+    static let editCard = grey(0.185)
+    static let stackNear = grey(0.105)
+    static let stackFar = grey(0.085)
+    static let cardControl = grey(0.24)
+    static let cardOutline = grey(0.271)
     static let islandInk = grey(0.9)
     static let islandShimmer = grey(0.54)
     static let islandShimmerPeak = grey(0.94)
@@ -33,8 +36,8 @@ enum Theme {
 
     static let deleteFill = solidTint(.systemRed, opacity: 0.27)
     static let deleteInk = Color(uiColor: UIColor(red: 1, green: 0.482, blue: 0.447, alpha: 1))
-    static let raisedTop = grey(0.23)
-    static let raisedBottom = grey(0.17)
+    static let raisedTop = grey(0.25)
+    static let raisedBottom = grey(0.19)
     static let holdRing = Color(uiColor: .systemOrange)
     static let addKey = Color(uiColor: hex(0x1B4429))
     static let addTick = Color(uiColor: hex(0x5EE08A))
@@ -55,15 +58,19 @@ enum Theme {
         Color(uiColor: UIColor(white: white, alpha: 1))
     }
 
-    static let wordFont = Font.system(size: 44, weight: .bold)
+    static let titleWeight = Font.Weight.heavy
+    static let titleUIWeight = UIFont.Weight.heavy
+    static let glyphWeight = Font.Weight.heavy
+    static let headerButton: CGFloat = 44
+    static let wordFont = Font.system(size: 44, weight: titleWeight)
     static let cardWordSize: CGFloat = 44
-    static let wordTracking: CGFloat = -0.6
+    static let wordTracking: CGFloat = -1.1
     static let cardWordMinScale: CGFloat = 32.0 / 44.0
     static let cardDefinitionSize: CGFloat = 30
     static let definitionTracking: CGFloat = -0.3
     static let cardDefinitionMinScale: CGFloat = 22.0 / 30.0
     static let detailWordSize: CGFloat = 40
-    static let detailWordFont = Font.system(size: detailWordSize, weight: .bold)
+    static let detailWordFont = Font.system(size: detailWordSize, weight: titleWeight)
     static let detailLabelFont = Font.system(size: 26, weight: .semibold)
     static let detailDefinitionFont = Font.system(size: 22, weight: .medium)
     static let labelFont = Font.system(size: 13, weight: .medium)
@@ -84,13 +91,13 @@ struct CardSurface: View {
 }
 
 extension ShapeStyle where Self == Color {
-    static var ink: Color { Theme.grey(0.96) }
-    static var ink2: Color { Theme.grey(0.80) }
-    static var ink3: Color { Theme.grey(0.60) }
-    static var ink4: Color { Theme.grey(0.42) }
+    static var ink: Color { Theme.grey(0.88) }
+    static var ink2: Color { Theme.grey(0.74) }
+    static var ink3: Color { Theme.grey(0.56) }
+    static var ink4: Color { Theme.grey(0.40) }
     static var ink5: Color { Theme.grey(0.26) }
-    static var inkAction: Color { Theme.grey(0.70) }
-    static var inkBody: Color { Theme.grey(0.70) }
+    static var inkAction: Color { Theme.grey(0.65) }
+    static var inkBody: Color { Theme.grey(0.65) }
 }
 
 enum Accent {
@@ -598,7 +605,7 @@ struct CardTitle: View {
         let s = scale ?? Self.scale(for: text, width: width)
         let oneLine = !text.contains(" ") && s > Theme.cardWordMinScale + 0.001
         Text(oneLine || text.contains(" ") ? text.capitalizedFirst : text.capitalizedFirst.softHyphenated)
-            .font(.system(size: Theme.cardWordSize * s, weight: .bold))
+            .font(.system(size: Theme.cardWordSize * s, weight: Theme.titleWeight))
             .tracking(Theme.wordTracking * s)
             .lineLimit(oneLine ? 1 : nil)
             .minimumScaleFactor(oneLine ? 0.94 : 1)
@@ -611,7 +618,7 @@ struct CardTitle: View {
 
     static func scale(for text: String, width: CGFloat) -> CGFloat {
         guard width > 0 else { return 1 }
-        let font = UIFont.systemFont(ofSize: Theme.cardWordSize, weight: .bold)
+        let font = UIFont.systemFont(ofSize: Theme.cardWordSize, weight: Theme.titleUIWeight)
         func measure(_ s: String) -> CGFloat {
             let attrs: [NSAttributedString.Key: Any] = [.font: font, .kern: Theme.wordTracking]
             return ceil((s as NSString).size(withAttributes: attrs).width)
@@ -668,7 +675,7 @@ struct CircleButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 22, weight: .semibold))
+                .font(.system(size: 22, weight: .bold))
                 .foregroundStyle(accent?.glyph ?? Color.ink)
                 .frame(width: 64, height: 64)
                 .background(accent?.fill ?? Theme.control, in: Circle())

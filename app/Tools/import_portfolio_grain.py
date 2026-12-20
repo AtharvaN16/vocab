@@ -60,7 +60,7 @@ mean = sum(map(sum, light)) / N / N
 
 d = os.path.join(catalog, "CardGrain.imageset")
 os.makedirs(d, exist_ok=True)
-for name, base in (("light.png", 228), ("dark.png", 28)):
+for name, base in (("light.png", 228), ("dark.png", 33)):
     tile = [[max(0, min(255, round(base + (v - mean) * GAIN))) for v in row] for row in light]
     data = png_gray(N, tile)
     open(os.path.join(d, name), "wb").write(data)

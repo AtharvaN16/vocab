@@ -76,6 +76,7 @@ struct DeckView: View {
     @State private var searchCardOut = false
     @State private var askCrossTaps = 0
     @State private var flying: [FlyingCard] = []
+    @State private var quizFrom: CGRect = .zero
     @State private var underSide: SwipeDirection?
     @State private var riseFrom: CGFloat = 1
     @State private var quick = false
@@ -131,6 +132,7 @@ struct DeckView: View {
                                restBottom: askRestBottom, parkDistance: askParkDistance, peek: askPeek),
                  source: words.isEmpty ? nil : askSource(panelWord(words: words, i: i)), landed: askLandTick) {
             deck(words: words, i: i)
+                .background { QuizSurface(on: study?.mode == .quiz, from: quizFrom) }
                 .ignoresSafeArea(.keyboard)
         }
         .task(id: words.isEmpty ? nil : PanelSync(word: words[i].persistentModelID,
@@ -261,6 +263,9 @@ struct DeckView: View {
                                                     removal: .identity))
                     } else {
                         let width = geo.size.width
+                        DeckStack(layers: study == nil ? min(2, words.count - 1 - i) : 0,
+                                  resting: stackResting)
+                            .frame(height: cardHeight(geo.size))
                         behindCard(words: words, i: i, width: width)
                             .frame(height: cardHeight(geo.size))
                         if deleteShown {
@@ -1121,6 +1126,10 @@ struct DeckView: View {
         }
     }
 
+    private var stackResting: Bool {
+        offset == .zero && flying.isEmpty && dust == nil && !askOpen && !deleteOpen && !deleteShown && !searchCardOut
+    }
+
     private func panelWord(words: [Word], i: Int) -> Word {
         if askOpen || (offset.height != 0 && !deleteShown) { return askWord ?? words[i] }
         return panelHold.flatMap { held in
@@ -1186,11 +1195,17 @@ struct DeckView: View {
     private var emptyCard: some View {
         SwipeCard(offset: $offset, allowed: [], flyOff: []) { _ in
         } content: {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("No words yet").font(.system(size: 40, weight: .bold))
+            VStack(alignment: .leading, spacing: 14) {
+                Text("No words yet")
+                    .font(.system(size: Theme.cardWordSize, weight: Theme.titleWeight))
+                    .tracking(Theme.wordTracking)
+                    .foregroundStyle(.ink5)
                 Text("Tap search to find a word worth keeping.")
-                    .font(.title3).foregroundStyle(.ink3)
-                Spacer()
+                    .font(.system(size: Theme.cardDefinitionSize, weight: .semibold))
+                    .tracking(Theme.definitionTracking)
+                    .foregroundStyle(.ink4)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
             }
             .padding(32)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -1232,7 +1247,7 @@ struct DeckView: View {
                 } label: {
                     CircleKey {
                         Image(systemName: scope == nil ? "ellipsis" : "chevron.left")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(.system(size: 16, weight: Theme.glyphWeight))
                             .contentTransition(.symbolEffect(.replace))
                     }
                 }
@@ -1244,8 +1259,7 @@ struct DeckView: View {
                     if let scope {
                         Button { editScope = scope } label: {
                             CircleKey {
-                                EditIcon()
-                                    .stroke(style: TrashIcon.style(2))
+                                FilledIcon(glyph: EditIcon(), lineWidth: 2)
                                     .frame(width: 18, height: 18)
                             }
                         }
@@ -1280,7 +1294,7 @@ struct DeckView: View {
         HStack(alignment: .center) {
             if count > 0 {
                 counterText(i: i, count: count)
-                    .font(.system(size: 34, weight: .bold).monospacedDigit())
+                    .font(.system(size: 34, weight: Theme.titleWeight).monospacedDigit())
                     .contentTransition(.identity)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { counterFrame = $0 }
                     .modifier(CounterHoldLook(touch: wordTouch))
@@ -1361,7 +1375,7 @@ struct DeckView: View {
             HStack {
                 Button(action: endStudy) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 28, weight: .bold))
+                        .font(.system(size: 28, weight: Theme.glyphWeight))
                         .frame(width: 44, height: 44, alignment: .leading)
                         .contentShape(Rectangle())
                 }
@@ -1370,7 +1384,7 @@ struct DeckView: View {
                 Spacer()
                 if count > 0 {
                     counterText(i: i, count: count)
-                        .font(.system(size: 34, weight: .bold).monospacedDigit())
+                        .font(.system(size: 34, weight: Theme.titleWeight).monospacedDigit())
                         .contentTransition(.identity)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
@@ -1437,7 +1451,7 @@ struct DeckView: View {
         let earned = s.reviewed > 0
         return VStack(alignment: .leading, spacing: 12) {
             Text(s.reviewed > 0 ? "Done for now" : s.dropped > 0 ? "No questions" : "Nothing due")
-                .font(.system(size: 40, weight: .bold))
+                .font(.system(size: 40, weight: Theme.titleWeight))
                 .modifier(ArrivesOnAppear(delay: 0.08, enabled: earned))
             Text(s.reviewed == 0 && s.dropped > 0
                  ? "Questions couldn't be written for these words. Try again later."
@@ -1746,6 +1760,7 @@ struct DeckView: View {
             flipped = false
             quizPicked = nil
         }
+        if mode == .quiz, study?.mode != .quiz { quizFrom = deckRestFrame }
         withTransaction(animated ? Transaction(animation: .snappy(duration: 0.3)) : still) {
             study = StudySession(scope: scope, queue: queue, total: queue.count, returnIndex: back, mode: mode)
             index = 0
@@ -2404,7 +2419,7 @@ private struct HoldToDelete: View {
     }
 
     private func label(ink: Color) -> some View {
-        Label("Hold", systemImage: "trash")
+        Label("Hold", systemImage: "trash.fill")
             .font(.body.weight(.semibold))
             .foregroundStyle(ink)
             .frame(maxWidth: .infinity)
@@ -2605,5 +2620,87 @@ private struct PageGhostView: View, Animatable {
         .frame(width: w, height: h, alignment: .topLeading)
         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         .offset(x: x, y: y)
+    }
+}
+
+private struct DeckStack: View {
+    let layers: Int
+    let resting: Bool
+
+    static let near = (inset: CGFloat(18), drop: CGFloat(11))
+    static let far = (inset: CGFloat(36), drop: CGFloat(22))
+
+    var body: some View {
+        ZStack {
+            if layers >= 2 { layer(Self.far, Theme.stackFar) }
+            if layers >= 1 { layer(Self.near, Theme.stackNear) }
+        }
+        .modifier(CardTilt(on: true))
+        .opacity(resting ? 1 : 0)
+        .animation(resting ? .strongEaseOut(0.25) : .strongEaseOut(0.12), value: resting)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func layer(_ g: (inset: CGFloat, drop: CGFloat), _ fill: Color) -> some View {
+        Theme.cardShape
+            .fill(fill)
+            .padding(.horizontal, g.inset)
+            .offset(y: g.drop)
+            .transition(.opacity)
+    }
+}
+
+private struct QuizSurface: View {
+    let on: Bool
+    let from: CGRect
+    @State private var grown = false
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static let screenCorner: CGFloat = 39
+    static let grow = Animation.drawer(0.5)
+    static let shrink = Animation.drawer(0.35)
+
+    var body: some View {
+        GeometryReader { g in
+            let full = g.frame(in: .global)
+            let r = grown || from.isEmpty ? full : from
+            RoundedRectangle(cornerRadius: grown ? Self.screenCorner : 28, style: .continuous)
+                .fill(Theme.card)
+                .frame(width: r.width, height: r.height)
+                .position(x: r.midX - full.minX, y: r.midY - full.minY)
+                .opacity(shown ? 1 : 0)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear { if on { shown = true; grown = true } }
+        .onChange(of: on) { _, now in now ? open() : close() }
+    }
+
+    private func open() {
+        if reduceMotion {
+            grown = true
+            withAnimation(.strongEaseOut(0.25)) { shown = true }
+            return
+        }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { shown = true }
+        withAnimation(Self.grow) { grown = true }
+    }
+
+    private func close() {
+        if reduceMotion {
+            withAnimation(.strongEaseOut(0.2)) { shown = false } completion: { if !on { grown = false } }
+            return
+        }
+        withAnimation(Self.shrink) { grown = false } completion: {
+            guard !on else { return }
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { shown = false }
+        }
     }
 }

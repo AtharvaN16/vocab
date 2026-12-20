@@ -76,6 +76,8 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **The tick's legs meet,** the short leg ending where the long one starts, so the two read as one stroke. (`GlyphLines.tick`)
 - **The pronunciation line wraps at syllable dashes.** It used to be `fixedSize`, so a long respelling widened the whole page off-screen even while hidden; it now flows in a `FlowLayout` within the header width. (`PronunciationLine`)
 
+- **Header buttons are 44 pt circles (2026-12-20, was 36).** Close, Ask AI, Add to collection and Edit, and the Cancel/Done/Save pills, are `Theme.headerButton` (44) high: rounder, and at the 44 pt touch minimum. Glyphs grew with them (X 17 pt heavy, sparkle 22, bookmark and pencil 19 and filled). (`WordDetailView.topBar`, `WordDetailView.barPill`)
+
 ## Consequences
 
 Change any of these only on purpose: each one was chosen over a simpler-looking alternative. When one changes, update this record in the same commit.

@@ -74,7 +74,7 @@ struct MenuView: View {
 
             #if DEBUG
             section("Dictionary", footer: "Until then, search looks words up live on Wiktionary. Saved words always work offline.") {
-                MenuRow(systemImage: "arrow.down.circle", title: "Offline dictionary", disabled: true) {
+                MenuRow(systemImage: "arrow.down.circle.fill", title: "Offline dictionary", disabled: true) {
                     Text("Not in PoC").font(.body).foregroundStyle(.ink5)
                 }
                 .background(Theme.row, in: Self.rowShape)
@@ -84,9 +84,9 @@ struct MenuView: View {
             #endif
 
             section("About", footer: SupportLinks.version) {
-                aboutLink("Privacy Policy", systemImage: "hand.raised", url: SupportLinks.privacyPolicy)
-                aboutLink("Terms of Use", systemImage: "doc.text", url: SupportLinks.terms)
-                aboutLink("Support", systemImage: "questionmark.circle", url: SupportLinks.support)
+                aboutLink("Privacy Policy", systemImage: "hand.raised.fill", url: SupportLinks.privacyPolicy)
+                aboutLink("Terms of Use", systemImage: "doc.text.fill", url: SupportLinks.terms)
+                aboutLink("Support", systemImage: "questionmark.circle.fill", url: SupportLinks.support)
             }
 
             Text("Definitions from Wiktionary, available under CC BY-SA 4.0.")
@@ -365,7 +365,7 @@ struct MenuView: View {
             picks += 1
             engineRaw = e.rawValue
         } label: {
-            MenuRow(systemImage: e.symbol, title: e.shortTitle, subtitle: subtitle(e)) {
+            MenuRow(systemImage: e.symbol, title: e.shortTitle, subtitle: on ? subtitle(e) : nil) {
                 check(on)
             }
             .background(Theme.row, in: Self.rowShape)
@@ -373,6 +373,7 @@ struct MenuView: View {
         }
         .buttonStyle(PressStyle(pressedScale: 0.97))
         .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityHint(on ? "" : subtitle(e))
     }
 
     private func subtitle(_ e: Engine) -> String {
@@ -557,7 +558,7 @@ private struct APIKeySection: View {
     }
 
     @ViewBuilder private var modelRow: some View {
-        let row = MenuRow(systemImage: "cpu", title: "Model") {
+        let row = MenuRow(systemImage: "cpu.fill", title: "Model") {
             trailing(modelLabel, menu: pickable, chevron: searchable ? "chevron.right" : "chevron.up.chevron.down")
         }
         .background(Theme.row, in: MenuView.rowShape)
@@ -648,8 +649,8 @@ private extension Engine {
         switch self {
         case .automatic: "sparkles"
         case .apple: "iphone"
-        case .cloud: "key"
-        case .templates: "text.book.closed"
+        case .cloud: "key.fill"
+        case .templates: "text.book.closed.fill"
         }
     }
 }
@@ -666,7 +667,7 @@ private struct BackupRows: View {
 
     var body: some View {
         Button { export() } label: {
-            MenuRow(systemImage: "square.and.arrow.up", title: "Back up words") { EmptyView() }
+            MenuRow(systemImage: "square.and.arrow.up.fill", title: "Back up words") { EmptyView() }
                 .background(Theme.row, in: rowShape)
         }
         .buttonStyle(PressStyle(pressedScale: 0.97))
@@ -679,7 +680,7 @@ private struct BackupRows: View {
         }
 
         Button { importing = true } label: {
-            MenuRow(systemImage: "square.and.arrow.down", title: "Restore from backup") { EmptyView() }
+            MenuRow(systemImage: "square.and.arrow.down.fill", title: "Restore from backup") { EmptyView() }
                 .background(Theme.row, in: rowShape)
         }
         .buttonStyle(PressStyle(pressedScale: 0.97))

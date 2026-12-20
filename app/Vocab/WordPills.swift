@@ -98,7 +98,7 @@ struct RaisedFace<S: InsettableShape>: View {
     }
 
     private var fill: AnyShapeStyle {
-        let top = Color(white: 0.23), bottom = Color(white: 0.17)
+        let top = Theme.raisedTop, bottom = Theme.raisedBottom
         if down { return AnyShapeStyle(bottom) }
         return AnyShapeStyle(LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom))
     }

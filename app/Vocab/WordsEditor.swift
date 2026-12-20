@@ -229,8 +229,7 @@ struct WordsEditor: View {
     }
 
     private var trash: some View {
-        TrashIcon()
-            .stroke(style: TrashIcon.style(1.8))
+        FilledIcon(glyph: TrashIcon())
             .frame(width: 18, height: 18)
             .foregroundStyle(.white)
     }

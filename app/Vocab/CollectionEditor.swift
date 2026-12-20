@@ -228,7 +228,7 @@ struct CollectionEditor: View {
             }
             Spacer(minLength: 8)
             Button { pendingDelete = c } label: {
-                Image(systemName: "trash")
+                Image(systemName: "trash.fill")
                     .font(.body)
                     .foregroundStyle(.ink3)
                     .frame(width: 44, height: 44)

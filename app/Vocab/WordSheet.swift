@@ -36,7 +36,7 @@ struct WordSheet: View {
                             .minimumScaleFactor(0.5)
                             .contentTransition(.opacity)
                         Button { Speaker.say(headword) } label: {
-                            Image(systemName: "speaker.wave.2")
+                            Image(systemName: "speaker.wave.2.fill")
                                 .font(.system(size: 16, weight: .semibold))
                                 .frame(width: 44, height: 44)
                                 .background(Theme.control, in: Circle())
@@ -212,7 +212,7 @@ struct SearchWordStage: View {
     private static let fullScale: CGFloat = 0.72
     private static let inset: CGFloat = 8
     private static let button: CGFloat = 52
-    private static let lift = (0.16 - Theme.cardGrey) / (1 - Theme.cardGrey)
+    private static let lift = (Theme.controlGrey - Theme.cardGrey) / (1 - Theme.cardGrey)
     private static let bloomSize: CGFloat = 544
     private static let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
 

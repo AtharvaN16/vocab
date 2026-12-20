@@ -211,7 +211,7 @@ struct WordFanOverlay: View {
 
     private var counterText: some View {
         deckCounterText(i: fan.picked ?? fan.current, count: fan.words.count)
-            .font(.system(size: 34, weight: .bold).monospacedDigit())
+            .font(.system(size: 34, weight: Theme.titleWeight).monospacedDigit())
             .contentTransition(.identity)
     }
 

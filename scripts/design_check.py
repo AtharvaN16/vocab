@@ -43,11 +43,6 @@ CHECKS = {
         "ratchet": True,
         "skip": {THEME},
     },
-    "filled-symbol": {
-        "rule": "Outline SF Symbols; .fill only where fill shows state or in a graphic moment",
-        "pattern": r'systemName:\s*"[^"]*\.fill"',
-        "ratchet": True,
-    },
 }
 
 

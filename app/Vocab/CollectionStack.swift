@@ -539,8 +539,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
                 Spacer()
                 Button(action: edit) {
                     CircleKey {
-                        EditIcon()
-                            .stroke(style: TrashIcon.style(2))
+                        FilledIcon(glyph: EditIcon(), lineWidth: 2)
                             .frame(width: 18, height: 18)
                     }
                 }
