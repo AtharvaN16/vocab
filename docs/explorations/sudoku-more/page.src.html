@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>More from Sudoku: quiz, days, streak</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46); --hi: rgb(59,59,59);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66);
+  --green: rgb(48,209,88); --red: rgb(255,69,58); --lilac: #A89ACC; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: start; }
+@media (max-width: 900px) { section { grid-template-columns: 1fr; } }
+.pair { display: flex; gap: 18px; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.pw { width: 300px; height: 650px; position: relative; }
+@media (max-width: 680px) { .pw { width: 230px; height: 498px; } .pw .scr { transform: scale(calc(230 / 375)); } .pair { gap: 10px; } }
+.side h2 { margin: 0 0 4px; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+.side .hint { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
+.part { padding: 10px 0 12px; }
+.part .lab { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; margin-bottom: 7px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.note { font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-top: 7px; min-height: 18px; }
+.more { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: rgba(127,127,127,.18); border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+[hidden] { display: none !important; }
+.ideas { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.ideas li { font-size: 13px; color: var(--muted); } .ideas b { color: var(--fg); font-weight: 600; }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.8); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; }
+.abs { position: absolute; }
+.status { position: absolute; top: 15px; left: 33px; font-size: 16px; font-weight: 600; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.sym { display: block; position: relative; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.card { position: absolute; background: var(--card); border-radius: 28px; overflow: hidden; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: .55; pointer-events: none; }
+.pill { position: absolute; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.word { font-weight: 800; letter-spacing: -1.1px; }
+.num { font-weight: 800; letter-spacing: -.6px; font-variant-numeric: tabular-nums; }
+.sent { font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 1.18; }
+.blank { display: inline-block; width: 102px; height: 3px; border-radius: 2px; background: var(--ink4); vertical-align: 6px; }
+.fog { position: absolute; inset: 0; filter: blur(8px); opacity: .3; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 39px 39px 0 0; overflow: hidden; }
+.grab { position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--ink5); }
+.day { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <section id="quiz"></section>
+  <section id="done"></section>
+  <section id="streak"></section>
+  <div>
+    <button class="more" id="moreBtn" aria-expanded="false">Smaller ideas</button>
+    <ul class="ideas" id="ideas" hidden>
+      <li><b>Expanding choice rows.</b> Sudoku’s difficulty list: the chosen row grows and shows its line. Already done for the AI engine rows; could fit the Study picker.</li>
+      <li><b>Pill tabs at the bottom of every sheet.</b> Menu, Collections and Streak would share one way to switch pages.</li>
+      <li><b>A faint word over the title.</b> Like “Sunday” over “December 20”: a collection name over a word, or the weekday over “Done for now” (shown in Done).</li>
+      <li><b>A quiet timer under the count.</b> Sudoku shows 0:26 under the date. Only worth it if quiz rounds get a time.</li>
+    </ul>
+  </div>
+</main>
+<script>
+const IMG = __IMG__;
+const SYM = Object.keys(IMG).filter(k => k.startsWith('sym/')).map(k => k.slice(4));
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--m:url(${IMG['sym/' + n]})}`).join('')}.scr{--grain:url(${IMG.grain})}</style>`);
+const sym = (n, size, extra = '') => `<i class="sym s-${n}" style="width:${size}px;height:${size}px;${extra}"></i>`;
+const cb = (x, y, d, glyph, extra = '') => `<div class="cb" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px;${extra}">${glyph}</div>`;
+const sparkle = (s, c = 'var(--lilac)') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="${c}" d="M12 1C12.7 7.2 16.8 11.3 23 12C16.8 12.7 12.7 16.8 12 23C11.3 16.8 7.2 12.7 1 12C7.2 11.3 11.3 7.2 12 1Z"/></svg>`;
+
+const OPTS = {
+  answers: [
+    ['tiles', 'Tiles', 'Today: four grey tiles in a 2 × 2 grid.'],
+    ['bare', 'Bare 2 × 2', 'Sudoku’s number pad: the same grid, big type, no tiles. Only icon keys get circles.'],
+    ['list', 'Bare list', 'Four words stacked on the left, read top to bottom like a list of answers.'],
+  ],
+  corners: [
+    ['none', 'None', 'Today: nothing under the answers.'],
+    ['circles', 'Corner circles', 'Skip on the left, hint on the right, in the bottom corners like Sudoku’s undo and hint. What the hint says is still open.'],
+    ['speak', 'Hear + hint', 'Speaker on the left reads the sentence aloud; hint on the right.'],
+  ],
+  qstate: [['ask', 'Question', ''], ['answered', 'Answered', '']],
+  strip: [
+    ['today', 'Today', 'Today: the card says “Done for now”, with no sense of the days around it.'],
+    ['card', 'Days in the card', 'A row of the last five days inside the card, today on a grey tile, then tomorrow with how many words are due.'],
+    ['bar', 'Days for the Done button', 'The row replaces the Done button at the bottom; the X in the corner ends study.'],
+    ['title', 'Days + weekday title', 'Days in the card, and a faint “Sunday” over “Done for now”, as Sudoku sets its date.'],
+  ],
+  mark: [
+    ['square', 'Squares', 'A filled square under each day you studied; grey when you didn’t. No outlines.'],
+    ['dot', 'Dots', 'A small ink dot under the date; nothing when you didn’t.'],
+    ['ink', 'Ink only', 'No marks: days you studied are in ink, the others faint.'],
+  ],
+  sheet: [
+    ['trio', 'Three numbers + month', 'Sudoku’s layout: Current, Longest and Words in a row, then the month as a grid of days.'],
+    ['big', 'One big number', 'The streak as one big figure, the rest as one faint line, then the month.'],
+    ['heat', 'Three numbers + weeks', 'The last 18 weeks as small squares, darker on busier days.'],
+  ],
+  tabs: [
+    ['bottom', 'Pill tabs at the bottom', 'Sudoku’s sheet tabs: a row of pills at the bottom, the open one on a grey pill.'],
+    ['top', 'Tabs at the top', 'The same two tabs as big type at the top, like Search / Ask AI.'],
+  ],
+  page: [['streak', 'Streak', ''], ['miles', 'Milestones', '']],
+  badge: [
+    ['square', 'Squares', 'Earned: ink square with a dark number. Not yet: grey square, faint number.'],
+    ['circle', 'Circles', 'The same in circles, like Sudoku’s badges without the hexagon.'],
+    ['bare', 'Bare numbers', 'Only the numbers: ink when earned, faint when not.'],
+  ],
+};
+const state = { answers: 'bare', corners: 'circles', qstate: 'ask', strip: 'card', mark: 'square', sheet: 'trio', tabs: 'bottom', page: 'streak', badge: 'square' };
+const TODAY = { answers: 'tiles', corners: 'none', strip: 'today' };
+
+function studyHead(count) {
+  return `<div class="status">9:41</div>${cb(20, 53, 48, sym('x-h', 20))}
+    ${count ? `<div class="abs num" style="left:0;right:0;top:56px;text-align:center;font-size:22px">${count[0]}<span style="color:var(--ink3)">/${count[1]}</span></div>` : ''}
+    <div class="abs" style="left:159px;top:${count ? 90 : 74}px;width:56px;height:6px;border-radius:3px;background:rgba(224,224,224,.1);overflow:hidden"><div style="width:${count ? 30 : 100}%;height:100%;background:var(--ink2)"></div></div>`;
+}
+
+const Q = { words: ['Verbose', 'Laconic', 'Florid', 'Garrulous'], answer: 'Laconic' };
+
+function quizScreen(o) {
+  const done = o.qstate === 'answered';
+  const corners = o.corners !== 'none';
+  const ansBottom = corners ? 700 : 770, ansH = o.answers === 'list' ? 236 : 220;
+  const ansTop = ansBottom - ansH, cardTop = 130, cardH = ansTop - 20 - cardTop;
+  const gap = done ? `<b style="color:var(--green);font-weight:700">laconic</b>` : `<span class="blank"></span>`;
+  const card = `<div class="card" style="left:25px;top:${cardTop}px;width:325px;height:${cardH}px"><div class="grain"></div>
+    <div class="abs sent" style="left:32px;right:28px;top:32px">Her ${gap} reply, a single word, ended the debate.</div></div>`;
+  const tone = w => !done ? 'var(--ink)' : w === Q.answer ? 'var(--green)' : 'var(--ink5)';
+  let ans = '';
+  if (o.answers === 'tiles') {
+    ans = Q.words.map((w, i) => {
+      const x = 24 + (i % 2) * 169, y = ansTop + Math.floor(i / 2) * 116, right = done && w === Q.answer;
+      return `<div class="abs" style="left:${x}px;top:${y}px;width:157px;height:104px;border-radius:22px;display:grid;place-items:center;font-size:26px;font-weight:700;letter-spacing:-.4px;background:${right ? 'color-mix(in srgb, var(--green) 16%, var(--page))' : 'var(--control)'};color:${right ? 'var(--green)' : done ? 'var(--ink4)' : 'var(--ink)'}">${w}</div>`;
+    }).join('');
+  } else if (o.answers === 'bare') {
+    ans = Q.words.map((w, i) => {
+      const x = 24 + (i % 2) * 169, y = ansTop + Math.floor(i / 2) * 116;
+      return `<div class="abs word" style="left:${x}px;top:${y}px;width:157px;height:104px;display:grid;place-items:center;font-size:30px;letter-spacing:-.8px;color:${tone(w)}">${w}</div>`;
+    }).join('');
+  } else {
+    ans = Q.words.map((w, i) => `<div class="abs word" style="left:32px;top:${ansTop + i * 59}px;height:59px;display:flex;align-items:center;font-size:34px;color:${tone(w)}">${w}</div>`).join('');
+  }
+  let corner = '';
+  if (o.corners === 'circles') corner = cb(24, 722, 56, sym('skip-h', 20)) + cb(295, 722, 56, sparkle(24));
+  if (o.corners === 'speak') corner = cb(24, 722, 56, sym('speaker-f', 22)) + cb(295, 722, 56, sparkle(24));
+  return studyHead([3, 10]) + card + ans + corner;
+}
+
+const DAYS = [['Thu', 17, 1], ['Fri', 18, 0], ['Sat', 19, 1], ['Sun', 20, 1]];
+function mark(m, on, x, y) {
+  if (m === 'square') return `<div class="abs" style="left:${x - 7}px;top:${y}px;width:14px;height:14px;border-radius:4px;background:${on ? 'var(--ink)' : 'var(--hi)'}"></div>`;
+  if (m === 'dot') return on ? `<div class="abs" style="left:${x - 4}px;top:${y + 3}px;width:8px;height:8px;border-radius:50%;background:var(--ink)"></div>` : '';
+  return '';
+}
+function dayStrip(m, top, left, width, tile) {
+  const n = DAYS.length + 1, w = width / n;
+  let html = '';
+  DAYS.forEach(([d, num, on], i) => {
+    const cx = left + w * i + w / 2, today = i === DAYS.length - 1;
+    const c = m === 'ink' ? (on ? 'var(--ink)' : 'var(--ink5)') : 'var(--ink)';
+    if (today) html += `<div class="abs" style="left:${cx - w / 2 + 2}px;top:${top - 10}px;width:${w - 4}px;height:${m === 'ink' ? 66 : 86}px;border-radius:16px;background:${tile}"></div>`;
+    html += `<div class="abs" style="left:${cx - 30}px;width:60px;top:${top}px;text-align:center;font-size:13px;font-weight:600;color:var(--ink3)">${d}</div>
+      <div class="abs num" style="left:${cx - 30}px;width:60px;top:${top + 17}px;text-align:center;font-size:24px;color:${c}">${num}</div>${mark(m, on, cx, top + 52)}`;
+  });
+  const cx = left + w * (n - 1) + w / 2;
+  html += `<div class="abs" style="left:${cx - 30}px;width:60px;top:${top}px;text-align:center;font-size:13px;font-weight:600;color:var(--ink4)">Mon</div>
+    <div class="abs num" style="left:${cx - 30}px;width:60px;top:${top + 17}px;text-align:center;font-size:24px;color:var(--ink4)">21</div>
+    <div class="abs" style="left:${cx - 30}px;width:60px;top:${top + (m === 'ink' ? 46 : 50)}px;text-align:center;font-size:12px;font-weight:600;color:var(--ink4)">6 due</div>`;
+  return html;
+}
+
+function doneScreen(o) {
+  const inCard = o.strip === 'card' || o.strip === 'title';
+  const cardBottom = o.strip === 'bar' ? 680 : 690;
+  const t = o.strip === 'title' ? 48 : 0;
+  let inner = `${o.strip === 'title' ? `<div class="abs word" style="left:32px;top:30px;font-size:40px;color:var(--ink5)">Sunday</div>` : ''}
+    <div class="abs word" style="left:32px;top:${30 + t}px;font-size:40px">Done for now</div>
+    <div class="abs" style="left:32px;right:30px;top:${86 + t}px;font-size:20px;line-height:1.3;color:var(--ink3)">10 reviews. Words come back when you’re about to forget them.</div>
+    <div class="pill" style="left:32px;right:32px;bottom:32px;height:56px;background:var(--control);font-size:17px;font-weight:600">Study everything anyway</div>`;
+  if (inCard) inner += dayStrip(o.mark, cardBottom - 130 - 32 - 56 - 28 - 76, 20, 285, 'var(--control)');
+  const card = `<div class="card" style="left:25px;top:130px;width:325px;height:${cardBottom - 130}px"><div class="grain"></div>${inner}</div>`;
+  const bottom = o.strip === 'bar'
+    ? dayStrip(o.mark, 706, 24, 327, 'var(--card)')
+    : `<div class="pill" style="left:24px;right:24px;top:706px;height:64px;background:var(--control);font-size:17px;font-weight:600">Done</div>`;
+  return studyHead(null) + card + bottom;
+}
+
+function monthGrid(m, top) {
+  let html = `<div class="abs word" style="left:32px;top:${top}px;font-size:24px;letter-spacing:-.6px">December<span style="color:var(--ink4)"> 2026</span></div>
+    <div class="abs num" style="right:32px;top:${top + 2}px;font-size:22px">14<span style="color:var(--ink4)">/31</span></div>`;
+  const studied = new Set([1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 20]);
+  for (let d = 1; d <= 31; d++) {
+    const k = d - 1 + 1, col = k % 7, row = Math.floor(k / 7), x = 32 + col * 45, y = top + 48 + row * 48;
+    const past = d <= 20, on = studied.has(d);
+    const bg = !past ? 'transparent' : on ? 'var(--ink)' : 'var(--control)';
+    const fg = !past ? 'var(--ink5)' : on ? 'var(--page)' : 'var(--ink4)';
+    html += `<div class="abs" style="left:${x}px;top:${y}px;width:38px;height:38px;border-radius:11px;background:${bg};display:grid;place-items:center;font-size:15px;font-weight:700;color:${fg}">${d}</div>`;
+  }
+  return html;
+}
+function heat(top) {
+  let html = `<div class="abs" style="left:32px;top:${top}px;font-size:13px;font-weight:600;color:var(--ink3)">Last 18 weeks</div>`;
+  let seed = 7;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let wk = 0; wk < 18; wk++) for (let d = 0; d < 7; d++) {
+    const r = rnd(), lvl = wk === 17 && d > 6 ? -1 : r < .25 ? 0 : r < .5 ? .35 : r < .8 ? .65 : 1;
+    html += `<div class="abs" style="left:${32 + wk * 17.4}px;top:${top + 26 + d * 17.4}px;width:13px;height:13px;border-radius:4px;background:${lvl <= 0 ? 'var(--control)' : `rgba(224,224,224,${lvl})`}"></div>`;
+  }
+  return html;
+}
+function stats(top) {
+  return [['Current', '12'], ['Longest', '21'], ['Words', '214']].map(([l, v], i) =>
+    `<div class="abs" style="left:${32 + i * 104}px;width:100px;top:${top}px"><div style="font-size:13px;font-weight:600;color:var(--ink3)">${l}</div>
+      <div class="num" style="font-size:34px;margin-top:2px">${v}</div></div>`).join('');
+}
+function badge(o, x, y, n, label, earned) {
+  const r = o.badge === 'circle' ? '50%' : '24px';
+  const shape = o.badge === 'bare'
+    ? `<div class="abs num" style="left:${x}px;top:${y}px;width:88px;height:80px;display:grid;place-items:center;font-size:40px;color:${earned ? 'var(--ink)' : 'var(--ink5)'}">${n}</div>`
+    : `<div class="abs num" style="left:${x + 4}px;top:${y}px;width:80px;height:80px;border-radius:${r};background:${earned ? 'var(--ink)' : 'var(--control)'};display:grid;place-items:center;font-size:30px;color:${earned ? 'var(--page)' : 'var(--ink4)'}">${n}</div>`;
+  return shape + `<div class="abs" style="left:${x - 6}px;width:100px;top:${y + 88}px;text-align:center;font-size:12px;font-weight:600;color:${earned ? 'var(--ink3)' : 'var(--ink5)'}">${label}</div>`;
+}
+function miles(o, top) {
+  const g = (t, y, items) => `<div class="abs" style="left:32px;top:${y}px;font-size:13px;font-weight:600;color:var(--ink3)">${t}</div>` +
+    items.map(([n, l, e], i) => badge(o, 40 + i * 104, y + 26, n, l, e)).join('');
+  return g('Words saved', top, [[10, '10 words', 1], [50, '50 words', 1], [100, '100 words', 1]]) +
+    g('', top + 132, [[250, '250 words', 0], [500, '500 words', 0], ['1k', '1,000 words', 0]]) +
+    g('Days in a row', top + 280, [[7, 'A week', 1], [30, 'A month', 0], [100, '100 days', 0]]);
+}
+
+function streakScreen(o) {
+  const behind = `<div class="fog">${doneScreen({ strip: 'card', mark: o.mark })}</div>`;
+  const top = 96, tabsTop = o.tabs === 'top';
+  let body = '';
+  const y0 = tabsTop ? 100 : 44;
+  if (tabsTop) body += `<div class="abs" style="left:24px;top:34px;display:flex;gap:6px">${[['streak', 'Streak'], ['miles', 'Milestones']].map(([id, l]) =>
+    `<div style="height:48px;padding:0 18px;border-radius:16px;display:flex;align-items:center;font-size:24px;font-weight:800;letter-spacing:-.6px;${o.page === id ? 'background:var(--control);color:var(--ink)' : 'color:var(--ink4)'}">${l}</div>`).join('')}</div>`;
+  else body += `<div class="abs" style="left:0;right:0;top:28px;text-align:center;font-size:20px;font-weight:700">${o.page === 'streak' ? 'Streak' : 'Milestones'}</div>`;
+  if (o.page === 'miles') body += miles(o, y0 + 30);
+  else if (o.sheet === 'big') {
+    body += `<div class="abs num" style="left:32px;top:${y0 + 18}px;font-size:88px;letter-spacing:-3px;line-height:1">12</div>
+      <div class="abs word" style="left:${32 + 128}px;top:${y0 + 50}px;font-size:28px;letter-spacing:-.6px;color:var(--ink3)">days in a row</div>
+      <div class="abs" style="left:32px;top:${y0 + 118}px;font-size:17px;font-weight:600;color:var(--ink4)">Longest 21 · 214 words saved</div>` + monthGrid(o.mark, y0 + 176);
+  } else if (o.sheet === 'heat') body += stats(y0 + 26) + heat(y0 + 130);
+  else body += stats(y0 + 26) + monthGrid(o.mark, y0 + 130);
+  const tabs = tabsTop ? '' : `<div class="abs" style="left:0;right:0;bottom:36px;display:flex;justify-content:center;gap:4px">${[['streak', 'Streak'], ['miles', 'Milestones']].map(([id, l]) =>
+    `<div style="height:44px;padding:0 20px;border-radius:999px;display:flex;align-items:center;font-size:16px;font-weight:600;${o.page === id ? 'background:var(--control);color:var(--ink)' : 'color:var(--ink4)'}">${l}</div>`).join('')}</div>`;
+  return behind + `<div class="status">9:41</div><div class="sheet" style="top:${top}px"><div class="grab"></div>${body}${tabs}</div>`;
+}
+
+const phone = html => `<div class="pw"><div class="scr">${html}</div></div>`;
+const btns = key => OPTS[key].map(([id, l]) => `<button class="tg" data-k="${key}" data-v="${id}" aria-pressed="${state[key] === id}">${l}</button>`).join('');
+const part = (key, label) => `<div class="part"><div class="lab">${label}</div><div class="seg">${btns(key)}</div>${OPTS[key][0][2] !== '' ? `<div class="note">${OPTS[key].find(x => x[0] === state[key])[2]}</div>` : ''}</div>`;
+const sec = (id, title, hint, today, prop, parts) => {
+  document.getElementById(id).innerHTML = `<div class="pair">${today ? `<div class="col"><div class="cap">Today</div>${phone(today)}</div>` : ''}
+    <div class="col"><div class="cap">${today ? 'Proposal' : 'New'}</div>${phone(prop)}</div></div>
+    <div class="side"><h2>${title}</h2><div class="hint">${hint}</div>${parts}</div>`;
+};
+
+function render() {
+  sec('quiz', 'Quiz', 'Answers and the space under them.', quizScreen({ ...TODAY, qstate: state.qstate }), quizScreen(state),
+    part('answers', 'Answers') + part('corners', 'Corners') + part('qstate', 'Show'));
+  sec('done', 'Done for now', 'The end of a session: what you did this week, and what comes tomorrow.', doneScreen({ ...TODAY, mark: state.mark }), doneScreen(state),
+    part('strip', 'Days') + (state.strip === 'today' ? '' : part('mark', 'Day marks')));
+  sec('streak', 'Streak sheet', 'New. Opens from the row of days. Today there is no such page.', null, streakScreen(state),
+    part('page', 'Page') + (state.page === 'streak' ? part('sheet', 'Layout') : part('badge', 'Badges')) + part('tabs', 'Tabs') + (state.page === 'streak' && state.sheet !== 'heat' ? part('mark', 'Day marks') : ''));
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-k]');
+  if (b) { state[b.dataset.k] = b.dataset.v; render(); return; }
+  if (e.target.id === 'moreBtn') {
+    const ul = document.getElementById('ideas'); ul.hidden = !ul.hidden;
+    e.target.setAttribute('aria-expanded', String(!ul.hidden));
+  }
+});
+render();
+</script>
+</body>
+</html>
