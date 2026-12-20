@@ -37,19 +37,26 @@ enum SenseRanker {
         let current = senses.filter { !isOutOfUse($0, tags: tags) && !isNoise($0) }
         let pool = current.isEmpty ? senses : current
 
-        var distinct: [Sense] = []
-        for sense in pool where !distinct.contains(where: { isDuplicate($0, sense) }) {
-            distinct.append(sense)
-        }
-
-        let main = distinct[0].partOfSpeech.lowercased()
-        let mainSenses = distinct.filter { $0.partOfSpeech.lowercased() == main }
+        var distinct = Distinct(pool)
+        let main = distinct.pos[0]
         var firstOfOthers: [Sense] = []
         var seenPOS: Set<String> = [main]
-        for s in distinct where seenPOS.insert(s.partOfSpeech.lowercased()).inserted { firstOfOthers.append(s) }
-        var chosen = Array(mainSenses.prefix(firstOfOthers.isEmpty ? limit : limit - 1))
+        for i in pool.indices where !seenPOS.contains(distinct.pos[i]) {
+            guard distinct.contains(i) else { continue }
+            seenPOS.insert(distinct.pos[i])
+            firstOfOthers.append(pool[i])
+        }
+        var chosen: [Sense] = []
+        let mainLimit = firstOfOthers.isEmpty ? limit : limit - 1
+        for i in pool.indices where distinct.pos[i] == main {
+            guard chosen.count < mainLimit else { break }
+            if distinct.contains(i) { chosen.append(pool[i]) }
+        }
         chosen += firstOfOthers.prefix(limit - chosen.count)
-        for s in distinct where chosen.count < limit && !chosen.contains(s) { chosen.append(s) }
+        for i in pool.indices {
+            guard chosen.count < limit else { break }
+            if distinct.contains(i), !chosen.contains(pool[i]) { chosen.append(pool[i]) }
+        }
 
         var shown: [Sense] = [], hidden: [Sense] = []
         for s in senses {
@@ -101,15 +108,69 @@ enum SenseRanker {
         return best.flatMap { overlap(w, $0.words) >= 0.5 ? $0 : nil }
     }
 
-    private static func isDuplicate(_ a: Sense, _ b: Sense) -> Bool {
+    private static func wordingDuplicate(_ a: Sense, _ b: Sense) -> Bool? {
         if a.definition == b.definition { return true }
         guard a.partOfSpeech.lowercased() == b.partOfSpeech.lowercased() else { return false }
         let wa = contentWords(a.definition), wb = contentWords(b.definition)
         if overlap(wa, wb) >= duplicateOverlap { return true }
         let small = wa.count <= wb.count ? wa : wb, big = wa.count <= wb.count ? wb : wa
         if !small.isEmpty, Double(small.intersection(big).count) / Double(small.count) >= 0.8 { return true }
-        guard let embedding else { return false }
-        return embedding.distance(between: a.definition, and: b.definition) < duplicateDistance
+        return nil
+    }
+
+    private struct Distinct {
+        let pool: [Sense]
+        let pos: [String]
+        private var known: [Bool?]
+        private var vectors: [Int: [Double]?] = [:]
+
+        init(_ pool: [Sense]) {
+            self.pool = pool
+            pos = pool.map { $0.partOfSpeech.lowercased() }
+            known = Array(repeating: nil, count: pool.count)
+        }
+
+        mutating func contains(_ i: Int) -> Bool {
+            if let k = known[i] { return k }
+            var result = true
+            for j in 0..<i where pos[j] == pos[i] || pool[j].definition == pool[i].definition {
+                if contains(j), duplicate(j, i) {
+                    result = false
+                    break
+                }
+            }
+            known[i] = result
+            return result
+        }
+
+        private mutating func duplicate(_ a: Int, _ b: Int) -> Bool {
+            if let decided = SenseRanker.wordingDuplicate(pool[a], pool[b]) { return decided }
+            guard let distance = distance(a, b) else { return false }
+            return distance < SenseRanker.duplicateDistance
+        }
+
+        private mutating func distance(_ a: Int, _ b: Int) -> Double? {
+            guard let embedding = SenseRanker.embedding else { return nil }
+            if let va = vector(a), let vb = vector(b), va.count == vb.count {
+                var dot = 0.0, na = 0.0, nb = 0.0
+                for (x, y) in zip(va, vb) {
+                    dot += x * y
+                    na += x * x
+                    nb += y * y
+                }
+                if na > 0, nb > 0 {
+                    return (2 * max(0, 1 - dot / (na * nb).squareRoot())).squareRoot()
+                }
+            }
+            return embedding.distance(between: pool[a].definition, and: pool[b].definition)
+        }
+
+        private mutating func vector(_ i: Int) -> [Double]? {
+            if let cached = vectors[i] { return cached }
+            let v = SenseRanker.embedding?.vector(for: pool[i].definition)
+            vectors[i] = .some(v)
+            return v
+        }
     }
 
     private static let embedding = NLEmbedding.sentenceEmbedding(for: .english)
