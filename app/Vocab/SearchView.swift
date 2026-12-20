@@ -429,7 +429,7 @@ struct SearchView: View {
             MicWaveGlyph(dictation: dictation, reduceMotion: reduceMotion)
                 .foregroundStyle(on ? Color.black : Color.ink)
                 .frame(width: 44, height: 44)
-                .background(on ? Color.ink3 : Theme.control, in: Circle())
+                .background(on ? Color.ink : Theme.control, in: Circle())
                 .animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.3), value: on)
         }
         .buttonStyle(PressStyle())
