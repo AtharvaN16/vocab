@@ -43,6 +43,7 @@ struct FanEditor: View {
     private static let rowHeight: CGFloat = 44
     private static let key = Theme.headerKey
     private static let edge: CGFloat = 24
+    private static let removeInset: CGFloat = 28
     private static let swap = Animation.strongEaseOut(0.2)
     private static let morph = Animation.strongEaseOut(0.32)
 
@@ -335,59 +336,74 @@ struct FanEditor: View {
 
     private var bottomRow: some View {
         let on = !selection.isEmpty
+        let rowWidth = layout.size.width - layout.left - Self.edge
+        let pillWidth = max(120, rowWidth - Self.key - 8 - 2 * Self.removeInset)
         return HStack(spacing: 8) {
-            if on, collection != nil {
-                Button(action: remove) {
-                    Text("Remove \(shownCount.formatted())")
-                        .font(.headline.monospacedDigit())
-                        .contentTransition(.numericText(value: Double(shownCount)))
-                        .foregroundStyle(Theme.page)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: Self.key)
-                        .background(Color.ink, in: Capsule())
-                        .contentShape(Capsule())
+            if collection != nil {
+                if on {
+                    removeButton
+                        .frame(width: pillWidth)
+                        .transition(Self.pop(anchor: .center, scale: 0.96, delay: 0, reduce: reduceMotion))
+                    trashKey
+                        .transition(Self.pop(anchor: .center, scale: 0.88, delay: 0.05, reduce: reduceMotion))
                 }
-                .buttonStyle(PressStyle(pressedScale: 0.98))
-                .accessibilityLabel("Remove \(countLabel) from \(editScope.title)")
-                .transition(Self.pop(anchor: .center, scale: 0.96, delay: 0, reduce: reduceMotion))
             } else {
                 Spacer(minLength: 0)
-            }
-            if on {
-                Group {
-                    if collection != nil {
-                        Button { pendingDelete = selectedWords } label: {
-                            trash
-                                .frame(width: Self.key, height: Self.key)
-                                .background(Theme.deleteSolid, in: Circle())
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(PressStyle())
-                    } else {
-                        Button { pendingDelete = selectedWords } label: {
-                            HStack(spacing: 8) {
-                                trash
-                                Text("Delete").font(.headline)
-                            }
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 22)
-                            .frame(height: Self.key)
-                            .background(Theme.deleteSolid, in: Capsule())
-                            .contentShape(Capsule())
-                        }
-                        .buttonStyle(PressStyle(pressedScale: 0.97))
-                    }
+                if on {
+                    deleteCapsule
+                        .transition(Self.pop(anchor: .trailing, scale: 0.88, delay: 0, reduce: reduceMotion))
                 }
-                .accessibilityLabel("Delete \(countLabel) from the app")
-                .transition(Self.pop(anchor: collection != nil ? .center : .trailing, scale: 0.88,
-                                     delay: collection != nil ? 0.05 : 0, reduce: reduceMotion))
             }
         }
+        .frame(maxWidth: .infinity, alignment: collection != nil ? .center : .trailing)
+        .offset(x: collection != nil ? (Self.edge - layout.left) / 2 : 0)
         .animation(.strongEaseOut(0.3), value: on)
         .animation(.strongEaseOut(0.2), value: shownCount)
-        .frame(width: layout.size.width - layout.left - Self.edge)
+        .frame(width: rowWidth)
         .onChange(of: selection.count, initial: true) { _, n in if n > 0 { shownCount = n } }
+    }
+
+    private var removeButton: some View {
+        Button(action: remove) {
+            Text("Remove \(shownCount.formatted())")
+                .font(.headline.monospacedDigit())
+                .contentTransition(.numericText(value: Double(shownCount)))
+                .foregroundStyle(Theme.page)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.key)
+                .background(Color.ink, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PressStyle(pressedScale: 0.98))
+        .accessibilityLabel("Remove \(countLabel) from \(editScope.title)")
+    }
+
+    private var trashKey: some View {
+        Button { pendingDelete = selectedWords } label: {
+            trash
+                .frame(width: Self.key, height: Self.key)
+                .background(Theme.deleteSolid, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("Delete \(countLabel) from the app")
+    }
+
+    private var deleteCapsule: some View {
+        Button { pendingDelete = selectedWords } label: {
+            HStack(spacing: 8) {
+                trash
+                Text("Delete").font(.headline)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 22)
+            .frame(height: Self.key)
+            .background(Theme.deleteSolid, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(PressStyle(pressedScale: 0.97))
+        .accessibilityLabel("Delete \(countLabel) from the app")
     }
 
     private static func pop(anchor: UnitPoint, scale: CGFloat, delay: Double, reduce: Bool) -> AnyTransition {
