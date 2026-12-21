@@ -462,6 +462,20 @@ private struct StackPageBody<Face: View>: View, Animatable {
 
             if moving { morph(pc: pc, names: names) }
 
+            if editor.recoloring != nil {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .ignoresSafeArea()
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { _ in
+                        guard editor.recoloring != nil else { return }
+                        editor.recoloring = nil
+                    })
+                    .accessibilityElement()
+                    .accessibilityLabel("Close colours")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { editor.recoloring = nil }
+            }
+
             topFade
                 .opacity(reduceMotion ? pc : StackZoom.window(0.05, 0.5, pc))
                 .allowsHitTesting(false)
