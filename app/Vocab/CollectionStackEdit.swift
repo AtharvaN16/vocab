@@ -373,10 +373,11 @@ struct StackEditBar: View {
                 } label: {
                     CollectionMark(color: color, size: Self.gem)
                         .scaleEffect(on ? Self.chosenGrow : 1)
-                        .frame(width: Self.ring, height: Self.ring)
+                        .frame(width: Self.gem, height: Self.gem)
                         .overlay {
                             Circle()
                                 .strokeBorder(Color.ink, lineWidth: 3)
+                                .frame(width: Self.ring, height: Self.ring)
                                 .scaleEffect(on || reduceMotion ? 1 : 0.8)
                                 .opacity(on ? 1 : 0)
                         }
