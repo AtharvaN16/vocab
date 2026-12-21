@@ -74,6 +74,7 @@ struct WordDetailView: View {
     @State private var stackFrame: CGRect = .zero
     @State private var meaningPage: [String: Int] = [:]
     @State private var edgeScrub: CGFloat?
+    @State private var edgePeek = StackPeek()
     @State private var meaningDrag: CGFloat = 0
     @State private var meaningExit: CGFloat = 0
     private var usesStack: Bool { pageStyleRaw == WordPageStyle.stackEdge.rawValue && !editing }
@@ -153,7 +154,7 @@ struct WordDetailView: View {
         .overlay {
             if usesEdge && stackFrame.height > 0 {
                 EdgePill(items: list.map(\.title),
-                         current: index, card: stackFrame, hold: $edgeHold, scrub: $edgeScrub) { pickStacked($0) }
+                         current: index, card: stackFrame, hold: $edgeHold, scrub: $edgeScrub, peek: edgePeek) { pickStacked($0) }
                     .ignoresSafeArea()
             }
         }
@@ -1980,12 +1981,12 @@ struct WordDetailView: View {
         let shown = list[index]
         let pages = meanings(shown).count
         return CardStack(count: list.count, current: index, onPick: { pickStacked($0) }, paged: pages > 1,
-                         scrub: usesEdge ? edgeScrub : nil,
+                         scrub: usesEdge ? edgeScrub : nil, peek: usesEdge ? edgePeek : nil,
                          onSwipeX: { dragMeaning(shown.id, pages, $0) },
                          onSwipeXEnd: { endMeaning(shown.id, pages, $0, $1) },
-                         onTap: { pickMeaning(shown.id, ((meaningPage[shown.id] ?? 0) + 1) % max(1, pages)) }) { i in
+                         onTap: { pickMeaning(shown.id, ((meaningPage[shown.id] ?? 0) + 1) % max(1, pages)) }) { i, shift in
             let n = meanings(list[i]).count
-            SectionCard(scrollable: false, fogged: focusing, footer: n > 1 ? meaningFooter(list[i].id, n) : nil) {
+            SectionCard(shift: shift, fogged: focusing, footer: n > 1 ? meaningFooter(list[i].id, n) : nil) {
                 if n > 1 { pagedPage(list[i]) } else { page(list[i]) }
             }
         }
@@ -2029,9 +2030,9 @@ struct WordDetailView: View {
     }
 
     private func meaningFooter(_ id: String, _ count: Int) -> AnyView {
-        AnyView(NumberPager(count: count, current: min(meaningPage[id] ?? 0, count - 1)) { pickMeaning(id, $0) }
-            .padding(.leading, 8)
-            .padding(.bottom, 4)
+        AnyView(SectionDots(titles: (1...count).map { "Meaning \($0)" },
+                            current: min(meaningPage[id] ?? 0, count - 1)) { pickMeaning(id, $0) }
+            .padding(.leading, 1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .modifier(quiet(focusing)))
     }
@@ -2869,6 +2870,7 @@ private struct SmallAction: View {
 
 private struct SectionCard<Content: View>: View {
     var scrollable = true
+    var shift: CGFloat? = nil
     var fogged = false
     var footer: AnyView? = nil
     @ViewBuilder let content: Content
@@ -2876,63 +2878,102 @@ private struct SectionCard<Content: View>: View {
     @State private var below: CGFloat = 0
     @State private var height: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
+    @State private var contentHeight: CGFloat = 0
     @Environment(\.fogPace) private var pace
     private static var footerGap: CGFloat { 14 }
     private var footerSpace: CGFloat { footer == nil ? 0 : footerHeight + Self.footerGap }
     private static var inset: CGFloat { 16 }
     private static var top: CGFloat { 22 }
     private static var bottom: CGFloat { 16 }
-    private static var topFade: CGFloat { 36 }
-    private static var bottomFade: CGFloat { 64 }
 
     private struct Edges: Equatable { var above: CGFloat; var below: CGFloat }
 
+    private var fill: CGFloat { max(0, height - Self.top - Self.bottom - footerSpace) }
+    private var limit: CGFloat { max(0, (contentHeight - fill).rounded()) }
+
     var body: some View {
-        let fill = max(0, height - Self.top - Self.bottom - footerSpace)
-        ScrollView(.vertical) {
-            content
-                .padding(.horizontal, Self.inset)
-                .frame(maxWidth: .infinity, minHeight: fill, alignment: .topLeading)
-                .animation(.strongEaseOut(0.25), value: fill)
+        core
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .modifier(CardFade(above: shift.map { max(0, -$0) } ?? above,
+                               below: shift.map { max(0, limit + $0) } ?? below,
+                               footer: footer == nil ? 0 : footerSpace + Self.bottom))
+            .overlay(alignment: .bottom) {
+                if let footer {
+                    footer
+                        .padding(.horizontal, Self.inset)
+                        .padding(.bottom, Self.bottom)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
+                }
+            }
+            .background {
+                Theme.cardShape.fill(Theme.editCard)
+                    .fogged(fogged, pace)
+                    .animation(pace.animation(fogged), value: fogged)
+            }
+    }
+
+    @ViewBuilder private var core: some View {
+        if let shift {
+            Color.clear
+                .overlay(alignment: .top) {
+                    content
+                        .padding(.horizontal, Self.inset)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                        .frame(maxWidth: .infinity, minHeight: fill, alignment: .topLeading)
+                        .padding(.top, Self.top)
+                        .offset(y: shift)
+                }
+                .preference(key: CardScrollLimit.self, value: limit)
+        } else {
+            ScrollView(.vertical) {
+                content
+                    .padding(.horizontal, Self.inset)
+                    .frame(maxWidth: .infinity, minHeight: fill, alignment: .topLeading)
+                    .animation(.strongEaseOut(0.25), value: fill)
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+            .environment(\.isScrollEnabled, scrollable)
+            .contentMargins(.top, Self.top, for: .scrollContent)
+            .contentMargins(.bottom, Self.bottom + footerSpace, for: .scrollContent)
+            .onScrollGeometryChange(for: Edges.self) { g in
+                let above = g.visibleRect.minY + g.contentInsets.top
+                let below = g.contentSize.height + g.contentInsets.bottom - g.visibleRect.maxY
+                return Edges(above: (max(0, above) * 2).rounded() / 2, below: (max(0, below) * 2).rounded() / 2)
+            } action: { _, e in
+                above = e.above
+                below = e.below
+            }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize, axes: .vertical)
-        .environment(\.isScrollEnabled, scrollable)
-        .contentMargins(.top, Self.top, for: .scrollContent)
-        .contentMargins(.bottom, Self.bottom + footerSpace, for: .scrollContent)
-        .onScrollGeometryChange(for: Edges.self) { g in
-            let above = g.visibleRect.minY + g.contentInsets.top
-            let below = g.contentSize.height + g.contentInsets.bottom - g.visibleRect.maxY
-            return Edges(above: (max(0, above) * 2).rounded() / 2, below: (max(0, below) * 2).rounded() / 2)
-        } action: { _, e in
-            above = e.above
-            below = e.below
-        }
-        .mask {
+    }
+}
+
+private struct CardFade: ViewModifier, Animatable {
+    var above: CGFloat
+    var below: CGFloat
+    var footer: CGFloat
+    private static var topFade: CGFloat { 36 }
+    private static var bottomFade: CGFloat { 64 }
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(above, below) }
+        set { above = newValue.first; below = newValue.second }
+    }
+
+    func body(content: Content) -> some View {
+        content.mask {
             VStack(spacing: 0) {
                 LinearGradient(stops: Self.stops(min(1, above / 24), fromTop: true), startPoint: .top, endPoint: .bottom)
                     .frame(height: Self.topFade)
                 Rectangle()
                 LinearGradient(stops: Self.stops(min(1, below / 24), fromTop: false), startPoint: .top, endPoint: .bottom)
                     .frame(height: Self.bottomFade)
-                if footer != nil {
-                    Color.clear.frame(height: footerSpace + Self.bottom)
+                if footer > 0 {
+                    Color.clear.frame(height: footer)
                 }
             }
-        }
-        .overlay(alignment: .bottom) {
-            if let footer {
-                footer
-                    .padding(.horizontal, Self.inset)
-                    .padding(.bottom, Self.bottom)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
-            }
-        }
-        .background {
-            Theme.cardShape.fill(Theme.editCard)
-                .fogged(fogged, pace)
-                .animation(pace.animation(fogged), value: fogged)
         }
     }
 
@@ -2975,50 +3016,6 @@ private struct MeaningPages: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-    }
-}
-
-private struct NumberPager: View {
-    let count: Int
-    let current: Int
-    var onPick: (Int) -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private static let cell: CGFloat = 28
-    private static let gap: CGFloat = 2
-
-    var body: some View {
-        ZStack(alignment: .leading) {
-            Capsule()
-                .fill(Theme.cardControl)
-                .frame(width: Self.cell, height: Self.cell)
-                .offset(x: CGFloat(current) * (Self.cell + Self.gap))
-                .animation(reduceMotion ? nil : .drawer(0.26), value: current)
-            HStack(spacing: Self.gap) {
-                ForEach(0..<count, id: \.self) { k in
-                    Button { onPick(k) } label: {
-                        Text("\(k + 1)")
-                            .font(.system(size: 14, weight: .bold))
-                            .monospacedDigit()
-                            .foregroundStyle(k == current ? Color.ink : Color.ink4)
-                            .animation(.strongEaseOut(0.2), value: current)
-                            .frame(width: Self.cell, height: Self.cell)
-                            .contentShape(Rectangle().inset(by: -8))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Meaning")
-        .accessibilityValue("\(current + 1) of \(count)")
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: if current < count - 1 { onPick(current + 1) }
-            case .decrement: if current > 0 { onPick(current - 1) }
-            @unknown default: break
-            }
-        }
     }
 }
 
