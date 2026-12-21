@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestures · Pages</title>
+<style>
+:root { --out: cubic-bezier(0.23, 1, 0.32, 1); --sheet: #1c1c1c; --ink: #f5f5f5; --ink3: #999; --ink5: #424242; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--sheet); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.pager { position: relative; overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; padding: 24px 0 64px; }
+.track { display: flex; will-change: transform; }
+.pg { flex: none; width: 100%; display: flex; flex-direction: column; align-items: center; }
+video { height: 600px; aspect-ratio: 720 / 1500; display: block; pointer-events: none; }
+h3 { margin: 18px 0 4px; font-size: 28px; font-weight: 700; letter-spacing: -.3px; }
+p { margin: 0; font-size: 17px; color: var(--ink3); }
+.dots { position: absolute; left: 0; right: 0; bottom: 24px; display: flex; justify-content: center; gap: 8px; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink5); transition: background-color .25s var(--out); cursor: pointer; }
+.dots i.on { background: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .track { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="pager" id="pager"><div class="track" id="track"></div><div class="dots" id="dots"></div></div>
+<script>
+const G = [
+  ['next', 'Swipe', 'Left or right for the next word.'],
+  ['ask', 'Swipe up', 'To ask AI about the word.'],
+  ['collect', 'Pull down', 'To keep it in a collection.'],
+  ['hold', 'Hold', 'To favorite or delete it.'],
+  ['count', 'Hold the count', 'To search through the collection.'],
+  ['pinch', 'Pinch', 'To see your collections.'],
+];
+const pager = document.getElementById('pager'), track = document.getElementById('track'), dots = document.getElementById('dots');
+const vids = G.map(([k, t, l], i) => {
+  const pg = document.createElement('div'); pg.className = 'pg';
+  pg.innerHTML = `<video src="video/${k}.mp4" muted loop playsinline preload="auto"></video><h3>${t}</h3><p>${l}</p>`;
+  track.appendChild(pg);
+  const d = document.createElement('i'); d.onclick = () => go(i); dots.appendChild(d);
+  return pg.querySelector('video');
+});
+let cur = 0, drag = null;
+const W = () => pager.clientWidth;
+function place(x, anim) { track.style.transition = anim ? 'transform .45s var(--out)' : 'none'; track.style.transform = `translateX(${x}px)`; }
+function go(i) {
+  cur = Math.max(0, Math.min(G.length - 1, i));
+  place(-cur * W(), true);
+  [...dots.children].forEach((d, j) => d.className = j === cur ? 'on' : '');
+  vids.forEach((v, j) => { if (j === cur) { v.currentTime = 0; v.play().catch(() => {}); } else v.pause(); });
+}
+pager.addEventListener('pointerdown', e => { drag = { x: e.clientX, dx: 0 }; pager.setPointerCapture(e.pointerId); });
+pager.addEventListener('pointermove', e => { if (!drag) return; let dx = e.clientX - drag.x; if ((cur === 0 && dx > 0) || (cur === G.length - 1 && dx < 0)) dx *= .3; drag.dx = dx; place(-cur * W() + dx, false); });
+const end = () => { if (!drag) return; const dx = drag.dx; drag = null; go(cur + (dx < -60 ? 1 : dx > 60 ? -1 : 0)); };
+pager.addEventListener('pointerup', end); pager.addEventListener('pointercancel', end);
+addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(cur + 1); if (e.key === 'ArrowLeft') go(cur - 1); });
+addEventListener('resize', () => place(-cur * W(), false));
+go(0);
+</script>
+</body>
+</html>

@@ -20,6 +20,7 @@ struct AskView: View {
     var minimumWait = 0.0
     var underlap: CGFloat = 0
     var underEdge: CGFloat = 0
+    var lesson = false
 
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
     @AppStorage(AIConfig.providerKey) private var aiProvider = Provider.openai.rawValue
@@ -329,6 +330,9 @@ struct AskView: View {
             }
             .ignoresSafeArea(.container, edges: .bottom)
             composer
+                .opacity(lesson ? 0 : 1)
+                .allowsHitTesting(!lesson)
+                .accessibilityHidden(lesson)
                 .padding(.horizontal, 16)
                 .contentShape(Rectangle())
                 .background(alignment: .top) {
@@ -448,6 +452,7 @@ struct AskView: View {
     private var presetList: some View {
         VStack(spacing: 26) {
             if let subject { subjectHeading(subject) }
+            if lesson { lessonHeading }
             ForEach(Array(presets.enumerated()), id: \.element) { i, p in
                 let exit = exitMotion(for: i)
                 let rise = Self.arrivalRise[min(i, 3)]
@@ -473,13 +478,28 @@ struct AskView: View {
                 .blur(radius: keyboardHidesPresets && !reduceMotion ? 6 : 0)
                 .offset(y: keyboardHidesPresets && !reduceMotion ? rise : 0)
                 .animation(keyboardWave(for: i), value: keyboardHidesPresets)
+                .opacity(lesson ? 0 : 1)
+                .accessibilityHidden(lesson)
             }
         }
         .padding(.horizontal, 20)
-        .allowsHitTesting(!exiting && !keyboardHidesPresets)
+        .allowsHitTesting(!exiting && !keyboardHidesPresets && !lesson)
         .onChange(of: focused, initial: true) { _, keyboardUp in
             if keyboardUp { keyboardHidesPresets = true } else if !sendingFromKeyboard { keyboardHidesPresets = false }
         }
+    }
+
+    private var lessonHeading: some View {
+        Text("Pull down to go back to the deck.")
+            .font(.system(size: 24, weight: .semibold))
+            .foregroundStyle(.ink)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.bottom, 10)
+            .opacity(presetsIn > 0 ? 1 : 0)
+            .blur(radius: presetsIn > 0 || reduceMotion ? 0 : 6)
+            .offset(y: presetsIn > 0 || reduceMotion ? 0 : Self.arrivalRise[0])
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func subjectHeading(_ subject: String) -> some View {
@@ -667,11 +687,12 @@ struct AskView: View {
                 .onChange(of: question, initial: true) { fitField() }
                 .onChange(of: fieldWidth) { fitField() }
                 .onSubmit { ask(question) }
+                .disabled(lesson)
                 .padding(.horizontal, 8)
                 .padding(.top, 6)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .contentShape(Rectangle())
-                .onTapGesture { focused = true }
+                .onTapGesture { if !lesson { focused = true } }
 
             HStack(spacing: 12) {
 
@@ -687,6 +708,7 @@ struct AskView: View {
                         .animation(.strongEaseOut(0.15), value: dictation.isRecording)
                 }
                 .buttonStyle(PressStyle())
+                .disabled(lesson)
                 .accessibilityLabel(dictation.isRecording ? "Stop dictation" : "Dictate")
 
                 Spacer(minLength: 0)
@@ -721,7 +743,7 @@ struct AskView: View {
                         .animation(.strongEaseOut(0.15), value: canSend)
                 }
                 .buttonStyle(PressStyle())
-                .disabled(!canSend)
+                .disabled(!canSend || lesson)
                 .accessibilityLabel("Send")
             }
             .overlay {
@@ -835,7 +857,7 @@ struct AskView: View {
 
     private func ask(_ raw: String, fresh: Bool = false) {
         let label = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !label.isEmpty else { return }
+        guard !label.isEmpty, !lesson else { return }
         let q = spelledOut(label)
         askCount += 1
         arrival?.cancel()
@@ -1538,9 +1560,10 @@ struct AskPanel: View, Equatable {
     var minimumWait = 0.0
     var underlap: CGFloat = 0
     var underEdge: CGFloat = 0
+    var lesson = false
 
     static func == (a: Self, b: Self) -> Bool {
-        a.word == b.word && a.subject == b.subject && a.opening == b.opening
+        a.word == b.word && a.subject == b.subject && a.opening == b.opening && a.lesson == b.lesson
             && a.revealed == b.revealed && a.warm == b.warm && a.clearBackground == b.clearBackground
     }
 
@@ -1549,7 +1572,8 @@ struct AskPanel: View, Equatable {
                 revealed: revealed, opening: opening, onPick: onPick, warm: warm,
                 clearBackground: clearBackground, onThinking: onThinking, onDictation: onDictation,
                 onSettled: onSettled, onAddKey: onAddKey,
-                onFocus: onFocus, minimumWait: minimumWait, underlap: underlap, underEdge: underEdge)
+                onFocus: onFocus, minimumWait: minimumWait, underlap: underlap, underEdge: underEdge,
+                lesson: lesson)
             .id(word?.text ?? subject.map { "about:" + $0 } ?? "")
     }
 }

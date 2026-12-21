@@ -14,7 +14,7 @@ struct MenuView: View {
     @AppStorage(AIConfig.providerKey) private var aiProvider = Provider.openai.rawValue
     @AppStorage(AIConfig.revisionKey) private var aiRevision = 0
 
-    private enum Page { case menu, models }
+    private enum Page { case menu, models, gestures }
     @State private var catalog = ModelCatalog()
     @State private var modelQuery = ""
     @State private var page = Page.menu
@@ -28,6 +28,7 @@ struct MenuView: View {
             switch page {
             case .menu: menu.transition(.blurFade)
             case .models: modelsPage.transition(.blurFade)
+            case .gestures: GesturesPage { page = .menu }.transition(.blurFade)
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -40,13 +41,21 @@ struct MenuView: View {
 
     private var menu: some View {
         sheetPage {
-            Button(action: openCollections) {
-                MenuRow(title: "Collections", count: collections.count) {
-                    SectionMotif(kind: .collections, size: 36).frame(width: 24, height: 24)
-                } trailing: { chevron }
-                .background(Theme.row, in: Self.rowShape)
+            VStack(spacing: 8) {
+                Button(action: openCollections) {
+                    MenuRow(title: "Collections", count: collections.count) {
+                        SectionMotif(kind: .collections, size: 36).frame(width: 24, height: 24)
+                    } trailing: { chevron }
+                    .background(Theme.row, in: Self.rowShape)
+                }
+                .buttonStyle(PressStyle(pressedScale: 0.97))
+
+                Button { page = .gestures } label: {
+                    MenuRow(systemImage: "hand.draw", title: "Gestures") { chevron }
+                        .background(Theme.row, in: Self.rowShape)
+                }
+                .buttonStyle(PressStyle(pressedScale: 0.97))
             }
-            .buttonStyle(PressStyle(pressedScale: 0.97))
 
             section("Pronunciation") { speechAccentPicker }
 

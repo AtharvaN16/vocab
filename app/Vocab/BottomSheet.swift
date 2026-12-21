@@ -18,6 +18,11 @@ struct SheetPanDisabledKey: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
+struct SheetLockedKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 struct SheetPark {
     var revealed: Bool
     var pull: (CGFloat) -> Void
@@ -394,6 +399,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
     @State private var keyboard: CGFloat = 0
     @State private var keyboardFree = false
     @State private var panDisabled = false
+    @State private var locked = false
     @State private var closing: (travel: CGFloat, keyboard: CGFloat)?
     private let peek: CGFloat = 44
     private let gap: CGFloat = 12
@@ -442,6 +448,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
             Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture { isPresented = false }
+                .allowsHitTesting(!locked)
                 .accessibilityHidden(true)
 
             if parkable {
@@ -489,6 +496,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
             }
             .gesture(SheetPan(enabled: parkable && !panDisabled, onChanged: drag, onEnded: release))
             .onPreferenceChange(SheetPanDisabledKey.self) { panDisabled = $0 }
+            .onPreferenceChange(SheetLockedKey.self) { locked = $0 }
             .frame(maxWidth: .infinity, maxHeight: contentMaxHeight, alignment: .top)
             .fixedSize(horizontal: false, vertical: size == .small)
             .padding(.top, 24)
@@ -537,6 +545,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
                     .onEnded { release($0.translation.height, $0.velocity.height) }
             )
             .accessibilityAction(named: "Close") { isPresented = false }
+            .allowsHitTesting(!locked)
     }
 
     private func drag(_ t: CGFloat) {

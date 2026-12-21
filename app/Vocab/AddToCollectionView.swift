@@ -3,6 +3,7 @@ import SwiftData
 
 struct AddToCollectionView: View {
     let word: Word
+    var locked = false
 
     @Environment(\.modelContext) private var context
     @Environment(\.sheetDismiss) private var dismiss
@@ -16,6 +17,8 @@ struct AddToCollectionView: View {
     var body: some View {
         ZStack(alignment: .top) {
             switch step {
+            case .pick where locked:
+                LessonCollectPick()
             case .pick:
                 VStack(spacing: 0) {
                     grid.frame(maxHeight: .infinity, alignment: .top)
@@ -66,7 +69,7 @@ struct AddToCollectionView: View {
                 ForEach(collections) { c in
                     let selected = contains(c)
                     Button { toggle(c) } label: {
-                        CollectionRow(collection: c) {
+                        CollectionRow(name: c.name, count: c.words.count, favorite: c.isFavorites, color: c.color) {
                             Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                                 .font(.title3)
                                 .foregroundStyle(selected ? AnyShapeStyle(Color.ink) : AnyShapeStyle(Color.ink4))
@@ -116,6 +119,7 @@ struct AddToCollectionView: View {
     }
 
     private func toggle(_ c: WordCollection) {
+        guard !locked else { return }
         if contains(c) { word.collections.removeAll { $0.persistentModelID == c.persistentModelID } }
         else { word.collections.append(c) }
         toggles += 1
@@ -125,21 +129,24 @@ struct AddToCollectionView: View {
 }
 
 private struct CollectionRow<Trailing: View>: View {
-    let collection: WordCollection
+    let name: String
+    let count: Int
+    var favorite = false
+    let color: CollectionColor
     @ViewBuilder var trailing: () -> Trailing
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 12) {
             Group {
-                if collection.isFavorites {
+                if favorite {
                     CardHeart(size: 24, arriving: false, pink: true)
                 } else {
-                    CollectionMark(color: collection.color)
+                    CollectionMark(color: color)
                 }
             }
             .frame(width: 24)
-            CountedName(name: collection.name, count: collection.words.count)
+            CountedName(name: name, count: count)
             Spacer(minLength: 8)
             trailing()
         }
@@ -147,5 +154,111 @@ private struct CollectionRow<Trailing: View>: View {
         .frame(minHeight: 60)
         .padding(.vertical, typeSize.isAccessibilitySize ? 10 : 0)
         .contentShape(Rectangle())
+    }
+}
+
+private struct LessonCollectPick: View {
+    @Environment(\.sheetDismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let space = "lessonCollect"
+    @State private var selected = false
+    @State private var rowDown = false
+    @State private var doneDown = false
+    @State private var tick = 0
+    @State private var markFrame: CGRect = .zero
+    @State private var doneFrame: CGRect = .zero
+    @State private var finger = FingerPose(point: .zero, opacity: 0, scale: 1.15, down: 0)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                row
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+            }
+            .scrollDisabled(true)
+            .scrollIndicators(.hidden)
+            .sheetEdgeFade { SheetHeader(title: "Save to") }
+            .frame(maxHeight: .infinity, alignment: .top)
+            if selected { done.transition(.blurFade) }
+        }
+        .animation(.spring(duration: 0.3, bounce: 0), value: selected)
+        .coordinateSpace(.named(Self.space))
+        .overlay(alignment: .topLeading) {
+            FingerDot(down: finger.down)
+                .scaleEffect(finger.scale)
+                .opacity(finger.opacity)
+                .position(finger.point)
+                .accessibilityHidden(true)
+        }
+        .allowsHitTesting(false)
+        .preference(key: SheetLockedKey.self, value: true)
+        .sensoryFeedback(.selection, trigger: tick)
+        .task { await play() }
+    }
+
+    private var row: some View {
+        CollectionRow(name: DeckScope.lessons.title, count: LessonPlan.order.count, color: .sky) {
+            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                .font(.title3)
+                .foregroundStyle(selected ? AnyShapeStyle(Color.ink) : AnyShapeStyle(Color.ink4))
+                .contentTransition(.identity)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { markFrame = $0 }
+        }
+        .background(Theme.row, in: AddToCollectionView.rowShape)
+        .scaleEffect(rowDown ? 0.97 : 1)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var done: some View {
+        Text("Done")
+            .font(.headline)
+            .foregroundStyle(.ink)
+            .frame(maxWidth: .infinity)
+            .frame(height: 56)
+            .background { RaisedFace(shape: Capsule(), down: doneDown) }
+            .scaleEffect(doneDown ? 0.97 : 1)
+            .offset(y: doneDown ? 1 : 0)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { doneFrame = $0 }
+    }
+
+    private func play() async {
+        try? await Task.sleep(for: .seconds(LessonFingerScript.lead))
+        let mark = CGPoint(x: markFrame.midX, y: markFrame.midY)
+        finger.point = mark
+        withAnimation(.strongEaseOut(0.25)) { finger.opacity = 1; finger.scale = 1 }
+        guard await pause(0.25) else { return }
+        withAnimation(.spring(duration: 0.12, bounce: 0)) { finger.down = 1; finger.scale = 0.9; rowDown = true }
+        selected = true
+        tick += 1
+        guard await pause(0.15) else { return }
+        withAnimation(.spring(duration: 0.2, bounce: 0)) { finger.down = 0; finger.scale = 1; rowDown = false }
+        guard await pause(0.5) else { return }
+        let target = CGPoint(x: doneFrame.midX, y: doneFrame.midY)
+        if reduceMotion {
+            withAnimation(.strongEaseOut(0.2)) { finger.opacity = 0 }
+            guard await pause(0.2) else { return }
+            finger.point = target
+            withAnimation(.strongEaseOut(0.2)) { finger.opacity = 1 }
+            guard await pause(0.25) else { return }
+        } else {
+            withAnimation(.strongEaseInOut(0.65)) { finger.point = target }
+            guard await pause(0.65) else { return }
+        }
+        withAnimation(.spring(duration: 0.12, bounce: 0)) { finger.down = 1; finger.scale = 0.9; doneDown = true }
+        guard await pause(0.15) else { return }
+        withAnimation(.spring(duration: 0.2, bounce: 0)) { doneDown = false }
+        withAnimation(.strongEaseOut(0.25)) { finger.down = 0; finger.opacity = 0; finger.scale = 1.1 }
+        guard await pause(0.25) else { return }
+        dismiss()
+    }
+
+    private func pause(_ seconds: Double) async -> Bool {
+        try? await Task.sleep(for: .seconds(seconds))
+        return !Task.isCancelled
     }
 }

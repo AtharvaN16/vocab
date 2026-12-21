@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestures Page</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28);
+  --out: cubic-bezier(0.23, 1, 0.32, 1); --inout: cubic-bezier(0.77, 0, 0.175, 1); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 76px 16px 24px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; gap: 20px; } aside { order: 2; } }
+aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 12px; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.vname { font-size: 15px; font-weight: 600; margin: 4px 0 0; }
+.rule { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: 18px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 9px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: var(--line); }
+.notes { font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; resize: vertical; min-height: 76px; width: 100%; }
+.notes::placeholder { color: var(--muted); }
+.notes:focus { outline: none; border-color: rgba(127,127,127,.6); }
+details.more { border-top: 1px solid var(--line); padding-top: 10px; }
+details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+details.more .inner { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+#stage { display: flex; justify-content: center; }
+.phonebox { position: relative; }
+
+.phone { position: absolute; left: 0; top: 0; width: 395px; height: 832px; border-radius: 62px; background: #0a0a0a; padding: 10px; transform-origin: top left;
+  box-shadow: 0 30px 60px rgba(0,0,0,.25), inset 0 0 0 1.5px #2a2a2a;
+  --page:#000; --card:#1c1c1c; --sheet:#1c1c1c; --control:#292929; --row:#292929; --ink:#f5f5f5; --ink2:#ccc; --ink3:#999; --ink4:#6b6b6b; --ink5:#424242; --highlight:#363636; --cardControl:#383838;
+  --deleteFill:#451310; --deleteInk:#ff7b72; }
+.screen { position: relative; width: 375px; height: 812px; border-radius: 52px; overflow: hidden; background: var(--page); color: var(--ink); isolation: isolate; user-select: none; -webkit-user-select: none; }
+.sb { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 4px 36px 0 48px; font-size: 16px; font-weight: 600; z-index: 40; pointer-events: none; }
+.sb .bat { width: 25px; height: 12px; border-radius: 4px; border: 1px solid currentColor; opacity: .45; }
+.isl { position: absolute; top: 11px; left: 125px; width: 125px; height: 37px; border-radius: 19px; background: #000; z-index: 41; }
+.home { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--ink); z-index: 40; pointer-events: none; }
+svg.g { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* behind the Menu sheet: the deck under the fog */
+.under { position: absolute; inset: 0; }
+.under .fogl { position: absolute; inset: 0; background: var(--page); opacity: .7; }
+.under .win { filter: blur(8px); }
+
+/* Menu sheet (BottomSheet .large: inset 8, radius 32, Theme.sheet) */
+.msheet { position: absolute; left: 8px; right: 8px; top: 64px; bottom: 8px; border-radius: 32px; background: var(--sheet); overflow: hidden; z-index: 5; }
+.grab { position: absolute; top: 10px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgba(255,255,255,.18); }
+.mhead { position: absolute; left: 10px; right: 10px; top: 16px; height: 44px; }
+.mhead .bk { position: absolute; left: 0; top: 0; width: 44px; height: 44px; border-radius: 50%; background: var(--control); display: flex; align-items: center; justify-content: center; }
+.mhead .tt { position: absolute; left: 64px; right: 64px; text-align: center; line-height: 44px; font-size: 20px; font-weight: 600; }
+.mbody { position: absolute; left: 0; right: 0; top: 68px; bottom: 0; overflow-y: auto; scrollbar-width: none; padding: 8px 16px 24px; }
+.mbody::-webkit-scrollbar { display: none; }
+
+/* a stage window: the deck drawn at phone size, scaled and cropped */
+.win { position: relative; overflow: hidden; background: var(--page); flex: none; }
+.win .st { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform-origin: 0 0; color: var(--ink); }
+.win.fade .st { animation: rmfade .35s var(--out); }
+@keyframes rmfade { from { opacity: .25 } to { opacity: 1 } }
+.st > * { position: absolute; }
+.st .key { top: 62px; width: 44px; height: 44px; border-radius: 50%; background: var(--control); display: flex; align-items: center; justify-content: center; }
+.st .kl { left: 24px; } .st .kr { right: 24px; }
+.st .ttl { top: 62px; left: 84px; right: 84px; height: 44px; }
+.st .ttl span { position: absolute; inset: 0; text-align: center; line-height: 44px; font-size: 20px; font-weight: 700; white-space: nowrap; }
+.st .cnt { left: 24px; top: 694px; height: 64px; font-size: 34px; font-weight: 700; letter-spacing: -.4px; line-height: 64px; font-variant-numeric: tabular-nums; transform-origin: 0 50%; }
+.st .cnt i { font-style: normal; color: var(--ink3); }
+.st .study { right: 24px; top: 702px; height: 48px; border-radius: 24px; font: 600 17px/48px -apple-system, system-ui; padding: 0 26px; background: var(--control); }
+.st .hint { left: 157.5px; width: 60px; height: 60px; }
+.st .hint img { position: absolute; inset: 0; width: 60px; height: 60px; }
+.st .card { left: 24px; top: 122px; width: 327px; height: 548px; border-radius: 28px; background: var(--card); padding: 32px; transform-origin: 50% 50%; }
+.st .w { font-size: 44px; font-weight: 700; letter-spacing: -.6px; line-height: 1.1; }
+.st .d { margin-top: 14px; font-size: 30px; font-weight: 700; letter-spacing: -.3px; line-height: 1.18; color: var(--ink3); }
+.st .lrow { left: 24px; right: 24px; top: 614px; height: 56px; display: flex; gap: 10px; }
+.st .lrow div { flex: 1; border-radius: 16px; background: var(--cardControl); display: flex; align-items: center; justify-content: center; gap: 8px; font: 600 17px -apple-system, system-ui; }
+.st .lrow .del { background: var(--deleteFill); color: var(--deleteInk); }
+.st .ask { left: 44px; right: 44px; top: 400px; display: flex; flex-direction: column; gap: 26px; text-align: center; font-size: 20px; font-weight: 500; color: var(--ink3); line-height: 1.25; }
+.st .list { left: 24px; right: 24px; top: 150px; display: flex; flex-direction: column; align-items: center; gap: 14px; font-size: 28px; font-weight: 600; color: var(--ink4); }
+.st .list .on { color: var(--ink); }
+.st .srch { left: 24px; right: 24px; top: 702px; height: 48px; border-radius: 24px; background: var(--control); color: var(--ink4); font-size: 17px; line-height: 48px; padding: 0 20px; }
+.st .stk { left: 24px; right: 24px; top: 590px; display: flex; flex-direction: column; gap: 8px; }
+.st .stk div { height: 54px; border-radius: 16px; background: var(--row); display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 17px; font-weight: 600; }
+.st .stk img { width: 24px; height: 24px; flex: none; }
+.st .stk i { font-style: normal; color: var(--ink3); font-weight: 500; }
+.st .fog { z-index: 5; left: 0; top: 0; width: 375px; height: 812px; background: var(--page); }
+.st .sheet { z-index: 6; left: 8px; right: 8px; top: 300px; height: 504px; border-radius: 32px; background: var(--sheet); }
+.st .sheet h4 { margin: 0; position: absolute; top: 22px; left: 0; right: 0; text-align: center; font-size: 20px; font-weight: 600; }
+.st .sheet .sr { position: absolute; left: 16px; right: 16px; height: 60px; border-radius: 16px; background: var(--row); display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 17px; font-weight: 600; }
+.st .sheet .sr i { margin-left: auto; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink4); }
+.st .sheet .sr i.t { box-shadow: none; background: var(--ink); }
+.st .sheet .done { position: absolute; left: 16px; right: 16px; top: 424px; height: 56px; border-radius: 28px; background: var(--cardControl); text-align: center; line-height: 56px; font-size: 17px; font-weight: 600; }
+.st .fg { z-index: 7; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; }
+
+/* layout: stage + list */
+.hero { display: flex; justify-content: center; margin: 0 0 16px; }
+.hero .win { border-radius: 22px; }
+.lrows { display: flex; flex-direction: column; gap: 8px; }
+.mrow { min-height: 60px; border-radius: 16px; background: var(--row); padding: 9px 16px; display: flex; flex-direction: column; justify-content: center; gap: 2px; cursor: pointer; transition: background-color .2s var(--out); }
+.mrow b { font-size: 17px; font-weight: 600; color: var(--ink3); transition: color .2s var(--out); }
+.mrow span { font-size: 15px; color: var(--ink4); }
+.mrow.on { background: var(--highlight); }
+.mrow.on b { color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .mrow:hover b { color: var(--ink2); } }
+.mrow:active { transform: scale(.97); }
+
+/* layout: pages */
+.pages { position: absolute; left: 0; right: 0; top: 68px; bottom: 0; overflow: hidden; touch-action: pan-y; cursor: grab; }
+.ptrack { position: absolute; left: 0; top: 0; bottom: 0; display: flex; will-change: transform; }
+.pg { width: 359px; height: 100%; display: flex; flex-direction: column; align-items: center; padding-top: 6px; }
+.pg .win { border-radius: 28px; }
+.pg h3 { margin: 22px 0 4px; font-size: 28px; font-weight: 700; letter-spacing: -.3px; }
+.pg p { margin: 0; font-size: 17px; color: var(--ink3); }
+.dots { position: absolute; left: 0; right: 0; bottom: 26px; display: flex; justify-content: center; gap: 8px; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink5); transition: background-color .25s var(--out); cursor: pointer; }
+.dots i.on { background: var(--ink); }
+
+/* layout: rows */
+.trows { display: flex; flex-direction: column; gap: 8px; }
+.trow { height: 104px; border-radius: 16px; background: var(--row); display: flex; align-items: center; gap: 14px; padding: 0 16px 0 6px; }
+.trow .win { border-radius: 10px; }
+.trow b { display: block; font-size: 17px; font-weight: 600; }
+.trow span { display: block; margin-top: 2px; font-size: 15px; color: var(--ink3); line-height: 1.3; }
+
+/* layout: grid */
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tile { border-radius: 18px; background: var(--row); padding: 8px 8px 14px; }
+.tile .win { border-radius: 12px; }
+.tile b { display: block; margin: 10px 6px 0; font-size: 17px; font-weight: 600; }
+.tile span { display: block; margin: 2px 6px 0; font-size: 13px; color: var(--ink3); line-height: 1.3; }
+
+/*PICKER*/
+</style>
+</head>
+<body>
+<nav class="proto-picker" data-position="top" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Stage + list</button>
+  <button class="proto-picker-item">Pages</button>
+  <button class="proto-picker-item">Rows</button>
+  <button class="proto-picker-item">Grid</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay (R)">↻</button>
+</nav>
+<main>
+<aside>
+  <div class="num">Menu → Gestures</div>
+  <h1 class="vname" id="vname"></h1>
+  <p class="rule" id="built"></p>
+  <textarea class="notes" id="notes" rows="3" aria-label="Comments on this option"></textarea>
+  <details class="more"><summary>More</summary><div class="inner">
+    <div class="rule" id="how"></div>
+    <div class="seg" id="segRm"><button data-v="0">Motion</button><button data-v="1">Reduce</button></div>
+    <div class="rule">1–4 switch · R replay</div>
+    <button class="btn" id="copyNotes" style="align-self:flex-start">Copy all comments</button>
+  </div></details>
+</aside>
+<div id="stage"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const NAMES = ['Stage + list', 'Pages', 'Rows', 'Grid'];
+const BUILT = [
+  'One big moving preview on top, the six gestures listed under it. It plays them in turn; tap a row to jump.',
+  'One gesture per page, preview at card size with its name under it. Swipe between pages.',
+  'Every row has its own small preview, all playing at once. Fits on one screen.',
+  'Two columns of tiles, like the Collections page. Each tile plays its gesture.',
+];
+const HOW = [
+  'Tap a row. The preview restarts on that gesture, then carries on through the rest.',
+  'Drag the page sideways, or tap a dot. Only the page you are on plays.',
+  'Just watch. Scrolling is not needed: all six fit.',
+  'Scroll for the last row of tiles. Each tile loops on its own.',
+];
+const G = [
+  { key: 'next', title: 'Swipe', line: 'Left or right for the next word.' },
+  { key: 'ask', title: 'Swipe up', line: 'To ask AI about the word.' },
+  { key: 'collect', title: 'Pull down', line: 'To keep it in a collection.' },
+  { key: 'hold', title: 'Hold', line: 'To favorite or delete it.' },
+  { key: 'count', title: 'Hold the count', line: 'To search through the collection.' },
+  { key: 'collections', title: 'Pinch', line: 'To see your collections.' },
+];
+const SET = { rm: matchMedia('(prefers-reduced-motion: reduce)').matches };
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = s => ((ax * s + bx) * s + cx) * s, Y = s => ((ay * s + by) * s + cy) * s, DX = s => (3 * ax * s + 2 * bx) * s + cx;
+  return t => { let s = t; for (let i = 0; i < 8; i++) { const e = X(s) - t, d = DX(s); if (Math.abs(e) < 1e-6 || Math.abs(d) < 1e-6) break; s -= e / d; } return Y(clamp(s, 0, 1)); };
+}
+const CURVE = { o: bezier(0.23, 1, 0.32, 1), io: bezier(0.77, 0, 0.175, 1), l: t => t, h: t => t, j: t => 1 };
+const ic = {
+  back: '<svg class="g" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  search: '<svg class="g" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>',
+  heart: '<svg class="g" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+  trash: '<svg class="g" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>',
+  tick: '<svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:none;stroke:#000;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round"><path d="M7 12.5l3.2 3.2L17 9"/></svg>',
+};
+
+/* ---------- scripts: a pose at any time t, like Stageshow's script of beats ---------- */
+const REST = { aX: 0, aS: 1, aO: 1, fy: 0, bX: 0, bS: .94, bO: 0, n: 1, arm: 0, hold: 0, rows: 0, askP: 0, sheet: 0, tick: 0, done: 0,
+  cnt: 1, list: 0, stack: 0, f1x: 0, f1y: 0, f1o: 0, f1d: 0, f1s: 1.15, f2x: 0, f2y: 0, f2o: 0, f2d: 0, f2s: 1.15 };
+const CX = 187.5, CY = 396;
+const tapIn = (x, y, k = 'f1') => [[0, 'j', { [k + 'x']: x, [k + 'y']: y, [k + 's']: 1.15 }], [.25, 'o', { [k + 'o']: 1, [k + 's']: 1 }], [.15, 'o', { [k + 'd']: 1, [k + 's']: .9 }]];
+const lift = (k = 'f1') => [[.25, 'o', { [k + 'o']: 0, [k + 'd']: 0, [k + 's']: 1.1 }]];
+const both = (a, b) => a.map((x, i) => [x[0], x[1], { ...x[2], ...b[i][2] }]);
+const SCRIPTS = {
+  next: [[.7, 'h'], ...tapIn(262, 420), [.45, 'io', { aX: -140, f1x: 122 }], [.35, 'o', { aX: -430, bO: 1, bS: 1, n: 2, f1o: 0, f1d: 0 }], [.9, 'h'],
+    [0, 'j', { aX: 0, aO: 0, aS: .94 }], ...tapIn(113, 420), [.45, 'io', { bX: 140, f1x: 253 }], [.35, 'o', { bX: 430, aO: 1, aS: 1, n: 1, f1o: 0, f1d: 0 }], [.9, 'h'],
+    [0, 'j', { bX: 0, bO: 0, bS: .94 }]],
+  ask: [[.7, 'h'], ...tapIn(CX, 560), [.6, 'io', { fy: -190, f1y: 370 }], [.4, 'o', { fy: -330, askP: 1, f1o: 0, f1d: 0 }], [1.4, 'h'],
+    ...tapIn(CX, 210), [.5, 'io', { fy: 0, askP: 0, f1y: 350 }], ...lift(), [.6, 'h']],
+  collect: [[.7, 'h'], ...tapIn(CX, 300), [.55, 'io', { fy: 140, f1y: 440 }], [.12, 'o', { arm: 1, hold: 1 }], [.45, 'o', { fy: 0, sheet: 1, f1o: 0, f1d: 0 }], [.6, 'h'],
+    ...tapIn(323, 462), [0, 'j', { tick: 1 }], [.15, 'o', { f1d: 0, f1s: 1 }], [.25, 'o', { done: 1 }], [.3, 'h'], [.5, 'io', { f1x: CX, f1y: 752 }],
+    [.15, 'o', { f1d: 1, f1s: .9 }], ...lift(), [.4, 'o', { sheet: 0, hold: 0, arm: 0 }], [0, 'j', { tick: 0, done: 0 }], [.6, 'h']],
+  hold: [[.7, 'h'], ...tapIn(CX, 400), [.45, 'l', { aS: .97 }], [.3, 'o', { aS: 1, fy: -72, rows: 1 }], ...lift(), [1.4, 'h'],
+    ...tapIn(CX, 300), [.12, 'o', { f1d: 0 }], [.35, 'o', { fy: 0, rows: 0, f1o: 0, f1s: 1.1 }], [.6, 'h']],
+  count: [[.7, 'h'], ...tapIn(62, 726), [.35, 'l', { cnt: .94 }], [.35, 'o', { list: 1, cnt: 1, f1o: 0, f1d: 0 }], [1.6, 'h'], [.35, 'o', { list: 0 }], [.6, 'h']],
+  collections: [[.7, 'h'], ...both(tapIn(CX + 80, CY - 80), tapIn(CX - 80, CY + 80, 'f2')),
+    [.6, 'io', { f1x: CX + 24, f1y: CY - 24, f2x: CX - 24, f2y: CY + 24, aS: .6, stack: 1 }], [.25, 'o', { f1o: 0, f1d: 0, f2o: 0, f2d: 0 }], [1.3, 'h'],
+    ...both(tapIn(CX + 24, CY - 24), tapIn(CX - 24, CY + 24, 'f2')),
+    [.55, 'io', { f1x: CX + 80, f1y: CY - 80, f2x: CX - 80, f2y: CY + 80, aS: 1, stack: 0 }], [.25, 'o', { f1o: 0, f1d: 0, f2o: 0, f2d: 0 }], [.6, 'h']],
+};
+const COMPILED = {};
+for (const [k, beats] of Object.entries(SCRIPTS)) {
+  let s = { ...REST }, t = 0; const list = [], keys = [0];
+  for (const [d, c, f = {}] of beats) { const to = { ...s, ...f }; list.push({ t, d, c, from: s, to }); t += d; s = to; if (c !== 'h' && c !== 'j') keys.push(t); }
+  COMPILED[k] = { list, length: t, keys };
+}
+function pose(k, time) {
+  const sc = COMPILED[k], t = ((time % sc.length) + sc.length) % sc.length;
+  let b = sc.list[0];
+  for (const x of sc.list) { if (x.t <= t) b = x; else break; }
+  const p = b.d === 0 ? 1 : CURVE[b.c](clamp((t - b.t) / b.d, 0, 1)), out = {};
+  for (const key in b.to) out[key] = lerp(b.from[key], b.to[key], p);
+  return out;
+}
+
+/* ---------- stage: the deck at 375 x 812, drawn from a pose ---------- */
+function stageHTML() {
+  return `<div class="st">
+    <div class="key kl">${ic.back}</div>
+    <div class="ttl"><span data-r="t1">All words</span><span data-r="t2">Collections</span></div>
+    <div class="key kr">${ic.search}</div>
+    <div class="cnt" data-r="cnt"><span data-r="n">1</span><i>/24</i></div>
+    <div class="study" data-r="study">Study</div>
+    <div class="srch" data-r="srch">Search 24 words</div>
+    <div class="hint" data-r="sp" style="top:610px"><img src="${IMG['sparkle-muted']}"><img data-r="spl" src="${IMG['sparkle-lit']}"></div>
+    <div class="hint" data-r="bm" style="top:126px"><img data-r="bm0" src="${IMG['bookmark-grey']}"><img data-r="bm1" src="${IMG['bookmark-on']}"><img data-r="bm2" src="${IMG['bookmark-armed']}"></div>
+    <div class="lrow" data-r="rows"><div>${ic.heart}Favorite</div><div class="del">${ic.trash}Delete</div></div>
+    <div class="ask" data-r="ask"><div>How would I use it in conversation?</div><div>How is it different from its closest synonyms?</div><div>Give me three sentences that use it well.</div></div>
+    <div class="list" data-r="list"><div>Penumbra</div><div>Sibylline</div><div>Recondite</div><div>Lambent</div><div class="on">Halcyon</div><div>Ineffable</div><div>Pellucid</div></div>
+    <div class="stk" data-r="stk"><div><img src="${IMG.heart}">Favorites <i>8</i></div><div><img src="${IMG['mark-peach']}">GRE <i>41</i></div><div><img src="${IMG['mark-sky']}">Gestures <i>6</i></div></div>
+    <div class="card" data-r="cb"><div class="w">Lambent</div><div class="d">Softly bright or glowing.</div></div>
+    <div class="card" data-r="ca"><div class="w">Halcyon</div><div class="d">Calm, happy and peaceful.</div></div>
+    <div class="fog" data-r="fog"></div>
+    <div class="sheet" data-r="sheet"><h4>Save to</h4>
+      <div class="sr" style="top:64px"><img src="${IMG.heart}" style="width:24px;height:24px">Favorites<i></i></div>
+      <div class="sr" style="top:132px"><img src="${IMG['mark-peach']}" style="width:24px;height:24px">GRE<i data-r="tk"></i></div>
+      <div class="done" data-r="done">Done</div></div>
+    <div class="fg" data-r="f1"></div><div class="fg" data-r="f2"></div>
+  </div>`;
+}
+function makeWin(host, { k, crop = [0, 0, 375, 812], w }) {
+  const win = document.createElement('div');
+  win.className = 'win';
+  const s = w / crop[2];
+  win.style.width = w + 'px'; win.style.height = Math.round(crop[3] * s) + 'px';
+  win.innerHTML = stageHTML();
+  const st = win.firstElementChild;
+  st.style.transform = `scale(${s}) translate(${-crop[0]}px, ${-crop[1]}px)`;
+  const r = {}; st.querySelectorAll('[data-r]').forEach(e => (r[e.dataset.r] = e));
+  host.appendChild(win);
+  const v = { win, r, k, t0: performance.now(), playing: true, key: -1, onLoop: null, loops: 0 };
+  draw(v, { ...REST });
+  return v;
+}
+const op = (e, o) => (e.style.opacity = o.toFixed(3));
+function draw(v, p) {
+  const r = v.r;
+  const up = clamp(-p.fy / 170, 0, 1), down = clamp(p.fy / 110, 0, 1);
+  const chrome = (1 - p.askP) * (1 - p.list) * (1 - p.stack);
+  r.ca.style.transform = `translate(${p.aX}px, ${p.fy}px) scale(${p.aS})`;
+  op(r.ca, p.aO * (1 - p.list));
+  r.ca.style.filter = p.list > .001 ? `blur(${8 * p.list}px)` : '';
+  r.cb.style.transform = `translateX(${p.bX}px) scale(${p.bS})`;
+  op(r.cb, p.bO * (1 - p.list));
+  r.cb.style.zIndex = p.bX > .5 || (Math.abs(p.aX) < .5 && p.n > 1.5) ? 3 : 1; r.ca.style.zIndex = 2;
+  r.n.textContent = p.n > 1.5 ? '2' : '1';
+  op(r.cnt, chrome); op(r.study, chrome);
+  r.cnt.style.transform = `scale(${p.cnt})`;
+  op(r.srch, p.list);
+  op(r.list, p.list); r.list.style.transform = `translateY(${12 * (1 - p.list)}px)`;
+  op(r.t1, 1 - p.stack); op(r.t2, p.stack);
+  op(r.stk, p.stack); r.stk.style.transform = `translateY(${16 * (1 - p.stack)}px)`;
+  op(r.sp, up * (1 - p.askP) * (1 - p.rows)); r.sp.style.filter = `blur(${4 * (1 - up)}px)`;
+  op(r.spl, up >= .99 ? 1 : up * .6);
+  const b = Math.max(down, p.hold);
+  op(r.bm, b); r.bm.style.transform = `translateY(${18 * (1 - b)}px) scale(${(0.5 + 0.5 * b) * (1 + .1 * p.arm)})`;
+  r.bm.style.filter = `blur(${4 * (1 - b)}px)`;
+  op(r.bm1, p.arm > .5 ? 0 : down); op(r.bm2, p.arm);
+  op(r.rows, p.rows); r.rows.style.filter = `blur(${6 * (1 - p.rows)}px)`;
+  op(r.ask, p.askP); r.ask.style.transform = `translateY(${20 * (1 - p.askP)}px)`; r.ask.style.filter = `blur(${6 * (1 - p.askP)}px)`;
+  op(r.fog, .7 * p.sheet);
+  r.sheet.style.transform = `translateY(${520 * (1 - p.sheet)}px)`;
+  r.tk.className = p.tick > .5 ? 't' : ''; r.tk.innerHTML = p.tick > .5 ? ic.tick : '';
+  op(r.done, p.done);
+  for (const f of ['f1', 'f2']) {
+    const e = r[f];
+    e.style.transform = `translate(${p[f + 'x']}px, ${p[f + 'y']}px) scale(${p[f + 's']})`;
+    op(e, p[f + 'o']);
+    e.style.background = `rgba(255,255,255,${(.16 + .16 * p[f + 'd']).toFixed(3)})`;
+  }
+}
+let VIEWS = [];
+function tick(now) {
+  for (const v of VIEWS) {
+    if (!v.playing) continue;
+    const sc = COMPILED[v.k], el = (now - v.t0) / 1000;
+    const loops = Math.floor(el / sc.length);
+    if (loops > v.loops) { v.loops = loops; if (v.onLoop) { v.onLoop(v); continue; } }
+    if (SET.rm) {
+      const i = Math.floor(el / 1.2) % sc.keys.length;
+      if (i !== v.key) { v.key = i; draw(v, pose(v.k, sc.keys[i] - 1e-4 > 0 ? sc.keys[i] - 1e-4 : 0)); v.win.classList.remove('fade'); void v.win.offsetWidth; v.win.classList.add('fade'); }
+    } else draw(v, pose(v.k, el));
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+function restart(v, k) { v.k = k; v.t0 = performance.now(); v.loops = 0; v.key = -1; draw(v, { ...REST }); }
+
+/* ---------- the phone with the Menu sheet ---------- */
+function shell() {
+  return `<div class="phonebox" id="pbox"><div class="phone" id="phone"><div class="screen" id="scr">
+    <div class="sb"><span>9:41</span><span class="bat"></span></div><div class="isl"></div>
+    <div class="under" id="under"></div>
+    <div class="msheet"><div class="grab"></div>
+      <div class="mhead"><div class="bk">${ic.back}</div><div class="tt">Gestures</div></div>
+      <div id="mb"></div>
+    </div>
+    <div class="home"></div>
+  </div></div></div>`;
+}
+
+const VARIANTS = [
+  function list(mb) {
+    mb.className = 'mbody';
+    mb.innerHTML = '<div class="hero" id="hero"></div><div class="lrows" id="lr"></div>';
+    const v = makeWin(mb.querySelector('#hero'), { k: G[0].key, w: 158 });
+    const rows = G.map((g, i) => {
+      const d = document.createElement('div');
+      d.className = 'mrow' + (i === 0 ? ' on' : '');
+      d.innerHTML = `<b>${g.title}</b><span>${g.line}</span>`;
+      d.onclick = () => pick(i);
+      mb.querySelector('#lr').appendChild(d);
+      return d;
+    });
+    let cur = 0;
+    function pick(i) { cur = i; rows.forEach((d, j) => d.classList.toggle('on', j === i)); restart(v, G[i].key); }
+    v.onLoop = () => pick((cur + 1) % G.length);
+    return [v];
+  },
+  function pages(mb) {
+    mb.className = 'pages';
+    mb.innerHTML = '<div class="ptrack" id="tr"></div><div class="dots" id="dots"></div>';
+    const tr = mb.querySelector('#tr'), dots = mb.querySelector('#dots');
+    const views = G.map((g, i) => {
+      const pg = document.createElement('div'); pg.className = 'pg';
+      tr.appendChild(pg);
+      const v = makeWin(pg, { k: g.key, w: 236 });
+      v.playing = i === 0;
+      pg.insertAdjacentHTML('beforeend', `<h3>${g.title}</h3><p>${g.line}</p>`);
+      const d = document.createElement('i'); if (i === 0) d.className = 'on'; d.onclick = () => go(i); dots.appendChild(d);
+      return v;
+    });
+    let cur = 0, drag = null;
+    const W = 359;
+    function place(x, anim) { tr.style.transition = anim && !SET.rm ? 'transform .45s var(--out)' : 'none'; tr.style.transform = `translateX(${x}px)`; }
+    function go(i) {
+      cur = clamp(i, 0, G.length - 1); place(-cur * W, true);
+      [...dots.children].forEach((d, j) => d.className = j === cur ? 'on' : '');
+      views.forEach((v, j) => { v.playing = j === cur; if (j === cur) restart(v, v.k); });
+    }
+    mb.addEventListener('pointerdown', e => { drag = { x: e.clientX, k: scr.getBoundingClientRect().width / 375 }; mb.setPointerCapture(e.pointerId); });
+    mb.addEventListener('pointermove', e => { if (!drag) return; let dx = (e.clientX - drag.x) / drag.k; if ((cur === 0 && dx > 0) || (cur === G.length - 1 && dx < 0)) dx *= .3; place(-cur * W + dx, false); drag.dx = dx; });
+    const end = () => { if (!drag) return; const dx = drag.dx || 0; drag = null; go(cur + (dx < -60 ? 1 : dx > 60 ? -1 : 0)); };
+    mb.addEventListener('pointerup', end); mb.addEventListener('pointercancel', end);
+    return views;
+  },
+  function rows(mb) {
+    mb.className = 'mbody';
+    mb.innerHTML = '<div class="trows" id="tr"></div>';
+    return G.map((g, i) => {
+      const row = document.createElement('div'); row.className = 'trow';
+      mb.querySelector('#tr').appendChild(row);
+      const v = makeWin(row, { k: g.key, crop: [0, 50, 375, 760], w: 46 });
+      v.t0 -= i * 400;
+      row.insertAdjacentHTML('beforeend', `<div><b>${g.title}</b><span>${g.line}</span></div>`);
+      return v;
+    });
+  },
+  function grid(mb) {
+    mb.className = 'mbody';
+    mb.innerHTML = '<div class="grid" id="gr"></div>';
+    return G.map((g, i) => {
+      const t = document.createElement('div'); t.className = 'tile';
+      mb.querySelector('#gr').appendChild(t);
+      const v = makeWin(t, { k: g.key, crop: [0, 50, 375, 760], w: 147 });
+      v.t0 -= i * 400;
+      t.insertAdjacentHTML('beforeend', `<b>${g.title}</b><span>${g.line}</span>`);
+      return v;
+    });
+  },
+];
+
+/* ---------- comments ---------- */
+const NOTES_KEY = 'vocab.gestures-page.notes';
+let NOTES = [];
+try { NOTES = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'); } catch { NOTES = []; }
+document.getElementById('notes').addEventListener('input', e => {
+  NOTES[current] = e.target.value;
+  try { localStorage.setItem(NOTES_KEY, JSON.stringify(NOTES)); } catch {}
+});
+document.getElementById('copyNotes').onclick = async e => {
+  const text = NAMES.map((n, i) => `${n}: ${(NOTES[i] || '').trim() || '—'}`).join('\n');
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; }
+  setTimeout(() => (b.textContent = 'Copy all comments'), 1200);
+};
+
+/* ---------- harness ---------- */
+const stage = document.getElementById('stage');
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0, scr = null;
+function fit() {
+  const box = document.getElementById('pbox'), ph = document.getElementById('phone');
+  if (!box) return;
+  const k = Math.min(1, (innerHeight - 110) / 832, (stage.clientWidth || 395) / 395);
+  ph.style.transform = `scale(${k})`;
+  box.style.width = 395 * k + 'px'; box.style.height = 832 * k + 'px';
+}
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+function mount(i) {
+  stage.innerHTML = shell();
+  scr = document.getElementById('scr');
+  const bg = makeWin(document.getElementById('under'), { k: 'next', w: 375 });
+  bg.playing = false;
+  VIEWS = VARIANTS[i](document.getElementById('mb'));
+  fit();
+  document.getElementById('vname').textContent = NAMES[i];
+  document.getElementById('built').textContent = BUILT[i];
+  document.getElementById('how').textContent = HOW[i];
+  const nt = document.getElementById('notes');
+  nt.value = NOTES[i] || '';
+  nt.placeholder = `Comments on ${NAMES[i]}…`;
+}
+function setActive(i) {
+  if (i < 0 || i >= VARIANTS.length) return;
+  current = i;
+  items.forEach((el, j) => { el.toggleAttribute('data-active', j === i); if (j === i) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current'); });
+  moveHighlight();
+  const url = new URL(location); url.searchParams.set('v', i + 1); history.replaceState(null, '', url);
+  mount(i);
+}
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', () => { moveHighlight(); fit(); });
+document.addEventListener('keydown', e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= VARIANTS.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % VARIANTS.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + VARIANTS.length) % VARIANTS.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+const seg = document.getElementById('segRm');
+function syncSeg() { seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (SET.rm ? '1' : '0')))); }
+seg.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; SET.rm = b.dataset.v === '1'; syncSeg(); mount(current); });
+syncSeg();
+const requested = parseInt(new URLSearchParams(location.search).get('v'), 10);
+setActive(requested >= 1 && requested <= VARIANTS.length ? requested - 1 : 0);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+</script>
+</body>
+</html>
