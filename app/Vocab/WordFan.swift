@@ -334,7 +334,12 @@ struct WordFanOverlay: View {
         Button {
             withAnimation(reduceMotion ? .easeOut(duration: 0.15) : Self.swap) { sortOpen = true }
         } label: {
-            CircleKey { Image(systemName: "arrow.up.arrow.down").font(.system(size: 17, weight: .black)) }
+            CircleKey {
+                Image(systemName: "arrow.up.arrow.down")
+                    .font(.system(size: 17, weight: .black))
+                    .modifier(GlyphSwap(on: !editing, reduce: reduceMotion))
+                    .animation(Self.swap, value: editing)
+            }
         }
         .buttonStyle(PressStyle())
         .scaleEffect(visible || reduceMotion ? 1 : 0.9)
@@ -363,10 +368,7 @@ struct WordFanOverlay: View {
             Button(action: close) {
                 ZStack {
                     Circle().fill(Theme.control)
-                    PlusCloseGlyph(morph: 1)
-                        .foregroundStyle(Color.ink)
-                        .modifier(GlyphSwap(on: !editing, reduce: reduceMotion))
-                        .animation(Self.swap, value: editing)
+                    PlusCloseGlyph(morph: 1).foregroundStyle(Color.ink)
                 }
                 .frame(width: Self.key, height: Self.key)
                 .contentShape(Circle())
@@ -375,10 +377,12 @@ struct WordFanOverlay: View {
             .scaleEffect(visible || reduceMotion ? 1 : appeared ? 0.6 : 0.9)
             .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04)
                        : .strongEaseOut(0.2).delay(reduceMotion ? 0 : 0.04), value: visible)
-            .opacity(visible && !touch.renaming ? 1 : 0)
+            .opacity(visible ? 1 : 0)
             .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04)
                        : .easeOut(duration: 0.12).delay(reduceMotion ? 0 : 0.04), value: visible)
-            .animation(Self.swap, value: touch.renaming)
+            .scaleEffect(editing && !reduceMotion ? 0.9 : 1)
+            .opacity(editing ? 0 : 1)
+            .animation(editing ? Self.swap : .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04), value: editing)
             .allowsHitTesting(choosing)
             .accessibilityHidden(editing)
             .accessibilityLabel("Close")
