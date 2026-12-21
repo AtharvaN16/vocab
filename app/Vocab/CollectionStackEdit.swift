@@ -21,6 +21,9 @@ final class StackEditor {
     var lifts = 0
     var recolors = 0
     var creates = 0
+    var picks = 0
+    var renames = 0
+    var deletes = 0
 
     static let pitch = StackMetrics.tileHeight + StackMetrics.tileGap
 
@@ -56,6 +59,7 @@ final class StackEditor {
         recoloring = nil
         let id = c.persistentModelID
         if selection.contains(id) { selection.remove(id) } else { selection.insert(id) }
+        picks += 1
     }
 
     func beginRename(_ c: WordCollection) {
@@ -71,6 +75,7 @@ final class StackEditor {
         let name = renameText.trimmingCharacters(in: .whitespaces)
         if let c = order.first(where: { $0.persistentModelID == id }), !name.isEmpty, name != c.name {
             c.name = name
+            renames += 1
         }
         renaming = nil
     }
@@ -124,10 +129,10 @@ final class StackEditor {
         commitRename()
         naming = false
         recoloring = nil
-        withAnimation(.smooth(duration: 0.15)) { dragging = c.persistentModelID }
         dragStart = index(of: c)
         dragTarget = dragStart
         dragY = 0
+        withAnimation(.smooth(duration: 0.15)) { dragging = c.persistentModelID }
         lifts += 1
     }
 
@@ -184,6 +189,7 @@ final class StackEditor {
             selection.subtract(ids)
         }
         pendingDelete = []
+        deletes += 1
         try? context.save()
         return ids
     }

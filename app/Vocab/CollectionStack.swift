@@ -496,6 +496,10 @@ private struct StackPageBody<Face: View>: View, Animatable {
         .sensoryFeedback(.selection, trigger: editor.recolors)
         .sensoryFeedback(.selection, trigger: editor.creates)
         .sensoryFeedback(.impact(weight: .light), trigger: editor.lifts)
+        .sensoryFeedback(.selection, trigger: editor.picks)
+        .sensoryFeedback(.selection, trigger: editor.dragTarget) { _, _ in editor.dragging != nil }
+        .sensoryFeedback(.selection, trigger: editor.renames)
+        .sensoryFeedback(.impact(weight: .light), trigger: editor.deletes)
         .sheetConfirm(isPresented: Binding(get: { !editor.pendingDelete.isEmpty },
                                            set: { if !$0 { editor.pendingDelete = [] } }),
                       title: editor.deleteTitle, message: editor.deleteMessage, confirm: "Delete") {
