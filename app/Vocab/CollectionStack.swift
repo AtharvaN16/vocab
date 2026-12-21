@@ -296,6 +296,8 @@ enum StackMetrics {
     static let countFont = Font.system(size: 17).monospacedDigit()
     static let fieldFont = Font.system(size: 20, weight: .semibold)
     static let keyboardClear: CGFloat = 360
+    static let recolorDim = 0.3
+    static let recolorGrow: CGFloat = 1.35
     static let iconSize: CGFloat = 24
     static let emptyOpacity = 0.4
 }
@@ -356,10 +358,12 @@ struct StackPage<Face: View>: View {
             #if DEBUG
             .task {
                 let args = ProcessInfo.processInfo.arguments
-                guard args.contains("-demoStackRename") || args.contains("-demoStackNew") else { return }
+                guard args.contains("-demoStackRename") || args.contains("-demoStackNew")
+                    || args.contains("-demoStackColour") else { return }
                 try? await Task.sleep(for: .seconds(2))
                 withAnimation(.spring(duration: 0.3, bounce: 0)) {
                     if args.contains("-demoStackNew") { editor.beginNaming() }
+                    else if args.contains("-demoStackColour"), let c = editor.order.first { editor.toggleRecolor(c) }
                     else if let c = editor.order.first { editor.beginRename(c) }
                 }
             }
@@ -579,7 +583,12 @@ private struct StackPageBody<Face: View>: View, Animatable {
                 ZStack {
                     if editing {
                         if let custom {
-                            if !renamingThis { editRow(custom).transition(.blurFade) }
+                            if !renamingThis {
+                                editRow(custom)
+                                    .opacity(tinted ? StackMetrics.recolorDim : 1)
+                                    .animation(.strongEaseOut(0.2), value: tinted)
+                                    .transition(.blurFade)
+                            }
                         } else {
                             rowContent(tile)
                         }
@@ -591,7 +600,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
                 .blur(radius: Backdrop.blur * (1 - names))
                 .frame(maxWidth: .infinity)
                 .frame(height: StackMetrics.tileHeight)
-                .background(tinted ? Theme.highlight : Theme.card, in: Theme.cardShape)
+                .background(Theme.card, in: Theme.cardShape)
                 .contentShape(Theme.cardShape)
             }
             .buttonStyle(PressStyle(pressedScale: editing ? 0.99 : 0.97))
