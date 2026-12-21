@@ -45,7 +45,7 @@ struct FanEditor: View {
     private static let edge: CGFloat = 24
     private static let removeInset: CGFloat = 28
     private static let swap = Animation.strongEaseOut(0.2)
-    private static let morph = Animation.strongEaseOut(0.32)
+    private static let morph = Animation.strongEaseOut(0.24)
 
     private var collection: WordCollection? {
         if case .collection(let c) = scope { return c }
@@ -144,7 +144,7 @@ struct FanEditor: View {
         return ZStack {
             DashCapsule(gap: renaming ? 0 : 6)
                 .fill(Color.ink5)
-                .animation(renaming ? .strongEaseOut(0.12) : .strongEaseOut(0.16), value: renaming)
+                .animation(renaming ? .strongEaseOut(0.12) : .strongEaseOut(0.16).delay(reduceMotion ? 0 : 0.14), value: renaming)
             Capsule()
                 .fill(Theme.control)
                 .opacity(renaming ? 1 : 0)
