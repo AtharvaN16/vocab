@@ -140,27 +140,26 @@ struct FanEditor: View {
     }
 
     private var namePill: some View {
-        let width = renaming ? layout.fieldWidth : min(layout.titleWidth + 40, layout.fieldWidth)
-        return ZStack {
-            DashCapsule(gap: renaming ? 0 : 6)
-                .fill(Color.ink5)
-                .animation(renaming ? .strongEaseOut(0.12) : .strongEaseOut(0.16).delay(reduceMotion ? 0 : 0.14), value: renaming)
-            Capsule()
-                .fill(Theme.control)
-                .opacity(renaming ? 1 : 0)
-                .animation(renaming ? .strongEaseOut(0.2).delay(reduceMotion ? 0 : 0.06) : .strongEaseOut(0.16),
-                           value: renaming)
-            if renaming { renameField.transition(.identity) }
-        }
-        .frame(width: width, height: renaming ? Self.key : 40)
-        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0).delay(renaming ? 0.06 : 0), value: renaming)
-        .contentShape(Capsule())
-        .onTapGesture { if !renaming { beginRename() } }
-        .accessibilityElement(children: renaming ? .contain : .ignore)
-        .accessibilityLabel(editScope.title)
-        .accessibilityHint(renaming ? "" : "Rename collection")
-        .accessibilityAddTraits(renaming ? [] : .isButton)
-        .accessibilityAction { if !renaming { beginRename() } }
+        let rest = CGSize(width: min(layout.titleWidth + 40, layout.fieldWidth), height: 40)
+        let open = CGSize(width: layout.fieldWidth, height: Self.key)
+        return NamePillFace(progress: renaming ? 1 : 0, rest: rest, open: open, on: renaming, reduce: reduceMotion)
+            .animation(reduceMotion ? .easeOut(duration: 0.15)
+                       : .spring(duration: renaming ? 0.34 : 0.28, bounce: 0), value: renaming)
+            .contentShape(Capsule())
+            .onTapGesture { if !renaming { beginRename() } }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(editScope.title)
+            .accessibilityHint(renaming ? "" : "Rename collection")
+            .accessibilityAddTraits(renaming ? [] : .isButton)
+            .accessibilityAction { if !renaming { beginRename() } }
+            .accessibilityHidden(renaming)
+            .overlay {
+                if renaming {
+                    renameField
+                        .frame(width: open.width, height: open.height)
+                        .transition(.identity)
+                }
+            }
     }
 
     private func toggleAll() {
@@ -186,7 +185,9 @@ struct FanEditor: View {
         renameText = c.name
         setTitleHidden(true)
         renaming = true
-        DispatchQueue.main.async { renameFocused = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0 : 0.2)) {
+            if renaming { renameFocused = true }
+        }
     }
 
     private func cancelRename() {
@@ -528,6 +529,36 @@ struct FanSortMenu: View {
 
     private func close() {
         withAnimation(reduceMotion ? .easeOut(duration: 0.12) : .strongEaseOut(0.15)) { open = false }
+    }
+}
+
+private struct NamePillFace: View, Animatable {
+    var progress: CGFloat
+    let rest: CGSize
+    let open: CGSize
+    let on: Bool
+    let reduce: Bool
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        let close = Self.phase(progress, 0, 0.35)
+        let grow = reduce ? (on ? 1 : 0) : Self.phase(progress, 0.12, 1)
+        let fill = Self.phase(progress, 0.25, 0.9)
+        ZStack {
+            DashCapsule(gap: 6 * (1 - close)).fill(Color.ink5)
+            Capsule().fill(Theme.control).opacity(fill)
+        }
+        .frame(width: rest.width + (open.width - rest.width) * grow,
+               height: rest.height + (open.height - rest.height) * grow)
+    }
+
+    private static func phase(_ p: CGFloat, _ start: CGFloat, _ end: CGFloat) -> CGFloat {
+        let t = min(1, max(0, (p - start) / (end - start)))
+        return t * t * (3 - 2 * t)
     }
 }
 
