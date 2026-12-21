@@ -394,7 +394,7 @@ struct DeckView: View {
     }
 
     private func stackLayer(words: [Word], i: Int) -> some View {
-        StackPage(zoom: stack, current: StackLead(scope), allCount: allWords.count,
+        StackPage(zoom: stack, current: StackLead(scope), allWords: allWords,
                   layers: study == nil && !stackHidden && !words.isEmpty ? min(2, words.count - 1 - i) : 0,
                   open: zoomIntoDeck,
                   close: { if stack.settledOnStack { zoomIntoDeck(StackLead(scope)) } },

@@ -25,7 +25,7 @@ final class StackEditor {
     var renames = 0
     var deletes = 0
 
-    static let pitch = StackMetrics.tileHeight + StackMetrics.tileGap
+    static let pitch = StackMetrics.editRowHeight + StackMetrics.editRowGap
 
     var typing: Bool { renaming != nil || naming }
     var field: Field? { renaming != nil ? .rename : naming ? .name : nil }
@@ -217,10 +217,10 @@ struct StackEditControls: View {
             StackNameField(text: Bindable(editor).renameText, focus: focus, field: .rename,
                            submit: editor.commitRename)
         } else {
-            HStack(spacing: 6) {
+            HStack(spacing: 12) {
                 GripDots()
                     .foregroundStyle(lifted ? Color.ink2 : Color.ink4)
-                    .frame(width: 32, height: StackMetrics.tileHeight)
+                    .frame(width: 24, height: StackMetrics.editRowHeight)
                     .contentShape(Rectangle())
                     .highPriorityGesture(
                         HoldToDrag.gesture(onLift: { editor.lift(collection) },
@@ -230,9 +230,10 @@ struct StackEditControls: View {
                     .accessibilityHidden(true)
                     .opacity(away)
                 Button { editor.toggleRecolor(collection) } label: {
-                    CollectionMark(color: collection.color, size: StackMetrics.iconSize)
+                    CollectionMark(color: collection.color, size: 22)
+                        .padding(3)
                         .scaleEffect(editor.recoloring == id ? StackMetrics.recolorGrow : 1)
-                        .frame(width: 40, height: StackMetrics.tileHeight)
+                        .frame(width: 28, height: StackMetrics.editRowHeight)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle())
@@ -241,20 +242,20 @@ struct StackEditControls: View {
                 namePill
                     .opacity(away)
             }
-            .padding(.leading, 10)
+            .padding(.leading, 16)
             .animation(.strongEaseOut(0.2), value: editor.recoloring)
         }
     }
 
     private var namePill: some View {
         Text(collection.name)
-            .font(StackMetrics.nameFont)
-            .foregroundStyle(Color.ink2)
+            .font(.headline)
+            .foregroundStyle(Color.ink)
             .lineLimit(1)
-            .padding(.horizontal, 14)
-            .frame(height: 38)
-            .background { DashCapsule(gap: 6).fill(Color.ink5) }
-            .contentShape(Capsule())
+            .padding(.bottom, 3)
+            .overlay(alignment: .bottom) { DashedUnderline() }
+            .frame(height: StackMetrics.editRowHeight)
+            .contentShape(Rectangle())
             .onTapGesture { editor.beginRename(collection) }
             .accessibilityLabel(collection.name)
             .accessibilityHint("Rename collection")
@@ -283,7 +284,7 @@ struct StackNameField: View {
             .background { RaisedPlate() }
             .padding(.horizontal, 38)
             .frame(maxWidth: .infinity)
-            .frame(height: StackMetrics.tileHeight)
+            .frame(height: StackMetrics.editRowHeight)
     }
 }
 
@@ -294,7 +295,7 @@ struct StackNamingTile: View {
 
     var body: some View {
         StackNameField(text: Bindable(editor).newName, focus: focus, field: .name, submit: create)
-            .background(Theme.card, in: Theme.cardShape)
+            .background(Theme.row, in: StackMetrics.editRowShape)
     }
 }
 

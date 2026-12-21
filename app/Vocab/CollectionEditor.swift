@@ -403,7 +403,7 @@ struct CollectionEditor: View {
     }
 }
 
-private struct DashedUnderline: View {
+struct DashedUnderline: View {
     var body: some View {
         GeometryReader { g in
             Path { p in

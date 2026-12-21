@@ -113,7 +113,7 @@ final class StackZoom {
         self.lead = lead
         self.card = card
         leadSlot = slots.frames[lead]
-            ?? CGRect(x: card.minX, y: card.minY, width: card.width, height: StackMetrics.tileHeight)
+            ?? CGRect(x: card.minX, y: card.minY, width: card.width, height: StackMetrics.browseHeight)
         nudgeFrom = nudge
         nudgeStart = CACurrentMediaTime()
         setNudge(nudge)
@@ -291,10 +291,20 @@ struct StackFade: ViewModifier, Animatable {
 }
 
 enum StackMetrics {
-    static let tileHeight: CGFloat = 100
+    static let titleTop: CGFloat = 22
+    static let cardsTop: CGFloat = 72
+    static let cardsBottom: CGFloat = 34
+    static let tray = Theme.stackNear
+    static let titleIconSize: CGFloat = 24
+    static let guideGlyphSize: CGFloat = 18
+    static var browseHeight: CGFloat { cardsTop + MiniFan.height + cardsBottom }
     static let tileGap: CGFloat = 10
+    static let editRowHeight: CGFloat = 60
+    static let editRowGap: CGFloat = 8
+    static let editRowShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
     static let listTop: CGFloat = 8 + IslandGeometry.headerHeight + 34
     static let nameFont = Font.system(size: 17, weight: .semibold)
+    static let titleFont = Font.system(size: 20, weight: .semibold)
     static let countFont = Font.system(size: 17).monospacedDigit()
     static let fieldFont = Font.system(size: 20, weight: .semibold)
     static let keyboardClear: CGFloat = 360
@@ -308,12 +318,14 @@ struct StackTile: Identifiable {
     enum Icon {
         case motif(SectionMotif.Kind)
         case mark(CollectionColor)
+        case guide
     }
 
     let lead: StackLead
     let name: String
     let count: Int
     let icon: Icon
+    var minis: [StackMini] = []
     var collection: WordCollection?
     var empty: Bool { count == 0 }
     var id: StackLead { lead }
@@ -322,7 +334,7 @@ struct StackTile: Identifiable {
 struct StackPage<Face: View>: View {
     let zoom: StackZoom
     let current: StackLead
-    let allCount: Int
+    let allWords: [Word]
     let layers: Int
     let open: (StackLead) -> Void
     let close: () -> Void
@@ -334,20 +346,30 @@ struct StackPage<Face: View>: View {
     @State private var editor = StackEditor()
 
     private var tiles: [StackTile] {
-        var list = [StackTile(lead: .all, name: "All words", count: allCount, icon: .motif(.allWords))]
-        if let favorites = collections.first(where: \.isFavorites) {
-            list.append(StackTile(lead: .collection(favorites.persistentModelID), name: favorites.name,
-                                  count: favorites.words.count, icon: .motif(.favorites)))
+        let editing = zoom.editing
+        var list: [StackTile] = []
+        if !editing {
+            list.append(StackTile(lead: .all, name: DeckScope.all.title, count: allWords.count, icon: .motif(.allWords),
+                                  minis: StackMini.first(of: .all, in: allWords)))
+            if let favorites = collections.first(where: \.isFavorites) {
+                list.append(StackTile(lead: .collection(favorites.persistentModelID), name: favorites.name,
+                                      count: favorites.words.count, icon: .motif(.favorites),
+                                      minis: StackMini.first(of: .collection(favorites), in: favorites.words)))
+            }
         }
-        let custom = zoom.editing && !editor.order.isEmpty ? editor.order : collections.filter { !$0.isFavorites }
+        let custom = editing && !editor.order.isEmpty ? editor.order : collections.filter { !$0.isFavorites }
         for c in custom where c.modelContext != nil {
-            list.append(StackTile(lead: .collection(c.persistentModelID), name: c.name,
-                                  count: c.words.count, icon: .mark(c.color), collection: c))
+            list.append(StackTile(lead: .collection(c.persistentModelID), name: c.name, count: c.words.count,
+                                  icon: .mark(c.color), minis: editing ? [] : StackMini.first(of: .collection(c), in: c.words), collection: c))
         }
-        list.append(StackTile(lead: .lessons, name: DeckScope.lessons.title, count: LessonCards.words.count, icon: .mark(.sky)))
+        if !editing {
+            list.append(StackTile(lead: .lessons, name: DeckScope.lessons.title, count: LessonCards.words.count,
+                                  icon: .guide, minis: LessonCards.words.prefix(MiniFan.most).map(StackMini.init)))
+        }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-stackBigCounts") {
-            list = list.map { StackTile(lead: $0.lead, name: $0.name, count: $0.count == 0 ? 0 : $0.count + 12_468, icon: $0.icon) }
+            list = list.map { StackTile(lead: $0.lead, name: $0.name, count: $0.count == 0 ? 0 : $0.count + 12_468,
+                                        icon: $0.icon, minis: $0.minis, collection: $0.collection) }
         }
         #endif
         return list
@@ -422,7 +444,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
         return ZStack(alignment: .top) {
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(spacing: StackMetrics.tileGap) {
+                    VStack(spacing: zoom.editing ? StackMetrics.editRowGap : StackMetrics.tileGap) {
                         ForEach(tiles) { tileView($0, moving: moving, cards: cards, names: names) }
                         if editor.naming {
                             StackNamingTile(editor: editor, focus: $field, create: { editor.create(in: context) })
@@ -528,29 +550,6 @@ private struct StackPageBody<Face: View>: View, Animatable {
         tiles.first { $0.lead == zoom.lead }
     }
 
-    private func rowContent(_ tile: StackTile) -> some View {
-        HStack(spacing: 14) {
-            Group {
-                switch tile.icon {
-                case .motif(let kind): SectionMotif(kind: kind, size: StackMetrics.iconSize, still: true, drawn: true)
-                case .mark(let color): CollectionMark(color: color, size: StackMetrics.iconSize)
-                }
-            }
-            .frame(width: StackMetrics.iconSize, height: StackMetrics.iconSize)
-            Text(tile.name)
-                .font(StackMetrics.nameFont)
-                .foregroundStyle(Color.ink)
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            Text(tile.count.formatted())
-                .font(StackMetrics.countFont)
-                .foregroundStyle(Color.ink4)
-                .lineLimit(1)
-                .fixedSize()
-        }
-        .padding(.horizontal, 24)
-    }
-
     private func morph(pc: CGFloat, names: CGFloat) -> some View {
         let rect = StackMorph.geometry(progress: progress, zoom: zoom)
         let slot = zoom.leadSlot
@@ -563,7 +562,8 @@ private struct StackPageBody<Face: View>: View, Animatable {
                     if layers >= 2 { deckLayer(DeckStack.far, Theme.stackFar, rect: rect, tuck: gone) }
                     if layers >= 1 { deckLayer(DeckStack.near, Theme.stackNear, rect: rect, tuck: gone) }
                     ZStack(alignment: .top) {
-                        Theme.card
+                        StackMetrics.tray
+                        Theme.card.opacity(1 - StackZoom.window(StackZoom.contentIn.lowerBound, StackZoom.contentIn.upperBound, pc))
                         face()
                             .frame(width: zoom.card.width, height: zoom.card.height)
                             .opacity(1 - gone)
@@ -577,7 +577,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
                 .scaleEffect(grow)
                 .position(x: rect.midX - o.x, y: rect.midY - o.y)
 
-                rowContent(leadTile ?? StackTile(lead: .all, name: "", count: 0, icon: .motif(.allWords)))
+                StackTileFace(tile: leadTile ?? StackTile(lead: .all, name: "", count: 0, icon: .motif(.allWords)))
                     .opacity(names)
                     .blur(radius: Backdrop.blur * (1 - names))
                     .frame(width: rect.width, height: slot.height)
@@ -606,32 +606,29 @@ private struct StackPageBody<Face: View>: View, Animatable {
         let index = custom.map { editor.index(of: $0) } ?? 0
         let renamingThis = id != nil && editor.renaming == id
         let quiet = editor.typing && !renamingThis
-        let dimmed = editing ? custom == nil || quiet : tile.empty
+        let dimmed = editing ? quiet : tile.empty
         let tinted = editing && id != nil && editor.recoloring == id
         return ZStack(alignment: .leading) {
             Button { tap(tile) } label: {
                 ZStack {
-                    if editing {
-                        if let custom {
-                            if !renamingThis {
-                                editRow(custom)
-                                    .opacity(tinted ? StackMetrics.recolorDim : 1)
-                                    .animation(.strongEaseOut(0.2), value: tinted)
-                                    .transition(.blurFade)
-                            }
-                        } else {
-                            rowContent(tile)
+                    if editing, let custom {
+                        if !renamingThis {
+                            editRow(custom)
+                                .opacity(tinted ? StackMetrics.recolorDim : 1)
+                                .animation(.strongEaseOut(0.2), value: tinted)
+                                .transition(.blurFade)
                         }
                     } else {
-                        rowContent(tile).transition(.blurFade)
+                        StackTileFace(tile: tile).transition(.blurFade)
                     }
                 }
                 .opacity(names)
                 .blur(radius: Backdrop.blur * (1 - names))
                 .frame(maxWidth: .infinity)
-                .frame(height: StackMetrics.tileHeight)
-                .background(Theme.card, in: Theme.cardShape)
-                .contentShape(Theme.cardShape)
+                .frame(height: editing ? StackMetrics.editRowHeight : StackMetrics.browseHeight)
+                .clipShape(editing ? StackMetrics.editRowShape : Theme.cardShape)
+                .background(editing ? Theme.row : StackMetrics.tray, in: editing ? StackMetrics.editRowShape : Theme.cardShape)
+                .contentShape(editing ? StackMetrics.editRowShape : Theme.cardShape)
             }
             .buttonStyle(PressStyle(pressedScale: editing ? 0.99 : 0.97))
             .disabled(dimmed)
@@ -652,6 +649,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
         .zIndex(lifted ? 1 : 0)
         .offset(y: moving && !isLead ? neighbourShift(for: tile.lead) : 0)
         .opacity(moving ? (isLead ? 0 : cards) : 1)
+        .transition(.blurFade)
         .accessibilityAction(named: "Move up") { if editing, let custom { editor.move(custom, by: -1) } }
         .accessibilityAction(named: "Move down") { if editing, let custom { editor.move(custom, by: 1) } }
     }
@@ -668,12 +666,12 @@ private struct StackPageBody<Face: View>: View, Animatable {
         let on = editor.selection.contains(c.persistentModelID)
         return HStack {
             Spacer(minLength: 0)
-            Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 22))
-                .foregroundStyle(on ? Color.ink : Color.ink5)
+            Image(systemName: "trash.fill")
+                .font(.body)
+                .foregroundStyle(on ? Theme.deleteSolid : Color.ink3)
                 .frame(width: 44, height: 44)
         }
-        .padding(.trailing, 13)
+        .padding(.trailing, 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(c.name)
     }
