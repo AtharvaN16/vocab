@@ -117,6 +117,7 @@ private struct PageOverlayHost: ViewModifier {
         let shown = covering ?? depth
         ZStack {
             content
+                .ignoresSafeArea(.keyboard, edges: covering == nil ? [] : .all)
                 .modifier(Fogged(p: covering == nil ? 0 : overlays.coverAmount, depth: shown))
             ForEach(overlays.items) { item in
                 item.view
