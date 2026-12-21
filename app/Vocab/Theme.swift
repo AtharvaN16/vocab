@@ -187,9 +187,9 @@ struct CollectionMark: View {
 
     var body: some View {
         let base = color.fill
-        let light = base.mix(with: .white, by: 0.3)
-        let deep = base.mix(with: .black, by: 0.12)
-        let pale = light.mix(with: .white, by: 0.35)
+        let light = base.mix(with: .white, by: 0.15)
+        let deep = base.mix(with: .black, by: 0.25)
+        let pale = light.mix(with: .white, by: 0.3)
         func disc(_ from: Color, _ to: Color, _ diameter: CGFloat) -> some View {
             let reach = (48 - diameter) / 2 / diameter
             return Circle()
