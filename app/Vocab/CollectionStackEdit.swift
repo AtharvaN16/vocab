@@ -389,7 +389,7 @@ struct StackEditBar: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 18)
         .background(Theme.control, in: Capsule())
         .padding(.horizontal, -12)
     }
