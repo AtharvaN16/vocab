@@ -199,6 +199,7 @@ struct StackEditControls: View {
     var body: some View {
         let id = collection.persistentModelID
         let lifted = editor.dragging == id
+        let away = editor.recoloring == id ? StackMetrics.recolorDim : 1
         if editor.renaming == id {
             StackNameField(text: Bindable(editor).renameText, focus: focus, field: .rename,
                            submit: editor.commitRename)
@@ -214,6 +215,7 @@ struct StackEditControls: View {
                                            onEnded: editor.drop)
                     )
                     .accessibilityHidden(true)
+                    .opacity(away)
                 Button { editor.toggleRecolor(collection) } label: {
                     CollectionMark(color: collection.color, size: StackMetrics.iconSize)
                         .frame(width: 40, height: StackMetrics.tileHeight)
@@ -223,8 +225,10 @@ struct StackEditControls: View {
                 .accessibilityLabel("Colour: \(collection.color.title)")
                 .accessibilityHint(editor.recoloring == id ? "Closes the colours" : "Shows colours to choose from")
                 namePill
+                    .opacity(away)
             }
             .padding(.leading, 10)
+            .animation(.strongEaseOut(0.2), value: editor.recoloring)
         }
     }
 
@@ -366,12 +370,16 @@ struct StackEditBar: View {
                 Button {
                     withAnimation(.snappy(duration: 0.25)) { editor.recolor(c, to: color) }
                 } label: {
-                    CollectionMark(color: color, size: on ? 26 : 22)
-                        .frame(width: 38, height: 38)
-                        .background(on ? Theme.highlight : .clear,
-                                    in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    CollectionMark(color: color, size: Self.gem)
+                        .frame(width: Self.ring, height: Self.ring)
+                        .overlay {
+                            Circle()
+                                .strokeBorder(Color.ink, lineWidth: 3)
+                                .scaleEffect(on || reduceMotion ? 1 : 0.8)
+                                .opacity(on ? 1 : 0)
+                        }
                         .frame(maxWidth: .infinity)
-                        .frame(height: 56)
+                        .frame(height: Self.barHeight)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle())
@@ -379,9 +387,14 @@ struct StackEditBar: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 4)
         .background(Theme.control, in: Capsule())
+        .padding(.horizontal, -8)
     }
+
+    private static let gem: CGFloat = 26
+    private static let ring: CGFloat = 40
+    private static let barHeight: CGFloat = 68
 }
 
 private struct EditBarPop: ViewModifier {
