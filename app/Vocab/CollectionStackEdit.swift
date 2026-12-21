@@ -199,32 +199,33 @@ struct StackEditControls: View {
     var body: some View {
         let id = collection.persistentModelID
         let lifted = editor.dragging == id
-        HStack(spacing: 6) {
-            GripDots()
-                .foregroundStyle(lifted ? Color.ink2 : Color.ink4)
-                .frame(width: 32, height: StackMetrics.tileHeight)
-                .contentShape(Rectangle())
-                .highPriorityGesture(
-                    HoldToDrag.gesture(onLift: { editor.lift(collection) },
-                                       onChanged: { editor.drag(collection, by: $0.translation.height) },
-                                       onEnded: editor.drop)
-                )
-                .accessibilityHidden(true)
-            Button { editor.toggleRecolor(collection) } label: {
-                CollectionMark(color: collection.color, size: StackMetrics.iconSize)
-                    .frame(width: 40, height: StackMetrics.tileHeight)
+        if editor.renaming == id {
+            StackNameField(text: Bindable(editor).renameText, focus: focus, field: .rename,
+                           submit: editor.commitRename)
+        } else {
+            HStack(spacing: 6) {
+                GripDots()
+                    .foregroundStyle(lifted ? Color.ink2 : Color.ink4)
+                    .frame(width: 32, height: StackMetrics.tileHeight)
                     .contentShape(Rectangle())
-            }
-            .buttonStyle(PressStyle())
-            .accessibilityLabel("Colour: \(collection.color.title)")
-            .accessibilityHint(editor.recoloring == id ? "Closes the colours" : "Shows colours to choose from")
-            if editor.renaming == id {
-                renameField
-            } else {
+                    .highPriorityGesture(
+                        HoldToDrag.gesture(onLift: { editor.lift(collection) },
+                                           onChanged: { editor.drag(collection, by: $0.translation.height) },
+                                           onEnded: editor.drop)
+                    )
+                    .accessibilityHidden(true)
+                Button { editor.toggleRecolor(collection) } label: {
+                    CollectionMark(color: collection.color, size: StackMetrics.iconSize)
+                        .frame(width: 40, height: StackMetrics.tileHeight)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel("Colour: \(collection.color.title)")
+                .accessibilityHint(editor.recoloring == id ? "Closes the colours" : "Shows colours to choose from")
                 namePill
             }
+            .padding(.leading, 10)
         }
-        .padding(.leading, 10)
     }
 
     private var namePill: some View {
@@ -242,79 +243,62 @@ struct StackEditControls: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { editor.beginRename(collection) }
     }
+}
 
-    private var renameField: some View {
-        TextField("", text: Bindable(editor).renameText,
-                  prompt: Text("Collection name").foregroundStyle(.ink4))
-            .capped(Bindable(editor).renameText, at: TextLimit.collectionName)
-            .font(StackMetrics.nameFont)
+struct StackNameField: View {
+    let text: Binding<String>
+    var focus: FocusState<StackEditor.Field?>.Binding
+    let field: StackEditor.Field
+    let submit: () -> Void
+
+    var body: some View {
+        TextField("", text: text, prompt: Text("Collection name").foregroundStyle(.ink4))
+            .capped(text, at: TextLimit.collectionName)
+            .font(StackMetrics.fieldFont)
             .foregroundStyle(Color.ink)
+            .multilineTextAlignment(.center)
+            .lineLimit(1)
             .submitLabel(.done)
-            .focused(focus, equals: .rename)
-            .onSubmit { editor.commitRename() }
-            .padding(.horizontal, 14)
-            .frame(height: 38)
-            .background(Theme.control, in: Capsule())
+            .focused(focus, equals: field)
+            .onSubmit(submit)
+            .padding(.vertical, 11)
+            .background { RaisedPlate() }
+            .padding(.horizontal, 38)
+            .frame(maxWidth: .infinity)
+            .frame(height: StackMetrics.tileHeight)
     }
 }
 
-struct StackGhostTile: View {
+struct StackNamingTile: View {
     let editor: StackEditor
     var focus: FocusState<StackEditor.Field?>.Binding
-    let start: () -> Void
     let create: () -> Void
 
     var body: some View {
-        Group {
-            if editor.naming {
-                HStack(spacing: 14) {
-                    CollectionMark(color: WordCollection.nextColor(among: editor.order), size: StackMetrics.iconSize)
-                    TextField("", text: Bindable(editor).newName,
-                              prompt: Text("Collection name").foregroundStyle(.ink4))
-                        .capped(Bindable(editor).newName, at: TextLimit.collectionName)
-                        .font(StackMetrics.nameFont)
-                        .foregroundStyle(Color.ink)
-                        .submitLabel(.done)
-                        .focused(focus, equals: .name)
-                        .onSubmit(create)
-                        .padding(.horizontal, 14)
-                        .frame(height: 38)
-                        .background(Theme.control, in: Capsule())
-                }
-                .padding(.leading, 24)
-                .padding(.trailing, 13)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: StackMetrics.tileHeight)
-                .background(Theme.card, in: Theme.cardShape)
-                .transition(.blurFade)
-            } else {
-                Button(action: start) {
-                    HStack(spacing: 14) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 18, weight: .bold))
-                            .frame(width: StackMetrics.iconSize)
-                        Text("New collection")
-                            .font(StackMetrics.nameFont)
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(Color.ink4)
-                    .padding(.horizontal, 24)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: StackMetrics.tileHeight)
-                    .overlay { Theme.cardShape.strokeBorder(Theme.control, lineWidth: 1.5) }
-                    .contentShape(Theme.cardShape)
-                }
-                .buttonStyle(PressStyle(pressedScale: 0.97))
-                .transition(.blurFade)
-            }
-        }
+        StackNameField(text: Bindable(editor).newName, focus: focus, field: .name, submit: create)
+            .background(Theme.card, in: Theme.cardShape)
+    }
+}
+
+struct StackBarPill: View {
+    let title: String
+    var primary = false
+
+    var body: some View {
+        Text(title)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(primary ? Accent.ink.glyph : Color.ink)
+            .padding(.horizontal, 18)
+            .frame(height: Theme.headerKey)
+            .background(primary ? Accent.ink.fill : Theme.control, in: Capsule())
+            .contentShape(Capsule())
     }
 }
 
 struct StackEditBar: View {
     let editor: StackEditor
     let editing: Bool
+    let newCollection: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -332,6 +316,17 @@ struct StackEditBar: View {
                             removal: .modifier(active: EditBarPop(on: false, reduce: reduceMotion),
                                                identity: EditBarPop(on: true, reduce: reduceMotion))
                                 .animation(.strongEaseOut(0.14))))
+                } else {
+                    Button(action: newCollection) {
+                        Label("New collection", systemImage: "plus")
+                            .font(.headline)
+                            .foregroundStyle(.ink)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 56)
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(RaisedButtonStyle(shape: Capsule()))
+                    .transition(.blurFade)
                 }
             }
         }
