@@ -25,6 +25,7 @@ final class WordFanTouch {
     var fan: WordFan?
     var holding = false
     var editing = false
+    @ObservationIgnored var keyboard: CGFloat = 0
     var editSeed: String?
     var editDirect = false
     var renaming = false
@@ -253,7 +254,12 @@ struct WordFanOverlay: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
             guard let end = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-            keyboard = max(0, KeyWindow.metrics.size.height - end.minY)
+            let height = max(0, KeyWindow.metrics.size.height - end.minY)
+            touch.keyboard = height
+            if !touch.editing { keyboard = height }
+        }
+        .onChange(of: touch.editing) { _, on in
+            if !on { keyboard = touch.keyboard }
         }
         .background(FanTracker(touch: touch, move: { track($0, haptic: true) }, step: scrollStep))
         .sensoryFeedback(.impact(weight: .medium), trigger: appeared) { _, now in now }

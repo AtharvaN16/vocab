@@ -185,7 +185,7 @@ struct FanEditor: View {
         renameText = c.name
         setTitleHidden(true)
         renaming = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0 : 0.2)) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0 : 0.3)) {
             if renaming { renameFocused = true }
         }
     }
