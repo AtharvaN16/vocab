@@ -367,6 +367,13 @@ struct StackPage<Face: View>: View {
                     else if args.contains("-demoStackColour"), let c = editor.order.first { editor.toggleRecolor(c) }
                     else if let c = editor.order.first { editor.beginRename(c) }
                 }
+                guard args.contains("-demoStackGlide"), let c = editor.order.first else { return }
+                let all = CollectionColor.allCases
+                let i = all.firstIndex(of: c.color) ?? 0
+                for step in [1, 5, 0] {
+                    try? await Task.sleep(for: .seconds(1.2))
+                    withAnimation(.spring(duration: 0.32, bounce: 0.15)) { editor.recolor(c, to: all[(i + step) % all.count]) }
+                }
             }
             #endif
             .background {
