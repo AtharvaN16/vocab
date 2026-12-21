@@ -12,6 +12,7 @@ final class StackEditor {
     var naming = false
     var newName = ""
     var order: [WordCollection] = []
+    var favorites: WordCollection?
     var dragging: PersistentIdentifier?
     var dragStart = 0
     var dragTarget = 0
@@ -29,6 +30,7 @@ final class StackEditor {
     func sync(_ collections: [WordCollection]) {
         guard dragging == nil else { return }
         order = collections.filter { !$0.isFavorites }
+        favorites = collections.first(where: \.isFavorites)
         let ids = Set(order.map(\.persistentModelID))
         selection.formIntersection(ids)
         if let r = recoloring, !ids.contains(r) { recoloring = nil }
@@ -150,7 +152,7 @@ final class StackEditor {
             dragY -= CGFloat(to - from) * Self.pitch
             dragStart = to
         }
-        for (i, c) in order.enumerated() { c.order = i + 1 }
+        saveOrder()
         withAnimation(.smooth(duration: 0.25)) {
             dragY = 0
         } completion: {
@@ -162,7 +164,12 @@ final class StackEditor {
         let i = index(of: c), to = i + step
         guard order.indices.contains(to) else { return }
         order.move(fromOffsets: [i], toOffset: to > i ? to + 1 : to)
+        saveOrder()
+    }
+
+    private func saveOrder() {
         for (i, c) in order.enumerated() { c.order = i + 1 }
+        if let favorites, favorites.order > 0 { favorites.order = 0 }
     }
 
     func askDelete() {
