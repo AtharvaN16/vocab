@@ -191,8 +191,12 @@ struct CollectionMark: View {
         let deep = base.mix(with: .black, by: 0.12)
         let pale = light.mix(with: .white, by: 0.35)
         func disc(_ from: Color, _ to: Color, _ diameter: CGFloat) -> some View {
-            LinearGradient(colors: [from, to], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .mask(Circle().frame(width: size * diameter / 48, height: size * diameter / 48))
+            let reach = (48 - diameter) / 2 / diameter
+            return Circle()
+                .fill(LinearGradient(colors: [from, to],
+                                     startPoint: UnitPoint(x: -reach, y: -reach),
+                                     endPoint: UnitPoint(x: 1 + reach, y: 1 + reach)))
+                .frame(width: size * diameter / 48, height: size * diameter / 48)
         }
         return ZStack {
             disc(pale, light, Self.outer)
