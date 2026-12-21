@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colour splashes</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --page: rgb(15,15,15); --wordPage: rgb(25,25,25); --card: rgb(33,33,33); --control: rgb(46,46,46); --editCard: rgb(47,47,47);
+  --quiet: rgb(38,38,38); --outline: rgb(46,46,46); --stackNear: rgb(27,27,27); --stackFar: rgb(22,22,22);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66); --inkBody: rgb(166,166,166);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; display: inline-flex; align-items: center; gap: 7px; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.tg .dot { width: 9px; height: 9px; border-radius: 50%; }
+.gap { width: 10px; }
+.hint { font-size: 12.5px; color: var(--muted); }
+#more { display: none; }
+#more.open { display: contents; }
+.row { display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.pw { width: 337.5px; height: 731px; position: relative; }
+@media (max-width: 760px) { body { padding: 16px 4px 28px; } .pw { width: 300px; height: 650px; } .pw .scr { transform: scale(.8); } .row { gap: 12px; } }
+@media (max-width: 640px) { .pw { width: 176px; height: 381px; } .pw .scr { transform: scale(calc(176 / 375)); } .row { gap: 8px; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.9); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; }
+.abs { position: absolute; }
+.layer { position: absolute; inset: 0; pointer-events: none; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: .55; pointer-events: none; }
+.status { position: absolute; top: 15px; left: 33px; font-size: 16px; font-weight: 600; z-index: 3; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); z-index: 2; }
+.cb.inv { background: var(--ink); color: var(--page); }
+.sym { display: block; position: relative; flex: none; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.ttl { position: absolute; left: 0; right: 0; top: 66px; text-align: center; font-size: 20px; font-weight: 700; z-index: 2; }
+.word { font-weight: 800; letter-spacing: -1.1px; }
+.num { font-variant-numeric: tabular-nums; }
+.pill { position: absolute; border-radius: 999px; display: flex; align-items: center; justify-content: center; background: var(--control); }
+.card { position: absolute; left: 25px; top: 173px; width: 325px; height: 457px; border-radius: 28px; background: var(--card); overflow: hidden; }
+.back { position: absolute; border-radius: 28px; }
+
+.motif { width: 32px; height: 32px; flex: none; }
+.lab { display: flex; align-items: center; gap: 11px; }
+.lab span { font-size: 26px; font-weight: 600; color: var(--ink2); white-space: nowrap; line-height: 32px; }
+.body { margin: 0; font-size: 22px; font-weight: 500; line-height: 26.4px; color: var(--inkBody); }
+.hl { color: var(--ink); background: color-mix(in srgb, var(--ink) 9%, transparent); border-radius: 7px; padding: 0 3px; margin: 0 -3px; }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.wp { height: 44px; padding: 0 18px; border-radius: 22px; display: grid; place-items: center; font-size: 17px; font-weight: 600; color: var(--ink2); background: var(--control); }
+.wp.un { background: var(--quiet); box-shadow: inset 0 0 0 1.5px var(--outline); color: var(--ink3); }
+.sc { position: absolute; left: 16px; width: 343px; top: 222px; height: 510px; border-radius: 28px; background: var(--editCard); overflow: hidden; cursor: pointer; }
+.sin { position: absolute; left: 16px; right: 16px; top: 21px; }
+.dots { position: absolute; left: 0; right: 0; top: 754px; display: flex; justify-content: center; gap: 14px; }
+.dots i { display: block; height: 7px; width: 7px; border-radius: 4px; background: var(--ink5); cursor: pointer; }
+.dots i.on { width: 22px; background: var(--ink); }
+
+.done .t1 { font-size: 40px; font-weight: 700; letter-spacing: -.8px; line-height: 46px; }
+.done .t2 { font-size: 20px; line-height: 25px; color: var(--ink3); margin-top: 12px; }
+.done .btn { position: absolute; left: 32px; right: 32px; bottom: 32px; height: 56px; border-radius: 28px; background: var(--control);
+  display: grid; place-items: center; font-size: 17px; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar" id="props">
+    <button class="tg" data-p="deck" aria-pressed="true">1 · Collection glow</button>
+    <button class="tg" data-p="word" aria-pressed="false">2 · Section colour</button>
+    <button class="tg" data-p="done" aria-pressed="false">3 · Study done</button>
+    <span class="gap"></span>
+    <button class="tg" id="moreBtn" aria-pressed="false">More</button>
+    <span id="more">
+      <button class="tg" data-k="faint" aria-pressed="false">Faint</button>
+      <button class="tg" data-k="soft" aria-pressed="true">Soft</button>
+      <button class="tg" data-k="strong" aria-pressed="false">Strong</button>
+      <span class="gap"></span>
+      <button class="tg" id="todayBtn" aria-pressed="true">Today beside</button>
+      <span class="gap"></span>
+      <button class="tg" id="dotBtn" aria-pressed="true">Dot</button>
+      <button class="tg" id="lightBtn" aria-pressed="true">Card light</button>
+    </span>
+  </div>
+  <div class="bar" id="ctx"></div>
+  <div class="row" id="row"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const SYM = Object.keys(IMG).filter(k => k.startsWith('sym/')).map(k => k.slice(4));
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--m:url(${IMG['sym/' + n]})}`).join('')}.scr{--grain:url(${IMG.grain})}</style>`);
+const sym = (n, size, extra = '') => `<i class="sym s-${n}" style="width:${size}px;height:${size}px;${extra}"></i>`;
+const cb = (x, y, d, glyph, cls = '', extra = '') => `<div class="cb ${cls}" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px;${extra}">${glyph}</div>`;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const SCOPES = [
+  { name: 'All words', tone: '#f1c449', count: 27 },
+  { name: 'Favorites', tone: '#f47e9e', count: 3 },
+  { name: 'Literary', tone: '#ff8a4a', count: 13 },
+  { name: 'Poetry', tone: '#3da0ff', count: 8 },
+];
+const PEAK = { faint: .12, soft: .2, strong: .3 };
+const S = { p: 'deck', scope: 2, k: 'soft', today: true, dot: true, light: true, cur: 0 };
+
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
+const smooth = (hex, peak) => Array.from({ length: 9 }, (_, i) => {
+  const t = i / 8, s = 1 - t; return `rgba(${rgb(hex)},${(peak * s * s * (3 - 2 * s)).toFixed(4)}) ${(t * 100).toFixed(1)}%`;
+}).join(',');
+
+function deck(splash) {
+  const sc = SCOPES[S.scope];
+  const glow = splash ? `<div class="layer" style="background:radial-gradient(ellipse 150% 430px at 50% -70px, ${smooth(sc.tone, PEAK[S.k])})"></div>` : '';
+  return `<div class="scr">${glow}<div class="status">9:41</div>
+    ${cb(20, 53, 48, sym('ellipsis-h', 20))}<div class="ttl">${sc.name}</div>${cb(307, 53, 48, sym('plus-h', 20), 'inv')}
+    <div class="back" style="left:61px;top:173px;width:253px;height:479px;background:var(--stackFar)"></div>
+    <div class="back" style="left:43px;top:173px;width:289px;height:468px;background:var(--stackNear)"></div>
+    <div class="card"><div class="grain"></div>
+      <div class="abs word" style="left:32px;top:28px;font-size:44px">Lambent</div>
+      <div class="abs" style="left:32px;right:30px;top:92px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:1.18;color:var(--ink3)">Brushing or flickering gently over a surface.</div>
+    </div>
+    <div class="abs" style="left:27px;top:722px;height:48px;display:flex;align-items:center;gap:8px"><span class="word num" style="font-size:34px;color:var(--ink2)">1/${sc.count}</span>${sym('updown-h', 20, 'color:var(--ink4)')}</div>
+    <div class="pill" style="right:25px;top:722px;height:48px;padding:0 24px;font-size:18px;font-weight:600">Study</div></div>`;
+}
+
+const SECTIONS = [
+  { id: 'definitions', label: 'Definition', tone: '#6f8df5', body: `<p class="body">Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil with good water retention.</p>` },
+  { id: 'examples', label: 'Examples', tone: '#f2b04f', body: `<p class="body">The <span class="hl">loamy</span> soil along the river grew the best tomatoes in the valley.</p>
+      <p class="body">She knelt and ran her hands through the dark, <span class="hl">loamy</span> earth.</p>` },
+  { id: 'synonyms', label: 'Synonyms', tone: '#6cc99d', body: `<div class="pills"><span class="wp">Fertile</span>${['Rich', 'Crumbly', 'Earthy', 'Friable'].map(w => `<span class="wp un">${w}</span>`).join('')}</div>` },
+  { id: 'antonyms', label: 'Antonyms', tone: '#ee5a66', body: `<p class="body" style="color:var(--ink5)">No antonyms yet</p>` },
+  { id: 'origin', label: 'Origin', tone: '#e2906a', body: `<p class="body">From Old English <i>lām</i>, “clay”, plus <i>-y</i>, “full of”. Loam first meant the clay mixed for bricks and plaster.</p>` },
+];
+
+function word(splash) {
+  const s = SECTIONS[S.cur];
+  const light = splash && S.light ? `<div class="layer" style="background:radial-gradient(circle 420px at 20% 14%, ${smooth(s.tone, PEAK[S.k] * .8)})"></div>` : '';
+  const dots = SECTIONS.map((x, i) => `<i data-dot="${i}" class="${i === S.cur ? 'on' : ''}" style="${i === S.cur && splash && S.dot ? `background:${x.tone}` : ''}"></i>`).join('');
+  return `<div class="scr" style="background:var(--wordPage)"><div class="grain"></div><div class="status">9:41</div>
+    ${cb(16, 48, 44, sym('x-f', 20))}${cb(211, 48, 44, sym('spark-f', 20), '', 'color:rgb(168,154,204)')}${cb(263, 48, 44, sym('mark-f', 20))}${cb(315, 48, 44, sym('pen-f', 20))}
+    <div class="abs" style="left:32px;top:119px;display:flex;align-items:center;gap:14px"><div style="font-size:40px;line-height:48px;font-weight:800;letter-spacing:-1.1px">Loamy</div><img src="${IMG.speaker}" style="width:24px;height:18px;margin-top:4px" alt=""></div>
+    <div class="abs" style="left:32px;top:171px;font-size:20px;font-weight:500;color:var(--ink4)">LOH-mee</div>
+    <div class="sc">${light}<div class="sin"><div class="lab"><img class="motif" src="${IMG['motif-' + s.id]}" alt=""><span>${s.label}</span></div>
+      <div style="margin-top:29px;display:flex;flex-direction:column;gap:16px">${s.body}</div></div></div>
+    <div class="dots">${dots}</div></div>`;
+}
+
+function done(splash) {
+  const sc = SCOPES[S.scope];
+  const halo = splash ? `<div class="layer halo" style="opacity:0;background:radial-gradient(ellipse 330px 420px at 187.5px 401px, ${smooth(sc.tone, Math.min(1, PEAK[S.k] * 2.4))})"></div>` : '';
+  return `<div class="scr">${halo}<div class="status">9:41</div>
+    <div class="abs" style="left:20px;top:53px;width:44px;height:44px;display:grid;place-items:center">${sym('x-h', 26)}</div>
+    <div class="abs" style="left:159.5px;top:72px;width:56px;height:6px;border-radius:3px;background:var(--ink)"></div>
+    <div class="card done"><div class="grain"></div><div class="abs" style="left:32px;right:32px;top:32px">
+      <div class="t1 arr" data-d=".08">Done for now</div>
+      <div class="t2 arr" data-d=".14">12 reviews. Words come back when you're about to forget them.</div></div>
+      <div class="btn arr" data-d=".2">Study everything anyway</div></div>
+    <div class="pill" style="left:24px;right:24px;top:706px;height:64px;font-size:17px;font-weight:600">Done</div></div>`;
+}
+
+const critical = (t, d) => { if (t <= 0) return 0; const w = 2 * Math.PI / d; return 1 - (1 + w * t) * Math.exp(-w * t); };
+const ARRIVE = Array.from({ length: 31 }, (_, i) => {
+  const p = critical(i / 30 * .9, .6);
+  return reduce ? { opacity: p } : { opacity: p, filter: `blur(${(8 * (1 - p)).toFixed(2)}px)`, transform: `translateY(${(10 * (1 - p)).toFixed(2)}px)` };
+});
+function play() {
+  document.querySelectorAll('.arr').forEach(el => {
+    el.getAnimations().forEach(a => a.cancel());
+    el.animate(ARRIVE, { duration: 900, delay: reduce ? 0 : +el.dataset.d * 1000, fill: 'both' });
+  });
+  document.querySelectorAll('.halo').forEach(el => {
+    el.getAnimations().forEach(a => a.cancel());
+    el.animate([
+      { opacity: 0, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+      { opacity: 1, offset: .26 },
+      { opacity: 1, offset: .44, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' },
+      { opacity: 0 },
+    ], { duration: 3400, fill: 'both' });
+  });
+}
+
+const NAMES = { deck: 'Collection glow', word: 'Section colour', done: 'Study done' };
+const VIEW = { deck, word, done };
+function ctx() {
+  const c = document.getElementById('ctx');
+  if (S.p === 'word') { c.innerHTML = `<span class="hint">Tap the card for the next section</span>`; return; }
+  c.innerHTML = SCOPES.map((s, i) => `<button class="tg" data-s="${i}" aria-pressed="${i === S.scope}"><i class="dot" style="background:${s.tone}"></i>${s.name}</button>`).join('')
+    + (S.p === 'done' ? `<span class="gap"></span><button class="tg" id="replay">Replay</button>` : '');
+  c.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { S.scope = +b.dataset.s; render(); });
+  const r = document.getElementById('replay'); if (r) r.onclick = play;
+}
+function render() {
+  ctx();
+  const cols = (S.today ? [[false, 'Today']] : []).concat([[true, NAMES[S.p]]]);
+  document.getElementById('row').innerHTML = cols.map(([on, n]) => `<div class="col"><div class="pw">${VIEW[S.p](on)}</div><div class="cap">${n}</div></div>`).join('');
+  document.querySelectorAll('.sc').forEach(el => el.onclick = () => { S.cur = (S.cur + 1) % SECTIONS.length; render(); });
+  document.querySelectorAll('[data-dot]').forEach(el => el.onclick = () => { S.cur = +el.dataset.dot; render(); });
+  ['dotBtn', 'lightBtn'].forEach(id => document.getElementById(id).style.display = S.p === 'word' ? '' : 'none');
+  if (S.p === 'done') play();
+}
+
+const press = (el, on) => el.setAttribute('aria-pressed', on ? 'true' : 'false');
+const group = (attr, set) => document.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = () => {
+  set(b.getAttribute(attr));
+  document.querySelectorAll(`[${attr}]`).forEach(o => press(o, o === b));
+  render();
+});
+group('data-p', v => S.p = v);
+group('data-k', v => S.k = v);
+const toggle = (id, prop) => { const b = document.getElementById(id); b.onclick = () => { S[prop] = !S[prop]; press(b, S[prop]); render(); }; };
+toggle('todayBtn', 'today');
+toggle('dotBtn', 'dot');
+toggle('lightBtn', 'light');
+const moreBtn = document.getElementById('moreBtn');
+moreBtn.onclick = () => press(moreBtn, document.getElementById('more').classList.toggle('open'));
+render();
+</script>
+</body>
+</html>

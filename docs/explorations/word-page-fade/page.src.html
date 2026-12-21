@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page: faded titles</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46); --quiet: rgb(38,38,38); --outline: rgb(46,46,46); --editCard: rgb(47,47,47);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66); --inkBody: rgb(166,166,166);
+  --ease: cubic-bezier(0.32, 0.72, 0, 1); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; position: sticky; top: 0; z-index: 10; padding: 8px 0; background: var(--bg); }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.gap { width: 10px; }
+#more { display: none; }
+#more.open { display: contents; }
+.row { display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.pw { width: 337.5px; height: 731px; position: relative; }
+@media (max-width: 760px) { body { padding: 16px 4px 28px; } .pw { width: 220px; height: 476px; } .pw .scr { transform: scale(calc(220 / 375)); } .row { gap: 8px; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.9); transform-origin: top left; background: var(--card); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; }
+.abs { position: absolute; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: .55; pointer-events: none; }
+.status { position: absolute; top: 15px; left: 42px; font-size: 16px; font-weight: 600; z-index: 3; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.sym { display: block; position: relative; width: 20px; height: 20px; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.fade { -webkit-box-decoration-break: clone; box-decoration-break: clone; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.motif { width: 32px; height: 32px; flex: none; }
+.grey .motif { filter: grayscale(1) brightness(.9); }
+.lab { display: flex; align-items: center; gap: 11px; }
+.lab span.plain { font-size: 26px; font-weight: 600; color: var(--ink2); white-space: nowrap; line-height: 32px; }
+.big { font-size: 40px; font-weight: 800; letter-spacing: -1px; line-height: 46px; white-space: nowrap; }
+.big.word { font-size: 48px; letter-spacing: -1.3px; line-height: 54px; }
+.body { margin: 0; font-size: 22px; font-weight: 500; line-height: 26.4px; color: var(--inkBody); }
+.hl { color: var(--ink); background: color-mix(in srgb, var(--ink) 9%, transparent); border-radius: 7px; padding: 0 3px; margin: 0 -3px; }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { height: 44px; padding: 0 18px; border-radius: 22px; display: grid; place-items: center; font-size: 17px; font-weight: 600; color: var(--ink2); background: var(--control); }
+.pill.un { background: var(--quiet); box-shadow: inset 0 0 0 1.5px var(--outline); color: var(--ink3); }
+.sc { position: absolute; left: 16px; width: 343px; border-radius: 28px; background: var(--editCard); overflow: hidden; cursor: pointer; }
+.sin { position: absolute; left: 16px; right: 16px; top: 21px; }
+.dots { position: absolute; left: 0; right: 0; display: flex; justify-content: center; gap: 14px; }
+.dots i { display: block; height: 7px; width: 7px; border-radius: 4px; background: var(--ink5); cursor: pointer; transition: width 320ms var(--ease), background-color 320ms var(--ease); }
+.dots i.on { width: 22px; background: var(--ink); }
+.swap { transition: opacity 180ms ease-out; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Word page: faded titles</h1>
+  <div class="bar">
+    <button class="tg" data-c="label" aria-pressed="false">Section name</button>
+    <button class="tg" data-c="outside" aria-pressed="false">Name above card</button>
+    <button class="tg" data-c="respell" aria-pressed="false">Respelling</button>
+    <button class="tg" data-c="word" aria-pressed="true">Faded word</button>
+    <button class="tg" id="respell" aria-pressed="true">Pronunciation</button>
+    <button class="tg" id="centreLabel" aria-pressed="true">Centre section name</button>
+    <span class="gap"></span>
+    <button class="tg" data-m="colour" aria-pressed="false">Colour motifs</button>
+    <button class="tg" data-m="grey" aria-pressed="true">Grey motifs</button>
+    <button class="tg" data-m="none" aria-pressed="false">No motifs</button>
+    <span class="gap"></span>
+    <button class="tg" data-k="0.25" aria-pressed="false">Soft fade</button>
+    <button class="tg" data-k="0.45" aria-pressed="true">Strong</button>
+    <button class="tg" data-k="0.65" aria-pressed="false">Stronger</button>
+    <span class="gap"></span>
+    <button class="tg" id="moreBtn" aria-pressed="false">More</button>
+    <span id="more">
+      <button class="tg" data-k="0.167" aria-pressed="false">Sudoku fade</button>
+      <span class="gap"></span>
+      <button class="tg" id="today" aria-pressed="true">Today beside</button>
+    </span>
+  </div>
+  <div class="row" id="row"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const SYM = Object.keys(IMG).filter(k => k.startsWith('sym/')).map(k => k.slice(4));
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--m:url(${IMG['sym/' + n]})}`).join('')}.scr{--grain:url(${IMG.grain})}</style>`);
+const key = (x, n, c = '') => `<div class="cb" style="left:${x}px;top:48px;width:44px;height:44px;${c}"><i class="sym s-${n}"></i></div>`;
+
+const S = { concept: 'word', motif: 'grey', k: 0.45, today: true, centreLabel: true, respell: true, cur: 0 };
+const INK = 224, EDIT = 47, CARD = 33;
+
+function fill(bg) {
+  const top = Math.round(bg + S.k * (INK - bg)), bottom = Math.round(bg + 0.3 * S.k * (INK - bg));
+  const stops = [];
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10, e = t * t * (3 - 2 * t), v = Math.round(top + (bottom - top) * e);
+    stops.push(`rgb(${v},${v},${v}) ${t * 100}%`);
+  }
+  return `background-image:linear-gradient(180deg, ${stops.join(', ')})`;
+}
+const faded = (text, bg, cls) => `<div class="${cls}"><span class="fade" style="${fill(bg)}">${text}</span></div>`;
+
+const SECTIONS = [
+  { id: 'definitions', label: 'Definition', body: `<p class="body">Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil with good water retention.</p>` },
+  { id: 'examples', label: 'Examples', body: `<p class="body">The <span class="hl">loamy</span> soil along the river grew the best tomatoes in the valley.</p>
+      <p class="body">She knelt and ran her hands through the dark, <span class="hl">loamy</span> earth.</p>` },
+  { id: 'synonyms', label: 'Synonyms', body: `<div class="pills"><span class="pill">Fertile</span>${['Rich', 'Crumbly', 'Earthy', 'Friable'].map(w => `<span class="pill un">${w}</span>`).join('')}</div>` },
+  { id: 'antonyms', label: 'Antonyms', body: `<p class="body" style="color:var(--ink5)">No antonyms yet</p>` },
+  { id: 'origin', label: 'Origin', body: `<p class="body">From Old English <i>lām</i>, “clay”, plus <i>-y</i>, “full of”. Loam first meant the clay mixed for bricks and plaster.</p>` },
+];
+const N = SECTIONS.length;
+let showMotif = true;
+const motif = s => showMotif ? `<img class="motif" src="${IMG['motif-' + s.id]}" alt="">` : '';
+
+function keys() {
+  return `${key(16, 'x-f')}${key(211, 'spark-f', 'color:rgb(168,154,204)')}${key(263, 'mark-f')}${key(315, 'pen-f')}`;
+}
+const speaker = `<img src="${IMG.speaker}" style="width:24px;height:18px;margin-top:4px" alt="">`;
+const headword = top => `<div class="abs" style="left:32px;top:${top}px;display:flex;align-items:center;gap:14px"><div style="font-size:40px;line-height:48px;font-weight:800;letter-spacing:-1.1px">Loamy</div>${speaker}</div>`;
+const respellLine = top => `<div class="abs" style="left:32px;top:${top}px;font-size:20px;font-weight:500;color:var(--ink4)">LOH-mee</div>`;
+const dots = top => `<div class="dots" style="top:${top}px">${SECTIONS.map((s, i) => `<i data-dot="${i}" class="${i === S.cur ? 'on' : ''}"></i>`).join('')}</div>`;
+
+function screen(concept) {
+  const s = SECTIONS[S.cur];
+  const m = concept === 'today' ? 'colour' : S.motif;
+  showMotif = m !== 'none';
+  const plainLabel = `<div class="lab">${motif(s)}<span class="plain">${s.label}</span></div>`;
+  let head = headword(119) + respellLine(171), cardTop = 222, cardH = 510, inner;
+  if (concept === 'today') {
+    inner = `${plainLabel}<div style="margin-top:29px;display:flex;flex-direction:column;gap:16px">${s.body}</div>`;
+  } else if (concept === 'label') {
+    inner = `<div class="lab">${motif(s)}${faded(s.label, EDIT, 'big')}</div><div style="margin-top:22px;display:flex;flex-direction:column;gap:16px">${s.body}</div>`;
+  } else if (concept === 'outside') {
+    head += `<div class="abs lab" style="left:32px;top:220px">${motif(s)}${faded(s.label, CARD, 'big')}</div>`;
+    cardTop = 286; cardH = 446;
+    inner = `<div style="display:flex;flex-direction:column;gap:16px">${s.body}</div>`;
+  } else if (concept === 'word') {
+    head = (S.respell ? `<div class="abs" style="left:0;right:0;top:184px;text-align:center;font-size:20px;font-weight:500;color:var(--ink4)">LOH-mee</div>` : '') + `
+      <div class="abs" style="left:0;right:0;top:130px;display:flex;justify-content:center"><div style="position:relative">${faded('Loamy', CARD, 'big word')}<div style="position:absolute;left:calc(100% + 14px);top:0;bottom:0;display:flex;align-items:center">${speaker}</div></div></div>`;
+    const lab = S.centreLabel ? plainLabel.replace('class="lab"', 'class="lab" style="justify-content:center"') : plainLabel;
+    inner = `${lab}<div style="margin-top:29px;display:flex;flex-direction:column;gap:16px">${s.body}</div>`;
+  } else if (concept === 'respell') {
+    head = `<div class="abs" style="left:32px;top:102px">${faded('LOH-mee', CARD, 'big')}</div>${headword(146)}`;
+    inner = `${plainLabel}<div style="margin-top:29px;display:flex;flex-direction:column;gap:16px">${s.body}</div>`;
+  }
+  return `<div class="scr ${m === 'grey' ? 'grey' : ''}"><div class="grain"></div><div class="status">9:41</div>${keys()}${head}
+    <div class="sc" style="top:${cardTop}px;height:${cardH}px"><div class="sin">${inner}</div></div>${dots(754)}</div>`;
+}
+
+const NAMES = { label: 'Section name', outside: 'Name above card', respell: 'Respelling', word: 'Faded word' };
+function render() {
+  const cols = (S.today ? [['today', 'Today']] : []).concat([[S.concept, NAMES[S.concept]]]);
+  document.getElementById('row').innerHTML = cols.map(([c, n]) => `<div class="col"><div class="pw">${screen(c)}</div><div class="cap">${n}</div></div>`).join('');
+  document.querySelectorAll('.sc').forEach(el => el.onclick = () => { S.cur = (S.cur + 1) % N; render(); });
+  document.querySelectorAll('[data-dot]').forEach(el => el.onclick = () => { S.cur = +el.dataset.dot; render(); });
+}
+render();
+
+const press = (el, on) => el.setAttribute('aria-pressed', on ? 'true' : 'false');
+const group = (attr, set) => document.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = () => {
+  set(b.getAttribute(attr));
+  document.querySelectorAll(`[${attr}]`).forEach(o => press(o, o === b));
+  render();
+});
+group('data-c', v => S.concept = v);
+group('data-k', v => S.k = +v);
+const toggle = (id, prop) => { const b = document.getElementById(id); b.onclick = () => { S[prop] = !S[prop]; press(b, S[prop]); render(); }; };
+group('data-m', v => S.motif = v);
+toggle('today', 'today');
+toggle('centreLabel', 'centreLabel');
+toggle('respell', 'respell');
+const moreBtn = document.getElementById('moreBtn');
+moreBtn.onclick = () => press(moreBtn, document.getElementById('more').classList.toggle('open'));
+</script>
+</body>
+</html>

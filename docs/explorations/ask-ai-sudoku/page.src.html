@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask AI in the Sudoku language</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --lilac-hi: #E0DBF0; --lilac: #A89ACC; --lilac-lo: #8677B4; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.top { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 0; z-index: 9; padding: 10px 0; background: var(--bg); }
+.row { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.tg { font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 14px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.tg.st { font-size: 13px; padding: 6px 12px; }
+details { font-size: 13px; color: var(--muted); }
+details summary { cursor: pointer; padding: 8px 4px; list-style: none; font-weight: 600; }
+details summary::-webkit-details-marker { display: none; }
+details[open] summary { color: var(--fg); }
+.more { display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 6px 0 2px; }
+.more .num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; font-weight: 600; margin-bottom: 5px; }
+.more .tg { font-size: 12.5px; padding: 5px 11px; font-weight: 500; }
+.stage { display: flex; gap: 40px; justify-content: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { margin-bottom: 14px; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.hint { font-size: 12px; color: var(--muted); min-height: 16px; }
+.pw { width: 337.5px; height: 731px; position: relative; }
+@media (max-width: 760px) { .pw { width: 270px; height: 585px; } .pw .scr { transform: scale(.72) !important; } .stage { gap: 10px; } }
+
+/* phone */
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.9); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 14px #000, 0 0 0 15.5px #262626; user-select: none; }
+.abs { position: absolute; }
+.status { position: absolute; top: 15px; left: 42px; font-size: 16px; font-weight: 600; z-index: 30; color: var(--ink); }
+.sym { display: block; position: relative; width: 20px; height: 20px; color: var(--ink); flex: none; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--o) center / contain no-repeat; mask: var(--o) center / contain no-repeat; }
+[data-filled='1'] .sym.has-f::before { -webkit-mask-image: var(--f); mask-image: var(--f); }
+.key { position: absolute; width: 48px; height: 48px; border-radius: 50%; background: var(--control); display: grid; place-items: center; z-index: 12; }
+.key.sm { width: 44px; height: 44px; }
+
+/* the parked deck card and its halo */
+.halo { position: absolute; left: -60px; right: -60px; top: -40px; height: 300px; z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse 230px 120px at 50% 144px, color-mix(in srgb, var(--lilac) 70%, transparent), color-mix(in srgb, var(--lilac-lo) 30%, transparent) 45%, transparent 75%);
+  opacity: .22; transition: opacity 600ms var(--ease-out); }
+.thinking .halo { animation: breathe 2.4s var(--ease-in-out) infinite alternate; }
+@keyframes breathe { from { opacity: .45; } to { opacity: .19; } }
+.pcard { position: absolute; left: 24px; width: 327px; top: -196px; height: 300px; border-radius: 28px; background: #000; z-index: 2; }
+.grain { position: absolute; inset: 0; border-radius: inherit; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: .5; pointer-events: none; }
+
+/* island */
+.isl { position: absolute; left: 87.5px; width: 200px; top: 11px; height: 37px; background: #000; z-index: 31; border-radius: 19px;
+  clip-path: inset(0 var(--ic, 37px) round 19px); transition: clip-path 300ms var(--ease-drawer); }
+.isl > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 15px; font-weight: 600; color: var(--ink);
+  transition: opacity 200ms var(--ease-out), filter 200ms var(--ease-out); }
+.isl .th { opacity: 0; filter: blur(4px); }
+.thinking .isl { --ic: 16px; }
+.thinking .isl .wd { opacity: 0; filter: blur(4px); }
+.thinking .isl .th { opacity: 1; filter: none; }
+.isl .th .sym { width: 15px; height: 15px; color: var(--lilac); }
+.shim { background: linear-gradient(100deg, var(--ink3) 0 40%, var(--ink) 50%, var(--ink3) 60% 100%); background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: shim 3.5s linear infinite; }
+@keyframes shim { 0% { background-position: 100% 0; } 80%, 100% { background-position: 0 0; } }
+
+/* composer, from AskView.composer */
+.comp { position: absolute; left: 0; right: 0; top: 650px; height: 162px; z-index: 12; }
+.comp .field { position: absolute; left: 32px; right: 32px; top: 14px; text-align: center; font-size: 22px; font-weight: 600; color: var(--ink4); }
+.comp.pill .field { left: 82px; right: 82px; top: 74px; height: 48px; border-radius: 24px; background: var(--control); text-align: left; padding: 0 18px; display: flex; align-items: center; font-size: 17px; }
+.fadebot { position: absolute; left: 0; right: 0; height: 70px; z-index: 11; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--page) 90%); }
+
+/* type, from AskView + AskPageViews */
+.head { font-size: 24px; font-weight: var(--hw); letter-spacing: var(--ht); line-height: 1.2; color: var(--ink2); }
+.head b { color: var(--ink); font-weight: inherit; }
+.q { font-size: 20px; font-weight: 500; line-height: 1.25; color: var(--ink3); cursor: pointer; }
+.qt { font-size: 24px; font-weight: var(--hw); letter-spacing: var(--ht); line-height: 1.2; color: var(--ink); }
+.lead { font-size: 22px; font-weight: 500; letter-spacing: -.3px; line-height: 1.25; color: var(--ink); }
+.lead b, .ex b { font-weight: 600; color: var(--ink); }
+.lbl { font-size: 15px; font-weight: 600; letter-spacing: -.1px; color: var(--ink4); }
+.ex { font-size: 22px; font-weight: 500; letter-spacing: -.3px; line-height: 1.3; color: var(--ink3); }
+.wr { display: flex; align-items: center; gap: 12px; }
+.wr .h { flex: 1; font-size: 22px; font-weight: 600; letter-spacing: -.3px; color: var(--ink); }
+.gl { font-size: 18px; font-weight: 500; letter-spacing: -.2px; color: var(--ink3); margin-top: 2px; }
+.add { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 5px; border-radius: 18px; background: var(--quiet); font-size: 17px; font-weight: 600; color: var(--ink3); vertical-align: middle; white-space: nowrap; }
+.add i { width: 34px; height: 34px; margin: -4px -4px -4px -4px; background: var(--addkey) center / contain no-repeat; }
+.flow { display: flex; flex-direction: column; }
+.lab { display: flex; align-items: center; gap: 11px; height: 32px; }
+.lab img { width: 32px; height: 32px; }
+.lab span { font-size: 26px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
+
+/* entrance: AskView's follow-up arrival — 6 pt rise out of a 6 pt blur, 0.42 s strong ease-out, tightening stagger */
+.in { animation: rise 420ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); filter: blur(6px); } }
+
+/* dotted empties: the Sudoku placeholder shape for content still coming */
+.dot { display: block; border: 2px dashed var(--ink5); border-radius: 22px; }
+
+/* Today */
+.o-today .body { position: absolute; left: 24px; right: 24px; top: 132px; bottom: 166px; overflow: hidden; -webkit-mask: linear-gradient(to bottom, #000 82%, transparent); mask: linear-gradient(to bottom, #000 82%, transparent); }
+
+/* Tiles */
+.tile { position: absolute; width: 157.5px; height: 150px; border-radius: 28px; background: var(--editCard); cursor: pointer; transition: transform 120ms var(--ease-out); }
+.tile:active { transform: scale(.97); }
+.tile img { position: absolute; left: 16px; top: 16px; width: 36px; height: 36px; }
+.tile .sym { position: absolute; left: 22px; top: 22px; width: 24px; height: 24px; color: var(--lilac); }
+.tile span { position: absolute; left: 18px; bottom: 16px; font-size: 22px; font-weight: 600; color: var(--ink2); }
+.tile.wide { width: 327px; height: 72px; }
+.tile.wide .sym { top: 24px; }
+.tile.wide span { left: 58px; bottom: 23px; }
+.grow { position: absolute; inset: 0; z-index: 20; background: var(--page); clip-path: inset(var(--ct) var(--cr) var(--cb) var(--cl) round 28px);
+  visibility: hidden; transition: clip-path 350ms var(--ease-drawer), visibility 0s 350ms; pointer-events: none; }
+.grow.on { clip-path: inset(0 0 0 0 round 46px); visibility: visible; transition: clip-path 450ms var(--ease-drawer), visibility 0s; pointer-events: auto; }
+.grow .gin { position: absolute; inset: 0; opacity: 0; transition: opacity 150ms var(--ease-out); }
+.grow.on .gin { opacity: 1; transition: opacity 260ms var(--ease-out) 180ms; }
+
+/* Stack */
+.sc { position: absolute; left: 16px; width: 343px; top: 132px; height: 440px; border-radius: 28px; background: var(--editCard); transform-origin: 50% 100%; cursor: pointer;
+  transition: transform 240ms var(--ease-drawer), opacity 220ms var(--ease-out), filter 220ms var(--ease-out); overflow: hidden; }
+.sc .sin { position: absolute; left: 20px; right: 20px; top: 22px; transition: opacity 180ms var(--ease-out); }
+.sc.empty { background: none; border: 2px dashed var(--ink5); cursor: default; }
+.pag { position: absolute; left: 20px; bottom: 20px; display: flex; align-items: center; gap: 10px; }
+.pag i { display: block; width: 7px; height: 7px; border-radius: 4px; background: var(--ink5); }
+.pag b { display: grid; place-items: center; width: 40px; height: 20px; border-radius: 10px; background: var(--ink); color: var(--editCard); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.chips { position: absolute; left: 0; right: 0; top: 590px; height: 44px; overflow-x: auto; scrollbar-width: none; z-index: 12; }
+.chips::-webkit-scrollbar { display: none; }
+.chips .cin { display: flex; gap: 8px; padding: 0 16px; width: max-content; }
+.chip { height: 44px; padding: 0 18px; border-radius: 22px; background: var(--control); display: flex; align-items: center; font-size: 17px; font-weight: 600; color: var(--ink2); cursor: pointer; white-space: nowrap; }
+
+/* Keypad */
+.kp { position: absolute; width: 160.5px; height: 60px; border-radius: 20px; background: var(--control); display: flex; align-items: center; gap: 10px; padding: 0 14px; cursor: pointer;
+  font-size: 17px; font-weight: 600; color: var(--ink2); transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out); }
+.kp:active { transform: scale(.97); }
+.kp img { width: 26px; height: 26px; }
+.kp .sym { width: 18px; height: 18px; color: var(--lilac); margin: 0 4px; }
+.kp.on { background: var(--ink); color: var(--page); }
+
+/* Sheet */
+.dcard { position: absolute; left: 24px; width: 327px; top: 56px; height: 200px; border-radius: 28px; background: var(--card); z-index: 2; text-align: center; overflow: hidden; }
+.dcard .w { margin-top: 26px; font-size: 44px; font-weight: var(--tw); letter-spacing: var(--tt); color: var(--ink); }
+.dcard .d { margin: 26px 26px 0; font-size: 30px; font-weight: 700; line-height: 1.12; letter-spacing: -.6px; color: var(--ink2); }
+.fsheet { position: absolute; left: 8px; width: 359px; top: 0; height: 812px; border-radius: 38px; background: var(--editCard); z-index: 8;
+  transform: translateY(276px); transition: transform 450ms var(--ease-drawer); overflow: hidden; }
+.fsheet.big { transform: translateY(134px); }
+.fsheet .grab { position: absolute; left: 161.5px; top: 8px; width: 36px; height: 5px; border-radius: 3px; background: var(--ink5); }
+.fsheet .sin { position: absolute; left: 20px; right: 20px; top: 30px; height: 344px; overflow: hidden; -webkit-mask: linear-gradient(to bottom, #000 82%, transparent); mask: linear-gradient(to bottom, #000 82%, transparent); }
+.fsheet.big .sin { height: 484px; }
+.srow { display: flex; align-items: center; height: 60px; padding: 0 16px 0 18px; border-radius: 20px; background: var(--row); font-size: 18px; font-weight: 600; color: var(--ink2); cursor: pointer; gap: 10px; }
+.srow span { flex: 1; }
+.srow .sym { width: 14px; height: 14px; color: var(--ink4); }
+.o-sheet .comp .key, .o-sheet .comp.pill .field { background: var(--cardControl); }
+.fsheet .fadebot { background: linear-gradient(to bottom, transparent, var(--editCard) 90%); }
+
+@media (prefers-reduced-motion: reduce) {
+  .in { animation-name: fade; }
+  @keyframes fade { from { opacity: 0; } }
+  .grow { transition: opacity 250ms ease; clip-path: none; opacity: 0; }
+  .grow.on { opacity: 1; clip-path: none; }
+  .sc, .fsheet { transition-property: opacity; }
+  .thinking .halo { animation: none; opacity: .3; }
+  .shim { animation: none; color: var(--ink3); background: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="row"><div class="seg" id="opts"></div></div>
+    <div class="row"><div class="seg" id="states"></div><details id="moreBox"><summary>More</summary><div class="more" id="more"></div></details></div>
+    <div class="hint" id="hint"></div>
+  </div>
+  <div class="stage" id="stage"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const g = w => { const v = Math.round(Math.min(1, Math.max(0, w)) * 255).toString(16).padStart(2, '0'); return '#' + v + v + v; };
+const GREYS = {
+  Today:  { page: 0,    card: .11,  control: .16, editCard: .165, quiet: .13, row: .16, cardControl: .22 },
+  Middle: { page: .06,  card: .13,  control: .18, editCard: .185, quiet: .15, row: .22, cardControl: .24 },
+  Sudoku: { page: .098, card: .149, control: .20, editCard: .20,  quiet: .17, row: .24, cardControl: .26 },
+};
+const INKS = { Today: [.96, .80, .60, .42, .26], Softer: [.88, .74, .56, .40, .26] };
+const G = { greys: 'Middle', icons: 'Filled', tilt: 'Off', today: 'On' };
+const MORE = [['greys', 'Greys', ['Today', 'Middle', 'Sudoku']], ['icons', 'Icons', ['Filled', 'Outline']], ['tilt', 'Tilt', ['Off', 'On']], ['today', 'Today beside', ['On', 'Off']]];
+const OPTIONS = [['today', 'a. Today'], ['tiles', 'b. Tiles'], ['stack', 'c. Stack'], ['keypad', 'd. Keypad'], ['sheet', 'e. Sheet']];
+const STATES = [['open', 'Open'], ['thinking', 'Thinking'], ['answer', 'Answer']];
+const HINTS = {
+  today: 'Today’s layout in the Sudoku parts. Tap a question.',
+  tiles: 'Questions are tiles. Tap one: it grows into the answer. X goes back.',
+  stack: 'The answer comes as cards under the card. Tap the card for the next part.',
+  keypad: 'Question keys stay at the bottom. The answer writes in above them.',
+  sheet: 'The card stays readable. Questions in a sheet; the sheet grows when the answer lands.',
+};
+let opt = 'today', state = 'open', asked = 0, part = 0, timer = 0;
+
+const WORD = 'sanguine';
+const QUESTIONS = [
+  { short: 'Use it', q: 'How would I use it in conversation?', m: 'examples' },
+  { short: 'Compare', q: 'How is it different from its closest synonyms?', m: 'synonyms' },
+  { short: 'Sentences', q: 'Give me three sentences that use it well.', m: 'definitions' },
+  { short: 'Origin', q: 'Where does it come from?', m: 'origin' },
+  { short: 'Quiz me', q: 'Quiz me on it.', m: 'ai' },
+  { short: 'Opposites', q: 'What are its opposites?', m: 'antonyms' },
+];
+const FOLLOW = ['Give me synonyms for it.', 'Quiz me on it.', 'Where does it come from?'];
+
+const symCss = ['send-b', 'mic', 'x-s', 'spark', 'next-b', 'chevdown-s'].map(n => {
+  const o = IMG['sym/' + n + '-o'] || IMG['sym/' + n], f = IMG['sym/' + n + '-f'] || o;
+  return `.s-${n}{--o:url(${o});--f:url(${f})}`;
+}).join('');
+document.head.insertAdjacentHTML('beforeend', `<style>${symCss}</style>`);
+const sym = (n, cls = '') => `<i class="sym s-${n} ${['mic', 'spark'].includes(n) ? 'has-f' : ''} ${cls}"></i>`;
+const motif = m => m === 'ai' ? sym('spark') : `<img src="${IMG['motif-' + m]}" alt="">`;
+const D = [0, 50, 90, 120, 140, 150];
+const d = i => `style="--d:${D[Math.min(i, 5)]}ms"`;
+
+function vars(p) {
+  const gr = GREYS[p ? G.greys : 'Today'], ink = INKS[p ? 'Softer' : 'Today'];
+  const v = { ...Object.fromEntries(Object.entries(gr).map(([k, w]) => [k, g(w)])),
+    ink: g(ink[0]), ink2: g(ink[1]), ink3: g(ink[2]), ink4: g(ink[3]), ink5: g(ink[4]),
+    tw: p ? 800 : 700, tt: p ? '-1.1px' : '-0.6px', hw: p ? 750 : 600, ht: p ? '-0.6px' : '-0.3px',
+    tilt: p && G.tilt === 'On' ? '-1.2deg' : '0deg',
+    grain: `url(${IMG.grain})`, addkey: `url(${IMG[p ? 'addkey-soft' : 'addkey-today']})` };
+  return Object.entries(v).map(([k, x]) => `--${k}:${x}`).join(';');
+}
+
+/* shared blocks */
+const addPill = t => `<span class="add"><i></i>${t}</span>`;
+const answer = (start = 0, withTitle = true, withFollow = true) => {
+  let i = start; const b = [];
+  const st = (mt) => `style="--d:${D[Math.min(i++, 5)]}ms;margin-top:${mt}px"`;
+  if (withTitle) b.push(`<div class="qt in" ${st(0)}>${QUESTIONS[asked].q}</div>`);
+  b.push(`<div class="lead in" ${st(withTitle ? 20 : 0)}>Say <b>${WORD}</b> when someone stays calmly hopeful while things look shaky. It sounds measured, a touch formal.</div>`);
+  b.push(`<div class="lbl in" ${st(36)}>Examples</div>`);
+  b.push(`<div class="ex in" ${st(16)}>“I’m fairly <b>${WORD}</b> about the interview.” ${addPill('Add')}</div>`);
+  b.push(`<div class="ex in" ${st(24)}>“He stayed <b>${WORD}</b> after the second delay.” ${addPill('Add')}</div>`);
+  b.push(`<div class="lbl in" ${st(36)}>Words</div>`);
+  b.push(`<div class="in" ${st(16)}><div class="wr"><span class="h">Hopeful</span>${addPill('Add')}</div><div class="gl">Plainer, fits any chat</div></div>`);
+  b.push(`<div class="in" ${st(24)}><div class="wr"><span class="h">Upbeat</span>${addPill('Add')}</div><div class="gl">More casual and lively</div></div>`);
+  if (withFollow) {
+    b.push(`<div class="lbl" style="margin-top:72px">Follow-up</div>`);
+    b.push(...FOLLOW.map((f, k) => `<div class="q" data-ask="${[0, 4, 3][k]}" style="margin-top:${k ? 18 : 16}px">${f}</div>`));
+  }
+  return b.join('');
+};
+const dotted = (top, widths) => widths.map((w, k) => `<i class="dot" style="width:${w}px;height:${k === 0 ? 30 : 26}px;margin-top:${k ? 14 : top}px"></i>`).join('');
+const thinkingTitle = (i = 0) => `<div class="qt in" ${d(i)}>${QUESTIONS[asked].q}</div>`;
+const composer = (pill = false) => `<div class="comp ${pill ? 'pill' : ''}"><div class="field">Ask anything…</div>
+  <div class="key" style="left:24px;top:74px">${sym('mic')}</div><div class="key" style="left:303px;top:74px">${sym('send-b')}</div></div>`;
+const chrome = (dark = true) => `<div class="status">9:41</div>
+  <div class="isl"><span class="wd">${WORD}</span><span class="th">${sym('spark', 'has-f')}<span class="shim">Thinking</span></span></div>
+  ${dark ? `<div class="halo"></div><div class="pcard"><div class="grain"></div></div>` : ''}`;
+
+/* options */
+const O = {
+  today(p) {
+    let body;
+    if (state === 'open') body = `<div class="head in" ${d(0)}>What would you like to know about <b>${WORD}</b>?</div>
+      ${QUESTIONS.slice(0, 4).map((q, k) => `<div class="q in" data-ask="${k}" style="margin-top:${k ? 22 : 30}px;--d:${D[k]}ms">${q.q}</div>`).join('')}`;
+    else if (state === 'thinking') body = thinkingTitle();
+    else body = answer();
+    return `${chrome()}<div class="body">${body}</div>${composer()}`;
+  },
+  tiles(p) {
+    const T = [[24, 194], [193.5, 194], [24, 356], [193.5, 356]];
+    const tiles = QUESTIONS.slice(0, 4).map((q, k) => `<div class="tile in" data-tile="${k}" style="left:${T[k][0]}px;top:${T[k][1]}px;--d:${D[k]}ms;rotate:${k % 2 ? 'calc(var(--tilt) * -1)' : 'var(--tilt)'}">${motif(q.m)}<span>${q.short}</span></div>`).join('');
+    const wide = `<div class="tile wide in" data-tile="4" style="left:24px;top:518px;--d:${D[4]}ms">${sym('spark', 'has-f')}<span>Quiz me</span></div>`;
+    const k = asked < 5 ? asked : 0, r = k < 4 ? T[k] : [24, 518], w = k < 4 ? 157.5 : 327, h = k < 4 ? 150 : 72;
+    const clip = `--ct:${r[1]}px;--cl:${r[0]}px;--cr:${375 - r[0] - w}px;--cb:${812 - r[1] - h}px`;
+    const q = QUESTIONS[asked];
+    const inner = state === 'open' ? '' : `<div class="key sm" data-close style="left:24px;top:62px;background:var(--control)">${sym('x-s')}</div>
+      <div class="abs" style="left:24px;right:24px;top:128px"><div class="lab">${motif(q.m)}<span>${q.short}</span></div>
+      <div style="margin-top:22px">${state === 'thinking' ? `${thinkingTitle()}<div class="flow">${dotted(22, [300, 250, 280, 180])}</div>` : answer()}</div></div>
+      <div class="fadebot" style="top:742px;background:linear-gradient(to bottom,transparent,var(--page) 90%)"></div>`;
+    return `${chrome()}<div class="head in abs" style="--d:0ms;left:24px;right:24px;top:136px">Ask about <b>${WORD}</b></div>
+      ${tiles}${wide}${composer(true)}
+      <div class="grow ${state === 'open' ? '' : 'on'}" style="${clip}"><div class="gin">${inner}</div></div>`;
+  },
+  stack(p) {
+    let body = '';
+    if (state === 'open') {
+      body = `<div class="abs" style="left:24px;right:24px;top:136px"><div class="head in" ${d(0)}>What would you like to know about <b>${WORD}</b>?</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:28px">${QUESTIONS.slice(0, 5).map((q, k) => `<span class="chip in" data-ask="${k}" style="--d:${D[k]}ms">${q.short}</span>`).join('')}</div></div>`;
+    } else if (state === 'thinking') {
+      body = [2, 1, 0].map(i => `<div class="sc empty" style="transform:translateY(${i * 12}px) scale(${1 - i * .05});opacity:${1 - i * .3}"></div>`).join('')
+        + `<div class="abs" style="left:36px;right:36px;top:156px">${thinkingTitle()}</div>`;
+    } else {
+      body = PARTS.map((pt, i) => `<div class="sc" data-part="${i}"><div class="sin">${pt()}</div>
+        <div class="pag">${PARTS.map((_, j) => j === i ? `<b>${i + 1}/${PARTS.length}</b>` : '<i></i>').join('')}</div></div>`).join('')
+        + `<div class="chips"><div class="cin">${FOLLOW.map((f, k) => `<span class="chip in" data-ask="${[1, 4, 3][k]}" style="--d:${D[k + 1]}ms">${['Synonyms', 'Quiz me', 'Origin'][k]}</span>`).join('')}</div></div>`;
+    }
+    return `${chrome()}${body}${composer()}`;
+  },
+  keypad(p) {
+    const keys = QUESTIONS.map((q, k) => `<div class="kp in ${state !== 'open' && asked === k ? 'on' : ''}" data-ask="${k}" style="left:${k % 2 ? 190.5 : 24}px;top:${452 + Math.floor(k / 2) * 70}px;--d:${D[Math.floor(k / 2) + (k % 2)]}ms;rotate:${k % 2 ? 'calc(var(--tilt) * -1)' : 'var(--tilt)'}">${motif(q.m)}${q.short}</div>`).join('');
+    let top;
+    if (state === 'open') top = `<div class="abs" style="left:24px;right:24px;top:212px;text-align:center"><div class="lbl in" style="--d:0ms;font-size:17px">Ask about</div>
+      <div class="in" style="--d:0ms;margin-top:4px;font-size:44px;font-weight:var(--tw);letter-spacing:var(--tt)">${WORD}</div></div>`;
+    else if (state === 'thinking') top = `<div class="abs" style="left:24px;right:24px;top:132px">${thinkingTitle()}<div class="flow">${dotted(22, [300, 250, 280])}</div></div>`;
+    else top = `<div class="abs" style="left:24px;right:24px;top:132px;height:306px;overflow:hidden;-webkit-mask:linear-gradient(to bottom,#000 80%,transparent);mask:linear-gradient(to bottom,#000 80%,transparent)">${answer(0, true, false)}</div>`;
+    return `${chrome()}${top}${keys}${composer(true)}`;
+  },
+  sheet(p) {
+    let inner;
+    if (state === 'open') inner = `<div class="head in" style="--d:0ms;font-size:26px">Ask about it</div>
+      <div class="flow" style="gap:8px;margin-top:22px">${QUESTIONS.slice(0, 4).map((q, k) => `<div class="srow in" data-ask="${k}" style="--d:${D[k + 1]}ms"><span>${q.short === 'Use it' ? 'Use it in conversation' : q.short === 'Compare' ? 'Compare with synonyms' : q.short === 'Sentences' ? 'Three good sentences' : 'Where it comes from'}</span>${sym('next-b')}</div>`).join('')}</div>`;
+    else if (state === 'thinking') inner = `${thinkingTitle()}<div class="flow">${dotted(22, [290, 240, 270])}</div>`;
+    else inner = answer();
+    return `<div class="status">9:41</div>
+      <div class="isl"><span class="wd">${WORD}</span><span class="th">${sym('spark', 'has-f')}<span class="shim">Thinking</span></span></div>
+      <div class="dcard"><div class="w">${WORD}</div><div class="d">Calmly hopeful in hard times</div></div>
+      <div class="fsheet ${state === 'answer' ? 'big' : ''}"><div class="grab"></div><div class="sin">${inner}</div></div>${composer()}`;
+  },
+};
+const PARTS = [
+  () => `<div class="lab">${motif('definitions')}<span>Answer</span></div><div class="qt" style="margin-top:22px;font-size:20px;color:var(--ink3)">${QUESTIONS[asked].q}</div>
+    <div class="lead" style="margin-top:14px">Say <b>${WORD}</b> when someone stays calmly hopeful while things look shaky. It sounds measured, a touch formal.</div>`,
+  () => `<div class="lab">${motif('examples')}<span>Examples</span></div>
+    <div class="ex" style="margin-top:24px">“I’m fairly <b>${WORD}</b> about the interview.” ${addPill('Add')}</div>
+    <div class="ex" style="margin-top:24px">“He stayed <b>${WORD}</b> after the second delay.” ${addPill('Add')}</div>`,
+  () => `<div class="lab">${motif('synonyms')}<span>Words</span></div>
+    <div style="margin-top:24px"><div class="wr"><span class="h">Hopeful</span>${addPill('Add')}</div><div class="gl">Plainer, fits any chat</div></div>
+    <div style="margin-top:24px"><div class="wr"><span class="h">Upbeat</span>${addPill('Add')}</div><div class="gl">More casual and lively</div></div>`,
+];
+
+/* stack: cards ride under each other; the top leaves upward */
+function placeStack(root) {
+  root.querySelectorAll('.sc[data-part]').forEach(el => {
+    const i = +el.dataset.part - part;
+    if (i < 0) { el.style.transform = 'translateY(-115%)'; el.style.opacity = 0; el.style.filter = 'blur(6px)'; el.style.zIndex = 5; }
+    else { el.style.transform = `translateY(${i * 12}px) scale(${1 - i * .05})${i === 0 ? ' rotate(var(--tilt))' : ''}`; el.style.opacity = i > 2 ? 0 : 1 - i * .3; el.style.filter = 'none'; el.style.zIndex = 5 - i;
+      el.querySelector('.sin').style.opacity = i === 0 ? 1 : 0; }
+  });
+}
+
+/* render */
+const phones = [];
+function build() {
+  const stage = document.getElementById('stage');
+  stage.innerHTML = '';
+  phones.length = 0;
+  const list = G.today === 'On' ? [['Today', false, 'today'], ['Sudoku parts', true, opt]] : [['Sudoku parts', true, opt]];
+  for (const [cap, p, o] of list) {
+    const col = document.createElement('div'); col.className = 'col';
+    col.innerHTML = `<div class="cap">${cap}</div><div class="pw"><div class="scr"></div></div>`;
+    stage.append(col);
+    phones.push({ el: col.querySelector('.scr'), p, o });
+  }
+  draw();
+}
+function draw() {
+  for (const ph of phones) {
+    ph.el.className = `scr o-${ph.o} ${state === 'thinking' ? 'thinking' : ''}`;
+    ph.el.setAttribute('style', vars(ph.p));
+    ph.el.dataset.filled = ph.p && G.icons === 'Filled' ? '1' : '0';
+    ph.el.innerHTML = O[ph.o](ph.p);
+    if (ph.o === 'stack') placeStack(ph.el);
+  }
+}
+/* state changes keep the chrome: the island, halo, sheet and grow layer animate from what was on screen */
+function go(s, keepDom) {
+  clearTimeout(timer);
+  const prev = state; state = s;
+  if (s !== 'answer') part = 0;
+  for (const ph of phones) {
+    const old = ph.el;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = O[ph.o](ph.p);
+    old.classList.toggle('thinking', s === 'thinking');
+    const sheet = old.querySelector('.fsheet'), grow = old.querySelector('.grow');
+    if (sheet && tmp.querySelector('.fsheet')) {
+      requestAnimationFrame(() => sheet.classList.toggle('big', s === 'answer'));
+      sheet.querySelector('.sin').innerHTML = tmp.querySelector('.fsheet .sin').innerHTML;
+      continue;
+    }
+    if (grow) {
+      const ng = tmp.querySelector('.grow');
+      grow.setAttribute('style', ng.getAttribute('style'));
+      if (s === 'open') { grow.classList.remove('on'); setTimeout(() => { if (state === 'open') grow.querySelector('.gin').innerHTML = ''; }, 350); }
+      else { grow.querySelector('.gin').innerHTML = ng.querySelector('.gin').innerHTML; requestAnimationFrame(() => requestAnimationFrame(() => grow.classList.add('on'))); }
+      if (prev === 'open' || s === 'open') old.querySelectorAll('.tile').forEach(t => t.classList.remove('in'));
+      continue;
+    }
+    const keep = new Set(['status', 'isl', 'halo', 'pcard', 'comp']);
+    [...old.children].forEach(c => { if (![...c.classList].some(k => keep.has(k))) c.remove(); });
+    [...tmp.children].forEach(c => { if (![...c.classList].some(k => keep.has(k))) old.append(c); });
+    if (ph.o === 'stack') placeStack(old);
+  }
+  syncStates();
+  if (s === 'thinking') timer = setTimeout(() => go('answer'), 2400);
+}
+function ask(k) { asked = k; go('thinking'); }
+
+document.getElementById('stage').addEventListener('click', e => {
+  const a = e.target.closest('[data-ask]'), t = e.target.closest('[data-tile]'), c = e.target.closest('[data-close]'), sc = e.target.closest('.sc[data-part]');
+  if (c) return go('open');
+  if (t && state === 'open') return ask(+t.dataset.tile);
+  if (a) return ask(+a.dataset.ask);
+  if (sc && state === 'answer') { part = (part + 1) % PARTS.length; phones.forEach(ph => ph.o === 'stack' && placeStack(ph.el)); }
+});
+
+/* controls */
+function seg(id, items, cur, on) {
+  const el = document.getElementById(id);
+  el.innerHTML = items.map(([k, l]) => `<button class="tg ${id === 'states' ? 'st' : ''}" data-k="${k}" aria-pressed="${k === cur}">${l}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if (b) on(b.dataset.k); };
+}
+function syncStates() { document.querySelectorAll('#states .tg').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === state)); }
+function controls() {
+  seg('opts', OPTIONS, opt, k => { opt = k; clearTimeout(timer); state = 'open'; part = 0; controls(); build(); });
+  seg('states', STATES, state, k => { clearTimeout(timer); if (k === 'answer' || k === 'thinking') { state = k; draw(); syncStates(); if (k === 'thinking') timer = setTimeout(() => go('answer'), 2400); } else go('open'); });
+  document.getElementById('hint').textContent = HINTS[opt];
+  document.getElementById('more').innerHTML = MORE.map(([k, l, vs]) => `<div><div class="num">${l}</div><div class="seg" data-m="${k}">${vs.map(v => `<button class="tg" data-v="${v}" aria-pressed="${G[k] === v}">${v}</button>`).join('')}</div></div>`).join('');
+  document.getElementById('more').onclick = e => { const b = e.target.closest('button'); if (!b) return; G[b.parentElement.dataset.m] = b.dataset.v; controls(); b.parentElement.dataset.m === 'today' ? build() : draw(); };
+}
+const U = new URLSearchParams(location.search);
+if (U.get('o')) opt = U.get('o');
+if (U.get('s')) state = U.get('s');
+if (U.has('still')) document.head.insertAdjacentHTML('beforeend', '<style>.in,.thinking .halo,.shim{animation:none!important}*{transition:none!important}</style>');
+controls(); build(); syncStates();
+if (U.has('test')) (async () => {
+  const W = ms => new Promise(r => setTimeout(r, ms)), out = [];
+  try {
+    for (const o of ['today', 'tiles', 'stack', 'keypad', 'sheet']) {
+      document.querySelector(`#opts [data-k=${o}]`).click(); await W(50);
+      const scr = phones[phones.length - 1].el;
+      const t = scr.querySelector('[data-ask],[data-tile]'); t.click(); await W(100);
+      const th = scr.classList.contains('thinking');
+      await W(2500);
+      const ans = state === 'answer' && scr.textContent.includes('calmly hopeful');
+      if (o === 'stack') { scr.querySelector('.sc[data-part]').click(); await W(300); }
+      if (o === 'tiles') { scr.querySelector('[data-close]').click(); await W(400); }
+      out.push(`${o}:${th ? 'T' : 't'}${ans ? 'A' : 'a'}${o === 'stack' ? 'p' + part : ''}${o === 'tiles' ? (scr.querySelector('.grow.on') ? 'still-open' : 'closed') : ''}`);
+    }
+  } catch (e) { out.push('ERR ' + e.message); }
+  document.title = 'RESULT ' + out.join(' ');
+})();
+</script>
+</body>
+</html>

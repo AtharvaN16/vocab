@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faded titles</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; position: sticky; top: 0; z-index: 10; padding: 8px 0; background: var(--bg); }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.gap { width: 10px; }
+#more { display: none; }
+#more.open { display: contents; }
+section { display: flex; flex-direction: column; gap: 10px; }
+h2 small { display: block; font-size: 12px; font-weight: 500; color: var(--ink4); margin-top: 3px; }
+h2 { margin: 12px 0 0; font-size: 15px; font-weight: 600; color: var(--ink2); text-align: center; }
+.row { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.pw { width: 300px; height: 650px; position: relative; }
+@media (max-width: 760px) { body { padding: 16px 4px 28px; } .pw { width: 220px; height: 476px; } .pw .scr { transform: scale(calc(220 / 375)); } .row { gap: 8px; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.8); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; }
+.abs { position: absolute; }
+.status { position: absolute; top: 15px; left: 33px; font-size: 16px; font-weight: 600; z-index: 5; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.cb.inv { background: var(--ink); color: var(--page); }
+.sym { display: block; position: relative; flex: none; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.card { position: absolute; left: 25px; top: 173px; width: 325px; height: 457px; background: var(--card); border-radius: 28px; overflow: hidden; }
+.card.back1 { left: 43px; width: 289px; top: 173px; height: 468px; background: rgb(27,27,27); }
+.card.back2 { left: 61px; width: 253px; top: 173px; height: 479px; background: rgb(22,22,22); }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: .55; pointer-events: none; }
+.pill { position: absolute; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.word { font-weight: 800; letter-spacing: -1.1px; }
+/* per-line gradient */ .fade { -webkit-box-decoration-break: clone; box-decoration-break: clone; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.dots { display: flex; gap: 14px; justify-content: center; }
+.dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--ink5); display:block; }
+.dots i.on { background: var(--ink2); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Faded titles</h1>
+  <div class="bar">
+    <button class="tg" data-s="sudoku" aria-pressed="true">Sudoku</button>
+    <button class="tg" data-s="bright" aria-pressed="false">Brighter</button>
+    <span class="gap"></span>
+    <button class="tg" id="moreBtn" aria-pressed="false">More</button>
+    <span id="more">
+      <button class="tg" id="linear" aria-pressed="false">Linear</button>
+      <button class="tg" id="flat" aria-pressed="false">No fade</button>
+    </span>
+  </div>
+  <div id="rows"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const SYM = Object.keys(IMG).filter(k => k.startsWith('sym/')).map(k => k.slice(4));
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--m:url(${IMG['sym/' + n]})}`).join('')}.scr{--grain:url(${IMG.grain})}</style>`);
+const sym = (n, size, extra = '') => `<i class="sym s-${n}" style="width:${size}px;height:${size}px;${extra}"></i>`;
+const cb = (x, y, d, glyph, cls = '') => `<div class="cb ${cls}" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px">${glyph}</div>`;
+const xGlyph = `<svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 3L15 15M15 3L3 15" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`;
+const SYM2 = n => `<i class="sym s-${n}" style="width:20px;height:20px"></i>`;
+
+const INK = 224;
+const state = { strength: 'sudoku', linear: false, flat: false };
+
+function fill(bg) {
+  const k = state.strength === 'sudoku' ? 0.167 : 0.33;
+  const top = Math.round(bg + k * (INK - bg));
+  const bottom = Math.round(bg + 0.05 * (INK - bg));
+  if (state.flat) return `color:rgb(${top},${top},${top});-webkit-text-fill-color:rgb(${top},${top},${top});background:none`;
+  const stops = [];
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10, e = state.linear ? t : t * t * (3 - 2 * t);
+    const v = Math.round(top + (bottom - top) * e);
+    stops.push(`rgb(${v},${v},${v}) ${(t * 100).toFixed(0)}%`);
+  }
+  return `background-image:linear-gradient(180deg, ${stops.join(', ')})`;
+}
+const faded = (text, bg, style) => `<div style="${style}"><span class="fade" style="${fill(bg)}">${text}</span></div>`;
+
+const deckHeader = () => `${cb(20, 53, 48, sym('ellipsis-h', 20))}
+  <div class="abs" style="left:0;right:0;top:66px;text-align:center;font-size:20px;font-weight:700">All words</div>
+  ${cb(307, 53, 48, sym('plus-h', 20), 'inv')}`;
+const backs = `<div class="card back2"></div><div class="card back1"></div>`;
+const WORD = 'font-size:44px;font-weight:800;letter-spacing:-1.1px;line-height:50px';
+const DEF = 'margin-top:14px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:35px';
+const MEANING = 'Optimistic or positive, especially in a bad situation.';
+
+function deck(on) {
+  const top = on ? faded('SANG-gwin', 33, WORD) : '';
+  return `<div class="scr"><div class="status">9:41</div>${deckHeader()}${backs}
+    <div class="card"><div class="grain"></div>
+      <div class="abs" style="left:32px;right:30px;top:28px">${top}<div style="${WORD};color:var(--ink)">Sanguine</div>
+        <div style="${DEF};color:var(--ink3)">${MEANING}</div></div></div>
+    <div class="abs word num" style="left:27px;top:722px;height:48px;display:flex;align-items:center;font-size:34px;color:var(--ink2)">4<span style="color:var(--ink4)">/27</span></div>
+    <div class="pill" style="right:25px;top:722px;height:48px;padding:0 24px;font-size:18px;font-weight:600;background:var(--control)">Study</div></div>`;
+}
+
+function study(on) {
+  const head = on ? faded('Sanguine', 33, WORD) : `<div style="${WORD};color:var(--ink)">Sanguine</div>`;
+  const grade = (t, bg, ink) => `<div class="pill" style="flex:1;position:static;height:64px;background:${bg};color:${ink};font-size:17px;font-weight:600">${t}</div>`;
+  return `<div class="scr"><div class="status">9:41</div>
+    ${cb(20, 53, 48, xGlyph)}
+    <div class="abs num" style="left:0;right:0;top:50px;text-align:center;font-size:22px;font-weight:800">3</div>
+    <div class="abs" style="left:159px;top:84px;width:56px;height:6px;border-radius:3px;background:rgba(224,224,224,.1);overflow:hidden"><div style="width:62%;height:100%;background:rgb(240,235,226)"></div></div>
+    ${backs}
+    <div class="card"><div class="grain"></div>
+      <div class="abs" style="left:32px;right:30px;top:28px">${head}<div style="${DEF};color:var(--ink3)">${MEANING}</div></div></div>
+    <div class="abs" style="left:24px;right:24px;top:706px;display:flex;gap:12px">
+      ${grade('Forgot', 'rgb(49,23,21)', 'rgb(255,69,58)')}${grade('Almost', 'rgb(49,35,14)', 'rgb(255,159,10)')}${grade('Knew it', 'rgb(20,42,25)', 'rgb(48,209,88)')}</div></div>`;
+}
+
+function wordPage(on) {
+  const key = (x, n, c = '') => cb(x, 48, 44, SYM2(n).replace('style="', `style="${c}`));
+  const label = on
+    ? `<div style="display:flex;align-items:center;gap:11px"><img src="${IMG['motif-definitions']}" style="width:32px;height:32px" alt="">${faded('Definition', 47, 'font-size:40px;font-weight:800;letter-spacing:-1px;line-height:46px')}</div>`
+    : `<div style="display:flex;align-items:center;gap:11px;height:32px"><img src="${IMG['motif-definitions']}" style="width:32px;height:32px" alt=""><span style="font-size:26px;font-weight:600;color:var(--ink2)">Definition</span></div>`;
+  return `<div class="scr" style="background:var(--card)"><div class="grain"></div><div class="status">9:41</div>
+    ${key(16, 'x-f')}${key(211, 'spark-f', 'color:rgb(168,154,204);')}${key(263, 'mark-f')}${key(315, 'pen-f')}
+    <div class="abs" style="left:32px;top:119px;display:flex;align-items:center;gap:14px"><div style="font-size:40px;line-height:48px;font-weight:800;letter-spacing:-1.1px">Loamy</div><img src="${IMG.speaker}" style="width:24px;height:18px;margin-top:4px" alt=""></div>
+    <div class="abs" style="left:32px;top:171px;font-size:20px;font-weight:500;color:var(--ink4)">LOH-mee</div>
+    <div class="abs" style="left:16px;top:222px;width:343px;height:510px;border-radius:28px;background:rgb(47,47,47)">
+      <div class="abs" style="left:16px;right:16px;top:21px">${label}
+        <p style="margin:${on ? 22 : 29}px 0 0;font-size:22px;font-weight:500;line-height:26.4px;color:rgb(166,166,166)">Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil with good water retention.</p></div></div>
+    <div class="dots" style="position:absolute;left:0;right:0;top:754px;gap:14px"><i style="width:22px;border-radius:4px;background:var(--ink)"></i>${'<i></i>'.repeat(4)}</div></div>`;
+}
+
+function ask(on) {
+  const Q = 'font-size:24px;font-weight:600;line-height:29px';
+  const q = on ? faded('Why does it mean hopeful?', 15, Q) : `<div style="${Q};color:var(--ink)">Why does it mean hopeful?</div>`;
+  const ex = t => `<div style="font-size:22px;font-weight:500;line-height:27px;letter-spacing:-.3px;color:var(--ink3)">“${t}”</div>`;
+  return `<div class="scr"><div class="status">9:41</div>
+    <div class="abs" style="left:112px;top:11px;width:151px;height:37px;border-radius:19px;background:#000;display:grid;place-items:center;font-size:15px;font-weight:600;color:rgb(230,230,230);z-index:6">Sanguine</div>
+    <div class="abs" style="left:20px;right:20px;top:118px">${q}
+      <div style="margin-top:28px;font-size:22px;font-weight:500;line-height:28px;letter-spacing:-.3px;color:var(--ink)">In old medicine, <b style="font-weight:700">blood</b> was the humour of cheer. A sanguine person had plenty of it, so they stayed hopeful.</div>
+      <div style="margin-top:36px;font-size:15px;font-weight:600;color:var(--ink4)">Examples</div>
+      <div style="margin-top:16px;display:flex;flex-direction:column;gap:24px">${ex('She stayed <span style="color:var(--ink)">sanguine</span> about the launch.')}${ex('He was <span style="color:var(--ink)">sanguine</span> despite the losses.')}</div></div>
+    <div class="pill" style="left:20px;right:20px;top:722px;height:52px;justify-content:flex-start;padding:0 20px;background:var(--control);font-size:17px;color:var(--ink4)">Ask anything…</div></div>`;
+}
+
+const ROWS = [
+  { name: 'Deck card', note: 'Respelling above the word', f: deck },
+  { name: 'Study: back of the card', note: 'The word fades once you know it', f: study },
+  { name: 'Word page', note: 'Section name', f: wordPage },
+  { name: 'Ask AI', note: 'Your question above the answer', f: ask },
+];
+
+function render() {
+  document.getElementById('rows').innerHTML = ROWS.map(r => `<section><h2>${r.name}<small>${r.note}</small></h2><div class="row">
+    <div class="col"><div class="pw">${r.f(false)}</div><div class="cap">Today</div></div>
+    <div class="col"><div class="pw">${r.f(true)}</div><div class="cap">Faded title</div></div></div></section>`).join('');
+}
+render();
+
+const press = (el, on) => el.setAttribute('aria-pressed', on ? 'true' : 'false');
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+  state.strength = b.dataset.s;
+  document.querySelectorAll('[data-s]').forEach(o => press(o, o === b));
+  render();
+});
+const moreBtn = document.getElementById('moreBtn');
+moreBtn.onclick = () => press(moreBtn, document.getElementById('more').classList.toggle('open'));
+for (const id of ['linear', 'flat']) {
+  const b = document.getElementById(id);
+  b.onclick = () => { state[id] = !state[id]; press(b, state[id]); render(); };
+}
+</script>
+</body>
+</html>

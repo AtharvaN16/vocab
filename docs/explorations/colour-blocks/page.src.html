@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colour blocks</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --page: rgb(15,15,15); --wordPage: rgb(25,25,25); --card: rgb(33,33,33); --control: rgb(46,46,46); --editCard: rgb(47,47,47); --sheet: rgb(33,33,33);
+  --quiet: rgb(38,38,38); --outline: rgb(46,46,46); --stackNear: rgb(27,27,27); --stackFar: rgb(22,22,22);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66); --inkBody: rgb(166,166,166); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px 16px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.nav { font-size: 15px; padding: 5px 13px; }
+.pos { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 44px; text-align: center; }
+.rate { display: flex; gap: 4px; }
+.rate button { font-size: 19px; line-height: 1; padding: 6px 8px; border-radius: 999px; border: 1px solid transparent; background: none; cursor: pointer; opacity: .45; }
+.rate button[aria-pressed="true"] { opacity: 1; border-color: var(--line); background: rgba(127,127,127,.18); }
+.idea { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.idea .where { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.idea .name { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.idea .line { font-size: 13.5px; color: var(--muted); }
+textarea { font: inherit; font-size: 13px; color: var(--fg); background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 12px;
+  padding: 8px 11px; resize: vertical; min-height: 38px; width: 100%; }
+.row { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.pw { --z: .8; width: calc(375px * var(--z)); height: calc(812px * var(--z)); position: relative; }
+@media (max-width: 680px) { .pw { --z: .44; } .row { gap: 8px; } }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(var(--z)); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.cell { display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+.cell .pw { --z: .4; }
+.cell .t { font-size: 12.5px; font-weight: 600; display: flex; gap: 6px; align-items: baseline; }
+.cell .t .n { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.cell .t .r { margin-left: auto; font-size: 14px; }
+
+.abs { position: absolute; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: .55; pointer-events: none; }
+.status { position: absolute; top: 15px; left: 33px; font-size: 16px; font-weight: 600; z-index: 5; }
+.cb { position: absolute; border-radius: 50%; display: grid; place-items: center; z-index: 4; }
+.sym { display: block; position: relative; flex: none; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.blk { position: absolute; overflow: hidden; }
+.pill { position: absolute; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+.word { font-weight: 800; letter-spacing: -1.1px; }
+.num { font-variant-numeric: tabular-nums; }
+.motif { width: 32px; height: 32px; flex: none; }
+.newtag { position: absolute; inset: 0; display: grid; place-items: center; font-size: 17px; font-weight: 600; color: var(--ink4); }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <button class="tg nav" id="prev">←</button><span class="pos" id="pos"></span><button class="tg nav" id="next">→</button>
+    <div class="rate" id="rate"></div>
+    <button class="tg" id="copy">Copy my response</button>
+    <button class="tg" id="allBtn" aria-pressed="false">All ideas</button>
+  </div>
+  <div class="top" id="systems"></div>
+  <div id="one">
+    <div class="idea"><span class="where" id="where"></span><span class="name" id="name"></span><span class="line" id="line"></span></div>
+    <textarea id="note" placeholder="Notes on this idea"></textarea>
+    <div class="row" id="row" style="margin-top:14px"></div>
+  </div>
+  <div class="grid" id="grid" hidden></div>
+</main>
+<script>
+const IMG = __IMG__;
+const SYM = Object.keys(IMG).filter(k => k.startsWith('sym/')).map(k => k.slice(4));
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--m:url(${IMG['sym/' + n]})}`).join('')}.scr{--grain:url(${IMG.grain})}</style>`);
+const sym = (n, size, extra = '') => `<i class="sym s-${n}" style="width:${size}px;height:${size}px;${extra}"></i>`;
+const img = (n, s, extra = '') => `<img src="${IMG[n]}" alt="" style="width:${s}px;height:${s}px;display:block;flex:none;${extra}">`;
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const x = hex(a), y = hex(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const lum = h => { const [r, g, b] = hex(h); return .2126 * r + .7152 * g + .0722 * b; };
+
+const PAGE = '#0f0f0f', WORDPAGE = '#191919', CARD = '#212121', CONTROL = '#2e2e2e', EDIT = '#2f2f2f', INK = '#e0e0e0';
+const GREY = { bg: CARD, ink: INK, soft: '#8f8f8f', key: CONTROL, grey: true };
+const AI = ['#241b3d', '#e0dbf0'];
+const SYSTEMS = {
+  Orchard: { pairs: [['#4a1218', '#f4b6d2'], ['#1f5a43', '#d8f04a'], ['#f2f03c', '#141414'], ['#f4b6d2', '#4a1218'], ['#0e0e0e', '#4cc46c'], ['#b8642c', '#fff0c8'], ['#5cc85c', '#123a20']],
+    roles: { a: 1, b: 0, c: 5, d: 4, l1: 2, l2: 3, l3: 6, warn: 5 } },
+  Paper: { pairs: [['#14213d', '#ffb38a'], ['#efe6d6', '#14213d'], ['#c8553d', '#fbeee0'], ['#3d4a1f', '#f2d27a'], ['#3a1830', '#f4a6c6'], ['#0f3b3a', '#9ff0d0']],
+    roles: { a: 0, b: 2, c: 3, d: 5, l1: 1, l2: 4, l3: 1, warn: 3 } },
+  Neon: { pairs: [['#0f1d13', '#7cff6b'], ['#1d0f22', '#ff7be5'], ['#0f1622', '#6bc6ff'], ['#211c0e', '#ffd84d'], ['#22110f', '#ff8a5c'], ['#7cff6b', '#0f1d13'], ['#ffd84d', '#211c0e']],
+    roles: { a: 0, b: 4, c: 2, d: 3, l1: 6, l2: 5, l3: 6, warn: 3 } },
+};
+let SYS = 'Orchard';
+const make = ([bg, ink]) => ({ bg, ink, soft: mix(ink, bg, .3), key: mix(bg, ink, .14) });
+const R = role => make(SYSTEMS[SYS].pairs[SYSTEMS[SYS].roles[role]]);
+const pick = (on, role) => on ? R(role) : GREY;
+
+const status = c => `<div class="status" style="color:${c}">9:41</div>`;
+const key = (x, y, d, glyph, bg, c) => `<div class="cb" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px;background:${bg};color:${c}">${glyph}</div>`;
+const grain = `<div class="grain"></div>`;
+const check = c => `<svg width="18" height="18" viewBox="0 0 14 14"><path d="M2.5 7.4l3 3 6-6.6" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const glass = c => `<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="6" fill="none" stroke="${c}" stroke-width="2.4"/><path d="M13 13l5 5" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+
+const EX = (p, on) => {
+  const hl = on ? `background:${p.ink};color:${p.bg};border-radius:7px;padding:0 4px;margin:0 -2px` : `background:rgba(224,224,224,.09);color:${INK};border-radius:7px;padding:0 3px;margin:0 -3px`;
+  const c = on ? p.soft : '#a6a6a6';
+  return `<p style="margin:0;font-size:22px;font-weight:500;line-height:27px;color:${c}">The <span style="${hl}">loamy</span> soil along the river grew the best tomatoes in the valley.</p>
+    <p style="margin:16px 0 0;font-size:22px;font-weight:500;line-height:27px;color:${c}">She knelt and ran her hands through the dark, <span style="${hl}">loamy</span> earth.</p>`;
+};
+const dots = (top, act, rest) => `<div class="abs" style="left:0;right:0;top:${top}px;display:flex;justify-content:center;gap:14px">${[0, 1, 2, 3, 4].map(i => `<i style="display:block;height:7px;width:${i === 1 ? 22 : 7}px;border-radius:4px;background:${i === 1 ? act : rest}"></i>`).join('')}</div>`;
+const wordKeys = (bg, c) => `${key(16, 48, 44, sym('x-f', 20), bg, c)}${key(211, 48, 44, sym('spark-f', 20), bg, bg === CONTROL ? '#a89acc' : c)}${key(263, 48, 44, sym('mark-f', 20), bg, c)}${key(315, 48, 44, sym('pen-f', 20), bg, c)}`;
+const head = (top, c, soft, size = 40) => `<div class="abs" style="left:32px;top:${top}px;display:flex;align-items:center;gap:14px"><div class="word" style="font-size:${size}px;line-height:${size * 1.2}px;color:${c}">Loamy</div>${img('speaker', 24, 'height:18px;margin-top:4px')}</div>
+  <div class="abs" style="left:32px;top:${top + size * 1.3}px;font-size:20px;font-weight:500;color:${soft}">LOH-mee</div>`;
+const label = (c, motif = 'examples', text = 'Examples') => `<div style="display:flex;align-items:center;gap:11px">${img('motif-' + motif, 32)}<span style="font-size:26px;font-weight:600;color:${c}">${text}</span></div>`;
+
+function wSection(on) {
+  const p = pick(on, 'a');
+  return `<div class="scr" style="background:var(--wordPage)">${grain}${status(INK)}${wordKeys(CONTROL, INK)}${head(119, INK, '#666')}
+    <div class="blk" style="left:16px;top:222px;width:343px;height:510px;border-radius:28px;background:${on ? p.bg : EDIT}">${on ? grain : ''}
+      <div class="abs" style="left:18px;right:18px;top:22px">${label(on ? p.ink : '#bdbdbd')}<div style="margin-top:29px">${EX(p, on)}</div></div></div>
+    ${dots(754, INK, '#424242')}</div>`;
+}
+function wPage(on) {
+  const p = pick(on, 'a'), bg = on ? p.bg : WORDPAGE;
+  return `<div class="scr" style="background:${bg}">${grain}${status(on ? p.ink : INK)}${wordKeys(on ? p.key : CONTROL, on ? p.ink : INK)}${head(119, on ? p.ink : INK, on ? p.soft : '#666')}
+    <div class="blk" style="left:16px;top:222px;width:343px;height:510px;border-radius:28px;background:${on ? mix(p.bg, p.ink, .08) : EDIT}">
+      <div class="abs" style="left:18px;right:18px;top:22px">${label(on ? p.ink : '#bdbdbd')}<div style="margin-top:29px">${EX(p, on)}</div></div></div>
+    ${dots(754, on ? p.ink : INK, on ? p.key : '#424242')}</div>`;
+}
+function wPoster(on) {
+  const p = pick(on, 'b');
+  if (!on) return wSection(false);
+  return `<div class="scr" style="background:var(--wordPage)">
+    <div class="blk" style="left:0;top:0;width:375px;height:330px;background:${p.bg};border-radius:0 0 36px 36px">${grain}</div>
+    ${status(p.ink)}${wordKeys(p.key, p.ink)}
+    <div class="abs word" style="left:28px;top:150px;font-size:76px;letter-spacing:-2.6px;line-height:80px;color:${p.ink}">Loamy</div>
+    <div class="abs" style="left:30px;top:244px;font-size:22px;font-weight:600;color:${p.soft}">LOH-mee</div>
+    <div class="blk" style="left:16px;top:346px;width:343px;height:386px;border-radius:28px;background:${EDIT}">
+      <div class="abs" style="left:18px;right:18px;top:22px">${label('#bdbdbd')}<div style="margin-top:24px">${EX(GREY, false)}</div></div></div>
+    ${dots(754, INK, '#424242')}</div>`;
+}
+function wFloor(on) {
+  const p = pick(on, 'c');
+  if (!on) return wSection(false);
+  return `<div class="scr" style="background:var(--wordPage)">${grain}${status(INK)}${wordKeys(CONTROL, INK)}${head(119, INK, '#666')}
+    <div class="blk" style="left:0;top:228px;width:375px;height:600px;border-radius:40px 40px 0 0;background:${p.bg}">${grain}
+      <div class="abs" style="left:32px;right:32px;top:34px">${label(p.ink)}<div style="margin-top:29px">${EX(p, true)}</div></div>
+      ${dots(526, p.ink, p.key)}</div></div>`;
+}
+function wOrigin(on) {
+  const p = pick(on, 'c');
+  const body = on
+    ? `<div style="font-size:15px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${p.soft}">Old English</div>
+       <div class="word" style="font-size:64px;line-height:68px;letter-spacing:-2px;color:${p.ink};margin-top:6px">lām</div>
+       <div style="font-size:30px;font-weight:700;letter-spacing:-.6px;color:${p.ink};margin-top:2px">“clay”</div>
+       <div style="font-size:22px;font-weight:500;line-height:27px;color:${p.soft};margin-top:26px">Plus <b style="color:${p.ink}">-y</b>, “full of”. Loam first meant the clay mixed for bricks and plaster.</div>`
+    : `<p style="margin:0;font-size:22px;font-weight:500;line-height:27px;color:#a6a6a6">From Old English <i>lām</i>, “clay”, plus <i>-y</i>, “full of”. Loam first meant the clay mixed for bricks and plaster.</p>`;
+  return `<div class="scr" style="background:var(--wordPage)">${grain}${status(INK)}${wordKeys(CONTROL, INK)}${head(119, INK, '#666')}
+    <div class="blk" style="left:16px;top:222px;width:343px;height:510px;border-radius:28px;background:${on ? p.bg : EDIT}">${on ? grain : ''}
+      <div class="abs" style="left:18px;right:18px;top:22px">${label(on ? p.ink : '#bdbdbd', 'origin', 'Origin')}<div style="margin-top:${on ? 40 : 29}px">${body}</div></div></div>
+    ${dots(754, INK, '#424242')}</div>`;
+}
+
+const deckCard = (top = 173, h = 457) => `<div class="blk" style="left:${43}px;top:${top}px;width:289px;height:${h + 11}px;border-radius:28px;background:var(--stackNear)"></div>
+  <div class="blk" style="left:25px;top:${top}px;width:325px;height:${h}px;border-radius:28px;background:${CARD}">${grain}
+    <div class="abs word" style="left:32px;top:28px;font-size:44px;color:${INK}">Lambent</div>
+    <div class="abs" style="left:32px;right:30px;top:92px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:1.18;color:#8f8f8f">Brushing or flickering gently over a surface.</div></div>`;
+const counter = () => `<div class="abs" style="left:27px;top:722px;height:48px;display:flex;align-items:center;gap:8px"><span class="word num" style="font-size:34px;color:#bdbdbd">1/13</span>${sym('updown-h', 20, 'color:#666')}</div>`;
+const study = (bg = CONTROL, c = INK, extra = '') => `<div class="pill" style="right:25px;top:722px;height:48px;padding:0 24px;font-size:18px;background:${bg};color:${c};${extra}">Study</div>`;
+const deckTop = (title = 'Literary') => `${status(INK)}${key(20, 53, 48, sym('ellipsis-h', 20), CONTROL, INK)}<div class="abs" style="left:0;right:0;top:66px;text-align:center;font-size:20px;font-weight:700">${title}</div>${key(307, 53, 48, sym('plus-h', 20), INK, PAGE)}`;
+
+function dHeader(on) {
+  const p = pick(on, 'a');
+  if (!on) return `<div class="scr">${deckTop()}${deckCard()}${counter()}${study()}</div>`;
+  return `<div class="scr"><div class="blk" style="left:0;top:0;width:375px;height:212px;background:${p.bg};border-radius:0 0 36px 36px">${grain}</div>
+    ${status(p.ink)}${key(20, 53, 48, sym('ellipsis-h', 20), p.key, p.ink)}${key(307, 53, 48, sym('plus-h', 20), p.ink, p.bg)}
+    <div class="abs word" style="left:28px;top:118px;font-size:50px;letter-spacing:-1.8px;color:${p.ink}">Literary</div>
+    <div class="abs" style="right:30px;top:140px;font-size:17px;font-weight:600;color:${p.soft}">13 words</div>
+    ${deckCard(236, 440)}${counter()}${study()}</div>`;
+}
+function dStudy(on) {
+  const p = pick(on, 'l1');
+  return `<div class="scr">${deckTop()}${deckCard()}${counter()}${on ? `<div class="pill" style="right:25px;top:712px;height:68px;padding:0 34px;font-size:22px;font-weight:800;background:${p.bg};color:${p.ink}">Study 5</div>` : study()}</div>`;
+}
+function dToast(on) {
+  const p = pick(on, 'b');
+  const t = on
+    ? `<div class="blk" style="left:16px;right:16px;top:640px;height:104px;border-radius:28px;background:${p.bg};z-index:6">${grain}
+        <div class="abs" style="left:24px;top:20px;font-size:15px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${p.soft}">Saved to</div>
+        <div class="abs word" style="left:22px;top:42px;font-size:36px;letter-spacing:-1px;color:${p.ink}">Literary</div>
+        <div class="pill" style="right:20px;top:30px;height:44px;padding:0 18px;font-size:16px;background:${p.ink};color:${p.bg}">Undo</div></div>`
+    : `<div class="pill" style="left:88px;right:88px;top:118px;height:44px;font-size:15px;z-index:6;background:${CONTROL};color:${INK}">Saved to Literary</div>`;
+  return `<div class="scr">${deckTop()}${deckCard()}${on ? '' : counter() + study()}${t}</div>`;
+}
+
+const COLS = [['All words', 27, 'l1', 'motif-allwords'], ['Favorites', 3, 'b', 'heart-pink'], ['Literary', 13, 'a', 'mark-peach'], ['Poetry', 8, 'c', 'mark-sky']];
+function cList(on) {
+  const rows = COLS.map(([n, k, role, ic], i) => {
+    if (!on) return `<div class="blk" style="left:16px;right:16px;top:${125 + i * 96}px;height:80px;border-radius:24px;background:${CARD};display:flex;align-items:center;gap:14px;padding:0 24px">${img(ic, 24)}<span style="font-size:17px;font-weight:600">${n}</span><span style="margin-left:auto;font-size:17px;color:#666">${k}</span></div>`;
+    const p = R(role);
+    return `<div class="blk" style="left:16px;right:16px;top:${120 + i * 132}px;height:120px;border-radius:28px;background:${p.bg}">${grain}
+      <div class="abs word" style="left:24px;bottom:18px;font-size:34px;letter-spacing:-1px;color:${p.ink}">${n}</div>
+      <div class="abs word num" style="right:24px;top:16px;font-size:22px;letter-spacing:-.3px;color:${p.soft}">${k}</div></div>`;
+  }).join('');
+  return `<div class="scr">${status(INK)}${key(20, 53, 48, sym('x-h', 20), CONTROL, INK)}<div class="abs" style="left:0;right:0;top:66px;text-align:center;font-size:20px;font-weight:700">Collections</div>${key(307, 53, 48, sym('pen-f', 20), CONTROL, INK)}${rows}</div>`;
+}
+function cPinch(on) {
+  const tiles = COLS.map(([n, k, role, ic], i) => {
+    const x = 16 + (i % 2) * 176, y = 128 + Math.floor(i / 2) * 300;
+    if (!on) return `<div class="blk" style="left:${x + 9}px;top:${y - 6}px;width:149px;height:240px;border-radius:22px;background:var(--stackNear)"></div>
+      <div class="blk" style="left:${x}px;top:${y}px;width:167px;height:240px;border-radius:22px;background:${CARD}">${grain}<div class="abs word" style="left:16px;top:16px;font-size:22px;letter-spacing:-.5px">${['Lambent', 'Sanguine', 'Limpid', 'Laconic'][i]}</div></div>
+      <div class="abs" style="left:${x}px;width:167px;top:${y + 252}px;display:flex;justify-content:center;gap:6px;align-items:center;font-size:15px;font-weight:600">${img(ic, 16)}${n}</div>`;
+    const p = R(role);
+    return `<div class="blk" style="left:${x + 9}px;top:${y - 7}px;width:149px;height:260px;border-radius:24px;background:${mix(p.bg, PAGE, .45)}"></div>
+      <div class="blk" style="left:${x}px;top:${y}px;width:167px;height:260px;border-radius:24px;background:${p.bg}">${grain}
+      <div class="abs word num" style="left:16px;top:14px;font-size:46px;letter-spacing:-1.6px;color:${p.ink}">${k}</div>
+      <div class="abs word" style="left:16px;bottom:16px;right:12px;font-size:24px;letter-spacing:-.6px;line-height:26px;color:${p.ink}">${n}</div></div>`;
+  }).join('');
+  return `<div class="scr">${status(INK)}${key(20, 53, 48, sym('x-h', 20), CONTROL, INK)}<div class="abs" style="left:0;right:0;top:66px;text-align:center;font-size:20px;font-weight:700">Collections</div>${tiles}</div>`;
+}
+const fogDeck = `<div class="abs" style="inset:0;filter:blur(8px);opacity:.3">${deckTop()}${deckCard()}</div>`;
+function cSave(on) {
+  const rows = COLS.slice(1).map(([n, k, role, ic], i) => {
+    const sel = i === 1;
+    if (!on) return `<div class="blk" style="left:16px;right:16px;top:${100 + i * 74}px;height:62px;border-radius:20px;background:var(--control);display:flex;align-items:center;gap:12px;padding:0 18px">${img(ic, 22)}<span style="font-size:17px;font-weight:600">${n}</span><span style="color:#666;font-size:17px">${k}</span>
+      <span style="margin-left:auto;width:22px;height:22px;border-radius:50%;${sel ? `background:${INK};display:grid;place-items:center` : 'box-shadow:inset 0 0 0 1.5px #666'}">${sel ? check(PAGE) : ''}</span></div>`;
+    const p = R(role);
+    return `<div class="blk" style="left:16px;right:16px;top:${96 + i * 104}px;height:92px;border-radius:24px;background:${p.bg}">${grain}
+      <div class="abs word" style="left:22px;top:26px;font-size:30px;letter-spacing:-.8px;color:${p.ink}">${n}</div>
+      <div class="abs" style="right:22px;top:30px;width:32px;height:32px;border-radius:50%;${sel ? `background:${p.ink};display:grid;place-items:center` : `box-shadow:inset 0 0 0 2.5px ${p.soft}`}">${sel ? check(p.bg) : ''}</div></div>`;
+  }).join('');
+  return `<div class="scr">${fogDeck}<div class="blk" style="left:8px;right:8px;top:230px;bottom:8px;border-radius:38px;background:var(--sheet)">
+    <div class="abs" style="left:0;right:0;top:10px;display:flex;justify-content:center"><i style="width:36px;height:5px;border-radius:3px;background:#555"></i></div>
+    ${key(14, 26, 40, sym('x-h', 16), CONTROL, INK)}<div class="abs" style="left:0;right:0;top:34px;text-align:center;font-size:20px;font-weight:700">Save to</div>${rows}</div>${status(INK)}</div>`;
+}
+function cEditor(on) {
+  const sys = SYSTEMS[SYS].pairs, chosen = on ? R('a') : GREY;
+  const sw = on
+    ? `<div class="abs" style="left:20px;right:20px;top:300px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px">${sys.slice(0, 6).map(([b, k], i) => `<div style="height:92px;border-radius:22px;background:${b};position:relative;display:grid;place-items:center">
+        <span class="word" style="font-size:26px;letter-spacing:-.6px;color:${k}">Aa</span>${b === chosen.bg ? `<span style="position:absolute;right:10px;top:10px;width:24px;height:24px;border-radius:50%;background:${k};display:grid;place-items:center">${check(b)}</span>` : ''}</div>`).join('')}</div>`
+    : `<div class="abs" style="left:28px;right:28px;top:310px;display:flex;justify-content:space-between">${['#ff8a4a', '#ffc61a', '#93db1a', '#1fd18e', '#1ac8d1', '#3da0ff', '#7381ff', '#b06ff5'].map((c, i) => `<i style="width:30px;height:30px;transform:rotate(45deg) scale(.75);border-radius:6px;background:${c};${i === 0 ? 'box-shadow:0 0 0 4px #0f0f0f,0 0 0 6.5px #e0e0e0' : ''}"></i>`).join('')}</div>`;
+  return `<div class="scr">${fogDeck}<div class="blk" style="left:8px;right:8px;top:150px;bottom:8px;border-radius:38px;background:var(--sheet)">
+    ${key(14, 26, 40, sym('x-h', 16), CONTROL, INK)}<div class="abs" style="left:0;right:0;top:34px;text-align:center;font-size:20px;font-weight:700">New collection</div>
+    <div class="blk" style="left:12px;right:12px;top:92px;height:${on ? 180 : 72}px;border-radius:26px;background:${on ? chosen.bg : CONTROL}">${on ? grain : ''}
+      <div class="abs word" style="left:22px;${on ? 'bottom:18px;font-size:46px' : 'top:20px;font-size:24px'};letter-spacing:-1px;color:${chosen.ink}">Poetry</div></div>
+    ${sw.replace('top:300px', 'top:290px').replace('top:310px', 'top:200px')}</div>${status(INK)}</div>`;
+}
+
+function sDone(on) {
+  const p = pick(on, 'a');
+  if (!on) return `<div class="scr">${status(INK)}<div class="abs" style="left:20px;top:53px;width:44px;height:44px;display:grid;place-items:center">${sym('x-h', 26)}</div>
+    <div class="blk" style="left:25px;top:173px;width:325px;height:457px;border-radius:28px;background:${CARD}">${grain}<div class="abs" style="left:32px;right:32px;top:32px">
+      <div style="font-size:40px;font-weight:700;letter-spacing:-.8px;line-height:46px">Done for now</div>
+      <div style="font-size:20px;line-height:25px;color:#8f8f8f;margin-top:12px">12 reviews. Words come back when you're about to forget them.</div></div>
+      <div class="pill" style="left:32px;right:32px;bottom:32px;height:56px;font-size:17px;background:${CONTROL}">Study everything anyway</div></div>
+    <div class="pill" style="left:24px;right:24px;top:706px;height:64px;font-size:17px;background:${CONTROL}">Done</div></div>`;
+  return `<div class="scr" style="background:${p.bg}">${grain}${status(p.ink)}<div class="abs" style="left:20px;top:53px;width:44px;height:44px;display:grid;place-items:center;color:${p.ink}">${sym('x-h', 26)}</div>
+    <div class="abs word num" style="left:24px;top:150px;font-size:180px;letter-spacing:-9px;line-height:180px;color:${p.ink}">12</div>
+    <div class="abs word" style="left:30px;top:336px;font-size:44px;letter-spacing:-1.4px;color:${p.ink}">reviews done</div>
+    <div class="abs" style="left:30px;right:40px;top:402px;font-size:22px;font-weight:500;line-height:28px;color:${p.soft}">Words come back when you're about to forget them.</div>
+    <div class="pill" style="left:24px;right:24px;top:626px;height:58px;font-size:17px;background:${p.key};color:${p.ink}">Study everything anyway</div>
+    <div class="pill" style="left:24px;right:24px;top:700px;height:68px;font-size:19px;font-weight:700;background:${p.ink};color:${p.bg}">Done</div></div>`;
+}
+function sChooser(on) {
+  const a = pick(on, 'a'), b = pick(on, 'l1');
+  const tile = (x, p, t, sub) => on
+    ? `<div class="blk" style="left:${x}px;top:96px;width:162px;height:250px;border-radius:28px;background:${p.bg}">${grain}
+        <div class="abs word num" style="left:18px;top:16px;font-size:54px;letter-spacing:-2px;color:${p.ink}">${sub}</div>
+        <div class="abs word" style="left:18px;bottom:18px;font-size:28px;letter-spacing:-.8px;color:${p.ink}">${t}</div></div>`
+    : `<div class="blk" style="left:16px;right:16px;top:${x < 100 ? 96 : 172}px;height:64px;border-radius:20px;background:${CONTROL};display:flex;align-items:center;padding:0 20px;font-size:17px;font-weight:600">${t}<span style="margin-left:auto;color:#666">${sub}</span></div>`;
+  return `<div class="scr">${fogDeck}<div class="blk" style="left:8px;right:8px;top:${on ? 380 : 500}px;bottom:8px;border-radius:38px;background:var(--sheet)">
+    ${key(14, 26, 40, sym('x-h', 16), CONTROL, INK)}<div class="abs" style="left:0;right:0;top:34px;text-align:center;font-size:20px;font-weight:700">Study</div>
+    ${tile(12, a, 'Flashcards', 5)}${tile(186, b, 'Quiz', 12)}</div>${status(INK)}</div>`;
+}
+function sQuiz(on) {
+  const p = pick(on, 'l1');
+  const tiles = ['Laconic', 'Verbose', 'Florid', 'Prolix'].map((w, i) => `<div class="pill" style="left:${24 + (i % 2) * 168}px;top:${560 + Math.floor(i / 2) * 84}px;width:159px;height:72px;border-radius:22px;font-size:19px;background:${CONTROL};color:${INK}">${w}</div>`).join('');
+  return `<div class="scr">${status(INK)}<div class="abs" style="left:20px;top:53px;width:44px;height:44px;display:grid;place-items:center">${sym('x-h', 26)}</div>
+    <div class="blk" style="left:25px;top:120px;width:325px;height:410px;border-radius:28px;background:${on ? p.bg : CARD}">${grain}
+      <div class="abs" style="left:28px;top:26px;font-size:15px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${on ? p.soft : '#666'}">Which word fits</div>
+      <div class="abs word" style="left:28px;right:24px;top:70px;font-size:${on ? 36 : 28}px;letter-spacing:${on ? -1.1 : -.4}px;line-height:${on ? 40 : 34}px;font-weight:${on ? 800 : 600};color:${on ? p.ink : INK}">Known for being ____, she answered every question in three words or fewer.</div></div>
+    ${tiles}</div>`;
+}
+function sGrades(on) {
+  const g = (x, w, t, role, tint) => {
+    if (!on) return `<div class="pill" style="left:${x}px;top:716px;width:${w}px;height:58px;font-size:17px;background:${mix(PAGE, tint, .27)};color:${mix('#ffffff', tint, .55)}">${t}</div>`;
+    const p = R(role);
+    return `<div class="pill" style="left:${x}px;top:704px;width:${w}px;height:76px;border-radius:26px;font-size:19px;font-weight:800;background:${p.bg};color:${p.ink}">${t}</div>`;
+  };
+  return `<div class="scr">${status(INK)}<div class="abs" style="left:20px;top:53px;width:44px;height:44px;display:grid;place-items:center">${sym('x-h', 26)}</div>
+    <div class="abs word num" style="right:24px;top:52px;font-size:34px">8</div>
+    <div class="blk" style="left:25px;top:173px;width:325px;height:457px;border-radius:28px;background:${CARD}">${grain}
+      <div class="abs word" style="left:32px;top:28px;font-size:44px">Laconic</div>
+      <div class="abs" style="left:32px;right:30px;top:92px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:1.18;color:#8f8f8f">Using very few words.</div></div>
+    ${g(24, 100, 'Forgot', 'b', '#ff453a')}${g(137, 101, 'Almost', 'warn', '#ff9f0a')}${g(251, 100, 'Knew it', 'a', '#30d158')}</div>`;
+}
+
+function xSearch(on) {
+  const p = pick(on, 'd'), bg = on ? p.bg : '#000000', c = on ? p.ink : INK, soft = on ? p.soft : '#8f8f8f';
+  const res = [['Lambent', 'Brushing gently over a surface'], ['Lamentable', 'Deplorably bad'], ['Laminate', 'Overlay with a layer']];
+  return `<div class="scr">${fogDeck}<div class="blk" style="left:0;right:0;top:0;height:520px;border-radius:0 0 40px 40px;background:${bg}">${on ? grain : ''}
+    <div class="abs" style="left:20px;top:62px;display:flex;gap:8px">${['Search', 'Ask AI'].map((t, i) => `<span style="padding:10px 18px;border-radius:16px;font-size:20px;font-weight:700;${i === 0 ? `background:${on ? p.key : '#262626'};color:${c}` : `color:${soft}`}">${t}</span>`).join('')}</div>
+    <div class="abs" style="left:20px;right:20px;top:124px;height:58px;border-radius:20px;background:${on ? p.key : '#1c1c1c'};display:flex;align-items:center;gap:10px;padding:0 18px;font-size:22px;font-weight:600;color:${c}">${glass(soft)}lam</div>
+    ${res.map(([w, d], i) => `<div class="abs" style="left:28px;right:28px;top:${214 + i * 92}px"><div class="word" style="font-size:${i === 0 ? 34 : 28}px;letter-spacing:-.8px;color:${c}">${w}</div><div style="font-size:17px;font-weight:500;color:${soft};margin-top:2px">${d}</div></div>`).join('')}
+    </div>${status(c)}</div>`;
+}
+function xAI(on) {
+  const [bg, ink] = AI, soft = mix(ink, bg, .3);
+  if (!on) return `<div class="scr">${status(INK)}<div class="abs" style="left:0;right:0;top:0;height:160px;background:radial-gradient(ellipse 140% 160px at 50% 0, rgba(168,154,204,.35), rgba(168,154,204,0))"></div>
+    ${key(20, 53, 44, sym('x-h', 18), CONTROL, INK)}<div class="abs" style="left:28px;right:28px;top:150px;font-size:15px;font-weight:600;color:#8f8f8f">Why is it called loamy?</div>
+    <div class="abs" style="left:28px;right:28px;top:186px;font-size:24px;font-weight:600;line-height:31px;color:${INK}">Loam is soil that mixes sand, silt and clay. Loamy simply means full of it, so it describes ground that is rich and easy to work.</div></div>`;
+  return `<div class="scr" style="background:${bg}">${grain}${status(ink)}${key(20, 53, 44, sym('x-h', 18), mix(bg, ink, .14), ink)}
+    <div class="abs" style="left:28px;right:28px;top:140px;font-size:15px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${soft}">Why is it called loamy?</div>
+    <div class="abs word" style="left:26px;right:26px;top:176px;font-size:38px;line-height:42px;letter-spacing:-1.2px;color:${ink}">Loam is soil that mixes sand, silt and clay.</div>
+    <div class="abs" style="left:28px;right:30px;top:362px;font-size:22px;font-weight:500;line-height:28px;color:${soft}">Loamy simply means full of it, so it describes ground that is rich and easy to work.</div></div>`;
+}
+function xFound(on) {
+  const p = pick(on, 'b');
+  if (!on) return `<div class="scr">${fogDeck}<div class="blk" style="left:8px;right:8px;top:300px;bottom:8px;border-radius:38px;background:var(--sheet)">
+      <div class="abs" style="left:0;right:0;top:24px;text-align:center;font-size:15px;font-weight:500;color:#666">from lambent</div>
+      <div class="blk" style="left:14px;right:14px;top:58px;height:300px;border-radius:28px;background:${CARD}">${grain}
+        <div class="abs word" style="left:26px;top:24px;font-size:40px">Lambent</div>
+        <div class="abs" style="left:26px;right:24px;top:80px;font-size:26px;font-weight:600;line-height:31px;color:#8f8f8f">Brushing or flickering gently over a surface.</div></div>
+      <div class="pill" style="left:14px;right:14px;top:378px;height:64px;font-size:18px;background:${INK};color:${PAGE}">Add</div></div>${status(INK)}</div>`;
+  return `<div class="scr">${fogDeck}<div class="blk" style="left:8px;right:8px;top:300px;bottom:8px;border-radius:38px;background:${p.bg}">${grain}
+      <div class="abs" style="left:26px;top:28px;font-size:15px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${p.soft}">Found</div>
+      <div class="abs word" style="left:24px;top:56px;font-size:58px;letter-spacing:-2px;color:${p.ink}">Lambent</div>
+      <div class="abs" style="left:26px;right:24px;top:136px;font-size:26px;font-weight:600;line-height:31px;color:${p.soft}">Brushing or flickering gently over a surface.</div>
+      <div class="pill" style="left:14px;right:14px;top:418px;height:68px;font-size:19px;font-weight:800;background:${p.ink};color:${p.bg}">Add</div></div>${status(INK)}</div>`;
+}
+
+function mMenu(on) {
+  const p = pick(on, 'c');
+  const items = ['Collections', 'Gestures', 'Backup', 'Settings'];
+  return `<div class="scr">${fogDeck}<div class="blk" style="left:8px;right:8px;top:${on ? 300 : 380}px;bottom:8px;border-radius:38px;background:${on ? p.bg : 'var(--sheet)'}">${on ? grain : ''}
+    ${on ? items.map((t, i) => `<div class="abs word" style="left:26px;top:${40 + i * 98}px;font-size:${i === 0 ? 46 : 40}px;letter-spacing:-1.4px;color:${i === 0 ? p.ink : p.soft}">${t}</div>`).join('')
+      : items.map((t, i) => `<div class="blk" style="left:14px;right:14px;top:${24 + i * 92}px;height:80px;border-radius:24px;background:${CONTROL};display:flex;align-items:center;padding:0 22px;font-size:18px;font-weight:600">${t}</div>`).join('')}
+    </div>${status(INK)}</div>`;
+}
+function mLesson(on) {
+  const p = pick(on, 'l1');
+  if (!on) return `<div class="scr">${deckTop('Gestures')}<div class="blk" style="left:25px;top:173px;width:325px;height:457px;border-radius:28px;background:${CARD}">${grain}
+    <div class="abs word" style="left:32px;top:28px;font-size:44px">Swipe up</div>
+    <div class="abs" style="left:32px;right:30px;top:92px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:1.18;color:#8f8f8f">Ask AI about any word.</div></div>${counter().replace('1/13', '2/6')}${study()}</div>`;
+  return `<div class="scr" style="background:${p.bg}">${grain}${status(p.ink)}
+    <div class="abs word num" style="left:28px;top:72px;font-size:22px;letter-spacing:-.3px;color:${p.soft}">2 / 6</div>
+    <div class="abs" style="left:0;right:0;top:170px;display:flex;justify-content:center"><svg width="120" height="200" viewBox="0 0 120 200"><path d="M60 190V30M28 60l32-32 32 32" fill="none" stroke="${p.ink}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="abs word" style="left:26px;right:26px;top:430px;font-size:62px;line-height:62px;letter-spacing:-2.4px;color:${p.ink}">Swipe up to ask AI</div>
+    <div class="abs" style="left:28px;right:30px;top:580px;font-size:22px;font-weight:500;line-height:28px;color:${p.soft}">Ask anything about the word on the card.</div></div>`;
+}
+function mEmpty(on) {
+  const p = pick(on, 'b');
+  if (!on) return `<div class="scr">${deckTop('All words')}<div class="blk" style="left:25px;top:173px;width:325px;height:457px;border-radius:28px;background:${CARD}">${grain}
+    <div class="abs" style="left:32px;right:32px;top:32px"><div style="font-size:40px;font-weight:700;letter-spacing:-.8px">No words yet</div>
+    <div style="font-size:20px;line-height:25px;color:#8f8f8f;margin-top:12px">Tap search to find a word worth keeping.</div></div></div></div>`;
+  return `<div class="scr" style="background:${p.bg}">${grain}${status(p.ink)}${key(20, 53, 48, sym('ellipsis-h', 20), p.key, p.ink)}
+    <div class="abs word" style="left:26px;right:20px;top:190px;font-size:70px;line-height:70px;letter-spacing:-2.8px;color:${p.ink}">No words yet</div>
+    <div class="abs" style="left:28px;right:40px;top:380px;font-size:24px;font-weight:500;line-height:30px;color:${p.soft}">Find a word worth keeping.</div>
+    <div class="pill" style="left:24px;right:24px;top:700px;height:68px;gap:10px;font-size:19px;font-weight:800;background:${p.ink};color:${p.bg}">${glass(p.bg)}Search</div></div>`;
+}
+function mWidget(on) {
+  const a = pick(on, 'a'), b = pick(on, 'b');
+  const apps = Array.from({ length: 8 }, (_, i) => `<i style="position:absolute;left:${28 + (i % 4) * 84}px;top:${470 + Math.floor(i / 4) * 100}px;width:64px;height:64px;border-radius:16px;background:#262626"></i>`).join('');
+  return `<div class="scr" style="background:linear-gradient(180deg,#1a1a1f,#0b0b0d)">${status(INK)}
+    <div class="blk" style="left:24px;top:70px;width:155px;height:155px;border-radius:26px;background:${a.bg}">${on ? grain : ''}
+      <div class="abs" style="left:16px;top:14px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${a.soft}">Today</div>
+      <div class="abs word" style="left:14px;bottom:14px;font-size:30px;letter-spacing:-1px;color:${a.ink}">Lambent</div></div>
+    <div class="blk" style="left:196px;top:70px;width:155px;height:155px;border-radius:26px;background:${b.bg}">${on ? grain : ''}
+      <div class="abs word num" style="left:14px;top:8px;font-size:62px;letter-spacing:-2.6px;color:${b.ink}">5</div>
+      <div class="abs word" style="left:16px;bottom:16px;font-size:20px;letter-spacing:-.4px;color:${b.ink}">due today</div></div>
+    <div class="blk" style="left:24px;top:244px;width:327px;height:155px;border-radius:26px;background:${pick(on, 'c').bg}">${on ? grain : ''}
+      <div class="abs word" style="left:18px;top:16px;font-size:30px;letter-spacing:-1px;color:${pick(on, 'c').ink}">Laconic</div>
+      <div class="abs" style="left:18px;right:18px;top:60px;font-size:19px;font-weight:600;line-height:24px;color:${pick(on, 'c').soft}">Using very few words.</div></div>
+    ${apps}</div>`;
+}
+function mStats(on) {
+  const t = [['27', 'words', 'a'], ['12', 'reviews', 'l1'], ['5', 'days in a row', 'b'], ['3', 'collections', 'c']];
+  return `<div class="scr">${status(INK)}${key(20, 53, 48, sym('x-h', 20), CONTROL, INK)}
+    <div class="abs word" style="left:26px;top:124px;font-size:44px;letter-spacing:-1.4px">This week</div>
+    ${t.map(([n, l, role], i) => { const p = pick(on, role); const x = 16 + (i % 2) * 176, y = 200 + Math.floor(i / 2) * 270;
+      return `<div class="blk" style="left:${x}px;top:${y}px;width:167px;height:256px;border-radius:28px;background:${p.bg}">${on ? grain : ''}
+        <div class="abs word num" style="left:16px;top:6px;font-size:96px;letter-spacing:-5px;color:${p.ink}">${n}</div>
+        <div class="abs word" style="left:18px;right:14px;bottom:18px;font-size:24px;line-height:26px;letter-spacing:-.6px;color:${p.ink}">${l}</div></div>`; }).join('')}</div>`;
+}
+
+const IDEAS = [
+  [wSection, 'Word page', 'Section in colour', 'The section card is a deep colour; its text takes the paired colour.'],
+  [wPage, 'Word page', 'Whole page in colour', 'The word page itself is deep colour, headword in the pair.'],
+  [wPoster, 'Word page', 'Headword poster', 'A deep colour block at the top with a huge headword.'],
+  [wFloor, 'Word page', 'Colour floor', 'The section rises from the bottom as a full-width colour sheet.'],
+  [wOrigin, 'Word page', 'Origin poster', 'Origin becomes a poster: root word huge, meaning below.'],
+  [dHeader, 'Deck', 'Collection header', 'The collection name sits big on a colour block above the deck.'],
+  [dStudy, 'Deck', 'Study block', 'A bold Study button in a bright pair.'],
+  [dToast, 'Deck', 'Saved block', 'Saving shows a big colour block with the collection name.'],
+  [cList, 'Collections', 'Collection blocks', 'Each collection is a deep colour block with big type.'],
+  [cPinch, 'Pinch view', 'Collection tiles', 'Collections become colour tiles with the count huge.'],
+  [cSave, 'Save to', 'Save blocks', 'The Save to sheet lists collections as colour blocks.'],
+  [cEditor, 'New collection', 'Pick a pair', 'You pick a colour pair; the name shows in it.', true],
+  [sDone, 'Study done', 'Done page', 'The whole page turns deep colour with the count huge.'],
+  [sChooser, 'Study', 'Mode tiles', 'Flashcards and Quiz are two colour tiles.'],
+  [sQuiz, 'Quiz', 'Question block', 'The quiz sentence sits on a bright colour block.'],
+  [sGrades, 'Study', 'Grade blocks', 'Forgot, Almost and Knew it become deep colour blocks.'],
+  [xSearch, 'Search', 'Search in colour', 'The search panel is deep colour instead of black.'],
+  [xAI, 'Ask AI', 'AI in deep lilac', 'Ask AI answers on a deep lilac page in big type.'],
+  [xFound, 'Search', 'Found sheet', 'A found word arrives on a colour sheet, Add in the pair.'],
+  [mMenu, 'Menu', 'Menu in colour', 'The menu is a colour sheet with big type, no rows.'],
+  [mLesson, 'Gestures', 'Lesson pages', 'Each gesture lesson is a full colour page.'],
+  [mEmpty, 'Empty deck', 'Empty in colour', 'An empty deck is a full colour page with big type.'],
+  [mWidget, 'Home screen', 'Widgets', 'Home screen widgets in deep colour pairs.', true],
+  [mStats, 'New', 'Week tiles', 'A week summary as four colour tiles.', true],
+];
+const EMOJI = ['😡', '👎', '😐', '👍', '😍'];
+const KEY = 'colour-blocks-v1';
+let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} };
+const rk = i => `${SYS}:${i}`;
+let cur = 0, all = false;
+
+function render() {
+  const [fn, where, name, line, isNew] = IDEAS[cur];
+  document.getElementById('pos').textContent = `${cur + 1}/${IDEAS.length}`;
+  document.getElementById('where').textContent = where;
+  document.getElementById('name').textContent = name;
+  document.getElementById('line').textContent = line;
+  const r = saved[rk(cur)] || {};
+  document.querySelectorAll('#rate button').forEach((b, i) => b.setAttribute('aria-pressed', r.rate === i));
+  document.getElementById('note').value = r.note || '';
+  document.getElementById('row').innerHTML = `<div class="col"><div class="pw">${fn(false)}</div><div class="cap">${isNew ? 'Grey' : 'Today'}</div></div>
+    <div class="col"><div class="pw">${fn(true)}</div><div class="cap">${name} · ${SYS}</div></div>`;
+  document.getElementById('one').hidden = all;
+  const g = document.getElementById('grid');
+  g.hidden = !all;
+  if (all) {
+    g.innerHTML = IDEAS.map(([fn, , n], i) => `<div class="cell" data-i="${i}"><div class="pw">${fn(true)}</div>
+      <div class="t"><span class="n">${i + 1}</span>${n}<span class="r">${saved[rk(i)]?.rate != null ? EMOJI[saved[rk(i)].rate] : ''}</span></div></div>`).join('');
+    g.querySelectorAll('.cell').forEach(c => c.onclick = () => { cur = +c.dataset.i; all = false; document.getElementById('allBtn').setAttribute('aria-pressed', 'false'); render(); scrollTo(0, 0); });
+  }
+}
+const sysEl = document.getElementById('systems');
+sysEl.innerHTML = Object.entries(SYSTEMS).map(([n, sy]) => `<button class="tg" data-sys="${n}" style="display:inline-flex;align-items:center;gap:8px">${n}<span style="display:flex;gap:3px">${sy.pairs.slice(0, 6).map(([b, k]) => `<i style="width:10px;height:10px;border-radius:3px;background:linear-gradient(135deg, ${b} 50%, ${k} 50%)"></i>`).join('')}</span></button>`).join('');
+const pressSys = () => sysEl.querySelectorAll('[data-sys]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sys === SYS));
+sysEl.querySelectorAll('[data-sys]').forEach(b => b.onclick = () => { SYS = b.dataset.sys; pressSys(); render(); });
+pressSys();
+document.getElementById('rate').innerHTML = EMOJI.map((e, i) => `<button data-r="${i}" title="${e}">${e}</button>`).join('');
+document.querySelectorAll('#rate button').forEach(b => b.onclick = () => {
+  const r = saved[rk(cur)] = saved[rk(cur)] || {}; const v = +b.dataset.r; r.rate = r.rate === v ? undefined : v; store(); render();
+});
+document.getElementById('note').oninput = e => { (saved[rk(cur)] = saved[rk(cur)] || {}).note = e.target.value; store(); };
+const go = d => { cur = (cur + d + IDEAS.length) % IDEAS.length; render(); };
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+document.addEventListener('keydown', e => { if (e.target.tagName === 'TEXTAREA') return; if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); });
+document.getElementById('allBtn').onclick = e => { all = !all; e.target.setAttribute('aria-pressed', all); render(); };
+document.getElementById('copy').onclick = async e => {
+  const text = 'Colour blocks\n' + Object.keys(SYSTEMS).flatMap(sy => IDEAS.map(([, w, n], i) => {
+    const r = saved[`${sy}:${i}`] || {}; if (r.rate == null && !r.note) return null;
+    return `${sy} ${i + 1}. ${w} · ${n}: ${r.rate != null ? EMOJI[r.rate] : '—'}${r.note ? ' — ' + r.note : ''}`;
+  })).filter(Boolean).join('\n');
+  try { await navigator.clipboard.writeText(text); } catch {
+    const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); try { document.execCommand('copy'); } catch {} t.remove();
+  }
+  e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy my response', 1200);
+};
+render();
+</script>
+</body>
+</html>

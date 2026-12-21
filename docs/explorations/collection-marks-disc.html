@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Disc in disc</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46); --ink: rgb(224,224,224); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 26px; }
+h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.sub { font-size: 13px; color: var(--muted); }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.more { display: none; flex-direction: column; gap: 8px; font-size: 12px; color: var(--muted); line-height: 1.5; max-width: 640px; }
+.more.on { display: flex; }
+
+.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.opt { position: relative; border-radius: 18px; padding: 14px 14px 12px; background: rgba(127,127,127,.07); cursor: pointer; border: 1.5px solid transparent; transition: border-color .15s; }
+.opt[aria-pressed="true"] { border-color: rgba(237,237,237,.55); }
+.opt .name { font-size: 14px; font-weight: 650; }
+.x { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border-radius: 50%; border: none; cursor: pointer;
+  background: rgba(127,127,127,.16); color: var(--muted); font: 600 15px/28px -apple-system, system-ui, sans-serif; padding: 0; transition: color .15s, background-color .15s; }
+@media (hover: hover) and (pointer: fine) { .x:hover { color: var(--fg); background: rgba(127,127,127,.28); } }
+.acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.acts .msg { font-size: 12px; color: var(--muted); }
+#out { display: none; width: 100%; max-width: 640px; min-height: 90px; font: 12px/1.5 ui-monospace, Menlo, monospace; color: var(--fg);
+  background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+#out.on { display: block; }
+.grp { grid-column: 1 / -1; font-size: 13px; font-weight: 600; color: var(--muted); margin: 6px 2px -2px; }
+.strip { display: flex; align-items: center; gap: 4px; margin: 12px 0 4px; }
+.strip .gap { width: 8px; }
+.small { display: flex; gap: 10px; margin: 6px 2px 0; }
+
+.stage { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; }
+.pw { width: 375px; height: 812px; position: relative; flex: none; }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden;
+  transform: none; transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; }
+.abs { position: absolute; }
+.tile { position: absolute; left: 24px; width: 327px; height: 100px; border-radius: 28px; background: var(--card);
+  display: flex; align-items: center; gap: 14px; padding: 0 24px; font-size: 17px; font-weight: 600; }
+.tile .count { margin-left: auto; color: var(--ink4); font-weight: 400; font-variant-numeric: tabular-nums; }
+.bar { position: absolute; left: 12px; right: 12px; top: 722px; height: 68px; border-radius: 999px; background: var(--control);
+  display: flex; align-items: center; padding: 0 18px; touch-action: none; cursor: pointer; user-select: none; }
+.bar > div { flex: 1; display: grid; place-items: center; position: relative; z-index: 1; pointer-events: none; }
+.bar > div svg { transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1); }
+.bar > div.on svg { transform: scale(1.6); }
+.ring { position: absolute; left: 18px; top: 10px; width: 48px; height: 48px; border-radius: 50%; box-shadow: inset 0 0 0 3px var(--ink3);
+  transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .ring, .bar > div svg { transition: none; } }
+.sheet { background: var(--card); border-radius: 22px; padding: 18px; display: grid; grid-template-columns: repeat(4, auto); gap: 16px 22px; align-items: center; }
+.sheet .cell { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h2>Disc in disc</h2>
+    <div class="sub">Variations of l. Disc in disc, then the earlier options, beside the All words and Favorites marks. Pick one, then slide along the colour bar.</div>
+  </div>
+  <div class="board" id="board"></div>
+  <div class="acts"><button class="tg" id="copyBtn">Copy response</button><button class="tg" id="restoreBtn" style="display:none"></button><span class="msg" id="msg"></span></div>
+  <textarea id="out" readonly></textarea>
+  <div class="stage" id="stage"></div>
+  <div><button class="tg" id="moreBtn" aria-pressed="false">More</button></div>
+  <div class="more" id="more">
+    <div>All variations use the Spread colours with Richer shading. l7 cuts a thin gap round the core. l5 and l6 show the colour faded round a solid core. l8 and l9 move one disc 45° from the centre.</div>
+  </div>
+</main>
+<script>
+const COLOURS = [['Orange', 0xFF7A1A], ['Yellow', 0xFFD21A], ['Green', 0x34C759], ['Teal', 0x00A99D], ['Sky', 0x6CCFFF], ['Blue', 0x2E5BFF], ['Violet', 0xB455F0], ['Stone', 0xA39E93]];
+const state = { mark: 'l', chosen: 0 };
+const removed = new Set();
+try { JSON.parse(localStorage.getItem('disc-in-disc-removed') || localStorage.getItem('collection-marks-removed') || '[]').forEach(id => removed.add(id)); } catch (e) {}
+const saveRemoved = () => { try { localStorage.setItem('disc-in-disc-removed', JSON.stringify([...removed])); } catch (e) {} };
+
+const toRGB = h => [(h >> 16) & 255, (h >> 8) & 255, h & 255].map(v => v / 255);
+const lin = v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+const gam = v => v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055;
+function toLab(rgb) {
+  const [r, g, b] = rgb.map(lin);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+}
+function fromLab([L, a, b]) {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s]
+    .map(v => Math.min(1, Math.max(0, gam(v))));
+}
+const mix = (rgb, other, t) => { const A = toLab(rgb), B = toLab(other); return fromLab(A.map((v, i) => v + (B[i] - v) * t)); };
+const css = rgb => `rgb(${rgb.map(v => Math.round(v * 255)).join(',')})`;
+const W = [1, 1, 1], K = [0, 0, 0];
+
+function sweeps(hex) {
+  const base = toRGB(hex), light = mix(base, W, .3), deep = mix(base, K, .12), pale = mix(light, W, .35);
+  return [[pale, light], [light, base], [light, deep], [pale, deep]];
+}
+function motifSweeps(a, m, b) {
+  const light = mix(toRGB(a), W, .15), middle = mix(toRGB(m), W, .12), deep = mix(toRGB(b), W, .25);
+  return [[light, deep], [light, middle], [W, light]];
+}
+let gid = 0;
+function svg(pieces, sw, s, extra = '') {
+  const id = 'g' + (gid++);
+  const defs = sw.map(([a, b], i) => `<linearGradient id="${id}${i}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="48" y2="48"><stop offset="0" stop-color="${css(a)}"/><stop offset="1" stop-color="${css(b)}"/></linearGradient>`).join('');
+  return `<svg width="${s}" height="${s}" viewBox="0 0 48 48" style="flex:none;overflow:visible"><defs>${defs}</defs><g style="isolation:isolate">${pieces.map(([d, t, st]) => d.replace('/>', ` fill="${typeof t === 'string' ? t : `url(#${id}${t})`}"${st ? ` style="${st}"` : ''}/>`)).join('')}</g>${extra}</svg>`;
+}
+const sq = (x, y, w, h = w) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+const disc = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}"/>`;
+const annulus = (cx, cy, R, r) => `<path fill-rule="evenodd" d="M${cx - R} ${cy}a${R} ${R} 0 1 0 ${2 * R} 0a${R} ${R} 0 1 0 ${-2 * R} 0ZM${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z"/>`;
+const rot = (cx, cy, w, a) => `<rect x="${cx - w / 2}" y="${cy - w / 2}" width="${w}" height="${w}" transform="rotate(${a} ${cx} ${cy})"/>`;
+
+const BOOKMARK = (() => {
+  const [x0, x1, y0, y1] = [11, 37, 5, 43], r = 5, corner = 3, tip = 2.6, apex = [24, y1 - 9];
+  const along = (a, b, d) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return [a[0] + dx / l * d, a[1] + dy / l * d]; };
+  const br = [x1, y1], bl = [x0, y1], P = p => p.map(v => v.toFixed(2)).join(' ');
+  return `<path d="M${x0 + r} ${y0} L${x1 - r} ${y0} Q${x1} ${y0} ${x1} ${y0 + r} L${x1} ${y1 - corner} Q${P(br)} ${P(along(br, apex, corner))} L${P(along(apex, br, tip))} Q${P(apex)} ${P(along(apex, bl, tip))} L${P(along(bl, apex, corner))} Q${P(bl)} ${x0} ${y1 - corner} L${x0} ${y0 + r} Q${x0} ${y0} ${x0 + r} ${y0}Z"/>`;
+})();
+
+const MARKS = [
+  { id: 'l', name: 'l. Disc in disc', draw: () => [[disc(24, 24, 15), 0], [disc(24, 24, 8), 2]] },
+  { id: 'big', name: 'l1. Big core', draw: () => [[disc(24, 24, 15), 0], [disc(24, 24, 11), 2]] },
+  { id: 'small', name: 'l2. Small core', draw: () => [[disc(24, 24, 15), 0], [disc(24, 24, 5), 2]] },
+  { id: 'invert', name: 'l3. Inverted', draw: () => [[disc(24, 24, 15), 2], [disc(24, 24, 8), 0]] },
+  { id: 'steps', name: 'l4. Three steps', draw: () => [[disc(24, 24, 15), 0], [disc(24, 24, 10), 1], [disc(24, 24, 5), 2]] },
+  { id: 'halo', name: 'l5. Halo', draw: t => [[disc(24, 24, 15), t.base, 'opacity:.3'], [disc(24, 24, 8), 3]] },
+  { id: 'softhalo', name: 'l6. Soft halo', draw: t => [[disc(24, 24, 15), t.base, 'opacity:.18'], [disc(24, 24, 11), t.base, 'opacity:.3'], [disc(24, 24, 7), 3]] },
+  { id: 'cut', name: 'l7. Cut core', draw: () => [[annulus(24, 24, 15, 9.5), 0], [disc(24, 24, 8), 2]] },
+  { id: 'low', name: 'l8. Low core', draw: () => [[disc(24, 24, 15), 0], [disc(27.5, 27.5, 8), 2]] },
+  { id: 'bead', name: 'l9. Bead', draw: () => [[disc(24, 24, 15), 2], [disc(20.5, 20.5, 6), 0]] },
+  { id: 'flat', name: 'l10. Flat', draw: t => [[disc(24, 24, 15), t.light], [disc(24, 24, 8), t.base]] },
+  { group: 'earlier', id: 'gem', name: 'a. Gem (today)', draw: () => {
+      const tips = [[10, 24], [24, 4], [38, 24], [24, 44]];
+      return tips.map((t, i) => { const n = tips[(i + 1) % 4]; return [`<path d="M24 24 L${t[0]} ${t[1]} L${n[0]} ${n[1]}Z"/>`, [0, 1, 2, 1][i]]; });
+    } },
+  { group: 'earlier', id: 'block', name: 'b. Block', draw: () => [[sq(9.5, 9.5, 13), 0], [sq(25.5, 9.5, 13), 1], [sq(9.5, 25.5, 13), 1], [sq(25.5, 25.5, 13), 2]] },
+  { group: 'earlier', id: 'pixelgem', name: 'c. Pixel gem', draw: () => {
+      const o = 9.19;
+      return [[rot(24, 24 - o, 10, 45), 0], [rot(24 - o, 24, 10, 45), 1], [rot(24 + o, 24, 10, 45), 1], [rot(24, 24 + o, 10, 45), 2]];
+    } },
+  { group: 'earlier', id: 'split', name: 'd. Split disc', draw: () => {
+      const r = 15, g = 1.5, c = 24, k = g / Math.SQRT2;
+      const half = (s, t) => `<path d="M${c - r * .7071 + s * k} ${c + r * .7071 + s * k} A${r} ${r} 0 0 ${t} ${c + r * .7071 + s * k} ${c - r * .7071 + s * k}Z"/>`;
+      return [[half(-1, 1), 0], [half(1, 0), 2]];
+    } },
+  { group: 'earlier', id: 'pair', name: 'e. Two squares', draw: () => [[sq(9, 9, 20), 0], [sq(19, 19, 20), 2, 'mix-blend-mode:screen']] },
+  { group: 'earlier', id: 'shelf', name: 'f. Shelf', draw: () => [[sq(10.5, 10, 7, 28), 0], [sq(20.5, 10, 7, 28), 1], [sq(30.5, 10, 7, 28), 2]] },
+  { group: 'earlier', id: 'bookmark', name: 'g. Bookmark', draw: () => [[BOOKMARK, 1]] },
+  { group: 'earlier', id: 'disc', name: 'h. Disc', draw: () => [[disc(24, 24, 15), 3]] },
+  { group: 'earlier', id: 'dots', name: 'i. Dots', draw: () => [[disc(16, 16, 6.5), 0], [disc(32, 16, 6.5), 1], [disc(16, 32, 6.5), 1], [disc(32, 32, 6.5), 2]] },
+  { group: 'earlier', id: 'discs', name: 'j. Two discs', draw: () => [[disc(19, 19, 10), 0], [disc(29, 29, 10), 2, 'mix-blend-mode:screen']] },
+  { group: 'earlier', id: 'trio', name: 'k. Three discs', draw: () => [[disc(24, 16.28, 7), 0], [disc(15.5, 31, 7), 1], [disc(32.5, 31, 7), 2]] },
+  { group: 'earlier', id: 'target', name: 'm. Ring and dot', draw: () => [[annulus(24, 24, 15, 11), 1], [disc(24, 24, 8), 2]] },
+  { group: 'earlier', id: 'rings', name: 'n. Two rings', draw: () => [[annulus(24, 24, 15, 12), 1], [annulus(24, 24, 9, 6), 2]] },
+  { group: 'earlier', id: 'side', name: 'o. Side by side', draw: () => [[disc(15.5, 24, 7), 0], [disc(32.5, 24, 7), 2]] },
+];
+
+function mark(id, hex, s) {
+  const b = toRGB(hex), t = { base: css(b), light: css(mix(b, W, .3)), card: 'rgb(33,33,33)' };
+  return svg(MARKS.find(m => m.id === id).draw(t), sweeps(hex), s);
+}
+function allWords(s) {
+  const P = []; for (let k = 0; k < 9; k++) { const r = Math.floor(k / 3), c = k % 3; P.push([sq(11 + c * 13 - 5.5, 11 + r * 13 - 5.5, 11), (r + c) % 3]); }
+  return svg(P, motifSweeps(0xFFE6A3, 0xF1C449, 0xC99312), s);
+}
+function heart(s) {
+  const P = [1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 22].map(k => { const r = Math.floor(k / 5), c = k % 5; return [sq(7.8 + c * 8.4 - 3.6, 7.8 + r * 8.4 - 3.6, 7.2), (r + c) % 3]; });
+  return svg(P, motifSweeps(0xFFC8D8, 0xF47E9E, 0xC83E69), s);
+}
+
+function render() {
+  gid = 0;
+  const kept = MARKS.filter(m => !removed.has(m.id));
+  if (!kept.some(m => m.id === state.mark) && kept.length) state.mark = kept[0].id;
+  const rb = document.getElementById('restoreBtn');
+  rb.style.display = removed.size ? '' : 'none';
+  rb.textContent = `Restore ${removed.size} removed`;
+  const card = m => `<div class="opt" data-mark="${m.id}" aria-pressed="${state.mark === m.id}">
+      <button class="x" data-remove="${m.id}" aria-label="Remove ${m.name}">✕</button>
+      <div class="name">${m.name}</div>
+      <div class="strip">${allWords(26)}${heart(26)}<span class="gap"></span>${COLOURS.map(([, h]) => mark(m.id, h, 26)).join('')}</div>
+      <div class="small">${allWords(16)}${heart(16)}<span class="gap"></span>${COLOURS.map(([, h]) => mark(m.id, h, 16)).join('')}</div>
+    </div>`;
+  const groups = [['Disc in disc', kept.filter(m => !m.group)], ['Earlier options', kept.filter(m => m.group === 'earlier')]];
+  document.getElementById('board').innerHTML = groups.filter(([, ms]) => ms.length).map(([t, ms]) => `<div class="grp">${t}</div>${ms.map(card).join('')}`).join('');
+  const id = state.mark;
+  const own = [['Literary', 13], ['GRE', 8], ['Poetry', 5], ['Science', 21]];
+  const tiles = [[allWords(24), 'All words', 27], [heart(24), 'Favorites', 3], ...own.map(([n, k], i) => [mark(id, COLOURS[i === 0 ? state.chosen : i + 1][1], 24), n, k])];
+  const phone = `<div class="pw"><div class="scr">
+      <div class="abs" style="top:15px;left:33px;font-size:16px;font-weight:600">9:41</div>
+      <div class="abs" style="left:0;right:0;top:62px;text-align:center;font-size:20px;font-weight:700">Collections</div>
+      ${tiles.map(([ic, n, k], i) => `<div class="tile" style="top:${132 + i * 110}px${i < 2 ? ';opacity:.4' : ''}"${i === 2 ? ' id="lead"' : ''}><span class="ic">${ic}</span><span>${n}</span><span class="count">${k}</span></div>`).join('')}
+      <div class="bar"><i class="ring"></i>${COLOURS.map(([, h], i) => `<div data-gem="${i}">${mark(id, h, 24)}</div>`).join('')}</div>
+    </div></div>`;
+  const sheet = `<div class="sheet">${COLOURS.map(([n, h]) => `<div class="cell">${mark(id, h, 48)}${n}</div>`).join('')}</div>`;
+  document.getElementById('stage').innerHTML = phone + sheet;
+  place(false);
+}
+function place(animate) {
+  const bar = document.querySelector('.bar'), ring = bar.querySelector('.ring');
+  const slot = (351 - 36) / COLOURS.length, i = state.chosen;
+  if (!animate) ring.style.transition = 'none';
+  ring.style.transform = `translateX(${slot * (i + .5) - 24}px)`;
+  bar.querySelectorAll('[data-gem]').forEach(d => d.classList.toggle('on', +d.dataset.gem === i));
+  document.querySelector('#lead .ic').innerHTML = mark(state.mark, COLOURS[i][1], 24);
+  if (!animate) { ring.offsetWidth; ring.style.transition = ''; }
+}
+function pick(e) {
+  const bar = e.currentTarget, r = bar.getBoundingClientRect(), scale = r.width / 351;
+  const x = (e.clientX - r.left) / scale - 18, slot = (351 - 36) / COLOURS.length;
+  const i = Math.min(COLOURS.length - 1, Math.max(0, Math.floor(x / slot)));
+  if (i !== state.chosen) { state.chosen = i; place(true); }
+}
+document.addEventListener('pointerdown', e => {
+  const bar = e.target.closest('.bar');
+  if (!bar) return;
+  bar.setPointerCapture(e.pointerId);
+  const move = ev => pick({ currentTarget: bar, clientX: ev.clientX });
+  pick({ currentTarget: bar, clientX: e.clientX });
+  bar.addEventListener('pointermove', move);
+  bar.addEventListener('pointerup', () => bar.removeEventListener('pointermove', move), { once: true });
+  bar.addEventListener('pointercancel', () => bar.removeEventListener('pointermove', move), { once: true });
+});
+function response() {
+  const kept = MARKS.filter(m => !removed.has(m.id)), gone = MARKS.filter(m => removed.has(m.id));
+  const cur = MARKS.find(m => m.id === state.mark);
+  return ['Disc in disc (collection-marks-disc.html)',
+    `Kept: ${kept.map(m => m.name).join(', ') || 'none'}`,
+    `Removed: ${gone.map(m => m.name).join(', ') || 'none'}`,
+    `Open in the phone mock: ${cur ? cur.name : 'none'}`].join('\n');
+}
+async function copyResponse() {
+  const text = response(), out = document.getElementById('out'), msg = document.getElementById('msg');
+  out.value = text;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    out.classList.add('on'); out.select();
+    try { ok = document.execCommand('copy'); } catch (e2) {}
+  }
+  out.classList.toggle('on', !ok);
+  msg.textContent = ok ? 'Copied. Paste it in the chat.' : 'Copy was blocked here. Select the text below and copy it.';
+}
+document.addEventListener('click', e => {
+  const x = e.target.closest('[data-remove]');
+  if (x) { removed.add(x.dataset.remove); saveRemoved(); render(); return; }
+  if (e.target.id === 'copyBtn') { copyResponse(); return; }
+  if (e.target.id === 'restoreBtn') { removed.clear(); saveRemoved(); render(); return; }
+  const o = e.target.closest('[data-mark]');
+  if (o) { state.mark = o.dataset.mark; render(); return; }
+  if (e.target.id === 'moreBtn') { const on = document.getElementById('more').classList.toggle('on'); e.target.setAttribute('aria-pressed', on); }
+});
+new URLSearchParams(location.search).forEach((v, k) => { if (k in state) state[k] = k === 'chosen' ? +v : v; });
+render();
+</script>
+</body>
+</html>

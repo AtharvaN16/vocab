@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pull row · hi-fi</title>
+<style>
+:root { color-scheme: dark;
+  --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46); --row: rgb(46,46,46); --hi: rgb(59,59,59); --sheet: rgb(33,33,33);
+  --stackNear: rgb(27,27,27); --stackFar: rgb(22,22,22);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #0b0b0b; color: #ededed; overscroll-behavior: none;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 72px 8px 24px; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: #9a9a9a; background: none; border: 1px solid rgba(127,127,127,.28); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: #ededed; background: rgba(127,127,127,.18); }
+#more { display: none; }
+#more.open { display: contents; }
+
+.pw { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); }
+.scr { --k: 1; position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(var(--s)); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a;
+  user-select: none; -webkit-user-select: none; touch-action: none; }
+.abs { position: absolute; }
+.status { position: absolute; top: 15px; left: 33px; font-size: 16px; font-weight: 600; z-index: 40; }
+.chrome { position: absolute; inset: 0; z-index: 2; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.cb.inv { background: var(--ink); color: var(--page); }
+.sym { display: block; position: relative; flex: none; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.word { font-weight: 800; letter-spacing: -1.1px; }
+.num { font-variant-numeric: tabular-nums; }
+.pill { position: absolute; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+.back { position: absolute; border-radius: 28px; z-index: 1; }
+.ttl { position: absolute; left: 0; right: 0; top: 66px; text-align: center; font-size: 20px; font-weight: 700; white-space: nowrap; }
+
+/* Pull row. The bookmark is CollectMotif. Side icons are plain header glyphs, one step down. */
+.prow { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.pi { position: absolute; top: 177px; width: 60px; height: 60px; will-change: transform, opacity, filter; }
+.pi .hs { position: absolute; inset: 0; transition: opacity calc(.18s * var(--k)) var(--ease-out), filter calc(.18s * var(--k)) var(--ease-out); }
+.pi .hs.gone { opacity: 0; filter: blur(2px); }
+.pi svg { display: block; overflow: visible; }
+.pi img { position: absolute; inset: 0; display: block; }
+.phl { position: absolute; left: 0; top: 173px; height: 68px; border-radius: 34px; background: var(--control); will-change: transform, opacity; }
+.phl .hs { position: absolute; inset: 0; border-radius: inherit; background: inherit; }
+.phl.gone { opacity: 0 !important; transition: opacity calc(.18s * var(--k)) var(--ease-out); }
+.plb { position: absolute; top: 249px; width: 120px; margin-left: -60px; text-align: center; font-size: 14px; font-weight: 500; color: var(--ink3); opacity: 0; }
+
+.fog, .sheetFog { position: absolute; inset: 0; background: rgba(0,0,0,.7); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  opacity: 0; pointer-events: none; }
+.fog { z-index: 10; }
+.card { position: absolute; left: 0; top: 0; width: 325px; height: 457px; border-radius: 28px; background: var(--card); overflow: hidden;
+  transform-origin: 0 0; z-index: 12; cursor: grab; will-change: transform; }
+.card.top { z-index: 30; }
+.card:active { cursor: grabbing; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: .55; pointer-events: none; }
+.heart { position: absolute; left: 253px; top: 385px; width: 44px; height: 44px; opacity: 0; }
+.heart i { position: absolute; background-image: var(--heart); background-size: 44px 44px; }
+.cnt { color: var(--ink4); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* Save to sheet, measured from the phone capture (main-flows-sudoku/img/today/collect.jpg) */
+.sheetFog { z-index: 20; }
+.sheetWrap { position: absolute; left: 9px; right: 9px; top: 265px; height: 535px; z-index: 21; will-change: transform; }
+.sheet { position: absolute; inset: 0; border-radius: 36px; background: var(--sheet); }
+.sheet .handle { position: absolute; left: 50%; top: 10px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgb(78,78,78); }
+.sheet .sb { position: absolute; top: 25px; width: 32px; height: 32px; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); cursor: pointer; }
+.sheet .st { position: absolute; left: 0; right: 0; top: 30px; text-align: center; font-size: 19px; font-weight: 700; }
+.sheet .rows { position: absolute; left: 16px; right: 16px; top: 80px; display: flex; flex-direction: column; gap: 9px; }
+.sheet .row { height: 58px; border-radius: 16px; background: var(--row); display: flex; align-items: center; gap: 13px; padding: 0 16px;
+  font-size: 17px; font-weight: 600; cursor: pointer; transition: background-color calc(.15s * var(--k)) ease; will-change: transform; }
+.sheet .row.hov { background: var(--hi); }
+.sheet .row .cnt { margin-left: -5px; }
+.sheet .chk { margin-left: auto; width: 21px; height: 21px; border-radius: 50%; box-shadow: inset 0 0 0 1.6px var(--ink4); display: grid; place-items: center; }
+.sheet .row.on .chk { background: var(--ink); box-shadow: none; }
+.sheet .chk svg { opacity: 0; }
+.sheet .row.on .chk svg { opacity: 1; }
+
+.touch { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; z-index: 50;
+  background: rgba(255,255,255,.22); box-shadow: 0 0 0 1px rgba(255,255,255,.35); pointer-events: none; opacity: 0; }
+
+/*PICKER_CSS*/
+
+.split { display: flex; gap: 36px; align-items: flex-start; justify-content: center; }
+.notes { width: 340px; flex: none; padding-top: 8px; color: #bdbdbd; font-size: 13.5px; line-height: 1.45; }
+.notes h2 { margin: 0 0 4px; font-size: 22px; font-weight: 700; color: #ededed; letter-spacing: -.2px; }
+.notes .idea { margin: 0 0 14px; color: #d6d6d6; font-size: 15px; }
+.notes h3 { margin: 16px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: #8a8a8a; }
+.notes ul { margin: 0; padding-left: 18px; }
+.notes li { margin: 0 0 6px; }
+.notes table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.notes td { padding: 3px 6px 3px 0; vertical-align: top; }
+.notes td:first-child { color: #ededed; white-space: nowrap; }
+.notes td.r { color: #8a8a8a; white-space: nowrap; }
+.notes tr.ev td { padding-top: 12px; color: #9a9a9a; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.notes details { margin-top: 14px; border-top: 1px solid rgba(127,127,127,.2); padding-top: 10px; }
+.notes summary { cursor: pointer; color: #9a9a9a; font-size: 13px; }
+@media (max-width: 799px) { .split { flex-direction: column; align-items: center; } .notes { width: min(375px, 100%); padding: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .pi .hs, .phl.gone { transition-duration: .01s; } }
+</style>
+</head>
+<body>
+<nav class="proto-picker" data-position="top" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item">Today</button>
+  <button class="proto-picker-item" data-active aria-current="true">Pull row</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+<main>
+  <div class="bar">
+    <button class="tg" id="moreBtn" aria-pressed="false">More</button>
+    <span id="more">
+      <button class="tg" id="slow" aria-pressed="false">Slow</button>
+      <button class="tg" id="dot" aria-pressed="false">Touches</button>
+      <button class="tg" id="circle" aria-pressed="true">Circle</button>
+      <button class="tg" id="under" aria-pressed="false">Labels under icons</button>
+      <button class="tg" data-go="card-drop-zones-r3.html">Round 3</button>
+    </span>
+  </div>
+  <div class="split"><div class="pw" id="stage"></div><aside class="notes" id="notes"></aside></div>
+</main>
+<script>
+const IMG = __IMG__;
+const SYM = Object.keys(IMG).filter(k => k.startsWith('sym/')).map(k => k.slice(4));
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--m:url(${IMG['sym/' + n]})}`).join('')}.scr{--grain:url(${IMG.grain});--heart:url(${IMG['heart-grey']})}</style>`);
+const sym = (n, size, extra = '') => `<i class="sym s-${n}" style="width:${size}px;height:${size}px;${extra}"></i>`;
+const img = (n, size, extra = '') => `<img src="${IMG[n]}" alt="" draggable="false" style="width:${size}px;height:${size}px;display:block;flex:none;${extra}">`;
+const cb = (x, y, d, glyph, cls = '') => `<div class="cb ${cls}" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px">${glyph}</div>`;
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const opts = { slow: 1, dot: false, circle: true, under: false, variant: 1 };
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const haptic = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
+
+const W = 325, H = 457, HX = 25, HY = 173;
+const ARM = 110, LIFT = 200, GAP = 18, S_LIFT = 0.26;
+const LIM = H * 0.6;
+const rub = x => Math.sign(x) * (1 - 1 / (Math.abs(x) * 0.55 / LIM + 1)) * LIM;
+const rubInv = y => { y = Math.min(Math.abs(y), LIM - 1); return (LIM / (LIM - y) - 1) * LIM / 0.55; };
+const COLLECT = rub(ARM);
+
+class Spring {
+  constructor(x = 0) { this.x = x; this.v = 0; this.t = x; this.set(0.3, 0); }
+  set(duration, bounce) { this.k = (2 * Math.PI / duration) ** 2; this.c = 4 * Math.PI * (1 - bounce) / duration; return this; }
+  step(dt) {
+    const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n;
+    for (let i = 0; i < n; i++) { const a = -this.k * (this.x - this.t) - this.c * this.v; this.v += a * h; this.x += this.v * h; }
+  }
+  get done() { return Math.abs(this.x - this.t) < 0.002 * Math.max(1, Math.abs(this.t)) && Math.abs(this.v) < 0.05; }
+  snap(x) { this.x = this.t = x; this.v = 0; }
+}
+const critical = (t, d) => { if (t <= 0) return 0; const w = 2 * Math.PI / d; return 1 - (1 + w * t) * Math.exp(-w * t); };
+
+const COLS = () => [
+  { id: 'fav', name: 'Favorites', count: 3, img: 'fav', has: false },
+  { id: 'lit', name: 'Literary', count: 16, img: 'mark-peach', has: false },
+  { id: 'gre', name: 'GRE', count: 5, img: 'mark-butter', has: false },
+  { id: 'poe', name: 'Poetry', count: 0, img: 'mark-lime', has: false },
+];
+
+const SHEET = { x: 9, y: 265, h: 535, rowX: 25, rowY: 345, rowH: 58, rowGap: 9, rowW: 325 };
+const rowRect = i => ({ x: SHEET.rowX, y: SHEET.rowY + i * (SHEET.rowH + SHEET.rowGap), w: SHEET.rowW, h: SHEET.rowH });
+const sheetHit = (st, p) => {
+  if (st.SH.x < 0.8) return null;
+  for (let i = 0; i < st.cols.length; i++) { const r = rowRect(i); if (p.y > r.y - 4 && p.y < r.y + r.h + 4) return st.cols[i].id; }
+  return null;
+};
+const sheetCenter = (st, id) => { const r = rowRect(st.cols.findIndex(c => c.id === id)); return { x: r.x + 27, y: r.y + r.h / 2 }; };
+
+/* Chrome reference: three actions 113 pt apart. Centre is today's bookmark, in today's place (frame 60, top 177). */
+const PULL = [{ id: 'fav', x: 74.5, dir: -1, label: 'Favorites' }, { id: 'sheet', x: 187.5, dir: 0, label: 'Save to' }, { id: 'lit', x: 300.5, dir: 1, label: 'Literary' }];
+const PULL_STEP = 60, CIRCLE = 68, SIDE_CIRCLE = 44, SIDE_LAG = 0.2, SIDE_DRIFT = 24;
+
+/* Motif layers, all 48-unit grids like CollectMotif. Plus: PlusShape (16 x 4.5, centre 24,20) for the bookmark and the diamond; five cells for the pixel heart. */
+const hcC = i => 7.8 + i * 8.4;
+const MOTIFS = {
+  sheet: { faint: 'bookmark-faint', color: 'bookmark', plus: 'cross', c: [24, 20], T: '' },
+  fav: { faint: 'p-fav-faint', color: 'p-fav', plus: 'pixel', c: [hcC(2), hcC(2)], T: 'translate(3 3) scale(0.875)' },
+  lit: { faint: 'p-lit-faint', color: 'p-lit', plus: 'cross', c: [24, 24], T: '' },
+};
+let uid = 0;
+/* Side icons: the app's header glyph style (FilledIcon, 19 pt, line 2), ink3 at rest, ink when picked. No colour, no motif. */
+const GLYPHS = { fav: 'g-fav', lit: 'g-lit' };
+function glyphHTML(id) {
+  return `<img class="g0" src="${IMG[GLYPHS[id]]}" width="60" height="60"><img class="g1" src="${IMG[GLYPHS[id] + '-on']}" width="60" height="60" style="opacity:0">`;
+}
+function motifSVG(id) {
+  if (GLYPHS[id]) return glyphHTML(id);
+  const m = MOTIFS[id], u = 'm' + (++uid), [cx, cy] = m.c;
+  const plus = m.plus === 'cross'
+    ? `<rect x="${cx - 2.25}" y="${cy - 8}" width="4.5" height="16" rx="2.25"/><rect x="${cx - 8}" y="${cy - 2.25}" width="16" height="4.5" rx="2.25"/>`
+    : [[2, 1], [1, 2], [2, 2], [3, 2], [2, 3]].map(([col, row]) => `<rect x="${hcC(col) - 4.2}" y="${hcC(row) - 4.2}" width="8.4" height="8.4"/>`).join('');
+  return `<svg width="60" height="60" viewBox="0 0 48 48">
+    <defs><filter id="${u}f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0"/></filter>
+    <mask id="${u}m" maskUnits="userSpaceOnUse" x="-4" y="-4" width="56" height="56"><rect x="-4" y="-4" width="56" height="56" fill="#fff"/>
+      <g transform="${m.T}"><g class="pc" fill="#000" opacity="0" filter="url(#${u}f)">${plus}</g></g></mask></defs>
+    <g mask="url(#${u}m)"><g transform="${m.T}">
+      <image class="fa" href="${IMG[m.faint]}" width="48" height="48"/>
+      <image class="co" href="${IMG[m.color]}" width="48" height="48" opacity="0"/>
+    </g></g></svg>`;
+}
+
+const HC = [1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 22];
+function heartHTML() {
+  const k = 44 / 48;
+  return `<div class="heart">${HC.map(c => {
+    const r = Math.floor(c / 5), col = c % 5, x = (hcC(col) - 3.6) * k, y = (hcC(r) - 3.6) * k, s = 7.2 * k;
+    return `<i data-d="${r + col}" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;background-position:${-x}px ${-y}px"></i>`;
+  }).join('')}</div>`;
+}
+
+const CHECK = `<svg width="11" height="11" viewBox="0 0 14 14"><path d="M2.5 7.4l3 3 6-6.6" fill="none" stroke="#0f0f0f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function screenHTML(v, cols) {
+  const slots = v.pullRow ? PULL : [PULL[1]];
+  const row = `<div class="prow">${v.pullRow ? `<div class="phl" style="width:${CIRCLE}px"></div>` : ''}
+    ${slots.map(q => `<div class="pi" data-id="${q.id}" style="left:${q.x - 30}px"><div class="hs">${motifSVG(q.id)}</div></div>
+      ${v.pullRow ? `<div class="plb" data-id="${q.id}" style="left:${q.x}px">${q.label}</div>` : ''}`).join('')}</div>`;
+  return `<div class="scr" style="--k:${opts.slow}">
+    <div class="status">9:41</div>
+    <div class="chrome">
+      ${cb(20, 53, 48, sym('ellipsis-h', 20))}
+      <div class="ttl">All words</div>
+      ${cb(307, 53, 48, sym('plus-h', 20), 'inv')}
+      <div class="abs" style="left:27px;top:722px;height:48px;display:flex;align-items:center;gap:8px"><span class="word num" style="font-size:34px;color:var(--ink2)">1/16</span>${sym('updown-h', 20, 'color:var(--ink4)')}</div>
+      <div class="pill" style="right:25px;top:722px;height:48px;padding:0 24px;font-size:18px;font-weight:600;background:var(--control)">Study</div>
+    </div>
+    <div class="backs">
+      <div class="back" style="left:${HX + 36}px;top:${HY}px;width:253px;height:479px;background:var(--stackFar)"></div>
+      <div class="back" style="left:${HX + 18}px;top:${HY}px;width:289px;height:468px;background:var(--stackNear)"></div>
+    </div>
+    ${row}
+    <div class="fog"></div>
+    <div class="card"><div class="grain"></div>
+      <div class="abs word" style="left:32px;top:28px;font-size:44px">Lambent</div>
+      <div class="abs" style="left:32px;right:30px;top:92px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:1.18;color:var(--ink3)">Brushing or flickering gently over a surface.</div>
+      ${heartHTML()}
+    </div>
+    <div class="sheetFog"></div>
+    <div class="sheetWrap"><div class="sheet"><div class="handle"></div>
+      <div class="sb" data-close style="left:14px">${sym('x-h', 14)}</div>
+      <div class="st">Save to</div>
+      <div class="sb" style="right:14px">${sym('pencil-h', 14)}</div>
+      <div class="rows">${cols.map(c => `<div class="row" data-row="${c.id}">${img(c.img, 22)}<span>${c.name}</span><span class="cnt">${c.count}</span><span class="chk">${CHECK}</span></div>`).join('')}</div>
+    </div></div>
+    <div class="touch"></div>
+  </div>`;
+}
+
+const VARIANTS = [{ id: 'today' }, { id: 'pullrow', pullRow: true }];
+
+/* Notes: the choreography, written before the code. */
+const T = (el, when, motion) => `<tr><td>${el}</td><td class="r">${when}</td><td>${motion}</td></tr>`;
+const EV = name => `<tr class="ev"><td colspan="3">${name}</td></tr>`;
+const NOTES = [
+  { name: 'Today', idea: 'The pull as it ships. Let go past the bookmark and the Save to sheet opens.',
+    body: `<h3>Check</h3><ul><li>The bookmark here is CollectMotif, step for step: grey to graphite as you pull, scale 0.5 → 1, blur 4 → 0, rise 18 pt, the plus cuts in at 110 pt, 1.1× when armed.</li><li>Pull row uses this same bookmark without changes. Switch between the two to compare.</li></ul>` },
+  { name: 'Pull row', idea: 'Today’s pull, with Favorites and Literary beside the bookmark. Move sideways to pick, let go to add.',
+    body: `<h3>Timeline</h3><table>
+      ${EV('Pull · follows the finger')}
+      ${T('Card', '0', '1:1, rubber band')}
+      ${T('Bookmark', '0', 'today’s CollectMotif, untouched')}
+      ${T('Side icons', 'from 20%', '19 pt ink3 glyphs; fade, blur, rise, trailing; drift 24 pt outward')}
+      ${EV('Arm at 110 pt · together + haptic')}
+      ${T('Bookmark', '0 ms', 'plus in, 1.1× (today)')}
+      ${T('Circle', '0 ms', 'fade, 0.85 → 1, spring 0.3 s')}
+      ${T('Title', '0 ms', '“Save to”, blurs in 150 ms')}
+      ${EV('Step sideways 60 pt · together + tick')}
+      ${T('Circle', '0 ms', 'slides, spring 0.28 s, stretches')}
+      ${T('Circle size', '0 ms', '68 on the bookmark, 44 on a side (header button)')}
+      ${T('Glyph', '0 ms', 'side: ink3 → ink, instant; bookmark: plus and 1.1× as today')}
+      ${T('Title', '0 ms', 'name swaps, 150 ms')}
+      ${EV('Let go on a side')}
+      ${T('Card', '0 ms', 'home, spring 0.45 s, keeps speed')}
+      ${T('Other icons', '0 ms', 'today’s exit, 180 ms')}
+      ${T('Picked icon', 'held', 'card slides over it')}
+      ${T('Title', '0 ms', '“Added to …” for 1.4 s')}
+      ${T('Card heart', 'card lands', 'Favorites: app’s heart arrival')}
+    </table>
+    <details><summary>Other paths</summary><ul>
+      <li>Let go on Save to: as today. Icons exit in 180 ms, the card goes home, the sheet rises.</li>
+      <li>Keep pulling on Save to past 200 pt: the card shrinks to 26% above the finger (0.3 s), the sheet rises under it (0.32 s), the icons fade over the first 60% of the lift. Let go on a row to tick it; the sheet stays open.</li>
+      <li>Drag back up past the arm point: the pick goes back to Save to, the circle fades out, the title goes back.</li>
+    </ul></details>
+    <details><summary>What stays still</summary><ul>
+      <li>Header buttons, counter, Study: the pull never reaches them.</li>
+      <li>The bookmark animation: it is today’s, untouched.</li>
+      <li>Side icons are one step down: plain 19 pt glyphs in the header-button style, grey, no colour, no plus. Picked, they look like a header button: ink glyph on a 44 pt control circle.</li>
+      <li>Side icons do not stagger by time. They trail the bookmark in pull distance, so the row reverses when you drag back.</li>
+      <li>No labels under the icons by default: the pull opens only 50–80 pt above the card, so a label there sits behind the card. The name goes in the title slot. Compare with “Labels under icons” in More.</li>
+      <li>The card has no heart until the word is in Favorites, as in the app.</li>
+    </ul></details>
+    <details><summary>Feel check (use Slow)</summary><ul>
+      <li>Arm: do the plus, the circle and the title land as one beat?</li>
+      <li>Step to a side: does the circle shrinking to 44 read as one move with the slide?</li>
+      <li>Step: does the circle arrive with the plus, or chase it?</li>
+      <li>Let go on Literary: the card covers the picked icon. Look for a grey sliver at the card corner.</li>
+      <li>Let go on Favorites: the heart should build as the card settles, not after it.</li>
+    </ul></details>` },
+];
+function showNotes(i) {
+  const n = NOTES[i], el = document.getElementById('notes');
+  const open = [...el.querySelectorAll('details')].map(d => d.open);
+  el.innerHTML = `<h2>${n.name}</h2><p class="idea">${n.idea}</p>${n.body}`;
+  el.querySelectorAll('details').forEach((d, j) => { d.open = !!open[j]; });
+}
+
+let cur = null;
+
+function boot(i) {
+  const v = VARIANTS[i];
+  opts.variant = i;
+  const scr = document.querySelector('#stage .scr');
+  if (!scr) return;
+  const q = s => scr.querySelector(s);
+  const st = {
+    v, scr, cols: COLS(), card: q('.card'), fog: q('.fog'), chrome: q('.chrome'), touch: q('.touch'), title: q('.ttl'),
+    backs: q('.backs'), sheetFog: q('.sheetFog'), sheetWrap: q('.sheetWrap'), phl: q('.phl'), heart: q('.heart'),
+    z: {}, phase: 'idle', L: new Spring(0), SH: new Spring(0).set(0.45, 0),
+    hx: new Spring(PULL[1].x).set(0.28, 0.2), D: new Spring(CIRCLE).set(0.28, 0.2), C: new Spring(0).set(0.3, 0.2),
+    cx: new Spring(HX), cy: new Spring(HY), cs: new Spring(1), co: new Spring(1), cr: new Spring(0),
+    hist: [], cardHist: [], hover: null, lifted: false, armed: false, sheet: false, sel: 1, clock: 0,
+    titleText: 'All words', confirm: null, quick: null, heartT0: null, heartPending: false,
+  };
+  st.icons = [...scr.querySelectorAll('.pi')].map(el => {
+    const j = PULL.findIndex(p => p.id === el.dataset.id);
+    return { j, el, hs: el.querySelector('.hs'), fa: el.querySelector('.fa'), co: el.querySelector('.co'), pc: el.querySelector('.pc'), g1: el.querySelector('.g1'),
+      blur: el.querySelector('feGaussianBlur'), lb: scr.querySelector(`.plb[data-id="${el.dataset.id}"]`),
+      S: new Spring(1).set(0.3, 0.3), A: new Spring(0).set(reduce ? 0.2 : 0.32, reduce ? 0 : 0.35), last: {} };
+  });
+  scr.querySelectorAll('.row').forEach(el => { st.z[el.dataset.row] = { el, body: el, popEl: el, pop: new Spring(1).set(0.35, 0.35) }; });
+  st.now = { x: HX, y: HY, s: 1, o: 1, r: 0, blur: 0 };
+  cur = st;
+  showNotes(i);
+  wire(st);
+  syncCounts(st);
+  render(st, 0);
+}
+
+function local(st, e) {
+  const r = st.scr.getBoundingClientRect(), k = r.width / 375;
+  return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k, t: performance.now() };
+}
+
+function velocity(hist) {
+  const now = performance.now(), recent = hist.filter(p => now - p.t < 90);
+  if (recent.length < 2) return { x: 0, y: 0 };
+  const a = recent[0], b = recent[recent.length - 1], dt = Math.max(0.008, (b.t - a.t) / 1000);
+  return { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt };
+}
+
+function armIcons(st) {
+  for (const ic of st.icons) {
+    const on = st.armed && ic.j === st.sel;
+    ic.S.t = on && !reduce && ic.j === 1 ? 1.1 : 1;
+    ic.A.t = on ? 1 : 0;
+  }
+  st.C.t = st.armed && st.v.pullRow ? 1 : 0;
+  st.hx.t = PULL[st.sel].x;
+  st.D.t = st.sel === 1 ? CIRCLE : SIDE_CIRCLE;
+}
+
+function setArmed(st, on) {
+  if (on === st.armed) return;
+  st.armed = on;
+  if (!on) { st.selBase = null; st.sel = 1; }
+  if (on && st.v.pullRow && st.C.x < 0.05) { st.hx.snap(PULL[st.sel].x); st.D.snap(st.sel === 1 ? CIRCLE : SIDE_CIRCLE); }
+  armIcons(st);
+  if (on) haptic(8);
+}
+
+function setSel(st, i) {
+  if (st.sel === i) return;
+  st.sel = i;
+  armIcons(st);
+  haptic(5);
+}
+
+function resetRow(st) {
+  st.quick = null;
+  for (const ic of st.icons) ic.hs.classList.remove('gone');
+  if (st.phl) st.phl.classList.remove('gone');
+}
+
+function wire(st) {
+  const { card, scr } = st;
+  card.addEventListener('pointerdown', e => {
+    if (st.sheet || st.phase === 'drop' || st.phase === 'exit' || st.phase === 'fade') return;
+    const p = local(st, e);
+    if (st.phase === 'free') {
+      if (st.cs.x < 0.97 || st.L.x > 0.1) return;
+      st.start = { x: p.x, y: p.y - rubInv(st.cy.x - HY) * Math.sign(st.cy.x - HY || 1) };
+      st.axis = 'v';
+    } else {
+      st.start = { x: p.x, y: p.y };
+      st.axis = null;
+    }
+    card.setPointerCapture(e.pointerId);
+    st.phase = 'drag';
+    st.finger = p; st.hist = [p]; st.vxs = 0;
+    st.lifted = false; st.hover = null; st.selBase = null;
+    st.armed = false; st.sel = 1; armIcons(st);
+    resetRow(st);
+  });
+  card.addEventListener('pointermove', e => {
+    if (st.phase !== 'drag') return;
+    const p = local(st, e);
+    st.finger = p; st.hist.push(p); if (st.hist.length > 12) st.hist.shift();
+    const dx = p.x - st.start.x, dy = p.y - st.start.y;
+    if (!st.axis && Math.hypot(dx, dy) > 8) st.axis = Math.abs(dy) > Math.abs(dx) * 1.5 ? 'v' : 'h';
+    if (st.axis !== 'v') return;
+    if (!st.lifted) setArmed(st, dy > (st.armed ? ARM - 15 : ARM));
+    if (st.v.pullRow && st.armed && !st.lifted) {
+      if (st.selBase == null) st.selBase = p.x;
+      setSel(st, clamp(1 + Math.round((p.x - st.selBase) / PULL_STEP), 0, PULL.length - 1));
+    }
+    if (st.v.pullRow) {
+      if (!st.lifted && st.sel === 1 && dy > LIFT) {
+        st.lifted = true; st.liftAt = { x: p.x, y: p.y };
+        st.L.set(0.3, 0).t = 1;
+        st.SH.set(0.32, 0).t = 1; st.card.classList.add('top');
+        haptic(10);
+      } else if (st.lifted && p.y < SHEET.y - 10) {
+        st.lifted = false; st.L.t = 0; setHover(st, null);
+        setArmed(st, dy > ARM - 15);
+        st.SH.t = 0; st.card.classList.remove('top');
+      }
+    }
+  });
+  const end = () => { if (st.phase === 'drag') release(st); };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
+  card.addEventListener('lostpointercapture', end);
+  scr.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', () => closeSheet(st)));
+  st.sheetFog.addEventListener('click', () => closeSheet(st));
+  scr.querySelectorAll('[data-row]').forEach(el => el.addEventListener('click', () => {
+    if (!st.sheet) return;
+    const c = st.cols.find(c => c.id === el.dataset.row);
+    c.has = !c.has; c.count += c.has ? 1 : -1;
+    syncCounts(st);
+  }));
+}
+
+function syncCounts(st) {
+  for (const c of st.cols) {
+    st.scr.querySelectorAll(`[data-row="${c.id}"] .cnt`).forEach(n => n.textContent = c.count);
+    st.scr.querySelector(`[data-row="${c.id}"]`).classList.toggle('on', c.has);
+  }
+  const fav = st.cols[0].has;
+  if (!fav) { st.heartT0 = null; st.heartPending = false; }
+  st.heartShown = fav && !st.heartPending;
+}
+
+function setHover(st, id) {
+  if (st.hover === id) return;
+  if (st.hover && st.z[st.hover]) st.z[st.hover].body.classList.remove('hov');
+  st.hover = id;
+  if (id && st.z[id]) { st.z[id].body.classList.add('hov'); haptic(6); }
+}
+
+function seedFree(st) {
+  const vc = velocity(st.cardHist);
+  st.cx.snap(st.now.x); st.cx.v = vc.x * opts.slow;
+  st.cy.snap(st.now.y); st.cy.v = vc.y * opts.slow;
+  st.cs.snap(st.now.s); st.co.snap(st.now.o); st.cr.snap(st.now.r);
+}
+
+function goHome(st, duration, bounce) {
+  st.phase = 'free';
+  seedFree(st);
+  for (const s of [st.cx, st.cy, st.cs, st.cr]) s.set(duration, reduce ? 0 : bounce);
+  st.cx.t = HX; st.cy.t = HY; st.cs.t = 1; st.cr.t = 0; st.co.t = 1;
+  st.L.set(0.3, 0).t = 0;
+  setHover(st, null);
+}
+
+function release(st) {
+  const f = st.finger, dy = f.y - st.start.y, vf = velocity(st.hist);
+  if (st.lifted) {
+    let target = st.hover;
+    if (!target && st.L.x > 0.6) target = sheetHit(st, { x: f.x + vf.x * 0.12, y: f.y + vf.y * 0.12 });
+    if (target) return drop(st, target);
+    return settleIntoSheet(st);
+  }
+  if (st.v.pullRow && st.armed && st.sel !== 1) return quickAdd(st);
+  const flick = st.axis === 'v' && dy > 0 && vf.y > 700;
+  if (st.axis === 'v' && (st.armed || flick)) return commitSheet(st);
+  st.armed = false; st.sel = 1; armIcons(st);
+  goHome(st, 0.4, 0.2);
+}
+
+function quickAdd(st) {
+  const j = st.sel, c = st.cols.find(c => c.id === PULL[j].id), already = c.has;
+  if (!already) { c.has = true; c.count += 1; }
+  st.quick = { j, p: st.pNow };
+  for (const ic of st.icons) if (ic.j !== j) ic.hs.classList.add('gone');
+  st.confirm = { text: already ? `Already in ${c.name}` : `Added to ${c.name}`, until: st.clock + 1.4 };
+  if (c.id === 'fav' && !already) st.heartPending = true;
+  syncCounts(st);
+  haptic(12);
+  st.armed = false;
+  goHome(st, 0.45, 0);
+}
+
+function commitSheet(st) {
+  if (!st.armed) haptic(8);
+  for (const ic of st.icons) ic.hs.classList.add('gone');
+  if (st.phl) st.phl.classList.add('gone');
+  st.armed = false; st.C.t = 0;
+  goHome(st, 0.45, 0);
+  st.sheet = true;
+  st.SH.set(0.45, 0).t = 1;
+  syncCounts(st);
+}
+
+function settleIntoSheet(st) {
+  setHover(st, null);
+  st.sheet = true;
+  st.phase = 'fade';
+  seedFree(st);
+  st.co.set(0.22, 0).t = 0;
+  st.L.set(0.3, 0).t = 0;
+}
+
+function closeSheet(st) {
+  if (!st.sheet) return;
+  st.sheet = false;
+  st.SH.set(0.45, 0).t = 0;
+}
+
+function drop(st, id) {
+  st.phase = 'drop';
+  seedFree(st);
+  setHover(st, id);
+  const c = sheetCenter(st, id), Sd = 0.08;
+  st.dropTo = { x: c.x - W * Sd / 2, y: c.y - H * Sd / 2 };
+  st.dropFrom = { x: st.now.x, y: st.now.y };
+  st.dropId = id; st.landed = false; st.dropT = 0;
+  if (reduce) { st.co.set(0.2, 0).t = 0; return; }
+  for (const s of [st.cx, st.cy, st.cs, st.cr]) s.set(0.42, 0);
+  st.cx.t = st.dropTo.x; st.cy.t = st.dropTo.y; st.cs.t = Sd; st.cr.t = 0;
+}
+
+function land(st) {
+  st.landed = true;
+  const id = st.dropId, z = st.z[id], c = st.cols.find(c => c.id === id);
+  c.has = !c.has; c.count += c.has ? 1 : -1;
+  syncCounts(st);
+  if (z && !reduce) z.pop.v += 1.4;
+  haptic(12);
+  st.exitAt = st.clock + 0.12;
+}
+
+function exit(st) {
+  st.phase = 'exit';
+  st.L.set(0.25, 0).t = 0;
+  st.card.classList.remove('top');
+  st.sheet = true; setHover(st, null);
+  st.cx.snap(HX); st.cy.snap(HY); st.cr.snap(0);
+  st.cs.snap(reduce ? 1 : 0.96); st.cs.set(0.35, 0).t = 1;
+  st.co.snap(0); st.co.set(0.35, 0).t = 1;
+}
+
+function toIdle(st) {
+  st.phase = 'idle'; st.L.snap(0);
+  Object.assign(st.now, { x: HX, y: HY, s: 1, o: 1, r: 0, blur: 0 });
+  for (const z of Object.values(st.z)) z.body.classList.remove('hov');
+  st.hover = null;
+  if (!st.sheet) { resetRow(st); st.sel = 1; armIcons(st); for (const ic of st.icons) { ic.S.snap(1); ic.A.snap(0); } st.C.snap(0); st.hx.snap(PULL[1].x); st.D.snap(CIRCLE); }
+}
+
+function setTitle(st, text) {
+  if (st.titleText === text) return;
+  st.titleText = text;
+  st.title.textContent = text;
+  st.title.getAnimations().forEach(a => a.cancel());
+  if (!reduce) st.title.animate([{ opacity: 0, filter: 'blur(3px)' }, { opacity: 1, filter: 'blur(0px)' }],
+    { duration: 150 * opts.slow, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+}
+
+function attr(ic, el, name, val) {
+  const key = el === ic.pc ? 'pc' + name : el === ic.fa ? 'fa' + name : el === ic.co ? 'co' + name : 'b' + name;
+  if (ic.last[key] === val) return;
+  ic.last[key] = val;
+  el.setAttribute(name, val);
+}
+
+function render(st, dt) {
+  st.clock += dt;
+  for (const s of [st.L, st.SH, st.hx, st.C, st.D]) s.step(dt);
+  for (const ic of st.icons) { ic.S.step(dt); ic.A.step(dt); }
+  for (const z of Object.values(st.z)) z.pop.step(dt);
+  const L = clamp(st.L.x, 0, 1.2), SH = clamp(st.SH.x, 0, 1.05);
+  const n = st.now;
+
+  if (st.phase === 'drag') {
+    const f = st.finger, dx = f.x - st.start.x, dy = f.y - st.start.y;
+    let ax = HX, ay = HY;
+    if (st.axis === 'v') ay += rub(dy);
+    else if (st.axis === 'h') ax += rub(dx) * 0.6;
+    const lx = f.x - W * S_LIFT / 2, ly = f.y - H * S_LIFT - GAP;
+    const vf = velocity(st.hist);
+    st.vxs = lerp(st.vxs, vf.x, 1 - Math.exp(-dt / 0.08));
+    n.x = lerp(ax, lx, L); n.y = lerp(ay, ly, L); n.s = lerp(1, S_LIFT, L);
+    n.r = reduce ? 0 : clamp(st.vxs / 1000 * 5, -5, 5) * clamp(L); n.o = 1; n.blur = 0;
+    if (st.lifted && st.L.x > 0.7 && dist(f, st.liftAt) > 14) setHover(st, sheetHit(st, f));
+  } else if (st.phase !== 'idle') {
+    for (const s of [st.cx, st.cy, st.cs, st.co, st.cr]) s.step(dt);
+    n.x = st.cx.x; n.y = st.cy.x; n.s = st.cs.x; n.r = st.cr.x; n.o = clamp(st.co.x); n.blur = 0;
+    if (st.phase === 'drop') {
+      st.dropT += dt;
+      const total = Math.max(1, dist(st.dropFrom, st.dropTo)), rem = dist({ x: n.x, y: n.y }, st.dropTo);
+      if (!reduce) n.o = clamp(rem / (0.4 * total));
+      if (!st.landed && (reduce ? st.co.x < 0.3 : rem < 0.12 * total || st.dropT > 0.5)) land(st);
+      if (st.landed && st.clock >= st.exitAt) exit(st);
+    } else if (st.phase === 'exit') {
+      n.blur = 4 * (1 - n.o);
+      if (st.co.done && st.cs.done && st.L.x < 0.01) toIdle(st);
+    } else if (st.phase === 'fade') {
+      n.blur = 6 * (1 - n.o);
+      if (st.co.x < 0.02) {
+        st.card.classList.remove('top');
+        st.cx.snap(HX); st.cy.snap(HY); st.cs.snap(1); st.cr.snap(0);
+        st.co.set(0.3, 0).t = 1;
+        st.phase = 'free';
+      }
+    } else if (st.phase === 'free') {
+      if (st.heartPending && Math.abs(n.y - HY) < 10) { st.heartPending = false; st.heartShown = true; st.heartT0 = st.clock; }
+      if ([st.cx, st.cy, st.cs, st.cr, st.co].every(s => s.done) && st.L.x < 0.01) toIdle(st);
+    }
+  }
+  st.cardHist.push({ x: n.x, y: n.y, t: performance.now() }); if (st.cardHist.length > 12) st.cardHist.shift();
+
+  const w = W * n.s, h = H * n.s;
+  st.card.style.transform = `translate(${n.x + w / 2}px, ${n.y + h / 2}px) rotate(${n.r}deg) translate(${-w / 2}px, ${-h / 2}px) scale(${n.s})`;
+  st.card.style.opacity = n.o;
+  st.card.style.filter = n.blur > 0.05 ? `blur(${n.blur}px)` : '';
+
+  /* Card heart: CardHeart's arrival (spring 0.55 s, no bounce; cells 0.5 → 1, 40 ms per diagonal). */
+  st.heart.style.opacity = st.heartShown ? 1 : 0;
+  if (st.heartShown && st.heartT0 != null) {
+    const t = st.clock - st.heartT0;
+    st.heart.style.filter = reduce ? '' : `blur(${2 * (1 - critical(t, 0.55))}px)`;
+    st.heart.querySelectorAll('i').forEach(c => {
+      const x = critical(t - 0.04 * +c.dataset.d, 0.55);
+      c.style.opacity = x; c.style.transform = reduce ? '' : `scale(${0.5 + 0.5 * x})`;
+    });
+    if (t > 1.6) { st.heartT0 = null; st.heart.style.filter = ''; st.heart.querySelectorAll('i').forEach(c => { c.style.opacity = ''; c.style.transform = ''; }); }
+  }
+
+  /* Pull progress, as DeckView: pull / collectPull. During a drag it comes from the finger, so the lift does not reset it. */
+  let p;
+  if (st.phase === 'drag' && st.axis === 'v') p = clamp(rub(st.finger.y - st.start.y) / COLLECT);
+  else p = n.s > 0.99 && st.phase !== 'fade' && st.phase !== 'exit' ? clamp((n.y - HY) / COLLECT) : 0;
+  st.pNow = p;
+  /* DeckStack: the backs ride with the card and fade out over the first 30 pt (smoothstep). */
+  const lift = st.phase === 'drag' && st.axis === 'v' ? rub(st.finger.y - st.start.y) : n.s > 0.99 ? n.y - HY : 0;
+  const bt = clamp(Math.abs(lift) / 30);
+  st.backs.style.opacity = (1 - bt * bt * (3 - 2 * bt)).toFixed(3);
+  st.backs.style.transform = `translateY(${lift.toFixed(2)}px)`;
+  const liftFade = clamp(1 - L * 1.6);
+  const carry = clamp((n.y - HY - 4) / 24);
+
+  for (const ic of st.icons) {
+    const q0 = ic.j === 1 ? p : clamp((p - SIDE_LAG) / (1 - SIDE_LAG));
+    const held = st.quick && st.quick.j === ic.j;
+    const q = held ? clamp(ic.j === 1 ? st.quick.p : (st.quick.p - SIDE_LAG) / (1 - SIDE_LAG)) : q0;
+    const o = q * liftFade * (held ? carry : 1);
+    const blur = 4 * (1 - q);
+    const ty = reduce ? 0 : 18 * (1 - q), tx = reduce ? 0 : -PULL[ic.j].dir * SIDE_DRIFT * (1 - q);
+    const s = (reduce ? 1 : 0.5 + 0.5 * q) * ic.S.x;
+    ic.el.style.opacity = o.toFixed(3);
+    ic.el.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : '';
+    ic.el.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${s.toFixed(4)})`;
+    if (ic.g1) {
+      const on = held || (st.armed && ic.j === st.sel && !st.lifted);
+      ic.g1.style.opacity = on ? 1 : 0;
+      if (ic.lb) ic.lb.style.opacity = opts.under && st.armed && ic.j === st.sel && !st.lifted ? 1 : 0;
+      continue;
+    }
+    attr(ic, ic.fa, 'opacity', (1 - q).toFixed(3));
+    attr(ic, ic.co, 'opacity', q.toFixed(3));
+    const A = ic.A.x, [cx, cy] = MOTIFS[PULL[ic.j].id].c, ps = reduce ? 1 : 0.6 + 0.4 * A;
+    attr(ic, ic.pc, 'opacity', clamp(A).toFixed(3));
+    attr(ic, ic.pc, 'transform', `translate(${cx} ${cy}) scale(${ps.toFixed(4)}) translate(${-cx} ${-cy})`);
+    attr(ic, ic.blur, 'stdDeviation', reduce ? '0' : (2 * clamp(1 - A)).toFixed(2));
+    if (ic.lb) ic.lb.style.opacity = opts.under && st.armed && ic.j === st.sel && !st.lifted ? 1 : 0;
+  }
+
+  if (st.phl) {
+    const C = clamp(st.C.x), held = st.quick != null;
+    const d = st.D.x, stretch = reduce ? 0 : clamp(Math.abs(st.hx.v) * 0.03, 0, 20), cw = d + stretch;
+    st.phl.style.width = cw.toFixed(2) + 'px';
+    st.phl.style.height = d.toFixed(2) + 'px';
+    st.phl.style.top = (207 - d / 2).toFixed(2) + 'px';
+    st.phl.style.borderRadius = (d / 2).toFixed(2) + 'px';
+    st.phl.style.opacity = opts.circle ? (C * liftFade * (held ? carry : 1)).toFixed(3) : 0;
+    st.phl.style.transform = `translateX(${(st.hx.x - cw / 2).toFixed(2)}px) scale(${reduce ? 1 : (0.85 + 0.15 * C).toFixed(4)})`;
+  }
+
+  if (st.v.pullRow) {
+    if (st.confirm && st.clock > st.confirm.until) st.confirm = null;
+    const picking = st.phase === 'drag' && st.armed && !st.lifted && !opts.under;
+    setTitle(st, picking ? PULL[st.sel].label : st.confirm ? st.confirm.text : 'All words');
+  }
+
+  st.fog.style.opacity = 0;
+  st.chrome.style.opacity = 1 - clamp(Math.max(L, SH));
+  st.sheetFog.style.opacity = clamp(SH);
+  st.sheetFog.style.pointerEvents = st.sheet ? 'auto' : 'none';
+  st.sheetWrap.style.transform = `translateY(${(1 - SH) * (SHEET.h + 30)}px)`;
+  for (const z of Object.values(st.z)) z.popEl.style.transform = Math.abs(z.pop.x - 1) > 0.001 ? `scale(${z.pop.x})` : '';
+
+  st.touch.style.opacity = opts.dot && st.phase === 'drag' ? 1 : 0;
+  if (st.finger) st.touch.style.transform = `translate(${st.finger.x}px, ${st.finger.y}px)`;
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000) / opts.slow; last = now;
+  if (cur && cur.scr.isConnected) render(cur, dt);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+function fit() {
+  const byH = (innerHeight - 130) / 812, byW = (innerWidth - 16 - (innerWidth >= 800 ? 380 : 0)) / 375;
+  document.getElementById('stage').style.setProperty('--s', clamp(Math.min(byH, byW), 0.5, 1).toFixed(3));
+}
+fit();
+
+const press = (el, on) => el.setAttribute('aria-pressed', on ? 'true' : 'false');
+const moreBtn = document.getElementById('moreBtn');
+moreBtn.onclick = () => press(moreBtn, document.getElementById('more').classList.toggle('open'));
+const slowBtn = document.getElementById('slow');
+slowBtn.onclick = () => { opts.slow = opts.slow === 1 ? 4 : 1; press(slowBtn, opts.slow !== 1); cur && cur.scr.style.setProperty('--k', opts.slow); };
+const dotBtn = document.getElementById('dot');
+dotBtn.onclick = () => { opts.dot = !opts.dot; press(dotBtn, opts.dot); };
+const circleBtn = document.getElementById('circle');
+circleBtn.onclick = () => { opts.circle = !opts.circle; press(circleBtn, opts.circle); };
+const underBtn = document.getElementById('under');
+underBtn.onclick = () => { opts.under = !opts.under; press(underBtn, opts.under); };
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { location.href = b.dataset.go; });
+
+const variants = VARIANTS.map(v => () => screenHTML(v, COLS()));
+
+//PICKER_JS
+</script>
+</body>
+</html>

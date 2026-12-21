@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page edge review</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.top { display: flex; flex-direction: column; gap: 9px; position: sticky; top: 0; z-index: 9; padding: 10px 0; background: var(--bg); }
+.row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.num { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; font-weight: 600; color: var(--muted); width: 74px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.tg { font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 14px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg small { font-size: 11px; font-weight: 500; opacity: .7; margin-left: 6px; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+details { font-size: 13px; color: var(--muted); }
+details summary { cursor: pointer; padding: 4px; list-style: none; font-weight: 600; }
+details summary::-webkit-details-marker { display: none; }
+details[open] summary { color: var(--fg); }
+.more { display: flex; flex-wrap: wrap; gap: 12px 22px; padding: 6px 0 2px; }
+.more .num { margin-bottom: 5px; width: auto; }
+.more .tg { font-size: 12.5px; padding: 5px 11px; font-weight: 500; }
+.refs a { color: var(--muted); margin-right: 12px; font-size: 12.5px; }
+.stage { display: flex; gap: 36px; padding-top: 6px; justify-content: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.hint { font-size: 12px; color: var(--muted); min-height: 16px; text-align: center; margin-bottom: 10px; }
+.hap { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 4px 10px; border-radius: 999px; opacity: .25; transition: opacity 320ms var(--ease-out), background-color 320ms var(--ease-out); }
+.hap.on { opacity: 1; background: rgba(127,127,127,.25); color: var(--fg); transition: none; }
+.pw { width: 337.5px; height: 731px; position: relative; }
+.ref video { width: 337.5px; height: 600px; object-fit: cover; border-radius: 30px; background: #000; }
+@media (max-width: 760px) { .pw { width: 270px; height: 585px; } .pw .scr { transform: scale(.72) !important; } .stage { gap: 34px; } .ref video { width: 270px; height: 480px; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.9); transform-origin: top left; background: var(--card); color: var(--ink); box-shadow: 0 0 0 14px #000, 0 0 0 15.5px #262626; user-select: none; touch-action: none; }
+.abs { position: absolute; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; pointer-events: none; }
+.status { position: absolute; top: 15px; left: 42px; font-size: 16px; font-weight: 600; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+.sym { display: block; position: relative; width: 20px; height: 20px; color: var(--ink); }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor; -webkit-mask: var(--f) center / contain no-repeat; mask: var(--f) center / contain no-repeat; }
+.word { font-size: 40px; line-height: 48px; font-weight: 700; letter-spacing: -0.6px; }
+.respell { font-size: 20px; font-weight: 500; color: var(--ink4); }
+
+.pg { position: absolute; inset: 0; }
+.pgdim { position: absolute; inset: 0; z-index: 39; background: #000; opacity: 0; pointer-events: none; }
+.blk { position: absolute; inset: 0; pointer-events: none; transform-origin: 50% 480px; }
+.cardbg { position: absolute; border-radius: 28px; background: var(--editCard); overflow: hidden; }
+.clipc { position: absolute; inset: 0; }
+.inner { position: absolute; left: 0; top: 0; width: 100%; padding: 22px 20px 0; }
+.slab { display: flex; align-items: center; gap: 11px; height: 32px; margin: 0 0 28px -2px; font-size: 26px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
+.slab img { width: 32px; height: 32px; }
+.pages { display: grid; }
+.page { grid-area: 1 / 1; }
+.body { margin: 0 0 16px; font-size: 22px; font-weight: 500; line-height: 26.4px; color: var(--inkBody); }
+.body.empty { color: var(--ink4); }
+.hl { color: var(--ink); }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { height: 44px; padding: 0 18px; border-radius: 22px; display: grid; place-items: center; font-size: 17px; font-weight: 600; color: var(--ink2); background: var(--cardControl); }
+
+.pd { position: absolute; }
+.pd.num { height: 28px; }
+.pd.num i { position: absolute; top: 0; width: 28px; height: 28px; display: grid; place-items: center; font-style: normal; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink4); transition: color 200ms var(--ease-out); }
+.pd.num i.on { color: var(--ink); }
+.pd.num b { position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 14px; background: var(--cardControl); transition: transform 260ms var(--ease-drawer); }
+.pd.dots { height: 7px; display: flex; gap: 14px; }
+.pd.dots i { display: block; height: 7px; width: 7px; border-radius: 4px; background: var(--ink5); transition: width 320ms var(--ease-drawer), background-color 320ms var(--ease-drawer); }
+.pd.dots i.on { width: 22px; background: var(--ink); }
+.pd.below { justify-content: center; }
+
+svg.dent { position: absolute; left: 0; top: 0; width: 375px; height: 812px; z-index: 40; pointer-events: none; }
+.epill { position: absolute; left: 0; top: 0; width: 260px; height: 60px; z-index: 42; pointer-events: none; }
+.epill .win { position: absolute; inset: 0; overflow: hidden; transform-origin: 50% 50%; }
+.epill .strip { position: absolute; left: 0; top: 0; width: 260px; }
+.epill .strip div { position: absolute; left: 0; width: 260px; height: 60px; display: flex; align-items: center; justify-content: center; padding-right: 6px; font-size: 23px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.erim { position: absolute; pointer-events: none; opacity: 0; box-shadow: inset 0 0 10px 3px rgba(255,255,255,.075); }
+.touch { position: absolute; z-index: 43; background: rgba(255,255,255,.1); pointer-events: none; display: none; }
+.showtouch .touch { display: block; }
+.efinger { position: absolute; z-index: 44; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.22); pointer-events: none; opacity: 0; transition: opacity 90ms var(--ease-out); }
+.efinger.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .pd.num b, .pd.dots i { transition-property: background-color, color; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div id="rows"></div>
+    <div class="row"><span class="num">Jump</span><div class="seg"><button class="tg" data-jump="0">Definition</button><button class="tg" data-jump="4">Origin</button></div></div>
+    <details id="moreBox"><summary>More</summary><div class="more" id="more"></div>
+      <div class="refs" style="padding-top:8px"><span class="num" style="display:inline-block">References</span>
+        <a href="https://mobbin.com/screens/1e4ce016-c541-42b8-a4f2-68640a11157b" target="_blank" rel="noopener">Index · SoundCloud</a>
+        <a href="https://mobbin.com/screens/c51c9ed9-3c5a-4fa4-a8c9-f47fc5c187ba" target="_blank" rel="noopener">Index · Qantas</a>
+        <a href="https://mobbin.com/screens/da39efb8-3c84-44f6-8826-9f0157d4fdc7" target="_blank" rel="noopener">Index · Depop</a>
+        <a href="word-page-scrubber/reference.mp4" target="_blank" rel="noopener">Edge pill video</a>
+      </div>
+    </details>
+  </div>
+  <div class="stage" id="stage"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const hex = w => { const v = Math.round(Math.min(1, Math.max(0, w)) * 255).toString(16).padStart(2, '0'); return '#' + v + v + v; };
+const TOK = { card: .13, control: .18, editCard: .185, cardControl: .24, ink: .88, ink2: .74, ink3: .56, ink4: .40, ink5: .26, inkBody: .65 };
+const VARS = Object.entries(TOK).map(([k, w]) => `--${k}:${hex(w)}`).join(';') + `;--grain:url(${IMG.grain})`;
+document.head.insertAdjacentHTML('beforeend', `<style>${['x', 'spark', 'mark', 'pen'].map(n => `.s-${n}{--f:url(${IMG['sym/' + n + '-f']})}`).join('')}</style>`);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
+const ROWS = [
+  ['look', 'Held', [['dent', 'Dent', 'today'], ['between', 'Between', 'softer dent'], ['rocker', 'Rocker', 'iOS 18 button bulge']]],
+];
+const MORE = [
+  ['depth', 'Depth', [[12, '12 pt'], [16, '16 pt'], [20, '20 pt']]],
+  ['touch', 'Touch area', [[44, '44 pt', 'today'], [24, '24 pt']]],
+  ['gate', 'Fog starts', [[false, 'On touch', 'today'], [true, 'After a move']]],
+  ['flick', 'Release', [[false, 'Nearest', 'today'], [true, 'With the flick']]],
+  ['spacing', 'Spacing', [['card', 'Card height', 'today'], ['compact', '64 pt']]],
+  ['show', 'Touch area', [[false, 'Hidden'], [true, 'Shown']]],
+  ['ref', 'Reference', [[false, 'Hidden'], [true, 'Shown']]],
+  ['slow', 'Speed', [[false, '1×'], [true, 'Slow ×4']]],
+];
+const TODAY = { depth: 16, look: 'dent', rest: 'dot', pager: 'numbers', long: 'cut', touch: 44, gate: false, flick: false, spacing: 'card' };
+const P = { depth: 16, look: 'between', rest: 'dot', pager: 'dots', long: 'scroll', touch: 24, gate: true, flick: true, spacing: 'card', show: false, ref: false, slow: false };
+
+const ORIGIN = [
+  'From Old English <i>lām</i>, “clay, mud”, kin to Dutch <i>leem</i> and German <i>Lehm</i>.',
+  'The same root gave English <i>lime</i>, the sticky paste once spread on branches to catch birds.',
+  'For centuries loam meant the wet clay that builders mixed with straw and sand to plaster walls and to pack moulds for casting bells.',
+  'Later, gardeners took the word for rich, crumbly soil: a balance of sand, silt and clay.',
+  'Loamy, “full of loam”, first described heavy clay ground, and later any dark earth that holds water without turning to mud.'];
+function sections(O) {
+  const p = t => `<p class="body">${t}</p>`;
+  return [
+    { id: 'definitions', label: 'Definition', pages: [
+      'Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil.',
+      'Rich and dark, like good garden earth after rain.',
+      'Of a wine or a smell: earthy, soft and full.'].map(p) },
+    { id: 'examples', label: 'Examples', pages: [
+      'The <span class="hl">loamy</span> soil along the river grew the best tomatoes in the valley.',
+      'She knelt and ran her hands through the dark, <span class="hl">loamy</span> earth.',
+      'The cellar had a cool, <span class="hl">loamy</span> smell.'].map(p) },
+    { id: 'synonyms', label: 'Synonyms', pages: [`<div class="pills">${['Fertile', 'Rich', 'Crumbly', 'Earthy'].map(w => `<span class="pill">${w}</span>`).join('')}</div>`] },
+    { id: 'antonyms', label: 'Antonyms', pages: ['<p class="body empty">No antonyms yet</p>'] },
+    { id: 'origin', label: 'Origin', pages: O.long === 'pages'
+      ? [ORIGIN.slice(0, 2), ORIGIN.slice(2, 4), ORIGIN.slice(4)].map(a => a.map(p).join(''))
+      : [ORIGIN.map(p).join('')] },
+  ];
+}
+
+const CX = 16, CY = 222, CW = 343, CH = 516, HOFF = 812 - CY + 20, PITCH = 60, BOX = 260;
+const tctx = document.createElement('canvas').getContext('2d');
+const textW = (t, f) => { tctx.font = f; return tctx.measureText(t).width; };
+
+const cb = (x, y, d, n) => `<div class="cb" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px"><i class="sym s-${n}"></i></div>`;
+function header() {
+  const d = 44, top = 48, l = 16, gap = 52, r = 375 - l - d;
+  return `<div class="status">9:41</div>${cb(l, top, d, 'x')}${cb(r - 2 * gap, top, d, 'spark')}${cb(r - gap, top, d, 'mark')}${cb(r, top, d, 'pen')}
+    <div class="abs" style="left:32px;top:119px;display:flex;align-items:center;gap:14px"><div class="word">Loamy</div><img src="${IMG.speaker}" style="width:24px;height:18px;margin-top:4px" alt=""></div>
+    <div class="abs respell" style="left:32px;top:171px">LOH-mee</div>`;
+}
+
+const springs = [];
+const spring = (v, response, damping) => { const s = { v, t: v, vel: 0, response, damping }; springs.push(s); return s; };
+const stepSpring = (s, dt) => {
+  const k = (2 * Math.PI / s.response) ** 2, c = 4 * Math.PI * s.damping / s.response, n = 6, h = dt / n;
+  for (let i = 0; i < n; i++) { s.vel += (-k * (s.v - s.t) - c * s.vel) * h; s.v += s.vel * h; }
+  if (Math.abs(s.v - s.t) < 1e-4 && Math.abs(s.vel) < 1e-3) { s.v = s.t; s.vel = 0; }
+};
+
+const phones = [];
+function makePhone(O, onHaptic) {
+  const secs = sections(O), N = secs.length;
+  const [TOP, BOT] = O.spacing === 'compact' ? [CY + CH / 2 - (N - 1) * 32, CY + CH / 2 + (N - 1) * 32] : [CY + 24, CY + CH - 16];
+  const STEP = (BOT - TOP) / (N - 1), yAt = q => TOP + q * STEP, qOf = y => (y - TOP) / STEP;
+  const bandQ = q => q < 0 ? q * 0.2 : q > N - 1 ? N - 1 + (q - N + 1) * 0.2 : q;
+  const WIDTHS = secs.map(s => textW(s.label, '700 23px -apple-system, system-ui, sans-serif') + 46);
+  const widthAt = q => { const c = clamp(q, 0, N - 1), i0 = Math.floor(c), i1 = Math.min(N - 1, i0 + 1); return WIDTHS[i0] + (WIDTHS[i1] - WIDTHS[i0]) * (c - i0); };
+  const footer = s => s.pages.length > 1 && O.pager !== 'below' ? 42 : 0;
+
+  const pagerHtml = s => {
+    const n = s.pages.length;
+    if (n < 2) return ['', ''];
+    if (O.pager === 'numbers') return [`<div class="pd num" style="left:20px;top:${CH - 48}px;width:${n * 30}px"><b></b>${s.pages.map((_, k) => `<i style="left:${k * 30}px">${k + 1}</i>`).join('')}</div>`, ''];
+    const dots = s.pages.map(() => '<i></i>').join('');
+    if (O.pager === 'dots') return [`<div class="pd dots" style="left:24px;top:${CH - 37.5}px">${dots}</div>`, ''];
+    return ['', `<div class="pd dots below" style="left:0;width:375px;top:${CY + CH + 26}px">${dots}</div>`];
+  };
+  const blocks = secs.map((s, i) => {
+    const [inCard, below] = pagerHtml(s);
+    return `<div class="blk" data-s="${i}"><div class="cardbg" style="left:${CX}px;top:${CY}px;width:${CW}px;height:${CH}px">
+      <div class="clipc"><div class="inner"><div class="slab"><img src="${IMG['motif-' + s.id]}" alt="">${s.label}</div>
+      <div class="pages">${s.pages.map((c, k) => `<div class="page" data-p="${k}">${c}</div>`).join('')}</div></div></div>${inCard}</div>${below}</div>`;
+  }).join('');
+
+  const wrap = document.createElement('div'); wrap.className = 'pw';
+  const scr = document.createElement('div'); scr.className = 'scr' + (P.show ? ' showtouch' : ''); scr.style.cssText = VARS; wrap.appendChild(scr);
+  scr.innerHTML = `<div class="grain"></div><div class="pg">${header()}${blocks}</div><div class="pgdim"></div>
+    <svg class="dent" viewBox="0 0 375 812" aria-hidden="true"><path fill="#000"/><path class="rk" fill="#000"/></svg>
+    <div class="epill"><div class="win"><div class="strip">${secs.map((s, i) => `<div style="top:${i * PITCH}px">${s.label}</div>`).join('')}</div></div><div class="erim"></div></div>
+    <div class="touch" style="left:${375 - O.touch}px;top:${TOP - 60}px;width:${O.touch}px;height:${BOT - TOP + 120}px"></div><div class="efinger"></div>`;
+
+  const $ = q => scr.querySelector(q), $$ = q => [...scr.querySelectorAll(q)];
+  const pg = $('.pg'), dim = $('.pgdim'), dentP = $('svg.dent path'), rockP = $('svg.dent path.rk'), pill = $('.epill'), win = $('.win'), strip = $('.strip'), rim = $('.erim'), finger = $('.efinger');
+  const blks = $$('.blk');
+  const inners = blks.map(b => b.querySelector('.inner')), clips = blks.map(b => b.querySelector('.clipc'));
+  const S = { q: spring(0, 0.3, 1), peek: spring(0, 0.3, 1), hold: spring(0, 0.3, 0.95), fog: spring(0, 0.3, 0.95), dent: spring(0, 0.09, 1),
+    dy: spring(TOP, 0.09, 0.6), pull: spring(0, 0.2, 0.85), rub: spring(0, 0.3, 1), click: spring(0, 0.22, 0.45), bias: spring(0, 0.45, 1) };
+  const rock = O.look === 'rocker' || O.look === 'between', mid = O.look === 'between';
+  let cur = 0, mom = 0, clock = 0, lastRect = { x: 375, y: TOP, w: 0, h: 0 };
+  const pending = [], later = (sec, fn) => pending.push({ at: clock + sec, fn });
+  const scrollY = secs.map(() => 0), heights = secs.map(() => 0), mp = secs.map(() => 0);
+  let mdrag = 0, mexit = 0;
+  const maxScroll = i => O.long === 'scroll' ? Math.max(0, heights[i] + 16 + footer(secs[i]) - CH) : 0;
+  const measure = () => inners.forEach((e, i) => { heights[i] = e.offsetHeight; });
+
+  const setPages = (i, live) => {
+    const b = blks[i], n = secs[i].pages.length, p = mp[i];
+    const away = Math.max(40, mexit + 24), prog = Math.min(1, Math.abs(mdrag) / 200);
+    b.querySelectorAll('.page').forEach(e => {
+      const k = +e.dataset.p, on = k === p;
+      e.style.transition = live ? 'none' : 'transform 260ms var(--ease-drawer), opacity 260ms var(--ease-drawer), filter 260ms var(--ease-drawer)';
+      e.style.transform = `translateX(${reduce ? 0 : on ? (i === cur ? mdrag : 0) : k < p ? -away : away}px)`;
+      e.style.opacity = on ? 1 - 0.6 * (i === cur ? prog : 0) : 0;
+      e.style.filter = reduce ? 'none' : `blur(${on ? 6 * (i === cur ? prog : 0) : 6}px)`;
+    });
+    const items = [...b.querySelectorAll('.pd i')];
+    items.forEach((d, k) => d.classList.toggle('on', k === p));
+    const pp = b.querySelector('.pd.num b'); if (pp) pp.style.transform = `translateX(${p * 30}px)`;
+    if (n < 2) return;
+  };
+  const pickMeaning = (i, k, flung = 0) => { if (mp[i] === k) return; mp[i] = k; mexit = Math.abs(flung); mdrag = 0; setPages(i, false); };
+  secs.forEach((_, i) => setPages(i, false));
+
+  const local = e => { const r = scr.getBoundingClientRect(), k = r.width / 375; return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; };
+  const now = () => performance.now() / 1000;
+  const track = (o, p) => { const t = now(), dt = t - o.lt; if (dt > 0.008) { o.vy = 0.7 * ((p.y - o.ly) / dt) + 0.3 * o.vy; o.vx = 0.7 * ((p.x - o.lx) / dt) + 0.3 * o.vx; o.ly = p.y; o.lx = p.x; o.lt = t; } };
+  const haptic = () => onHaptic && onHaptic();
+  let edge = null, sw = null;
+
+  const press = () => {
+    edge.armed = true;
+    S.hold.response = 0.4; S.hold.damping = 0.86; S.hold.t = 1;
+    S.fog.response = 0.4; S.fog.damping = 0.86; S.fog.t = 1;
+    later(0.05, () => { if (edge) { S.dent.response = rock ? 0.34 : 0.36; S.dent.damping = rock ? (mid ? 0.74 : 0.62) : 0.8; S.dent.t = 1; } });
+    haptic(); dragEdge(edge.p);
+  };
+  const dragEdge = p => {
+    const Q = bandQ(qOf(p.y + edge.off));
+    S.q.v = S.q.t = Q; S.q.vel = 0;
+    const i = Math.round(clamp(Q, 0, N - 1)); if (i !== cur) { cur = i; haptic(); if (rock) S.click.vel += 9; }
+    S.bias.t = clamp(edge.vy / 600, -1, 1) * 0.5;
+    S.pull.t = clamp((375 - O.touch - p.x) / 140, 0, 1);
+  };
+  const releaseEdge = vy => {
+    const Q = S.q.v, inside = Q >= 0 && Q <= N - 1, vq = vy / STEP;
+    const proj = O.flick ? clamp(Q, 0, N - 1) + vq * 0.18 : Q;
+    const target = Math.round(clamp(proj, 0, N - 1));
+    cur = target; S.q.t = target; S.q.vel = clamp(inside ? vq : vq * 0.2, -20, 20);
+    S.dent.response = rock ? 0.2 : 0.09; S.dent.damping = 1; S.dent.t = 0; S.pull.t = 0; S.bias.t = 0;
+    later(0.05, () => { if (!edge) { S.hold.response = 0.3; S.hold.damping = 0.95; S.hold.t = 0; S.fog.response = 0.3; S.fog.damping = 0.95; S.fog.t = 0; } });
+  };
+  const showFinger = p => { finger.style.left = p.x + 'px'; finger.style.top = p.y + 'px'; finger.classList.add('on'); };
+
+  const rubber = x => (1 - 1 / (x * 0.55 / CH + 1)) * CH;
+  const pullScroll = dy => {
+    const max = maxScroll(cur), s = sw.s0 - dy;
+    let over = 0, dir = 0;
+    if (s < 0) { over = -s; dir = -1; } else if (s > max) { over = s - max; dir = 1; }
+    scrollY[cur] = clamp(s, 0, max);
+    S.rub.v = S.rub.t = -dir * rubber(over); S.rub.vel = 0;
+    const target = cur + dir, has = dir !== 0 && target >= 0 && target < N;
+    const prog = has ? Math.min(1, over / 90) : 0;
+    S.hold.v = S.hold.t = 0.85 * prog; S.hold.vel = 0;
+    S.peek.v = S.peek.t = dir * smooth(prog); S.peek.vel = 0;
+    const commit = prog >= 1;
+    if (commit !== !!sw.commit) { sw.commit = commit; if (commit) haptic(); }
+    sw.target = target; sw.over = over;
+  };
+
+  scr.addEventListener('pointerdown', e => {
+    if (edge || sw) return;
+    scr.setPointerCapture(e.pointerId);
+    const p = local(e), py = yAt(S.q.v + S.peek.v), t = now();
+    const inStrip = p.x > 375 - O.touch && p.y > TOP - 60 && p.y < BOT + 60;
+    const onPill = lastRect.w > 20 && p.x > lastRect.x - 12 && Math.abs(p.y - lastRect.y) < Math.max(22, lastRect.h / 2 + 6);
+    mom = 0;
+    if (inStrip || onPill) {
+      edge = { p, x0: p.x, y0: p.y, off: Math.abs(p.y - py) < 34 ? py - p.y : 0, armed: false, ly: p.y, lx: p.x, lt: t, vy: 0, vx: 0 };
+      if (!O.gate) press(); else later(0.15, () => { if (edge && !edge.armed) press(); });
+      showFinger(p);
+    } else sw = { x0: p.x, y0: p.y, ly: p.y, lx: p.x, lt: t, vy: 0, vx: 0, axis: null, s0: 0 };
+  });
+  scr.addEventListener('pointermove', e => {
+    const p = local(e);
+    if (edge) {
+      track(edge, p); edge.p = p; showFinger(p);
+      if (!edge.armed && Math.hypot(p.x - edge.x0, p.y - edge.y0) > 6) press();
+      else if (edge.armed) dragEdge(p);
+    } else if (sw) {
+      track(sw, p);
+      const dx = p.x - sw.x0, dy = p.y - sw.y0;
+      if (!sw.axis && Math.hypot(dx, dy) > 8) { sw.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; sw.s0 = scrollY[cur]; sw.scroll = maxScroll(cur) > 0; }
+      if (sw.axis === 'x' && secs[cur].pages.length > 1) {
+        const p0 = mp[cur], n = secs[cur].pages.length, end = (dx > 0 && p0 === 0) || (dx < 0 && p0 === n - 1);
+        mdrag = reduce ? 0 : end ? dx * 0.2 : dx; setPages(cur, true);
+      } else if (sw.axis === 'y') {
+        if (sw.scroll) pullScroll(dy);
+        else if (!reduce) { const Q = bandQ(cur - dy / HOFF); S.q.v = S.q.t = Q; S.q.vel = 0; }
+      }
+    }
+  });
+  const end = e => {
+    finger.classList.remove('on');
+    const live = o => now() - o.lt > 0.08 ? { vy: 0, vx: 0 } : o;
+    if (edge) { const was = edge; edge = null; if (was.armed) releaseEdge(live(was).vy); return; }
+    if (!sw) return;
+    const s = sw; sw = null; Object.assign(s, live(s));
+    const p = local(e), dx = p.x - s.x0, dy = p.y - s.y0;
+    if (!s.axis) { tap(e); return; }
+    if (s.axis === 'x') {
+      if (secs[cur].pages.length < 2) return;
+      const p0 = mp[cur], n = secs[cur].pages.length; let next = p0;
+      if ((dx < -70 || s.vx < -500) && p0 < n - 1) next++; else if ((dx > 70 || s.vx > 500) && p0 > 0) next--;
+      if (next === p0) { mdrag = 0; setPages(cur, false); } else pickMeaning(cur, next, dx);
+      return;
+    }
+    if (s.scroll) {
+      S.rub.t = 0; S.hold.t = 0; S.peek.t = 0;
+      if (s.commit) { cur = s.target; S.q.t = cur; S.q.vel = 0; }
+      else if (!s.over) mom = -s.vy;
+      return;
+    }
+    const D = reduce ? dy : (S.q.v - cur) * -HOFF, proj = D + s.vy * 0.18;
+    let next = cur;
+    if (proj < -90 && cur < N - 1) next++; else if (proj > 90 && cur > 0) next--;
+    cur = next; S.q.t = next; S.q.vel = clamp(-s.vy / HOFF, -20, 20);
+  };
+  scr.addEventListener('pointerup', end); scr.addEventListener('pointercancel', end);
+  const tap = e => {
+    const b = blks[cur], items = [...b.querySelectorAll('.pd i')];
+    for (let k = 0; k < items.length; k++) {
+      const r = items[k].getBoundingClientRect();
+      if (e.clientX > r.left - 8 && e.clientX < r.right + 8 && e.clientY > r.top - 16 && e.clientY < r.bottom + 16) { pickMeaning(cur, k); return; }
+    }
+    const n = secs[cur].pages.length;
+    if (n > 1) pickMeaning(cur, (mp[cur] + 1) % n);
+  };
+
+  const fadeStops = (strength, fromTop, a, b) => Array.from({ length: 9 }, (_, i) => {
+    const t = i / 8, edgeT = fromTop ? 1 - t : t, s = 1 - edgeT, e = s * s * (3 - 2 * s);
+    return `rgba(0,0,0,${(1 - strength * 0.96 * (1 - e)).toFixed(3)}) ${(a + (b - a) * t).toFixed(1)}px`;
+  });
+  const masks = secs.map(() => '');
+  const placeCards = () => {
+    const q = S.q.v, held = S.fog.v > 0.01;
+    blks.forEach((b, i) => {
+      const d = i - q;
+      let ty = 0, sc = 1, op = 1, bl = 0;
+      if (reduce) op = clamp(1 - Math.abs(d), 0, 1);
+      else if (d >= 1) { ty = HOFF; op = d >= 2 ? 0 : 1; }
+      else if (d > 0) ty = d * HOFF;
+      else if (d > -1) { const c = -d; ty = -16 * c; sc = 1 - 0.08 * c; op = 1 - c; bl = 4 * c; }
+      else op = 0;
+      b.style.transform = `translateY(${ty.toFixed(2)}px) scale(${sc.toFixed(4)})`;
+      b.style.opacity = op.toFixed(3);
+      b.style.filter = bl > 0.01 && !held ? `blur(${bl.toFixed(2)}px)` : 'none';
+      b.style.zIndex = 2 + i;
+      b.style.visibility = op < 0.002 ? 'hidden' : '';
+      const sy = scrollY[i] - (i === cur ? S.rub.v : 0);
+      inners[i].style.transform = `translateY(${(-sy).toFixed(2)}px)`;
+      const f = footer(secs[i]), B = f ? CH - f - 16 : CH;
+      const above = Math.max(0, scrollY[i]), below = Math.max(0, heights[i] + 16 + f - CH - scrollY[i]);
+      const m = `linear-gradient(to bottom, ${fadeStops(Math.min(1, above / 24), true, 0, 36).join(', ')}, ${fadeStops(Math.min(1, below / 24), false, B - 64, B).join(', ')}${f ? `, transparent ${B + 0.5}px, transparent 100%` : ''})`;
+      if (m !== masks[i]) { masks[i] = m; clips[i].style.webkitMaskImage = m; clips[i].style.maskImage = m; }
+    });
+  };
+
+  const tabDentPath = (yc, e, st, pull) => {
+    if (e <= 0.002) return '';
+    const DEPTH = 18, FLAT = 26, L = 42, WAVE = 80;
+    const ec = clamp(e, 0, 1), d = DEPTH * e * (1 + 0.6 * pull) * (1 - 0.15 * Math.abs(st)), a = FLAT * ec * (1 - 0.4 * Math.abs(st));
+    const kk = clamp((ec - 0.3) / 0.7, 0, 1), k = kk * kk * (3 - 2 * kk);
+    const lUp = L * (1 + 1.1 * Math.max(0, st) - 0.3 * Math.max(0, -st)), lDown = L * (1 + 1.1 * Math.max(0, -st) - 0.3 * Math.max(0, st));
+    const spanUp = Math.max(a + lUp, WAVE * (1 - k) + (a + lUp) * k), spanDown = Math.max(a + lDown, WAVE * (1 - k) + (a + lDown) * k);
+    const soft = (z, l) => { if (z <= 0) return 1; if (z >= l) return 0; const t = z / l; return 1 - t * t * t * (t * (6 * t - 15) + 10); };
+    const y0 = yc - spanUp, y1 = yc + spanDown, pts = [`M376 ${y0.toFixed(1)}`];
+    for (let y = y0; y <= y1 + 0.01; y += 1) {
+      const dy = Math.abs(y - yc), wave = dy < WAVE ? 0.5 * (1 + Math.cos(Math.PI * dy / WAVE)) : 0;
+      pts.push(`L${(375 - d * (wave * (1 - k) + soft(dy - a, y < yc ? lUp : lDown) * k)).toFixed(2)} ${y.toFixed(1)}`);
+    }
+    pts.push(`L376 ${y1.toFixed(1)}Z`);
+    return pts.join('');
+  };
+
+  const rockerPath = bumps => {
+    bumps = bumps.filter(b => b.d > 0.05);
+    if (!bumps.length) return '';
+    const y0 = Math.min(...bumps.map(b => b.y - b.up)), y1 = Math.max(...bumps.map(b => b.y + b.down)), pts = [`M376 ${y0.toFixed(1)}`];
+    for (let yy = y0; yy <= y1 + 0.01; yy += 1) {
+      let acc = 0;
+      for (const b of bumps) {
+        const t = (yy - b.y) / (yy < b.y ? b.up : b.down);
+        if (Math.abs(t) < 1) { const a = Math.abs(t), u = b.mid ? 1 - a * a * a : 1 - t * t, d = b.mid ? b.d * u * u : b.d * u * u * Math.sqrt(u); acc += d ** 4; }
+      }
+      pts.push(`L${(375 - acc ** 0.25).toFixed(2)} ${yy.toFixed(1)}`);
+    }
+    pts.push(`L376 ${y1.toFixed(1)}Z`);
+    return pts.join('');
+  };
+
+  const renderEdge = () => {
+    const g = S.hold.v, gc = clamp(g, 0, 1), gs = Math.max(0, g), pq = S.q.v + S.peek.v, y = yAt(pq);
+    const lqRaw = clamp(pq, 0, N - 1), lq = reduce ? Math.round(lqRaw) : lqRaw, Wq = widthAt(lq);
+    const z = reduce ? (gc > 0.01 ? 1 : 0) : gs, DOT = 12;
+    const w = DOT + (Wq - DOT) * z, h = DOT + (PITCH - DOT) * z;
+    const lab = reduce ? gc : smooth((gc - 0.35) / 0.55);
+    const mr = 7 + 31 * g, cx = 375 - mr - w / 2 - 10 * S.pull.v;
+    pill.style.transform = `translate(${(cx - BOX / 2).toFixed(2)}px, ${(y - PITCH / 2).toFixed(2)}px)`;
+    pill.style.clipPath = `inset(${((PITCH - h) / 2).toFixed(2)}px ${((BOX - w) / 2).toFixed(2)}px round ${(h / 2).toFixed(2)}px)`;
+    pill.style.background = `color-mix(in srgb, var(--cardControl) ${Math.round(gc * 100)}%, var(--ink3))`;
+    win.style.opacity = lab.toFixed(3);
+    strip.style.transform = `translateY(${(-lq * PITCH).toFixed(2)}px)`;
+    const rs = rim.style; rs.left = ((BOX - w) / 2).toFixed(2) + 'px'; rs.top = ((PITCH - h) / 2).toFixed(2) + 'px'; rs.width = w.toFixed(2) + 'px'; rs.height = h.toFixed(2) + 'px'; rs.borderRadius = (h / 2).toFixed(2) + 'px'; rs.opacity = gc.toFixed(3);
+    lastRect = { x: cx - w / 2, y, w, h };
+    const fg = clamp(S.fog.v, 0, 1);
+    pg.style.filter = fg > 0.005 && !reduce ? `blur(${(8 * fg).toFixed(2)}px)` : 'none';
+    dim.style.opacity = (0.3 * fg).toFixed(3);
+    S.dy.t = y;
+    if (reduce) { dentP.setAttribute('d', ''); rockP.setAttribute('d', ''); return; }
+    if (O.look === 'dent') {
+      if (S.dent.v < 0.05) { S.dy.v = y; S.dy.vel = 0; }
+      dentP.setAttribute('d', tabDentPath(clamp(S.dy.v, 78, 734), S.dent.v, clamp(S.dy.vel / 1400, -1, 1), S.pull.v));
+      return;
+    }
+    const e = Math.max(0, S.dent.v), ec = Math.min(1, e);
+    if (e < 0.002) { S.dy.v = y; S.dy.vel = 0; rockP.setAttribute('d', ''); return; }
+    const st = clamp(S.dy.vel / 1100 + S.bias.v, -1, 1), c = S.click.v;
+    const D = O.depth * (1 + 0.5 * S.pull.v) * e, hw = 40 * (1 - ec) + (mid ? 64 : 72) * ec;
+    const trail = 1 + (mid ? 0.3 : 0.55) * Math.abs(st), lead = 1 - (mid ? 0.15 : 0.3) * Math.abs(st);
+    rockP.setAttribute('d', rockerPath([{ mid, y: clamp(S.dy.v, 60, 752), d: D * (1 - 0.2 * c),
+      up: hw * (st > 0 ? trail : lead) * (1 + 0.12 * c), down: hw * (st > 0 ? lead : trail) * (1 + 0.12 * c) }]));
+  };
+
+  const own = Object.values(S);
+  const advance = dt => {
+    clock += dt;
+    for (let i = pending.length - 1; i >= 0; i--) if (pending[i].at <= clock) pending.splice(i, 1)[0].fn();
+    own.forEach(s => stepSpring(s, dt));
+    if (mom) {
+      const max = maxScroll(cur); let s = scrollY[cur] + mom * dt;
+      mom *= Math.pow(0.998, dt * 1000);
+      if (s <= 0 || s >= max) { s = clamp(s, 0, max); mom = 0; }
+      scrollY[cur] = s; if (Math.abs(mom) < 8) mom = 0;
+    }
+    placeCards(); renderEdge();
+  };
+  const jump = i => { cur = i; S.q.v = S.q.t = i; S.q.vel = 0; S.peek.v = S.peek.t = 0; };
+  const phone = { wrap, scr, advance, measure, jump, alive: () => scr.isConnected };
+  phones.push(phone);
+  requestAnimationFrame(() => { measure(); advance(0); });
+  return phone;
+}
+
+let last = performance.now();
+const loop = t => {
+  const dt = Math.min(0.05, (t - last) / 1000) * (P.slow ? 0.25 : 1); last = t;
+  for (let i = phones.length - 1; i >= 0; i--) { if (!phones[i].alive()) phones.splice(i, 1); else phones[i].advance(dt); }
+  requestAnimationFrame(loop);
+};
+requestAnimationFrame(loop);
+
+const chip = (key, val, name, from, on) => `<button class="tg" data-k="${key}" data-v='${JSON.stringify(val)}' aria-pressed="${on}">${name}${from ? `<small>${from}</small>` : ''}</button>`;
+function render() {
+  document.getElementById('rows').innerHTML = ROWS.map(([k, label, opts]) => `<div class="row" style="margin-bottom:8px"><span class="num">${label}</span><div class="seg">${opts.map(([v, n, f]) => chip(k, v, n, f, P[k] === v)).join('')}</div></div>`).join('');
+  document.getElementById('more').innerHTML = MORE.map(([k, label, opts]) => `<div><div class="num">${label}</div><div class="seg">${opts.map(([v, n, f]) => chip(k, v, n, f, P[k] === v)).join('')}</div></div>`).join('');
+  const stage = document.getElementById('stage'); stage.innerHTML = '';
+  const col = (cap, hint) => { const c = document.createElement('div'); c.className = 'col'; c.innerHTML = `<div class="cap">${cap}</div><div class="hint">${hint}</div>`; stage.appendChild(c); return c; };
+  const t = col('Today', 'Hold the right edge and slide. Swipe the card.');
+  t.appendChild(makePhone(TODAY).wrap);
+  const p = col('Proposal', 'Hold the right edge and slide. Swipe the card.');
+  let hapT = 0;
+  const hap = document.createElement('div'); hap.className = 'hap'; hap.textContent = 'Haptic tick';
+  p.appendChild(makePhone(P, () => { hap.classList.add('on'); clearTimeout(hapT); hapT = setTimeout(() => hap.classList.remove('on'), 90); }).wrap);
+  p.appendChild(hap);
+  if (P.ref) { const r = col('Reference', 'Edge pill video'); r.classList.add('ref'); r.insertAdjacentHTML('beforeend', '<video src="word-page-scrubber/reference.mp4" autoplay loop muted playsinline controls></video>'); }
+  document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { P[b.dataset.k] = JSON.parse(b.dataset.v); render(); });
+}
+render();
+document.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => phones.forEach(ph => ph.jump(+b.dataset.jump)));
+document.fonts && document.fonts.ready.then(() => phones.forEach(ph => ph.measure()));
+</script>
+</body>
+</html>

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask AI: today → Sudoku parts</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --lilac: #A89ACC; --lilac-lo: #8677B4;
+  --page: #0f0f0f; --control: #2e2e2e; --cardControl: #3d3d3d; --quiet: #262626;
+  --ink: #e0e0e0; --ink2: #bdbdbd; --ink3: #8f8f8f; --ink4: #666666; --ink5: #424242; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.top { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 0; z-index: 9; padding: 10px 0; background: var(--bg); }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tg { font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 14px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.tg.part { font-size: 13px; padding: 6px 12px; }
+.tg.part[aria-pressed="true"] { color: #111; background: #dcdcdc; border-color: #dcdcdc; }
+.tg.dim { opacity: .45; }
+.sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.stage { display: flex; gap: 40px; justify-content: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; }
+.cap { margin-bottom: 14px; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.pw { width: 337.5px; height: 731px; position: relative; }
+@media (max-width: 760px) { .pw { width: 270px; height: 585px; } .pw .scr { transform: scale(.72) !important; } .stage { gap: 10px; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.9); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 14px #000, 0 0 0 15.5px #262626; user-select: none; }
+.abs { position: absolute; }
+.status { position: absolute; top: 15px; left: 42px; font-size: 16px; font-weight: 600; z-index: 30; }
+.sym { display: block; position: relative; width: 20px; height: 20px; color: var(--ink); flex: none; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor; -webkit-mask: var(--o) center / contain no-repeat; mask: var(--o) center / contain no-repeat; }
+.key { position: absolute; width: 48px; height: 48px; border-radius: 50%; background: var(--control); display: grid; place-items: center; z-index: 12; }
+
+/* parked deck card: the card shade (Theme CardFace) is black at full strength, with a 7% white edge */
+.halo { position: absolute; left: -60px; right: -60px; top: -40px; height: 300px; z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse 230px 120px at 50% 144px, color-mix(in srgb, var(--lilac) 70%, transparent), color-mix(in srgb, var(--lilac-lo) 30%, transparent) 45%, transparent 75%); opacity: .22; }
+.thinking .halo { animation: breathe 2.4s var(--ease-in-out) infinite alternate; }
+@keyframes breathe { from { opacity: .45; } to { opacity: .19; } }
+.pcard { position: absolute; left: 24px; width: 327px; top: -196px; height: 300px; border-radius: 28px; background: var(--shade); z-index: 2; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+.isl { position: absolute; left: 87.5px; width: 200px; top: 11px; height: 37px; background: #000; z-index: 31; border-radius: 19px; clip-path: inset(0 37px round 19px); }
+.thinking .isl { clip-path: inset(0 16px round 19px); }
+.isl > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 15px; font-weight: 600; color: var(--ink); }
+.isl .th, .thinking .isl .wd { display: none; }
+.thinking .isl .th { display: flex; }
+.isl .th .sym { width: 15px; height: 15px; color: var(--lilac); }
+.shim { background: linear-gradient(100deg, var(--ink3) 0 40%, var(--ink) 50%, var(--ink3) 60% 100%); background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: shim 3.5s linear infinite; }
+@keyframes shim { 0% { background-position: 100% 0; } 80%, 100% { background-position: 0 0; } }
+
+/* composer (AskView.composer) */
+.field { position: absolute; left: 32px; right: 32px; top: 664px; text-align: center; font-size: 22px; font-weight: 600; color: var(--ink4); z-index: 12; }
+
+/* type (AskView, AskPageViews) */
+.body { position: absolute; left: 24px; right: 24px; top: 132px; bottom: 166px; overflow: hidden;
+  -webkit-mask: linear-gradient(to bottom, #000 82%, transparent); mask: linear-gradient(to bottom, #000 82%, transparent); }
+.head { font-size: 24px; font-weight: var(--hw); letter-spacing: var(--ht); line-height: 1.2; color: var(--hc); }
+.head b { color: var(--ink); font-weight: inherit; }
+.q { font-size: 20px; font-weight: 500; line-height: 1.25; color: var(--ink3); cursor: pointer; }
+.qt { font-size: 24px; font-weight: var(--tw); letter-spacing: var(--ht); line-height: 1.2; color: var(--ink); }
+.lead { font-size: 22px; font-weight: 500; letter-spacing: -.3px; line-height: 1.25; color: var(--ink); }
+.lead b, .ex b { font-weight: 600; color: var(--ink); }
+.lbl { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; letter-spacing: -.1px; color: var(--ink4); }
+.lbl img { width: 22px; height: 22px; }
+.ex { font-size: 22px; font-weight: 500; letter-spacing: -.3px; line-height: 1.3; color: var(--ink3); }
+.wr { display: flex; align-items: center; gap: 12px; }
+.wr .h { flex: 1; font-size: 22px; font-weight: var(--rw); letter-spacing: -.3px; color: var(--ink); }
+.gl { font-size: 18px; font-weight: 500; letter-spacing: -.2px; color: var(--ink3); margin-top: 2px; }
+.add { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 5px; border-radius: 18px; background: var(--quiet); font-size: 17px; font-weight: 600; color: var(--ink3); vertical-align: middle; white-space: nowrap; }
+.add i { width: 34px; height: 34px; margin: -4px; background: var(--addkey) center / contain no-repeat; }
+.dot { display: block; border: 2px dashed var(--ink5); border-radius: 22px; }
+
+/* quiz (AskQuiz) */
+.count { font-size: 13px; font-weight: 500; color: var(--ink5); font-variant-numeric: tabular-nums; }
+.count.big { font-size: 22px; font-weight: 800; letter-spacing: -.4px; color: var(--ink); }
+.count.big span { color: var(--ink4); }
+.prompt { font-size: 22px; font-weight: 500; letter-spacing: -.3px; line-height: 1.3; color: var(--ink); margin-top: 6px; }
+.blank { display: inline-block; width: 104px; height: 26px; vertical-align: -6px; position: relative; }
+.blank.line::after { content: ''; position: absolute; left: 0; right: 0; bottom: 3px; height: 3px; border-radius: 2px; background: var(--ink4); }
+.blank.dotted { border: 2px dashed var(--ink4); border-radius: 9px; }
+.opts { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 28px; }
+.opt { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--cardControl); display: flex; align-items: center; font-size: 15px; font-weight: 600; letter-spacing: -.2px; color: var(--ink2); }
+.opts.bare { gap: 14px; }
+.opts.bare .opt { height: auto; padding: 0; background: none; font-size: 24px; font-weight: 700; letter-spacing: -.4px; }
+
+.in { animation: rise 420ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); filter: blur(6px); } }
+.still .in { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .in { animation-name: fade; } @keyframes fade { from { opacity: 0; } }
+  .thinking .halo { animation: none; opacity: .3; } .shim { animation: none; color: var(--ink3); background: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="seg" id="states"></div>
+    <div class="seg" id="parts"></div>
+  </div>
+  <div class="stage" id="stage"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const WORD = 'sanguine';
+const QS = ['How would I use it in conversation?', 'How is it different from its closest synonyms?', 'Give me three sentences that use it well.', 'Quiz me on it.'];
+const STATES = [['open', 'Open'], ['thinking', 'Thinking'], ['answer', 'Answer'], ['quiz', 'Quiz']];
+const PARTS = [
+  ['card', 'Card: page grey', ['open', 'thinking', 'answer', 'quiz']],
+  ['heading', 'Heading two-tone, heavy', ['open']],
+  ['corners', 'Keys in the corners', ['open', 'thinking', 'answer', 'quiz']],
+  ['dotted', 'Thinking: dotted', ['thinking']],
+  ['titles', 'Question title heavy', ['thinking', 'answer']],
+  ['motifs', 'Labels with motifs', ['answer']],
+  ['rows', 'Word rows bold', ['answer']],
+  ['count', 'Quiz count 1/3', ['quiz']],
+  ['blank', 'Quiz blank dotted', ['quiz']],
+  ['bare', 'Quiz bare words', ['quiz']],
+];
+const on = Object.fromEntries(PARTS.map(([k]) => [k, k !== 'card']));
+let state = 'open', timer = 0, still = false;
+
+document.head.insertAdjacentHTML('beforeend', `<style>${['send-b', 'mic-f', 'spark-f'].map(n => `.s-${n}{--o:url(${IMG['sym/' + n]})}`).join('')}</style>`);
+const sym = (n, c = '') => `<i class="sym s-${n} ${c}"></i>`;
+const D = [0, 50, 90, 120, 140, 150];
+const st = (i, mt = 0) => `style="--d:${D[Math.min(i, 5)]}ms;margin-top:${mt}px"`;
+const add = () => `<span class="add"><i></i>Add</span>`;
+
+function phone(p) {
+  const P = k => p && on[k];
+  const v = { shade: P('card') ? 'var(--page)' : '#000', hw: P('heading') ? 800 : 600, ht: P('heading') || P('titles') ? '-0.6px' : '-0.3px',
+    hc: P('heading') ? 'var(--ink4)' : 'var(--ink2)', tw: P('titles') ? 800 : 600, rw: P('rows') ? 700 : 600, addkey: `url(${IMG['addkey-dev']})` };
+  if (!P('heading')) v.ht = P('titles') ? '-0.6px' : '-0.3px';
+  const style = Object.entries(v).map(([k, x]) => `--${k}:${x}`).join(';');
+  const lbl = (t, m) => `<div class="lbl">${P('motifs') ? `<img src="${IMG['motif-' + m]}" alt="">` : ''}${t}</div>`;
+  let body = '', i = 0;
+  if (state === 'open') {
+    body = `<div class="head in" ${st(i++)}>What would you like to know about <b>${WORD}</b>?</div>`
+      + QS.map((q, k) => `<div class="q in" data-ask="${k}" ${st(i++, k ? 22 : 30)}>${q}</div>`).join('');
+  } else if (state === 'thinking') {
+    body = `<div class="qt in" ${st(0)}>${QS[0]}</div>` + (P('dotted') ? [300, 250, 280, 180].map((w, k) => `<i class="dot in" style="--d:${D[k + 1]}ms;width:${w}px;height:${k ? 26 : 30}px;margin-top:${k ? 14 : 22}px"></i>`).join('') : '');
+  } else if (state === 'answer') {
+    body = `<div class="qt in" ${st(i++)}>${QS[0]}</div>
+      <div class="lead in" ${st(i++, 20)}>Say <b>${WORD}</b> when someone stays calmly hopeful while things look shaky. It sounds measured, a touch formal.</div>
+      <div class="in" ${st(i++, 36)}>${lbl('Examples', 'examples')}</div>
+      <div class="ex in" ${st(i++, 16)}>“I’m fairly <b>${WORD}</b> about the interview.” ${add()}</div>
+      <div class="ex in" ${st(i++, 24)}>“He stayed <b>${WORD}</b> after the second delay.” ${add()}</div>
+      <div class="in" ${st(i++, 36)}>${lbl('Words', 'synonyms')}</div>
+      <div class="in" ${st(i, 16)}><div class="wr"><span class="h">Hopeful</span>${add()}</div><div class="gl">Plainer, fits any chat</div></div>
+      <div class="in" ${st(i, 24)}><div class="wr"><span class="h">Upbeat</span>${add()}</div><div class="gl">More casual and lively</div></div>`;
+  } else {
+    body = `<div class="qt in" ${st(i++)}>${QS[3]}</div>
+      <div class="in" ${st(i++, 28)}>${P('count') ? `<div class="count big">1<span>/3</span></div>` : `<div class="count">1 of 3</div>`}
+      <div class="prompt">Despite the setbacks, the committee stayed <span class="blank ${P('blank') ? 'dotted' : 'line'}"></span> about the timeline.</div></div>
+      <div class="opts in ${P('bare') ? 'bare' : ''}" ${st(i++, 28)}>${['Morose', 'Sanguine', 'Brusque', 'Indolent'].map(o => `<span class="opt">${o}</span>`).join('')}</div>`;
+  }
+  const ky = P('corners') ? 742 : 722, kx = P('corners') ? 22 : 24;
+  return `<div class="scr ${state === 'thinking' ? 'thinking' : ''} ${still ? 'still' : ''}" style="${style}">
+    <div class="status">9:41</div>
+    <div class="isl"><span class="wd">${WORD}</span><span class="th">${sym('spark-f')}<span class="shim">Thinking</span></span></div>
+    <div class="halo"></div><div class="pcard"></div>
+    <div class="body">${body}</div>
+    <div class="field">Ask anything…</div>
+    <div class="key" style="left:${kx}px;top:${ky}px">${sym('mic-f')}</div><div class="key" style="left:${375 - kx - 48}px;top:${ky}px">${sym('send-b')}</div>
+  </div>`;
+}
+
+function draw() {
+  document.getElementById('stage').innerHTML = [['Today (dev)', false], ['Sudoku parts', true]].map(([c, p]) =>
+    `<div class="col"><div class="cap">${c}</div><div class="pw">${phone(p)}</div></div>`).join('');
+  document.getElementById('states').innerHTML = STATES.map(([k, l]) => `<button class="tg" data-s="${k}" aria-pressed="${k === state}">${l}</button>`).join('');
+  document.getElementById('parts').innerHTML = PARTS.map(([k, l, ss]) => `<button class="tg part ${ss.includes(state) ? '' : 'dim'}" data-p="${k}" aria-pressed="${on[k]}">${l}</button>`).join('')
+    + `<span class="sep"></span><button class="tg part" data-all="1">All</button><button class="tg part" data-all="0">None</button>`;
+}
+function go(s) { clearTimeout(timer); state = s; still = false; draw(); if (s === 'thinking') timer = setTimeout(() => go('answer'), 2400); }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'), a = e.target.closest('[data-ask]');
+  if (a) return go('thinking');
+  if (!b) return;
+  if (b.dataset.s) return go(b.dataset.s);
+  if (b.dataset.p) on[b.dataset.p] = !on[b.dataset.p];
+  if (b.dataset.all) PARTS.forEach(([k]) => on[k] = b.dataset.all === '1');
+  still = true; draw();
+});
+const U = new URLSearchParams(location.search);
+if (U.get('s')) state = U.get('s');
+if (U.has('card')) on.card = true;
+if (U.has('still')) still = true;
+draw();
+</script>
+</body>
+</html>

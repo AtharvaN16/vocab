@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit from the holds: counter for words, title for collections</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46); --light: rgb(61,61,61);
+  --stack1: rgb(27,27,27); --stack2: rgb(22,22,22);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66);
+  --delFill: rgb(80,30,27); --delInk: rgb(255,123,114); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 56px; }
+section { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: start; }
+@media (max-width: 900px) { section { grid-template-columns: 1fr; } }
+.pair { display: flex; gap: 18px; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.pw { width: 300px; height: 650px; position: relative; }
+@media (max-width: 680px) { .pw { width: 230px; height: 498px; } .pw .scr { transform: scale(calc(230 / 375)); } .pair { gap: 10px; } }
+.side h2 { margin: 0 0 14px; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+.part { padding: 10px 0 12px; }
+.part .lab { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; margin-bottom: 7px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.note { font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-top: 7px; min-height: 18px; }
+.more { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: rgba(127,127,127,.18); border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+[hidden] { display: none !important; }
+.ideas { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.ideas li { font-size: 13px; color: var(--muted); } .ideas b { color: var(--fg); font-weight: 600; }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.8); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; }
+.abs { position: absolute; }
+.status { position: absolute; top: 15px; left: 33px; font-size: 16px; font-weight: 600; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.cb.inv { background: var(--ink); color: var(--page); }
+.cb.del { background: var(--delFill); color: var(--delInk); }
+.sym { display: block; position: relative; }
+.sym::before { content: ''; position: absolute; inset: -12%; background: currentColor;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.card { position: absolute; background: var(--card); border-radius: 28px; overflow: hidden; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: .55; pointer-events: none; }
+.stack { position: absolute; border-radius: 28px; }
+.pill { position: absolute; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 600; }
+.word { font-weight: 800; letter-spacing: -1.1px; }
+.deck { position: absolute; inset: 0; filter: blur(8px); }
+.fog { position: absolute; inset: 0; background: rgba(15,15,15,.7); }
+.scr.today { --page: rgb(0,0,0); --card: rgb(28,28,28); --control: rgb(41,41,41); --light: rgb(56,56,56); --stack1: rgb(19,19,19); --stack2: rgb(11,11,11);
+  --ink: rgb(245,245,245); --ink2: rgb(204,204,204); --ink3: rgb(153,153,153); --ink4: rgb(107,107,107); --ink5: rgb(66,66,66); --delFill: rgb(69,19,16); --title: 700; }
+.scr.sudoku { --title: 800; }
+.ttl { position: absolute; left: 0; right: 0; top: 63px; text-align: center; font-size: 20px; font-weight: var(--title); }
+.scr.sudoku .ttl { letter-spacing: -.4px; }
+.w { position: absolute; left: 24px; height: 44px; display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 600; letter-spacing: -.3px; white-space: nowrap; }
+.row { position: absolute; left: 24px; right: 24px; height: 64px; border-radius: 16px; background: var(--card); display: flex; align-items: center; gap: 14px; padding: 0 18px; font-size: 17px; font-weight: 600; }
+.row .n { flex: 1; } .row .c { color: var(--ink4); }
+.dash { border-bottom: 1.5px dashed var(--ink4); padding-bottom: 1px; }
+.caret { display: inline-block; width: 2px; height: 20px; background: var(--ink); vertical-align: -4px; margin-left: 1px; }
+.grip { width: 10px; height: 16px; background-image: radial-gradient(circle, var(--ink5) 1.4px, transparent 1.6px); background-size: 5px 5.5px; }
+</style>
+</head>
+<body>
+<main>
+  <section id="selall"></section>
+  <section id="words"></section>
+  <div>
+    <button class="more" id="moreBtn" aria-expanded="false">What goes away</button>
+    <ul class="ideas" id="ideas" hidden>
+      <li><b>Deck pencil and the Edit words sheet.</b> The counter hold does their job.</li>
+      <li><b>All words.</b> No Remove there, only Delete.</li>
+      <li><b>More edit ideas.</b> Move to top, reset study progress, add to Favorites.</li>
+    </ul>
+  </div>
+</main>
+<script>
+const IMG = __IMG__;
+const SYM = Object.keys(IMG).filter(k => k.startsWith('sym/')).map(k => k.slice(4));
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--m:url(${IMG['sym/' + n]})}`).join('')}.scr{--grain:url(${IMG.grain})}</style>`);
+const sym = (n, size, extra = '') => `<i class="sym s-${n}" style="width:${size}px;height:${size}px;${extra}"></i>`;
+const cb = (x, y, d, glyph, cls = '') => `<div class="cb ${cls}" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px">${glyph}</div>`;
+
+const WORDS = ['Loamy', 'Laconic', 'Ebullient', 'Sanguine', 'Mellifluous', 'Pellucid', 'Recondite', 'Diaphanous', 'Querulous', 'Lambent', 'Ineffable', 'Petrichor'];
+const SEL = new Set([2, 5]);
+const BAR = 715;
+
+const deck = () => `<div class="deck">
+  <div class="abs" style="left:0;right:0;top:63px;text-align:center;font-size:20px;font-weight:700">GRE set</div>
+  <div class="stack" style="left:61px;width:253px;top:173px;height:479px;background:var(--stack2)"></div>
+  <div class="stack" style="left:43px;width:289px;top:173px;height:468px;background:var(--stack1)"></div>
+  <div class="card" style="left:25px;top:173px;width:325px;height:457px"><div class="grain"></div>
+    <div class="abs word" style="left:32px;top:28px;font-size:44px">Loamy</div></div></div><div class="fog"></div>`;
+
+const header = (title = 'GRE set', cls = '') => `<div class="ttl"><span class="${cls}">${title}</span></div>`;
+const listRows = (fn) => WORDS.map((w, i) => fn(w, i, 131 + i * 44)).join('');
+const searchBar = (x, w) => `<div class="pill" style="left:${x}px;top:${BAR}px;width:${w}px;height:48px;background:var(--control);justify-content:flex-start;padding:0 18px;gap:10px;font-weight:400;color:var(--ink4)">${ic('mag', 17, 'color:var(--ink3)')}Search 27 words</div>`;
+
+const W_STATES = [
+  ['open', 'List open', 'Hold the counter. Slide to a word to jump. Pencil at the other end.'],
+  ['none', 'Pencil', 'Tap pencil. Nothing ticked yet, so no Select all chip.'],
+  ['pencil', 'Two ticked', 'Tap words to tick them.'],
+  ['hold', 'Hold a word', 'The same select state, with that word already ticked.'],
+  ['drag', 'Dragging', 'Hold a grip to lift a word. Dropping it sets Custom order.'],
+  ['sort', 'Sort', 'The Edit words sort menu, moved here.'],
+  ['rename', 'Rename', 'Tap the name. It becomes a field; X cancels, the white check saves.'],
+];
+const ALLS = [
+  ['chip', 'Chip', 'Under the name, once a word is ticked. All ticked: Deselect all.'],
+  ['row', 'Top row', 'Its own grey row above the words, with a gap under it.'],
+];
+const TITLES = [
+  ['chip', 'Dashed pill', 'Long dashes, the name one ink darker, room each side.'],
+  ['pencil', 'Pencil', 'A small heavy pencil after the name, like Sudoku’s inline glyphs.'],
+  ['plain', 'Plain', 'No sign. Tap the name anyway.'],
+];
+const SORTS = [
+  ['panel', 'Panel', 'Icon rows. The chosen one sits in a lighter capsule; no tick.'],
+  ['strip', 'Strip', 'A capsule track under the header, like Sudoku’s theme switch. Only the chosen one shows its name.'],
+];
+const LOOKS = [
+  ['sudoku', 'Sudoku', 'Agreed Sudoku parts: middle greys, softer ink, heavier titles, filled icons, normal ticks and grips.'],
+  ['today', 'Today', 'Today’s greys, ink, bold titles and outline icons.'],
+];
+const q = new URLSearchParams(location.search);
+const state = { w: q.get('w') || 'pencil', all: q.get('all') || 'chip', title: q.get('title') || 'chip', sort: q.get('sort') || 'panel', look: q.get('look') || 'sudoku' };
+const ic = (n, size, extra = '') => sym(`${n}-${state.look === 'sudoku' ? 'h' : 'o'}`, size, extra);
+
+const grip = (c = 'var(--ink4)') => `<span style="width:24px;height:44px;display:grid;place-items:center;flex:none;margin-right:-4px"><span style="width:11px;height:18px;background-image:radial-gradient(circle, ${c} 1.9px, transparent 2.1px);background-size:7px 7px"></span></span>`;
+const pick = (on) => on ? sym('checkcircle', 22) : sym('circle', 22, 'color:var(--ink5)');
+const selRow = (w, on, y, extra = '', gc) => `<div class="w" style="top:${y}px;left:20px;right:24px;color:${on ? 'var(--ink)' : 'var(--ink4)'};${extra}">${grip(gc)}<span style="flex:1">${w}</span>${pick(on)}</div>`;
+const plainRows = () => listRows((w, i, y) => `<div class="w" style="top:${y}px;color:${i === 0 ? 'var(--ink)' : 'var(--ink4)'}">${w}</div>`);
+
+function keyboard() {
+  const rows = [10, 9, 7], top = 476;
+  let keys = '';
+  rows.forEach((n, r) => { const w = 31, g = 6, total = n * w + (n - 1) * g, x0 = (375 - total) / 2;
+    for (let i = 0; i < n; i++) keys += `<div class="abs" style="left:${x0 + i * (w + g)}px;top:${top + 52 + r * 54}px;width:${w}px;height:42px;border-radius:5px;background:rgb(95,95,95)"></div>`; });
+  keys += `<div class="abs" style="left:96px;top:${top + 52 + 3 * 54}px;width:183px;height:42px;border-radius:5px;background:rgb(95,95,95)"></div>
+    <div class="abs" style="left:285px;top:${top + 52 + 3 * 54}px;width:84px;height:42px;border-radius:5px;background:rgb(70,70,70);font-size:16px;display:grid;place-items:center;color:#fff">Done</div>`;
+  return `<div class="abs" style="left:0;right:0;top:${top}px;bottom:0;background:rgb(43,43,43)"></div>${keys}`;
+}
+
+function wordsScreen(o) {
+  if (o === 'open') return `${deck()}<div class="status">9:41</div>${header()}${plainRows()}`
+    + cb(24, BAR, 48, ic('x', 17)) + searchBar(80, 215) + cb(303, BAR, 48, ic('pencil', 18));
+  const sel = o === 'hold' || o === 'drag' ? new Set([5]) : o === 'none' ? new Set() : SEL;
+  const n = sel.size;
+  if (o === 'rename') {
+    return `${deck()}<div class="status">9:41</div>`
+      + cb(18, 53, 48, ic('x', 17))
+      + `<div class="pill" style="left:76px;right:76px;top:53px;height:48px;background:var(--control);font-size:20px;font-weight:var(--title)">GRE set<span class="caret"></span></div>`
+      + cb(309, 53, 48, ic('check', 18), 'inv')
+      + listRows((w, i, y) => selRow(w, sel.has(i), y)) + keyboard();
+  }
+  const sud = state.look === 'sudoku';
+  const menuKey = false;
+  const sortGlyph = sym('sortb-h', 18);
+  const dashed = (w, h) => `<svg class="abs" style="left:0;top:0" width="${w}" height="${h}"><rect x=".75" y=".75" width="${w - 1.5}" height="${h - 1.5}" rx="${(h - 1.5) / 2}" fill="none" stroke="var(--ink5)" stroke-width="1.5" stroke-dasharray="9 6"/></svg>`;
+  const name = state.title === 'chip'
+    ? `<span style="position:relative;display:inline-flex;align-items:center;height:38px;width:120px;justify-content:center;color:var(--ink2);margin-top:-7px">${dashed(120, 38)}GRE set</span>`
+    : state.title === 'pencil' ? `<span style="display:inline-flex;align-items:center;gap:7px">GRE set${sym('pencil-h', 13, 'color:var(--ink4)')}</span>` : 'GRE set';
+  const head = `<div class="ttl">${name}</div>` + cb(309, 53, 48, sud ? sortGlyph : ic('sort', 16))
+    + (state.all === 'chip' && n > 0 ? `<div class="abs" style="left:0;right:0;top:104px;text-align:center"><span style="display:inline-block;padding:5px 12px;border-radius:999px;background:var(--control);font-size:13px;font-weight:700;color:var(--ink2)">Select all</span></div>` : '');
+  const strip = o === 'sort' && state.sort === 'strip' && !menuKey;
+  const allRow = state.all === 'row' && o !== 'drag';
+  const top0 = strip ? 181 : 131 + (allRow ? 52 : 0);
+  let body;
+  if (o === 'drag') {
+    const rest = WORDS.filter((_, i) => i !== 5);
+    const slots = [...rest.slice(0, 2), null, ...rest.slice(2)].slice(0, 12);
+    body = slots.map((w, i) => w ? selRow(w, false, 131 + i * 44) : '').join('')
+      + selRow(WORDS[5], true, 131 + 2 * 44 - 8, 'transform:scale(1.02);transform-origin:left center;', 'var(--ink2)');
+  } else body = WORDS.slice(0, strip || allRow ? 11 : 12).map((w, i) => selRow(w, sel.has(i), top0 + i * 44)).join('')
+    + (allRow ? `<div class="w" style="top:${top0 - 52}px;left:16px;right:16px;padding:0 8px 0 16px;border-radius:22px;background:var(--control);font-size:17px;font-weight:700;color:var(--ink2)"><span style="flex:1">Select all</span>${pick(false)}</div>` : '');
+  const bar = cb(24, BAR, 48, ic('check', 18), 'inv')
+    + `<div class="pill" style="right:80px;top:${BAR}px;height:48px;padding:0 22px;background:var(--control);color:${n ? 'var(--ink)' : 'var(--ink5)'}">Remove${n ? ' ' + n : ''}</div>`
+    + (n ? cb(303, BAR, 48, ic('trash', 19), 'del') : cb(303, BAR, 48, ic('trash', 19, 'color:var(--ink5)')));
+  let menu = '';
+  if (o === 'sort') {
+    const items = [['custom', 'Custom order', 'Custom'], ['new', 'Newest first', 'Newest'], ['old', 'Oldest first', 'Oldest'], ['az', 'A to Z', 'A to Z']];
+    if (!sud) {
+      menu = `<div class="abs" style="right:18px;top:109px;width:220px;border-radius:16px;background:var(--light);padding:6px 0">${items.map(([, t], i) =>
+        `<div style="height:44px;display:flex;align-items:center;gap:10px;padding:0 16px;font-size:17px">${i === 0 ? ic('check', 14) : '<span style="width:14px"></span>'}${t}</div>`).join('')}</div>`;
+    } else if (state.sort === 'panel' || menuKey) {
+      menu = `<div class="abs" style="right:18px;top:109px;width:232px;border-radius:26px;background:var(--control);padding:6px">${menuKey ? `<div style="height:48px;display:flex;align-items:center;gap:12px;padding:0 14px;font-size:17px;font-weight:600;color:var(--ink)">${sym('allc-h', 18)}Select all</div><div style="height:8px"></div>` : ''}${items.map(([k, t], i) =>
+        `<div style="height:48px;display:flex;align-items:center;gap:12px;padding:0 14px;border-radius:20px;font-size:17px;font-weight:600;${i === 0 ? 'background:var(--light);color:var(--ink)' : 'color:var(--ink3)'}">${sym(k + '-h', k === 'az' ? 26 : 18)}${t}</div>`).join('')}</div>`;
+    } else {
+      menu = `<div class="abs" style="left:18px;right:18px;top:115px;height:52px;border-radius:26px;background:var(--control);padding:5px;display:flex;gap:4px">${items.map(([k, , short], i) =>
+        `<div style="flex:${i === 0 ? 2.2 : 1};display:flex;align-items:center;justify-content:center;gap:8px;border-radius:21px;font-size:16px;font-weight:700;${i === 0 ? 'background:var(--page);color:var(--ink)' : 'color:var(--ink3)'}">${sym(k + '-h', k === 'az' ? 26 : 17)}${i === 0 ? short : ''}</div>`).join('')}</div>`;
+    }
+  }
+  return `${deck()}<div class="status">9:41</div>${head}${body}${bar}${menu}`;
+}
+
+function wordsScreenToday() {
+  return `${deck()}<div class="status">9:41</div>${header()}${plainRows()}${cb(24, BAR, 48, sym('x-o', 17))}${searchBar(80, 271)}`;
+}
+const phone = (html, look) => `<div class="pw"><div class="scr ${look}">${html}</div></div>`;
+const btns = (key, opts) => opts.map(([id, l]) => `<button class="tg" data-k="${key}" data-v="${id}" aria-pressed="${state[key] === id}">${l}</button>`).join('');
+const part = (key, label, opts) => { const o = opts.find(x => x[0] === state[key]); return `<div class="part"><div class="lab">${label}</div><div class="seg">${btns(key, opts)}</div>${o[2] ? `<div class="note">${o[2]}</div>` : ''}</div>`; };
+function render() {
+  const sel = !['open', 'rename'].includes(state.w), sud = state.look === 'sudoku';
+  const look = state.look;
+  state.look = 'today'; const todayHtml = wordsScreenToday(); state.look = look;
+  document.getElementById('words').innerHTML = `
+    <div class="pair"><div class="col"><div class="cap">Today</div>${phone(todayHtml, 'today')}</div>
+      <div class="col"><div class="cap">Proposal</div>${phone(wordsScreen(state.w), look)}</div></div>
+    <div class="side"><h2>Hold the counter: words</h2>
+      ${part('w', 'State', W_STATES)}${sel && sud ? part('all', 'Select all', ALLS)  + part('title', 'Name sign', TITLES) : ''}${state.w === 'sort' && sud ? part('sort', 'Sort menu', SORTS) : ''}${part('look', 'Look', LOOKS)}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-k]');
+  if (b) { const k = b.dataset.k; state[k] = b.dataset.v; render(); return; }
+  if (e.target.id === 'moreBtn') {
+    const ul = document.getElementById('ideas'); ul.hidden = !ul.hidden;
+    e.target.setAttribute('aria-expanded', String(!ul.hidden));
+  }
+});
+render();
+
+const SA_ICONS = [
+  ['dots', 'Dots', 'Four filled dots: every circle filled. In the build now.'],
+  ['marquee', 'Marquee', 'A dashed box around a filled square, like a drag-select box. The dashes match the name pill.'],
+  ['stack', 'Stack', 'Stacked squares: the whole pile.'],
+  ['radio', 'Ring', 'A filled ring, like a ticked row with no tick.'],
+  ['all', 'Asterisk', 'A heavy asterisk: “everything”.'],
+  ['count', 'Count', 'The key shows how many are ticked. Tap to tick all; all ticked turns it white.'],
+];
+const SA_STATES = [['none', 'None ticked'], ['some', 'Two ticked'], ['all', 'All ticked']];
+const SA_PLACES = [
+  ['header', 'Header key', 'Right of the name, where the pencil was.'],
+  ['column', 'Circle column', 'One more circle at the top of the tick column, with a faint “All”.'],
+  ['bar', 'Bar key', 'A key in the bottom bar next to Done. Remove and trash come in on the right.'],
+];
+const sa = { icon: q.get('sai') || 'dots', st: q.get('sas') || 'some', place: q.get('sap') || 'header' };
+let saMore = false;
+
+function saGlyph(on, n) {
+  if (sa.icon === 'count') return `<span style="font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.3px">${n}</span>`;
+  return sym('sa-' + sa.icon, 20);
+}
+function saScreen() {
+  const total = WORDS.length;
+  const sel = sa.st === 'none' ? new Set() : sa.st === 'all' ? new Set(WORDS.map((_, i) => i)) : SEL;
+  const n = sel.size, all = n === total;
+  const dashed = (w, h) => `<svg class="abs" style="left:0;top:0" width="${w}" height="${h}"><rect x=".75" y=".75" width="${w - 1.5}" height="${h - 1.5}" rx="${(h - 1.5) / 2}" fill="none" stroke="var(--ink5)" stroke-width="1.5" stroke-dasharray="9 6"/></svg>`;
+  const name = `<span style="position:relative;display:inline-flex;align-items:center;justify-content:center;height:42px;width:132px;margin-top:-9px">${dashed(132, 42)}GRE set</span>`;
+  const keyAll = (x, y) => cb(x, y, 48, saGlyph(all, n), all ? 'inv' : '');
+  let head = `<div class="ttl" style="font-size:24px">${name}</div>` + cb(18, 53, 48, sym('sortb-h', 18));
+  if (sa.place === 'header') head += keyAll(309, 53);
+  const top0 = sa.place === 'column' ? 175 : 140;
+  const rows = WORDS.slice(0, sa.place === 'column' ? 11 : 12).map((w, i) => selRow(w, sel.has(i), top0 + i * 44)).join('');
+  const col = sa.place === 'column'
+    ? `<div class="w" style="top:${top0 - 44}px;left:20px;right:24px;color:var(--ink4);font-size:15px;font-weight:700"><span style="flex:1"></span><span style="margin-right:2px">All</span><span style="width:44px;height:44px;display:grid;place-items:center">${all ? sym('checkcircle', 22) : sym('circle', 22, 'color:var(--ink4)')}</span></div>` : '';
+  const red = 'background:rgb(255,69,58);color:#fff';
+  let bar = cb(24, BAR, 48, ic('check', 18), 'inv');
+  if (sa.place === 'bar') bar += keyAll(80, BAR);
+  if (n) bar += `<div class="pill" style="right:80px;top:${BAR}px;height:48px;padding:0 22px;background:var(--control);color:var(--ink);font-weight:700">Remove ${n}</div>`
+    + `<div class="cb" style="left:303px;top:${BAR}px;width:48px;height:48px;${red}">${sym('trash-h', 19)}</div>`;
+  const fogged = deck().replace('class="fog"', 'class="fog" style="background:rgba(15,15,15,.85)"');
+  return `${fogged}<div class="status">9:41</div>${head}${col}${rows}${bar}`;
+}
+function renderSelAll() {
+  const btn = (k, opts) => opts.map(([id, l]) => `<button class="tg" data-sa="${k}" data-v="${id}" aria-pressed="${sa[k] === id}">${l}</button>`).join('');
+  const prt = (k, label, opts) => { const o = opts.find(x => x[0] === sa[k]); return `<div class="part"><div class="lab">${label}</div><div class="seg">${btn(k, opts)}</div>${o[2] ? `<div class="note">${o[2]}</div>` : ''}</div>`; };
+  document.getElementById('selall').innerHTML = `
+    <div class="pair"><div class="col"><div class="cap">Build now</div>${phone((() => { const keep = { ...sa }; Object.assign(sa, { icon: 'dots', place: 'header' }); const h = saScreen(); Object.assign(sa, keep); return h; })(), 'sudoku')}</div>
+      <div class="col"><div class="cap">Option</div>${phone(saScreen(), 'sudoku')}</div></div>
+    <div class="side"><h2>Select all</h2>
+      ${prt('icon', 'Icon', SA_ICONS)}${prt('st', 'State', SA_STATES)}
+      <button class="more" id="saMore" aria-expanded="${saMore}" style="margin-top:10px">${saMore ? 'Less' : 'More'}</button>
+      ${saMore ? prt('place', 'Where', SA_PLACES) : ''}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-sa]');
+  if (b) { sa[b.dataset.sa] = b.dataset.v; renderSelAll(); return; }
+  if (e.target.id === 'saMore') { saMore = !saMore; renderSelAll(); }
+});
+renderSelAll();
+</script>
+</body>
+</html>

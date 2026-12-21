@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deck tilt: what the back cards do</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.gap { width: 10px; }
+#more { display: none; }
+#more.open { display: contents; }
+.row { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.sub { font-size: 12px; color: var(--ink4); margin-top: -4px; }
+.pw { width: 300px; height: 650px; position: relative; cursor: grab; touch-action: none; }
+.pw:active { cursor: grabbing; }
+@media (max-width: 980px) { .pw { width: 230px; height: 498px; } .pw .scr { transform: scale(calc(230 / 375)); } .row { gap: 10px; } }
+@media (max-width: 760px) { body { padding: 16px 4px 28px; } .pw { width: 220px; height: 476px; } .pw .scr { transform: scale(calc(220 / 375)); } .row { gap: 8px; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.8); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; }
+.abs { position: absolute; }
+.status { position: absolute; top: 15px; left: 33px; font-size: 16px; font-weight: 600; z-index: 5; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.cb.inv { background: var(--ink); color: var(--page); }
+.sym { display: block; position: relative; flex: none; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.card { position: absolute; background: var(--card); border-radius: 28px; overflow: hidden; backface-visibility: hidden; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: .55; pointer-events: none; }
+.pill { position: absolute; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.word { font-weight: 800; letter-spacing: -1.1px; }
+.num { font-variant-numeric: tabular-nums; }
+.stackbox { position: absolute; left: 25px; top: 173px; width: 325px; height: 479px; }
+.pivot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 3px var(--page);
+  z-index: 6; opacity: 0; transition: opacity .2s; pointer-events: none; }
+body.pivots .pivot { opacity: 1; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Deck tilt: what the back cards do</h1>
+  <div class="bar">
+    <button class="tg" id="sway" aria-pressed="true">Sway</button>
+    <span class="gap"></span>
+    <button class="tg" data-max="4" aria-pressed="true">4° · app</button>
+    <button class="tg" data-max="10" aria-pressed="false">10° · to see it</button>
+    <span class="gap"></span>
+    <button class="tg" id="moreBtn" aria-pressed="false">More</button>
+    <span id="more">
+      <button class="tg" id="slow" aria-pressed="false">Slow</button>
+      <button class="tg" id="pivots" aria-pressed="false">Pivots</button>
+      <button class="tg" id="gyro" aria-pressed="false" hidden>Phone tilt</button>
+    </span>
+  </div>
+  <div class="row" id="row"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const SYM = Object.keys(IMG).filter(k => k.startsWith('sym/')).map(k => k.slice(4));
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--m:url(${IMG['sym/' + n]})}`).join('')}.scr{--grain:url(${IMG.grain})}</style>`);
+const sym = (n, size, extra = '') => `<i class="sym s-${n}" style="width:${size}px;height:${size}px;${extra}"></i>`;
+const cb = (x, y, d, glyph, cls = '') => `<div class="cb ${cls}" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px">${glyph}</div>`;
+
+const BOX = { w: 325, h: 479 };
+const CARDS = [
+  { l: 36, t: 0, w: 253, h: 479, bg: 'rgb(22,22,22)', depth: 2 },
+  { l: 18, t: 0, w: 289, h: 468, bg: 'rgb(27,27,27)', depth: 1 },
+  { l: 0, t: 0, w: 325, h: 457, bg: 'var(--card)', depth: 0, front: true },
+];
+const VARIANTS = [
+  { id: 'frozen', name: 'Frozen back', sub: 'Front card only', k: [1, 0, 0], pivot: 'own' },
+  { id: 'solid', name: 'One stack', sub: 'Same angle, one pivot', solid: true },
+  { id: 'depth', name: 'Depth', sub: '1× · 0.6× · 0.35×', k: [1, .6, .35], pivot: 'stack' },
+];
+
+function screen(v) {
+  const cards = CARDS.map(c => `<div class="card" data-depth="${c.depth}" style="left:${c.l}px;top:${c.t}px;width:${c.w}px;height:${c.h}px;background:${c.bg}">${c.front ? `<div class="grain"></div>
+      <div class="abs word" style="left:32px;top:28px;font-size:44px">Loamy</div>
+      <div class="abs" style="left:32px;right:30px;top:92px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:1.18;color:var(--ink3)">Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil.</div>` : ''}</div>`).join('');
+  const pv = v.pivot === 'own' ? { x: 25 + 162.5, y: 173 + 228.5 } : { x: 25 + BOX.w / 2, y: 173 + BOX.h / 2 };
+  return `<div class="scr"><div class="status">9:41</div>
+    ${cb(20, 53, 48, sym('ellipsis-h', 20))}
+    <div class="abs" style="left:0;right:0;top:66px;text-align:center;font-size:20px;font-weight:700">All words</div>
+    ${cb(307, 53, 48, sym('plus-h', 20), 'inv')}
+    <div class="abs" style="left:27px;top:722px;height:48px;display:flex;align-items:center;gap:8px"><span class="word num" style="font-size:34px;color:var(--ink2)">1/27</span>${sym('updown-h', 20, 'color:var(--ink4)')}</div>
+    <div class="pill" style="right:25px;top:722px;height:48px;padding:0 24px;font-size:18px;font-weight:600;background:var(--control)">Study</div>
+    <div class="stackbox">${cards}</div>
+    <div class="pivot" style="left:${pv.x}px;top:${pv.y}px"></div></div>`;
+}
+
+const row = document.getElementById('row');
+row.innerHTML = VARIANTS.map(v => `<div class="col"><div class="pw" data-v="${v.id}">${screen(v)}</div><div class="cap">${v.name}</div><div class="sub">${v.sub}</div></div>`).join('');
+
+const views = VARIANTS.map(v => {
+  const pw = row.querySelector(`[data-v="${v.id}"]`);
+  const box = pw.querySelector('.stackbox');
+  const cards = [...pw.querySelectorAll('.card')];
+  if (v.solid) {
+    box.style.transformOrigin = '50% 50%';
+  } else {
+    cards.forEach(el => {
+      const c = CARDS[+el.dataset.depth === 2 ? 0 : +el.dataset.depth === 1 ? 1 : 2];
+      el.style.transformOrigin = v.pivot === 'own' ? '50% 50%' : `${BOX.w / 2 - c.l}px ${BOX.h / 2 - c.t}px`;
+    });
+  }
+  return { v, pw, box, cards };
+});
+
+let max = 4, swayOn = !matchMedia('(prefers-reduced-motion: reduce)').matches, slow = 1;
+let tx = 0, ty = 0, sx = 0, sy = 0, phase = 0;
+let drag = null, held = null, resume = 1, gyro = null;
+
+function rot(deg, d) { return `perspective(${d}px) rotateX(${(-sy * deg).toFixed(3)}deg) rotateY(${(-sx * deg).toFixed(3)}deg)`; }
+
+function apply() {
+  for (const { v, box, cards } of views) {
+    if (v.solid) {
+      box.style.transform = rot(max, 2 * BOX.h);
+    } else {
+      cards.forEach(el => {
+        const k = v.k[+el.dataset.depth];
+        el.style.transform = k ? rot(max * k, v.pivot === 'own' ? 2 * 457 : 2 * BOX.h) : '';
+      });
+    }
+  }
+}
+
+const smooth = t => t * t * (3 - 2 * t);
+const clamp = n => Math.min(1, Math.max(-1, n));
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  let wx = 0, wy = 0;
+  if (drag) { wx = drag.x; wy = drag.y; }
+  else if (gyro && gyro.on) { wx = gyro.x; wy = gyro.y; }
+  else {
+    if (swayOn) phase += dt / slow;
+    const ax = swayOn ? 0.85 * Math.sin(2 * Math.PI * phase / 3.4) : 0;
+    const ay = swayOn ? 0.6 * Math.sin(2 * Math.PI * phase / 4.6 + 0.9) : 0;
+    resume = Math.min(1, resume + dt / 0.8);
+    const e = smooth(resume);
+    wx = held ? held.x + (ax - held.x) * e : ax;
+    wy = held ? held.y + (ay - held.y) * e : ay;
+    if (resume >= 1) held = null;
+  }
+  tx = wx; ty = wy;
+  const glide = 1 - Math.exp(-dt / (0.08 * slow));
+  sx += (tx - sx) * glide; sy += (ty - sy) * glide;
+  apply();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+for (const { pw } of views) {
+  const at = e => { const r = pw.getBoundingClientRect(); return { x: clamp((e.clientX - r.left - r.width / 2) / (r.width * 0.4)), y: clamp((e.clientY - r.top - r.height / 2) / (r.height * 0.3)) }; };
+  pw.addEventListener('pointerdown', e => { pw.setPointerCapture(e.pointerId); drag = at(e); });
+  pw.addEventListener('pointermove', e => { if (drag) drag = at(e); });
+  const end = () => { if (!drag) return; held = { x: drag.x, y: drag.y }; resume = 0; drag = null; };
+  pw.addEventListener('pointerup', end);
+  pw.addEventListener('pointercancel', end);
+}
+
+const press = (el, on) => el.setAttribute('aria-pressed', on ? 'true' : 'false');
+const swayBtn = document.getElementById('sway');
+press(swayBtn, swayOn);
+swayBtn.onclick = () => { swayOn = !swayOn; press(swayBtn, swayOn); held = { x: tx, y: ty }; resume = 0; };
+document.querySelectorAll('[data-max]').forEach(b => b.onclick = () => {
+  max = +b.dataset.max;
+  document.querySelectorAll('[data-max]').forEach(o => press(o, o === b));
+});
+const moreBtn = document.getElementById('moreBtn');
+moreBtn.onclick = () => { const open = document.getElementById('more').classList.toggle('open'); press(moreBtn, open); };
+const slowBtn = document.getElementById('slow');
+slowBtn.onclick = () => { slow = slow === 1 ? 3 : 1; press(slowBtn, slow !== 1); };
+const pivBtn = document.getElementById('pivots');
+pivBtn.onclick = () => press(pivBtn, document.body.classList.toggle('pivots'));
+
+const gyroBtn = document.getElementById('gyro');
+if ('DeviceOrientationEvent' in window && matchMedia('(pointer: coarse)').matches) {
+  gyroBtn.hidden = false;
+  gyroBtn.onclick = async () => {
+    if (gyro && gyro.on) { gyro.on = false; press(gyroBtn, false); held = { x: tx, y: ty }; resume = 0; return; }
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      try { if (await DeviceOrientationEvent.requestPermission() !== 'granted') return; } catch { return; }
+    }
+    gyro = { on: true, x: 0, y: 0, rest: null };
+    press(gyroBtn, true);
+  };
+  addEventListener('deviceorientation', e => {
+    if (!gyro || !gyro.on || e.gamma == null) return;
+    if (!gyro.rest) gyro.rest = { g: e.gamma, b: e.beta };
+    gyro.x = clamp((e.gamma - gyro.rest.g) / 20);
+    gyro.y = clamp((e.beta - gyro.rest.b) / 20);
+  });
+}
+</script>
+</body>
+</html>
