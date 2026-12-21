@@ -387,9 +387,9 @@ struct StackEditBar: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 12)
         .background(Theme.control, in: Capsule())
-        .padding(.horizontal, -8)
+        .padding(.horizontal, -12)
     }
 
     private static let gem: CGFloat = 26
