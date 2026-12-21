@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collections: edit in place</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46); --hi: rgb(59,59,59);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66);
+  --red: #E5484D; --yellow: #FEE088; --pink: #E499AF; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 34px; }
+h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.sub { font-size: 13px; color: var(--muted); }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.arrow { align-self: center; color: var(--muted); font-size: 13px; padding: 0 2px; margin-top: -20px; }
+.pw { width: 206px; height: 446px; position: relative; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.lab { font-size: 12px; color: var(--muted); min-width: 92px; }
+.note { font-size: 13px; color: var(--muted); line-height: 1.45; max-width: 760px; }
+.note b { color: var(--fg); font-weight: 600; }
+.more { display: none; flex-direction: column; gap: 8px; }
+.more.on { display: flex; }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.55); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; }
+.shot { position: absolute; inset: 0; background-size: 375px 812px; }
+.abs { position: absolute; }
+.status { position: absolute; top: 15px; left: 33px; font-size: 16px; font-weight: 600; }
+.key { position: absolute; top: 50px; width: 48px; height: 48px; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.key.ink { background: var(--ink); color: var(--page); }
+.sym { display: block; position: relative; flex: none; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.title { position: absolute; left: 0; right: 0; top: 62px; text-align: center; font-size: 20px; font-weight: 700; }
+.lift { z-index: 5; }
+.tile { position: absolute; left: 24px; width: 327px; border-radius: 28px; background: var(--card); display: flex; align-items: center; gap: 14px; padding: 0 24px; overflow: hidden; }
+.tile .name { font-size: 17px; font-weight: 600; white-space: nowrap; }
+.tile .count { margin-left: auto; font-size: 17px; color: var(--ink4); font-variant-numeric: tabular-nums; }
+.dash { padding: 6px 12px; margin: -6px -4px; border-radius: 999px; color: var(--ink2); background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Crect x='1' y='1' width='calc(100%25 - 2px)' height='calc(100%25 - 2px)' rx='15' fill='none' stroke='%23424242' stroke-width='1.6' stroke-dasharray='9 6'/%3E%3C/svg%3E"); }
+.field { padding: 8px 14px; margin: -8px -6px; border-radius: 999px; background: var(--control); color: var(--ink); }
+.caret { display: inline-block; width: 2px; height: 21px; background: #3d8bff; vertical-align: -4px; margin-left: 1px; border-radius: 1px; }
+.pill { position: absolute; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 600; }
+.lift { box-shadow: 0 18px 40px rgba(0,0,0,.55); }
+.status, .title, .key, .tf { z-index: 3; }
+.fog { z-index: 4; position: absolute; inset: 0; background: rgba(15,15,15,.7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h2>Today: one list in three places</h2>
+    <div class="sub">Pinch page has a pencil, but it jumps into the menu's sheets.</div>
+  </div>
+  <div class="row" id="today"></div>
+
+  <div>
+    <h2>Proposal: edit where you pinched</h2>
+    <div class="sub">No sheets. The menu's Collections row zooms out to this page instead.</div>
+  </div>
+  <div class="seg"><span class="lab">Layout</span><span id="opts" class="seg"></span></div>
+  <div class="note" id="optNote"></div>
+  <div class="row" id="flow"></div>
+  <div><button class="tg" id="moreBtn" aria-pressed="false">More</button></div>
+  <div class="more" id="more">
+    <div class="seg"><span class="lab">New collection</span><span id="ghost" class="seg"></span></div>
+    <div class="seg"><span class="lab">Fixed rows in edit</span><span id="fixed" class="seg"></span></div>
+  </div>
+</main>
+<script>
+const IMG = __IMG__;
+const SYM = Object.keys(IMG).filter(k => k.startsWith('sym/')).map(k => k.slice(4));
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--m:url(${IMG['sym/' + n]})}`).join('')}</style>`);
+const sym = (n, s, extra = '') => `<i class="sym s-${n}" style="width:${s}px;height:${s}px;${extra}"></i>`;
+const shot = n => `<div class="shot" style="background-image:url(${IMG['today/' + n]})"></div>`;
+const phone = (html, cap) => `<div class="col"><div class="cap">${cap}</div><div class="pw"><div class="scr">${html}</div></div></div>`;
+
+const HUE = { peach: 0xFF8A4A, butter: 0xFFC61A, lime: 0x93DB1A, mint: 0x1FD18E, aqua: 0x1AC8D1, sky: 0x3DA0FF, periwinkle: 0x7381FF, lavender: 0xB06FF5 };
+const mix = (hex, t) => { const c = [hex >> 16, (hex >> 8) & 255, hex & 255].map(v => Math.round(v + (255 - v) * t)); return `rgb(${c.join(',')})`; };
+let gid = 0;
+function mark(color, s = 24, extra = '') {
+  const b = HUE[color], light = mix(b, .66), mid = mix(b, .12), deep = mix(b, .1), pale = mix(b, .8), id = 'm' + (gid++);
+  const g = (n, a, z) => `<linearGradient id="${id}${n}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${z}"/></linearGradient>`;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="flex:none;${extra}"><defs>${g(0, pale, light)}${g(1, light, mid)}${g(2, light, deep)}</defs>
+    <path d="M12 1.5 12 12 3 12Z" fill="url(#${id}0)"/><path d="M12 1.5 21 12 12 12Z" fill="url(#${id}1)"/>
+    <path d="M21 12 12 22.5 12 12Z" fill="url(#${id}2)"/><path d="M3 12 12 12 12 22.5Z" fill="url(#${id}1)"/></svg>`;
+}
+function motif(kind, s = 24) {
+  if (kind === 'all') {
+    const c = s / 3.4, g = (s - 3 * c) / 2; let r = '';
+    for (let i = 0; i < 9; i++) r += `<rect x="${(i % 3) * (c + g)}" y="${Math.floor(i / 3) * (c + g)}" width="${c}" height="${c}" rx="${c * .18}"/>`;
+    return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" fill="var(--yellow)" style="flex:none">${r}</svg>`;
+  }
+  const P = ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'], c = s / 5; let r = '';
+  P.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'X') r += `<rect x="${x * c + c * .06}" y="${y * c + c * .06}" width="${c * .88}" height="${c * .88}" rx="${c * .16}"/>`; }));
+  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" fill="var(--pink)" style="flex:none">${r}</svg>`;
+}
+const grip = `<svg width="12" height="20" viewBox="0 0 12 20" style="flex:none;margin-right:-4px" fill="var(--ink4)">${[0, 1, 2].map(r => [0, 1].map(c => `<circle cx="${2 + c * 8}" cy="${3 + r * 7}" r="2"/>`).join('')).join('')}</svg>`;
+
+const COLS = [
+  { k: 'all', name: 'All words', n: 27, fixed: true },
+  { k: 'fav', name: 'Favorites', n: 3, fixed: true },
+  { k: 'peach', name: 'Literary', n: 13 },
+  { k: 'butter', name: 'GRE', n: 8 },
+  { k: 'lime', name: 'Poetry', n: 5 },
+];
+const icon = c => c.fixed ? motif(c.k) : mark(c.k);
+const TOP = 116, H = 100, GAP = 10;
+const KB = 3 * (H + GAP) + H + TOP - 452;
+const topFade = `<div class="abs tf" style="left:0;right:0;top:0;height:112px;background:linear-gradient(var(--page) 72%, rgba(15,15,15,0))"></div>`;
+const state = { opt: 'select', ghost: 'always', fixed: 'dim' };
+
+const header = (left, right, title = 'Collections') =>
+  `${topFade}<div class="status">9:41</div><div class="title">${title}</div>${left ? `<div class="key" style="left:24px">${left}</div>` : ''}${right ? `<div class="key${right.ink ? ' ink' : ''}" style="left:303px">${right.g}</div>` : ''}`;
+const keyboard = () => `<div class="shot" style="z-index:6;top:470px;background-image:url(${IMG['today/search']});background-position:0 -470px"></div>`;
+const ghostTile = (y, label = 'New collection') =>
+  `<div class="tile" style="top:${y}px;height:${H}px;background:none;box-shadow:inset 0 0 0 1.5px var(--control)">${sym('plus-h', 18, 'color:var(--ink4);margin:0 3px')}<span class="name" style="color:var(--ink4)">${label}</span></div>`;
+
+function list(o = {}) {
+  let y = TOP - (o.shift || 0), html = '';
+  COLS.forEach((c, i) => {
+    if (o.skip && o.skip(c)) return;
+    const h = (o.height && o.height(c, i)) || H;
+    html += `<div class="tile ${o.cls ? o.cls(c, i) : ''}" style="top:${y}px;height:${h}px;${o.style ? o.style(c, i) : ''}">${o.row ? o.row(c, i) : `${icon(c)}<span class="name">${c.name}</span><span class="count">${c.n}</span>`}</div>`;
+    y += h + GAP;
+  });
+  if (o.ghost) html += o.ghost(y);
+  return { html, y };
+}
+const fixedStyle = c => c.fixed && state.fixed === 'dim' ? 'opacity:.4' : '';
+const skipFixed = c => c.fixed && state.fixed === 'hide';
+const showGhostBrowse = () => state.ghost === 'always';
+
+function browse(right) {
+  const l = list({ ghost: showGhostBrowse() ? y => ghostTile(y) : null });
+  return header(sym('x-h', 18), right) + l.html;
+}
+
+/* A. Select: the word list's edit mode */
+function selectFlow() {
+  const doneKey = { g: sym('check-h', 18), ink: true };
+  const editRow = (c, opts = {}) => c.fixed
+    ? `${icon(c)}<span class="name">${c.name}</span><span class="count">${c.n}</span>`
+    : `${grip}${icon(c)}${opts.name || `<span class="name dash">${c.name}</span>`}<span style="margin-left:auto;display:grid">${sym(opts.on ? 'checkcircle' : 'circle', 24, `color:${opts.on ? 'var(--ink)' : 'var(--ink4)'}`)}</span>`;
+  const edit = (opts = {}) => {
+    const l = list({ skip: skipFixed, style: fixedStyle, row: c => editRow(c, opts[c.name] || {}), ghost: opts.noGhost || opts.GRE ? null : y => ghostTile(y), ...(opts.extra || {}) });
+    return header(null, doneKey) + l.html;
+  };
+  const swatches = Object.keys(HUE).map((k, i) => `<div style="width:40px;height:40px;border-radius:14px;display:grid;place-items:center;${k === 'butter' ? 'background:var(--hi)' : ''}">${mark(k, k === 'butter' ? 26 : 22)}</div>`).join('');
+  return [
+    ['Browse', browse({ g: sym('pencil-h', 18) })],
+    ['Edit', edit()],
+    ['Rename', header(null, doneKey) + list({ shift: KB, skip: skipFixed, style: fixedStyle, row: c => editRow(c, c.name === 'GRE' ? { name: `<span class="name field">GRE words<span class="caret"></span></span>` } : {}), ghost: y => ghostTile(y) }).html + keyboard()],
+    ['Colour', edit({ GRE: { name: `<span class="name dash">GRE</span>` } }) + `<div class="abs" style="left:20px;right:20px;top:722px;height:56px;border-radius:999px;background:var(--control);display:flex;align-items:center;justify-content:space-between;padding:0 6px">${swatches}</div>`],
+    ['Delete', edit({ GRE: { on: true } }) + `<div class="pill" style="left:24px;right:24px;top:722px;height:48px;background:var(--red);color:#fff">${sym('trash-h', 17)}Delete GRE</div>`],
+    ['New', header(null, doneKey) + list({ shift: KB + 2 * (H + GAP), skip: skipFixed, style: fixedStyle, row: c => editRow(c), ghost: y => `<div class="tile" style="top:${y}px;height:${H}px">${grip}${mark('mint')}<span class="name field" style="color:var(--ink4)"><span class="caret" style="margin:0 2px 0 -2px"></span>Collection name</span></div>` }).html + keyboard()],
+  ];
+}
+
+/* B. Open row: the chosen row grows, like Sudoku's Difficulty rows */
+function openFlow() {
+  const doneKey = { g: sym('check-h', 18), ink: true };
+  const OPEN = 214;
+  const sw = chosen => `<div style="display:flex;gap:6px;margin-top:16px">${Object.keys(HUE).map(k => `<div style="width:30px;height:30px;border-radius:10px;display:grid;place-items:center;${k === chosen ? 'background:var(--hi)' : ''}">${mark(k, k === chosen ? 22 : 18, k === chosen ? '' : 'opacity:.55')}</div>`).join('')}</div>`;
+  const openBody = (c, nameHtml, chosen) => `<div style="align-self:stretch;display:flex;flex-direction:column;padding-top:22px;width:100%">
+      <div style="display:flex;align-items:center;gap:14px">${mark(chosen)}${nameHtml}<span class="count" style="font-size:17px">${c.n}</span></div>
+      ${sw(chosen)}
+      <div style="display:flex;justify-content:flex-end;margin-top:16px"><div class="pill" style="position:static;height:40px;padding:0 16px;background:var(--control);color:var(--red);font-size:15px">${sym('trash-h', 15)}Delete</div></div></div>`;
+  const edit = (openName, body, extraGhost, shift = 0) => header(null, doneKey) + list({
+    shift, skip: skipFixed, style: (c) => fixedStyle(c) + (c.name === openName ? ';background:var(--hi);align-items:flex-start' : ''),
+    height: c => c.name === openName ? OPEN : 0,
+    row: c => c.name === openName ? body(c) : c.fixed ? `${icon(c)}<span class="name">${c.name}</span><span class="count">${c.n}</span>` : `${grip}${icon(c)}<span class="name">${c.name}</span><span class="count">${c.n}</span>`,
+    ghost: extraGhost || (y => ghostTile(y)),
+  }).html;
+  return [
+    ['Browse', browse({ g: sym('pencil-h', 18) })],
+    ['Edit', edit(null)],
+    ['Open GRE', edit('GRE', c => openBody(c, `<span class="name dash">GRE</span>`, 'butter'))],
+    ['Rename', edit('GRE', c => openBody(c, `<span class="name field">GRE words<span class="caret"></span></span>`, 'butter'), null, KB + 120) + keyboard()],
+    ['New', header(null, doneKey) + list({ shift: KB + H + GAP + 160, skip: skipFixed, style: fixedStyle,
+      row: c => c.fixed ? `${icon(c)}<span class="name">${c.name}</span><span class="count">${c.n}</span>` : `${grip}${icon(c)}<span class="name">${c.name}</span><span class="count">${c.n}</span>`,
+      ghost: y => `<div class="tile" style="top:${y}px;height:${OPEN - 56}px;background:var(--hi);align-items:flex-start"><div style="padding-top:22px;width:100%"><div style="display:flex;align-items:center;gap:14px">${mark('mint')}<span class="name field" style="color:var(--ink4)"><span class="caret" style="margin:0 2px 0 -2px"></span>Collection name</span></div>${sw('mint')}</div></div>` }).html + keyboard()],
+  ];
+}
+
+/* C. Hold a tile: no edit mode at all */
+function holdFlow() {
+  const plusKey = { g: sym('plus-h', 20), ink: true };
+  const held = (extra) => {
+    const l = list({ ghost: null });
+    const y = TOP + 3 * (H + GAP);
+    return header(sym('x-h', 18), plusKey) + l.html + `<div class="fog"></div>
+      <div class="tile lift" style="top:${y - 4}px;height:${H}px;transform:scale(1.04);background:var(--hi)">${mark('butter')}<span class="name">GRE</span><span class="count">8</span></div>
+      <div class="abs" style="z-index:5;left:0;right:0;top:${y + H + 18}px;display:flex;justify-content:center;gap:12px">${extra}</div>`;
+  };
+  const k = (g, label, red) => `<div style="display:flex;flex-direction:column;align-items:center;gap:7px"><div style="width:56px;height:56px;border-radius:50%;background:var(--control);display:grid;place-items:center;color:${red ? 'var(--red)' : 'var(--ink)'}">${g}</div><span style="font-size:13px;font-weight:600;color:var(--ink3)">${label}</span></div>`;
+  const keys = k(sym('pencil-h', 19), 'Rename') + k(mark('butter', 24), 'Colour') + k(sym('trash-h', 19), 'Delete', true);
+  const dragY = TOP + 2 * (H + GAP) + 14;
+  return [
+    ['Browse', header(sym('x-h', 18), plusKey) + list({ ghost: null }).html],
+    ['Hold GRE', held(keys)],
+    ['Drag', header(sym('x-h', 18), plusKey) + list({ skip: c => c.name === 'GRE', ghost: null, style: (c) => c.name === 'Literary' || c.name === 'Poetry' ? `transform:translateY(${H + GAP}px)` : '' }).html +
+      `<div class="tile lift" style="top:${dragY}px;height:${H}px;transform:scale(1.04) rotate(-1.5deg);background:var(--hi)">${mark('butter')}<span class="name">GRE</span><span class="count">8</span></div>`],
+    ['Rename', header(sym('x-h', 18), plusKey) + list({ ghost: null, shift: KB }).html + `<div class="fog"></div><div class="tile lift" style="top:${TOP + 3 * (H + GAP) - 4 - KB}px;height:${H}px;transform:scale(1.04);background:var(--hi)">${mark('butter')}<span class="name field">GRE words<span class="caret"></span></span></div>` + keyboard()],
+    ['New (plus)', header(sym('x-h', 18), plusKey) + list({ shift: KB + 2 * (H + GAP), ghost: y => `<div class="tile" style="top:${y}px;height:${H}px;background:var(--hi)">${mark('mint')}<span class="name field" style="color:var(--ink4)"><span class="caret" style="margin:0 2px 0 -2px"></span>Collection name</span></div>` }).html + keyboard()],
+  ];
+}
+
+const OPTS = [
+  ['select', 'a. Select', selectFlow, '<b>Same edit mode as the word list.</b> Pencil → grips, dashed names, ticks. Tap a name to rename, tap the mark for colours, tick to delete. Nothing new to learn.'],
+  ['open', 'b. Open row', openFlow, '<b>The chosen row grows in place</b>, like Sudoku’s Difficulty rows: name, colours and Delete all inside it. No ticks, no bottom bar.'],
+  ['hold', 'c. Hold a tile', holdFlow, '<b>No edit mode, no pencil.</b> Hold a tile: it lifts with three keys under it. Keep holding and drag to reorder. The header key becomes the ink plus.'],
+];
+const TODAY = [['stack', 'Pinch page'], ['collections', 'Menu → Collections'], ['editcols', 'Pencil → Edit sheet']];
+
+function seg(el, key, items) {
+  document.getElementById(el).innerHTML = items.map(([v, l]) => `<button class="tg" data-k="${key}" data-v="${v}" aria-pressed="${state[key] === v}">${l}</button>`).join('');
+}
+function render() {
+  document.getElementById('today').innerHTML = TODAY.map(([n, c], i) => (i ? '<span class="arrow">→</span>' : '') + phone(shot(n), c)).join('');
+  seg('opts', 'opt', OPTS.map(o => [o[0], o[1]]));
+  seg('ghost', 'ghost', [['always', 'Ghost tile, always'], ['edit', 'Only while editing']]);
+  seg('fixed', 'fixed', [['dim', 'Dimmed'], ['hide', 'Hidden']]);
+  const o = OPTS.find(x => x[0] === state.opt);
+  document.getElementById('optNote').innerHTML = o[3];
+  gid = 0;
+  document.getElementById('flow').innerHTML = o[2]().map(([cap, html], i) => (i ? '<span class="arrow">→</span>' : '') + phone(html, cap)).join('');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-k]');
+  if (b) { state[b.dataset.k] = b.dataset.v; render(); return; }
+  if (e.target.id === 'moreBtn') {
+    const on = document.getElementById('more').classList.toggle('on');
+    e.target.setAttribute('aria-pressed', on);
+  }
+});
+new URLSearchParams(location.search).forEach((v, k) => { if (k in state) state[k] = v; });
+render();
+</script>
+</body>
+</html>
