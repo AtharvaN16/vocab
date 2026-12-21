@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Main flows, round 2: what Sudoku actually does</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46); --hi: rgb(59,59,59); --raised: rgb(61,61,61);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66);
+  --lilac: #A89ACC; --yellow: #FEE088; --pink: #E499AF; --peach: #FBB991; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 56px; }
+.rules { display: flex; flex-wrap: wrap; gap: 8px; }
+.rules span { font-size: 13px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
+.rules b { color: var(--fg); font-weight: 600; }
+section { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: start; }
+@media (max-width: 900px) { section { grid-template-columns: 1fr; } }
+.pair { display: flex; gap: 18px; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.pw { width: 300px; height: 650px; position: relative; }
+@media (max-width: 680px) { .pw { width: 230px; height: 498px; } .pw .scr { transform: scale(calc(230 / 375)); } .pair { gap: 10px; } }
+.side h2 { margin: 0 0 4px; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+.side .hint { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; line-height: 1.4; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.note { font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-top: 9px; }
+.rule { display: inline-block; margin-top: 9px; font-size: 11.5px; font-weight: 600; color: var(--fg); background: rgba(127,127,127,.18); border-radius: 999px; padding: 4px 10px; }
+.count { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.8); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; }
+.shot { position: absolute; inset: 0; background-size: 375px 812px; }
+.abs { position: absolute; }
+.status { position: absolute; top: 15px; left: 33px; font-size: 16px; font-weight: 600; z-index: 5; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.cb.inv { background: var(--ink); color: var(--page); }
+.sym { display: block; position: relative; flex: none; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.card { position: absolute; background: var(--card); border-radius: 28px; overflow: hidden; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: .55; pointer-events: none; }
+.pill { position: absolute; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.word { font-weight: 800; letter-spacing: -1.1px; }
+.num { font-variant-numeric: tabular-nums; }
+.fog { position: absolute; inset: 0; filter: blur(8px); opacity: .3; }
+.sheet { position: absolute; left: 9px; right: 9px; bottom: 9px; background: var(--card); border-radius: 39px; overflow: hidden; }
+.grab { position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--ink5); }
+.title { position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 9px; font-size: 22px; font-weight: 800; letter-spacing: -.3px; }
+.brow { position: absolute; left: 14px; right: 14px; display: flex; align-items: center; gap: 14px; padding: 0 18px; border-radius: 22px; }
+.tabs { position: absolute; left: 14px; right: 0; bottom: 22px; display: flex; gap: 2px; }
+.tabs div { height: 46px; padding: 0 18px; border-radius: 999px; display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 600; color: var(--ink4); white-space: nowrap; }
+.tabs .on { background: var(--control); color: var(--ink); }
+.strip { position: absolute; display: flex; }
+.strip > div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border-radius: 18px; font-size: 13px; font-weight: 700; color: var(--ink3); }
+.strip > .on { background: var(--control); color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <div class="cap" style="margin-bottom:10px">What Sudoku does, and what round 1 broke</div>
+    <div class="rules">
+      <span><b>One thing per screen.</b> The rest waits behind a key.</span>
+      <span><b>The action sits on the thing.</b> Play is on the grid.</span>
+      <span><b>Faint type, not boxes.</b> Sunday, 2026 and /31 are just dimmer.</span>
+      <span><b>Keys live in the corners.</b> Nothing else is a button.</span>
+      <span><b>Sheets: a title, one block, pills at the bottom.</b> No X, no rules.</span>
+      <span><b>A row of choices, the chosen one on a tile.</b> Fri · Sat · Sun.</span>
+    </div>
+  </div>
+  <section id="forming"></section>
+  <section id="collect"></section>
+  <section id="collections"></section>
+  <section id="menu"></section>
+  <section id="search"></section>
+</main>
+<script>
+const IMG = __IMG__;
+const SYM = Object.keys(IMG).filter(k => k.startsWith('sym/')).map(k => k.slice(4));
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--m:url(${IMG['sym/' + n]})}`).join('')}.scr{--grain:url(${IMG.grain})}</style>`);
+const sym = (n, size, extra = '') => `<i class="sym s-${n}" style="width:${size}px;height:${size}px;${extra}"></i>`;
+const cb = (x, y, d, glyph, cls = '', extra = '') => `<div class="cb ${cls}" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px;${extra}">${glyph}</div>`;
+const sparkle = (s, c = 'var(--lilac)') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="flex:none"><path fill="${c}" d="M12 1C12.7 7.2 16.8 11.3 23 12C16.8 12.7 12.7 16.8 12 23C11.3 16.8 7.2 12.7 1 12C7.2 11.3 11.3 7.2 12 1Z"/></svg>`;
+const shot = name => `<div class="shot" style="background-image:url(${IMG['today/' + name]})"></div>`;
+function motif(kind, s, dim) {
+  const op = dim ? 'opacity:.35;' : '';
+  if (kind === 'all') {
+    const c = s / 3.4, g = (s - 3 * c) / 2;
+    let r = ''; for (let i = 0; i < 9; i++) r += `<rect x="${(i % 3) * (c + g)}" y="${Math.floor(i / 3) * (c + g)}" width="${c}" height="${c}" rx="${c * .18}"/>`;
+    return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" fill="var(--yellow)" style="flex:none;${op}">${r}</svg>`;
+  }
+  if (kind === 'fav') {
+    const P = ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'], c = s / 5;
+    let r = ''; P.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'X') r += `<rect x="${x * c + c * .06}" y="${y * c + c * .06}" width="${c * .88}" height="${c * .88}" rx="${c * .16}"/>`; }));
+    return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" fill="var(--pink)" style="flex:none;${op}">${r}</svg>`;
+  }
+  if (kind === 'lit') return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="flex:none;${op}"><defs><linearGradient id="lg${s}${dim ? 'd' : ''}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD0AE"/><stop offset="1" stop-color="#E9895A"/></linearGradient></defs><path fill="url(#lg${s}${dim ? 'd' : ''})" d="M12 1.5 21 12 12 22.5 3 12Z"/></svg>`;
+  return `<i class="sym s-plus-h" style="width:${s * .62}px;height:${s * .62}px;color:var(--ink4)"></i>`;
+}
+function deck(o = {}) {
+  return `<div style="${o.chrome || ''}">${cb(20, 53, 48, sym('ellipsis-h', 20))}
+      <div class="abs" style="left:0;right:0;top:66px;text-align:center;font-size:20px;font-weight:700">All words</div>
+      ${cb(307, 53, 48, sym('plus-h', 20), 'inv')}</div>
+    <div style="${o.bar || ''}"><div class="abs" style="left:27px;top:722px;height:48px;display:flex;align-items:center;gap:8px"><span class="word num" style="font-size:34px;color:var(--ink2)">1/27</span>${sym('updown-h', 20, 'color:var(--ink4)')}</div>
+      <div class="pill" style="right:25px;top:722px;height:48px;padding:0 24px;font-size:18px;font-weight:600;background:var(--control)">Study</div></div>
+    <div style="${o.stack || ''}"><div class="card" style="left:61px;top:173px;width:253px;height:479px;background:rgb(22,22,22)"></div>
+      <div class="card" style="left:43px;top:173px;width:289px;height:468px;background:rgb(27,27,27)"></div></div>
+    <div class="card" style="left:25px;top:173px;width:325px;height:457px;${o.card || ''}"><div class="grain"></div>
+      <div class="abs word" style="left:32px;top:28px;font-size:44px">Loamy</div>
+      <div class="abs" style="left:32px;right:30px;top:92px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:1.18;color:var(--ink3)">Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil.</div></div>`;
+}
+const searchBehind = () => `<div class="abs" style="left:8px;right:8px;top:40px;height:390px;border-radius:40px;background:#000"></div><div class="abs word" style="left:30px;top:128px;font-size:30px;color:var(--ink5)">Search a word</div>`;
+const sheetOn = (behind, top, inner) => `<div class="fog">${behind}</div><div class="status">9:41</div><div class="sheet" style="top:${top}px"><div class="grab"></div>${inner}</div>`;
+
+/* 1. forming card */
+function fCard(top, h, ghost, extra = '') {
+  const g = ghost ? 34 : 0;
+  return `<div class="abs" style="left:70px;top:${top}px;width:235px;height:${h}px;border-radius:24px;background:var(--raised);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);overflow:hidden"><div class="grain"></div>
+    ${ghost ? `<div class="abs" style="left:22px;top:20px;display:flex;align-items:center;gap:6px;font-size:24px;font-weight:800;letter-spacing:-.6px;color:var(--ink4)">Literary${sym('updown-h', 12, 'color:var(--ink4)')}</div>` : ''}
+    <div class="abs word" style="left:22px;top:${20 + g}px;font-size:30px;letter-spacing:-.8px">Sanguine</div>
+    <div class="abs" style="left:22px;right:18px;top:${66 + g}px;font-size:20px;font-weight:600;line-height:1.2;color:var(--ink3)">Having the colour of blood; blood red.</div>
+    <div class="abs" style="left:0;right:0;bottom:14px;text-align:center;font-size:11px;font-weight:600;color:var(--ink5)">+3 more</div>${extra}</div>`;
+}
+const twoButtons = (addInk) => `<div class="pill" style="left:22px;top:716px;width:157px;height:48px;background:var(--control);font-size:17px;font-weight:600">${sparkle(15)}Ask AI</div>
+  <div class="pill" style="left:191px;top:716px;width:162px;height:48px;background:${addInk ? 'var(--ink);color:var(--page);font-weight:700' : 'var(--control);font-weight:600'};font-size:17px">Add</div>`;
+function forming(v) {
+  let inner = '';
+  if (v === 'ghost') inner = fCard(339, 328, true) + twoButtons(true);
+  else if (v === 'onCard') inner = fCard(300, 380, true, `<div class="pill" style="left:50%;transform:translateX(-50%);bottom:44px;height:50px;padding:0 30px;background:var(--ink);color:var(--page);font-size:18px;font-weight:700">Add</div>`) +
+    cb(22, 712, 56, sparkle(22));
+  else inner = fCard(300, 300, false) + `<div class="strip" style="left:22px;right:22px;top:620px;height:76px">${[['all', 'All words', 0], ['fav', 'Favorites', 0], ['lit', 'Literary', 1]].map(([k, n, on]) => `<div class="${on ? 'on' : ''}">${motif(k, 20, !on)}${n}</div>`).join('')}</div>` + twoButtons(true);
+  return `<div class="fog">${searchBehind()}</div><div class="status">9:41</div><div class="sheet" style="top:240px"><div class="grab"></div></div><div class="abs" style="inset:0">${inner}</div>`;
+}
+
+/* 2. collect */
+function collect(v) {
+  if (v === 'strip') {
+    return `<div class="status">9:41</div>${deck({ card: 'transform:translateY(96px) scale(.9);transform-origin:50% 0', stack: 'opacity:0', bar: 'opacity:0', chrome: 'opacity:.3' })}
+      <div class="abs" style="left:50%;top:118px;margin-left:-11px;color:var(--ink3)">${sym('bookmark-f', 22)}</div>
+      <div class="strip" style="left:22px;right:22px;top:700px;height:84px">${[['fav', 'Favorites', 0], ['lit', 'Literary', 1], ['new', 'New', 0]].map(([k, n, on]) => `<div class="${on ? 'on' : ''}">${motif(k, 24, !on && k !== 'new')}${n}</div>`).join('')}</div>`;
+  }
+  const rows = [['fav', 'Favorites', '3', 0], ['lit', 'Literary', '14', 1]];
+  let y = 104;
+  const body = rows.map(([k, n, c, on]) => {
+    const h = on ? 84 : 60, top = y; y += h + 6;
+    return `<div class="brow" style="top:${top}px;height:${h}px;${on ? 'background:var(--control);align-items:flex-start;padding-top:18px' : ''}">${motif(k, 24)}
+      <div><div style="font-size:19px;font-weight:700">${n} <span class="num" style="color:var(--ink4);font-weight:600">${c}</span></div>${on ? `<div style="font-size:14px;font-weight:600;color:var(--ink3);margin-top:5px">Saved here</div>` : ''}</div>
+      ${on ? `<span style="margin-left:auto;margin-top:2px">${sym('check-h', 17)}</span>` : ''}</div>`;
+  }).join('') + `<div class="brow" style="top:${y}px;height:60px;color:var(--ink4)">${motif('new', 24)}<span style="font-size:19px;font-weight:700">New collection</span></div>`;
+  return sheetOn(deck(), 300, `<div class="title" style="top:34px">${sym('bookmark-f', 18, 'color:var(--ink3)')}Save to</div>${body}`);
+}
+
+/* 3. collections */
+const COLLS = [['all', 'All words', 27], ['fav', 'Favorites', 3], ['lit', 'Literary', 13]];
+function collections(v) {
+  if (v === 'list') {
+    const body = COLLS.map(([k, n, c], i) => `<div class="brow" style="top:${96 + i * 70}px;height:62px;${i === 0 ? 'background:var(--control)' : ''}">${motif(k, 26)}<span style="font-size:20px;font-weight:700">${n}</span><span class="num" style="margin-left:auto;font-size:17px;font-weight:600;color:var(--ink4)">${c}</span></div>`).join('') +
+      `<div class="brow" style="top:${96 + 3 * 70}px;height:62px;color:var(--ink4)">${motif('new', 26)}<span style="font-size:20px;font-weight:700">New collection</span></div>
+      <div class="tabs"><div class="on">${sym('grid-f', 15)}Collections</div><div>${sym('sparkles-f', 15)}AI</div><div>${sym('speaker-f', 15)}Voice</div><div>${sym('drive-f', 15)}Backup</div></div>`;
+    return sheetOn(deck(), 150, `<div class="title" style="top:30px">${motif('all', 18)}Collections</div>${body}`);
+  }
+  const body = `<div class="card" style="left:${50}px;top:96px;width:239px;height:360px;background:rgb(40,40,40)"></div>
+    <div class="card" style="left:32px;top:84px;width:275px;height:362px;background:var(--raised)"><div class="grain"></div>
+      <div class="abs" style="left:0;right:0;top:46px;display:flex;justify-content:center">${motif('all', 46)}</div>
+      <div class="abs word num" style="left:0;right:0;top:118px;text-align:center;font-size:28px;color:var(--ink4)">27 words</div>
+      <div class="abs word" style="left:0;right:0;top:160px;text-align:center;font-size:40px">All words</div>
+      <div class="pill" style="left:50%;transform:translateX(-50%);top:262px;height:52px;padding:0 30px;background:var(--ink);color:var(--page);font-size:18px;font-weight:700">Open</div></div>
+    <div class="strip" style="left:14px;right:14px;top:500px;height:84px">${[['all', 'All words', 1], ['fav', 'Favorites', 0], ['lit', 'Literary', 0], ['new', 'New', 0]].map(([k, n, on]) => `<div class="${on ? 'on' : ''}">${motif(k, 22, !on && k !== 'new')}${n}</div>`).join('')}</div>`;
+  return sheetOn(deck(), 150, `<div class="title" style="top:30px">Collections</div>${body}`);
+}
+
+/* 4. menu */
+const ENG = [['sparkles-f', 'Automatic', 'The best one available'], ['key-f', 'Your API key', ''], ['phone-f', 'On-device', ''], ['book-f', 'Templates', '']];
+function menu(v) {
+  if (v === 'tabs') {
+    let y = 92;
+    const body = ENG.map(([ic, n, sub], i) => {
+      const on = i === 0, h = on ? 86 : 62, top = y; y += h + 8;
+      return `<div class="brow" style="top:${top}px;height:${h}px;background:${on ? 'var(--hi)' : 'var(--control)'};${on ? 'align-items:flex-start;padding-top:20px' : ''}">${sym(ic, 20)}
+        <div><div style="font-size:19px;font-weight:700">${n}</div>${on ? `<div style="font-size:14px;font-weight:600;color:var(--ink3);margin-top:5px">${sub}</div>` : ''}</div>${on ? `<span style="margin-left:auto">${sym('check-h', 17)}</span>` : ''}</div>`;
+    }).join('') + `<div class="tabs"><div>${sym('grid-f', 15)}Collections</div><div class="on">${sym('sparkles-f', 15)}AI</div><div>${sym('speaker-f', 15)}Voice</div><div>${sym('drive-f', 15)}Backup</div></div>`;
+    return sheetOn(deck(), 150, `<div class="title" style="top:30px">${sym('sparkles-f', 18, 'color:var(--ink3)')}AI</div>${body}`);
+  }
+  const row = (ic, n, val, y) => `<div class="brow" style="top:${y}px;height:58px">${sym(ic, 19, 'color:var(--ink2)')}<span style="font-size:19px;font-weight:700">${n}</span><span style="margin-left:auto;display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;color:var(--ink4)">${val}${sym('chev-r', 12)}</span></div>`;
+  const body = `<div class="abs" style="left:14px;right:14px;top:44px;height:170px;border-radius:28px;background:var(--control)">
+      <div class="abs" style="left:0;right:0;top:24px;display:flex;justify-content:center">${sym('sparkles-f', 26)}</div>
+      <div class="abs" style="left:0;right:0;top:62px;text-align:center;font-size:22px;font-weight:800;letter-spacing:-.3px">Automatic</div>
+      <div class="abs" style="left:0;right:0;top:92px;text-align:center;font-size:14px;font-weight:600;color:var(--ink3)">Using Groq now</div>
+      <div class="pill" style="left:50%;transform:translateX(-50%);top:116px;height:40px;padding:0 20px;background:var(--hi);font-size:15px;font-weight:700">Change</div></div>` +
+    row('grid-f', 'Collections', '2', 236) + row('speaker-f', 'Pronunciation', 'American', 300) + row('drive-f', 'Backup', '', 364) + row('info-f', 'About', '', 428);
+  return sheetOn(deck(), 150, body);
+}
+
+/* 5. search */
+function search(v) {
+  if (v === 'keep') return shot('search');
+  const kb = `<div class="shot" style="top:470px;background-image:url(${IMG['today/search']});background-position:0 -470px"></div>`;
+  const tabs = `<div class="pill" style="left:22px;top:54px;height:44px;padding:0 16px;background:var(--control);font-size:17px;font-weight:600">${sym('mag-h', 15)}Search</div>
+    <div class="pill" style="left:136px;top:54px;height:44px;padding:0 10px;font-size:17px;font-weight:600;color:var(--ink4)">${sparkle(13, 'var(--ink4)')}Ask AI</div>${cb(305, 52, 48, sym('x-h', 18))}`;
+  const res = [['Sanguine', 1, 'lit'], ['Sangfroid', 0], ['Sangria', 0], ['Sanguinary', 0]].map(([w, top, k], i) =>
+    `<div class="abs" style="left:34px;top:${178 + i * 46}px;height:44px;display:flex;align-items:center;gap:10px;font-size:24px;font-weight:700;letter-spacing:-.4px;color:${top ? 'var(--ink)' : 'var(--ink4)'}">${w}${k ? motif(k, 14) : ''}</div>`).join('');
+  return `<div class="status">9:41</div><div class="abs" style="left:8px;right:8px;top:40px;height:400px;border-radius:40px;background:#000"></div>${tabs}
+    <div class="abs" style="left:16px;right:16px;top:112px;height:318px;border-radius:30px;background:var(--card)">
+      <div class="abs word" style="left:18px;top:16px;font-size:30px;letter-spacing:-.6px">sang<span style="display:inline-block;width:3px;height:32px;background:#3d8bff;vertical-align:-4px;margin-left:2px;border-radius:2px"></span></div>${cb(287, 262, 44, sym('mic-f', 17))}</div>${res}${kb}`;
+}
+
+const SECTIONS = [
+  ['forming', 'Forming card → collection', 'formed', forming, [
+    ['ghost', 'Faint name over the word', 'The collection is a faint word over the headword, like “Sunday” over the date. Tap it to change. Nothing new is boxed.', 'Faint type, not boxes', 'Boxes: 3 → 3'],
+    ['onCard', 'Add on the card', 'Like Play on the grid: one Add sits on the card. Ask AI moves to a corner key. The bottom bar goes.', 'The action sits on the thing', 'Boxes: 3 → 3'],
+    ['strip', 'Row of collections', 'Three names in a row, the chosen one on a tile, like Fri · Sat · Sun. Only if a faint name is too hidden.', 'A row, the chosen one on a tile', 'Boxes: 3 → 4'],
+  ]],
+  ['collect', 'Collect gesture', 'collect', collect, [
+    ['rows', 'Bare rows, chosen on a tile', 'No X, no pencil, no outline circles. Rows are plain; only the chosen one sits on a tile, with its tick and line.', 'Sheets: a title, one block', 'Boxes: 4 + 2 rings → 1'],
+    ['strip', 'No sheet: a row at the bottom', 'While you pull, the counter and Study give way to three names. The one under your finger sits on a tile. Let go to save.', 'One thing per screen', 'Boxes: 4 + 2 rings → 1'],
+  ]],
+  ['collections', 'Collections', 'collections', collections, [
+    ['list', 'Bare list + pill tabs', 'Plain rows, the open one on a tile. Menu pages become pills at the bottom, so Collections, AI, Voice and Backup are siblings.', 'Sheets: pills at the bottom', 'Boxes: 5 → 2'],
+    ['one', 'One at a time', 'The open collection as one card, count faint over the name, Open on the card. The row under it switches, like the days.', 'One thing per screen', 'Boxes: 5 → 3'],
+  ]],
+  ['menu', 'Menu and AI models', 'menu', menu, [
+    ['tabs', 'AI is its own page', 'Like Sudoku’s Difficulty page: four rows, the chosen one lighter, taller, with its line and a tick. No outline circles.', 'Sheets: pills at the bottom', 'Boxes: 7 + 4 rings → 5'],
+    ['hero', 'One block, then plain rows', 'Like Sudoku’s profile sheet: the engine as one block on top, then plain rows with a chevron. No row boxes.', 'One thing per screen', 'Boxes: 7 + 4 rings → 2'],
+  ]],
+  ['search', 'Search', 'search', search, [
+    ['keep', 'Keep today', 'Search already does what Sudoku does: one field, one key, the keyboard. I would not add to it.', 'One thing per screen', 'Boxes: same'],
+    ['bare', 'Bare results', 'If anything: results as plain type, the top one in ink, saved words with their motif. No rows, no add key.', 'Faint type, not boxes', 'Boxes: 0 added'],
+  ]],
+];
+const state = { forming: 'ghost', collect: 'rows', collections: 'list', menu: 'tabs', search: 'keep' };
+new URLSearchParams(location.search).forEach((v, k) => { if (k in state) state[k] = v; });
+const phone = html => `<div class="pw"><div class="scr">${html}</div></div>`;
+function render() {
+  for (const [id, title, shotName, fn, opts] of SECTIONS) {
+    const o = opts.find(x => x[0] === state[id]);
+    document.getElementById(id).innerHTML = `<div class="pair"><div class="col"><div class="cap">Today</div>${phone(shot(shotName))}</div>
+      <div class="col"><div class="cap">Proposal</div>${phone(fn(state[id]))}</div></div>
+      <div class="side"><h2>${title}</h2>
+        <div class="seg">${opts.map(([v, l]) => `<button class="tg" data-k="${id}" data-v="${v}" aria-pressed="${state[id] === v}">${l}</button>`).join('')}</div>
+        <div class="note">${o[2]}</div><div class="rule">${o[3]}</div><div class="count">${o[4]}</div></div>`;
+  }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-k]');
+  if (b) { state[b.dataset.k] = b.dataset.v; render(); }
+});
+render();
+</script>
+</body>
+</html>

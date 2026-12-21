@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Main flows, the Sudoku way</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46); --hi: rgb(59,59,59); --raised: rgb(61,61,61);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66);
+  --lilac: #A89ACC; --yellow: #FEE088; --pink: #E499AF; --peach: #FBB991;
+  --out: cubic-bezier(0.23, 1, 0.32, 1); --drawer: cubic-bezier(0.32, 0.72, 0, 1); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 56px; }
+section { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: start; }
+@media (max-width: 900px) { section { grid-template-columns: 1fr; } }
+.pair { display: flex; gap: 18px; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.pw { width: 300px; height: 650px; position: relative; }
+@media (max-width: 680px) { .pw { width: 230px; height: 498px; } .pw .scr { transform: scale(calc(230 / 375)); } .pair { gap: 10px; } }
+.side h2 { margin: 0 0 4px; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+.side .hint { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; line-height: 1.4; }
+.part { padding: 10px 0 12px; }
+.part .lab { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; margin-bottom: 7px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.note { font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-top: 7px; min-height: 18px; }
+.play { font: inherit; font-size: 13px; font-weight: 600; color: var(--bg); background: var(--fg); border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer; margin-top: 6px; }
+.more { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: rgba(127,127,127,.18); border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.extra { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin-top: 10px; }
+[hidden] { display: none !important; }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(.8); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; }
+.shot { position: absolute; inset: 0; background-size: 375px 812px; }
+.abs { position: absolute; }
+.status { position: absolute; top: 15px; left: 33px; font-size: 16px; font-weight: 600; z-index: 5; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.cb.inv { background: var(--ink); color: var(--page); }
+.sym { display: block; position: relative; flex: none; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.card { position: absolute; background: var(--card); border-radius: 28px; overflow: hidden; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: .55; pointer-events: none; }
+.pill { position: absolute; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.word { font-weight: 800; letter-spacing: -1.1px; }
+.num { font-variant-numeric: tabular-nums; }
+.fog { position: absolute; inset: 0; filter: blur(8px); opacity: .3; }
+.sheet { position: absolute; left: 9px; right: 9px; bottom: 9px; background: var(--card); border-radius: 39px; overflow: hidden; }
+.grab { position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--ink5); }
+.row { position: absolute; display: flex; align-items: center; gap: 12px; border-radius: 18px; padding: 0 16px; }
+.tile { position: absolute; border-radius: 22px; background: var(--control); }
+</style>
+</head>
+<body>
+<main>
+  <section id="forming"></section>
+  <section id="collect"></section>
+  <section id="collections"></section>
+  <section id="search"></section>
+  <section id="models"></section>
+  <section id="sheets"></section>
+</main>
+<script>
+const IMG = __IMG__;
+const SYM = Object.keys(IMG).filter(k => k.startsWith('sym/')).map(k => k.slice(4));
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--m:url(${IMG['sym/' + n]})}`).join('')}.scr{--grain:url(${IMG.grain})}</style>`);
+const sym = (n, size, extra = '') => `<i class="sym s-${n}" style="width:${size}px;height:${size}px;${extra}"></i>`;
+const cb = (x, y, d, glyph, cls = '', extra = '') => `<div class="cb ${cls}" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px;${extra}">${glyph}</div>`;
+const sparkle = (s, c = 'var(--lilac)') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="flex:none"><path fill="${c}" d="M12 1C12.7 7.2 16.8 11.3 23 12C16.8 12.7 12.7 16.8 12 23C11.3 16.8 7.2 12.7 1 12C7.2 11.3 11.3 7.2 12 1Z"/></svg>`;
+const shot = name => `<div class="shot" style="background-image:url(${IMG['today/' + name]})"></div>`;
+
+function motif(kind, s) {
+  if (kind === 'all') {
+    const c = s / 3.4, g = (s - 3 * c) / 2;
+    let r = ''; for (let i = 0; i < 9; i++) r += `<rect x="${(i % 3) * (c + g)}" y="${Math.floor(i / 3) * (c + g)}" width="${c}" height="${c}" rx="${c * .18}"/>`;
+    return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" fill="var(--yellow)" style="flex:none">${r}</svg>`;
+  }
+  if (kind === 'fav') {
+    const P = ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'], c = s / 5;
+    let r = ''; P.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'X') r += `<rect x="${x * c + c * .06}" y="${y * c + c * .06}" width="${c * .88}" height="${c * .88}" rx="${c * .16}"/>`; }));
+    return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" fill="var(--pink)" style="flex:none">${r}</svg>`;
+  }
+  if (kind === 'lit') return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="flex:none"><defs><linearGradient id="lg${s}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD0AE"/><stop offset="1" stop-color="#E9895A"/></linearGradient></defs><path fill="url(#lg${s})" d="M12 1.5 21 12 12 22.5 3 12Z"/></svg>`;
+  return `<i class="sym s-plus-h" style="width:${s * .7}px;height:${s * .7}px;color:var(--ink3)"></i>`;
+}
+const COLS = [['fav', 'Favorites', 3], ['lit', 'Literary', 13]];
+
+function deck(o = {}) {
+  const word = o.word || 'Loamy', def = o.def || 'Made up of loam or possessing loam-like qualities, often used to describe fertile, well-balanced soil.';
+  return `<div id="${o.id || ''}chrome">${cb(20, 53, 48, sym('ellipsis-h', 20))}
+      <div class="abs" style="left:0;right:0;top:66px;text-align:center;font-size:20px;font-weight:700">All words</div>
+      ${cb(307, 53, 48, sym('plus-h', 20), 'inv')}
+      <div class="abs" style="left:27px;top:722px;height:48px;display:flex;align-items:center;gap:8px"><span class="word num" style="font-size:34px;color:var(--ink2)">1/27</span>${sym('updown-h', 20, 'color:var(--ink4)')}</div>
+      <div class="pill" style="right:25px;top:722px;height:48px;padding:0 24px;font-size:18px;font-weight:600;background:var(--control)">Study</div></div>
+    <div id="${o.id || ''}stack"><div class="card" style="left:61px;top:173px;width:253px;height:479px;background:rgb(22,22,22)"></div>
+      <div class="card" style="left:43px;top:173px;width:289px;height:468px;background:rgb(27,27,27)"></div></div>
+    <div class="card" id="${o.id || ''}card" style="left:25px;top:173px;width:325px;height:457px;transform-origin:50% 30%;${o.cardStyle || ''}"><div class="grain"></div>
+      <div class="abs word" style="left:32px;top:28px;font-size:44px">${word}</div>
+      <div class="abs" style="left:32px;right:30px;top:92px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:1.18;color:var(--ink3)">${def}</div></div>`;
+}
+function searchBehind() {
+  return `<div class="abs" style="left:8px;right:8px;top:40px;height:390px;border-radius:40px;background:#000"></div>
+    <div class="abs word" style="left:30px;top:128px;font-size:30px;color:var(--ink5)">Search a word</div>`;
+}
+
+/* ---------- 1. forming card into a collection ---------- */
+const FORM_DEF = 'Having the colour of blood; blood red.';
+function formCard(top, h, w = 235) {
+  const l = (375 - w) / 2;
+  return `<div class="abs" id="fCard" style="left:${l}px;top:${top}px;width:${w}px;height:${h}px;border-radius:24px;background:var(--raised);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);overflow:hidden"><div class="grain"></div>
+    <div class="abs word" style="left:22px;top:20px;font-size:30px;letter-spacing:-.8px">Sanguine</div>
+    <div class="abs" style="left:22px;right:18px;top:66px;font-size:20px;font-weight:600;line-height:1.2;color:var(--ink3)">${FORM_DEF}</div>
+    <div class="abs" style="left:0;right:0;bottom:14px;text-align:center;font-size:11px;font-weight:600;color:var(--ink5)">+3 more</div></div>`;
+}
+const askBtn = (l, t, w) => `<div class="pill" style="left:${l}px;top:${t}px;width:${w}px;height:52px;background:var(--control);font-size:17px;font-weight:600">${sparkle(16)}Ask AI</div>`;
+function formingScreen(o) {
+  const s = o.form;
+  let body = '';
+  if (s === 'chips') {
+    body = formCard(300, 290) + `<div class="abs" style="left:22px;top:612px;font-size:13px;font-weight:600;color:var(--ink4)">Also save to</div>` +
+      [['fav', 'Favorites', 0], ['lit', 'Literary', 1], ['new', 'New', 0]].map(([k, n, on], i) => {
+        const x = [22, 150, 268][i], w = [118, 108, 86][i];
+        return `<div class="pill" style="left:${x}px;top:638px;width:${w}px;height:44px;font-size:15px;font-weight:600;${on ? 'background:var(--ink);color:var(--page)' : 'background:var(--control)'}">${motif(k, 16)}${n}</div>`;
+      }).join('') + askBtn(22, 712, 150) + `<div class="pill" style="left:182px;top:712px;width:171px;height:52px;background:var(--ink);color:var(--page);font-size:17px;font-weight:700">Add to Literary</div>`;
+  } else if (s === 'tiles') {
+    body = formCard(292, 270) + [['all', 'All words', '27'], ['fav', 'Favorites', '3'], ['lit', 'Literary', '13']].map(([k, n, c], i) => {
+      const x = 22 + i * 113, hot = i === 2;
+      return `<div class="tile" style="left:${x}px;top:584px;width:105px;height:104px;${hot ? 'background:var(--ink);color:var(--page)' : ''}"><div class="abs" style="left:14px;top:14px">${motif(k, 26)}</div>
+        <div class="abs" style="left:14px;bottom:30px;font-size:15px;font-weight:700">${n}</div><div class="abs num" style="left:14px;bottom:13px;font-size:12px;font-weight:600;color:${hot ? 'rgba(15,15,15,.55)' : 'var(--ink4)'}">${c} words</div></div>`;
+    }).join('') + askBtn(22, 712, 331);
+  } else if (s === 'split') {
+    body = formCard(292, 330) + askBtn(22, 712, 130) +
+      `<div class="pill" style="left:162px;top:712px;width:191px;height:52px;background:var(--ink);color:var(--page);justify-content:flex-start;padding:0 6px;gap:0">
+        <div style="height:40px;padding:0 10px 0 12px;border-radius:999px;background:rgba(15,15,15,.12);display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700">${motif('lit', 15)}Literary${sym('updown-h', 12, 'color:rgba(15,15,15,.5)')}</div>
+        <div style="flex:1;text-align:center;font-size:17px;font-weight:700">Add</div></div>`;
+  } else {
+    const names = [['New collection', 0], ['Literary', 1], ['Favorites', 0], ['All words', 0]];
+    body = `<div style="filter:blur(6px);opacity:.25">${formCard(292, 330)}</div>` +
+      `<div id="fNames">${names.map(([n, hot], i) => `<div class="abs fname" style="left:${hot ? 30 : 24}px;top:${438 + i * 54}px;font-size:26px;font-weight:700;letter-spacing:-.5px;color:${hot ? 'var(--ink)' : 'var(--ink4)'}">${n}</div>`).join('')}</div>` +
+      askBtn(22, 712, 150) + `<div class="pill" id="fAdd" style="left:182px;top:712px;width:171px;height:52px;background:var(--ink);color:var(--page);font-size:17px;font-weight:700;transform:scale(.94)">Add</div>`;
+  }
+  return `<div class="fog">${searchBehind()}</div><div class="status">9:41</div><div class="sheet" style="top:240px"><div class="grab"></div></div><div class="abs" style="inset:0">${body}</div>`;
+}
+
+/* ---------- 2. collect gesture ---------- */
+function collectScreen(o) {
+  const s = o.collect;
+  if (s === 'tiles') {
+    const tiles = [['fav', 'Favorites', '3'], ['lit', 'Literary', '13'], ['new', 'New', '']].map(([k, n, c], i) => {
+      const x = 22 + i * 113, hot = i === 1;
+      return `<div class="tile ctile" id="ct${i}" style="left:${x}px;top:640px;width:105px;height:120px;background:${hot ? 'var(--ink)' : 'var(--control)'};color:${hot ? 'var(--page)' : 'var(--ink)'}"><div class="abs" style="left:14px;top:14px">${motif(k, 28)}</div>
+        <div class="abs" style="left:14px;bottom:32px;font-size:16px;font-weight:700">${n}</div><div class="abs num" id="ctc${i}" style="left:14px;bottom:14px;font-size:12px;font-weight:600;color:${hot ? 'rgba(15,15,15,.55)' : 'var(--ink4)'}">${c ? c + ' words' : 'collection'}</div></div>`;
+    }).join('');
+    return `<div class="status">9:41</div>${deck({ id: 'c', cardStyle: 'transform:translate(30px,150px) scale(.5);z-index:3;box-shadow:0 18px 40px rgba(0,0,0,.55)' }).replace('id="cchrome"', 'id="cchrome" style="opacity:0"').replace('id="cstack"', 'id="cstack" style="opacity:0"')}${tiles}`;
+  }
+  if (s === 'drum') {
+    return `<div class="status">9:41</div>${deck({ cardStyle: 'transform:translateY(118px)' }).replace('<div id="chrome">', '<div id="chrome" style="opacity:.25">').replace('<div id="stack">', '<div id="stack" style="opacity:0">')}
+      <div class="pill" style="left:50%;top:92px;transform:translateX(-50%);height:56px;padding:0 22px 0 16px;background:var(--control);gap:10px">
+        <div style="position:relative;width:24px;height:24px">${sym('bookmark-f', 20, 'color:var(--ink);margin:2px')}</div>
+        <div style="position:relative;height:56px;width:116px;overflow:hidden">
+          <div class="abs" style="left:0;top:-14px;font-size:15px;font-weight:700;color:var(--ink5);transform:scaleY(.6);transform-origin:bottom">Favorites</div>
+          <div class="abs" style="left:0;top:15px;display:flex;align-items:center;gap:7px;font-size:20px;font-weight:800;letter-spacing:-.4px">${motif('lit', 18)}Literary</div>
+          <div class="abs" style="left:0;top:46px;font-size:15px;font-weight:700;color:var(--ink5);transform:scaleY(.6);transform-origin:top">New collection</div></div></div>
+      <div class="abs" style="left:0;right:0;top:160px;text-align:center;font-size:13px;font-weight:600;color:var(--ink4)">Pull further for the next one</div>`;
+  }
+  const rows = [['fav', 'Favorites', 3, 0], ['lit', 'Literary', 13, 1], ['new', 'New collection', null, 0]];
+  return `<div class="fog">${deck()}</div><div class="status">9:41</div><div class="sheet" style="top:258px"><div class="grab"></div>
+      ${cb(20, 30, 44, sym('x-h', 17))}<div class="abs" style="left:0;right:0;top:42px;text-align:center;font-size:20px;font-weight:800">Save to</div>
+      ${rows.map(([k, n, c, on], i) => {
+        const x = 16 + (i % 2) * 171, y = 102 + Math.floor(i / 2) * 132;
+        return `<div class="tile" style="left:${x}px;top:${y}px;width:161px;height:120px;background:${on ? 'var(--ink)' : 'var(--control)'};color:${on ? 'var(--page)' : 'var(--ink)'}"><div class="abs" style="left:16px;top:16px">${motif(k, 30)}</div>
+          ${on ? `<div class="abs" style="right:14px;top:14px;width:30px;height:30px;border-radius:50%;background:var(--page);color:var(--ink);display:grid;place-items:center">${sym('check-h', 14)}</div>` : ''}
+          <div class="abs" style="left:16px;bottom:34px;font-size:17px;font-weight:700">${n}</div><div class="abs num" style="left:16px;bottom:15px;font-size:13px;font-weight:600;color:${on ? 'rgba(15,15,15,.55)' : 'var(--ink4)'}">${c == null ? 'Name it next' : c + 1 * on + ' words'}</div></div>`;
+      }).join('')}</div>`;
+}
+
+/* ---------- 3. collections ---------- */
+const COLLS = [['all', 'All words', 27, 'Loamy', 1], ['fav', 'Favorites', 3, 'Sanguine', 0], ['lit', 'Literary', 13, 'Laconic', 0]];
+function collectionsScreen(o) {
+  const s = o.colls;
+  const head = `${cb(20, 53, 48, sym('x-h', 20))}<div class="abs" style="left:0;right:0;top:64px;text-align:center;font-size:22px;font-weight:800">Collections</div>${cb(307, 53, 48, sym('pencil-h', 18))}`;
+  let body = '';
+  if (s === 'decks') {
+    body = [...COLLS, ['new', 'New', null, '', 0]].map(([k, n, c, w, cur], i) => {
+      const x = 24 + (i % 2) * 170, y = 134 + Math.floor(i / 2) * 300;
+      if (k === 'new') return `<div class="tile" style="left:${x}px;top:${y}px;width:157px;height:214px;background:transparent;box-shadow:inset 0 0 0 0 transparent"><div class="abs" style="inset:0;border-radius:22px;background:rgb(24,24,24)"></div>${cb(54, 83, 48, sym('plus-h', 20))}</div>
+        <div class="abs" style="left:${x + 4}px;top:${y + 232}px;font-size:17px;font-weight:700;color:var(--ink3)">New collection</div>`;
+      return `<div class="card" style="left:${x + 18}px;top:${y + 4}px;width:121px;height:222px;background:rgb(22,22,22);border-radius:20px"></div>
+        <div class="card" style="left:${x + 9}px;top:${y + 2}px;width:139px;height:218px;background:rgb(27,27,27);border-radius:21px"></div>
+        <div class="card" style="left:${x}px;top:${y}px;width:157px;height:214px;border-radius:22px"><div class="grain"></div>
+          <div class="abs word" style="left:16px;top:16px;font-size:24px;letter-spacing:-.6px">${w}</div>
+          <div class="abs" style="left:16px;bottom:16px">${motif(k, 26)}</div></div>
+        <div class="abs" style="left:${x + 4}px;top:${y + 232}px;font-size:17px;font-weight:700;color:${cur ? 'var(--ink)' : 'var(--ink3)'}">${n} <span class="num" style="color:var(--ink4)">${c}</span></div>`;
+    }).join('');
+  } else if (s === 'tiles') {
+    body = [...COLLS, ['new', 'New collection', null, '', 0]].map(([k, n, c, w, cur], i) => {
+      const x = 24 + (i % 2) * 170, y = 134 + Math.floor(i / 2) * 170;
+      return `<div class="tile" style="left:${x}px;top:${y}px;width:157px;height:158px;${cur ? 'background:var(--ink);color:var(--page)' : k === 'new' ? 'background:rgb(24,24,24);color:var(--ink3)' : ''}">
+        <div class="abs" style="left:18px;top:18px">${motif(k, 38)}</div>
+        <div class="abs" style="left:18px;bottom:40px;font-size:19px;font-weight:800;letter-spacing:-.3px">${n}</div>
+        <div class="abs num" style="left:18px;bottom:18px;font-size:14px;font-weight:600;color:${cur ? 'rgba(15,15,15,.55)' : 'var(--ink4)'}">${c == null ? '' : c + ' words'}</div></div>`;
+    }).join('');
+  } else {
+    let y = 134;
+    body = COLLS.map(([k, n, c, w, cur]) => {
+      const h = cur ? 232 : 72, top = y; y += h + 10;
+      if (!cur) return `<div class="row" style="left:24px;right:24px;top:${top}px;height:${h}px;background:var(--control)">${motif(k, 24)}<span style="font-size:18px;font-weight:700">${n}</span><span class="num" style="margin-left:auto;font-size:16px;font-weight:600;color:var(--ink4)">${c}</span></div>`;
+      return `<div class="abs" style="left:24px;right:24px;top:${top}px;height:${h}px;border-radius:22px;background:var(--hi)">
+        <div class="abs" style="left:18px;top:22px;display:flex;align-items:center;gap:12px">${motif(k, 28)}<span style="font-size:22px;font-weight:800;letter-spacing:-.4px">${n}</span></div>
+        <div class="abs num" style="right:18px;top:24px;font-size:16px;font-weight:600;color:var(--ink3)">${c}</div>
+        <div class="abs" style="left:18px;top:70px;font-size:15px;font-weight:600;color:var(--ink3)">4 due today · added Loamy yesterday</div>
+        <div class="abs" style="left:18px;top:104px;display:flex;gap:8px">${['Loamy', 'Laconic', 'Sanguine'].map(t => `<span style="height:36px;padding:0 14px;border-radius:999px;background:var(--control);display:flex;align-items:center;font-size:15px;font-weight:600">${t}</span>`).join('')}</div>
+        <div class="pill" style="left:18px;right:146px;bottom:18px;height:52px;background:var(--ink);color:var(--page);font-size:17px;font-weight:700">Open</div>
+        <div class="pill" style="right:18px;width:118px;bottom:18px;height:52px;background:var(--control);font-size:17px;font-weight:600">Study</div></div>`;
+    }).join('') + `<div class="row" style="left:24px;right:24px;top:${y}px;height:64px;background:rgb(24,24,24);color:var(--ink3)">${sym('plus-h', 16)}<span style="font-size:17px;font-weight:700">New collection</span></div>`;
+  }
+  return `<div class="status">9:41</div>${head}${body}`;
+}
+
+/* ---------- 4. search ---------- */
+function keyboard() { return `<div class="shot" style="top:470px;height:342px;background-position:0 -470px"></div>`.replace('class="shot"', `class="shot" data-k2`).replace('background-position', `background-image:url(${IMG['today/search']});background-position`); }
+function searchScreen(o) {
+  const s = o.search;
+  const tabs = `<div class="pill" style="left:22px;top:54px;height:44px;padding:0 16px;background:var(--control);font-size:17px;font-weight:600">${sym('mag-h', 15)}Search</div>
+    <div class="pill" style="left:136px;top:54px;height:44px;padding:0 10px;font-size:17px;font-weight:600;color:var(--ink4)">${sparkle(13, 'var(--ink4)')}Ask AI</div>${cb(305, 52, 48, sym('x-h', 18))}`;
+  const field = (t, caret) => `<div class="abs" style="left:16px;right:16px;top:112px;height:318px;border-radius:30px;background:var(--card)">
+      <div class="abs word" style="left:18px;top:16px;font-size:30px;letter-spacing:-.6px;${t ? '' : 'color:var(--ink5)'}">${t || 'Search a word'}${caret ? '<span style="display:inline-block;width:3px;height:32px;background:#3d8bff;vertical-align:-4px;margin-left:2px;border-radius:2px"></span>' : ''}</div>
+      ${cb(287, 262, 44, sym('mic-f', 17))}</div>`;
+  let inner = '';
+  if (s === 'recent') {
+    inner = field('', true) + `<div class="abs" style="left:34px;top:184px;font-size:13px;font-weight:600;color:var(--ink4)">Recent</div>
+      <div class="abs" style="left:34px;top:208px;width:280px;display:flex;flex-wrap:wrap;gap:8px">${['sanguine', 'obstreperous', 'laconic', 'petrichor'].map(t => `<span style="height:40px;padding:0 15px;border-radius:999px;background:var(--control);display:flex;align-items:center;font-size:16px;font-weight:600">${t}</span>`).join('')}</div>
+      <div class="abs" style="left:34px;top:316px;font-size:13px;font-weight:600;color:var(--ink4)">Today’s word</div>
+      <div class="abs word" style="left:34px;top:336px;font-size:24px;letter-spacing:-.5px">Sonorous</div>`;
+  } else if (s === 'bare') {
+    inner = field('sang', true) + [['Sanguine', 1, 'lit'], ['Sangfroid', 0, null], ['Sangria', 0, null], ['Sanguinary', 0, null]].map(([w, top, k], i) =>
+      `<div class="abs" style="left:34px;top:${178 + i * 46}px;height:44px;display:flex;align-items:center;gap:10px;font-size:24px;font-weight:700;letter-spacing:-.4px;color:${top ? 'var(--ink)' : 'var(--ink4)'}">${w}${k ? motif(k, 14) : ''}</div>`).join('') +
+      cb(279, 180, 40, sym('plus-h', 16), 'inv');
+  } else {
+    inner = field('sang', true) + `<div class="abs" style="left:32px;top:176px;width:198px;height:178px;border-radius:20px;background:var(--raised);overflow:hidden"><div class="grain"></div>
+        <div class="abs word" style="left:16px;top:14px;font-size:24px;letter-spacing:-.6px">Sanguine</div>
+        <div class="abs" style="left:16px;right:12px;top:52px;font-size:16px;font-weight:600;line-height:1.22;color:var(--ink3)">Optimistic, especially in a bad situation.</div>
+        <div class="abs" style="left:16px;bottom:14px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink4)">${motif('lit', 12)}In Literary</div></div>
+      <div class="abs" style="left:240px;top:176px;width:110px;height:178px;border-radius:20px;background:var(--control);overflow:hidden;opacity:.8">
+        <div class="abs word" style="left:14px;top:14px;font-size:20px;letter-spacing:-.5px">Sangfroid</div>
+        <div class="abs" style="left:14px;right:8px;top:46px;font-size:14px;font-weight:600;line-height:1.22;color:var(--ink4)">Composure under strain.</div></div>
+      <div class="abs" style="left:32px;top:366px;font-size:13px;font-weight:600;color:var(--ink4)">Also: sangria, sanguinary</div>`;
+  }
+  return `<div class="status" style="color:var(--ink)">9:41</div><div class="abs" style="left:8px;right:8px;top:40px;height:400px;border-radius:40px;background:#000"></div>${tabs}${inner}${keyboard()}`;
+}
+
+/* ---------- 5. models ---------- */
+const ENGINES = [['sparkles-f', 'Automatic', 'The best one available'], ['key-f', 'Your API key', 'Groq, with a key you paste'], ['phone-f', 'On-device', 'Apple Intelligence, offline'], ['book-f', 'Templates', 'No AI, fixed questions']];
+function modelsScreen(o) {
+  const s = o.models;
+  const head = `${cb(20, 30, 44, sym('x-h', 17))}`;
+  const lab = (t, y) => `<div class="abs" style="left:28px;top:${y}px;font-size:13px;font-weight:600;color:var(--ink4)">${t}</div>`;
+  const pron = `<div class="row" style="left:16px;right:16px;top:86px;height:56px;background:var(--control)">${motif('all', 18)}<span style="font-size:17px;font-weight:700">Collections</span><span class="num" style="font-size:16px;font-weight:600;color:var(--ink4)">2</span><span style="margin-left:auto;color:var(--ink4)">${sym('chev-r', 13)}</span></div>
+    ${lab('Pronunciation', 160)}<div class="abs" style="left:16px;right:16px;top:184px;height:48px;border-radius:999px;background:var(--control);display:flex;padding:4px">
+      <div style="flex:1;border-radius:999px;background:var(--hi);display:grid;place-items:center;font-size:16px;font-weight:700">American</div><div style="flex:1;display:grid;place-items:center;font-size:16px;font-weight:600;color:var(--ink3)">British</div></div>`;
+  let body = '';
+  if (s === 'expand') {
+    let y = 278;
+    body = lab('AI', 252) + ENGINES.map(([ic, n, sub], i) => {
+      const on = i === 0, h = on ? 88 : 56, top = y; y += h + 8;
+      return `<div class="abs" style="left:16px;right:16px;top:${top}px;height:${h}px;border-radius:20px;background:${on ? 'var(--ink)' : 'var(--control)'};color:${on ? 'var(--page)' : 'var(--ink)'}">
+        <div class="abs" style="left:18px;top:${on ? 18 : 17}px;display:flex;align-items:center;gap:12px">${sym(ic, 20)}<span style="font-size:17px;font-weight:700">${n}</span></div>
+        ${on ? `<div class="abs" style="left:50px;top:48px;font-size:14px;font-weight:600;color:rgba(15,15,15,.6)">${sub}</div><div class="abs" style="right:18px;top:18px">${sym('check-h', 16)}</div>` : ''}</div>`;
+    }).join('');
+  } else if (s === 'tiles') {
+    body = lab('AI', 252) + ENGINES.map(([ic, n], i) => {
+      const on = i === 0, x = 16 + (i % 2) * 175, y = 278 + Math.floor(i / 2) * 120;
+      return `<div class="tile" style="left:${x}px;top:${y}px;width:165px;height:110px;${on ? 'background:var(--ink);color:var(--page)' : ''}">
+        <div class="abs" style="left:16px;top:16px">${sym(ic, 24)}</div><div class="abs" style="left:16px;bottom:16px;font-size:17px;font-weight:700">${n}</div></div>`;
+    }).join('') + `<div class="abs" style="left:28px;top:520px;font-size:15px;font-weight:600;color:var(--ink3)">Automatic: the best one available.</div>`;
+  } else {
+    body = lab('AI', 252) + `<div class="abs" style="left:16px;right:16px;top:278px;height:92px;border-radius:22px;background:var(--control)">
+        <div class="abs" style="left:18px;top:18px;display:flex;align-items:center;gap:12px">${sym('sparkles-f', 22)}<span style="font-size:20px;font-weight:800;letter-spacing:-.3px">Automatic</span>${sym('updown-h', 14, 'color:var(--ink4)')}</div>
+        <div class="abs" style="left:52px;top:52px;font-size:14px;font-weight:600;color:var(--ink3)">Using Groq now · on-device when offline</div></div>
+      <div class="abs" style="left:28px;top:386px;font-size:13px;font-weight:600;color:var(--ink4)">Tap to switch: Your API key, On-device, Templates</div>`;
+  }
+  return `<div class="fog">${deck()}</div><div class="status">9:41</div><div class="sheet" style="top:130px"><div class="grab"></div>${head}${pron}${body}</div>`;
+}
+
+/* ---------- 6. sheets ---------- */
+function sheetsScreen(o) {
+  const s = o.sheets;
+  const rows = y0 => COLS.map(([k, n, c], i) => `<div class="row" style="left:16px;right:16px;top:${y0 + i * 66}px;height:58px;background:var(--control)">${motif(k, 22)}<span style="font-size:17px;font-weight:700">${n}</span><span class="num" style="font-size:16px;font-weight:600;color:var(--ink4)">${c}</span></div>`).join('');
+  let inner = '';
+  if (s === 'keys') inner = cb(16, 28, 48, sym('x-h', 18)) + `<div class="abs" style="left:0;right:0;top:40px;text-align:center;font-size:22px;font-weight:800">Save to</div>` + cb(293, 28, 48, sym('pencil-h', 17)) + rows(104);
+  else if (s === 'big') inner = `<div class="abs word" style="left:22px;top:36px;font-size:34px;letter-spacing:-.9px">Save to</div>` + cb(293, 34, 48, sym('x-h', 18)) + rows(104) +
+    `<div class="abs" style="left:22px;top:250px;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;color:var(--ink3)">${sym('pencil-h', 14)}Edit collections</div>`;
+  else inner = `<div class="abs" style="left:0;right:0;top:36px;text-align:center;font-size:22px;font-weight:800">Save to</div>` + rows(96) +
+    `<div class="abs" style="left:0;right:0;bottom:24px;display:flex;justify-content:center;gap:4px">${['Save to', 'Collections', 'Settings'].map((l, i) => `<div style="height:44px;padding:0 18px;border-radius:999px;display:flex;align-items:center;font-size:16px;font-weight:600;${i === 0 ? 'background:var(--control);color:var(--ink)' : 'color:var(--ink4)'}">${l}</div>`).join('')}</div>`;
+  return `<div class="fog">${deck()}</div><div class="status">9:41</div><div class="sheet" style="top:${s === 'tabs' ? 300 : 360}px"><div class="grab"></div>${inner}</div>`;
+}
+
+const OPTS = {
+  form: [
+    ['chips', 'Chips under the card', 'A row of collection chips under the card. Tap to pick, the button names where the word goes.'],
+    ['tiles', 'Tiles to drop on', 'Three tiles under the card. Tap one, or drag the card onto it. Every tile adds; no separate Add.'],
+    ['split', 'Split Add button', 'The ink Add button carries the collection, with an up-down chevron to change it. Remembers the last one.'],
+    ['fan', 'Hold Add, slide', 'Hold Add and the collections rise as plain names, like the counter’s word list. Slide, let go to add.'],
+  ],
+  collect: [
+    ['tiles', 'Drop on a tile', 'Pull the card down: it shrinks to your finger and three tiles rise. Drop it on one. Let go elsewhere to cancel.'],
+    ['drum', 'Pull to choose', 'The further you pull, the bookmark’s label rolls to the next collection. Let go to save there.'],
+    ['sheet', 'Tiles in the sheet', 'Keep today’s sheet, but rows become tiles: no outline circles, the chosen one in ink with a tick.'],
+  ],
+  colls: [
+    ['decks', 'Little decks', 'Each collection as a small deck with its own top word and two cards under it, like home.'],
+    ['tiles', 'Equal tiles', 'All collections the same size: big motif, name, count. The open one is ink.'],
+    ['expand', 'Rows, open one grows', 'Sudoku’s difficulty list: the open collection grows, shows what is due and its words, Open and Study.'],
+  ],
+  search: [
+    ['recent', 'Recent and today', 'Empty search shows recent words as chips and one word for today.'],
+    ['bare', 'Bare results + ink add', 'Results as big plain type, the top one in ink with an ink add key. Saved words show their motif.'],
+    ['cards', 'Top result as a card', 'The top result shows as a small card with its first line; the next one peeks to its right.'],
+  ],
+  models: [
+    ['expand', 'Rows, chosen one grows', 'No outline circles. The chosen engine is an ink row with its line and a tick; the others stay short.'],
+    ['tiles', 'Four tiles', 'Sudoku’s style picker: four tiles, the chosen one in ink, its line under the grid.'],
+    ['single', 'One row with a chevron', 'Only the chosen engine shows, with what it is doing now. Tap to switch.'],
+  ],
+  sheets: [
+    ['keys', '48 pt keys', 'The same round keys as home and study, with a heavy title between them.'],
+    ['big', 'Big title, one key', 'Big left title, one X on the right. Less chrome, more like the Search tabs.'],
+    ['tabs', 'Pill tabs at the bottom', 'Sibling sheets share a row of pills at the bottom, so you switch without going back.'],
+  ],
+};
+const state = { form: 'tiles', collect: 'tiles', colls: 'decks', search: 'bare', models: 'expand', sheets: 'keys' };
+const SECTIONS = [
+  ['forming', 'Forming card → collection', 'After a search, the new word should land where it belongs, not only in All words.', 'form', 'formed', formingScreen, 'Today the card only saves to All words; collections come later, from the deck.'],
+  ['collect', 'Collect gesture', 'Pull a card down to put it in a collection.', 'collect', 'collect', collectScreen, 'Today: pull down, then pick in a sheet of rows with outline circles.'],
+  ['collections', 'Collections', 'The list behind the menu and the pinch.', 'colls', 'collections', collectionsScreen, 'Today: two tiles and a row, so the same kind of thing has two shapes.'],
+  ['search', 'Search', 'With the keyboard up, where the eye lands first.', 'search', 'search', searchScreen, 'Today there is nothing under the field until you type.'],
+  ['models', 'AI models', 'The engine picker in the menu.', 'models', 'menu', modelsScreen, 'Today: rows with outline circles, the last one under the fold.'],
+  ['sheets', 'Sheets', 'The header every sheet shares.', 'sheets', 'collect', sheetsScreen, 'Today: small keys, a 20 pt title.'],
+];
+const PLAYABLE = { form: 'fan', collect: 'tiles' };
+
+const phone = (html, id = '') => `<div class="pw"><div class="scr" ${id ? `id="${id}"` : ''}>${html}</div></div>`;
+const btns = key => OPTS[key].map(([id, l]) => `<button class="tg" data-k="${key}" data-v="${id}" aria-pressed="${state[key] === id}">${l}</button>`).join('');
+
+function render() {
+  for (const [id, title, hint, key, shotName, fn, today] of SECTIONS) {
+    const canPlay = PLAYABLE[key] === state[key];
+    document.getElementById(id).innerHTML = `<div class="pair"><div class="col"><div class="cap">Today</div>${phone(shot(shotName))}</div>
+      <div class="col"><div class="cap">Proposal</div>${phone(fn(state), 'p-' + key)}</div></div>
+      <div class="side"><h2>${title}</h2><div class="hint">${hint}</div>
+        <div class="part"><div class="seg">${btns(key)}</div><div class="note">${OPTS[key].find(x => x[0] === state[key])[2]}</div>
+        ${canPlay ? `<button class="play" data-play="${key}">Play</button>` : ''}</div>
+        <div class="extra">${today}</div></div>`;
+  }
+}
+
+/* ---------- motion ---------- */
+let running = [];
+const anim = (el, kf, o) => { if (!el) return; const a = el.animate(kf, { fill: 'forwards', ...o }); running.push(a); return a; };
+function stopAll() { running.forEach(a => a.cancel()); running = []; }
+
+function playCollect() {
+  const root = document.getElementById('p-collect');
+  root.innerHTML = collectScreen(state);
+  const $ = s => root.querySelector(s);
+  const card = $('#ccard'), chrome = $('#cchrome'), stack = $('#cstack');
+  card.style.transform = 'none'; chrome.style.opacity = 1; stack.style.opacity = 1;
+  root.querySelectorAll('.ctile').forEach(t => { t.style.opacity = 0; t.style.transform = 'translateY(150px)'; });
+  const hot0 = $('#ct1'); hot0.style.background = 'rgb(46,46,46)'; hot0.style.color = 'rgb(224,224,224)';
+  const rest = 'translate(0px,0px) scale(1)', pulled = 'translate(0px,150px) scale(.5)', over = 'translate(30px,150px) scale(.5)', into = 'translate(30px,300px) scale(.12)';
+  anim(card, [{ transform: rest }, { transform: pulled, offset: .55 }, { transform: over }], { duration: 900, easing: 'cubic-bezier(.3,.6,.35,1)' });
+  anim(stack, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'linear' });
+  anim(chrome, [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(8px)' }], { duration: 300, easing: 'linear' });
+  [0, 1, 2].forEach(i => {
+    const t = $('#ct' + i);
+    anim(t, [{ transform: 'translateY(150px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 420, delay: 200 + [0, 40, 70][i], easing: 'var(--out)'.replace('var(--out)', 'cubic-bezier(0.23,1,0.32,1)') });
+  });
+  const hot = $('#ct1');
+  anim(hot, [{ background: 'rgb(46,46,46)', color: 'rgb(224,224,224)' }, { background: 'rgb(224,224,224)', color: 'rgb(15,15,15)' }], { duration: 120, delay: 760, easing: 'linear' });
+  anim(hot, [{ transform: 'scale(1)' }, { transform: 'scale(1.04)' }, { transform: 'scale(1)' }], { duration: 260, delay: 1150, easing: 'cubic-bezier(0.23,1,0.32,1)', composite: 'add' });
+  anim(card, [{ transform: over, opacity: 1 }, { transform: into, opacity: 0 }], { duration: 300, delay: 1000, easing: 'cubic-bezier(0.23,1,0.32,1)' });
+  setTimeout(() => { const c = $('#ctc1'); if (c) c.textContent = '14 words'; }, 1220);
+  [0, 1, 2].forEach(i => anim($('#ct' + i), [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(150px)', opacity: 0 }], { duration: 260, delay: 1700, easing: 'cubic-bezier(0.23,1,0.32,1)' }));
+  anim(card, [{ transform: 'scale(.94)', opacity: 0 }, { transform: rest, opacity: 1 }], { duration: 320, delay: 1760, easing: 'cubic-bezier(0.23,1,0.32,1)' });
+  anim(chrome, [{ opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0px)' }], { duration: 300, delay: 1760, easing: 'cubic-bezier(0.23,1,0.32,1)' });
+  anim(stack, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: 1900, easing: 'cubic-bezier(0.23,1,0.32,1)' });
+}
+
+function playForm() {
+  const root = document.getElementById('p-form');
+  root.innerHTML = formingScreen(state);
+  const $ = s => root.querySelector(s), $$ = s => [...root.querySelectorAll(s)];
+  const add = $('#fAdd'), blurCard = $('#fCard').parentElement, names = $$('.fname');
+  blurCard.style.filter = 'none'; blurCard.style.opacity = 1; add.style.transform = 'none';
+  anim(add, [{ transform: 'scale(1)' }, { transform: 'scale(.94)' }], { duration: 350, easing: 'linear' });
+  anim(blurCard, [{ filter: 'blur(0px)', opacity: 1 }, { filter: 'blur(6px)', opacity: .25 }], { duration: 350, delay: 350, easing: 'cubic-bezier(0.23,1,0.32,1)' });
+  names.forEach((n, i) => {
+    const k = names.length - 1 - i;
+    n.style.left = '24px'; n.style.color = 'rgb(102,102,102)';
+    anim(n, [{ transform: 'translateY(12px)', filter: 'blur(6px)', opacity: 0 }, { transform: 'none', filter: 'blur(0px)', opacity: 1 }], { duration: 350, delay: 360 + [0, 35, 60, 78][k], easing: 'cubic-bezier(0.23,1,0.32,1)', fill: 'both' });
+  });
+  const lit = names[1], fav = names[2];
+  const lightOn = [{ color: 'rgb(102,102,102)', transform: 'translateX(0px)' }, { color: 'rgb(224,224,224)', transform: 'translateX(6px)' }];
+  anim(fav, lightOn, { duration: 160, delay: 800, easing: 'cubic-bezier(0.23,1,0.32,1)' });
+  anim(fav, [...lightOn].reverse(), { duration: 160, delay: 1050, easing: 'cubic-bezier(0.23,1,0.32,1)' });
+  anim(lit, lightOn, { duration: 160, delay: 1050, easing: 'cubic-bezier(0.23,1,0.32,1)' });
+  setTimeout(() => {
+    names.forEach(n => { if (n !== lit) anim(n, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-out' }); });
+    anim(add, [{ transform: 'scale(.94)' }, { transform: 'scale(1)' }], { duration: 200, easing: 'cubic-bezier(0.23,1,0.32,1)' });
+    add.innerHTML = `${sym('check-h', 15)}Added to Literary`;
+  }, 1400);
+  setTimeout(() => {
+    anim(lit, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out' });
+    anim(blurCard, [{ filter: 'blur(6px)', opacity: .25 }, { filter: 'blur(0px)', opacity: 1 }], { duration: 350, easing: 'cubic-bezier(0.23,1,0.32,1)' });
+  }, 1560);
+}
+
+document.addEventListener('click', e => {
+  const p = e.target.closest('[data-play]');
+  if (p) { stopAll(); p.dataset.play === 'collect' ? playCollect() : playForm(); return; }
+  const b = e.target.closest('[data-k]');
+  if (b && b.classList.contains('tg')) { stopAll(); state[b.dataset.k] = b.dataset.v; render(); }
+});
+render();
+</script>
+</body>
+</html>
