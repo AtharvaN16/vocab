@@ -315,6 +315,7 @@ enum StackMetrics {
     static let recolorGrow: CGFloat = 1.35
     static let iconSize: CGFloat = 24
     static let emptyOpacity = 0.4
+    static let emptyTileOpacity = 0.65
 }
 
 struct StackTile: Identifiable {
@@ -611,7 +612,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
         let index = custom.map { editor.index(of: $0) } ?? 0
         let renamingThis = id != nil && editor.renaming == id
         let quiet = editor.typing && !renamingThis
-        let dimmed = editing ? quiet : tile.empty
+        let dimmed = editing && quiet
         let tinted = editing && id != nil && editor.recoloring == id
         let picked = editing && id.map { editor.selection.contains($0) } == true
         return ZStack(alignment: .leading) {
@@ -643,7 +644,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
                 .contentShape(editing ? StackMetrics.editRowShape : Theme.cardShape)
             }
             .buttonStyle(PressStyle(pressedScale: editing ? 0.99 : 0.97))
-            .disabled(dimmed)
+            .disabled(dimmed || (!editing && tile.empty))
             .accessibilityAddTraits(picked ? .isSelected : [])
             if editing, let custom {
                 StackEditControls(collection: custom, editor: editor, focus: $field)
@@ -651,7 +652,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
                     .allowsHitTesting(!quiet)
             }
         }
-        .opacity(dimmed ? StackMetrics.emptyOpacity : 1)
+        .opacity(dimmed ? StackMetrics.emptyOpacity : !editing && tile.empty ? StackMetrics.emptyTileOpacity : 1)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [slots = zoom.slots] in
             slots.frames[tile.lead] = $0
         }

@@ -9,6 +9,14 @@ struct StackMini: Hashable {
         meaning = word.primaryDefinition
     }
 
+    init(word: String, meaning: String?) {
+        self.word = word
+        self.meaning = meaning
+    }
+
+    static let empty = [StackMini(word: "No words yet", meaning: "Collection empty."),
+                        StackMini(word: DeckGesture.collect.title, meaning: DeckGesture.collect.line)]
+
     static func first(of scope: DeckScope, in words: [Word]) -> [StackMini] {
         scope.sort.apply(to: words, custom: scope.customOrder).prefix(MiniFan.most).map(StackMini.init)
     }
@@ -24,8 +32,6 @@ enum MiniFan {
     static let lift = 0.09
     static let tilts: [[Double]] = [[], [-3], [-5, 4], [-6, 2, -3], [-7, 3, -2, 6]]
     static let drops: [[CGFloat]] = [[], [0], [2, 0], [3, -1, 2], [4, -1, 1, 3]]
-    static let emptySlots = 3
-    static let emptyOpacity = 0.5
 }
 
 struct StackTileFace: View {
@@ -82,19 +88,19 @@ struct MiniFanView: View {
     let minis: [StackMini]
 
     var body: some View {
-        let slots: [StackMini?] = minis.isEmpty ? Array(repeating: nil, count: MiniFan.emptySlots) : minis
+        let slots = minis.isEmpty ? StackMini.empty : minis
         let n = slots.count
         let step = MiniFan.width * MiniFan.step
-        let leans = !minis.isEmpty
         ZStack(alignment: .topLeading) {
             ForEach(0..<n, id: \.self) { i in
                 MiniCard(mini: slots[i])
-                    .rotationEffect(.degrees(leans ? MiniFan.tilts[n][i] : 0))
-                    .offset(x: CGFloat(i) * step, y: leans ? MiniFan.drops[n][i] : 0)
-                    .zIndex(Double(i))
+                    .rotationEffect(.degrees(MiniFan.tilts[n][i]))
+                    .offset(x: CGFloat(i) * step, y: MiniFan.drops[n][i])
+                    .zIndex(minis.isEmpty ? Double(n - i) : Double(i))
             }
         }
         .frame(width: CGFloat(n - 1) * step + MiniFan.width, height: MiniFan.height, alignment: .topLeading)
+        .compositingGroup()
         .accessibilityHidden(true)
     }
 }
@@ -131,8 +137,7 @@ struct MiniCard: View {
         .frame(width: MiniFan.width, height: MiniFan.height, alignment: .topLeading)
         .clipShape(RoundedRectangle(cornerRadius: 28 * s, style: .continuous))
         .compositingGroup()
-        .opacity(mini == nil ? MiniFan.emptyOpacity : 1)
-        .shadow(color: .black.opacity(mini == nil ? 0 : 0.35), radius: 1, y: 0.5)
-        .shadow(color: .black.opacity(mini == nil ? 0 : 0.5), radius: 7, y: 4)
+        .shadow(color: .black.opacity(0.35), radius: 1, y: 0.5)
+        .shadow(color: .black.opacity(0.5), radius: 7, y: 4)
     }
 }

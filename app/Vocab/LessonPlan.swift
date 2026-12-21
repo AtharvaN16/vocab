@@ -18,7 +18,7 @@ nonisolated enum DeckGesture: String, CaseIterable, Sendable {
         switch self {
         case .next: "Left or right for the next word."
         case .ask: "To ask AI about the word."
-        case .collect: "To keep it in a collection."
+        case .collect: "On a card to add it to a collection."
         case .hold: "To favorite or delete it."
         case .count: "To search through the collection."
         case .collections: "To see your collections."
