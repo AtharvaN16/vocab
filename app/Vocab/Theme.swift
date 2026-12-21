@@ -188,36 +188,22 @@ struct CollectionMark: View {
     var body: some View {
         let base = color.fill
         let light = base.mix(with: .white, by: 0.3)
-        let middle = base
         let deep = base.mix(with: .black, by: 0.12)
         let pale = light.mix(with: .white, by: 0.35)
-        func sweep(_ from: Color, _ to: Color) -> LinearGradient {
+        func disc(_ from: Color, _ to: Color, _ diameter: CGFloat) -> some View {
             LinearGradient(colors: [from, to], startPoint: .topLeading, endPoint: .bottomTrailing)
+                .mask(Circle().frame(width: size * diameter / 48, height: size * diameter / 48))
         }
         return ZStack {
-            Facet(corner: 0).fill(sweep(pale, light))
-            Facet(corner: 1).fill(sweep(light, middle))
-            Facet(corner: 2).fill(sweep(light, deep))
-            Facet(corner: 3).fill(sweep(light, middle))
+            disc(pale, light, Self.outer)
+            disc(light, deep, Self.core)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 
-    nonisolated private struct Facet: Shape {
-        let corner: Int
-        func path(in rect: CGRect) -> Path {
-            let c = CGPoint(x: 24, y: 24)
-            let tips = [CGPoint(x: 10, y: 24), CGPoint(x: 24, y: 4), CGPoint(x: 38, y: 24), CGPoint(x: 24, y: 44)]
-            var p = Path()
-            p.move(to: c)
-            p.addLine(to: tips[corner])
-            p.addLine(to: tips[(corner + 1) % 4])
-            p.closeSubpath()
-            return p.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY)
-                .scaledBy(x: rect.width / 48, y: rect.height / 48))
-        }
-    }
+    private static let outer: CGFloat = 38
+    private static let core: CGFloat = 28
 }
 
 @MainActor final class SpeakerDelegate: NSObject, AVSpeechSynthesizerDelegate {
