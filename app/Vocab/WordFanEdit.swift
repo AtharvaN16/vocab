@@ -531,7 +531,7 @@ struct FanSortMenu: View {
     }
 }
 
-nonisolated private struct DashCapsule: Shape {
+nonisolated struct DashCapsule: Shape {
     var gap: CGFloat
 
     var animatableData: CGFloat {

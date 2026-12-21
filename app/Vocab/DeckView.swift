@@ -20,8 +20,6 @@ struct DeckView: View {
     @State private var searchSubject: String?
     @State private var collectWord: Word?
     @State private var showCollections = false
-    @State private var menuOnCollections = false
-    @State private var menuOnEdit = false
     @State private var stack = StackZoom()
     @State private var titleHolding = false
     @State private var titleHolds = 0
@@ -199,7 +197,6 @@ struct DeckView: View {
         .bottomSheet(isPresented: $showCollections, size: .tall) {
             menuSheet
         }
-        .onChange(of: showCollections) { _, shown in if !shown { menuOnCollections = false; menuOnEdit = false } }
         .modifier(StudyFanHost(fan: studyFan, feed: quizFeed, close: closeStudyFan,
                                pick: pickStudy, frames: { studyRows = $0 },
                                dropFailed: dropFailedQuizWords,
@@ -372,8 +369,7 @@ struct DeckView: View {
     }
 
     private var menuSheet: some View {
-        MenuView(selected: $scope, startOnCollections: menuOnCollections, startOnEditCollections: menuOnEdit,
-                 notify: { toaster.show($0) })
+        MenuView(openCollections: openCollectionsFromMenu, notify: { toaster.show($0) })
     }
 
     private func pageLayers(words: [Word], i: Int) -> some View {
@@ -388,8 +384,8 @@ struct DeckView: View {
                   layers: study == nil && !stackHidden && !words.isEmpty ? min(2, words.count - 1 - i) : 0,
                   open: zoomIntoDeck,
                   close: { if stack.settledOnStack { zoomIntoDeck(StackLead(scope)) } },
-                  edit: { menuOnEdit = true; showCollections = true },
-                  pinch: StackPinch(enabled: true, began: { _ in stackPinchBegan() },
+                  deleted: collectionsDeleted,
+                  pinch: StackPinch(enabled: !stack.editing, began: { _ in stackPinchBegan() },
                                     changed: stack.change, ended: stackPinchEnded)) {
             if !words.isEmpty { face(words[i], flipped: flipped) }
         }
@@ -406,7 +402,7 @@ struct DeckView: View {
             && flying.isEmpty && detailWord == nil && !words.isEmpty
             && !showCollections && collectWord == nil
             && searchPick == nil && pageGhost == nil && quizLoading == nil && vanishing == nil
-            && wordTouch.fan == nil
+            && wordTouch.fan == nil && !stack.editing
     }
 
     private func stackPinchBegan() {
@@ -430,12 +426,22 @@ struct DeckView: View {
         stack.settle(to: end.target, velocity: end.velocity)
     }
 
+    private func openCollectionsFromMenu() {
+        showCollections = false
+        zoomOutToStack()
+    }
+
+    private func collectionsDeleted(_ ids: Set<PersistentIdentifier>) {
+        if case .collection(let c) = scope, ids.contains(c.persistentModelID) { setScopeQuietly(.all) }
+    }
+
     private func zoomOutToStack() {
         stack.prepare(lead: StackLead(scope), card: deckRestFrame)
         stack.settle(to: 1)
     }
 
     private func zoomIntoDeck(_ lead: StackLead) {
+        stack.editing = false
         if lead != stack.lead { stack.finish() }
         guard lead != StackLead(scope) else {
             stack.prepare(lead: lead, card: deckRestFrame)
@@ -2302,7 +2308,11 @@ struct DeckView: View {
                     openStudyFan(.collection(c))
                 }
             case "menu": showCollections = true
-            case "collections": menuOnCollections = true; showCollections = true
+            case "collections": zoomOutToStack()
+            case "collectionsedit":
+                zoomOutToStack()
+                try? await Task.sleep(for: .seconds(1))
+                stack.editing = true
             case "collect": collectWord = words.first
             case "askdetail":
                 detailWord = words.first

@@ -50,6 +50,7 @@ final class StackZoom {
     var arms = 0
     var lead: StackLead = .all
     var nudge: CGSize = .zero
+    var editing = false
     private(set) var pinching = false
 
     @ObservationIgnored let slots = StackSlots()
@@ -307,6 +308,7 @@ struct StackTile: Identifiable {
     let name: String
     let count: Int
     let icon: Icon
+    var collection: WordCollection?
     var empty: Bool { count == 0 }
     var id: StackLead { lead }
 }
@@ -318,11 +320,12 @@ struct StackPage<Face: View>: View {
     let layers: Int
     let open: (StackLead) -> Void
     let close: () -> Void
-    let edit: () -> Void
+    let deleted: (Set<PersistentIdentifier>) -> Void
     let pinch: StackPinch
     @ViewBuilder var face: () -> Face
 
     @Query(sort: WordCollection.userOrder) private var collections: [WordCollection]
+    @State private var editor = StackEditor()
 
     private var tiles: [StackTile] {
         var list = [StackTile(lead: .all, name: "All words", count: allCount, icon: .motif(.allWords))]
@@ -330,9 +333,10 @@ struct StackPage<Face: View>: View {
             list.append(StackTile(lead: .collection(favorites.persistentModelID), name: favorites.name,
                                   count: favorites.words.count, icon: .motif(.favorites)))
         }
-        for c in collections where !c.isFavorites {
+        let custom = zoom.editing && !editor.order.isEmpty ? editor.order : collections.filter { !$0.isFavorites }
+        for c in custom where c.modelContext != nil {
             list.append(StackTile(lead: .collection(c.persistentModelID), name: c.name,
-                                  count: c.words.count, icon: .mark(c.color)))
+                                  count: c.words.count, icon: .mark(c.color), collection: c))
         }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-stackBigCounts") {
@@ -344,7 +348,9 @@ struct StackPage<Face: View>: View {
 
     var body: some View {
         StackPageBody(progress: zoom.progress, zoom: zoom, current: current, tiles: tiles, layers: layers, open: open,
-                      close: close, edit: edit, face: face)
+                      close: close, deleted: deleted, editor: editor, face: face)
+            .onChange(of: collections.map(\.persistentModelID), initial: true) { editor.sync(collections) }
+            .onChange(of: zoom.editing) { _, on in if !on { editor.reset() } }
             .background {
                 Color.clear
                     .contentShape(Rectangle())
@@ -363,9 +369,14 @@ private struct StackPageBody<Face: View>: View, Animatable {
     let layers: Int
     let open: (StackLead) -> Void
     let close: () -> Void
-    let edit: () -> Void
+    let deleted: (Set<PersistentIdentifier>) -> Void
+    let editor: StackEditor
     let face: () -> Face
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.modelContext) private var context
+    @FocusState private var field: StackEditor.Field?
+
+    private static var ghostID: String { "stack-new-collection" }
 
     var animatableData: CGFloat {
         get { progress }
@@ -384,18 +395,35 @@ private struct StackPageBody<Face: View>: View, Animatable {
                 ScrollView {
                     VStack(spacing: StackMetrics.tileGap) {
                         ForEach(tiles) { tileView($0, moving: moving, cards: cards, names: names) }
+                        ghostTile(moving: moving, cards: cards)
                     }
                     .padding(.horizontal, 24)
                     .padding(.top, StackMetrics.listTop)
-                    .padding(.bottom, 32)
+                    .padding(.bottom, editor.typing ? 380 : zoom.editing ? 104 : 32)
                 }
                 .task(id: current) {
                     await Task.yield()
                     reveal(current, with: proxy)
                 }
+                .onChange(of: editor.field) { _, f in
+                    field = f
+                    guard let f else { return }
+                    let renaming = editor.renaming
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(80))
+                        let anchor = UnitPoint(x: 0.5, y: 0.32)
+                        withAnimation(.smooth(duration: 0.3)) {
+                            if f == .name {
+                                proxy.scrollTo(Self.ghostID, anchor: anchor)
+                            } else if let renaming {
+                                proxy.scrollTo(StackLead.collection(renaming), anchor: anchor)
+                            }
+                        }
+                    }
+                }
             }
             .scrollIndicators(.hidden)
-            .scrollDisabled(zoom.pinching || (zoom.active && pc < 0.9))
+            .scrollDisabled(zoom.pinching || (zoom.active && pc < 0.9) || editor.dragging != nil)
             .onScrollPhaseChange { _, phase in
                 if phase != .idle { zoom.finish() }
             }
@@ -409,6 +437,23 @@ private struct StackPageBody<Face: View>: View, Animatable {
             self.bar
                 .opacity(bar)
                 .blur(radius: reduceMotion ? 0 : Backdrop.blur * (1 - bar))
+        }
+        .overlay(alignment: .bottom) {
+            StackEditBar(editor: editor, editing: zoom.editing)
+                .opacity(bar)
+        }
+        .onChange(of: field) { _, f in
+            guard f == nil else { return }
+            if editor.renaming != nil { editor.commitRename(); try? context.save() }
+            if editor.naming { editor.create(in: context) }
+        }
+        .sensoryFeedback(.selection, trigger: editor.recolors)
+        .sensoryFeedback(.selection, trigger: editor.creates)
+        .sensoryFeedback(.impact(weight: .light), trigger: editor.lifts)
+        .sheetConfirm(isPresented: Binding(get: { !editor.pendingDelete.isEmpty },
+                                           set: { if !$0 { editor.pendingDelete = [] } }),
+                      title: editor.deleteTitle, message: editor.deleteMessage, confirm: "Delete") {
+            deleted(editor.delete(in: context))
         }
         .allowsHitTesting(pc > 0.5 && !zoom.pinching)
         .accessibilityHidden(pc < 0.999)
@@ -501,23 +546,105 @@ private struct StackPageBody<Face: View>: View, Animatable {
 
     private func tileView(_ tile: StackTile, moving: Bool, cards: CGFloat, names: CGFloat) -> some View {
         let isLead = tile.lead == zoom.lead
-        return Button { if !tile.empty && zoom.canOpen(tile.lead) { open(tile.lead) } } label: {
-            rowContent(tile)
+        let editing = zoom.editing
+        let custom = tile.collection
+        let id = custom?.persistentModelID
+        let lifted = id != nil && editor.dragging == id
+        let index = custom.map { editor.index(of: $0) } ?? 0
+        let dimmed = editing ? custom == nil : tile.empty
+        let tinted = editing && id != nil && editor.recoloring == id
+        return ZStack(alignment: .leading) {
+            Button { tap(tile) } label: {
+                ZStack {
+                    if editing {
+                        if let custom { editRow(custom).transition(.blurFade) } else { rowContent(tile) }
+                    } else {
+                        rowContent(tile).transition(.blurFade)
+                    }
+                }
                 .opacity(names)
                 .blur(radius: Backdrop.blur * (1 - names))
                 .frame(maxWidth: .infinity)
                 .frame(height: StackMetrics.tileHeight)
-                .background(Theme.card, in: Theme.cardShape)
+                .background(tinted ? Theme.highlight : Theme.card, in: Theme.cardShape)
                 .contentShape(Theme.cardShape)
+            }
+            .buttonStyle(PressStyle(pressedScale: editing ? 0.99 : 0.97))
+            .disabled(dimmed)
+            .accessibilityAddTraits(editing && id.map { editor.selection.contains($0) } == true ? .isSelected : [])
+            if editing, let custom {
+                StackEditControls(collection: custom, editor: editor, focus: $field)
+                    .transition(.blurFade)
+            }
         }
-        .buttonStyle(PressStyle(pressedScale: 0.97))
-        .disabled(tile.empty)
-        .opacity(tile.empty ? StackMetrics.emptyOpacity : 1)
+        .opacity(dimmed ? StackMetrics.emptyOpacity : 1)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [slots = zoom.slots] in
             slots.frames[tile.lead] = $0
         }
+        .offset(y: lifted ? editor.dragY : editing && custom != nil ? editor.shift(for: index) : 0)
+        .scaleEffect(lifted ? 1.02 : 1)
+        .shadow(color: .black.opacity(lifted ? 0.3 : 0), radius: 16, y: 6)
+        .zIndex(lifted ? 1 : 0)
         .offset(y: moving && !isLead ? neighbourShift(for: tile.lead) : 0)
         .opacity(moving ? (isLead ? 0 : cards) : 1)
+        .accessibilityAction(named: "Move up") { if editing, let custom { editor.move(custom, by: -1) } }
+        .accessibilityAction(named: "Move down") { if editing, let custom { editor.move(custom, by: 1) } }
+    }
+
+    private func tap(_ tile: StackTile) {
+        if zoom.editing {
+            if let c = tile.collection { editor.toggle(c) }
+        } else if !tile.empty && zoom.canOpen(tile.lead) {
+            open(tile.lead)
+        }
+    }
+
+    private func editRow(_ c: WordCollection) -> some View {
+        let on = editor.selection.contains(c.persistentModelID)
+        return HStack {
+            Spacer(minLength: 0)
+            Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 22))
+                .foregroundStyle(on ? Color.ink : Color.ink5)
+                .frame(width: 44, height: 44)
+        }
+        .padding(.trailing, 13)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(c.name)
+    }
+
+    private func ghostTile(moving: Bool, cards: CGFloat) -> some View {
+        StackGhostTile(editor: editor, focus: $field, start: startNaming, create: { editor.create(in: context) })
+            .id(Self.ghostID)
+            .offset(y: moving ? tiles.last.map { neighbourShift(for: $0.lead) } ?? 0 : 0)
+            .opacity(moving ? cards : 1)
+    }
+
+    private func startNaming() {
+        withAnimation(.spring(duration: 0.3, bounce: 0)) {
+            zoom.editing = true
+            editor.beginNaming()
+        }
+    }
+
+    private func toggleEditing() {
+        if editor.typing {
+            if editor.renaming != nil { editor.commitRename(); try? context.save() }
+            if editor.naming { editor.create(in: context) }
+            return
+        }
+        withAnimation(.spring(duration: 0.3, bounce: 0)) {
+            if zoom.editing { editor.reset() }
+            zoom.editing.toggle()
+        }
+    }
+
+    private func cancelOrClose() {
+        if zoom.editing {
+            withAnimation(.spring(duration: 0.3, bounce: 0)) { editor.cancelTyping() }
+        } else {
+            close()
+        }
     }
 
     private func neighbourShift(for lead: StackLead) -> CGFloat {
@@ -547,21 +674,35 @@ private struct StackPageBody<Face: View>: View, Animatable {
                 .padding(.horizontal, 60)
                 .accessibilityAddTraits(.isHeader)
             HStack {
-                Button(action: close) {
+                let leftShown = !zoom.editing || editor.typing
+                Button(action: cancelOrClose) {
                     CircleKey { PlusCloseGlyph(morph: 1) }
                 }
                 .buttonStyle(PressStyle())
-                .accessibilityLabel("Close")
+                .accessibilityLabel(zoom.editing ? "Cancel" : "Close")
+                .opacity(leftShown ? 1 : 0)
+                .blur(radius: leftShown || reduceMotion ? 0 : 4)
+                .allowsHitTesting(leftShown)
+                .accessibilityHidden(!leftShown)
                 Spacer()
-                Button(action: edit) {
-                    CircleKey {
-                        FilledIcon(glyph: EditIcon(), lineWidth: 2)
-                            .frame(width: 18, height: 18)
+                Button(action: toggleEditing) {
+                    CircleKey(inked: zoom.editing ? 1 : 0) {
+                        ZStack {
+                            FilledIcon(glyph: EditIcon(), lineWidth: 2)
+                                .frame(width: 18, height: 18)
+                                .modifier(GlyphSwap(on: !zoom.editing, reduce: reduceMotion))
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 17, weight: Theme.glyphWeight))
+                                .modifier(GlyphSwap(on: zoom.editing, reduce: reduceMotion))
+                        }
                     }
                 }
                 .buttonStyle(PressStyle())
-                .accessibilityLabel("Edit collections")
+                .accessibilityLabel(editor.renaming != nil ? "Save name" : editor.naming ? "Save collection"
+                                    : zoom.editing ? "Done" : "Edit collections")
             }
+            .animation(.strongEaseOut(0.2), value: zoom.editing)
+            .animation(.strongEaseOut(0.2), value: editor.typing)
         }
         .frame(height: IslandGeometry.headerHeight)
         .padding(.horizontal, 24)
