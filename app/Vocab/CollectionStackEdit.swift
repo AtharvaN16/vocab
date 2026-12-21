@@ -218,6 +218,7 @@ struct StackEditControls: View {
                     .opacity(away)
                 Button { editor.toggleRecolor(collection) } label: {
                     CollectionMark(color: collection.color, size: StackMetrics.iconSize)
+                        .scaleEffect(editor.recoloring == id ? StackMetrics.recolorGrow : 1)
                         .frame(width: 40, height: StackMetrics.tileHeight)
                         .contentShape(Rectangle())
                 }
@@ -371,6 +372,7 @@ struct StackEditBar: View {
                     withAnimation(.snappy(duration: 0.25)) { editor.recolor(c, to: color) }
                 } label: {
                     CollectionMark(color: color, size: Self.gem)
+                        .scaleEffect(on ? Self.chosenGrow : 1)
                         .frame(width: Self.ring, height: Self.ring)
                         .overlay {
                             Circle()
@@ -392,8 +394,9 @@ struct StackEditBar: View {
         .padding(.horizontal, -12)
     }
 
-    private static let gem: CGFloat = 26
-    private static let ring: CGFloat = 40
+    private static let gem: CGFloat = 24
+    private static let chosenGrow: CGFloat = 1.15
+    private static let ring: CGFloat = 48
     private static let barHeight: CGFloat = 68
 }
 

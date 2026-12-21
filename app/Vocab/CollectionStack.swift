@@ -297,6 +297,7 @@ enum StackMetrics {
     static let fieldFont = Font.system(size: 20, weight: .semibold)
     static let keyboardClear: CGFloat = 360
     static let recolorDim = 0.3
+    static let recolorGrow: CGFloat = 1.35
     static let iconSize: CGFloat = 24
     static let emptyOpacity = 0.4
 }
