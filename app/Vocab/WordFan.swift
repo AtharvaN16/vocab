@@ -366,12 +366,7 @@ struct WordFanOverlay: View {
     private func bottomRow(barWidth: CGFloat) -> some View {
         HStack(spacing: Self.gap) {
             Button(action: close) {
-                ZStack {
-                    Circle().fill(Theme.control)
-                    PlusCloseGlyph(morph: 1).foregroundStyle(Color.ink)
-                }
-                .frame(width: Self.key, height: Self.key)
-                .contentShape(Circle())
+                CircleKey(inked: 1, ink: .ink2) { PlusCloseGlyph(morph: 1) }
             }
             .buttonStyle(PressStyle())
             .scaleEffect(visible || reduceMotion ? 1 : appeared ? 0.6 : 0.9)
