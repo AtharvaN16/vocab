@@ -360,7 +360,8 @@ struct StackPage<Face: View>: View {
                 let args = ProcessInfo.processInfo.arguments
                 guard args.contains("-demoStackRename") || args.contains("-demoStackNew")
                     || args.contains("-demoStackColour") else { return }
-                try? await Task.sleep(for: .seconds(2))
+                while !zoom.editing { try? await Task.sleep(for: .milliseconds(100)) }
+                try? await Task.sleep(for: .milliseconds(600))
                 withAnimation(.spring(duration: 0.3, bounce: 0)) {
                     if args.contains("-demoStackNew") { editor.beginNaming() }
                     else if args.contains("-demoStackColour"), let c = editor.order.first { editor.toggleRecolor(c) }
