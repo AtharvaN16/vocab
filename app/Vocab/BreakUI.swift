@@ -150,7 +150,7 @@ enum BreakUIFixture {
 
     private static func seedOne(_ context: ModelContext) {
         let fav = favorites(context)
-        let literary = WordCollection(name: "Literary", order: 1, color: .peach)
+        let literary = WordCollection(name: "Literary", order: 1, color: .orange)
         context.insert(literary)
         let w = Word(text: "lambent", senses: [
             Sense(partOfSpeech: "Adjective", definition: "Flickering lightly over a surface.",
@@ -169,8 +169,8 @@ enum BreakUIFixture {
 
     private static func seedHuge(_ context: ModelContext) {
         let fav = favorites(context)
-        let big = WordCollection(name: "Everything from Middlemarch", order: 1, color: .sky)
-        let mid = WordCollection(name: "GRE", order: 2, color: .lime)
+        let big = WordCollection(name: "Everything from Middlemarch", order: 1, color: .blue)
+        let mid = WordCollection(name: "GRE", order: 2, color: .green)
         context.insert(big)
         context.insert(mid)
         let pool = [
@@ -202,19 +202,19 @@ enum BreakUIFixture {
     private static func seedWorst(_ context: ModelContext) {
         let fav = favorites(context)
         let names: [(String, CollectionColor)] = [
-            ("Words I keep misusing in client emails and meeting notes", .peach),
-            ("GRE", .butter),
-            ("Shakespeare \u{2014} Hamlet, Act III (Folger edition)", .lime),
-            ("📚 Reading list 2026", .mint),
-            ("To sort later", .aqua),
-            ("#wordoftheday-archive-2025", .sky),
-            ("Latin roots", .periwinkle),
-            ("Legal", .lavender),
-            ("Poetry", .peach),
-            ("Philosophy", .butter),
-            ("Kids' words", .lime),
-            ("Podcasts", .mint),
-            ("Work", .aqua),
+            ("Words I keep misusing in client emails and meeting notes", .orange),
+            ("GRE", .yellow),
+            ("Shakespeare \u{2014} Hamlet, Act III (Folger edition)", .green),
+            ("📚 Reading list 2026", .teal),
+            ("To sort later", .sky),
+            ("#wordoftheday-archive-2025", .blue),
+            ("Latin roots", .violet),
+            ("Legal", .stone),
+            ("Poetry", .orange),
+            ("Philosophy", .yellow),
+            ("Kids' words", .green),
+            ("Podcasts", .teal),
+            ("Work", .sky),
         ]
         let cols = names.enumerated().map { i, n -> WordCollection in
             let c = WordCollection(name: n.0, createdAt: .now.addingTimeInterval(Double(-i)), order: i + 1, color: n.1)
