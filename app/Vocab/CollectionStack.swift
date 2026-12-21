@@ -372,7 +372,7 @@ struct StackPage<Face: View>: View {
                 let i = all.firstIndex(of: c.color) ?? 0
                 for step in [1, 5, 0] {
                     try? await Task.sleep(for: .seconds(1.2))
-                    withAnimation(.spring(duration: 0.32, bounce: 0.15)) { editor.recolor(c, to: all[(i + step) % all.count]) }
+                    editor.recolor(c, to: all[(i + step) % all.count])
                 }
             }
             #endif

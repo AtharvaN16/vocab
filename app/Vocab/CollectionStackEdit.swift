@@ -312,7 +312,6 @@ struct StackEditBar: View {
     let editing: Bool
     let newCollection: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var ringSpace
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -373,18 +372,20 @@ struct StackEditBar: View {
     }
 
     private func swatches(for c: WordCollection) -> some View {
-        HStack(spacing: 0) {
-            ForEach(CollectionColor.allCases) { color in
-                let on = c.color == color
+        let all = CollectionColor.allCases
+        let chosen = all.firstIndex(of: c.color) ?? 0
+        let move: Animation = reduceMotion ? .easeOut(duration: 0.15) : Self.glide
+        return HStack(spacing: 0) {
+            ForEach(all.indices, id: \.self) { i in
+                let color = all[i]
+                let on = i == chosen
                 Button {
-                    withAnimation(reduceMotion ? .easeOut(duration: 0.15) : Self.glide) { editor.recolor(c, to: color) }
+                    editor.recolor(c, to: color)
                 } label: {
                     CollectionMark(color: color, size: Self.gem)
                         .scaleEffect(on ? Self.chosenGrow : 1)
+                        .animation(move, value: on)
                         .frame(width: Self.gem, height: Self.gem)
-                        .background {
-                            if on { Color.clear.matchedGeometryEffect(id: Self.ringID, in: ringSpace) }
-                        }
                         .frame(maxWidth: .infinity)
                         .frame(height: Self.barHeight)
                         .contentShape(Rectangle())
@@ -394,20 +395,24 @@ struct StackEditBar: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 18)
-        .background(alignment: .leading) {
-            Circle()
-                .strokeBorder(Color.ink, lineWidth: 3)
-                .frame(width: Self.ring, height: Self.ring)
-                .matchedGeometryEffect(id: Self.ringID, in: ringSpace, properties: .position, isSource: false)
-                .transaction { if reduceMotion { $0.animation = nil } }
-                .allowsHitTesting(false)
+        .padding(.horizontal, Self.inset)
+        .background(alignment: .topLeading) {
+            GeometryReader { g in
+                let slot = (g.size.width - Self.inset * 2) / CGFloat(all.count)
+                Circle()
+                    .strokeBorder(Color.ink, lineWidth: 3)
+                    .frame(width: Self.ring, height: Self.ring)
+                    .offset(x: Self.inset + slot * (CGFloat(chosen) + 0.5) - Self.ring / 2,
+                            y: (g.size.height - Self.ring) / 2)
+                    .animation(reduceMotion ? nil : Self.glide, value: chosen)
+            }
+            .allowsHitTesting(false)
         }
         .background(Theme.control, in: Capsule())
         .padding(.horizontal, -12)
     }
 
-    private static let ringID = "chosen-ring"
+    private static let inset: CGFloat = 18
     private static let glide = Animation.spring(duration: 0.32, bounce: 0.15)
 
     private static let gem: CGFloat = 24
