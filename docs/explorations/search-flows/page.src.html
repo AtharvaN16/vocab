@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search: results, send and mic</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --box: rgb(44,44,44); --key: rgb(60,60,60); --ink: #e0e0e0; --ink2: #bdbdbd; --ink3: #8f8f8f; --ink4: #666666; --ink5: #4a4a4a; --page: #0f0f0f;
+  --lilac: #A89ACC; --k: 1; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+h2 { margin: 26px 0 0; font-size: 13px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); text-align: center; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: center; }
+.tg { font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: #111; background: #dcdcdc; border-color: #dcdcdc; }
+.tg.act { color: var(--fg); }
+.sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.stage { display: flex; gap: 40px; justify-content: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; }
+.cap { margin-bottom: 14px; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.note { margin-top: 12px; max-width: 320px; font-size: 13px; line-height: 1.4; color: var(--muted); text-align: center; min-height: 36px; }
+
+/* phone: the real capture (11 Pro, 375 × 812 pt) is the base; only the box contents and keys are redrawn */
+.scr { position: relative; width: 337.5px; height: 730.8px; border-radius: 41px; overflow: hidden; background: var(--shot) top left / 100% 100% no-repeat;
+  box-shadow: 0 0 0 12px #000, 0 0 0 13.5px #262626; }
+.pt { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(.9); transform-origin: top left; }
+.a { position: absolute; }
+.box { position: absolute; left: 16px; top: 110px; width: 343px; height: 320px; border-radius: 24px; background: var(--box); overflow: hidden; }
+.tabbar { position: absolute; left: 18px; top: 51px; width: 264px; height: 50px; background: #000; }
+.tab { position: absolute; top: 54px; width: 118px; height: 44px; display: flex; align-items: center; justify-content: center; gap: 7px;
+  font-size: 18px; font-weight: 600; letter-spacing: -.2px; color: var(--ink5); z-index: 2; transition: color calc(200ms * var(--k)) var(--ease-out); }
+.tab.on { color: var(--ink); }
+.tile { position: absolute; top: 54px; width: 118px; height: 44px; border-radius: 20px; background: var(--key); z-index: 1;
+  transition: transform calc(200ms * var(--k)) var(--ease-out); }
+.mag { width: 17px; height: 16px; background: currentColor; -webkit-mask: var(--mag) center / contain no-repeat; mask: var(--mag) center / contain no-repeat; }
+.tab svg { width: 15px; height: 15px; }
+.key { position: absolute; border-radius: 50%; display: grid; place-items: center; color: var(--ink); background: var(--key); }
+.key.inked { background: var(--ink); color: var(--page); }
+.key svg { display: block; }
+.send { width: 17px; height: 18px; background: currentColor; -webkit-mask: var(--send) center / contain no-repeat; mask: var(--send) center / contain no-repeat; }
+
+/* field + results, box-relative (box at x 16, y 110) */
+.field { position: absolute; left: 18px; top: 19px; right: 70px; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -.2px; color: var(--ink); white-space: nowrap; }
+.field.ph { color: var(--ink4); }
+.caret { display: inline-block; width: 3px; height: 30px; background: #3d8bff; border-radius: 2px; vertical-align: -5px; margin-left: 1px; }
+.res { position: absolute; left: 18px; right: 18px; top: 76px; }
+.row { display: flex; align-items: baseline; gap: 12px; cursor: pointer; border-radius: 12px; margin: 0 -10px; padding: 0 10px; }
+.row .w { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .p { font-size: 14px; color: var(--ink4); }
+.t .row { height: 38px; align-items: center; transition: transform 100ms var(--ease-out); }
+.t .row:active { transform: scale(.98); }
+.t .saved { font-size: 18px; font-weight: 600; color: var(--ink2); }
+.t .dict { font-size: 17px; color: var(--ink2); }
+.t .nm { height: 38px; display: flex; align-items: center; font-size: 15px; font-weight: 500; color: var(--ink4); }
+.b .row { height: 42px; align-items: center; font-size: 24px; font-weight: 700; letter-spacing: -.4px; color: var(--ink4); }
+.b .row.top { color: var(--ink); }
+.b .row .p { font-size: 13px; font-weight: 500; color: var(--ink5); letter-spacing: 0; }
+.b .row:active, .l .row:active, .l .tl:active { background: var(--key); }
+.b .nm, .l .nm { font-size: 24px; font-weight: 700; letter-spacing: -.4px; color: var(--ink5); height: 42px; display: flex; align-items: center; }
+.l .tiles { display: flex; gap: 8px; margin-bottom: 10px; }
+.l .tl { padding: 10px 14px 11px; border-radius: 16px; background: rgb(54,54,54); cursor: pointer; }
+.l .tl .w { display: block; font-size: 20px; font-weight: 700; letter-spacing: -.3px; color: var(--ink2); }
+.l .tl.top { background: rgb(66,66,66); }
+.l .tl.top .w { color: var(--ink); }
+.l .tl .p { display: block; font-size: 13px; color: var(--ink3); margin-top: 2px; }
+.l .row { height: 40px; align-items: center; font-size: 20px; font-weight: 600; letter-spacing: -.3px; color: var(--ink3); }
+.l .row.top { color: var(--ink); }
+.ret { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: rgb(60,60,60); color: var(--ink3); font-size: 12px; font-weight: 700; margin-left: auto; }
+.l .tl .ret { display: none; }
+
+/* send + mic motion (values from SearchView keyRow, SendKeyIn) */
+.mk { transition: transform calc(280ms * var(--k)) var(--ease-out), background-color calc(150ms * var(--k)) var(--ease-out), color calc(150ms * var(--k)) var(--ease-out); }
+.sk { opacity: 0; filter: blur(4px); transform: scale(.95); pointer-events: none;
+  transition: opacity calc(120ms * var(--k)) var(--ease-out), filter calc(120ms * var(--k)) var(--ease-out), transform calc(120ms * var(--k)) var(--ease-out); }
+.sk.in { opacity: 1; filter: blur(0); transform: scale(1);
+  transition: opacity calc(300ms * var(--k)) var(--ease-out) calc(60ms * var(--k)), filter calc(300ms * var(--k)) var(--ease-out) calc(60ms * var(--k)), transform calc(300ms * var(--k)) var(--ease-out) calc(60ms * var(--k)); }
+.gl { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity calc(150ms * var(--k)) var(--ease-out), filter calc(150ms * var(--k)) var(--ease-out), transform calc(150ms * var(--k)) var(--ease-out); }
+.gl.out { opacity: 0; filter: blur(3px); transform: scale(.9); }
+.phs { position: absolute; left: 0; top: 0; transition: opacity calc(150ms * var(--k)) var(--ease-out), filter calc(150ms * var(--k)) var(--ease-out); }
+.phs.out { opacity: 0; filter: blur(4px); }
+.phs.instant { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .mk, .tile { transition: background-color 150ms, color 150ms; }
+  .sk, .sk.in { transform: none; filter: none; }
+  .gl, .phs { transition: opacity 150ms; filter: none !important; transform: none !important; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h2>Search results</h2>
+  <div class="seg" id="rCtl"></div>
+  <div class="stage" id="rStage"></div>
+
+  <h2>Ask AI: send, mic, tab</h2>
+  <div class="seg" id="aCtl"></div>
+  <div class="stage" id="aStage"></div>
+</main>
+<script>
+const IMG = __IMG__;
+document.head.insertAdjacentHTML('beforeend', `<style>.scr{--shot:url(${IMG['today-search']})}.mag{--mag:url(${IMG.mag})}.send{--send:url(${IMG.send})}</style>`);
+
+// X key (PlusCrossShape, progress 1) and mic (MicWaveShape at rest, capsule filled as now on the phone)
+const cross = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.36" stroke-linecap="round"><path d="M5 5L19 19M19 5L5 19"/></svg>`;
+const mic = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="8.5" y="2.5" width="7" height="11" rx="3.5" fill="currentColor"/>
+  <path d="M5.5 10.5C5.5 12.45 6.225 14.2 7.4 15.46C8.575 16.725 10.2 17.5 12 17.5C13.8 17.5 15.425 16.725 16.6 15.46C17.775 14.2 18.5 12.45 18.5 10.5M12 17.5V21.5"/></svg>`;
+const bars = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+  ${[[4, 2.6], [8, 5.4], [12, 7.6], [16, 4.2], [20, 3]].map(([x, h]) => `<path d="M${x} ${12 - h}V${12 + h}"/>`).join('')}</svg>`;
+const sparkle = (() => {
+  const c = 24, reach = 21, R = reach * 1.2, P = [[c, c - reach], [c + reach, c], [c, c + reach], [c - reach, c]];
+  let d = `M${P[0]}`;
+  for (let k = 0; k < 4; k++) {
+    const a = P[k], b = P[(k + 1) % 4], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], half = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2;
+    const out = [mid[0] - c, mid[1] - c], len = Math.hypot(...out), h = Math.sqrt(R * R - half * half);
+    const ce = [mid[0] + out[0] / len * h, mid[1] + out[1] / len * h], a0 = Math.atan2(a[1] - ce[1], a[0] - ce[0]);
+    let del = Math.atan2(b[1] - ce[1], b[0] - ce[0]) - a0; if (del > Math.PI) del -= 2 * Math.PI; else if (del < -Math.PI) del += 2 * Math.PI;
+    for (let i = 1; i <= 20; i++) { const t = a0 + del * i / 20; d += `L${(ce[0] + Math.cos(t) * R).toFixed(2)} ${(ce[1] + Math.sin(t) * R).toFixed(2)}`; }
+  }
+  return `<svg viewBox="0 0 48 48"><path d="${d}Z" fill="currentColor"/></svg>`;
+})();
+const closeKey = `<div class="key inked" style="left:306px;top:52px;width:48px;height:48px">${cross}</div>`;
+const caret = `<span class="caret"></span>`;
+
+/* ---------------- results ---------------- */
+const R = { opt: 'bare', st: 'typing' };
+const ROPTS = [['bare', 'Bare type'], ['tiles', 'Saved on tiles']];
+const RNOTE = {
+  today: 'Rows in two weights. The keyboard’s Search key opens the first match, but nothing shows which one.',
+  bare: 'One big type size like the card. The top match is bright: the keyboard’s Search key opens it. Pressing a row puts it on a tile.',
+  tiles: 'Your saved words sit on tiles, like Sudoku’s day tiles. The bright one is what the keyboard’s Search key opens.',
+};
+const NOMATCH_NOTE = 'When nothing matches, iOS spell check (UITextChecker, on device) offers the nearest words.';
+const SAVED = [['Sanguine', 'Favorites'], ['Sangfroid', 'GRE words']];
+const DICT = ['sangria', 'sanguinary', 'sangar'];
+
+function results(opt) {
+  const q = R.st === 'typing' ? 'sang' : 'sanguinx';
+  let res;
+  if (opt === 'today') {
+    res = R.st === 'typing'
+      ? SAVED.map(([w, p]) => `<div class="row"><span class="w saved">${w}</span><span class="p">${p}</span></div>`).join('')
+        + DICT.map(w => `<div class="row"><span class="w dict">${w}</span></div>`).join('')
+      : `<div class="nm">No dictionary match</div>`;
+    res = `<div class="res t">${res}</div>`;
+  } else if (opt === 'bare') {
+    res = R.st === 'typing'
+      ? [...SAVED, ...DICT.map(w => [w, ''])].map(([w, p], i) => `<div class="row ${i ? '' : 'top'}"><span class="w">${w}</span>${p ? `<span class="p">${p}</span>` : ''}</div>`).join('')
+      : `<div class="nm">No dictionary match</div><div class="row top"><span class="w">Sanguine?</span></div><div class="row"><span class="w">Sanguines?</span></div>`;
+    res = `<div class="res b">${res}</div>`;
+  } else {
+    res = R.st === 'typing'
+      ? `<div class="tiles">${SAVED.map(([w, p], i) => `<div class="tl ${i ? '' : 'top'}"><span class="w">${w}</span><span class="p">${p}</span></div>`).join('')}</div>`
+        + DICT.map(w => `<div class="row"><span class="w">${w}</span></div>`).join('')
+      : `<div class="nm">No dictionary match</div><div class="row top"><span class="w">Sanguine?</span></div><div class="row"><span class="w">Sanguines?</span></div>`;
+    res = `<div class="res l">${res}</div>`;
+  }
+  return `<div class="scr"><div class="pt">${closeKey}
+    <div class="box"><div class="field">${q}${caret}</div>${res}</div>
+    <div class="key" style="left:303px;top:374px;width:44px;height:44px">${mic}</div></div></div>`;
+}
+function drawR() {
+  document.getElementById('rCtl').innerHTML =
+    [['typing', 'Typing “sang”'], ['nomatch', 'No match']].map(([k, l]) => `<button class="tg" data-rs="${k}" aria-pressed="${R.st === k}">${l}</button>`).join('')
+    + `<span class="sep"></span>` + ROPTS.map(([k, l]) => `<button class="tg" data-ro="${k}" aria-pressed="${R.opt === k}">${l}</button>`).join('');
+  const note = o => R.st === 'nomatch' && o !== 'today' ? NOMATCH_NOTE : RNOTE[o];
+  document.getElementById('rStage').innerHTML = [['Today', 'today'], [ROPTS.find(o => o[0] === R.opt)[1], R.opt]].map(([c, o]) =>
+    `<div class="col"><div class="cap">${c}</div>${results(o)}<div class="note">${note(o)}</div></div>`).join('');
+}
+
+/* ---------------- ask: send, mic, tab ---------------- */
+const A = { opt: 'beside', text: false, rec: false, ask: true, speed: 1 };
+const AOPTS = [['beside', 'Mic beside send'], ['becomes', 'Mic becomes send']];
+const ANOTE = {
+  today: 'Mic slides across the whole box to the far left, then send fades in on the right. Tab switch swaps the placeholder at once.',
+  beside: 'Mic moves one key left and send fades in where the mic was. Both stay while you dictate. Placeholder swaps with a short blur.',
+  becomes: 'One key: grey mic turns into the ink send key. Nothing moves. Clear the text to dictate again.',
+};
+const MX = 303, KY = 374;
+// the keys are built once per phone and only their classes change, so CSS transitions run
+function askPhone(id, opt) {
+  return `<div class="scr" id="${id}"><div class="pt">
+    <div class="tabbar"></div><div class="tile"></div>
+    <div class="tab" style="left:21px">${'<i class="mag"></i>'}Search</div><div class="tab" style="left:143px">${sparkle}Ask AI</div>
+    ${closeKey}
+    <div class="box"><div class="field"><span class="phs" data-ph></span></div></div>
+    ${opt === 'becomes'
+      ? `<div class="key mk" data-k style="left:${MX}px;top:${KY}px;width:44px;height:44px"><span class="gl" data-g="mic">${mic}</span><span class="gl out" data-g="bars">${bars}</span><span class="gl out" data-g="send"><i class="send"></i></span></div>`
+      : `<div class="key inked sk" data-send style="left:${MX}px;top:${KY}px;width:44px;height:44px"><i class="send"></i></div>
+         <div class="key mk" data-k style="left:${MX}px;top:${KY}px;width:44px;height:44px"><span class="gl" data-g="mic">${mic}</span><span class="gl out" data-g="bars">${bars}</span></div>`}
+  </div></div>`;
+}
+function update(id, opt) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const { text, rec, ask } = A;
+  const typed = ask && text;
+  const tile = el.querySelector('.tile'), tabs = el.querySelectorAll('.tab');
+  tile.style.left = '21px';
+  tile.style.transform = `translateX(${ask ? 122 : 0}px)`;
+  tabs[0].classList.toggle('on', !ask); tabs[1].classList.toggle('on', ask);
+  const ph = el.querySelector('[data-ph]'), want = typed ? 'Sanguine vs hopeful?' : ask ? 'Ask anything…' : 'Search a word';
+  if (ph.dataset.v !== want) {
+    const swap = () => { ph.dataset.v = want; ph.innerHTML = want + caret; ph.parentElement.classList.toggle('ph', !typed); ph.classList.remove('out'); };
+    if (opt !== 'today' && ph.dataset.v && !typed && !(ph.dataset.v === 'Sanguine vs hopeful?')) {
+      ph.classList.remove('instant'); ph.classList.add('out');
+      clearTimeout(ph._t); ph._t = setTimeout(swap, 150 * A.speed);
+    } else { ph.classList.add('instant'); swap(); }
+  }
+  const k = el.querySelector('[data-k]'), send = el.querySelector('[data-send]');
+  const g = n => k.querySelector(`[data-g="${n}"]`);
+  if (opt === 'becomes') {
+    const isSend = typed && !rec;
+    k.classList.toggle('inked', rec || isSend);
+    g('mic').classList.toggle('out', rec || isSend); g('bars').classList.toggle('out', !rec); g('send').classList.toggle('out', !isSend);
+    return;
+  }
+  const showSend = opt === 'today' ? typed && !rec : typed;
+  const dx = opt === 'today' ? (typed && !rec ? 28 - MX : 0) : (typed ? -56 : 0);
+  k.style.transform = `translateX(${dx}px)`;
+  k.classList.toggle('inked', rec);
+  g('mic').classList.toggle('out', rec); g('bars').classList.toggle('out', !rec);
+  send.classList.toggle('in', showSend);
+}
+function drawA(full) {
+  document.documentElement.style.setProperty('--k', A.speed);
+  document.getElementById('aCtl').innerHTML =
+    `<button class="tg" data-a="ask" aria-pressed="${A.ask}">Ask AI tab</button>`
+    + `<button class="tg" data-a="text" aria-pressed="${A.text}">${A.text ? 'Typed' : 'Type'}</button>`
+    + `<button class="tg" data-a="rec" aria-pressed="${A.rec}">Dictate</button>`
+    + `<span class="sep"></span>` + AOPTS.map(([k, l]) => `<button class="tg" data-ao="${k}" aria-pressed="${A.opt === k}">${l}</button>`).join('')
+    + `<span class="sep"></span>` + [[1, '1×'], [2, '½×'], [5, '⅕×']].map(([v, l]) => `<button class="tg" data-sp="${v}" aria-pressed="${A.speed === v}">${l}</button>`).join('');
+  if (full) {
+    document.getElementById('aStage').innerHTML = [['Today', 'today', 'aT'], [AOPTS.find(o => o[0] === A.opt)[1], A.opt, 'aO']].map(([c, o, id]) =>
+      `<div class="col"><div class="cap">${c}</div>${askPhone(id, o)}<div class="note">${ANOTE[o]}</div></div>`).join('');
+    // first paint without motion
+    document.querySelectorAll('#aStage *').forEach(n => n.style.transition = 'none');
+    update('aT', 'today'); update('aO', A.opt);
+    document.getElementById('aStage').offsetHeight;
+    document.querySelectorAll('#aStage *').forEach(n => n.style.transition = '');
+  } else { update('aT', 'today'); update('aO', A.opt); }
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.rs) { R.st = b.dataset.rs; drawR(); }
+  if (b.dataset.ro) { R.opt = b.dataset.ro; drawR(); }
+  if (b.dataset.ao) { A.opt = b.dataset.ao; drawA(true); }
+  if (b.dataset.sp) { A.speed = +b.dataset.sp; drawA(false); }
+  if (b.dataset.a) {
+    const f = b.dataset.a;
+    A[f] = !A[f];
+    if (f === 'ask' && !A.ask) { A.text = false; A.rec = false; }
+    if (f === 'text' && A.text) A.ask = true;
+    drawA(false);
+  }
+});
+const U = new URLSearchParams(location.search);
+if (U.get('ro')) R.opt = U.get('ro');
+if (U.get('rs')) R.st = U.get('rs');
+if (U.get('ao')) A.opt = U.get('ao');
+if (U.has('typed')) A.text = true;
+if (U.has('rec')) A.rec = true;
+drawR(); drawA(true);
+</script>
+</body>
+</html>

@@ -20,8 +20,6 @@ struct DeckView: View {
     @State private var searchSubject: String?
     @State private var collectWord: Word?
     @State private var showCollections = false
-    @State private var menuOnCollections = false
-    @State private var menuOnEdit = false
     @State private var stack = StackZoom()
     @State private var titleHolding = false
     @State private var titleHolds = 0
@@ -107,6 +105,12 @@ struct DeckView: View {
     @State private var collectHeld: Double?
     @State private var collectHold: CollectHold?
     @State private var collectGone = false
+    @State private var collectDrop = CollectDrop()
+    @State private var cardLift: CardLiftState?
+    @State private var liftT: CGFloat = 0
+    @State private var liftF: CGFloat = 0
+    @State private var liftTicks = 0
+    @State private var liftHovers = 0
     @State private var toaster = Toaster()
     @State private var scopedWords = ScopedWords()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -188,11 +192,11 @@ struct DeckView: View {
         .onChange(of: searchQuestion) { _, q in
             if q != nil { searchSubject = nil }
         }
-        .bottomSheet(item: $collectWord, size: .tall) { AddToCollectionView(word: $0) }
+        .bottomSheet(item: $collectWord, size: .tall) { AddToCollectionView(word: $0).environment(collectDrop) }
+        .overlay { liftLayer }
         .bottomSheet(isPresented: $showCollections, size: .tall) {
             menuSheet
         }
-        .onChange(of: showCollections) { _, shown in if !shown { menuOnCollections = false; menuOnEdit = false } }
         .modifier(StudyFanHost(fan: studyFan, feed: quizFeed, close: closeStudyFan,
                                pick: pickStudy, frames: { studyRows = $0 },
                                dropFailed: dropFailedQuizWords,
@@ -283,7 +287,9 @@ struct DeckView: View {
                                   onLongPress: longPress,
                                   onHandOff: { dir, v in flip(dir, velocity: v, words: words, i: i, width: width) },
                                   probe: cardProbe,
-                                  suspended: stack.pinching) { dir in
+                                  suspended: stack.pinching,
+                                  liftAt: slides ? CardSlide.liftAt : nil,
+                                  onLift: slides ? { liftChanged($0, word: words[i]) } : nil) { dir in
                             handle(dir, words: words, i: i)
                         } content: {
                             face(words[i], flipped: flipped)
@@ -302,6 +308,9 @@ struct DeckView: View {
                         .accessibilityAction(named: "Collections") { if canStackPinch(words) { zoomOutToStack() } }
                         .frame(height: cardHeight(geo.size))
                         .opacity(dustHidden == words[i].persistentModelID || searchCardOut ? 0 : 1)
+                        .animation(.strongEaseOut(0.25)) {
+                            $0.opacity(cardLift?.word.persistentModelID == words[i].persistentModelID ? 0 : 1)
+                        }
                         .id(words[i].text)
                         .transition(.asymmetric(insertion: .rise(from: riseFrom, simple: riseSimple, delay: riseDelay,
                                                                  reduce: reduceMotion), removal: .identity))
@@ -360,8 +369,7 @@ struct DeckView: View {
     }
 
     private var menuSheet: some View {
-        MenuView(selected: $scope, startOnCollections: menuOnCollections, startOnEditCollections: menuOnEdit,
-                 notify: { toaster.show($0) })
+        MenuView(openCollections: openCollectionsFromMenu, notify: { toaster.show($0) })
     }
 
     private func pageLayers(words: [Word], i: Int) -> some View {
@@ -376,8 +384,8 @@ struct DeckView: View {
                   layers: study == nil && !stackHidden && !words.isEmpty ? min(2, words.count - 1 - i) : 0,
                   open: zoomIntoDeck,
                   close: { if stack.settledOnStack { zoomIntoDeck(StackLead(scope)) } },
-                  edit: { menuOnEdit = true; showCollections = true },
-                  pinch: StackPinch(enabled: true, began: { _ in stackPinchBegan() },
+                  deleted: collectionsDeleted,
+                  pinch: StackPinch(enabled: !stack.editing, began: { _ in stackPinchBegan() },
                                     changed: stack.change, ended: stackPinchEnded)) {
             if !words.isEmpty { face(words[i], flipped: flipped) }
         }
@@ -394,7 +402,7 @@ struct DeckView: View {
             && flying.isEmpty && detailWord == nil && !words.isEmpty
             && !showCollections && collectWord == nil
             && searchPick == nil && pageGhost == nil && quizLoading == nil && vanishing == nil
-            && wordTouch.fan == nil
+            && wordTouch.fan == nil && !stack.editing
     }
 
     private func stackPinchBegan() {
@@ -418,12 +426,22 @@ struct DeckView: View {
         stack.settle(to: end.target, velocity: end.velocity)
     }
 
+    private func openCollectionsFromMenu() {
+        showCollections = false
+        zoomOutToStack()
+    }
+
+    private func collectionsDeleted(_ ids: Set<PersistentIdentifier>) {
+        if case .collection(let c) = scope, ids.contains(c.persistentModelID) { setScopeQuietly(.all) }
+    }
+
     private func zoomOutToStack() {
         stack.prepare(lead: StackLead(scope), card: deckRestFrame)
         stack.settle(to: 1)
     }
 
     private func zoomIntoDeck(_ lead: StackLead) {
+        stack.editing = false
         if lead != stack.lead { stack.finish() }
         guard lead != StackLead(scope) else {
             stack.prepare(lead: lead, card: deckRestFrame)
@@ -1080,6 +1098,95 @@ struct DeckView: View {
         }
     }
 
+    private var slides: Bool { CardSlide.enabled && study == nil }
+
+    private var liftLayer: some View {
+        ZStack { liftCard }
+            .sensoryFeedback(.impact(weight: .light), trigger: liftTicks)
+            .sensoryFeedback(.selection, trigger: liftHovers)
+    }
+
+    @ViewBuilder
+    private var liftCard: some View {
+        if let cardLift {
+            let rest = deckRestFrame
+            let deck = CGPoint(x: rest.midX, y: rest.midY + offset.height)
+            ZStack {
+                face(cardLift.word, flipped: flipped)
+                    .modifier(AskCardShade())
+                    .modifier(CardTilt(on: true))
+                    .modifier(LiftPlacement(t: liftT, f: liftF, lift: cardLift, deckCenter: deck,
+                                            targetScale: 24 / max(1, cardLift.size.width)))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func liftChanged(_ event: CardLift, word: Word) {
+        var still = Transaction()
+        still.disablesAnimations = true
+        switch event {
+        case .began(let finger):
+            withTransaction(still) {
+                cardLift = CardLiftState(word: word, finger: finger, size: deckRestFrame.size)
+                liftT = 0
+                liftF = 0
+            }
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.3, bounce: 0)) { liftT = 1 }
+            liftTicks += 1
+            if collectWord == nil {
+                holdBookmark()
+                collectHeld = chromeAway
+                collectWord = word
+            }
+        case .moved(let finger):
+            guard cardLift != nil else { return }
+            withTransaction(still) { cardLift?.finger = finger }
+            hover(at: cardLift?.liftedCenter())
+        case .cancelled:
+            guard let id = cardLift?.id else { return }
+            collectDrop.hover = nil
+            collectWord = nil
+            withAnimation(.spring(duration: 0.3, bounce: 0), completionCriteria: .logicallyComplete) {
+                liftT = 0
+            } completion: {
+                if cardLift?.id == id { withTransaction(still) { cardLift = nil } }
+            }
+        case .ended(let finger):
+            guard let id = cardLift?.id else { return }
+            withTransaction(still) { cardLift?.finger = finger }
+            let row = cardLift.flatMap { collectDrop.target(at: $0.liftedCenter()) }
+            collectDrop.hover = nil
+            if let row, let frame = collectDrop.frames[row] {
+                withTransaction(still) { cardLift?.target = CGPoint(x: frame.minX + 28, y: frame.midY) }
+                collectDrop.dropped = row
+                collectDrop.drops += 1
+                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0),
+                              completionCriteria: .logicallyComplete) {
+                    liftF = 1
+                } completion: {
+                    if cardLift?.id == id { cardLift = nil }
+                }
+            } else {
+                withAnimation(.spring(duration: 0.45, bounce: 0), completionCriteria: .logicallyComplete) {
+                    liftT = 0
+                } completion: {
+                    if cardLift?.id == id { withTransaction(still) { cardLift = nil } }
+                }
+            }
+        }
+    }
+
+    private func hover(at point: CGPoint?) {
+        let row = point.flatMap { collectDrop.target(at: $0) }
+        guard row != collectDrop.hover else { return }
+        collectDrop.hover = row
+        if row != nil { liftHovers += 1 }
+    }
+
     private func collectPull(_ size: CGSize) -> CGFloat {
         let limit = cardHeight(size) * 0.6
         guard limit > 0 else { return 50 }
@@ -1221,7 +1328,7 @@ struct DeckView: View {
         let nudgeY = topBarFrame == .zero ? 0 : keyTarget.midY - topBarFrame.midY
         return ZStack {
             Text(scope?.title ?? "All words")
-                .font(.system(size: 20, weight: .bold))
+                .font(.system(size: WordFanOverlay.titleSize, weight: .bold))
                 .foregroundStyle(.ink)
                 .lineLimit(1)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { titleFrame = $0 }
@@ -1256,6 +1363,7 @@ struct DeckView: View {
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel(scope == nil ? "Menu" : "Back")
+                .modifier(FanKeyHidden(touch: wordTouch, early: true))
                 .offset(x: -nudgeX)
                 Spacer()
                 ZStack {
@@ -2200,7 +2308,11 @@ struct DeckView: View {
                     openStudyFan(.collection(c))
                 }
             case "menu": showCollections = true
-            case "collections": menuOnCollections = true; showCollections = true
+            case "collections": zoomOutToStack()
+            case "collectionsedit":
+                zoomOutToStack()
+                try? await Task.sleep(for: .seconds(1))
+                stack.editing = true
             case "collect": collectWord = words.first
             case "askdetail":
                 detailWord = words.first

@@ -148,21 +148,33 @@ nonisolated private func hex(_ v: UInt32) -> UIColor {
 }
 
 enum CollectionColor: String, CaseIterable, Identifiable {
-    case peach, butter, lime, mint, aqua, sky, periwinkle, lavender
+    case orange = "peach", yellow = "butter", green = "lime", teal = "mint"
+    case sky = "aqua", blue = "sky", violet = "periwinkle", stone = "lavender"
     var id: String { rawValue }
 
-    var title: String { rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .orange: "Orange"
+        case .yellow: "Yellow"
+        case .green: "Green"
+        case .teal: "Teal"
+        case .sky: "Sky"
+        case .blue: "Blue"
+        case .violet: "Violet"
+        case .stone: "Stone"
+        }
+    }
 
     private var tone: UInt32 {
         switch self {
-        case .peach: 0xFF8A4A
-        case .butter: 0xFFC61A
-        case .lime: 0x93DB1A
-        case .mint: 0x1FD18E
-        case .aqua: 0x1AC8D1
-        case .sky: 0x3DA0FF
-        case .periwinkle: 0x7381FF
-        case .lavender: 0xB06FF5
+        case .orange: 0xFF7A1A
+        case .yellow: 0xFFD21A
+        case .green: 0x34C759
+        case .teal: 0x00A99D
+        case .sky: 0x6CCFFF
+        case .blue: 0x2E5BFF
+        case .violet: 0xB455F0
+        case .stone: 0xA39E93
         }
     }
 
@@ -175,37 +187,27 @@ struct CollectionMark: View {
 
     var body: some View {
         let base = color.fill
-        let light = base.mix(with: .white, by: 0.66)
-        let middle = base.mix(with: .white, by: 0.12)
-        let deep = base.mix(with: .white, by: 0.1)
-        let pale = light.mix(with: .white, by: 0.4)
-        func sweep(_ from: Color, _ to: Color) -> LinearGradient {
-            LinearGradient(colors: [from, to], startPoint: .topLeading, endPoint: .bottomTrailing)
+        let light = base.mix(with: .white, by: 0.15)
+        let deep = base.mix(with: .black, by: 0.25)
+        let pale = light.mix(with: .white, by: 0.3)
+        func disc(_ from: Color, _ to: Color, _ diameter: CGFloat) -> some View {
+            let reach = (48 - diameter) / 2 / diameter
+            return Circle()
+                .fill(LinearGradient(colors: [from, to],
+                                     startPoint: UnitPoint(x: -reach, y: -reach),
+                                     endPoint: UnitPoint(x: 1 + reach, y: 1 + reach)))
+                .frame(width: size * diameter / 48, height: size * diameter / 48)
         }
         return ZStack {
-            Facet(corner: 0).fill(sweep(pale, light))
-            Facet(corner: 1).fill(sweep(light, middle))
-            Facet(corner: 2).fill(sweep(light, deep))
-            Facet(corner: 3).fill(sweep(light, middle))
+            disc(pale, light, Self.outer)
+            disc(light, deep, Self.core)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 
-    nonisolated private struct Facet: Shape {
-        let corner: Int
-        func path(in rect: CGRect) -> Path {
-            let c = CGPoint(x: 24, y: 24)
-            let tips = [CGPoint(x: 10, y: 24), CGPoint(x: 24, y: 4), CGPoint(x: 38, y: 24), CGPoint(x: 24, y: 44)]
-            var p = Path()
-            p.move(to: c)
-            p.addLine(to: tips[corner])
-            p.addLine(to: tips[(corner + 1) % 4])
-            p.closeSubpath()
-            return p.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY)
-                .scaledBy(x: rect.width / 48, y: rect.height / 48))
-        }
-    }
+    private static let outer: CGFloat = 38
+    private static let core: CGFloat = 28
 }
 
 @MainActor final class SpeakerDelegate: NSObject, AVSpeechSynthesizerDelegate {

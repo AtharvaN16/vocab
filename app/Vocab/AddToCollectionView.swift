@@ -11,6 +11,7 @@ struct AddToCollectionView: View {
     private enum Step { case pick, edit }
     @State private var step = Step.pick
     @State private var toggles = 0
+    @Environment(CollectDrop.self) private var drop: CollectDrop?
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -30,6 +31,11 @@ struct AddToCollectionView: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .animation(.spring(duration: 0.3, bounce: 0), value: step)
         .sensoryFeedback(.selection, trigger: toggles)
+        .onChange(of: drop?.drops) {
+            guard step == .pick, let id = drop?.dropped,
+                  let c = collections.first(where: { $0.persistentModelID == id }) else { return }
+            toggle(c)
+        }
         .task {
             WordCollection.ensureDefaults(in: context)
             #if DEBUG
@@ -69,8 +75,11 @@ struct AddToCollectionView: View {
                         .background(Theme.row, in: Self.rowShape)
                         .transaction { $0.animation = nil }
                     }
-                    .buttonStyle(PressStyle(pressedScale: 0.97))
+                    .buttonStyle(PressStyle(held: drop?.hover == c.persistentModelID, pressedScale: 0.97))
                     .accessibilityAddTraits(selected ? .isSelected : [])
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [drop, id = c.persistentModelID] in
+                        drop?.frames[id] = $0
+                    }
                 }
             }
             .padding(.horizontal, 16)
@@ -78,6 +87,8 @@ struct AddToCollectionView: View {
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [drop] in drop?.viewport = $0 }
+        .onDisappear { drop?.frames = [:]; drop?.viewport = .zero }
         .sheetEdgeFade { header }
     }
 

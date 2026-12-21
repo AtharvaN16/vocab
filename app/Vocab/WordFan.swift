@@ -25,6 +25,7 @@ final class WordFanTouch {
     var fan: WordFan?
     var holding = false
     var editing = false
+    @ObservationIgnored var keyboard: CGFloat = 0
     var editSeed: String?
     var editDirect = false
     var renaming = false
@@ -98,6 +99,7 @@ struct WordFanOverlay: View {
     @State private var keyboard: CGFloat = 0
     @State private var fieldReady = false
     @State private var titleWidth: CGFloat = 0
+    @State private var sortOpen = false
     @FocusState private var focused: Bool
     @Environment(\.pageCover) private var pageCover
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -105,8 +107,7 @@ struct WordFanOverlay: View {
     private static let font = Font.system(size: 22, weight: .semibold)
     private static let rowHeight: CGFloat = 44
     private static let key: CGFloat = 48
-    private static let titleSize: CGFloat = 24
-    private static let deckTitleSize: CGFloat = 20
+    static let titleSize: CGFloat = 24
     private static let gap: CGFloat = 8
     private static let edge: CGFloat = 24
 
@@ -148,7 +149,7 @@ struct WordFanOverlay: View {
     private var choosing: Bool { visible && fan.picked == nil && !touch.editing }
     private var barOn: Bool { visible && !touch.editing }
     private var isCollection: Bool { if case .collection = scope { true } else { false } }
-    private var keyOn: Bool { isCollection ? fan.shown : visible }
+    private var keyOn: Bool { isCollection || visible }
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
 
     private var shown: [Int] { results.shown }
@@ -189,6 +190,8 @@ struct WordFanOverlay: View {
                     .animation(Self.swap, value: editing)
                 title(maxWidth: fieldWidth - 40)
                     .position(titleMid)
+                sortKey
+                    .position(x: leftX, y: titleMid.y)
                 editKey
                     .position(x: keyX, y: titleMid.y)
                 counterStandIn
@@ -213,6 +216,8 @@ struct WordFanOverlay: View {
                 bottomRow(barWidth: barWidth)
                     .offset(x: left, y: rowMid - Self.key / 2 + lift)
                     .animation(.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500), value: lift)
+                FanSortMenu(scope: scope ?? .all, open: $sortOpen, size: box.size,
+                            top: titleMid.y + Self.key / 2 + 8, leading: leftX - Self.key / 2, picked: refresh)
                 ZStack(alignment: .topLeading) {
                     if editing {
                         FanEditor(scope: scope, seed: touch.editSeed, touch: touch,
@@ -237,7 +242,7 @@ struct WordFanOverlay: View {
         }
         .onChange(of: visible, initial: true) { _, v in
             withAnimation(.strongEaseOut(0.35)) { pageCover?(v ? .dim : nil) }
-            if !v { focused = false }
+            if !v { focused = false; sortOpen = false }
         }
         .onChange(of: touch.focusRequests) { focusField() }
         .onChange(of: fan.words) { _, words in results = Self.match(words, trimmed) }
@@ -249,7 +254,12 @@ struct WordFanOverlay: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
             guard let end = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-            keyboard = max(0, KeyWindow.metrics.size.height - end.minY)
+            let height = max(0, KeyWindow.metrics.size.height - end.minY)
+            touch.keyboard = height
+            if !touch.editing { keyboard = height }
+        }
+        .onChange(of: touch.editing) { _, on in
+            if !on { keyboard = touch.keyboard }
         }
         .background(FanTracker(touch: touch, move: { track($0, haptic: true) }, step: scrollStep))
         .sensoryFeedback(.impact(weight: .medium), trigger: appeared) { _, now in now }
@@ -300,10 +310,8 @@ struct WordFanOverlay: View {
             .font(.system(size: Self.titleSize, weight: .bold))
             .foregroundStyle(.ink)
             .lineLimit(1)
-            .frame(maxWidth: maxWidth)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { titleWidth = $0 }
-            .scaleEffect(visible ? 1 : Self.deckTitleSize / Self.titleSize)
-            .animation(.strongEaseOut(0.35), value: visible)
+            .frame(maxWidth: maxWidth)
             .opacity(touch.renaming ? 0 : 1)
             .allowsHitTesting(false)
             .accessibilityAddTraits(.isHeader)
@@ -319,13 +327,35 @@ struct WordFanOverlay: View {
             }
         }
         .buttonStyle(PressStyle())
-        .scaleEffect(keyOn || reduceMotion || isCollection ? 1 : 0.9)
+        .scaleEffect(keyOn || reduceMotion ? 1 : 0.9)
         .opacity(keyOn ? 1 : 0)
-        .animation(keyOn ? (isCollection ? nil : .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.12))
+        .animation(keyOn ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.12)
                    : .easeOut(duration: 0.12).delay(reduceMotion ? 0 : 0.04), value: keyOn)
-        .allowsHitTesting(choosing)
+        .allowsHitTesting(choosing && !sortOpen)
         .accessibilityHidden(editing)
         .accessibilityLabel("Edit words")
+    }
+
+    private var sortKey: some View {
+        Button {
+            withAnimation(reduceMotion ? .easeOut(duration: 0.15) : Self.swap) { sortOpen = true }
+        } label: {
+            CircleKey {
+                Image(systemName: "arrow.up.arrow.down")
+                    .font(.system(size: 17, weight: .black))
+                    .modifier(GlyphSwap(on: !editing, reduce: reduceMotion))
+                    .animation(Self.swap, value: editing)
+            }
+        }
+        .buttonStyle(PressStyle())
+        .scaleEffect(visible || reduceMotion ? 1 : 0.9)
+        .opacity(visible ? 1 : 0)
+        .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.12)
+                   : .easeOut(duration: 0.12).delay(reduceMotion ? 0 : 0.04), value: visible)
+        .allowsHitTesting(choosing)
+        .accessibilityHidden(editing)
+        .accessibilityLabel("Sort")
+        .accessibilityValue((scope ?? .all).sort.title)
     }
 
     private var counterStandIn: some View {
@@ -342,24 +372,18 @@ struct WordFanOverlay: View {
     private func bottomRow(barWidth: CGFloat) -> some View {
         HStack(spacing: Self.gap) {
             Button(action: close) {
-                ZStack {
-                    Circle().fill(Theme.control)
-                    PlusCloseGlyph(morph: 1)
-                        .foregroundStyle(Color.ink)
-                        .modifier(GlyphSwap(on: !editing, reduce: reduceMotion))
-                        .animation(Self.swap, value: editing)
-                }
-                .frame(width: Self.key, height: Self.key)
-                .contentShape(Circle())
+                CircleKey(inked: 1) { PlusCloseGlyph(morph: 1) }
             }
             .buttonStyle(PressStyle())
             .scaleEffect(visible || reduceMotion ? 1 : appeared ? 0.6 : 0.9)
             .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04)
                        : .strongEaseOut(0.2).delay(reduceMotion ? 0 : 0.04), value: visible)
-            .opacity(visible && !touch.renaming ? 1 : 0)
+            .opacity(visible ? 1 : 0)
             .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04)
                        : .easeOut(duration: 0.12).delay(reduceMotion ? 0 : 0.04), value: visible)
-            .animation(Self.swap, value: touch.renaming)
+            .scaleEffect(editing && !reduceMotion ? 0.9 : 1)
+            .opacity(editing ? 0 : 1)
+            .animation(editing ? Self.swap : .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04), value: editing)
             .allowsHitTesting(choosing)
             .accessibilityHidden(editing)
             .accessibilityLabel("Close")
@@ -425,7 +449,7 @@ struct WordFanOverlay: View {
                 }
             }
             .scrollTargetLayout()
-            .padding(.top, FanListMask.fadeTop)
+            .padding(.top, FanListMask.padTop)
             .padding(.bottom, FanListMask.padBottom)
             .frame(minHeight: height, alignment: .bottom)
         }
@@ -464,7 +488,7 @@ struct WordFanOverlay: View {
         let display = self.display
         let content = max(scroll.content, scroll.container)
         let lead = content - FanListMask.padBottom - CGFloat(max(display.count, 1)) * Self.rowHeight
-        let top = max(FanListMask.fadeTop, lead)
+        let top = max(FanListMask.padTop, lead)
         let k = Int(((y - listFrame.minY + scroll.offset - top) / Self.rowHeight).rounded(.down))
         return k >= 0 && k < display.count ? display[k] : nil
     }
@@ -586,7 +610,8 @@ private struct FanRow: View, Equatable {
 }
 
 struct FanListMask: View {
-    static let fadeTop: CGFloat = 116
+    static let fadeTop: CGFloat = 96
+    static let padTop: CGFloat = 56
     static let below: CGFloat = 16
     static let rest: CGFloat = 28
     static let under = Theme.headerKey + below

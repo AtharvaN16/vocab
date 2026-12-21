@@ -2,9 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct MenuView: View {
-    @Binding var selected: DeckScope?
-    var startOnCollections = false
-    var startOnEditCollections = false
+    var openCollections: () -> Void = {}
     var notify: (String) -> Void = { _ in }
 
     @Environment(\.modelContext) private var context
@@ -16,42 +14,33 @@ struct MenuView: View {
     @AppStorage(AIConfig.providerKey) private var aiProvider = Provider.openai.rawValue
     @AppStorage(AIConfig.revisionKey) private var aiRevision = 0
 
-    private enum Page { case menu, collections, editCollections, models }
+    private enum Page { case menu, models }
     @State private var catalog = ModelCatalog()
     @State private var modelQuery = ""
     @State private var page = Page.menu
     @AppStorage("speechAccent") private var speechAccentRaw = SpeechAccent.american.rawValue
     @AppStorage(WordPageStyle.key) private var wordPageRaw = WordPageStyle.standard
     @State private var picks = 0
-    @State private var holds = 0
     @Namespace private var segment
 
     var body: some View {
         ZStack(alignment: .top) {
             switch page {
             case .menu: menu.transition(.blurFade)
-            case .collections: collectionsPage.transition(.blurFade)
-            case .editCollections:
-                CollectionEditor { page = .collections }.transition(.blurFade)
             case .models: modelsPage.transition(.blurFade)
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .animation(.spring(duration: 0.3, bounce: 0), value: page)
         .sensoryFeedback(.selection, trigger: picks)
-        .sensoryFeedback(.impact(weight: .medium), trigger: holds)
-        .onAppear {
-            if startOnEditCollections { page = .editCollections } else if startOnCollections { page = .collections }
-        }
         .task { WordCollection.ensureDefaults(in: context) }
     }
 
     static let rowShape = AddToCollectionView.rowShape
-    static let tileShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
 
     private var menu: some View {
         sheetPage {
-            Button { page = .collections } label: {
+            Button(action: openCollections) {
                 MenuRow(title: "Collections", count: collections.count) {
                     SectionMotif(kind: .collections, size: 36).frame(width: 24, height: 24)
                 } trailing: { chevron }
@@ -102,38 +91,6 @@ struct MenuView: View {
                 .padding(.horizontal, 16)
         } header: {
             SheetHeader()
-        }
-    }
-
-    private var collectionsPage: some View {
-        sheetPage(spacing: 8) {
-            HStack(spacing: 8) {
-                tile(motif: .allWords, title: "All words", count: allWords.count) {
-                    show(.all)
-                }
-                if let favorites = collections.first(where: \.isFavorites) {
-                    tile(motif: .favorites, title: favorites.name, count: favorites.words.count) {
-                        show(.collection(favorites))
-                    }
-                }
-            }
-            .padding(.bottom, 12)
-            ForEach(collections.filter { !$0.isFavorites }) { c in
-                let empty = c.words.isEmpty
-                HoldButton(onTap: { if !empty { show(.collection(c)) } }, onHold: editFromHold) {
-                    MenuRow(title: c.name, count: c.words.count) {
-                        CollectionMark(color: c.color)
-                    } trailing: { chevron.opacity(empty ? 0 : 1) }
-                    .opacity(empty ? Self.emptyOpacity : 1)
-                    .background(Theme.row, in: Self.rowShape)
-                }
-                .accessibilityLabel("\(c.name), \(c.words.count) words")
-                .accessibilityAction(named: "Edit collections", editFromHold)
-            }
-        } header: {
-            SheetHeader(leading: .back, title: "Collections", onLeading: { page = .menu }) {
-                SheetIconButton(systemImage: "pencil", label: "Edit collections") { page = .editCollections }
-            }
         }
     }
 
@@ -213,40 +170,6 @@ struct MenuView: View {
             .font(.subheadline.weight(.semibold)).foregroundStyle(.ink4)
     }
 
-    private static let emptyOpacity = 0.4
-
-    private func tile(motif: SectionMotif.Kind, title: String, count: Int,
-                      action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 0) {
-                SectionMotif(kind: motif, size: 32)
-                Spacer(minLength: 12)
-                Text(title).font(.headline).foregroundStyle(.ink)
-                    .lineLimit(2).minimumScaleFactor(0.8)
-                Text("\(count) \(count == 1 ? "word" : "words")")
-                    .font(.subheadline).foregroundStyle(.ink3)
-                    .lineLimit(2).minimumScaleFactor(0.8)
-            }
-            .opacity(count == 0 ? Self.emptyOpacity : 1)
-            .padding(16)
-            .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
-            .background(Theme.row, in: Self.tileShape)
-            .contentShape(Self.tileShape)
-            .accessibilityElement(children: .combine)
-        }
-        .buttonStyle(PressStyle(pressedScale: 0.97))
-        .disabled(count == 0)
-    }
-
-    private func editFromHold() {
-        holds += 1
-        page = .editCollections
-    }
-
-    private func show(_ scope: DeckScope) {
-        selected = scope
-        dismiss()
-    }
 
     private func sheetPage<Content: View, Header: View>(spacing: CGFloat = 28,
                                                    @ViewBuilder _ content: () -> Content,
@@ -409,26 +332,6 @@ struct MenuView: View {
     private var keyFooter: String {
         let p = Provider(rawValue: aiProvider) ?? .openai
         return "Saved in this iPhone’s Keychain and sent only to \(p.title). Get a key at \(p.keyPage)."
-    }
-}
-
-private struct HoldButton<Label: View>: View {
-    let onTap: () -> Void
-    let onHold: () -> Void
-    @ViewBuilder var label: () -> Label
-    @State private var pressing = false
-
-    var body: some View {
-        label()
-            .scaleEffect(pressing ? 0.97 : 1)
-            .animation(.spring(duration: 0.2, bounce: 0), value: pressing)
-            .onTapGesture(perform: onTap)
-            .onLongPressGesture(minimumDuration: 0.4, maximumDistance: 12, perform: onHold) {
-                pressing = $0
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction(.default, onTap)
     }
 }
 
