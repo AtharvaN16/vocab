@@ -7,52 +7,78 @@ struct EdgePill: View {
     let card: CGRect
     @Binding var hold: CGFloat
     @Binding var scrub: CGFloat?
+    var peek: StackPeek? = nil
     var onPick: (Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pinned: CGFloat?
-    @State private var touchOffset: CGFloat?
+    @State private var touch: Touch?
+    @State private var arming: Task<Void, Never>?
     @State private var dent: CGFloat = 0
     @State private var pull: CGFloat = 0
+    @State private var lean: CGFloat = 0
+    @State private var click: CGFloat = 0
+    @State private var presses = 0
     @State private var trail = DentTrail()
+
+    private struct Touch {
+        var start: CGPoint
+        var last: CGPoint
+        var range: ClosedRange<CGFloat>
+        var offset: CGFloat = 0
+        var armed = false
+    }
 
     static let box: CGFloat = 260
     static let height: CGFloat = 60
     static let dot: CGFloat = 12
     static let rest: CGFloat = 7
     static let held: CGFloat = 38
-    static let strip: CGFloat = 44
+    static let strip: CGFloat = 24
     static let pullShift: CGFloat = 10
     static let rimInset: CGFloat = 3
     static let rimBlur: CGFloat = 5
     static let rimOpacity: Double = 0.075
+    static let armDistance: CGFloat = 6
+    static let armDelay: Duration = .milliseconds(150)
+    static let peekHold: CGFloat = 0.85
     private static let elastic: CGFloat = 0.2
+    private static let project: CGFloat = 0.18
     private static let space = "edgePill"
 
     var body: some View {
         GeometryReader { proxy in
             let origin = proxy.frame(in: .global).origin
             let range = range(origin)
-            let y = pinned ?? yAt(current, range)
+            let p = peek?.value ?? 0
+            let ahead = (p < 0 ? -1 : 1) * Self.ease(abs(p))
+            let y = pinned ?? yAt(CGFloat(current) + ahead, range)
             let gap = items.count > 1 ? (range.upperBound - range.lowerBound) / CGFloat(items.count - 1) : 0
             ZStack(alignment: .topLeading) {
                 if !reduceMotion {
-                    FluidDent(e: dent, pull: pull, target: y, low: 90, high: proxy.size.height - 90, trail: trail)
+                    FluidDent(e: dent, pull: pull, lean: lean, click: click, target: y,
+                              low: 90, high: proxy.size.height - 90, trail: trail)
                         .allowsHitTesting(false)
                 }
-                PillBody(g: hold, y: y, pull: pull, titles: items, widths: items.map(Self.labelWidth),
+                PillBody(g: max(hold, Self.peekHold * abs(p)), y: y, pull: pull, titles: items, widths: items.map(Self.labelWidth),
                          top: range.lowerBound, gap: gap, edge: proxy.size.width, reduce: reduceMotion)
-                    .animation(touchOffset == nil ? .spring(response: 0.3, dampingFraction: 0.9) : nil, value: current)
+                    .animation(touch == nil ? .spring(response: 0.3, dampingFraction: 0.9) : nil, value: current)
                     .allowsHitTesting(false)
                 strip(range, size: proxy.size)
             }
             .coordinateSpace(.named(Self.space))
         }
+        .sensoryFeedback(.impact(weight: .light), trigger: presses)
         .onChange(of: current) {
-            if touchOffset == nil, pinned != nil {
+            if touch == nil, pinned != nil {
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { pinned = nil }
             }
         }
+    }
+
+    private static func ease(_ t: CGFloat) -> CGFloat {
+        let c = min(1, max(0, t))
+        return c * c * (3 - 2 * c)
     }
 
     private func range(_ origin: CGPoint) -> ClosedRange<CGFloat> {
@@ -61,9 +87,9 @@ struct EdgePill: View {
         return top...bottom
     }
 
-    private func yAt(_ i: Int, _ r: ClosedRange<CGFloat>) -> CGFloat {
+    private func yAt(_ q: CGFloat, _ r: ClosedRange<CGFloat>) -> CGFloat {
         guard items.count > 1 else { return r.lowerBound }
-        return r.lowerBound + CGFloat(i) / CGFloat(items.count - 1) * (r.upperBound - r.lowerBound)
+        return r.lowerBound + q / CGFloat(items.count - 1) * (r.upperBound - r.lowerBound)
     }
 
     private func position(_ y: CGFloat, _ r: ClosedRange<CGFloat>) -> CGFloat {
@@ -94,8 +120,14 @@ struct EdgePill: View {
             .gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
                     .onChanged { v in
-                        if touchOffset == nil { press(at: v.startLocation.y, r) }
-                        drag(to: v.location.y, r)
+                        if touch == nil { begin(at: v.startLocation, r) }
+                        touch?.last = v.location
+                        guard let t = touch else { return }
+                        guard t.armed else {
+                            if hypot(v.location.x - t.start.x, v.location.y - t.start.y) > Self.armDistance { arm() }
+                            return
+                        }
+                        drag(to: v.location.y, velocity: v.velocity.height, r)
                         let reach = min(1, max(0, (size.width - Self.strip - v.location.x) / 140))
                         if abs(reach - pull) > 0.01 {
                             withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) { pull = reach }
@@ -115,37 +147,80 @@ struct EdgePill: View {
             }
     }
 
-    private func press(at fy: CGFloat, _ r: ClosedRange<CGFloat>) {
-        let y = pinned ?? yAt(current, r)
-        touchOffset = abs(fy - y) < 34 ? y - fy : 0
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) { hold = 1 }
-        withAnimation(.spring(response: 0.36, dampingFraction: 0.8).delay(0.05)) { dent = 1 }
+    private func begin(at p: CGPoint, _ r: ClosedRange<CGFloat>) {
+        touch = Touch(start: p, last: p, range: r)
+        arming?.cancel()
+        arming = Task { @MainActor in
+            try? await Task.sleep(for: Self.armDelay)
+            guard !Task.isCancelled else { return }
+            arm()
+        }
     }
 
-    private func drag(to fy: CGFloat, _ r: ClosedRange<CGFloat>) {
-        let y = band(fy + (touchOffset ?? 0), r)
+    private func arm() {
+        guard var t = touch, !t.armed else { return }
+        arming?.cancel()
+        let y = pinned ?? yAt(CGFloat(current), t.range)
+        t.offset = abs(t.start.y - y) < 34 ? y - t.start.y : 0
+        t.armed = true
+        touch = t
+        let lands = indexAt(min(max(band(t.last.y + t.offset, t.range), t.range.lowerBound), t.range.upperBound), t.range)
+        if lands == current { presses += 1 }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) { hold = 1 }
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.74).delay(0.05)) { dent = 1 }
+        drag(to: t.last.y, velocity: 0, t.range)
+    }
+
+    private func drag(to fy: CGFloat, velocity: CGFloat, _ r: ClosedRange<CGFloat>) {
+        let y = band(fy + (touch?.offset ?? 0), r)
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) { pinned = y }
         withAnimation(.interactiveSpring(response: 0.1, dampingFraction: 1)) { scrub = position(y, r) }
         let i = indexAt(min(max(y, r.lowerBound), r.upperBound), r)
-        if i != current { onPick(i) }
+        if i != current {
+            onPick(i)
+            tick()
+        }
+        let toward = min(1, max(-1, velocity / 600)) * 0.5
+        if abs(toward - lean) > 0.02 {
+            withAnimation(.spring(response: 0.45, dampingFraction: 1)) { lean = toward }
+        }
+    }
+
+    private func tick() {
+        guard !reduceMotion else { return }
+        withAnimation(.easeOut(duration: 0.05)) {
+            click = 0.35
+        } completion: {
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.7)) { click = 0 }
+        }
     }
 
     private func release(velocity: CGFloat, _ r: ClosedRange<CGFloat>) {
-        touchOffset = nil
+        arming?.cancel()
+        let armed = touch?.armed ?? false
+        touch = nil
+        guard armed else { return }
         if let y = pinned {
             let clamped = min(max(y, r.lowerBound), r.upperBound)
             let speed = clamped == y ? velocity : velocity * Self.elastic
-            let distance = yAt(current, r) - y
+            let gap = items.count > 1 ? (r.upperBound - r.lowerBound) / CGFloat(items.count - 1) : 0
+            let q = position(clamped, r) + (gap > 0 ? speed / gap * Self.project : 0)
+            let target = min(items.count - 1, max(0, Int(q.rounded())))
+            let distance = yAt(CGFloat(target), r) - y
             let rel = abs(distance) < 4 ? 0 : min(20, max(-20, speed / distance))
             withAnimation(.interpolatingSpring(duration: 0.3, bounce: 0.1, initialVelocity: rel)) { pinned = nil }
-            withAnimation(.interpolatingSpring(duration: 0.3, bounce: 0, initialVelocity: rel)) { scrub = nil }
+            withAnimation(.interpolatingSpring(duration: 0.3, bounce: 0, initialVelocity: rel)) {
+                if target != current { onPick(target) }
+                scrub = nil
+            }
         } else {
             scrub = nil
         }
-        withAnimation(.spring(response: 0.09, dampingFraction: 1)) { dent = 0 }
+        withAnimation(.spring(response: 0.2, dampingFraction: 1)) { dent = 0 }
         withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) { pull = 0 }
+        withAnimation(.spring(response: 0.45, dampingFraction: 1)) { lean = 0 }
         withAnimation(.spring(response: 0.3, dampingFraction: 0.95).delay(0.05)) { hold = 0 }
     }
 
@@ -269,24 +344,32 @@ private final class DentTrail {
     }
 }
 
+
 private struct FluidDent: View, Animatable {
     var e: CGFloat
     var pull: CGFloat
+    var lean: CGFloat
+    var click: CGFloat
     let target: CGFloat
     let low: CGFloat
     let high: CGFloat
     let trail: DentTrail
 
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(e, pull) }
-        set { e = newValue.first; pull = newValue.second }
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(AnimatablePair(e, pull), AnimatablePair(lean, click)) }
+        set {
+            e = newValue.first.first
+            pull = newValue.first.second
+            lean = newValue.second.first
+            click = newValue.second.second
+        }
     }
 
     var body: some View {
         TimelineView(.animation(paused: e <= 0.002 || trail.settled(at: target))) { context in
             let _ = trail.step(to: target, at: context.date, snap: e < 0.05)
             EdgeDent(y: min(max(trail.y, low), max(low, high)), e: e,
-                     stretch: min(1, max(-1, trail.velocity / 1400)), pull: pull)
+                     stretch: min(1, max(-1, trail.velocity / 1100 + lean)), pull: pull, click: click)
                 .fill(.black)
         }
     }
@@ -297,42 +380,35 @@ nonisolated private struct EdgeDent: Shape {
     let e: CGFloat
     let stretch: CGFloat
     let pull: CGFloat
+    let click: CGFloat
 
-    private static let depth: CGFloat = 18
-    private static let flat: CGFloat = 26
-    private static let falloff: CGFloat = 42
-    private static let wave: CGFloat = 80
+    private static let depth: CGFloat = 16
+    private static let grow: CGFloat = 40
+    private static let span: CGFloat = 64
+    private static let trailing: CGFloat = 0.3
+    private static let leading: CGFloat = 0.15
 
     func path(in rect: CGRect) -> Path {
         var p = Path()
         guard e > 0.002 else { return p }
         let ec = min(1, max(0, e))
-        let st = stretch
-        let d = Self.depth * e * (1 + 0.6 * pull) * (1 - 0.15 * abs(st))
-        let a = Self.flat * ec * (1 - 0.4 * abs(st))
-        let kk = min(1, max(0, (ec - 0.3) / 0.7))
-        let k = kk * kk * (3 - 2 * kk)
-        let lUp = Self.falloff * (1 + 1.1 * max(0, st) - 0.3 * max(0, -st))
-        let lDown = Self.falloff * (1 + 1.1 * max(0, -st) - 0.3 * max(0, st))
-        let spanUp = max(a + lUp, Self.wave * (1 - k) + (a + lUp) * k)
-        let spanDown = max(a + lDown, Self.wave * (1 - k) + (a + lDown) * k)
+        let d = Self.depth * e * (1 + 0.5 * pull) * (1 - 0.2 * click)
+        let half = (Self.grow * (1 - ec) + Self.span * ec) * (1 + 0.12 * click)
+        let s = abs(stretch)
+        let longer = half * (1 + Self.trailing * s)
+        let shorter = half * (1 - Self.leading * s)
+        let up = stretch > 0 ? longer : shorter
+        let down = stretch > 0 ? shorter : longer
         let x0 = rect.maxX
-        p.move(to: CGPoint(x: x0 + 1, y: y - spanUp))
-        var yy = y - spanUp
-        while yy <= y + spanDown + 0.01 {
-            let dy = abs(yy - y)
-            let wave = dy < Self.wave ? 0.5 * (1 + cos(.pi * dy / Self.wave)) : 0
-            let l = yy < y ? lUp : lDown
-            let z = dy - a
-            let soft: CGFloat
-            if z <= 0 { soft = 1 } else if z >= l { soft = 0 } else {
-                let t = z / l
-                soft = 1 - t * t * t * (t * (6 * t - 15) + 10)
-            }
-            p.addLine(to: CGPoint(x: x0 - d * (wave * (1 - k) + soft * k), y: yy))
+        p.move(to: CGPoint(x: x0 + 1, y: y - up))
+        var yy = y - up
+        while yy <= y + down + 0.01 {
+            let t = min(1, abs(yy - y) / (yy < y ? up : down))
+            let u = 1 - t * t * t
+            p.addLine(to: CGPoint(x: x0 - d * u * u, y: yy))
             yy += 1
         }
-        p.addLine(to: CGPoint(x: x0 + 1, y: y + spanDown))
+        p.addLine(to: CGPoint(x: x0 + 1, y: y + down))
         p.closeSubpath()
         return p
     }
