@@ -312,6 +312,7 @@ struct StackEditBar: View {
     let editing: Bool
     let newCollection: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var barWidth: CGFloat = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -379,23 +380,30 @@ struct StackEditBar: View {
             ForEach(all.indices, id: \.self) { i in
                 let color = all[i]
                 let on = i == chosen
-                Button {
-                    editor.recolor(c, to: color)
-                } label: {
-                    CollectionMark(color: color, size: Self.gem)
-                        .scaleEffect(on ? Self.chosenGrow : 1)
-                        .animation(move, value: on)
-                        .frame(width: Self.gem, height: Self.gem)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: Self.barHeight)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(PressStyle())
-                .accessibilityLabel(color.title)
-                .accessibilityAddTraits(on ? .isSelected : [])
+                CollectionMark(color: color, size: Self.gem)
+                    .scaleEffect(on ? Self.chosenGrow : 1)
+                    .animation(move, value: on)
+                    .frame(width: Self.gem, height: Self.gem)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: Self.barHeight)
+                    .accessibilityElement()
+                    .accessibilityLabel(color.title)
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityAction { editor.recolor(c, to: color) }
             }
         }
         .padding(.horizontal, Self.inset)
+        .contentShape(Rectangle())
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { v in
+                    guard barWidth > 0 else { return }
+                    let slot = (barWidth - Self.inset * 2) / CGFloat(all.count)
+                    let i = min(max(Int((v.location.x - Self.inset) / slot), 0), all.count - 1)
+                    editor.recolor(c, to: all[i])
+                }
+        )
         .background(alignment: .topLeading) {
             GeometryReader { g in
                 let slot = (g.size.width - Self.inset * 2) / CGFloat(all.count)
