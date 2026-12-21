@@ -291,7 +291,7 @@ struct StackFade: ViewModifier, Animatable {
 enum StackMetrics {
     static let tileHeight: CGFloat = 100
     static let tileGap: CGFloat = 10
-    static let listTop: CGFloat = 8 + IslandGeometry.headerHeight + 18
+    static let listTop: CGFloat = 8 + IslandGeometry.headerHeight + 34
     static let nameFont = Font.system(size: 17, weight: .semibold)
     static let countFont = Font.system(size: 17).monospacedDigit()
     static let fieldFont = Font.system(size: 20, weight: .semibold)
