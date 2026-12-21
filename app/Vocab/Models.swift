@@ -156,7 +156,7 @@ final class WordCollection {
     }
 
     var color: CollectionColor {
-        get { CollectionColor(rawValue: colorKey) ?? .peach }
+        get { CollectionColor(rawValue: colorKey) ?? .orange }
         set { colorKey = newValue.rawValue }
     }
 
@@ -180,7 +180,7 @@ final class WordCollection {
         let used = collections.compactMap { CollectionColor(rawValue: $0.colorKey) }
         return CollectionColor.allCases.min { a, b in
             used.count(where: { $0 == a }) < used.count(where: { $0 == b })
-        } ?? .peach
+        } ?? .orange
     }
 
     static func nextOrder(in context: ModelContext) -> Int {

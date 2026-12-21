@@ -305,6 +305,7 @@ struct StackEditBar: View {
     let editing: Bool
     let newCollection: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var ringSpace
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -369,17 +370,13 @@ struct StackEditBar: View {
             ForEach(CollectionColor.allCases) { color in
                 let on = c.color == color
                 Button {
-                    withAnimation(.snappy(duration: 0.25)) { editor.recolor(c, to: color) }
+                    withAnimation(reduceMotion ? .easeOut(duration: 0.15) : Self.glide) { editor.recolor(c, to: color) }
                 } label: {
                     CollectionMark(color: color, size: Self.gem)
                         .scaleEffect(on ? Self.chosenGrow : 1)
                         .frame(width: Self.gem, height: Self.gem)
-                        .overlay {
-                            Circle()
-                                .strokeBorder(Color.ink, lineWidth: 3)
-                                .frame(width: Self.ring, height: Self.ring)
-                                .scaleEffect(on || reduceMotion ? 1 : 0.8)
-                                .opacity(on ? 1 : 0)
+                        .background {
+                            if on { Color.clear.matchedGeometryEffect(id: Self.ringID, in: ringSpace) }
                         }
                         .frame(maxWidth: .infinity)
                         .frame(height: Self.barHeight)
@@ -391,9 +388,20 @@ struct StackEditBar: View {
             }
         }
         .padding(.horizontal, 18)
+        .background(alignment: .leading) {
+            Circle()
+                .strokeBorder(Color.ink, lineWidth: 3)
+                .frame(width: Self.ring, height: Self.ring)
+                .matchedGeometryEffect(id: Self.ringID, in: ringSpace, properties: .position, isSource: false)
+                .transaction { if reduceMotion { $0.animation = nil } }
+                .allowsHitTesting(false)
+        }
         .background(Theme.control, in: Capsule())
         .padding(.horizontal, -12)
     }
+
+    private static let ringID = "chosen-ring"
+    private static let glide = Animation.spring(duration: 0.32, bounce: 0.15)
 
     private static let gem: CGFloat = 24
     private static let chosenGrow: CGFloat = 1.15
