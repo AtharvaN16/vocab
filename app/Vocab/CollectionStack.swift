@@ -685,7 +685,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
     private var bar: some View {
         ZStack {
             Text("Collections")
-                .font(.system(size: 20, weight: .bold))
+                .font(.system(size: WordFanOverlay.titleSize, weight: .bold))
                 .foregroundStyle(Color.ink)
                 .lineLimit(1)
                 .padding(.horizontal, 60)
