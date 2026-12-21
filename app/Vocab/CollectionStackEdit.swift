@@ -424,7 +424,7 @@ struct StackEditBar: View {
     private static let glide = Animation.spring(duration: 0.32, bounce: 0.15)
 
     private static let gem: CGFloat = 24
-    private static let chosenGrow: CGFloat = 1.15
+    private static let chosenGrow: CGFloat = 1.6
     private static let ring: CGFloat = 48
     private static let barHeight: CGFloat = 68
 }
