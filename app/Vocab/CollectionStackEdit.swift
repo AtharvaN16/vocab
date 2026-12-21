@@ -408,7 +408,7 @@ struct StackEditBar: View {
             GeometryReader { g in
                 let slot = (g.size.width - Self.inset * 2) / CGFloat(all.count)
                 Circle()
-                    .strokeBorder(Color.ink, lineWidth: 3)
+                    .strokeBorder(Color.ink3, lineWidth: 3)
                     .frame(width: Self.ring, height: Self.ring)
                     .offset(x: Self.inset + slot * (CGFloat(chosen) + 0.5) - Self.ring / 2,
                             y: (g.size.height - Self.ring) / 2)
