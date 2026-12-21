@@ -4,6 +4,13 @@ enum SwipeDirection: Hashable {
     case left, right, up, down
 }
 
+enum CardLift {
+    case began(CGPoint)
+    case moved(CGPoint)
+    case ended(CGPoint)
+    case cancelled
+}
+
 @MainActor
 final class OffsetProbe {
     var value: CGSize = .zero
@@ -41,6 +48,8 @@ struct SwipeCard<Content: View>: View {
     var onHandOff: ((SwipeDirection, _ velocity: CGFloat) -> Void)? = nil
     var probe: OffsetProbe? = nil
     var suspended = false
+    var liftAt: CGFloat? = nil
+    var onLift: ((CardLift) -> Void)? = nil
     var onSwipe: (SwipeDirection) -> Void
     @ViewBuilder var content: () -> Content
 
@@ -58,6 +67,7 @@ struct SwipeCard<Content: View>: View {
     @State private var arms = 0
     @State private var dragging = false
     @State private var sidelined = false
+    @State private var lifted = false
     @GestureState private var touching = false
     private let holdDuration = 0.45
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -92,6 +102,10 @@ struct SwipeCard<Content: View>: View {
     }
 
     private func resetTracking() {
+        if lifted {
+            lifted = false
+            onLift?(.cancelled)
+        }
         cancelHold()
         pressed = false
         held = false
@@ -106,7 +120,7 @@ struct SwipeCard<Content: View>: View {
     }
 
     private func drag(in size: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: onTap == nil ? 8 : 0)
+        DragGesture(minimumDistance: onTap == nil ? 8 : 0, coordinateSpace: onLift == nil ? .local : .global)
             .updating($touching) { _, state, _ in state = true }
             .onChanged { value in
                 dragging = true
@@ -170,6 +184,17 @@ struct SwipeCard<Content: View>: View {
                 } else {
                     setArmed(false)
                 }
+                if let liftAt, let onLift, dir == .down, !parked {
+                    if !lifted, armed, raw > liftAt {
+                        lifted = true
+                        onLift(.began(value.location))
+                    } else if lifted, raw < liftAt - 40 {
+                        lifted = false
+                        onLift(.cancelled)
+                    } else if lifted {
+                        onLift(.moved(value.location))
+                    }
+                }
                 var tx = Transaction()
                 tx.disablesAnimations = true
                 let base = grabBase ?? .zero
@@ -190,6 +215,16 @@ struct SwipeCard<Content: View>: View {
                 let wasArmed = armed
                 defer { setArmed(false) }
                 if held { held = false; axis = nil; return }
+                if lifted {
+                    lifted = false
+                    axis = nil
+                    grabBase = nil
+                    onLift?(.ended(value.location))
+                    var still = Transaction()
+                    still.disablesAnimations = true
+                    withTransaction(still) { offset = .zero }
+                    return
+                }
                 if parked {
                     guard let base = parkedBase else {
                         let t = value.translation
