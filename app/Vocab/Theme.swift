@@ -6,6 +6,7 @@ enum Theme {
     nonisolated static let cardGrey: CGFloat = 0.13
     nonisolated static let controlGrey: CGFloat = 0.18
     static let page = grey(pageGrey)
+    static let wordPage = grey(0.098)
     static let card = grey(cardGrey)
     static let control = grey(controlGrey)
     static let outline = grey(0.18)

@@ -256,7 +256,7 @@ struct WordDetailView: View {
         .opacity(swapFade ? 0 : 1)
         .background {
             ZStack {
-                CardSurface().ignoresSafeArea()
+                Theme.wordPage.ignoresSafeArea()
                 if let glowRun { GenerateGlow(run: glowRun, anchor: glowAnchor).ignoresSafeArea() }
             }
         }
