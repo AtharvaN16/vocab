@@ -322,6 +322,7 @@ struct StackEditBar: View {
                         .transition(.blurFade)
                 } else if !editor.selection.isEmpty {
                     deleteButton
+                        .padding(.horizontal, Self.deleteInset)
                         .transition(.asymmetric(
                             insertion: .modifier(active: EditBarPop(on: false, reduce: reduceMotion),
                                                  identity: EditBarPop(on: true, reduce: reduceMotion))
@@ -421,6 +422,7 @@ struct StackEditBar: View {
     }
 
     private static let inset: CGFloat = 18
+    private static let deleteInset: CGFloat = (Theme.headerKey + 8) / 2 + 28
     private static let glide = Animation.spring(duration: 0.32, bounce: 0.15)
 
     private static let gem: CGFloat = 24

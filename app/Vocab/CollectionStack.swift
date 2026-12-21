@@ -359,12 +359,13 @@ struct StackPage<Face: View>: View {
             .task {
                 let args = ProcessInfo.processInfo.arguments
                 guard args.contains("-demoStackRename") || args.contains("-demoStackNew")
-                    || args.contains("-demoStackColour") else { return }
+                    || args.contains("-demoStackColour") || args.contains("-demoStackSelect") else { return }
                 while !zoom.editing { try? await Task.sleep(for: .milliseconds(100)) }
                 try? await Task.sleep(for: .milliseconds(600))
                 withAnimation(.spring(duration: 0.3, bounce: 0)) {
                     if args.contains("-demoStackNew") { editor.beginNaming() }
                     else if args.contains("-demoStackColour"), let c = editor.order.first { editor.toggleRecolor(c) }
+                    else if args.contains("-demoStackSelect"), let c = editor.order.first { editor.toggle(c) }
                     else if let c = editor.order.first { editor.beginRename(c) }
                 }
                 guard args.contains("-demoStackGlide"), let c = editor.order.first else { return }
