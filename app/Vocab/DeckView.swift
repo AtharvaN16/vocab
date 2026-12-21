@@ -1373,7 +1373,7 @@ struct DeckView: View {
                         .transition(.blurReplace)
                     } else {
                         Button(action: openSearch) {
-                            CircleKey(inked: 1, ink: .ink2) { PlusCloseGlyph(morph: 0) }
+                            CircleKey(inked: 1) { PlusCloseGlyph(morph: 0) }
                         }
                         .buttonStyle(PressStyle())
                         .accessibilityLabel("Add word")

@@ -622,13 +622,12 @@ private struct StripSwap<Sheet: View, Card: View>: View {
 
 struct CircleKey<Glyph: View>: View {
     var inked: CGFloat = 0
-    var ink: Color = .ink
     @ViewBuilder var glyph: () -> Glyph
 
     var body: some View {
         ZStack {
             Circle().fill(Theme.control)
-            if inked > 0 { Circle().fill(ink).opacity(inked) }
+            if inked > 0 { Circle().fill(Color.ink).opacity(inked) }
             glyph().foregroundStyle(inked > 0.5 ? Theme.page : Color.ink)
         }
         .frame(width: Theme.headerKey, height: Theme.headerKey)
@@ -677,7 +676,7 @@ private struct IslandKey: View, Animatable {
         let morph = window * window * (3 - 2 * window)
         let frame = geometry.closeFrame
         Button(action: close) {
-            CircleKey(inked: 1, ink: .ink2) { PlusCloseGlyph(morph: morph, reduceMotion: reduceMotion) }
+            CircleKey(inked: 1) { PlusCloseGlyph(morph: morph, reduceMotion: reduceMotion) }
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel("Close")
