@@ -107,6 +107,12 @@ struct DeckView: View {
     @State private var collectHeld: Double?
     @State private var collectHold: CollectHold?
     @State private var collectGone = false
+    @State private var collectDrop = CollectDrop()
+    @State private var cardLift: CardLiftState?
+    @State private var liftT: CGFloat = 0
+    @State private var liftF: CGFloat = 0
+    @State private var liftTicks = 0
+    @State private var liftHovers = 0
     @State private var toaster = Toaster()
     @State private var scopedWords = ScopedWords()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -188,7 +194,8 @@ struct DeckView: View {
         .onChange(of: searchQuestion) { _, q in
             if q != nil { searchSubject = nil }
         }
-        .bottomSheet(item: $collectWord, size: .tall) { AddToCollectionView(word: $0) }
+        .bottomSheet(item: $collectWord, size: .tall) { AddToCollectionView(word: $0).environment(collectDrop) }
+        .overlay { liftLayer }
         .bottomSheet(isPresented: $showCollections, size: .tall) {
             menuSheet
         }
@@ -283,7 +290,9 @@ struct DeckView: View {
                                   onLongPress: longPress,
                                   onHandOff: { dir, v in flip(dir, velocity: v, words: words, i: i, width: width) },
                                   probe: cardProbe,
-                                  suspended: stack.pinching) { dir in
+                                  suspended: stack.pinching,
+                                  liftAt: slides ? CardSlide.liftAt : nil,
+                                  onLift: slides ? { liftChanged($0, word: words[i]) } : nil) { dir in
                             handle(dir, words: words, i: i)
                         } content: {
                             face(words[i], flipped: flipped)
@@ -302,6 +311,9 @@ struct DeckView: View {
                         .accessibilityAction(named: "Collections") { if canStackPinch(words) { zoomOutToStack() } }
                         .frame(height: cardHeight(geo.size))
                         .opacity(dustHidden == words[i].persistentModelID || searchCardOut ? 0 : 1)
+                        .animation(.strongEaseOut(0.25)) {
+                            $0.opacity(cardLift?.word.persistentModelID == words[i].persistentModelID ? 0 : 1)
+                        }
                         .id(words[i].text)
                         .transition(.asymmetric(insertion: .rise(from: riseFrom, simple: riseSimple, delay: riseDelay,
                                                                  reduce: reduceMotion), removal: .identity))
@@ -1078,6 +1090,95 @@ struct DeckView: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
+    }
+
+    private var slides: Bool { CardSlide.enabled && study == nil }
+
+    private var liftLayer: some View {
+        ZStack { liftCard }
+            .sensoryFeedback(.impact(weight: .light), trigger: liftTicks)
+            .sensoryFeedback(.selection, trigger: liftHovers)
+    }
+
+    @ViewBuilder
+    private var liftCard: some View {
+        if let cardLift {
+            let rest = deckRestFrame
+            let deck = CGPoint(x: rest.midX, y: rest.midY + offset.height)
+            ZStack {
+                face(cardLift.word, flipped: flipped)
+                    .modifier(AskCardShade())
+                    .modifier(CardTilt(on: true))
+                    .modifier(LiftPlacement(t: liftT, f: liftF, lift: cardLift, deckCenter: deck,
+                                            targetScale: 24 / max(1, cardLift.size.width)))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func liftChanged(_ event: CardLift, word: Word) {
+        var still = Transaction()
+        still.disablesAnimations = true
+        switch event {
+        case .began(let finger):
+            withTransaction(still) {
+                cardLift = CardLiftState(word: word, finger: finger, size: deckRestFrame.size)
+                liftT = 0
+                liftF = 0
+            }
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.3, bounce: 0)) { liftT = 1 }
+            liftTicks += 1
+            if collectWord == nil {
+                holdBookmark()
+                collectHeld = chromeAway
+                collectWord = word
+            }
+        case .moved(let finger):
+            guard cardLift != nil else { return }
+            withTransaction(still) { cardLift?.finger = finger }
+            hover(at: cardLift?.liftedCenter())
+        case .cancelled:
+            guard let id = cardLift?.id else { return }
+            collectDrop.hover = nil
+            collectWord = nil
+            withAnimation(.spring(duration: 0.3, bounce: 0), completionCriteria: .logicallyComplete) {
+                liftT = 0
+            } completion: {
+                if cardLift?.id == id { withTransaction(still) { cardLift = nil } }
+            }
+        case .ended(let finger):
+            guard let id = cardLift?.id else { return }
+            withTransaction(still) { cardLift?.finger = finger }
+            let row = cardLift.flatMap { collectDrop.target(at: $0.liftedCenter()) }
+            collectDrop.hover = nil
+            if let row, let frame = collectDrop.frames[row] {
+                withTransaction(still) { cardLift?.target = CGPoint(x: frame.minX + 28, y: frame.midY) }
+                collectDrop.dropped = row
+                collectDrop.drops += 1
+                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0),
+                              completionCriteria: .logicallyComplete) {
+                    liftF = 1
+                } completion: {
+                    if cardLift?.id == id { cardLift = nil }
+                }
+            } else {
+                withAnimation(.spring(duration: 0.45, bounce: 0), completionCriteria: .logicallyComplete) {
+                    liftT = 0
+                } completion: {
+                    if cardLift?.id == id { withTransaction(still) { cardLift = nil } }
+                }
+            }
+        }
+    }
+
+    private func hover(at point: CGPoint?) {
+        let row = point.flatMap { collectDrop.target(at: $0) }
+        guard row != collectDrop.hover else { return }
+        collectDrop.hover = row
+        if row != nil { liftHovers += 1 }
     }
 
     private func collectPull(_ size: CGSize) -> CGFloat {
