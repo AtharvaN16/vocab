@@ -1138,7 +1138,7 @@ struct WordDetailView: View {
                 Self.hung(hangs, alignment: .center) {
                     HStack(spacing: 0) {
                         rowIcon("Edit", EditIcon()) { startRewrite(id, current) }
-                        rowIcon(label, TrashIcon(), action: onRemove)
+                        rowIcon(label, systemImage: "trash.fill", action: onRemove)
                         if id != Self.originRowID {
                             rowIcon("Rewrite with AI", systemImage: "arrow.clockwise") { openRedo(id, letter: letter, hangs: hangs, sub: sub) }
                         }

@@ -301,12 +301,15 @@ enum StackMetrics {
     static let tileGap: CGFloat = 10
     static let editRowHeight: CGFloat = 60
     static let editRowGap: CGFloat = 8
+    static let editNameFont = Font.headline
     static let editRowShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+    static let pickedFill = Theme.highlight
+    static let pickedStroke = Color.ink3
+    static let pickedStrokeWidth: CGFloat = 2
     static let listTop: CGFloat = 8 + IslandGeometry.headerHeight + 34
     static let nameFont = Font.system(size: 17, weight: .semibold)
     static let titleFont = Font.system(size: 20, weight: .semibold)
     static let countFont = Font.system(size: 17).monospacedDigit()
-    static let fieldFont = Font.system(size: 20, weight: .semibold)
     static let keyboardClear: CGFloat = 360
     static let recolorDim = 0.3
     static let recolorGrow: CGFloat = 1.35
@@ -515,8 +518,10 @@ private struct StackPageBody<Face: View>: View, Animatable {
         }
         .onChange(of: field) { _, f in
             guard f == nil else { return }
-            if editor.renaming != nil { editor.commitRename(); try? context.save() }
-            if editor.naming { editor.create(in: context) }
+            withAnimation(reduceMotion ? .easeOut(duration: 0.15) : StackEditControls.renameMotion) {
+                if editor.renaming != nil { editor.commitRename(); try? context.save() }
+                if editor.naming { editor.create(in: context) }
+            }
         }
         .sensoryFeedback(.selection, trigger: editor.recolors)
         .sensoryFeedback(.selection, trigger: editor.creates)
@@ -608,6 +613,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
         let quiet = editor.typing && !renamingThis
         let dimmed = editing ? quiet : tile.empty
         let tinted = editing && id != nil && editor.recoloring == id
+        let picked = editing && id.map { editor.selection.contains($0) } == true
         return ZStack(alignment: .leading) {
             Button { tap(tile) } label: {
                 ZStack {
@@ -627,12 +633,18 @@ private struct StackPageBody<Face: View>: View, Animatable {
                 .frame(maxWidth: .infinity)
                 .frame(height: editing ? StackMetrics.editRowHeight : StackMetrics.browseHeight)
                 .clipShape(editing ? StackMetrics.editRowShape : Theme.cardShape)
-                .background(editing ? Theme.row : StackMetrics.tray, in: editing ? StackMetrics.editRowShape : Theme.cardShape)
+                .background(editing ? (picked ? StackMetrics.pickedFill : Theme.row) : StackMetrics.tray,
+                            in: editing ? StackMetrics.editRowShape : Theme.cardShape)
+                .overlay {
+                    if picked {
+                        StackMetrics.editRowShape.strokeBorder(StackMetrics.pickedStroke, lineWidth: StackMetrics.pickedStrokeWidth)
+                    }
+                }
                 .contentShape(editing ? StackMetrics.editRowShape : Theme.cardShape)
             }
             .buttonStyle(PressStyle(pressedScale: editing ? 0.99 : 0.97))
             .disabled(dimmed)
-            .accessibilityAddTraits(editing && id.map { editor.selection.contains($0) } == true ? .isSelected : [])
+            .accessibilityAddTraits(picked ? .isSelected : [])
             if editing, let custom {
                 StackEditControls(collection: custom, editor: editor, focus: $field)
                     .transition(.blurFade)
@@ -650,8 +662,8 @@ private struct StackPageBody<Face: View>: View, Animatable {
         .offset(y: moving && !isLead ? neighbourShift(for: tile.lead) : 0)
         .opacity(moving ? (isLead ? 0 : cards) : 1)
         .transition(.blurFade)
-        .accessibilityAction(named: "Move up") { if editing, let custom { editor.move(custom, by: -1) } }
-        .accessibilityAction(named: "Move down") { if editing, let custom { editor.move(custom, by: 1) } }
+        .accessibilityAction(named: "Move up") { if editing, editor.selection.isEmpty, let custom { editor.move(custom, by: -1) } }
+        .accessibilityAction(named: "Move down") { if editing, editor.selection.isEmpty, let custom { editor.move(custom, by: 1) } }
     }
 
     private func tap(_ tile: StackTile) {
@@ -666,9 +678,9 @@ private struct StackPageBody<Face: View>: View, Animatable {
         let on = editor.selection.contains(c.persistentModelID)
         return HStack {
             Spacer(minLength: 0)
-            Image(systemName: "trash.fill")
-                .font(.body)
-                .foregroundStyle(on ? Theme.deleteSolid : Color.ink3)
+            Image(systemName: on ? "checkmark" : "trash.fill")
+                .font(.body.weight(on ? Theme.glyphWeight : .regular))
+                .foregroundStyle(on ? Color.ink : Color.ink3)
                 .frame(width: 44, height: 44)
         }
         .padding(.trailing, 4)
@@ -721,10 +733,12 @@ private struct StackPageBody<Face: View>: View, Animatable {
 
     private var bar: some View {
         ZStack {
-            Text("Collections")
+            Text(zoom.editing ? "Edit" : "Collections")
                 .font(.system(size: WordFanOverlay.titleSize, weight: .bold))
                 .foregroundStyle(Color.ink)
                 .lineLimit(1)
+                .contentTransition(.opacity)
+                .animation(.strongEaseOut(0.2), value: zoom.editing)
                 .padding(.horizontal, 60)
                 .accessibilityAddTraits(.isHeader)
             HStack {

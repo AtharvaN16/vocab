@@ -40,6 +40,8 @@ enum Theme {
     static let deleteInk = Color(uiColor: UIColor(red: 1, green: 0.482, blue: 0.447, alpha: 1))
     static let raisedTop = grey(0.25)
     static let raisedBottom = grey(0.19)
+    static let deleteRaisedTop = Color(uiColor: UIColor(red: 1, green: 0.34, blue: 0.3, alpha: 1))
+    static let deleteRaisedBottom = Color(uiColor: UIColor(red: 0.86, green: 0.21, blue: 0.18, alpha: 1))
     static let holdRing = Color(uiColor: .systemOrange)
     static let addKey = Color(uiColor: hex(0x1B4429))
     static let addTick = Color(uiColor: hex(0x5EE08A))
