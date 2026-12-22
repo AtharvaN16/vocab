@@ -127,6 +127,9 @@ struct CardStack<Card: View>: View {
     }
 
     private var below: CGFloat { max(1, height + 160) }
+    private static var shadowOpacity: Double { 0.35 }
+    private static var shadowRadius: CGFloat { 20 }
+    private static var shadowDrop: CGFloat { 10 }
     private static var follow: Animation { StackPose.follow }
     private static var commit: CGFloat { 90 }
     private static var project: CGFloat { 0.18 }
@@ -166,6 +169,7 @@ struct CardStack<Card: View>: View {
         let k = i - current
         return ZStack {
             Theme.cardShape.fill(Theme.card)
+                .shadow(color: .black.opacity(Self.shadowOpacity), radius: Self.shadowRadius, y: Self.shadowDrop)
             if k >= -1 && k <= 1 {
                 card(i, StackShift(motion: motion, index: i, current: k == 0))
                     .onPreferenceChange(CardScrollLimit.self) { value in
