@@ -213,8 +213,8 @@ struct WordDetailView: View {
         #if DEBUG
         .task { await demoEdit() }
         #endif
-        .toastHost(toaster)
         .pageOverlayHost()
+        .toastHost(toaster)
     }
 
     private func wordPage(_ list: [Chunk], _ index: Int) -> some View {

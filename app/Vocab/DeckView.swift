@@ -245,8 +245,8 @@ struct DeckView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { commitDeletes(now: true) } else { Task { await MeaningSorter.sweep(context) } }
         }
-        .toastHost(toaster)
         .pageOverlayHost()
+        .toastHost(toaster)
     }
 
     private func deck(words: [Word], i: Int) -> some View {
