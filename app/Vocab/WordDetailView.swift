@@ -257,7 +257,7 @@ struct WordDetailView: View {
         .opacity(swapFade ? 0 : 1)
         .background {
             ZStack {
-                Theme.page.ignoresSafeArea()
+                Theme.wordPage.ignoresSafeArea()
                 if let glowRun { GenerateGlow(run: glowRun, anchor: glowAnchor).ignoresSafeArea() }
             }
         }
@@ -760,8 +760,8 @@ struct WordDetailView: View {
                 ForEach(Array(defs.enumerated()), id: \.offset) { i, d in
                     Self.lettered(i) {
                         Text(d.capitalizedFirst)
-                            .font(Theme.cardTitleFont)
-                            .tracking(Theme.cardTitleTracking)
+                            .font(Theme.detailDefinitionFont)
+                            .tracking(Theme.definitionTracking)
                             .foregroundStyle(.inkBody)
                             .minimumScaleFactor(0.6)
                             .modifier(StreamIn(renderer: streamed(d.capitalizedFirst)))
@@ -799,8 +799,8 @@ struct WordDetailView: View {
 
     private func big(_ text: String, ink: AnyShapeStyle = AnyShapeStyle(Color.inkBody)) -> some View {
         Text(text)
-            .font(Theme.cardTitleFont)
-            .tracking(Theme.cardTitleTracking)
+            .font(Theme.detailDefinitionFont)
+            .tracking(Theme.definitionTracking)
             .foregroundStyle(ink)
             .minimumScaleFactor(0.6)
     }
@@ -1951,7 +1951,9 @@ struct WordDetailView: View {
     private func sectionLabel(_ text: String, motif: SectionMotif.Kind?) -> some View {
         HStack(spacing: 11) {
             if let motif { SectionMotif(kind: motif, size: 32, still: editing) }
-            FadedTitle(text: text)
+            Text(text)
+                .font(Theme.detailLabelFont)
+                .foregroundStyle(.ink2)
                 .accessibilityAddTraits(.isHeader)
         }
     }
@@ -1966,7 +1968,7 @@ struct WordDetailView: View {
         }
     }
 
-    private static let labelGap: CGFloat = 4
+    private static let labelGap: CGFloat = 28
     private static let sectionBarHeight: CGFloat = 40
 
     private func pageStack(_ list: [Chunk], _ index: Int) -> some View {
@@ -1988,11 +1990,7 @@ struct WordDetailView: View {
                 if n > 1 { pagedPage(list[i]) } else { page(list[i]) }
             }
         }
-        .background {
-            DeckStack(layers: min(2, list.count - 1 - index), lift: 0, hidden: focusing,
-                      reveal: .strongEaseOut(0.25), tilts: false)
-        }
-        .padding(.horizontal, -16)
+        .padding(.horizontal, -8)
         .padding(.bottom, Self.cardFoot)
         .onGeometryChange(for: CGRect.self) { g in
             let r = g.frame(in: .global)
@@ -2916,6 +2914,7 @@ private struct SectionCard<Content: View>: View {
     private static var footerGap: CGFloat { 14 }
     private var footerSpace: CGFloat { footer == nil ? 0 : footerHeight + Self.footerGap }
     private static var inset: CGFloat { 16 }
+    private var stackInset: CGFloat { shift == nil ? Self.inset : 32 }
     private static var top: CGFloat { 22 }
     private static var bottom: CGFloat { 16 }
 
@@ -2932,19 +2931,15 @@ private struct SectionCard<Content: View>: View {
             .overlay(alignment: .bottom) {
                 if let footer {
                     footer
-                        .padding(.horizontal, Self.inset)
+                        .padding(.horizontal, stackInset)
                         .padding(.bottom, Self.bottom)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
                 }
             }
             .background {
-                ZStack {
-                    Theme.card
-                    CardLightPool()
-                }
-                .clipShape(Theme.cardShape)
-                .fogged(fogged, pace)
-                .animation(pace.animation(fogged), value: fogged)
+                Theme.cardShape.fill(Theme.card)
+                    .fogged(fogged, pace)
+                    .animation(pace.animation(fogged), value: fogged)
             }
     }
 
@@ -2953,7 +2948,7 @@ private struct SectionCard<Content: View>: View {
             Color.clear
                 .overlay(alignment: .top) {
                     content
-                        .padding(.horizontal, Self.inset)
+                        .padding(.horizontal, stackInset)
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                         .fixedSize(horizontal: false, vertical: true)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
