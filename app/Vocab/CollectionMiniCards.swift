@@ -126,17 +126,24 @@ struct MiniFanView: View {
     var top = 0
     var fan = 0
     var hidesTop = false
+    var gather: CGFloat = 1
 
     var body: some View {
         let slots = minis.isEmpty ? StackMini.empty : minis
         let n = slots.count
         let step = MiniFan.width * MiniFan.step
+        let lead = min(max(top, 0), n - 1)
+        let home = MiniFan.center(of: lead, count: n, fan: fan)
+        let back = 1 - gather
         ZStack(alignment: .topLeading) {
             ForEach(0..<n, id: \.self) { i in
+                let own = MiniFan.center(of: i, count: n, fan: fan)
+                let tilt = MiniFan.tilt(i, of: n, fan: fan)
                 MiniCard(mini: slots[i])
-                    .rotationEffect(.degrees(MiniFan.tilt(i, of: n, fan: fan)))
-                    .offset(x: CGFloat(i) * step, y: MiniFan.drop(i, of: n, fan: fan))
-                    .opacity(hidesTop && i == top ? 0 : 1)
+                    .rotationEffect(.degrees(tilt + (MiniFan.tilt(lead, of: n, fan: fan) - tilt) * Double(back)))
+                    .offset(x: CGFloat(i) * step + (home.x - own.x) * back,
+                            y: MiniFan.drop(i, of: n, fan: fan) + (home.y - own.y) * back)
+                    .opacity(hidesTop && i == top ? 0 : i == lead || gather >= 1 ? 1 : StackZoom.window(0, 0.25, gather))
                     .zIndex(i == top ? Double(n) : Double(n - 1 - i))
             }
         }

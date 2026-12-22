@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinch polish</title>
+<style>
+  :root {
+    --page: #0f0f0f; --tray: #1b1b1b; --control: #2e2e2e;
+    --ink: #e0e0e0; --ink2: #bdbdbd; --ink3: #8f8f8f; --ink4: #666; --ink5: #424242;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--page); color: var(--ink); }
+  body { font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .app { display: grid; grid-template-columns: 210px 1fr 300px; gap: 28px; padding: 28px; min-height: 100vh; }
+  .col { display: flex; flex-direction: column; gap: 6px; }
+  h1 { font-size: 15px; font-weight: 600; color: var(--ink3); margin: 0 0 6px; }
+  h3 { font-size: 13px; font-weight: 600; color: var(--ink4); margin: 18px 0 4px; }
+  .item { all: unset; cursor: pointer; padding: 9px 14px; border-radius: 999px; color: var(--ink3); font-weight: 600; }
+  .item:hover { color: var(--ink2); }
+  .item[aria-pressed="true"] { background: var(--control); color: var(--ink); }
+  .item:focus-visible, .key:focus-visible, .pill button:focus-visible { outline: 2px solid var(--ink3); outline-offset: 2px; }
+  .key { all: unset; cursor: pointer; margin-top: 16px; text-align: center; padding: 12px 18px; border-radius: 999px; background: var(--ink); color: var(--page); font-weight: 600; }
+  details { margin-top: 22px; color: var(--ink3); }
+  summary { cursor: pointer; font-weight: 600; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "+ "; }
+  details[open] summary::before { content: "– "; }
+  details p, details li { font-size: 13px; color: var(--ink3); }
+  details ul { padding-left: 16px; margin: 8px 0 0; }
+  table { border-collapse: collapse; font-size: 12px; margin-top: 10px; width: 100%; }
+  th, td { text-align: left; padding: 5px 6px 5px 0; vertical-align: top; color: var(--ink3); }
+  th { color: var(--ink4); font-weight: 600; }
+  td:first-child { color: var(--ink2); }
+  code { font: 12px ui-monospace, Menlo, monospace; color: var(--ink2); }
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 14px; min-width: 0; }
+  .pill { display: inline-flex; background: var(--tray); border-radius: 999px; padding: 4px; gap: 2px; }
+  .pill button { all: unset; cursor: pointer; padding: 6px 14px; border-radius: 999px; color: var(--ink3); font-weight: 600; font-size: 14px; }
+  .pill button[aria-pressed="true"] { background: var(--control); color: var(--ink); }
+  .transport { display: flex; align-items: center; gap: 14px; width: min(760px, 100%); }
+  .round { all: unset; cursor: pointer; width: 44px; height: 44px; flex: none; border-radius: 999px; background: var(--ink); color: var(--page); display: grid; place-items: center; }
+  .round:focus-visible, input[type=range]:focus-visible { outline: 2px solid var(--ink3); outline-offset: 2px; }
+  .round svg { width: 16px; height: 16px; fill: currentColor; }
+  input[type=range] { flex: 1; min-width: 0; height: 44px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(to right, var(--ink2) var(--fill, 0%), var(--control) var(--fill, 0%)); }
+  input[type=range]::-moz-range-track { height: 6px; border-radius: 999px; background: var(--control); }
+  input[type=range]::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--ink2); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 999px; background: var(--ink); }
+  input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 999px; background: var(--ink); }
+  .time { font-variant-numeric: tabular-nums; color: var(--ink3); font-weight: 600; font-size: 14px; width: 70px; text-align: right; flex: none; }
+  .phones { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; width: 100%; }
+  figure { margin: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  figure[hidden] { display: none; }
+  figcaption { font-weight: 600; color: var(--ink3); font-size: 14px; }
+  .frame { border-radius: 28px; overflow: hidden; background: var(--page); box-shadow: 0 0 0 1px var(--ink5); }
+  video { display: block; width: 240px; height: auto; max-height: 70vh; object-fit: contain; }
+  .side h2 { font-size: 26px; font-weight: 700; margin: 0 0 4px; letter-spacing: -0.3px; }
+  .side .row { margin-top: 16px; }
+  .side .k { font-size: 13px; font-weight: 600; color: var(--ink4); }
+  .side .v { color: var(--ink2); margin-top: 2px; }
+  .note { margin-top: 20px; padding: 14px 16px; border-radius: 16px; background: var(--tray); }
+  .note .v { color: var(--ink); }
+  @media (max-width: 1100px) {
+    .app { grid-template-columns: 1fr; padding: 16px; gap: 20px; }
+    .list { flex-direction: row; flex-wrap: wrap; }
+    video { width: 30vw; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="col">
+    <h1>Pinch polish</h1>
+    <div class="col list" id="scripts"></div>
+    <button class="key" id="play">Replay</button>
+  </div>
+
+  <div class="stage">
+    <div class="phones">
+      <figure id="refFig"><figcaption>Reference</figcaption><div class="frame"><video id="r" muted playsinline preload="auto" src="collection-pinch-polish/ref/ref.mp4"></video></div></figure>
+      <figure><figcaption>Today</figcaption><div class="frame"><video id="a" muted playsinline preload="auto"></video></div></figure>
+      <figure><figcaption id="capB">Proposal</figcaption><div class="frame"><video id="b" muted playsinline preload="auto"></video></div></figure>
+    </div>
+    <div class="transport">
+      <button class="round" id="toggle" aria-label="Pause"><svg viewBox="0 0 16 16" id="icon"></svg></button>
+      <input type="range" id="scrub" min="0" max="1000" value="0" step="1" aria-label="Scrub">
+      <span class="time" id="time">0.00 s</span>
+    </div>
+    <div class="pill" id="speeds" role="group" aria-label="Speed"></div>
+  </div>
+
+  <div class="col side">
+    <div id="side"></div>
+    <details>
+      <summary>More</summary>
+      <h3>Timeline (pinch out; pinch back is the same in reverse)</h3>
+      <table>
+        <tr><th>Element</th><th>Role</th><th>Driven by</th><th>Relationship</th></tr>
+        <tr><td>Flying card</td><td>Lead</td><td>Finger, 1:1</td><td>—</td></tr>
+        <tr><td>Rows ±1</td><td>Support</td><td>Spring 0.22 s behind the card</td><td>Follow-through</td></tr>
+        <tr><td>Rows ±2, ±3</td><td>Support</td><td>0.25 s, 0.28 s</td><td>Ripple outward</td></tr>
+        <tr><td>Other 3 minis</td><td>Support</td><td>Spring 0.30 s, bouncier</td><td>Deal out as the card lands</td></tr>
+        <tr><td>Card light</td><td>Decoration</td><td>Pinch 0.15–0.75</td><td>Fades in place, no movement</td></tr>
+        <tr><td>Header ✕ Collections ✎</td><td>Decoration</td><td>Rows ±1</td><td>Arrives with the rows</td></tr>
+        <tr><td>Counter, Study</td><td>Static</td><td>Pinch 0–0.35</td><td>Fade out, as today</td></tr>
+      </table>
+      <h3>What doesn't move</h3>
+      <ul>
+        <li>Inside a row: the title, icon and minis move with the row. No stagger inside it.</li>
+        <li>The card light: it only fades. Moving light reads as a sweep.</li>
+        <li>Fan tilts: each row keeps its own fan from today.</li>
+      </ul>
+      <h3>Feel check on the phone</h3>
+      <ul>
+        <li>Pinch out, last 0.3 s: do the rows read as one wave or as a queue?</li>
+        <li>Pinch back halfway, then out again: nothing should jump.</li>
+      </ul>
+      <h3>Left out on purpose</h3>
+      <ul>
+        <li>The heavy smear mid-pinch in the reference. It's camera blur: the clip films a phone, and the fingers smear too.</li>
+        <li>The reference's coloured glows. Colour only carries meaning in Vocab, so the light stays neutral.</li>
+        <li>A card bounce on release. The card went only 0.8% past its slot, too small to see.</li>
+        <li>The title riding the card into its row. It has to cross the rows above, either over them (text on text, like B) or under them (the title gets cut). The row titles are already centred, so the fade stays.</li>
+      </ul>
+      <h3>Build notes</h3>
+      <ul>
+        <li><code>StackZoom</code>: add follower springs for rows, fan and light, stepped in <code>tick()</code>. The ticker must also run while the finger is down.</li>
+        <li>Past the end: use the rubber value above 1 that <code>change()</code> already makes, in <code>StackMorph.flight</code> and <code>tileShift</code>.</li>
+        <li>Reduce Motion: no followers and no squeeze.</li>
+      </ul>
+      <p>Rendered on the Mac from SwiftUI with Theme values, the real CollectionMark, and today's pinch maths from <code>CollectionStack.swift</code>. The deck chrome is a stand-in. The finger is scripted. These are not phone recordings. The reference clip stays local and is not committed.</p>
+    </details>
+  </div>
+</div>
+
+<script>
+const scripts = [
+  { id: "out", name: "Pinch out", ref: true },
+  { id: "past", name: "Pinch past the end", ref: true },
+  { id: "back", name: "Pinch back", ref: false },
+];
+const change = { id: "proposal" };
+const proposal = [
+  ["Past the end moves", "Keep pinching and the list shrinks up to 6% around your row. Let go and it springs back. Today the screen freezes."],
+  ["Rows follow through", "The rows trail the card by about 60 ms and settle after it lands, far rows a little later. Today everything stops on one frame."],
+  ["Gaps stay even", "Every gap opens and closes by the same amount, so rows never overlap. Keeps what you liked in A."],
+  ["Cards deal out", "The other 3 mini cards slide out from under the landing card into the fan, with a small bounce. Today they fade in place."],
+  ["Light stays", "The card's soft light moves into your row and stays. Today it vanishes when the card lands."],
+];
+
+const $ = (id) => document.getElementById(id);
+const r = $("r"), a = $("a"), b = $("b");
+let script = scripts[0], loopTimer = null;
+
+function vids() { return script.ref ? [r, a, b] : [a, b]; }
+
+function render() {
+  const el = $("scripts");
+  el.innerHTML = "";
+  for (const it of scripts) {
+    const btn = document.createElement("button");
+    btn.className = "item"; btn.textContent = it.name;
+    btn.setAttribute("aria-pressed", it === script);
+    btn.onclick = () => { script = it; render(); load(); };
+    el.append(btn);
+  }
+  $("refFig").hidden = !script.ref;
+  $("side").innerHTML = `<h2>Proposal</h2>` + proposal.map(([k, v]) =>
+    `<div class="row"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("") +
+    `<div class="note"><div class="v">Everything else stays as today: A tuned, row stays put, fan tilts, title fade.</div></div>`;
+}
+
+function load() {
+  clearTimeout(loopTimer);
+  const base = "collection-pinch-polish/vid/";
+  a.src = base + `${script.id}-today.mp4`;
+  b.src = base + `${script.id}-${change.id}.mp4`;
+  if (!script.ref) r.pause();
+  Promise.all(vids().map(v => new Promise(res => { if (v.readyState >= 3) res(); else v.addEventListener("canplay", res, { once: true }); })))
+    .then(play);
+}
+
+const speeds = [[1, "1×"], [0.5, "½×"], [0.25, "¼×"], [0.1, "⅒×"]];
+let rate = 0.5, playing = true, scrubbing = false;
+const PLAY = '<path d="M4 2.5v11l9.5-5.5z"/>', PAUSE = '<path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/>';
+
+function drawSpeeds() {
+  const el = $("speeds");
+  el.innerHTML = "";
+  for (const [x, label] of speeds) {
+    const btn = document.createElement("button");
+    btn.textContent = label; btn.setAttribute("aria-pressed", x === rate);
+    btn.onclick = () => { rate = x; for (const v of vids()) v.playbackRate = rate; drawSpeeds(); };
+    el.append(btn);
+  }
+}
+
+function setPlaying(on) {
+  playing = on;
+  $("icon").innerHTML = on ? PAUSE : PLAY;
+  $("toggle").setAttribute("aria-label", on ? "Pause" : "Play");
+  clearTimeout(loopTimer);
+  if (on) {
+    if (a.ended || a.currentTime >= (a.duration || 0) - 0.01) a.currentTime = 0;
+    for (const v of vids()) { v.playbackRate = rate; if (v !== a) v.currentTime = a.currentTime; v.play(); }
+  } else {
+    for (const v of [r, a, b]) v.pause();
+  }
+}
+
+function play() {
+  clearTimeout(loopTimer);
+  for (const v of vids()) { v.pause(); v.currentTime = 0; }
+  setPlaying(true);
+}
+
+function seek(frac) {
+  const t = frac * (a.duration || 0);
+  for (const v of vids()) v.currentTime = Math.min(t, v.duration || t);
+}
+
+function tick() {
+  if (!scrubbing && a.duration) {
+    const f = a.currentTime / a.duration;
+    $("scrub").value = Math.round(f * 1000);
+    $("scrub").style.setProperty("--fill", (f * 100) + "%");
+    $("time").textContent = a.currentTime.toFixed(2) + " s";
+    if (playing) for (const v of vids()) if (v !== a && Math.abs(v.currentTime - a.currentTime) > 0.04) v.currentTime = a.currentTime;
+  }
+  requestAnimationFrame(tick);
+}
+
+$("scrub").addEventListener("pointerdown", () => { scrubbing = true; if (playing) setPlaying(false); });
+$("scrub").addEventListener("input", (e) => {
+  const f = e.target.value / 1000;
+  e.target.style.setProperty("--fill", (f * 100) + "%");
+  if (playing) setPlaying(false);
+  seek(f);
+  $("time").textContent = (f * (a.duration || 0)).toFixed(2) + " s";
+});
+$("scrub").addEventListener("pointerup", () => { scrubbing = false; });
+$("scrub").addEventListener("change", () => { scrubbing = false; });
+$("toggle").onclick = () => setPlaying(!playing);
+document.addEventListener("keydown", (e) => {
+  if (e.key === " ") { e.preventDefault(); setPlaying(!playing); }
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    e.preventDefault();
+    if (playing) setPlaying(false);
+    const t = Math.min(Math.max(0, a.currentTime + (e.key === "ArrowRight" ? 1 : -1) / 60), a.duration || 0);
+    for (const v of vids()) v.currentTime = t;
+  }
+});
+
+a.addEventListener("ended", () => { if (playing) loopTimer = setTimeout(play, 900); });
+$("play").onclick = play;
+$("icon").innerHTML = PAUSE;
+drawSpeeds();
+requestAnimationFrame(tick);
+render(); load();
+</script>
+</body>
+</html>

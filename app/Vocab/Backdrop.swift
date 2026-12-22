@@ -92,6 +92,8 @@ extension EnvironmentValues {
     @Entry var pageCoverAmount: (@MainActor (Double) -> Void)? = nil
 
     @Entry var pageObscured = false
+
+    @Entry var cardLightShown: Double = 1
 }
 
 private struct PageObscured: ViewModifier {

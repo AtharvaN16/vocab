@@ -51,6 +51,7 @@ struct CardLightPool: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.pageObscured) private var obscured
+    @Environment(\.cardLightShown) private var shown
     @State private var following = false
     #if DEBUG
     @State private var tag = String(UUID().uuidString.prefix(4))
@@ -92,6 +93,7 @@ struct CardLightPool: View {
                                startPoint: from, endPoint: to),
                 lineWidth: 1)
         }
+        .opacity(shown)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         #if DEBUG

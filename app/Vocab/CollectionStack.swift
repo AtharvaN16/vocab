@@ -30,6 +30,8 @@ final class StackTicker: NSObject {
         self.onTick = onTick
     }
 
+    var running: Bool { link != nil }
+
     func start() {
         guard link == nil else { return }
         let link = CADisplayLink(target: self, selector: #selector(fire))
@@ -53,6 +55,8 @@ final class StackZoom {
     var lead: StackLead = .all
     var nudge: CGSize = .zero
     var editing = false
+    var rows: [CGFloat] = [0, 0, 0]
+    var dealt: CGFloat = 0
     private(set) var pinching = false
 
     @ObservationIgnored let slots = StackSlots()
@@ -62,6 +66,10 @@ final class StackZoom {
     @ObservationIgnored private var spring: Spring?
     @ObservationIgnored private var nudgeFrom: CGSize = .zero
     @ObservationIgnored private var nudgeStart: CFTimeInterval = 0
+    @ObservationIgnored private var rowsVelocity: [CGFloat] = [0, 0, 0]
+    @ObservationIgnored private var dealtVelocity: CGFloat = 0
+    @ObservationIgnored private var followedAt: CFTimeInterval = 0
+    @ObservationIgnored private var landing = false
     @ObservationIgnored private lazy var ticker = StackTicker { [weak self] in self?.tick() }
 
     static let pinchRange: CGFloat = 0.5
@@ -73,6 +81,17 @@ final class StackZoom {
     static let rowsPart: CGFloat = 140
     static let rowsCurve: CGFloat = 1.4
     static let barIn: ClosedRange<CGFloat> = 0.55...1
+    static let rowsLag: [Double] = [0.22, 0.25, 0.27]
+    static let rowsDamping: CGFloat = 0.75
+    static let dealLag: Double = 0.3
+    static let dealDamping: CGFloat = 0.72
+    static let dealIn: ClosedRange<CGFloat> = 0.25...0.75
+    static let squeezeDepth: CGFloat = 0.06
+    static let squeezeReach: CGFloat = 0.07
+    static let squeezeMost: CGFloat = 1.25
+    static let squeezeTilt: Double = 0.12
+    private static let followRest: CGFloat = 0.002
+    private static let followQuiet: CGFloat = 0.0001
     static let spring: Double = 0.34
     static let nudgeSpring: Double = 0.3
     private static let staleRelease: CFTimeInterval = 0.05
@@ -98,19 +117,20 @@ final class StackZoom {
     var isPinching: Bool { pinch != nil }
     var shown: Bool { active || progress > 0.001 }
     var settledOnStack: Bool { !active && progress >= 0.999 }
-    var settlingToStack: Bool { active && pinch == nil && spring?.target == 1 }
+    var settlingToStack: Bool { active && pinch == nil && heading == 1 }
+    private var heading: CGFloat? { spring?.target ?? (landing ? progress : nil) }
 
     func canOpen(_ tile: StackLead) -> Bool {
         guard !pinching else { return false }
         if !active { return progress >= 0.999 }
-        return spring?.target == 1 && progress > (tile == lead ? Self.cardsIn.upperBound : 0.9)
+        return heading == 1 && progress > (tile == lead ? Self.cardsIn.upperBound : 0.9)
     }
 
     func finish() {
-        guard active, pinch == nil, let s = spring else { return }
+        guard active, pinch == nil, let target = heading else { return }
         stopSpring()
-        set(s.target)
-        active = false
+        set(target)
+        land()
     }
 
     func prepare(lead: StackLead, card: CGRect, nudge: CGSize = .zero) {
@@ -126,6 +146,9 @@ final class StackZoom {
 
     func begin() {
         stopSpring()
+        landing = false
+        followedAt = CACurrentMediaTime()
+        ticker.start()
         let now = progress
         active = true
         pinch = Pinch(start: now, fromStack: now > 0.5, samples: [(CACurrentMediaTime(), now)])
@@ -167,12 +190,14 @@ final class StackZoom {
     }
 
     func settle(to target: CGFloat, velocity: CGFloat = 0, done: @escaping () -> Void = {}) {
-        if active, pinch == nil, spring?.target == target { return }
+        if active, pinch == nil, heading == target { return }
         let omega = 2 * Double.pi / Self.spring
         let remaining = target - progress
         let limit = CGFloat(omega * 0.9) * abs(remaining)
         let v = remaining * velocity > 0 ? max(-limit, min(limit, velocity)) : velocity
         active = true
+        landing = false
+        if !ticker.running { followedAt = CACurrentMediaTime() }
         spring = Spring(target: target, velocity: v, last: CACurrentMediaTime(), done: done)
         ticker.start()
     }
@@ -180,10 +205,20 @@ final class StackZoom {
     private func tick() {
         let now = CACurrentMediaTime()
         stepNudge(now)
-        guard var s = spring else {
-            if nudge == .zero { ticker.stop() }
-            return
+        stepSpring(now)
+        stepFollowers(now)
+        if landing, followersRest {
+            let done = landed
+            land()
+            done?()
         }
+        if spring == nil, pinch == nil, !landing, nudge == .zero { ticker.stop() }
+    }
+
+    @ObservationIgnored private var landed: (() -> Void)?
+
+    private func stepSpring(_ now: CFTimeInterval) {
+        guard var s = spring else { return }
         let dt = min(0.05, now - s.last)
         s.last = now
         let omega = CGFloat(2 * Double.pi / Self.spring)
@@ -198,8 +233,13 @@ final class StackZoom {
         if abs(x - s.target) < 0.0005 && abs(s.velocity) < 0.01 {
             stopSpring()
             set(s.target)
-            active = false
-            s.done()
+            if s.target > 0.5 {
+                landing = true
+                landed = s.done
+            } else {
+                land()
+                s.done()
+            }
             return
         }
         spring = s
@@ -208,7 +248,61 @@ final class StackZoom {
 
     private func stopSpring() {
         spring = nil
-        if nudge == .zero { ticker.stop() }
+    }
+
+    private func land() {
+        landing = false
+        landed = nil
+        rowsVelocity = [0, 0, 0]
+        dealtVelocity = 0
+        setFollowers(Array(repeating: progress, count: 3), Self.window(Self.dealIn, clamped))
+        active = false
+    }
+
+    private var followersRest: Bool {
+        let goal = Self.window(Self.dealIn, clamped)
+        let rest = Self.followRest
+        return abs(dealt - goal) < rest && abs(dealtVelocity) < rest * 10
+            && zip(rows, rowsVelocity).allSatisfy { abs($0 - progress) < rest && abs($1) < rest * 10 }
+    }
+
+    private func stepFollowers(_ now: CFTimeInterval) {
+        let dt = min(0.05, max(0, now - followedAt))
+        followedAt = now
+        guard dt > 0 else { return }
+        let steps = max(1, Int(ceil(dt / 0.004)))
+        let h = CGFloat(dt) / CGFloat(steps)
+        var r = rows, rv = rowsVelocity, d = dealt, dv = dealtVelocity
+        let goal = progress
+        let dealGoal = Self.window(Self.dealIn, clamped)
+        let dw = CGFloat(2 * Double.pi / Self.dealLag)
+        for _ in 0..<steps {
+            for i in r.indices {
+                let w = CGFloat(2 * Double.pi / Self.rowsLag[i])
+                rv[i] += (-w * w * (r[i] - goal) - 2 * Self.rowsDamping * w * rv[i]) * h
+                r[i] += rv[i] * h
+            }
+            dv += (-dw * dw * (d - dealGoal) - 2 * Self.dealDamping * dw * dv) * h
+            d += dv * h
+        }
+        rowsVelocity = rv
+        dealtVelocity = dv
+        setFollowers(r, d)
+    }
+
+    private func setFollowers(_ r: [CGFloat], _ d: CGFloat) {
+        let moved = abs(d - dealt) > Self.followQuiet || zip(r, rows).contains { abs($0 - $1) > Self.followQuiet }
+        guard moved else { return }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            rows = r
+            dealt = d
+        }
+    }
+
+    static func squeeze(_ x: CGFloat) -> CGFloat {
+        1 - squeezeDepth * min(max(x - 1, 0) / squeezeReach, squeezeMost)
     }
 
     private func stepNudge(_ now: CFTimeInterval) {
@@ -373,8 +467,22 @@ extension StackZoom {
 
     func tileShift(_ lead: StackLead) -> CGFloat {
         guard let frame = slots.frames[lead] else { return 0 }
-        let part = StackZoom.rowsPart * pow(1 - clamped, StackZoom.rowsCurve)
-        return frame.minY < leadSlot.minY ? -part : part
+        let dy = frame.midY - leadSlot.midY
+        let x = follower(dy)
+        let pitch = StackMetrics.browseHeight + StackMetrics.tileGap
+        let part = StackZoom.rowsPart / pitch * pow(1 - min(1, max(0, x)), StackZoom.rowsCurve)
+        return dy * part + dy * (StackZoom.squeeze(x) - 1)
+    }
+
+    func tileScale(_ lead: StackLead) -> CGFloat {
+        guard let frame = slots.frames[lead] else { return 1 }
+        return StackZoom.squeeze(follower(frame.midY - leadSlot.midY))
+    }
+
+    private func follower(_ dy: CGFloat) -> CGFloat {
+        let pitch = StackMetrics.browseHeight + StackMetrics.tileGap
+        let ring = Int((abs(dy) / pitch).rounded())
+        return rows[min(max(ring, 1), rows.count) - 1]
     }
 }
 
@@ -780,6 +888,7 @@ private struct StackTileZoom: ViewModifier {
         let moving = zoom.active && !reduceMotion
         let isLead = lead == zoom.lead
         content
+            .scaleEffect(moving && !isLead ? zoom.tileScale(lead) : 1)
             .offset(y: moving && !isLead ? zoom.tileShift(lead) : 0)
             .opacity(moving && isLead ? StackMetrics.hiddenButTappable : 1)
     }
@@ -825,7 +934,8 @@ private struct StackPageLook: ViewModifier {
     }
 
     private func barShown(_ pc: CGFloat) -> CGFloat {
-        reduceMotion ? pc : StackZoom.window(StackZoom.barIn.lowerBound, StackZoom.barIn.upperBound, pc)
+        let x = zoom.active ? min(1, max(0, zoom.rows[0])) : pc
+        return reduceMotion ? pc : StackZoom.window(StackZoom.barIn.lowerBound, StackZoom.barIn.upperBound, x)
     }
 }
 
@@ -856,9 +966,9 @@ private struct StackMorphLayer<Face: View>: View {
                         .modifier(StackMorphTray(zoom: zoom, range: StackZoom.cardsIn, origin: o))
                     StackTileTitle(tile: tile)
                         .modifier(StackMorphTray(zoom: zoom, range: StackZoom.titleIn, origin: o))
-                    MiniFanView(minis: tile.minis, top: tile.top, fan: tile.fan, hidesTop: true)
+                    MiniFanView(minis: tile.minis, top: tile.top, fan: tile.fan, hidesTop: true, gather: zoom.dealt)
                         .padding(.top, StackMetrics.cardsTop)
-                        .modifier(StackMorphTray(zoom: zoom, range: StackZoom.titleIn, origin: o))
+                        .modifier(StackMorphTray(zoom: zoom, range: nil, origin: o))
                 }
 
                 ZStack {
@@ -883,16 +993,17 @@ private struct StackMorphLayer<Face: View>: View {
 
 private struct StackMorphTray: ViewModifier {
     let zoom: StackZoom
-    let range: ClosedRange<CGFloat>
+    let range: ClosedRange<CGFloat>?
     let origin: CGPoint
 
     func body(content: Content) -> some View {
-        let t = StackZoom.window(range, zoom.clamped)
+        let t = range.map { StackZoom.window($0, zoom.clamped) } ?? 1
         let slot = zoom.leadSlot
         content
             .opacity(t)
             .blur(radius: StackBlur.radius(Backdrop.blur * (1 - t), shown: t))
             .frame(width: slot.width, height: slot.height, alignment: .top)
+            .scaleEffect(StackZoom.squeeze(zoom.progress))
             .position(x: slot.midX - origin.x, y: slot.midY - origin.y)
     }
 }
@@ -918,6 +1029,7 @@ private struct StackFaceLift: ViewModifier {
         content
             .frame(width: zoom.card.width, height: zoom.card.height)
             .overlay(Color.white.opacity(MiniFan.lift * lift))
+            .environment(\.cardLightShown, Double(1 - lift))
     }
 }
 
@@ -935,16 +1047,20 @@ private struct StackMorphFlight: ViewModifier {
         let grow = p < 0 ? 1 - p * 0.3 : 1
         let card = zoom.card.offsetBy(dx: zoom.nudge.width, dy: zoom.nudge.height)
         let flight = StackMorph.flight(progress: pc, card: card, rect: zoom.leadSlot, tile: tile)
+        let k = moving ? StackZoom.squeeze(p) : 1
+        let past = moving ? min(max(p - 1, 0) / StackZoom.squeezeReach, StackZoom.squeezeMost) : 0
+        let slot = CGPoint(x: zoom.leadSlot.midX, y: zoom.leadSlot.midY)
+        let center = CGPoint(x: slot.x + (flight.center.x - slot.x) * k, y: slot.y + (flight.center.y - slot.y) * k)
         content
             .frame(width: zoom.card.width, height: zoom.card.height)
             .compositingGroup()
-            .scaleEffect(x: flight.scale.width, y: flight.scale.height)
+            .scaleEffect(x: flight.scale.width * k, y: flight.scale.height * k)
             .modifier(LiftShadow(alpha: 0.35 * lift, radius: 1, y: 0.5))
             .modifier(LiftShadow(alpha: 0.5 * lift, radius: 7, y: 4))
-            .rotationEffect(.degrees(flight.angle))
+            .rotationEffect(.degrees(flight.angle * (1 + StackZoom.squeezeTilt * Double(past))))
             .modifier(StackTilt(amount: moving ? 1 - pc : 0))
             .scaleEffect(grow)
-            .position(x: flight.center.x - origin.x, y: flight.center.y - origin.y)
+            .position(x: center.x - origin.x, y: center.y - origin.y)
     }
 }
 
@@ -987,6 +1103,7 @@ struct StackPinch: UIGestureRecognizerRepresentable {
 
 enum StackMorph {
     static let shrinkCurve: CGFloat = 2.2
+    static let tiltIn: ClosedRange<CGFloat> = 0.4...1
 
     static func flight(progress p: CGFloat, card: CGRect, rect: CGRect, tile: StackTile?)
         -> (center: CGPoint, scale: CGSize, angle: Double) {
@@ -1001,7 +1118,7 @@ enum StackMorph {
         let center = CGPoint(x: home.x + (target.x - home.x) * q, y: home.y + (target.y - home.y) * q)
         let k = 1 + (MiniFan.width / card.width - 1) * q
         let scale = CGSize(width: k, height: k)
-        return (center, scale, MiniFan.tilt(i, of: n, fan: tile.fan) * Double(q))
+        return (center, scale, MiniFan.tilt(i, of: n, fan: tile.fan) * Double(StackZoom.window(tiltIn, p)))
     }
 }
 
