@@ -397,10 +397,11 @@ struct DeckView: View {
     }
 
     private func stackLayer(words: [Word], i: Int) -> some View {
-        StackPage(zoom: stack, current: StackLead(scope), allWords: allWords,
+        StackPage(zoom: stack, current: StackLead(scope), allWords: allWords, deck: words, index: i,
+                  cardWidth: cardArea.width,
                   layers: study == nil && !stackHidden && !words.isEmpty ? min(2, words.count - 1 - i) : 0,
                   open: zoomIntoDeck,
-                  close: { if stack.settledOnStack { zoomIntoDeck(StackLead(scope)) } },
+                  close: { if stack.settledOnStack || stack.settlingToStack { zoomIntoDeck(StackLead(scope)) } },
                   deleted: collectionsDeleted,
                   pinch: StackPinch(enabled: !stack.editing, began: { _ in stackPinchBegan() },
                                     changed: stack.change, ended: stackPinchEnded)) {
