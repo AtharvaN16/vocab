@@ -73,9 +73,9 @@ struct WordDetailView: View {
     @State private var edgeHold: CGFloat = 0
     @State private var stackFrame: CGRect = .zero
     @State private var meaningPage: [String: Int] = [:]
-    @State private var edgeScrub: CGFloat?
+    @State private var edgeScrub = EdgeScrub()
     @State private var edgePeek = StackPeek()
-    @State private var meaningDrag: CGFloat = 0
+    @State private var meaningDrag = MeaningDrag()
     @State private var meaningExit: CGFloat = 0
     private var usesStack: Bool { pageStyleRaw == WordPageStyle.stackEdge.rawValue && !editing }
     private var usesEdge: Bool { usesStack && !typingEntry }
@@ -154,7 +154,7 @@ struct WordDetailView: View {
         .overlay {
             if usesEdge && stackFrame.height > 0 {
                 EdgePill(items: list.map(\.title),
-                         current: index, card: stackFrame, hold: $edgeHold, scrub: $edgeScrub, peek: edgePeek,
+                         current: index, card: stackFrame, hold: $edgeHold, scrub: edgeScrub, peek: edgePeek,
                          motifs: list.map(Self.motif(for:))) { pickStacked($0) }
                     .ignoresSafeArea()
             }
@@ -1978,13 +1978,13 @@ struct WordDetailView: View {
 
     private func cardStack(_ list: [Chunk], _ index: Int) -> some View {
         let shown = list[index]
-        let pages = meanings(shown).count
+        let pages = meaningCount(shown)
         return CardStack(count: list.count, current: index, onPick: { pickStacked($0) }, paged: pages > 1,
                          scrub: usesEdge ? edgeScrub : nil, peek: usesEdge ? edgePeek : nil,
                          onSwipeX: { dragMeaning(shown.id, pages, $0) },
                          onSwipeXEnd: { endMeaning(shown.id, pages, $0, $1) },
                          onTap: { pickMeaning(shown.id, ((meaningPage[shown.id] ?? 0) + 1) % max(1, pages)) }) { i, shift in
-            let n = meanings(list[i]).count
+            let n = meaningCount(list[i])
             SectionCard(shift: shift, fogged: focusing, footer: n > 1 ? meaningFooter(list[i].id, n) : nil) {
                 if n > 1 { pagedPage(list[i]) } else { page(list[i]) }
             }
@@ -2006,6 +2006,14 @@ struct WordDetailView: View {
         .onChange(of: ai.values.contains(.working)) { _, working in trackGlow(working) }
     }
 
+    private func meaningCount(_ chunk: Chunk) -> Int {
+        switch chunk.kind {
+        case .definitions(let defs): defs.count
+        case .usage(let examples, _): examples.count
+        case .related, .origin: 0
+        }
+    }
+
     private func meanings(_ chunk: Chunk) -> [AnyView] {
         switch chunk.kind {
         case .definitions(let defs):
@@ -2025,7 +2033,7 @@ struct WordDetailView: View {
         return VStack(alignment: .leading, spacing: Self.labelGap) {
             sectionLabel(chunk.title, motif: usesStack ? nil : Self.motif(for: chunk))
                 .modifier(quiet(focusing))
-            MeaningPages(count: items.count, current: p, drag: chunk.id == currentID ? meaningDrag : 0,
+            MeaningPages(count: items.count, current: p, drag: chunk.id == currentID ? meaningDrag : nil,
                          exit: meaningExit) { items[$0] }
         }
         .modifier(quiet(focusing && typingSection != chunk.id))
@@ -2045,7 +2053,7 @@ struct WordDetailView: View {
         withAnimation(reduceMotion ? .strongEaseOut(0.2) : .drawer(0.26)) {
             meaningPage[id] = target
             meaningExit = abs(flung)
-            meaningDrag = 0
+            meaningDrag.value = 0
         }
     }
 
@@ -2054,7 +2062,7 @@ struct WordDetailView: View {
         let atEnd = (dx > 0 && p == 0) || (dx < 0 && p == count - 1)
         var still = Transaction()
         still.disablesAnimations = true
-        withTransaction(still) { meaningDrag = reduceMotion ? 0 : (atEnd ? dx * 0.2 : dx) }
+        withTransaction(still) { meaningDrag.value = reduceMotion ? 0 : (atEnd ? dx * 0.2 : dx) }
     }
 
     private func endMeaning(_ id: String, _ count: Int, _ dx: CGFloat, _ vx: CGFloat) {
@@ -2063,7 +2071,7 @@ struct WordDetailView: View {
         if (dx < -70 || vx < -500) && p < count - 1 { next += 1 }
         else if (dx > 70 || vx > 500) && p > 0 { next -= 1 }
         if next == p {
-            withAnimation(.strongEaseOut(0.2)) { meaningDrag = 0 }
+            withAnimation(.strongEaseOut(0.2)) { meaningDrag.value = 0 }
         } else {
             pickMeaning(id, next, flung: dx)
         }
@@ -2871,14 +2879,22 @@ private struct SmallAction: View {
     }
 }
 
+@Observable final class MeaningDrag {
+    var value: CGFloat = 0
+}
+
+@Observable private final class ScrollEdges {
+    var above: CGFloat = 0
+    var below: CGFloat = 0
+}
+
 private struct SectionCard<Content: View>: View {
     var scrollable = true
-    var shift: CGFloat? = nil
+    var shift: StackShift? = nil
     var fogged = false
     var footer: AnyView? = nil
     @ViewBuilder let content: Content
-    @State private var above: CGFloat = 0
-    @State private var below: CGFloat = 0
+    @State private var edges = ScrollEdges()
     @State private var height: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
@@ -2897,8 +2913,7 @@ private struct SectionCard<Content: View>: View {
     var body: some View {
         core
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            .modifier(CardFade(above: shift.map { max(0, -$0) } ?? above,
-                               below: shift.map { max(0, limit + $0) } ?? below,
+            .modifier(LiveFade(shift: shift, edges: edges, limit: limit,
                                footer: footer == nil ? 0 : footerSpace + Self.bottom))
             .overlay(alignment: .bottom) {
                 if let footer {
@@ -2930,7 +2945,7 @@ private struct SectionCard<Content: View>: View {
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                         .frame(maxWidth: .infinity, minHeight: fill, alignment: .topLeading)
                         .padding(.top, Self.top)
-                        .offset(y: shift)
+                        .modifier(ShiftOffset(shift: shift))
                 }
                 .preference(key: CardScrollLimit.self, value: limit)
         } else {
@@ -2950,10 +2965,32 @@ private struct SectionCard<Content: View>: View {
                 let below = g.contentSize.height + g.contentInsets.bottom - g.visibleRect.maxY
                 return Edges(above: (max(0, above) * 2).rounded() / 2, below: (max(0, below) * 2).rounded() / 2)
             } action: { _, e in
-                above = e.above
-                below = e.below
+                edges.above = e.above
+                edges.below = e.below
             }
         }
+    }
+}
+
+private struct ShiftOffset: ViewModifier {
+    let shift: StackShift
+
+    func body(content: Content) -> some View {
+        content.offset(y: shift.value)
+    }
+}
+
+private struct LiveFade: ViewModifier {
+    let shift: StackShift?
+    let edges: ScrollEdges
+    let limit: CGFloat
+    let footer: CGFloat
+
+    func body(content: Content) -> some View {
+        let s = shift?.value
+        content.modifier(CardFade(above: s.map { max(0, -$0) } ?? edges.above,
+                                  below: s.map { max(0, limit + $0) } ?? edges.below,
+                                  footer: footer))
     }
 }
 
@@ -2998,7 +3035,7 @@ private struct CardFade: ViewModifier, Animatable {
 private struct MeaningPages: View {
     let count: Int
     let current: Int
-    let drag: CGFloat
+    let drag: MeaningDrag?
     let exit: CGFloat
     let item: (Int) -> AnyView
 
@@ -3007,6 +3044,7 @@ private struct MeaningPages: View {
     private static let blur: CGFloat = 6
 
     var body: some View {
+        let drag = self.drag?.value ?? 0
         let away = max(Self.travel, exit + 24)
         let progress = min(1, abs(drag) / 200)
         ZStack(alignment: .topLeading) {

@@ -20,7 +20,20 @@ nonisolated enum SortRetry {
 }
 
 nonisolated enum WordForms {
+    nonisolated(unsafe) private static let compiled: NSCache<NSString, NSRegularExpression> = {
+        let cache = NSCache<NSString, NSRegularExpression>()
+        cache.countLimit = 256
+        return cache
+    }()
+
     static func regex(for word: String) -> NSRegularExpression? {
+        if let hit = compiled.object(forKey: word as NSString) { return hit }
+        guard let regex = compile(word) else { return nil }
+        compiled.setObject(regex, forKey: word as NSString)
+        return regex
+    }
+
+    private static func compile(_ word: String) -> NSRegularExpression? {
         let tokens = word.lowercased().split(whereSeparator: \.isWhitespace).map { "(?:" + forms(String($0)).joined(separator: "|") + ")" }
         guard !tokens.isEmpty else { return nil }
         return try? NSRegularExpression(pattern: "\\b" + tokens.joined(separator: "\\s+") + "\\b", options: .caseInsensitive)
