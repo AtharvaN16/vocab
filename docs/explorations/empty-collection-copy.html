@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Empty collection copy</title>
+<style>
+  :root { --page:#0f0f0f; --panel:#1b1b1b; --row:#232323; --ink:#e0e0e0; --ink2:#bdbdbd; --ink3:#8f8f8f; --ink4:#666; }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--foreground, var(--ink)); font:15px/1.4 -apple-system, system-ui, sans-serif; }
+  .wrap { display:flex; gap:24px; padding:8px 0; align-items:flex-start; flex-wrap:wrap; }
+  .side { width:100%; display:flex; flex-direction:column; gap:14px; }
+  .opts { display:flex; flex-wrap:wrap; gap:6px; }
+  .opts button { all:unset; cursor:pointer; padding:11px 16px; border-radius:14px; background:var(--row); color:var(--ink2); font-weight:600; }
+  .opts button.on { background:var(--ink); color:#111; }
+  .info { background:var(--panel); border-radius:18px; padding:16px 18px; }
+  .info h2 { margin:0 0 4px; font-size:18px; }
+  .info .idea { color:var(--ink3); margin:0 0 12px; }
+  .copy { display:flex; flex-direction:column; gap:8px; margin:0; padding:0; list-style:none; }
+  .copy li { display:flex; gap:10px; }
+  .copy .n { color:var(--ink4); width:14px; flex:none; }
+  .copy b { display:block; }
+  .copy span { color:var(--ink3); }
+  .copy .blank { color:var(--ink4); font-style:italic; }
+  .why { margin:12px 0 0; padding-left:18px; color:var(--ink2); }
+  .why li { margin:3px 0; }
+  details summary { cursor:pointer; color:var(--ink3); }
+  .dims { display:flex; gap:6px; margin-top:10px; }
+  .dims button { all:unset; cursor:pointer; padding:6px 12px; border-radius:999px; background:var(--row); color:var(--ink2); font-variant-numeric:tabular-nums; }
+  .dims button.on { background:var(--ink); color:#111; }
+  .phone { position:relative; width:375px; border-radius:44px; overflow:hidden; background:#0f0f0f; box-shadow:0 0 0 6px #1f1f1f; flex:none; }
+  .phone img.list { display:block; width:375px; }
+  .phone img.head { position:absolute; top:0; left:0; width:375px; }
+  .close { display:flex; flex-direction:column; gap:8px; }
+  .close { width:300px; } .close img { width:300px; max-width:100%; border-radius:24px; display:block; }
+  .close .cap { color:var(--ink4); font-size:13px; }
+  @media (max-width:720px) { .phone, .close, .close img { width:100%; } .phone img { width:100% !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="side">
+    <div class="opts" id="opts"></div>
+    <div class="info" id="info"></div>
+    <details>
+      <summary>More</summary>
+      <div class="dims" id="dims"></div>
+    </details>
+  </div>
+  <div class="phone"><div id="lists"><img class="list" data-k="picked-50" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/list-picked-50.jpg" alt=""><img class="list" data-k="picked-65" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/list-picked-65.jpg" alt=""><img class="list" data-k="picked-80" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/list-picked-80.jpg" alt=""><img class="list" data-k="picked-100" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/list-picked-100.jpg" alt=""><img class="list" data-k="blank-50" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/list-blank-50.jpg" alt=""><img class="list" data-k="blank-65" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/list-blank-65.jpg" alt=""><img class="list" data-k="blank-80" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/list-blank-80.jpg" alt=""><img class="list" data-k="blank-100" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/list-blank-100.jpg" alt=""></div><img class="head" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/header.png" alt=""></div>
+  <div class="close"><div id="closes"><img data-k="picked-50" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/close-picked-50.jpg" alt=""><img data-k="picked-65" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/close-picked-65.jpg" alt=""><img data-k="picked-80" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/close-picked-80.jpg" alt=""><img data-k="picked-100" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/close-picked-100.jpg" alt=""><img data-k="blank-50" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/close-blank-50.jpg" alt=""><img data-k="blank-65" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/close-blank-65.jpg" alt=""><img data-k="blank-80" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/close-blank-80.jpg" alt=""><img data-k="blank-100" src="/Users/atharvanayak/Developer/Vocab_Model/docs/explorations/empty-collection-copy/img/close-blank-100.jpg" alt=""></div><div class="cap">Close-up, same dim · real size is the Travel tile on the left</div></div>
+</div>
+<script>
+const O = [
+  { key:'picked', name:'Two cards', idea:'Your copy. Pull down matches the Gesture guide card word for word.',
+    cards:[['No words yet','Collection empty.'],['Pull down','On a card to add it to a collection.']],
+    why:['Gesture guide now says the same: Pull down · On a card to add it to a collection.'] },
+  { key:'blank', name:'Blank (on phone now)', idea:'No text. Three cards.',
+    cards:[null,null,null], why:['For comparison.'] },
+];
+const DIMS = [50, 65, 80, 100];
+let cur = 0, dim = 65;
+try { const s = JSON.parse(localStorage.getItem('ecc2') || '{}'); if (O[s.cur]) cur = s.cur; if (DIMS.includes(s.dim)) dim = s.dim; } catch (e) {}
+const $ = id => document.getElementById(id);
+function render() {
+  try { localStorage.setItem('ecc2', JSON.stringify({ cur, dim })); } catch (e) {}
+  const o = O[cur];
+  $('opts').innerHTML = O.map((x, i) => `<button class="${i === cur ? 'on' : ''}" data-i="${i}">${x.name}</button>`).join('');
+  $('info').innerHTML = `<h2>${o.name}</h2><p class="idea">${o.idea}</p><ul class="copy">${o.cards.map((c, i) =>
+    `<li><span class="n">${i + 1}</span>${c ? `<div><b>${c[0]}</b>${c[1] ? `<span>${c[1]}</span>` : ''}</div>` : '<div class="blank">blank</div>'}</li>`).join('')}</ul>
+    <ul class="why">${o.why.map(w => `<li>${w}</li>`).join('')}</ul>`;
+  $('dims').innerHTML = DIMS.map(d => `<button class="${d === dim ? 'on' : ''}" data-d="${d}">${d === 100 ? 'No dim' : d + '%'}</button>`).join('');
+  document.querySelectorAll('[data-k]').forEach(el => { el.style.display = el.dataset.k === `${o.key}-${dim}` ? 'block' : 'none'; });
+}
+$('opts').onclick = e => { const b = e.target.closest('button'); if (b) { cur = +b.dataset.i; render(); } };
+$('dims').onclick = e => { const b = e.target.closest('button'); if (b) { dim = +b.dataset.d; render(); } };
+render();
+</script>
+</body>
+</html>
