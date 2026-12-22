@@ -505,8 +505,15 @@ private struct IslandMorph: ViewModifier, Animatable {
         .clipShape(shape)
         .contentShape(shape)
         .background {
-            shape.fill(.black)
-                .shadow(color: .black.opacity(0.18 * min(1, max(0, p))), radius: 24, y: 8)
+            let landed = p > 0.95 && !closing
+            ZStack {
+                if landed {
+                    shape.fill(.black)
+                        .shadow(color: .black.opacity(0.18), radius: 24, y: 8)
+                        .transition(.opacity)
+                }
+            }
+            .animation(landed ? .timingCurve(0.23, 1, 0.32, 1, duration: 0.2) : nil, value: landed)
         }
         .modifier(Flattened(on: !g.hasIsland))
         .opacity(Double(exitOpacity(g, p)))

@@ -401,6 +401,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
     @State private var panDisabled = false
     @State private var locked = false
     @State private var closing: (travel: CGFloat, keyboard: CGFloat)?
+    @State private var held = false
     private let peek: CGFloat = 44
     private let gap: CGFloat = 12
 
@@ -418,7 +419,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .modifier(Fogged(p: progress, obscured: mounted))
+            .modifier(Fogged(p: progress, obscured: mounted, holdBlur: held))
         .overlay {
             Color.clear
                 .allowsHitTesting(false)
@@ -553,6 +554,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
         var tx = Transaction()
         tx.disablesAnimations = true
         withTransaction(tx) {
+            if !held { held = true }
             if t >= 0 {
                 y = t
             } else if parkable {
@@ -573,7 +575,10 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
             parked = true
         } else {
             withAnimation(.interpolatingSpring(duration: 0.4, bounce: 0,
-                                               initialVelocity: relative(v, to: 0))) { y = 0 }
+                                               initialVelocity: relative(v, to: 0))) {
+                y = 0
+                held = false
+            }
         }
     }
 
@@ -607,7 +612,10 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
         let v = releaseVelocity
         releaseVelocity = 0
         withAnimation(.interpolatingSpring(duration: 0.45, bounce: 0,
-                                           initialVelocity: relative(v, to: -parkDistance))) { y = -parkDistance }
+                                           initialVelocity: relative(v, to: -parkDistance))) {
+            y = -parkDistance
+            held = false
+        }
     }
 
     private func unpark() {
@@ -617,6 +625,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
         withAnimation(.interpolatingSpring(duration: 0.45, bounce: 0, initialVelocity: relative(v, to: 0)),
                       completionCriteria: .logicallyComplete) {
             y = 0
+            held = false
         } completion: {
             if !parked { keyboardFree = false }
         }
@@ -624,6 +633,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
 
     private func present() {
         closing = nil
+        held = false
         if mounted {
             withAnimation(.spring(duration: 0.35, bounce: 0)) { y = 0 }
             return
@@ -648,6 +658,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
         if parked { parked = false }
         withAnimation(animation, completionCriteria: .removed) {
             y = target
+            held = false
         } completion: {
             if !isPresented {
                 mounted = false

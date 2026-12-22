@@ -2992,12 +2992,15 @@ private struct PageGhostView: View, Animatable {
         let scale = w / max(screen.width, 1)
         let radius = Self.startRadius + (Self.endRadius - Self.startRadius) * p
         ZStack(alignment: .topLeading) {
-            Group {
+            ZStack(alignment: .topLeading) {
                 CardSurface()
+                    .frame(width: screen.width, height: screen.height)
                 CardLightPool(live: false)
+                    .frame(width: card.width, height: card.height)
+                    .scaleEffect(w / max(card.width, 1), anchor: .topLeading)
                     .opacity(p)
             }
-            .frame(width: w, height: h)
+            .frame(width: w, height: h, alignment: .topLeading)
             SnapshotHost(view: ghost.view)
                 .frame(width: screen.width, height: screen.height)
                 .scaleEffect(scale, anchor: .topLeading)
