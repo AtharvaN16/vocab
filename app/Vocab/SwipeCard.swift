@@ -402,7 +402,7 @@ extension View {
     func underCard(_ revealed: CGFloat, simple: Bool = false) -> some View {
         let p = min(1, max(0, revealed))
         let radius = simple ? 0 : 4 * (1 - p)
-        return blur(radius: radius < 0.25 ? 0 : radius)
+        return blur(radius: radius < 0.1 ? 0 : radius)
             .modifier(Veil(amount: Veil.amount(revealed: p)))
             .opacity(p <= 0 ? 0 : 1)
             .scaleEffect(0.94 + 0.06 * p)
