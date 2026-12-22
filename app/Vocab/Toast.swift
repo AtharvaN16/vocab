@@ -56,22 +56,13 @@ final class Toaster {
 
 extension View {
     func toastHost(_ toaster: Toaster) -> some View {
-        overlay(alignment: .top) { ToastSlot(toaster: toaster) }
-    }
-}
-
-private struct ToastSlot: View {
-    let toaster: Toaster
-
-    var body: some View {
-        ZStack(alignment: .top) {
+        overlay(alignment: .top) {
             if let toast = toaster.current {
                 ToastView(text: toast.text, undo: toast.undo) { toaster.dismiss() }
                     .id(toast.id)
                     .transition(.toast)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 
