@@ -603,23 +603,53 @@ private struct IslandFinish: View {
     }
 }
 
-enum KeyWindow {
-    private static weak var key: UIWindow?
+@Observable @MainActor
+final class WindowMetrics {
+    static let shared = WindowMetrics()
 
-    static var metrics: (insets: EdgeInsets, size: CGSize) {
-        guard let w = window else { return (EdgeInsets(), .zero) }
-        let i = w.safeAreaInsets
-        return (EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right), w.bounds.size)
+    var insets = EdgeInsets()
+    var size: CGSize = .zero
+
+    fileprivate func update(_ m: WindowMeasure) {
+        if insets != m.insets { insets = m.insets }
+        if size != m.size { size = m.size }
     }
 
-    private static var window: UIWindow? {
-        if let key, key.isKeyWindow { return key }
-        let windows = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-        guard let found = windows.first(where: \.isKeyWindow) else { return windows.first }
-        key = found
-        return found
+}
+
+private nonisolated struct WindowMeasure: Equatable, Sendable {
+    var insets: EdgeInsets
+    var size: CGSize
+}
+
+enum KeyWindow {
+    static var metrics: (insets: EdgeInsets, size: CGSize) {
+        let m = WindowMetrics.shared
+        return (m.insets, m.size)
+    }
+}
+
+private struct WindowMeasurer: ViewModifier {
+    func body(content: Content) -> some View {
+        ZStack {
+            Color.clear
+                .ignoresSafeArea(.keyboard)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .onGeometryChange(for: WindowMeasure.self) { proxy in
+                    let i = proxy.safeAreaInsets
+                    let f = proxy.frame(in: .global)
+                    return WindowMeasure(insets: i, size: CGSize(width: f.maxX + i.trailing,
+                                                                         height: f.maxY + i.bottom))
+                } action: { WindowMetrics.shared.update($0) }
+            content
+        }
+    }
+}
+
+extension View {
+    func measuresWindow() -> some View {
+        modifier(WindowMeasurer())
     }
 }
 

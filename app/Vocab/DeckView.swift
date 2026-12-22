@@ -59,7 +59,6 @@ struct DeckView: View {
     @State private var topBarFrame: CGRect = .zero
     @State private var keySlotX: CGFloat = 0
     @State private var studyKeyX: CGFloat = 0
-    @State private var keyTarget = IslandGeometry.current.closeFrame
     @State private var cardArea: CGRect = .zero
     @State private var askPullCloses = 0
     @State private var askFlightTask: Task<Void, Never>?
@@ -132,6 +131,8 @@ struct DeckView: View {
     }
 
     private var counterFrame: CGRect { marks.counter }
+
+    private var keyTarget: CGRect { IslandGeometry.current.closeFrame }
 
     private var words: [Word] {
         let words = study?.queue ?? scopedWords.words(in: scope ?? .all, from: allWords, reuse: drag.moving)
@@ -245,6 +246,7 @@ struct DeckView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { commitDeletes(now: true) } else { Task { await MeaningSorter.sweep(context) } }
         }
+        .pageOverlayHost()
     }
 
     private func deck(words: [Word], i: Int) -> some View {
@@ -1503,7 +1505,6 @@ struct DeckView: View {
         .animation(.spring(duration: 0.3, bounce: 0), value: scope)
         .offset(y: nudgeY)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { topBarFrame = $0 }
-        .onAppear { keyTarget = IslandGeometry.current.closeFrame }
     }
 
     private func studyCounterText(i: Int, count: Int) -> Text {

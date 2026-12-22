@@ -11,7 +11,7 @@ struct VocabApp: App {
 
     var body: some Scene {
         WindowGroup {
-            root.pageOverlayHost()
+            root.measuresWindow()
         }
         .modelContainer(VocabStore.container)
     }

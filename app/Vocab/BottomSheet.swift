@@ -668,14 +668,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
         }
     }
 
-    private static var window: (insets: EdgeInsets, size: CGSize) {
-        let windows = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-        guard let w = windows.first(where: \.isKeyWindow) ?? windows.first else { return (EdgeInsets(), .zero) }
-        let i = w.safeAreaInsets
-        return (EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right), w.bounds.size)
-    }
+    private static var window: (insets: EdgeInsets, size: CGSize) { KeyWindow.metrics }
 
     private func relative(_ velocity: CGFloat, to target: CGFloat) -> Double {
         let remaining = target - y
