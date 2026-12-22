@@ -40,6 +40,26 @@ private struct ScrollSpan: Equatable {
     var maxOffset: CGFloat { max(0, content - container) }
 }
 
+@Observable @MainActor
+private final class FanScroll {
+    var position: ScrollPosition
+
+    init(_ position: ScrollPosition) {
+        self.position = position
+    }
+}
+
+private struct FanResults {
+    let shown: [Int]
+    let display: [Int]
+    let slot: [Int: Int]?
+
+    func index(of j: Int) -> Int? {
+        if let slot { return slot[j] }
+        return j >= 0 && j < display.count ? j : nil
+    }
+}
+
 private final class FanGeometry {
     var scroll = ScrollSpan()
     var listFrame: CGRect = .zero
@@ -93,9 +113,9 @@ struct WordFanOverlay: View {
     let deleted: (Set<PersistentIdentifier>) -> Void
     @State private var appeared = false
     @State private var query = ""
-    @State private var position: ScrollPosition
+    @State private var scroll: FanScroll
     @State private var geo = FanGeometry()
-    @State private var results: Results
+    @State private var results: FanResults
     @State private var keyboard: CGFloat = 0
     @State private var fieldReady = false
     @State private var titleWidth: CGFloat = 0
@@ -104,7 +124,6 @@ struct WordFanOverlay: View {
     @Environment(\.pageCover) private var pageCover
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let font = Font.system(size: 22, weight: .semibold)
     private static let rowHeight: CGFloat = 44
     private static let key: CGFloat = 48
     static let titleSize: CGFloat = 24
@@ -121,19 +140,14 @@ struct WordFanOverlay: View {
         self.pick = pick
         self.refresh = refresh
         self.deleted = deleted
-        _position = State(initialValue: ScrollPosition(id: fan.current, anchor: UnitPoint(x: 0, y: 0.55)))
+        _scroll = State(initialValue: FanScroll(ScrollPosition(id: fan.current, anchor: UnitPoint(x: 0, y: 0.55))))
         _results = State(initialValue: Self.match(fan.words, ""))
     }
 
-    private struct Results {
-        let shown: [Int]
-        let display: [Int]
-    }
-
-    private static func match(_ words: [String], _ q: String) -> Results {
+    private static func match(_ words: [String], _ q: String) -> FanResults {
         guard !q.isEmpty else {
             let all = Array(words.indices)
-            return Results(shown: all, display: all)
+            return FanResults(shown: all, display: all, slot: nil)
         }
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
         var starts: [Int] = [], rest: [Int] = []
@@ -141,7 +155,9 @@ struct WordFanOverlay: View {
             if words[i].range(of: q, options: options.union(.anchored)) != nil { starts.append(i) } else { rest.append(i) }
         }
         let shown = starts + rest
-        return Results(shown: shown, display: shown.reversed())
+        let display = Array(shown.reversed())
+        let slot = Dictionary(uniqueKeysWithValues: display.enumerated().map { ($1, $0) })
+        return FanResults(shown: shown, display: display, slot: slot)
     }
 
     private var visible: Bool { appeared && fan.shown }
@@ -157,7 +173,6 @@ struct WordFanOverlay: View {
 
     var body: some View {
         let shown = results.shown
-        let display = results.display
         GeometryReader { geo in
             let box = geo.frame(in: .global)
             let rowMid = fan.anchor.midY - box.minY
@@ -183,7 +198,7 @@ struct WordFanOverlay: View {
                     }
                 }
                 .animation(.strongEaseOut(0.35), value: visible)
-                list(display, first: shown.first, height: listHeight)
+                list(first: shown.first, height: listHeight)
                     .frame(width: box.width, height: listHeight)
                     .offset(x: editing && !reduceMotion ? Self.editShift : 0, y: listTop)
                     .opacity(editing ? 0 : 1)
@@ -249,8 +264,8 @@ struct WordFanOverlay: View {
         .onChange(of: trimmed) { _, q in
             results = Self.match(fan.words, q)
             touch.hovered = nil
-            if q.isEmpty { position.scrollTo(id: fan.current, anchor: UnitPoint(x: 0, y: 0.55)) }
-            else { position.scrollTo(edge: .bottom) }
+            if q.isEmpty { scroll.position.scrollTo(id: fan.current, anchor: UnitPoint(x: 0, y: 0.55)) }
+            else { scroll.position.scrollTo(edge: .bottom) }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
             guard let end = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
@@ -291,7 +306,7 @@ struct WordFanOverlay: View {
         touch.editSeed = nil
         touch.renaming = false
         refresh()
-        if let y = touch.editEnd { position.scrollTo(y: y) }
+        if let y = touch.editEnd { scroll.position.scrollTo(y: y) }
         touch.editStart = nil
         touch.editEnd = nil
     }
@@ -432,54 +447,13 @@ struct WordFanOverlay: View {
         .allowsHitTesting(choosing)
     }
 
-    private func list(_ display: [Int], first: Int?, height: CGFloat) -> some View {
-        let below = Int(height * 0.45 / Self.rowHeight)
-        let anchor = (display.firstIndex(of: fan.current) ?? 0) + below
-        return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if display.isEmpty {
-                    Text("No words")
-                        .font(Self.font)
-                        .foregroundStyle(.ink5)
-                        .padding(.leading, Self.edge)
-                        .frame(height: Self.rowHeight)
-                }
-                ForEach(Array(display.enumerated()), id: \.element) { k, j in
-                    row(j, first: j == first && !trimmed.isEmpty, rank: max(0, anchor - k))
-                }
-            }
-            .scrollTargetLayout()
-            .padding(.top, FanListMask.padTop)
-            .padding(.bottom, FanListMask.padBottom)
-            .frame(minHeight: height, alignment: .bottom)
-        }
-        .scrollPosition($position, anchor: UnitPoint(x: 0, y: 0.55))
-        .scrollIndicators(.hidden)
-        .onScrollGeometryChange(for: ScrollSpan.self) { g in
-            ScrollSpan(offset: g.contentOffset.y + g.contentInsets.top, content: g.contentSize.height,
-                       container: g.containerSize.height)
-        } action: { [geo] _, s in
-            geo.scroll = s
-        }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [geo] in geo.listFrame = $0 }
-        .mask { FanListMask() }
-        .allowsHitTesting(choosing)
-    }
-
-    private func row(_ j: Int, first: Bool, rank: Int) -> some View {
-        let on = choosing || (visible && fan.picked == j)
-        let lit = touch.hovered == j
-        let anyLit = touch.hovered != nil
-        let bright = lit || fan.picked == j
-            || (!anyLit && fan.picked == nil && (trimmed.isEmpty ? j == fan.current : first))
-        let step = Double(min(rank, 8)) / 8
-        let delay = 0.06 + 0.12 * (1 - (1 - step) * (1 - step))
-        return FanRow(text: fan.words[j].capitalizedFirst, bright: bright, lit: lit, on: on,
-                      shown: on || reduceMotion, delay: reduceMotion ? 0 : delay,
-                      exit: fan.picked == nil ? 0.18 : 0.12, current: j == fan.current,
-                      action: { if choosing { pick(j) } }, hold: { startEdit(fan.words[j]) })
-            .equatable()
-            .id(j)
+    private func list(first: Int?, height: CGFloat) -> some View {
+        FanList(scroll: scroll, geo: geo, choosing: choosing,
+                rows: FanListRows(words: fan.words, results: results, first: first, current: fan.current,
+                                  picked: fan.picked, choosing: choosing, visible: visible,
+                                  searching: !trimmed.isEmpty, height: height,
+                                  below: Int(height * 0.45 / Self.rowHeight), touch: touch,
+                                  pick: pick, edit: { startEdit($0) }))
     }
 
     private func rowAt(_ y: CGFloat) -> Int? {
@@ -521,9 +495,117 @@ struct WordFanOverlay: View {
         guard speed != 0 else { return }
         let next = min(max(0, geo.scroll.offset + speed * dt), geo.scroll.maxOffset)
         guard next != geo.scroll.offset else { return }
-        position.scrollTo(y: next)
+        scroll.position.scrollTo(y: next)
         geo.scroll.offset = next
         track(touch.finger, haptic: false)
+    }
+}
+
+private struct FanList: View {
+    let scroll: FanScroll
+    let geo: FanGeometry
+    let choosing: Bool
+    let rows: FanListRows
+
+    var body: some View {
+        ScrollView {
+            rows.equatable()
+        }
+        .scrollPosition(Bindable(scroll).position, anchor: UnitPoint(x: 0, y: 0.55))
+        .scrollIndicators(.hidden)
+        .onScrollGeometryChange(for: ScrollSpan.self) { g in
+            ScrollSpan(offset: g.contentOffset.y + g.contentInsets.top, content: g.contentSize.height,
+                       container: g.containerSize.height)
+        } action: { [geo] _, s in
+            geo.scroll = s
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [geo] in geo.listFrame = $0 }
+        .mask { FanListMask() }
+        .allowsHitTesting(choosing)
+    }
+}
+
+private struct FanListRows: View, Equatable {
+    let words: [String]
+    let results: FanResults
+    let first: Int?
+    let current: Int
+    let picked: Int?
+    let choosing: Bool
+    let visible: Bool
+    let searching: Bool
+    let height: CGFloat
+    let below: Int
+    let touch: WordFanTouch
+    let pick: (Int) -> Void
+    let edit: (String) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let font = Font.system(size: 22, weight: .semibold)
+    private static let rowHeight: CGFloat = 44
+    private static let edge: CGFloat = 24
+
+    static func == (a: FanListRows, b: FanListRows) -> Bool {
+        a.words == b.words && a.results.display == b.results.display && a.first == b.first
+            && a.current == b.current && a.picked == b.picked && a.choosing == b.choosing && a.visible == b.visible
+            && a.searching == b.searching && a.height == b.height && a.below == b.below && a.touch === b.touch
+    }
+
+    var body: some View {
+        let display = results.display
+        let anchor = (results.index(of: current) ?? 0) + below
+        LazyVStack(alignment: .leading, spacing: 0) {
+            if display.isEmpty {
+                Text("No words")
+                    .font(Self.font)
+                    .foregroundStyle(.ink5)
+                    .padding(.leading, Self.edge)
+                    .frame(height: Self.rowHeight)
+            }
+            ForEach(display, id: \.self) { j in
+                row(j, rank: max(0, anchor - (results.index(of: j) ?? 0)))
+            }
+        }
+        .scrollTargetLayout()
+        .padding(.top, FanListMask.padTop)
+        .padding(.bottom, FanListMask.padBottom)
+        .frame(minHeight: height, alignment: .bottom)
+    }
+
+    private func row(_ j: Int, rank: Int) -> some View {
+        let on = choosing || (visible && picked == j)
+        let step = Double(min(rank, 8)) / 8
+        let delay = 0.06 + 0.12 * (1 - (1 - step) * (1 - step))
+        let choosing = choosing
+        return FanRowSlot(j: j, text: words[j].capitalizedFirst, touch: touch, picked: picked,
+                          rest: picked == nil && (searching ? j == first : j == current),
+                          on: on, shown: on || reduceMotion, delay: reduceMotion ? 0 : delay,
+                          exit: picked == nil ? 0.18 : 0.12, current: j == current,
+                          action: { if choosing { pick(j) } }, hold: { edit(words[j]) })
+            .id(j)
+    }
+}
+
+private struct FanRowSlot: View {
+    let j: Int
+    let text: String
+    let touch: WordFanTouch
+    let picked: Int?
+    let rest: Bool
+    let on: Bool
+    let shown: Bool
+    let delay: Double
+    let exit: Double
+    let current: Bool
+    let action: () -> Void
+    let hold: () -> Void
+
+    var body: some View {
+        let lit = touch.hovered == j
+        let anyLit = touch.hovered != nil
+        FanRow(text: text, bright: lit || picked == j || (!anyLit && rest), lit: lit, on: on,
+               shown: shown, delay: delay, exit: exit, current: current, action: action, hold: hold)
+            .equatable()
     }
 }
 
@@ -638,10 +720,24 @@ struct GlyphSwap: ViewModifier {
     var reduce = false
 
     func body(content: Content) -> some View {
+        content.modifier(GlyphSwapLook(t: on ? 1 : 0, reduce: reduce))
+    }
+}
+
+private struct GlyphSwapLook: ViewModifier, Animatable {
+    var t: CGFloat
+    let reduce: Bool
+
+    var animatableData: CGFloat {
+        get { t }
+        set { t = newValue }
+    }
+
+    func body(content: Content) -> some View {
         content
-            .scaleEffect(on || reduce ? 1 : 0.6)
-            .blur(radius: on || reduce ? 0 : 4)
-            .opacity(on ? 1 : 0)
+            .scaleEffect(reduce ? 1 : 0.6 + 0.4 * t)
+            .blur(radius: reduce ? 0 : StackBlur.radius(4 * (1 - t), shown: t))
+            .opacity(t)
     }
 }
 

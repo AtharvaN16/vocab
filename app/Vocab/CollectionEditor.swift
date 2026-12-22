@@ -181,7 +181,7 @@ struct CollectionEditor: View {
                     editRow(c)
                         .offset(y: lifted ? dragY : shift(for: i))
                         .scaleEffect(lifted ? 1.02 : 1)
-                        .shadow(color: .black.opacity(lifted ? 0.15 : 0), radius: 12, y: 4)
+                        .modifier(LiftShadow(alpha: lifted ? 0.15 : 0, radius: 12, y: 4))
                         .zIndex(lifted ? 1 : 0)
                 }
             }
