@@ -6,6 +6,7 @@ enum Theme {
     nonisolated static let cardGrey: CGFloat = 0.13
     nonisolated static let controlGrey: CGFloat = 0.18
     static let page = grey(pageGrey)
+    static let wordPage = grey(0.08)
     static let card = grey(cardGrey)
     static let control = grey(controlGrey)
     static let outline = grey(0.18)
@@ -73,9 +74,6 @@ enum Theme {
     static let detailWordSize: CGFloat = 40
     static let detailWordFont = Font.system(size: detailWordSize, weight: titleWeight)
     static let detailLabelFont = Font.system(size: 26, weight: .semibold)
-    static let cardTitleSize: CGFloat = 40
-    static let cardTitleTracking: CGFloat = -1
-    static let cardTitleFont = Font.system(size: cardTitleSize, weight: titleWeight)
     static let detailDefinitionFont = Font.system(size: 22, weight: .medium)
     static let labelFont = Font.system(size: 13, weight: .medium)
     static let pillFont = Font.system(size: 18, weight: .semibold)
@@ -84,36 +82,6 @@ enum Theme {
     static let actionShape = Capsule()
     static let cardActionShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
 
-}
-
-enum TitleFade {
-    nonisolated static let ink: CGFloat = 0.88
-    nonisolated static let top: CGFloat = 0.5
-    nonisolated static let bottom: CGFloat = 0.2
-
-    static func gradient(on ground: CGFloat) -> LinearGradient {
-        let a = ground + top * (ink - ground), b = ground + bottom * (ink - ground)
-        let stops = (0...10).map { i -> Gradient.Stop in
-            let t = CGFloat(i) / 10
-            let e = t * t * (3 - 2 * t)
-            return .init(color: Theme.grey(a + (b - a) * e), location: t)
-        }
-        return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
-    }
-}
-
-struct FadedTitle: View {
-    let text: String
-    var ground: CGFloat = Theme.cardGrey
-
-    var body: some View {
-        Text(text)
-            .font(Theme.cardTitleFont)
-            .tracking(Theme.cardTitleTracking)
-            .foregroundStyle(TitleFade.gradient(on: ground))
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-    }
 }
 
 struct CardSurface: View {

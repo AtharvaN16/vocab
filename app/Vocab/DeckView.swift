@@ -2988,7 +2988,6 @@ struct DeckStack: View {
     let lift: CGFloat
     let hidden: Bool
     let reveal: Animation
-    var tilts = true
 
     static let near = (inset: CGFloat(18), drop: CGFloat(11))
     static let far = (inset: CGFloat(36), drop: CGFloat(22))
@@ -3004,7 +3003,7 @@ struct DeckStack: View {
             if layers >= 2 { layer(Self.far, Theme.stackFar) }
             if layers >= 1 { layer(Self.near, Theme.stackNear) }
         }
-        .modifier(CardTilt(on: tilts))
+        .modifier(CardTilt(on: true))
         .offset(y: lift)
         .opacity(trackedOpacity)
         .opacity(hidden ? 0 : 1)
