@@ -447,3 +447,19 @@ private struct EditBarPop: ViewModifier {
             .opacity(on ? 1 : 0)
     }
 }
+
+struct LiftShadow: ViewModifier, Animatable {
+    var alpha: Double
+    let radius: CGFloat
+    let y: CGFloat
+
+    var animatableData: Double {
+        get { alpha }
+        set { alpha = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let on = alpha > 0
+        content.shadow(color: .black.opacity(alpha), radius: on ? radius : 0, y: on ? y : 0)
+    }
+}

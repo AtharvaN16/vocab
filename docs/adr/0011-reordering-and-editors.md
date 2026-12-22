@@ -14,6 +14,7 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 
 ### Reorder list
 
+- **Only the lifted row reads the finger's travel.** `dy` lives in `ReorderTravel`, read by that row's `ReorderOffset`, so a drag frame doesn't rebuild every row of the caller (perf pass, 2026-12-22). (`ReorderList`)
 - **Rows in edit mode keep roomy 24 pt gaps.** The edit list's default row spacing echoes the 32 pt between definitions outside edit mode, so switching into edit mode doesn't visibly cram the senses together; don't tighten it to a list-style 8 pt. (`ReorderList.spacing`)
 - **`onMove` is applied without animation by the caller.** The list rebases the held row's offset and glides it into its slot itself; if the caller wraps the move in `withAnimation`, the row animates twice and visibly jumps. VoiceOver's Move up / Move down call `onMove` directly, so callers must not animate there either. (`ReorderList.onMove`)
 - **The whole row lifts on a hold, not just its grip, except while it is being rewritten.** A hold anywhere on the row picks it up while the row's own buttons still take taps. The hold is disabled for the row in `focus`, because a hold inside its text field must place the cursor instead of lifting the row. (`ReorderList.hold(_:)`, `RowHold.enabled`)
@@ -26,6 +27,7 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **Collections reorder with a custom drag, not List's edit mode.** A custom drag lets the grip sit inside the full-width filled row (handle left, colour mark, name with dashed underline, trash right). (`CollectionEditor.editList`)
 - **The array never changes mid-drag.** The lifted row follows the finger by offset and the others shift a slot by offset, so each row (title included) moves as one piece; the array reorders on release in the same frame the offsets reset. (`CollectionEditor.editList`)
 - **The dragged row tracks the finger 1:1.** `dragY` is set in a transaction with animations disabled so no ambient animation lags it behind the finger; only the slot change (`dragTarget`) animates, over 0.2 s. (`CollectionEditor.dragHandle(for:)`)
+- **The lifted row's shadow is dropped at rest.** `LiftShadow` fades its opacity as before and sets radius and offset to 0 once clear, so resting rows carry no shadow (perf pass, 2026-12-22). (`CollectionEditor.editList`)
 - **On drop, reorder and rebase in one frame.** `drop` moves the array and subtracts the slots moved from `dragY` in one animation-free transaction, so nothing jumps, then springs the row into its slot (0.25 s) and lowers it (0.15 s). (`CollectionEditor.drop()`)
 
 ### Reordering

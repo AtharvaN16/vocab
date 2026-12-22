@@ -12,7 +12,7 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
 
     @State private var heights: [Item.ID: CGFloat] = [:]
     @State private var active: Item.ID?
-    @State private var dy: CGFloat = 0
+    @State private var travel = ReorderTravel()
     @State private var target = 0
     @State private var pickups = 0
     @State private var settles = 0
@@ -41,7 +41,7 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
                 .animation(pace.animation(quiet), value: quiet)
                 .scaleEffect(lifted && !reduceMotion ? 1.02 : 1)
                 .animation(.strongEaseOut(0.2), value: lifted)
-                .offset(y: lifted ? dy : make(way: i))
+                .modifier(ReorderOffset(travel: travel, lifted: lifted, rest: lifted ? 0 : make(way: i)))
                 .animation(lifted ? nil : Self.slide, value: target)
                 .zIndex(lifted || (quiet && item.id == focus) ? 1 : 0)
                 .accessibilityElement(children: .contain)
@@ -71,8 +71,8 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
             guard let from = items.firstIndex(where: { $0.id == item.id }) else { return }
             lift(item)
             guard active == item.id else { return }
-            dy = travel
-            target = landing(from: from, dy: dy)
+            self.travel.dy = travel
+            target = landing(from: from, dy: travel)
         }, onEnded: drop)
     }
 
@@ -82,11 +82,11 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
         if active != nil {
             var still = Transaction()
             still.disablesAnimations = true
-            withTransaction(still) { dy = 0 }
+            withTransaction(still) { travel.dy = 0 }
         }
         active = item.id
         target = from
-        dy = 0
+        travel.dy = 0
         dragging = true
         pickups += 1
     }
@@ -128,19 +128,34 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
             still.disablesAnimations = true
             withTransaction(still) {
                 onMove(a, t)
-                dy -= a < t ? passed : -passed
+                travel.dy -= a < t ? passed : -passed
             }
         }
         settles += 1
         let run = settles
-        withAnimation(Self.slide) { dy = 0 } completion: { if run == settles { reset() } }
+        withAnimation(Self.slide) { travel.dy = 0 } completion: { if run == settles { reset() } }
         dragging = false
     }
 
     private func reset() {
         active = nil
-        dy = 0
+        travel.dy = 0
         dragging = false
+    }
+}
+
+@Observable @MainActor
+private final class ReorderTravel {
+    var dy: CGFloat = 0
+}
+
+private struct ReorderOffset: ViewModifier {
+    let travel: ReorderTravel
+    let lifted: Bool
+    let rest: CGFloat
+
+    func body(content: Content) -> some View {
+        content.offset(y: lifted ? travel.dy : rest)
     }
 }
 
