@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pinch back — what the row does</title>
+<style>
+  :root { --k: 0.57; }
+  html, body { margin: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; color: var(--foreground, #eee); }
+  .wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 6px 0 10px; }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  button { font: 600 13px -apple-system, system-ui, sans-serif; color: #fff; background: rgb(46,46,46); border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+  button.on { background: #fff; color: #111; }
+  input[type=range] { width: 200px; accent-color: #fff; }
+  .pval { font: 500 12px ui-monospace, Menlo, monospace; opacity: .6; width: 52px; }
+  .phones { display: flex; gap: 14px; justify-content: center; }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .label { font: 600 13px -apple-system, system-ui, sans-serif; opacity: .85; }
+  .frame { width: calc(375px * var(--k)); height: calc(812px * var(--k)); border-radius: calc(46px * var(--k)); overflow: hidden; position: relative; box-shadow: 0 0 0 2px rgb(40,40,40); }
+  .screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--k)); transform-origin: 0 0; background: rgb(15,15,15); overflow: hidden; }
+  .abs { position: absolute; left: 0; top: 0; }
+  .tile { position: absolute; width: 327px; border-radius: 28px; background: rgb(27,27,27); }
+  .title { position: absolute; left: 0; display: flex; justify-content: center; align-items: center; gap: 8px; height: 24px; font: 600 20px/24px -apple-system, system-ui, sans-serif; white-space: nowrap; }
+  .title .n { color: #fff; } .title .c { color: rgb(102,102,102); margin-left: -2px; }
+  .ic { width: 24px; height: 24px; border-radius: 50%; flex: none; }
+  .fan { position: absolute; width: 214.8px; height: 84.4px; }
+  .mini { position: absolute; width: 60px; height: 84.37px; border-radius: 5.2px; overflow: hidden; background: rgb(53,53,53);
+          box-shadow: 0 .5px 1px rgba(0,0,0,.35), 0 4px 7px rgba(0,0,0,.5); }
+  .face { width: 325px; height: 457px; padding: 32px; box-sizing: border-box; transform-origin: 0 0; }
+  .mini .face { transform: scale(0.18462); }
+  .w { font: 800 44px/1.1 -apple-system, system-ui, sans-serif; letter-spacing: -0.6px; color: #fff; white-space: nowrap; margin-bottom: 20px; }
+  .m { font: 600 30px/1.22 -apple-system, system-ui, sans-serif; color: rgb(143,143,143); }
+  .box { position: absolute; border-radius: 28px; overflow: hidden; }
+  .layer { position: absolute; }
+  .flywrap { position: absolute; }
+  .fly { position: absolute; left: 0; top: 0; overflow: hidden; }
+  .chrome, .bar { position: absolute; left: 0; width: 375px; }
+  .key { position: absolute; width: 44px; height: 44px; border-radius: 50%; background: rgb(41,41,41); display: grid; place-items: center; color: #fff; font: 500 20px -apple-system, system-ui, sans-serif; }
+  .outline { position: absolute; border: 1.5px dashed rgba(255,210,80,.9); border-radius: 28px; pointer-events: none; display: none; }
+  .show-box .outline { display: block; }
+  .more { display: none; }
+  .more.open { display: flex; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="controls">
+    <button id="in">Pinch back</button>
+    <button id="out">Pinch out</button>
+    <input id="scrub" type="range" min="0" max="1" step="0.001" value="1">
+    <span class="pval" id="pv">p 1.00</span>
+    <button id="slow">Slow ×4</button>
+    <button id="moreBtn">More</button>
+  </div>
+  <div class="controls more" id="more">
+    <button id="fanSame" class="on">Fan: same</button>
+    <button id="fanRow">Fan: per row</button>
+    <button id="boxBtn">Show the box</button>
+  </div>
+  <div class="phones">
+    <div class="col"><div class="frame"><div class="screen" id="s0"></div></div><div class="label">Built now</div></div>
+    <div class="col"><div class="frame"><div class="screen" id="s1"></div></div><div class="label">Row stays put</div></div>
+    <div class="col"><div class="frame"><div class="screen" id="s2"></div></div><div class="label">Row hugs the card</div></div>
+  </div>
+</div>
+<script>
+const W = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const L = (a, b, t) => a + (b - a) * t;
+const grey = v => { const c = Math.round(Math.min(1, v) * 255); return `rgb(${c},${c},${c})`; };
+const BLUR = 8;
+
+const CARD = { x: 25, y: 160, w: 325, h: 457 };
+const MW = 60, MH = 60 * 457 / 325, STEP = 60 * 0.86;
+const TILE_H = 72 + MH + 34;
+const SLOT_Y = i => 130 + i * (TILE_H + 10);
+const LEAD = 2;
+const SLOT = { x: 24, y: SLOT_Y(LEAD), w: 327, h: TILE_H };
+const FAN_W = 3 * STEP + MW;
+const FANS = [
+  { t: [-7, 3, -2, 6], d: [4, -1, 1, 3] },
+  { t: [4, -5, 2, -3], d: [1, 3, -1, 2] },
+  { t: [-3, 6, -4, 2], d: [2, 0, 3, -1] },
+  { t: [5, -2, 4, -6], d: [0, 2, -1, 4] },
+  { t: [-5, 2, 5, -3], d: [3, 0, 1, 2] },
+];
+let perRow = false;
+const fanFor = i => perRow ? FANS[i % FANS.length] : FANS[0];
+
+const W_ = (w, m) => ({ w, m });
+const TILES = [
+  { name: 'All words', count: 412, icon: 'rgb(120,120,120)', minis: [W_('Abate','To become less intense'), W_('Belie','To give a false idea of'), W_('Cogent','Clear and convincing'), W_('Diatribe','A bitter verbal attack')] },
+  { name: 'Favorites', count: 38, icon: 'rgb(226,120,160)', minis: [W_('Halcyon','Calm and peaceful'), W_('Ineffable','Too great for words'), W_('Lissome','Thin and graceful'), W_('Petrichor','The smell after rain')] },
+  { name: 'GRE', count: 120, icon: 'rgb(90,170,160)', minis: [W_('Laconic','Using very few words'), W_('Lucid','Easy to understand'), W_('Maudlin','Tearfully sentimental'), W_('Mendacious','Not telling the truth')] },
+  { name: 'Literary', count: 64, icon: 'rgb(214,160,80)', minis: [W_('Elegiac','Sadly looking back'), W_('Lambent','Softly glowing'), W_('Sonorous','Deep and full in sound'), W_('Tenebrous','Dark and shadowy')] },
+  { name: 'Gesture guide', count: 6, icon: 'rgb(190,190,190)', minis: [W_('Swipe','Next card'), W_('Pinch','Collections'), W_('Hold','Add a word'), W_('Pull','Bookmark')] },
+];
+const CURRENT = TILES[LEAD].minis[0];
+
+const el = (cls, parent, html) => { const d = document.createElement('div'); if (cls) d.className = cls; if (html != null) d.innerHTML = html; if (parent) parent.appendChild(d); return d; };
+const faceHTML = m => `<div class="w">${m.w}</div><div class="m">${m.m}</div>`;
+
+function fanEl(minis, fan, parent) {
+  const f = el('fan', parent); const els = [];
+  minis.forEach((m, i) => {
+    const o = el('mini', f); el('face', o, faceHTML(m));
+    o.style.left = (i * STEP) + 'px'; o.style.top = fan.d[i] + 'px';
+    o.style.transform = `rotate(${fan.t[i]}deg)`; o.style.zIndex = 4 - i;
+    els.push(o);
+  });
+  return { f, els };
+}
+function titleEl(t, parent) {
+  const d = el('title', parent);
+  el('ic', d).style.background = t.icon;
+  el('n', d, t.name); el('c', d, t.count);
+  return d;
+}
+
+function buildPhone(screen, variant) {
+  screen.innerHTML = '';
+  const P = { variant, tiles: [] };
+  TILES.forEach((t, i) => {
+    if (i === LEAD) return;
+    const tile = el('tile', screen); tile.style.left = '24px'; tile.style.top = SLOT_Y(i) + 'px'; tile.style.height = TILE_H + 'px';
+    const ti = titleEl(t, tile); ti.style.top = '22px'; ti.style.width = '327px';
+    const fan = fanEl(t.minis, fanFor(i), tile); fan.f.style.left = ((327 - FAN_W) / 2) + 'px'; fan.f.style.top = '72px';
+    P.tiles.push({ i, tile });
+  });
+  P.boxFar = el('layer', screen); P.boxNear = el('layer', screen);
+  P.box = el('box', screen);
+  P.leadTitle = titleEl(TILES[LEAD], screen);
+  P.leadFan = fanEl(TILES[LEAD].minis, fanFor(LEAD), screen);
+  P.leadFan.els[0].style.visibility = 'hidden';
+  P.wrap = el('flywrap', screen);
+  P.far = el('layer', P.wrap); P.near = el('layer', P.wrap);
+  P.fly = el('fly', P.wrap);
+  P.flyFace = el('face abs', P.fly, faceHTML(CURRENT));
+  P.chrome = el('chrome', screen); P.chrome.style.top = '700px'; P.chrome.style.height = '80px';
+  const cnt = el('abs', P.chrome, '12'); cnt.style.cssText += 'left:34px;top:18px;font:700 34px -apple-system, system-ui, sans-serif;color:rgb(143,143,143)';
+  const study = el('abs', P.chrome, 'Study'); study.style.cssText += 'left:265px;top:20px;width:86px;height:40px;border-radius:20px;background:rgb(41,41,41);color:#fff;font:600 16px/40px -apple-system, system-ui, sans-serif;text-align:center';
+  P.bar = el('bar', screen); P.bar.style.top = '52px'; P.bar.style.height = '44px';
+  el('key', P.bar, '✕').style.left = '24px';
+  const t = el('abs', P.bar, 'Collections'); t.style.cssText += 'left:0;width:375px;text-align:center;font:700 22px/44px -apple-system, system-ui, sans-serif;color:#fff';
+  el('key', P.bar, '✎').style.left = '307px';
+  P.outline = el('outline', screen); P.outline.style.zIndex = 50;
+  return P;
+}
+
+const lerpRect = (a, b, t) => ({ x: L(a.x, b.x, t), y: L(a.y, b.y, t), w: L(a.w, b.w, t), h: Math.max(60, L(a.h, b.h, t)) });
+
+function render(P, p) {
+  const set = (n, s) => Object.assign(n.style, s);
+  const fadeBlur = (n, o) => set(n, { opacity: o, filter: `blur(${BLUR * (1 - o)}px)` });
+  const v = P.variant;
+  const q = 1 - Math.pow(1 - p, 2.2);
+  const gone = W(0, 0.3, p), chrome = W(0, 0.35, p), bar = W(0.55, 1, p);
+  const rowsIn = W(0.15, 0.6, p), titleIn = W(0.35, 0.7, p), minisIn = W(0.45, 0.8, p), lift = W(0, 0.4, p);
+
+  const box = v === 'built' ? lerpRect(CARD, SLOT, p) : v === 'hug' ? lerpRect(CARD, SLOT, q) : SLOT;
+  set(P.box, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px' });
+  set(P.outline, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px' });
+  if (v === 'still') { set(P.box, { background: grey(0.105) }); fadeBlur(P.box, rowsIn); }
+  else set(P.box, { background: grey(0.105 + 0.025 * (1 - lift)), opacity: 1, filter: 'none' });
+
+  const onBox = v === 'built';
+  [[P.boxFar, 36, 22, 0.085], [P.boxNear, 18, 11, 0.105]].forEach(([n, inset, drop, g]) => set(n, onBox ? {
+    display: 'block', background: grey(g), borderRadius: '28px', left: (box.x + inset) + 'px', top: (box.y + drop * (1 - gone)) + 'px',
+    width: Math.max(0, box.w - 2 * inset) + 'px', height: box.h + 'px', opacity: 1 - gone } : { display: 'none' }));
+
+  set(P.leadTitle, { left: box.x + 'px', top: (box.y + 22) + 'px', width: box.w + 'px' });
+  fadeBlur(P.leadTitle, titleIn);
+  const fanX = box.x + (box.w - FAN_W) / 2;
+  set(P.leadFan.f, { left: fanX + 'px', top: (box.y + 72) + 'px' });
+  P.leadFan.els.forEach((n, i) => { if (i) fadeBlur(n, minisIn); });
+
+  const fan = fanFor(LEAD);
+  const w = L(325, MW, q), s = w / 325, h = 457 * s;
+  const x = L(CARD.x, fanX, q), y = L(CARD.y, box.y + 72 + fan.d[0], q);
+  set(P.wrap, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', transform: `rotate(${L(0, fan.t[0], q)}deg)`, zIndex: 10 });
+  set(P.fly, { width: w + 'px', height: h + 'px', borderRadius: (28 * s) + 'px', background: grey(0.13 + 0.078 * lift),
+    boxShadow: `0 ${0.5 + 3.5 * (1 - s)}px ${1 + 6 * (1 - s)}px rgba(0,0,0,${0.5 * lift})` });
+  set(P.flyFace, { transform: `scale(${s})` });
+  [[P.far, 36, 22, 0.085], [P.near, 18, 11, 0.105]].forEach(([n, inset, drop, g]) => set(n, onBox ? { display: 'none' } : {
+    display: 'block', background: grey(g), borderRadius: (28 * s) + 'px', left: (inset * s) + 'px', top: (drop * s * (1 - gone)) + 'px',
+    width: Math.max(0, w - 2 * inset * s) + 'px', height: h + 'px', opacity: 1 - gone }));
+
+  const shiftFor = i => v === 'still' ? 0 : SLOT_Y(i) < SLOT.y ? box.y - SLOT.y : (box.y + box.h) - (SLOT.y + SLOT.h);
+  P.tiles.forEach(t => { set(t.tile, { transform: `translateY(${shiftFor(t.i)}px)` }); fadeBlur(t.tile, rowsIn); });
+  set(P.chrome, { opacity: 1 - chrome, filter: `blur(${BLUR * chrome}px)` });
+  fadeBlur(P.bar, bar);
+}
+
+const VARIANTS = ['built', 'still', 'hug'];
+let phones = [];
+const build = () => { phones = VARIANTS.map((v, k) => buildPhone(document.getElementById('s' + k), v)); };
+build();
+const scrub = document.getElementById('scrub'), pv = document.getElementById('pv');
+let p = 1;
+function draw() { phones.forEach(P => render(P, p)); scrub.value = p; pv.textContent = 'p ' + p.toFixed(2); }
+
+let slow = false, raf = 0;
+function play(to) {
+  cancelAnimationFrame(raf);
+  const from = p, mid = L(from, to, 0.45), finger = 0.28;
+  let t0 = null, last = null, phase = 'finger', vel = 0;
+  const omega = 2 * Math.PI / 0.34;
+  const frame = now => {
+    if (t0 == null) { t0 = now; last = now; }
+    const dt = Math.min(0.05, (now - last) / 1000) / (slow ? 4 : 1); last = now;
+    if (phase === 'finger') {
+      const k = Math.min(1, (now - t0) / 1000 / (slow ? 4 : 1) / finger);
+      p = L(from, mid, k);
+      if (k >= 1) { phase = 'spring'; vel = (mid - from) / finger; }
+    } else {
+      const n = Math.max(1, Math.ceil(dt / 0.004)), hh = dt / n;
+      for (let i = 0; i < n; i++) { const a = -omega * omega * (p - to) - 2 * omega * vel; vel += a * hh; p += vel * hh; }
+      if (Math.abs(p - to) < 0.0005 && Math.abs(vel) < 0.01) { p = to; draw(); return; }
+    }
+    draw(); raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+}
+
+document.getElementById('out').onclick = () => play(1);
+document.getElementById('in').onclick = () => play(0);
+scrub.oninput = () => { cancelAnimationFrame(raf); p = +scrub.value; draw(); };
+const toggle = (id, fn) => { const b = document.getElementById(id); b.onclick = () => fn(b); };
+toggle('slow', b => { slow = !slow; b.classList.toggle('on', slow); });
+toggle('moreBtn', b => { b.classList.toggle('on', document.getElementById('more').classList.toggle('open')); });
+toggle('boxBtn', b => { b.classList.toggle('on', document.body.classList.toggle('show-box')); });
+const fanBtns = [document.getElementById('fanSame'), document.getElementById('fanRow')];
+fanBtns.forEach((b, k) => b.onclick = () => { perRow = k === 1; fanBtns.forEach((x, j) => x.classList.toggle('on', j === k)); build(); draw(); });
+const q = new URLSearchParams(location.search).get('p');
+if (q != null) p = +q;
+draw();
+</script>
+</body>
+</html>

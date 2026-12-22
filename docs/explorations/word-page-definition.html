@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Definition card</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px 16px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.tab { font-size: 15px; font-weight: 600; padding: 8px 14px; }
+.row[hidden] { display: none; }
+.line { font-size: 14px; color: var(--muted); min-height: 20px; }
+.phones { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+.phone { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.phone img { width: 375px; max-width: calc(100vw - 32px); aspect-ratio: 375 / 812; border-radius: 46px; box-shadow: 0 0 0 1px #2a2a2a; display: block; }
+.phone span { font-size: 12px; color: var(--muted); }
+textarea { font: inherit; font-size: 13px; color: var(--fg); background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 12px;
+  padding: 8px 11px; resize: vertical; min-height: 38px; width: 100%; }
+</style>
+</head>
+<body>
+<main>
+  <div class="row" id="modes"></div>
+  <div class="row" id="lens"></div>
+  <div class="row" id="widths"></div>
+  <div class="row"><button class="tg" id="copy">Copy my response</button></div>
+  <div class="line" id="line"></div>
+  <div class="phones" id="phones"></div>
+  <textarea id="note" placeholder="Notes"></textarea>
+</main>
+<script>
+const MODES = [
+  { k: 'read', name: 'Reading', line: 'Max width on the meaning and the example. Balanced: lines come out about the same length, so no word is left alone on the last line.' },
+  { k: 'place', name: 'Edit a. In place', line: 'Edit keeps one meaning per card, as reading does. The meaning sits in a tile you tap to type. Examples are tiles under it. "+" in the pager adds a meaning.' },
+  { k: 'list', name: 'Edit b. List', line: 'Edit shows every meaning at once as numbered tiles, with their examples nested. Hold a tile to move it. Add and Generate stay at the card foot.' },
+];
+const WIDTHS = [['299', 'Full width'], ['280', '280 pt'], ['260', '260 pt']];
+let mode = 'read', len = 'short', width = '280', bal = true;
+const $ = id => document.getElementById(id);
+const notes = {};
+const src = () => mode === 'read' ? `word-page-fresh/r4/read-${width}-${bal ? 'bal' : 'rag'}-${len}.jpg` : `word-page-fresh/r4/edit-${mode}-${len}.jpg`;
+function render() {
+  $('modes').innerHTML = MODES.map(m => `<button class="tg tab" data-m="${m.k}" aria-pressed="${m.k === mode}">${m.name}</button>`).join('');
+  $('lens').innerHTML = [['short', 'Short meaning'], ['long', 'Long meaning']].map(([k, n]) => `<button class="tg" data-l="${k}" aria-pressed="${k === len}">${n}</button>`).join('');
+  $('widths').hidden = mode !== 'read';
+  $('widths').innerHTML = WIDTHS.map(([k, n]) => `<button class="tg" data-w="${k}" aria-pressed="${k === width}">${n}</button>`).join('') +
+    `<button class="tg" data-b="1" aria-pressed="${bal}">Balanced</button>`;
+  $('line').textContent = MODES.find(m => m.k === mode).line;
+  $('phones').innerHTML = `<div class="phone"><img src="${src()}" alt=""><span>${MODES.find(m => m.k === mode).name}</span></div>`;
+  $('note').value = notes[mode] || '';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.m) { notes[mode] = $('note').value; mode = b.dataset.m; }
+  else if (b.dataset.l) len = b.dataset.l;
+  else if (b.dataset.w) width = b.dataset.w;
+  else if (b.dataset.b) bal = !bal;
+  else return;
+  render();
+});
+$('note').oninput = () => { notes[mode] = $('note').value; };
+$('copy').onclick = () => {
+  notes[mode] = $('note').value;
+  const out = [`Width: ${width}${bal ? ', balanced' : ''}`, ...MODES.filter(m => notes[m.k]).map(m => `${m.name}: ${notes[m.k]}`)].join('\n');
+  navigator.clipboard.writeText(out); $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy my response', 1200);
+};
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word section cards</title>
+<style>
+:root { --fg: #ededed; --bg: #111111; --muted: #9a9a9a; --line: rgba(127,127,127,.28); color-scheme: dark;
+  --wordPage: rgb(25,25,25); --editCard: rgb(47,47,47); --control: rgb(46,46,46); --quiet: rgb(38,38,38); --highlight: rgb(59,59,59);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66); --inkBody: rgb(166,166,166); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px 16px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.play { font: inherit; font-size: 15px; font-weight: 600; color: #111; background: var(--ink); border: 0; border-radius: 999px; height: 36px; padding: 0 18px 0 14px;
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: transform .16s cubic-bezier(.23,1,.32,1); }
+.play:active { transform: scale(.97); }
+.play svg { width: 14px; height: 14px; }
+.rate { display: flex; gap: 4px; }
+.rate button { font-size: 19px; line-height: 1; padding: 6px 8px; border-radius: 999px; border: 1px solid transparent; background: none; cursor: pointer; opacity: .45; }
+.rate button[aria-pressed="true"] { opacity: 1; border-color: var(--line); background: rgba(127,127,127,.18); }
+.idea { display: flex; flex-direction: column; gap: 3px; }
+.idea .where { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.idea .name { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.idea .line { font-size: 13.5px; color: var(--muted); }
+textarea { font: inherit; font-size: 13px; color: var(--fg); background: rgba(127,127,127,.08); border: 1px solid var(--line); border-radius: 12px;
+  padding: 8px 11px; resize: vertical; min-height: 38px; width: 100%; }
+.stagewrap { display: flex; justify-content: center; }
+.pw { --z: .8; width: calc(375px * var(--z)); height: calc(812px * var(--z)); position: relative; }
+@media (max-width: 680px) { .pw { --z: .62; } }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(var(--z)); transform-origin: top left; background: var(--wordPage); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a;
+  user-select: none; -webkit-user-select: none; touch-action: none; }
+.abs { position: absolute; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: .55; pointer-events: none; }
+.sym { display: block; position: relative; flex: none; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.cb { position: absolute; border-radius: 50%; display: grid; place-items: center; background: var(--control); color: var(--ink); width: 44px; height: 44px; top: 48px; }
+.chrome { z-index: 41; }
+.topfade { position: absolute; left: 0; right: 0; top: 0; height: 222px; z-index: 40; pointer-events: none; }
+.botfade { position: absolute; left: 0; right: 0; bottom: 0; height: 70px; z-index: 40; pointer-events: none; }
+.stage { position: absolute; inset: 0; perspective: 800px; perspective-origin: 50% 0; z-index: 10; cursor: grab; }
+.sc { position: absolute; left: 0; top: 0; width: 343px; height: 510px; border-radius: 28px; overflow: hidden; transform-origin: 50% 0;
+  background: var(--editCard); will-change: transform; backface-visibility: hidden; }
+.sc .lab { position: absolute; left: 20px; top: 22px; display: flex; align-items: center; gap: 11px; font-size: 26px; font-weight: 600; color: var(--ink2); }
+.sc .lab img { width: 32px; height: 32px; display: block; }
+.sc .body { position: absolute; left: 20px; right: 20px; top: 82px; font-size: 22px; font-weight: 500; line-height: 27px; letter-spacing: -.3px; color: var(--inkBody); }
+.sc .body p { margin: 0 0 32px; }
+.sc .lt { display: flex; gap: 6px; align-items: baseline; margin-bottom: 32px; }
+.sc .lt i { font-style: normal; font-size: 15px; font-weight: 400; color: var(--ink4); flex: none; width: 24px; }
+.sc .hl { background: var(--highlight); color: var(--ink); border-radius: 7px; padding: 0 4px; margin: 0 -2px; }
+.sc b { color: var(--ink); font-weight: 600; }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pills span { height: 44px; padding: 0 18px; border-radius: 22px; background: var(--quiet); color: var(--ink3); font-size: 15px; font-weight: 600; letter-spacing: 0;
+  display: inline-flex; align-items: center; }
+.pills span.saved { color: var(--ink); }
+.dots { position: absolute; left: 0; right: 0; top: 754px; display: flex; justify-content: center; z-index: 42; pointer-events: none;
+  transition: opacity .3s cubic-bezier(.23,1,.32,1); }
+.dots i { display: block; height: 7px; width: 7px; margin: 0 7px; border-radius: 4px; background: var(--ink5);
+  transition: width .32s var(--snappy), background-color .32s var(--snappy); }
+.dots i.on { width: 22px; background: var(--ink); }
+.rail { position: absolute; left: 360px; top: 330px; width: 15px; display: flex; flex-direction: column; align-items: center; z-index: 42;
+  transition: opacity .3s cubic-bezier(.23,1,.32,1); }
+.rail b { display: grid; place-items: center; width: 15px; height: 21px; cursor: pointer; }
+.rail b::before { content: ''; display: block; width: 7px; height: 7px; border-radius: 4px; background: var(--ink5);
+  transition: height .32s var(--snappy), background-color .32s var(--snappy); }
+.rail b.on::before { height: 22px; background: var(--ink); }
+.rail b.on { height: 36px; }
+.more[hidden] { display: none; }
+.more { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hint { font-size: 12px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top" id="tabs"></div>
+  <div class="top">
+    <button class="play" id="play"></button>
+    <div class="rate" id="rate"></div>
+    <button class="tg" id="copy">Copy my response</button>
+    <button class="tg" id="moreBtn" aria-pressed="false">More</button>
+  </div>
+  <div class="more" id="more" hidden>
+    <button class="tg" id="slowBtn" aria-pressed="false">Slow ×4</button>
+    <button class="tg" id="loopBtn" aria-pressed="false">Loop</button>
+  </div>
+  <div class="idea"><span class="where" id="where"></span><span class="name" id="name"></span><span class="line" id="line"></span></div>
+  <div class="stagewrap"><div class="pw"><div class="scr" id="scr"></div></div></div>
+  <div class="hint" id="hint"></div>
+  <textarea id="note" placeholder="Notes on this concept"></textarea>
+</main>
+<script>
+const IMG = __IMG__;
+const SYM = Object.keys(IMG).filter(k => k.startsWith('sym/')).map(k => k.slice(4));
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--m:url(${IMG['sym/' + n]})}`).join('')}.scr{--grain:url(${IMG.grain})}</style>`);
+const sym = (n, size) => `<i class="sym s-${n}" style="width:${size}px;height:${size}px"></i>`;
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const smooth = t => t * t * (3 - 2 * t);
+const fadeGrad = (dir, c, solidTo) => { const st = []; for (let k = 0; k <= 10; k++) { const t = k / 10; const a = 1 - smooth(t); st.push(`rgba(${hex(c).join(',')},${a.toFixed(3)}) ${(solidTo + (100 - solidTo) * t).toFixed(1)}%`); } return `linear-gradient(${dir}, rgba(${hex(c).join(',')},1) 0%, ${st.join(',')})`; };
+
+function springEase(zeta) {
+  const w = 6.4 / zeta, wd = w * Math.sqrt(1 - zeta * zeta), pts = [];
+  for (let k = 0; k <= 64; k++) { const t = k / 64; const x = 1 - Math.exp(-zeta * w * t) * (Math.cos(wd * t) + (zeta * w / wd) * Math.sin(wd * t)); pts.push(k === 64 ? 1 : +x.toFixed(4)); }
+  return `linear(${pts.join(',')})`;
+}
+const MORPH = springEase(.74), GEST = springEase(.86), OUT = 'cubic-bezier(.23,1,.32,1)', DRAWER = 'cubic-bezier(.32,.72,0,1)';
+document.documentElement.style.setProperty('--snappy', GEST);
+
+const WORDPAGE = '#191919';
+const lt = (i, t) => `<div class="lt"><i>(${'abc'[i]})</i><span>${t}</span></div>`;
+const pills = (words, saved = []) => `<div class="pills">${words.map(w => `<span class="${saved.includes(w) ? 'saved' : ''}">${w}</span>`).join('')}</div>`;
+const SECTIONS = [
+  { k: 'definitions', label: 'Definitions',
+    body: lt(0, 'Rich, crumbly soil made of sand, silt and clay.') + lt(1, 'Earthy in smell or feel.') },
+  { k: 'examples', label: 'Examples',
+    body: `<p>“The <span class="hl">loamy</span> soil along the river grew the best tomatoes in the valley.”</p><p>“She knelt and ran her hands through the dark, <span class="hl">loamy</span> earth.”</p>` },
+  { k: 'synonyms', label: 'Synonyms', body: pills(['Earthy', 'Friable', 'Fertile', 'Crumbly', 'Rich'], ['Fertile']) },
+  { k: 'antonyms', label: 'Antonyms', body: pills(['Barren', 'Stony', 'Sandy']) },
+  { k: 'origin', label: 'Origin',
+    body: `<p style="margin-bottom:40px">From Old English <b>lām</b>, “clay”, plus <b>-y</b>, “full of”. Loam first meant the clay mixed for bricks.</p>
+      <div style="font-size:15px;color:var(--ink4);margin-bottom:16px;letter-spacing:0">Same root</div>${pills(['Loam', 'Lime'])}` },
+];
+const N = SECTIONS.length;
+let SLOW = 1, LOOP = false;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const scr = document.getElementById('scr');
+scr.innerHTML = `<div class="grain"></div>
+  <div class="abs chrome" style="top:15px;left:33px;font-size:16px;font-weight:600">9:41</div>
+  <div class="cb chrome" style="left:16px">${sym('x-f', 20)}</div>
+  <div class="cb chrome" style="left:211px;color:#a89acc">${sym('spark-f', 20)}</div>
+  <div class="cb chrome" style="left:263px">${sym('mark-f', 20)}</div>
+  <div class="cb chrome" style="left:315px">${sym('pen-f', 20)}</div>
+  <div class="abs chrome" style="left:32px;top:119px;display:flex;align-items:center;gap:14px"><div style="font-size:40px;line-height:48px;font-weight:800;letter-spacing:-1.1px">Loamy</div><img src="${IMG.speaker}" alt="" style="width:24px;height:18px;margin-top:4px"></div>
+  <div class="abs chrome" style="left:32px;top:171px;font-size:20px;font-weight:500;color:#666">LOH-mee</div>
+  <div class="topfade" style="background:${fadeGrad('to bottom', WORDPAGE, 90)}"></div>
+  <div class="botfade" id="botfade" style="transition:opacity .3s cubic-bezier(.23,1,.32,1);background:${fadeGrad('to top', WORDPAGE, 10)}"></div>
+  <div class="stage" id="stage"></div>
+  <div class="dots" id="dots">${SECTIONS.map(() => '<i></i>').join('')}</div>
+  <div class="rail" id="rail">${SECTIONS.map((s, i) => `<b data-i="${i}" title="${s.label}"></b>`).join('')}</div>`;
+const stage = document.getElementById('stage');
+const cards = SECTIONS.map((s, i) => {
+  const el = document.createElement('div'); el.className = 'sc'; el.dataset.i = i;
+  el.innerHTML = `<div class="lab"><img src="${IMG['motif-' + s.k]}" alt="">${s.label}</div><div class="body">${s.body}</div>`;
+  stage.append(el); return el;
+});
+
+const FULL = { x: 16, y: 222, s: 1, r: 0, rx: 0, o: 1, b: 0, h: 510, dim: 0 };
+const P = o => ({ ...FULL, ...o });
+const sd = (i, f) => { let d = ((i - f) % N + N) % N; return d > N / 2 ? d - N : d; };
+const COL_H = 300, COL_STEP = 312, COL_MAX = (N - 1) * COL_STEP + COL_H + 222 - 780;
+const SCAT = [[106, 238, -6], [268, 256, 5], [186, 404, -3], [110, 566, 6], [266, 556, -5]];
+
+const st = { mode: 'today', f: 0, open: null, scroll: 0 };
+const LAYOUT = {
+  today: (i) => { const d = sd(i, st.f); return P({ x: 16 + d * 359, z: d === 0 ? 10 : 5 }); },
+  pile: (i) => {
+    const d = ((i - st.f) % N + N) % N;
+    if (d === 0) return P({ y: 248, h: 484, z: 10 });
+    if (d <= 2) return P({ y: 248 - 16 * d, s: 1 - .05 * d, h: 484, dim: .2 * d, z: 10 - d });
+    return P({ y: 222, s: .85, h: 484, o: 0, dim: .6, z: 10 - d });
+  },
+  wallet: (i) => {
+    if (st.open == null) return P({ y: 222 + i * 70, z: i, dim: (N - 1 - i) * .08 });
+    if (i === st.open) return P({ z: 20 });
+    const j = [...Array(N).keys()].filter(k => k !== st.open).indexOf(i);
+    return P({ y: 746 + j * 10, dim: .45 - j * .06, z: j });
+  },
+  depth: (i) => {
+    if (st.open === i) return P({ z: 20 });
+    const d = i - st.f, hide = st.open != null;
+    if (d < 0) return P({ y: 900, s: 1.04, o: 0, z: 12 });
+    if (d === 0) return P({ y: 318, h: 450, z: 10, o: hide ? 0 : 1, dim: hide ? .5 : 0 });
+    const k = Math.min(d, 3);
+    return P({ y: 318 - k * 44, s: 1 - k * .075, rx: -(14 + k * 8), h: 450, dim: .2 * k, o: d >= 3 || hide ? 0 : 1, z: 10 - d });
+  },
+  scatter: (i) => {
+    if (st.open === i) return P({ z: 20 });
+    const [cx, y, r] = SCAT[i];
+    const base = { x: cx - 171.5, y, r, s: .5, h: 320, z: i, dim: (N - 1 - i) * .05 };
+    return P(st.open != null ? { ...base, s: .42, o: 0, b: 8 } : base);
+  },
+  column: (i) => {
+    if (st.open === i) return P({ z: 20 });
+    const y = 222 + i * COL_STEP - st.scroll;
+    return P({ y: st.open != null ? y + (i < st.open ? -760 : 760) : y, h: COL_H, z: i });
+  },
+};
+const style = (el, p) => {
+  el.style.transform = `translate3d(${p.x}px,${p.y}px,0) rotateX(${p.rx}deg) rotate(${p.r}deg) scale(${p.s})`;
+  el.style.clipPath = `inset(0 0 ${Math.max(0, 510 - p.h)}px 0 round 28px)`;
+  el.style.opacity = p.o; el.style.filter = `brightness(${(1 - p.dim).toFixed(3)}) blur(${p.b}px)`; el.style.zIndex = p.z;
+};
+function timing(kind, i, lead) {
+  if (kind === 'none') return 'none';
+  const T = { morph: [560, MORPH], gest: [340, GEST], open: [440, DRAWER], scroll: [420, DRAWER] }[kind];
+  const ranks = [0, 40, 70, 95, 115];
+  const order = [...Array(N).keys()].sort((a, b) => Math.abs(sd(a, lead)) - Math.abs(sd(b, lead)) || a - b);
+  const delay = kind === 'morph' ? ranks[order.indexOf(i)] * SLOW : 0;
+  const d = T[0] * SLOW, od = Math.min(d, 320 * SLOW);
+  if (reduce) return `opacity ${od}ms ${OUT} ${delay}ms`;
+  return `transform ${d}ms ${T[1]} ${delay}ms, clip-path ${d}ms ${T[1]} ${delay}ms, opacity ${od}ms ${OUT} ${delay}ms, filter ${od}ms ${OUT} ${delay}ms`;
+}
+function apply(kind = 'morph', lead = st.open ?? st.f, skip = -1) {
+  cards.forEach((el, i) => { if (i === skip) return; el.style.transition = timing(kind, i, lead); style(el, LAYOUT[st.mode](i)); });
+  const showDots = st.mode === 'today' || st.mode === 'pile' || (st.open != null && st.mode !== 'wallet');
+  const dotsEl = document.getElementById('dots');
+  dotsEl.style.opacity = showDots ? 1 : 0;
+  dotsEl.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === (st.open ?? st.f)));
+  const col = st.mode === 'column' && st.open == null;
+  document.getElementById('botfade').style.opacity = col ? 1 : 0;
+  const rail = document.getElementById('rail');
+  rail.style.opacity = col ? 1 : 0; rail.style.pointerEvents = col ? 'auto' : 'none';
+  const near = Math.max(0, Math.min(N - 1, Math.round(st.scroll / COL_STEP)));
+  rail.querySelectorAll('b').forEach((b, i) => b.classList.toggle('on', i === near));
+}
+
+let busy = false;
+function deal(dir) {
+  if (busy) return; busy = true;
+  const exitPose = P({ y: 248 + 90, r: dir > 0 ? -4 : 4, s: .97, h: 484, o: 0, z: 30 });
+  if (dir > 0) {
+    const out = st.f; st.f = (st.f + 1) % N;
+    const el = cards[out];
+    el.style.transition = `transform ${260 * SLOW}ms ${OUT}, opacity ${220 * SLOW}ms ${OUT}, filter ${220 * SLOW}ms ${OUT}`;
+    style(el, exitPose);
+    apply('gest', st.f, out);
+    setTimeout(() => { el.style.transition = 'none'; style(el, LAYOUT.pile(out)); busy = false; }, 270 * SLOW);
+  } else {
+    const inc = (st.f - 1 + N) % N; const el = cards[inc];
+    el.style.transition = 'none'; style(el, exitPose); el.offsetWidth;
+    st.f = inc; apply('gest', st.f);
+    setTimeout(() => busy = false, 300 * SLOW);
+  }
+}
+function tapCard(i) {
+  const m = st.mode;
+  if (m === 'today' || m === 'pile') return;
+  if (st.open === i) { st.open = null; if (m === 'depth') st.f = i; apply('open', i); return; }
+  if (st.open != null) return;
+  if (m === 'depth' && i !== st.f) { st.f = i; apply('gest', i); return; }
+  st.open = i; apply('open', i);
+}
+function step(dir) {
+  const m = st.mode;
+  if (st.open != null) return;
+  if (m === 'today') { st.f = (st.f + dir + N) % N; apply('gest', st.f); }
+  else if (m === 'pile') deal(dir);
+  else if (m === 'depth') { const f = Math.max(0, Math.min(N - 1, st.f + dir)); if (f !== st.f) { st.f = f; apply('gest', f); } }
+}
+function railTo(i) { st.scroll = Math.min(COL_MAX, i * COL_STEP); apply('scroll', i); }
+function enter() {
+  const m = st.mode; st.mode = 'today'; st.open = null; apply('none', st.f);
+  stage.offsetWidth;
+  st.mode = m; if (m === 'column') st.scroll = Math.min(COL_MAX, st.f * COL_STEP); apply('morph', st.f);
+}
+
+let ptr = null;
+stage.addEventListener('pointerdown', e => { stopDemo(); const c = e.target.closest('.sc'); ptr = { x: e.clientX, y: e.clientY, s0: st.scroll, moved: false, card: c ? +c.dataset.i : null }; try { stage.setPointerCapture(e.pointerId); } catch {} });
+stage.addEventListener('pointermove', e => {
+  if (!ptr) return;
+  const z = scr.getBoundingClientRect().width / 375;
+  const dx = (e.clientX - ptr.x) / z, dy = (e.clientY - ptr.y) / z;
+  if (Math.hypot(dx, dy) > 8) ptr.moved = true;
+  if (st.mode === 'column' && st.open == null && ptr.moved) { st.scroll = Math.max(0, Math.min(COL_MAX, ptr.s0 - dy)); apply('none'); }
+});
+stage.addEventListener('pointerup', e => {
+  if (!ptr) return;
+  const z = scr.getBoundingClientRect().width / 375;
+  const dx = (e.clientX - ptr.x) / z, dy = (e.clientY - ptr.y) / z, p = ptr; ptr = null;
+  if (!p.moved) {
+    if (p.card != null) tapCard(p.card); return;
+  }
+  if ((st.mode === 'today' || st.mode === 'pile') && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+  if (st.mode === 'depth' && Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)) step(dy < 0 ? 1 : -1);
+});
+let wheelAcc = 0, wheelLock = 0;
+stage.addEventListener('wheel', e => {
+  e.preventDefault(); stopDemo();
+  if (st.open != null) return;
+  if (st.mode === 'column') { st.scroll = Math.max(0, Math.min(COL_MAX, st.scroll + e.deltaY)); apply('none'); return; }
+  const now = performance.now(); if (now < wheelLock) return;
+  const main = st.mode === 'depth' ? e.deltaY : (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY);
+  wheelAcc += main;
+  if (Math.abs(wheelAcc) > 60) { step(wheelAcc > 0 ? 1 : -1); wheelAcc = 0; wheelLock = now + 380 * SLOW; }
+}, { passive: false });
+document.getElementById('rail').addEventListener('click', e => { const b = e.target.closest('b'); if (!b) return; stopDemo(); railTo(+b.dataset.i); });
+
+const DEMOS = {
+  today: [[() => step(1), 900], [() => step(1), 900], [() => step(-1), 900], [() => step(-1), 1000]],
+  pile: [[() => step(1), 900], [() => step(1), 900], [() => step(-1), 900], [() => step(-1), 1000]],
+  wallet: [[enter, 1400], [() => tapCard(1), 1400], [() => tapCard(1), 1100], [() => tapCard(3), 1400], [() => tapCard(3), 1100]],
+  depth: [[enter, 1300], [() => step(1), 1000], [() => step(1), 1000], [() => tapCard(st.f), 1400], [() => tapCard(st.f), 1000], [() => step(-1), 900], [() => step(-1), 1000]],
+  scatter: [[enter, 1500], [() => tapCard(2), 1400], [() => tapCard(2), 1100], [() => tapCard(4), 1400], [() => tapCard(4), 1100]],
+  column: [[enter, 1300], [() => railTo(2), 1100], [() => tapCard(2), 1400], [() => tapCard(2), 1100], [() => railTo(0), 1000]],
+};
+let demo = 0;
+const playBtn = document.getElementById('play');
+const setPlaying = on => {
+  playBtn.innerHTML = on
+    ? `<svg viewBox="0 0 14 14"><rect x="2" y="2" width="10" height="10" rx="2" fill="currentColor"/></svg>Stop`
+    : `<svg viewBox="0 0 14 14"><path d="M3 1.8v10.4c0 .6.7 1 1.2.7l8.2-5.2c.5-.3.5-1 0-1.3L4.2 1.1C3.7.8 3 1.2 3 1.8z" fill="currentColor"/></svg>Play`;
+  playBtn.dataset.on = on ? 1 : '';
+};
+function stopDemo() { if (playBtn.dataset.on) { demo++; setPlaying(false); } }
+async function play() {
+  const tok = ++demo; setPlaying(true);
+  const wait = ms => new Promise(r => setTimeout(r, ms * SLOW));
+  do {
+    st.f = 0; st.open = null; st.scroll = 0; apply('open', 0); await wait(500);
+    for (const [fn, ms] of DEMOS[st.mode]) { if (tok !== demo) return; fn(); await wait(ms); }
+  } while (LOOP && tok === demo);
+  if (tok === demo) setPlaying(false);
+}
+playBtn.onclick = () => playBtn.dataset.on ? stopDemo() : play();
+setPlaying(false);
+
+const CONCEPTS = [
+  ['today', 'Today', 'One card, swipe row', 'The committed word page: one section at a time, dots below.', 'Swipe or scroll sideways.'],
+  ['pile', 'Video 0:00', 'Pile', 'The next sections peek above the open one, like the deck stack. Swipe deals the front card away.', 'Swipe left or right.'],
+  ['wallet', 'Video 0:01', 'Wallet', 'All five sections stack with only their labels showing. Tap one and the rest drop to a stack at the bottom.', 'Tap a card. Tap it again to close.'],
+  ['depth', 'Video 0:05', 'Depth queue', 'Sections recede into the page, tilted back. Scroll brings the next one forward.', 'Scroll or drag up. Tap the front card to open.'],
+  ['scatter', 'Video 0:10', 'Scatter', 'Sections lie on the page as small tilted cards. The tapped one lifts; the rest go into the fog.', 'Tap a card. Tap it again to close.'],
+  ['column', 'Video 0:17', 'Column + dots', 'A scrolling column of short cards, with the section dots standing on the edge.', 'Scroll, or tap a dot. Tap a card to open.'],
+];
+const EMOJI = ['😡', '👎', '😐', '👍', '😍'];
+const KEY = 'word-sections-cards-v2';
+let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} };
+let cur = 0;
+const tabs = document.getElementById('tabs');
+tabs.innerHTML = CONCEPTS.map(([m, , n], i) => `<button class="tg" data-i="${i}">${i}. ${n}</button>`).join('');
+tabs.querySelectorAll('button').forEach(b => b.onclick = () => go(+b.dataset.i));
+function go(i, force) {
+  if (i === cur && !force) return;
+  stopDemo();
+  cur = i; const [m, where, name, line, hint] = CONCEPTS[i];
+  st.mode = m; st.open = null;
+  if (m === 'column') st.scroll = Math.min(COL_MAX, st.f * COL_STEP);
+  apply('morph', st.f);
+  tabs.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+  document.getElementById('where').textContent = where;
+  document.getElementById('name').textContent = name;
+  document.getElementById('line').textContent = line;
+  document.getElementById('hint').textContent = hint;
+  rateUI();
+}
+function rateUI() {
+  const r = saved[CONCEPTS[cur][0]] || {};
+  document.querySelectorAll('#rate button').forEach((b, k) => b.setAttribute('aria-pressed', r.rate === k));
+  document.getElementById('note').value = r.note || '';
+}
+document.getElementById('rate').innerHTML = EMOJI.map((e, i) => `<button data-r="${i}" title="${e}">${e}</button>`).join('');
+document.querySelectorAll('#rate button').forEach(b => b.onclick = () => {
+  const m = CONCEPTS[cur][0], r = saved[m] = saved[m] || {}, v = +b.dataset.r; r.rate = r.rate === v ? undefined : v; store(); rateUI();
+});
+document.getElementById('note').oninput = e => { const m = CONCEPTS[cur][0]; (saved[m] = saved[m] || {}).note = e.target.value; store(); };
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'TEXTAREA') return;
+  if (e.key === 'ArrowLeft') go((cur - 1 + CONCEPTS.length) % CONCEPTS.length);
+  if (e.key === 'ArrowRight') go((cur + 1) % CONCEPTS.length);
+  if (e.key === ' ') { e.preventDefault(); playBtn.click(); }
+  if (e.key === 'Escape' && st.open != null) { stopDemo(); tapCard(st.open); }
+});
+document.getElementById('moreBtn').onclick = e => { const m = document.getElementById('more'); m.hidden = !m.hidden; e.target.setAttribute('aria-pressed', !m.hidden); };
+document.getElementById('slowBtn').onclick = e => { SLOW = SLOW === 1 ? 4 : 1; e.target.setAttribute('aria-pressed', SLOW > 1); };
+document.getElementById('loopBtn').onclick = e => { LOOP = !LOOP; e.target.setAttribute('aria-pressed', LOOP); };
+document.getElementById('copy').onclick = async e => {
+  const text = 'Word section cards\n' + CONCEPTS.map(([m, , n], i) => {
+    const r = saved[m] || {}; if (r.rate == null && !r.note) return null;
+    return `${i}. ${n}: ${r.rate != null ? EMOJI[r.rate] : '—'}${r.note ? ' — ' + r.note : ''}`;
+  }).filter(Boolean).join('\n');
+  try { await navigator.clipboard.writeText(text); } catch {
+    const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); try { document.execCommand('copy'); } catch {} t.remove();
+  }
+  e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy my response', 1200);
+};
+go(0, true);
+</script>
+</body>
+</html>

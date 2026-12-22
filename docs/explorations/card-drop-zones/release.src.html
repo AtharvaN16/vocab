@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Card slide · release</title>
+<style>
+:root { color-scheme: dark;
+  --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46); --row: rgb(46,46,46); --hi: rgb(59,59,59); --sheet: rgb(33,33,33);
+  --stackNear: rgb(27,27,27); --stackFar: rgb(22,22,22); --outline: rgb(69,69,69);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #0b0b0b; color: #ededed; overscroll-behavior: none;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 72px 8px 24px; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: #9a9a9a; background: none; border: 1px solid rgba(127,127,127,.28); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: #ededed; background: rgba(127,127,127,.18); }
+.lbl { font-size: 12px; color: #7a7a7a; margin: 0 2px 0 8px; }
+#more { display: none; }
+#more.open { display: contents; }
+
+.pw { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(var(--s)); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a;
+  user-select: none; -webkit-user-select: none; touch-action: none; }
+.abs { position: absolute; }
+.status { position: absolute; top: 15px; left: 33px; font-size: 16px; font-weight: 600; z-index: 60; }
+.chrome { position: absolute; inset: 0; z-index: 2; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.cb.inv { background: var(--ink); color: var(--page); }
+.sym { display: block; position: relative; flex: none; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.word { font-weight: 800; letter-spacing: -1.1px; }
+.num { font-variant-numeric: tabular-nums; }
+.pill { position: absolute; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+.back { position: absolute; border-radius: 28px; z-index: 1; }
+.ttl { position: absolute; left: 0; right: 0; top: 66px; text-align: center; font-size: 20px; font-weight: 700; white-space: nowrap; }
+.bm { position: absolute; left: 157.5px; top: 177px; width: 60px; height: 60px; z-index: 3; will-change: transform, opacity, filter; }
+.bm img { position: absolute; inset: 0; width: 60px; height: 60px; }
+
+.card { position: absolute; left: 0; top: 0; width: 325px; height: 457px; border-radius: 28px; background: var(--card); overflow: hidden;
+  transform-origin: 0 0; z-index: 12; cursor: grab; will-change: transform, opacity, filter; }
+.card.top { z-index: 30; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: .55; pointer-events: none; }
+.ring { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; }
+
+.sheetFog { position: absolute; inset: 0; z-index: 20; background: rgba(0,0,0,.7); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  opacity: 0; pointer-events: none; }
+.sheetWrap { position: absolute; left: 9px; right: 9px; top: 265px; height: 535px; z-index: 21; will-change: transform; }
+.sheet { position: absolute; inset: 0; border-radius: 36px; background: var(--sheet); }
+.sheet .handle { position: absolute; left: 50%; top: 10px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgb(78,78,78); }
+.sheet .sb { position: absolute; top: 25px; width: 32px; height: 32px; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); cursor: pointer; }
+.sheet .st { position: absolute; left: 0; right: 0; top: 30px; text-align: center; font-size: 19px; font-weight: 700; }
+.sheet .rows { position: absolute; left: 16px; right: 16px; top: 80px; display: flex; flex-direction: column; gap: 9px; }
+.sheet .row { height: 58px; border-radius: 16px; background: var(--row); display: flex; align-items: center; gap: 13px; padding: 0 16px;
+  font-size: 17px; font-weight: 600; transition: transform .2s cubic-bezier(0.23, 1, 0.32, 1); will-change: transform; }
+.sheet .row.hov { background: var(--hi); transform: scale(.97); }
+.sheet .row .cnt { margin-left: -5px; color: var(--ink4); font-weight: 500; font-variant-numeric: tabular-nums; }
+.sheet .chk { margin-left: auto; width: 21px; height: 21px; border-radius: 50%; box-shadow: inset 0 0 0 1.6px var(--ink4); display: grid; place-items: center; }
+.sheet .row.on .chk { background: var(--ink); box-shadow: none; }
+.sheet .chk svg { opacity: 0; }
+.sheet .row.on .chk svg { opacity: 1; }
+.sheet .done { position: absolute; left: 16px; right: 16px; bottom: 22px; height: 56px; border-radius: 28px; background: var(--control);
+  display: grid; place-items: center; font-size: 18px; font-weight: 600; }
+
+.toast { position: absolute; top: 52px; left: 50%; z-index: 55; height: 44px; padding: 0 18px; border-radius: 16px; background: var(--ink); color: var(--page);
+  display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; white-space: nowrap; opacity: 0; will-change: transform, opacity, filter;
+  box-shadow: 0 6px 16px rgba(0,0,0,.12); }
+
+.touch { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; z-index: 70;
+  background: rgba(255,255,255,.22); box-shadow: 0 0 0 1px rgba(255,255,255,.35); pointer-events: none; opacity: 0; }
+
+/*PICKER_CSS*/
+.proto-picker-item { white-space: nowrap; }
+
+.split { display: flex; gap: 36px; align-items: flex-start; justify-content: center; }
+.notes { width: 340px; flex: none; padding-top: 8px; color: #bdbdbd; font-size: 13.5px; line-height: 1.45; }
+.notes h2 { margin: 0 0 4px; font-size: 22px; font-weight: 700; color: #ededed; letter-spacing: -.2px; }
+.notes .idea { margin: 0 0 14px; color: #d6d6d6; font-size: 15px; }
+.notes .pick { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #0f0f0f; background: #e0e0e0; border-radius: 6px; padding: 2px 6px; vertical-align: 3px; }
+.notes h3 { margin: 16px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: #8a8a8a; }
+.notes ul { margin: 0; padding-left: 18px; }
+.notes li { margin: 0 0 6px; }
+.notes table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.notes td { padding: 3px 6px 3px 0; vertical-align: top; }
+.notes td:first-child { color: #ededed; white-space: nowrap; }
+.notes td.r { color: #8a8a8a; white-space: nowrap; }
+.notes details { margin-top: 14px; border-top: 1px solid rgba(127,127,127,.2); padding-top: 10px; }
+.notes summary { cursor: pointer; color: #9a9a9a; font-size: 13px; }
+@media (max-width: 799px) { .split { flex-direction: column; align-items: center; } .notes { width: min(375px, 100%); padding: 0 8px; } }
+</style>
+</head>
+<body>
+<nav class="proto-picker" data-position="top" aria-label="Release variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Today</button>
+  <button class="proto-picker-item">Instant</button>
+  <button class="proto-picker-item">Into the row</button>
+  <button class="proto-picker-item">Snap to tick</button>
+  <button class="proto-picker-item">Carried</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay (R)">↻</button>
+</nav>
+<main>
+  <div class="bar">
+    <span class="lbl">Lift at</span>
+    <button class="tg" data-lift="170" aria-pressed="true">170 pt · today</button>
+    <button class="tg" data-lift="130" aria-pressed="false">130 pt</button>
+    <button class="tg" id="moreBtn" aria-pressed="false">More</button>
+    <span id="more">
+      <button class="tg" id="slow" aria-pressed="false">Slow</button>
+      <button class="tg" id="dot" aria-pressed="true">Touches</button>
+      <button class="tg" id="auto" aria-pressed="true">Auto-play</button>
+      <span class="lbl">Let go off a row</span>
+      <button class="tg" data-off="close" aria-pressed="true">Sheet closes · today</button>
+      <button class="tg" data-off="stay" aria-pressed="false">Sheet stays</button>
+    </span>
+  </div>
+  <div class="split"><div class="pw" id="stage"></div><aside class="notes" id="notes"></aside></div>
+</main>
+<script>
+const IMG = __IMG__;
+const SYM = Object.keys(IMG).filter(k => k.startsWith('sym/')).map(k => k.slice(4));
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--m:url(${IMG['sym/' + n]})}`).join('')}.scr{--grain:url(${IMG.grain})}</style>`);
+const sym = (n, size, extra = '') => `<i class="sym s-${n}" style="width:${size}px;height:${size}px;${extra}"></i>`;
+const img = (n, size) => `<img src="${IMG[n]}" alt="" draggable="false" style="width:${size}px;height:${size}px;display:block;flex:none">`;
+const cb = (x, y, d, glyph, cls = '') => `<div class="cb ${cls}" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px">${glyph}</div>`;
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const opts = { slow: 1, dot: true, auto: true, lift: 170, off: 'close' };
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const haptic = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
+
+/* DeckView geometry and CardSlide constants */
+const W = 325, H = 457, HX = 25, HY = 173, C0 = { x: HX + W / 2, y: HY + H / 2 };
+const ARM = 110, LIFTED = 0.34, HOVER = 0.28, CHECK_INSET = 27, RING = 1.5;
+const LIM = H * 0.6;
+const rub = x => Math.sign(x) * (1 - 1 / (Math.abs(x) * 0.55 / LIM + 1)) * LIM;
+
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = t => ((ax * t + bx) * t + cx) * t, Y = t => ((ay * t + by) * t + cy) * t, dX = t => (3 * ax * t + 2 * bx) * t + cx;
+  return x => { if (x <= 0) return 0; if (x >= 1) return 1; let t = x; for (let i = 0; i < 8; i++) { const d = dX(t); if (Math.abs(d) < 1e-6) break; t -= (X(t) - x) / d; } return Y(clamp(t)); };
+}
+const drawer = bezier(0.32, 0.72, 0, 1);
+const strongOut = bezier(0.23, 1, 0.32, 1);
+
+class Spring {
+  constructor(x = 0) { this.x = x; this.v = 0; this.t = x; this.set(0.3, 0); }
+  set(duration, bounce) { this.k = (2 * Math.PI / duration) ** 2; this.c = 4 * Math.PI * (1 - bounce) / duration; return this; }
+  step(dt) { const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n; for (let i = 0; i < n; i++) { const a = -this.k * (this.x - this.t) - this.c * this.v; this.v += a * h; this.x += this.v * h; } }
+  snap(x) { this.x = this.t = x; this.v = 0; }
+}
+class Tween {
+  constructor(x = 0) { this.x = x; this.from = x; this.to = x; this.t0 = 0; this.d = 0; this.ease = drawer; }
+  go(to, d, ease, clock) { this.from = this.x; this.to = to; this.t0 = clock; this.d = d; this.ease = ease; }
+  step(clock) { this.x = this.d <= 0 ? this.to : lerp(this.from, this.to, this.ease(clamp((clock - this.t0) / this.d))); }
+  snap(x) { this.x = this.from = this.to = x; this.d = 0; }
+}
+
+const COLS = () => [
+  { id: 'fav', name: 'Favorites', count: 3, img: 'fav', has: false },
+  { id: 'lit', name: 'Literary', count: 16, img: 'mark-peach', has: false },
+  { id: 'gre', name: 'GRE', count: 5, img: 'mark-butter', has: false },
+  { id: 'poe', name: 'Poetry', count: 0, img: 'mark-lime', has: false },
+];
+const SHEET = { y: 265, h: 535, rowX: 25, rowY: 345, rowH: 58, rowGap: 9, rowW: 325 };
+const rowRect = (i, drop) => ({ x: SHEET.rowX, y: SHEET.rowY + i * (SHEET.rowH + SHEET.rowGap) + drop, w: SHEET.rowW, h: SHEET.rowH });
+
+const CHECK = `<svg width="11" height="11" viewBox="0 0 14 14"><path d="M2.5 7.4l3 3 6-6.6" fill="none" stroke="#0f0f0f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function screenHTML(cols) {
+  return `<div class="scr">
+    <div class="status">9:41</div>
+    <div class="chrome">
+      ${cb(20, 53, 48, sym('ellipsis-h', 20))}
+      <div class="ttl">All words</div>
+      ${cb(307, 53, 48, sym('plus-h', 20), 'inv')}
+      <div class="abs" style="left:27px;top:722px;height:48px;display:flex;align-items:center;gap:8px"><span class="word num" style="font-size:34px;color:var(--ink2)">1/16</span>${sym('updown-h', 20, 'color:var(--ink4)')}</div>
+      <div class="pill" style="right:25px;top:722px;height:48px;padding:0 24px;font-size:18px;font-weight:600;background:var(--control)">Study</div>
+    </div>
+    <div class="backs">
+      <div class="back" style="left:${HX + 36}px;top:${HY}px;width:253px;height:479px;background:var(--stackFar)"></div>
+      <div class="back" style="left:${HX + 18}px;top:${HY}px;width:289px;height:468px;background:var(--stackNear)"></div>
+    </div>
+    <div class="bm"><img class="b0" src="${IMG['bookmark-faint']}"><img class="b1" src="${IMG.bookmark}" style="opacity:0"><img class="b2" src="${IMG['bookmark-armed']}" style="opacity:0"></div>
+    <div class="card"><div class="grain"></div>
+      <div class="abs word" style="left:32px;top:28px;font-size:44px">Lambent</div>
+      <div class="abs" style="left:32px;right:30px;top:92px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:1.18;color:var(--ink3)">Brushing or flickering gently over a surface.</div>
+      <div class="ring"></div>
+    </div>
+    <div class="sheetFog"></div>
+    <div class="sheetWrap"><div class="sheet"><div class="handle"></div>
+      <div class="sb" style="left:14px">${sym('x-h', 14)}</div>
+      <div class="st">Save to</div>
+      <div class="sb" style="right:14px">${sym('pencil-h', 14)}</div>
+      <div class="rows">${cols.map(c => `<div class="row" data-row="${c.id}">${img(c.img, 22)}<span>${c.name}</span><span class="cnt">${c.count}</span><span class="chk">${CHECK}</span></div>`).join('')}</div>
+      <div class="done">Done</div>
+    </div></div>
+    <div class="toast"><span style="font-weight:800">✓</span><span class="tt"></span></div>
+    <div class="touch"></div>
+  </div>`;
+}
+
+/* Release variants. Each returns the schedule that runs when the finger lifts over a row. */
+const VARIANTS = ['today', 'instant', 'row', 'snap', 'carry'];
+
+const T = (el, when, motion) => `<tr><td>${el}</td><td class="r">${when}</td><td>${motion}</td></tr>`;
+const NOTES = {
+  today: { name: 'Today', idea: 'As on the phone now. The card flies into the row’s tick circle, then the tick, then the sheet closes.',
+    rows: [T('Card', '0', 'flies to the tick circle, spring 0.3 s, fades from 40%'), T('Tick + haptic', '190 ms', 'instant'), T('Sheet', '450 ms', 'closes, 0.4 s'), T('Toast', '450 ms', 'drops in, spring 0.35 s')],
+    feel: ['Total before the sheet moves: 450 ms. Does the wait read as a beat or as lag?'] },
+  instant: { name: 'Instant', pick: true, idea: 'Let go and it is in. The tick lands under your finger, the card dissolves where it is.',
+    rows: [T('Tick + haptic', '0', 'instant'), T('Card', '0', 'fades, 0.92×, blur 4, 120 ms ease-out'), T('Row', '0', 'press lets go, 0.97 → 1'), T('Sheet', '150 ms', 'closes, 0.4 s'), T('Toast', '150 ms', 'drops in with the close')],
+    feel: ['Is 150 ms enough to see the tick before the sheet goes?', 'The card has no travel: the hover already showed where it lands.'] },
+  row: { name: 'Into the row', idea: 'The card drops straight down into the row under it, at the finger, not over to the tick.',
+    rows: [T('Tick + haptic', '0', 'instant'), T('Card', '0', 'to the row’s middle line at the finger, 0.5× its size, fades, 180 ms ease-out'), T('Row', '120 ms', 'press lets go as the card meets it'), T('Sheet', '220 ms', 'closes, 0.4 s'), T('Toast', '220 ms', 'drops in with the close')],
+    feel: ['Does the short drop read as “into this row”, or as the card falling off?'] },
+  snap: { name: 'Snap to tick', idea: 'Today’s path, at twice the speed: the tick lands when the card arrives, not after.',
+    rows: [T('Card', '0', 'to the tick circle, 150 ms strong ease-out, fades in the last half'), T('Tick + haptic', '150 ms', 'on arrival'), T('Sheet', '250 ms', 'closes, 0.4 s'), T('Toast', '250 ms', 'drops in with the close')],
+    feel: ['Long sideways throws cover up to 300 pt in 150 ms. Watch for a streak.'] },
+  carry: { name: 'Carried', idea: 'No separate exit. Let go and the sheet closes at once, taking the card down with it.',
+    rows: [T('Tick + haptic', '0', 'instant'), T('Sheet', '0', 'closes, 0.4 s'), T('Card', '0', 'rides with the sheet, fades over the first 60%'), T('Toast', '0', 'drops in')],
+    feel: ['One move, nothing waits. The tick shows only while the sheet slides away.'] },
+};
+function showNotes(i) {
+  const n = NOTES[VARIANTS[i]], el = document.getElementById('notes');
+  el.innerHTML = `<h2>${n.name}${n.pick ? '<span class="pick">My pick</span>' : ''}</h2><p class="idea">${n.idea}</p>
+    <h3>Let go on a row</h3><table>${n.rows.join('')}</table>
+    <details><summary>Feel check</summary><ul>${n.feel.map(f => `<li>${f}</li>`).join('')}</ul></details>
+    <details><summary>Lift at 130 pt</summary><ul>
+      <li>Today the card lifts 170 pt down, then you drag back up to the rows. At 130 pt it lifts 40 pt sooner, so the trip back up is 40 pt shorter.</li>
+      <li>The quick pull still works: let go between 110 and 130 pt and the sheet opens as today.</li>
+      <li>The cost: a quick pull that goes a little long now lifts the card. Today, letting go off a row then closes the sheet. With “Sheet stays” (More) it opens the sheet like a quick pull, so a long pull costs nothing.</li>
+    </ul></details>`;
+}
+
+let cur = null;
+function boot(i) {
+  const scr = document.querySelector('#stage .scr');
+  if (!scr) return;
+  const q = s => scr.querySelector(s);
+  const st = {
+    v: VARIANTS[i], scr, cols: COLS(), card: q('.card'), ring: q('.ring'), chrome: q('.chrome'), backs: q('.backs'), bm: q('.bm'),
+    b1: q('.b1'), b2: q('.b2'), fog: q('.sheetFog'), wrap: q('.sheetWrap'), toast: q('.toast'), tt: q('.tt'), touch: q('.touch'),
+    rows: [...scr.querySelectorAll('.row')], phase: 'idle', clock: 0, sched: [],
+    t: new Tween(0), sh: new Tween(0), h: new Spring(0).set(0.25, 0), f: new Spring(0), fT: new Tween(0),
+    home: { x: new Spring(C0.x), y: new Spring(C0.y), s: new Spring(1) }, to: new Spring(0).set(0.35, 0.12), toShown: false,
+    hover: null, armed: false, hist: [], out: null,
+  };
+  cur = st;
+  showNotes(i);
+  wire(st);
+  render(st, 0);
+  if (opts.auto) autoplay(st);
+}
+
+function local(st, e) { const r = st.scr.getBoundingClientRect(), k = r.width / 375; return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; }
+function velocity(st) {
+  const now = st.clock, recent = st.hist.filter(p => now - p.t < 0.09);
+  if (recent.length < 2) return { x: 0, y: 0 };
+  const a = recent[0], b = recent[recent.length - 1], dt = Math.max(0.008, b.t - a.t);
+  return { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt };
+}
+const after = (st, s, fn) => st.sched.push({ at: st.clock + s, fn });
+
+function down(st, p) {
+  if (st.phase !== 'idle') return;
+  st.phase = 'drag'; st.start = p; st.finger = p; st.hist = [{ ...p, t: st.clock }];
+  st.lifted = false; st.armed = false; st.hover = null; st.quick = false;
+}
+function move(st, p) {
+  if (st.phase !== 'drag') return;
+  st.finger = p; st.hist.push({ ...p, t: st.clock }); if (st.hist.length > 12) st.hist.shift();
+  const dy = p.y - st.start.y;
+  if (st.lifted) return setHover(st, rowAt(st, p));
+  const armed = dy > ARM;
+  if (armed !== st.armed) { st.armed = armed; if (armed) haptic(8); }
+  if (armed && dy > opts.lift) lift(st);
+}
+function lift(st) {
+  st.lifted = true;
+  const grab = { x: st.start.x - C0.x, y: st.start.y - C0.y };
+  const deck = { x: C0.x, y: C0.y + rub(st.finger.y - st.start.y) };
+  st.grab = grab;
+  st.slack = { x: st.finger.x - grab.x - deck.x, y: st.finger.y - grab.y - deck.y };
+  st.t.go(1, reduce ? 0.2 : 0.5, reduce ? strongOut : drawer, st.clock);
+  st.sh.go(1, 0.5, drawer, st.clock);
+  st.card.classList.add('top');
+  haptic(15);
+}
+function sheetDrop(st) { return (1 - st.sh.x) * (SHEET.h + 30); }
+function rowAt(st, p) {
+  if (st.sh.x < 0.5) return null;
+  for (let i = 0; i < st.rows.length; i++) { const r = rowRect(i, sheetDrop(st)); if (p.x > r.x && p.x < r.x + r.w && p.y > r.y - 4 && p.y < r.y + r.h + 4) return i; }
+  return null;
+}
+function setHover(st, i) {
+  if (st.hover === i) return;
+  st.hover = i;
+  st.rows.forEach((r, j) => r.classList.toggle('hov', j === i));
+  st.h.t = i == null ? 0 : 1;
+  if (i != null) haptic(5);
+}
+function heldPose(st) {
+  const t = st.t.x, L = lerp(LIFTED, HOVER, st.h.x), s = 1 + (L - 1) * t, f = st.finger;
+  return { x: f.x - st.grab.x * s - st.slack.x * (1 - t), y: f.y - st.grab.y * s - st.slack.y * (1 - t), s };
+}
+
+function up(st) {
+  if (st.phase !== 'drag') return;
+  const v = velocity(st);
+  if (!st.lifted) {
+    if (st.armed) { st.sh.go(1, 0.5, drawer, st.clock); st.quick = true; }
+    return goHome(st, null, 0.45);
+  }
+  const i = st.hover;
+  if (i == null) return offRow(st, v);
+  drop(st, i, v);
+}
+
+function tick(st, i) {
+  const c = st.cols[i], already = c.has;
+  if (!already) { c.has = true; c.count += 1; }
+  st.rows[i].classList.add('on');
+  st.rows[i].querySelector('.cnt').textContent = c.count;
+  haptic(12);
+  return already ? `Already in ${c.name}` : `Added to ${c.name}`;
+}
+function closeSheet(st, d = 0.4) { st.sh.go(0, d, drawer, st.clock); }
+function showToast(st, text) {
+  st.tt.textContent = text; st.toShown = true; st.to.set(0.35, 0.12).t = 1;
+  after(st, 2.0, () => { st.toShown = false; st.to.set(0.3, 0).t = 0; });
+}
+
+function drop(st, i, v) {
+  st.phase = 'drop';
+  const held = heldPose(st), r = rowRect(i, sheetDrop(st)), fg = st.finger;
+  st.out = { from: held, kind: st.v, row: i };
+  const toastAt = (s, text) => after(st, s, () => { closeSheet(st); showToast(st, text); });
+  let label;
+  switch (st.v) {
+    case 'today': {
+      st.out.goal = { x: r.x + r.w - CHECK_INSET, y: r.y + r.h / 2, s: 22 / W };
+      const d = { x: st.out.goal.x - held.x, y: st.out.goal.y - held.y }, d2 = d.x * d.x + d.y * d.y;
+      st.f.set(0.3, 0).snap(0); st.f.t = 1; st.f.v = d2 > 0 ? Math.max(0, (v.x * d.x + v.y * d.y) / d2) : 0;
+      after(st, 0.19, () => { label = tick(st, i); setHover(st, null); });
+      after(st, 0.45, () => { closeSheet(st); showToast(st, label); finish(st, 0); });
+      break;
+    }
+    case 'instant': {
+      label = tick(st, i); setHover(st, null);
+      st.fT.snap(0); st.fT.go(1, 0.12, strongOut, st.clock);
+      toastAt(0.15, label); after(st, 0.15, () => finish(st, 0));
+      break;
+    }
+    case 'row': {
+      label = tick(st, i);
+      st.out.goal = { x: fg.x, y: r.y + r.h / 2, s: held.s * 0.5 };
+      st.fT.snap(0); st.fT.go(1, 0.18, strongOut, st.clock);
+      after(st, 0.12, () => setHover(st, null));
+      toastAt(0.22, label); after(st, 0.22, () => finish(st, 0));
+      break;
+    }
+    case 'snap': {
+      st.out.goal = { x: r.x + r.w - CHECK_INSET, y: r.y + r.h / 2, s: 22 / W };
+      st.fT.snap(0); st.fT.go(1, 0.15, strongOut, st.clock);
+      after(st, 0.15, () => { label = tick(st, i); setHover(st, null); });
+      after(st, 0.25, () => { closeSheet(st); showToast(st, label); finish(st, 0); });
+      break;
+    }
+    case 'carry': {
+      label = tick(st, i); setHover(st, null);
+      st.out.sh0 = sheetDrop(st);
+      closeSheet(st); showToast(st, label);
+      after(st, 0.4, () => finish(st, 0));
+      break;
+    }
+  }
+}
+function offRow(st, v) {
+  if (opts.off === 'stay') {
+    st.phase = 'drop'; st.out = { from: heldPose(st), kind: 'instant' };
+    st.fT.snap(0); st.fT.go(1, 0.15, strongOut, st.clock);
+    after(st, 0.15, () => finish(st, 0));
+    return;
+  }
+  closeSheet(st);
+  goHome(st, v, 0.4);
+}
+function goHome(st, v, d) {
+  st.phase = 'home';
+  const p = st.lifted ? heldPose(st) : { x: C0.x, y: C0.y + rub(st.finger.y - st.start.y), s: 1 };
+  for (const k of ['x', 'y', 's']) { st.home[k].set(d, 0); st.home[k].snap(p[k]); }
+  if (v) { st.home.x.v = v.x; st.home.y.v = v.y; }
+  st.home.x.t = C0.x; st.home.y.t = C0.y; st.home.s.t = 1;
+  st.lifted = false; setHover(st, null);
+  after(st, d + 0.1, () => finish(st, 1));
+}
+function finish(st, o) {
+  st.phase = 'rest'; st.restO = o;
+  st.card.classList.remove('top');
+  if (o === 0) { st.phase = 'back'; st.backT = st.clock; }
+}
+
+function wire(st) {
+  const { card } = st;
+  card.addEventListener('pointerdown', e => { st.auto = null; card.setPointerCapture(e.pointerId); down(st, local(st, e)); });
+  card.addEventListener('pointermove', e => { if (!st.auto) move(st, local(st, e)); });
+  const end = () => { if (!st.auto) up(st); };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
+  st.fog.addEventListener('click', () => { if (st.phase === 'idle' || st.phase === 'rest') { closeSheet(st); st.quick = false; } });
+  st.fog.style.pointerEvents = 'none';
+}
+
+function autoplay(st) {
+  const lit = rowRect(1, 0), sx = 196, sy = 470;
+  const keys = [
+    [0.0, sx, sy], [0.55, sx + 4, sy + opts.lift + 30], [0.95, sx + 4, sy + opts.lift + 30],
+    [1.55, lit.x + 210, lit.y + lit.h / 2], [1.8, lit.x + 210, lit.y + lit.h / 2],
+  ];
+  st.auto = { t0: st.clock + 0.6, keys, started: false };
+}
+function runAuto(st) {
+  const a = st.auto; if (!a) return;
+  const t = st.clock - a.t0; if (t < 0) return;
+  const k = a.keys;
+  if (!a.started) { a.started = true; down(st, { x: k[0][1], y: k[0][2] }); }
+  if (t >= k[k.length - 1][0]) { move(st, { x: k[k.length - 1][1], y: k[k.length - 1][2] }); up(st); st.auto = null; return; }
+  let j = 0; while (t > k[j + 1][0]) j++;
+  const u = (t - k[j][0]) / (k[j + 1][0] - k[j][0]), e = u * u * (3 - 2 * u);
+  move(st, { x: lerp(k[j][1], k[j + 1][1], e), y: lerp(k[j][2], k[j + 1][2], e) });
+}
+
+function render(st, dt) {
+  st.clock += dt;
+  runAuto(st);
+  const due = st.sched.filter(s => s.at <= st.clock); st.sched = st.sched.filter(s => s.at > st.clock); due.forEach(s => s.fn());
+  st.t.step(st.clock); st.sh.step(st.clock); st.fT.step(st.clock); st.h.step(dt); st.f.step(dt); st.to.step(dt);
+  for (const s of Object.values(st.home)) s.step(dt);
+
+  let x = C0.x, y = C0.y, s = 1, o = 1, blur = 0, ring = 0, pull = 0;
+  if (st.phase === 'drag') {
+    const dy = st.finger.y - st.start.y;
+    if (st.lifted) { ({ x, y, s } = heldPose(st)); ring = st.t.x; }
+    else { y = C0.y + rub(dy); pull = rub(dy); }
+  } else if (st.phase === 'home') {
+    x = st.home.x.x; y = st.home.y.x; s = st.home.s.x; ring = clamp((1 - s) / (1 - LIFTED));
+    pull = s > 0.99 ? y - C0.y : 0;
+  } else if (st.phase === 'drop' || (st.phase === 'rest' && st.out)) {
+    const out = st.out, from = out.from;
+    if (st.phase === 'rest') { o = 0; }
+    else if (out.kind === 'today') {
+      const f = st.f.x; x = lerp(from.x, out.goal.x, f); y = lerp(from.y, out.goal.y, f); s = lerp(from.s, out.goal.s, f);
+      o = 1 - clamp((f - 0.4) / 0.6); ring = 1;
+    } else if (out.kind === 'instant') {
+      const f = st.fT.x; x = from.x; y = from.y; s = from.s * lerp(1, 0.92, f); o = 1 - f; blur = 4 * f; ring = 1;
+    } else if (out.kind === 'row' || out.kind === 'snap') {
+      const f = st.fT.x; x = lerp(from.x, out.goal.x, f); y = lerp(from.y, out.goal.y, f); s = lerp(from.s, out.goal.s, f);
+      o = out.kind === 'snap' ? 1 - clamp((f - 0.5) / 0.5) : 1 - f; ring = 1;
+    } else if (out.kind === 'carry') {
+      const ride = sheetDrop(st) - out.sh0; x = from.x; y = from.y + ride; s = from.s;
+      o = 1 - clamp(ride / ((SHEET.h + 30) * 0.6)); ring = 1;
+    }
+  } else if (st.phase === 'back') {
+    const k = clamp((st.clock - st.backT) / 0.25); o = strongOut(k); s = 0.96 + 0.04 * strongOut(k);
+    if (k >= 1) { st.phase = 'idle'; st.out = null; }
+  } else if (st.phase === 'rest') { o = st.restO ?? 1; }
+  if (st.phase === 'idle' || st.phase === 'rest' || st.phase === 'back') if (!st.sched.length && st.sh.x < 0.01 && st.phase === 'rest' && st.restO === 1) st.phase = 'idle';
+
+  const w = W * s, h = H * s;
+  st.card.style.transform = `translate(${x - w / 2}px, ${y - h / 2}px) scale(${s})`;
+  st.card.style.opacity = o.toFixed(3);
+  st.card.style.filter = blur > 0.05 ? `blur(${(blur / Math.max(0.1, s)).toFixed(2)}px)` : '';
+  st.ring.style.boxShadow = `inset 0 0 0 ${(RING / Math.max(0.1, s)).toFixed(2)}px var(--outline)`;
+  st.ring.style.opacity = ring.toFixed(3);
+
+  const p = clamp(pull / rub(ARM));
+  const bt = clamp(Math.abs(pull) / 30);
+  st.backs.style.opacity = (1 - bt * bt * (3 - 2 * bt)).toFixed(3);
+  st.backs.style.transform = `translateY(${pull.toFixed(2)}px)`;
+  const bmFade = st.phase === 'drag' && !st.lifted ? 1 : st.phase === 'home' && !st.quick ? 1 : 0;
+  st.bm.style.opacity = (p * bmFade).toFixed(3);
+  st.bm.style.filter = p < 1 ? `blur(${(4 * (1 - p)).toFixed(2)}px)` : '';
+  st.bm.style.transform = `translateY(${(18 * (1 - p)).toFixed(2)}px) scale(${((0.5 + 0.5 * p) * (st.armed && st.phase === 'drag' && !st.lifted ? 1.1 : 1)).toFixed(4)})`;
+  st.b1.style.opacity = p.toFixed(3);
+  st.b2.style.opacity = st.armed && st.phase === 'drag' && !st.lifted ? 1 : 0;
+
+  const SH = st.sh.x;
+  st.wrap.style.transform = `translateY(${sheetDrop(st).toFixed(2)}px)`;
+  st.fog.style.opacity = clamp(SH).toFixed(3);
+  st.fog.style.pointerEvents = SH > 0.5 && (st.phase === 'idle' || st.phase === 'rest') ? 'auto' : 'none';
+  st.chrome.style.opacity = (1 - clamp(SH)).toFixed(3);
+
+  const tv = st.to.x;
+  st.toast.style.opacity = clamp(tv).toFixed(3);
+  st.toast.style.transform = `translate(-50%, ${(-110 * (1 - tv)).toFixed(2)}px)`;
+  st.toast.style.filter = tv < 0.99 ? `blur(${(4 * clamp(1 - tv)).toFixed(2)}px)` : '';
+
+  st.touch.style.opacity = opts.dot && st.phase === 'drag' ? 1 : 0;
+  if (st.finger) st.touch.style.transform = `translate(${st.finger.x}px, ${st.finger.y}px)`;
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000) / opts.slow; last = now;
+  if (cur && cur.scr.isConnected) render(cur, dt);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+function fit() {
+  const byH = (innerHeight - 130) / 812, byW = (innerWidth - 16 - (innerWidth >= 800 ? 380 : 0)) / 375;
+  document.getElementById('stage').style.setProperty('--s', clamp(Math.min(byH, byW), 0.5, 1).toFixed(3));
+}
+fit();
+
+const press = (el, on) => el.setAttribute('aria-pressed', on ? 'true' : 'false');
+const moreBtn = document.getElementById('moreBtn');
+moreBtn.onclick = () => press(moreBtn, document.getElementById('more').classList.toggle('open'));
+const toggle = (id, key) => { const b = document.getElementById(id); b.onclick = () => { opts[key] = !opts[key]; press(b, opts[key]); }; };
+toggle('dot', 'dot'); toggle('auto', 'auto');
+const slowBtn = document.getElementById('slow');
+slowBtn.onclick = () => { opts.slow = opts.slow === 1 ? 4 : 1; press(slowBtn, opts.slow !== 1); };
+document.querySelectorAll('[data-lift]').forEach(b => b.onclick = () => {
+  opts.lift = +b.dataset.lift; document.querySelectorAll('[data-lift]').forEach(x => press(x, x === b)); mount(current);
+});
+document.querySelectorAll('[data-off]').forEach(b => b.onclick = () => {
+  opts.off = b.dataset.off; document.querySelectorAll('[data-off]').forEach(x => press(x, x === b));
+});
+
+const variants = VARIANTS.map(() => () => screenHTML(COLS()));
+
+//PICKER_JS
+</script>
+</body>
+</html>
