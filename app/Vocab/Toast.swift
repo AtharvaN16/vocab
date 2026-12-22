@@ -54,6 +54,17 @@ final class Toaster {
     }
 }
 
+struct ToastRoot<Content: View>: View {
+    @State private var toaster = Toaster()
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        content()
+            .environment(toaster)
+            .toastHost(toaster)
+    }
+}
+
 extension View {
     func toastHost(_ toaster: Toaster) -> some View {
         overlay(alignment: .top) { ToastLayer(toaster: toaster) }
