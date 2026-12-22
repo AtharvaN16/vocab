@@ -114,7 +114,7 @@ struct DeckView: View {
     @State private var liftH: CGFloat = 0
     @State private var liftOrigin: CGPoint = .zero
     @State private var liftTracker = LiftTracker()
-    @Environment(Toaster.self) private var toaster
+    private var toaster: Toaster { .shared }
     @State private var scopedWords = ScopedWords()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let rowSpace = "actionRow"

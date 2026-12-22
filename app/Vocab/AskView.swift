@@ -46,7 +46,7 @@ struct AskView: View {
     @State private var pillStates: [String: PillState] = [:]
     @State private var page = PageAnswer()
     @State private var pageBase = 0
-    @State private var toaster = Toaster()
+    private var toaster: Toaster { .shared }
     @Environment(\.modelContext) private var context
     @State private var job: GenerateJob?
     @State private var landedCount = 0
@@ -379,7 +379,6 @@ struct AskView: View {
                               onDone: { self.job = nil })
             }
         }
-        .toastHost(toaster)
         .simultaneousGesture(pullGesture, including: onPull == nil ? .none : job == nil ? .all : .subviews)
         .accessibilityAction(named: "Close Ask AI") { onClose?() }
         .onChange(of: dictation.transcript) { _, t in

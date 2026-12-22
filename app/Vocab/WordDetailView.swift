@@ -96,7 +96,7 @@ struct WordDetailView: View {
     struct RedoJob: Equatable { let style: RedoStyle; let token: Int; let started: Date }
     @State private var removeCount = 0
     @State private var namedByCache: (synonyms: [String], antonyms: [String]) = ([], [])
-    @State private var toaster = Toaster()
+    private var toaster: Toaster { .shared }
 
     private static let move = Animation.spring(duration: 0.3, bounce: 0)
     private static let change = Animation.strongEaseOut(0.25)
@@ -214,7 +214,6 @@ struct WordDetailView: View {
         .task { await demoEdit() }
         #endif
         .pageOverlayHost()
-        .toastHost(toaster)
     }
 
     private func wordPage(_ list: [Chunk], _ index: Int) -> some View {

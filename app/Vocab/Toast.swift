@@ -1,7 +1,10 @@
 import SwiftUI
+import UIKit
 
 @Observable @MainActor
 final class Toaster {
+    static let shared = Toaster()
+
     struct Toast: Identifiable, Equatable {
         let id = UUID()
         var text: String
@@ -35,6 +38,7 @@ final class Toaster {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard !Task.isCancelled else { return }
             if current == nil {
+                ToastWindow.shared.show(self)
                 withAnimation(Self.enter) { current = Toast(text: text, undo: undo) }
             } else {
                 current?.text = text
@@ -50,38 +54,98 @@ final class Toaster {
 
     func dismiss() {
         runner?.cancel()
+        guard current != nil else { return }
         withAnimation(Self.exit) { current = nil }
+        runner = Task {
+            try? await Task.sleep(for: .seconds(0.45))
+            guard !Task.isCancelled, current == nil else { return }
+            ToastWindow.shared.hide()
+        }
     }
 }
 
-struct ToastRoot<Content: View>: View {
-    @State private var toaster = Toaster()
-    @ViewBuilder let content: () -> Content
+@MainActor
+private final class ToastHit {
+    var rect: CGRect = .zero
+}
 
-    var body: some View {
-        content()
-            .environment(toaster)
-            .toastHost(toaster)
+private final class ToastPassthroughWindow: UIWindow {
+    let hit: ToastHit
+
+    init(windowScene: UIWindowScene, hit: ToastHit) {
+        self.hit = hit
+        super.init(windowScene: windowScene)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override var canBecomeKey: Bool { false }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        hit.rect.contains(point) ? super.hitTest(point, with: event) : nil
     }
 }
 
-extension View {
-    func toastHost(_ toaster: Toaster) -> some View {
-        overlay(alignment: .top) { ToastLayer(toaster: toaster) }
+private final class ToastHostingController: UIHostingController<ToastLayer> {
+    override var prefersStatusBarHidden: Bool { appController?.prefersStatusBarHidden ?? false }
+    override var preferredStatusBarStyle: UIStatusBarStyle { appController?.preferredStatusBarStyle ?? .lightContent }
+
+    private var appController: UIViewController? {
+        guard let windows = view.window?.windowScene?.windows,
+              var top = windows.first(where: { !($0 is ToastPassthroughWindow) && !$0.isHidden })?.rootViewController
+        else { return nil }
+        while let next = top.presentedViewController ?? top.childForStatusBarHidden { top = next }
+        return top
+    }
+}
+
+@MainActor
+final class ToastWindow {
+    static let shared = ToastWindow()
+
+    private let hit = ToastHit()
+    private var window: ToastPassthroughWindow?
+
+    func show(_ toaster: Toaster) {
+        if window == nil { window = make(toaster) }
+        window?.isHidden = false
+        window?.rootViewController?.setNeedsStatusBarAppearanceUpdate()
+    }
+
+    func hide() {
+        window?.isHidden = true
+        hit.rect = .zero
+    }
+
+    private func make(_ toaster: Toaster) -> ToastPassthroughWindow? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return nil }
+        let window = ToastPassthroughWindow(windowScene: scene, hit: hit)
+        let host = ToastHostingController(rootView: ToastLayer(toaster: toaster, hit: hit))
+        host.view.backgroundColor = .clear
+        window.rootViewController = host
+        window.windowLevel = .normal + 1
+        window.backgroundColor = .clear
+        window.overrideUserInterfaceStyle = .dark
+        return window
     }
 }
 
 private struct ToastLayer: View {
     let toaster: Toaster
+    let hit: ToastHit
 
     var body: some View {
         ZStack {
             if let toast = toaster.current {
                 ToastView(text: toast.text, undo: toast.undo) { toaster.dismiss() }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [hit] in hit.rect = $0 }
                     .id(toast.id)
                     .transition(.toast)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 

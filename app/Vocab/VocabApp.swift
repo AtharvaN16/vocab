@@ -11,7 +11,7 @@ struct VocabApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ToastRoot { root }
+            root
         }
         .modelContainer(VocabStore.container)
     }
