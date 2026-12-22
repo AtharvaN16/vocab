@@ -114,7 +114,7 @@ struct DeckView: View {
     @State private var liftH: CGFloat = 0
     @State private var liftOrigin: CGPoint = .zero
     @State private var liftTracker = LiftTracker()
-    @State private var toaster = Toaster()
+    @Environment(Toaster.self) private var toaster
     @State private var scopedWords = ScopedWords()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let rowSpace = "actionRow"
@@ -246,7 +246,6 @@ struct DeckView: View {
             if phase != .active { commitDeletes(now: true) } else { Task { await MeaningSorter.sweep(context) } }
         }
         .pageOverlayHost()
-        .toastHost(toaster)
     }
 
     private func deck(words: [Word], i: Int) -> some View {
@@ -299,6 +298,7 @@ struct DeckView: View {
                                   onHandOff: { dir, v in flip(dir, velocity: v, words: words, i: i, width: width) },
                                   probe: cardProbe,
                                   suspended: { [stack] in stack.pinching },
+                                  downArm: study == nil ? CardSlide.armAt : 110,
                                   liftAt: slides ? CardSlide.liftAt : nil,
                                   onLift: slides ? { liftChanged($0, word: words[i]) } : nil) { dir in
                             handle(dir, words: words, i: i)
@@ -1287,7 +1287,7 @@ struct DeckView: View {
     private func collectPull(_ size: CGSize) -> CGFloat {
         let limit = cardHeight(size) * 0.6
         guard limit > 0 else { return 50 }
-        return (1 - 1 / (110 * 0.55 / limit + 1)) * limit
+        return (1 - 1 / (CardSlide.armAt * 0.55 / limit + 1)) * limit
     }
 
     private func holdBookmark() {

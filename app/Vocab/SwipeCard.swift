@@ -104,6 +104,7 @@ struct SwipeCard<Content: View>: View {
     var onHandOff: ((SwipeDirection, _ velocity: CGFloat) -> Void)? = nil
     var probe: OffsetProbe? = nil
     var suspended: () -> Bool = { false }
+    var downArm: CGFloat = 110
     var liftAt: CGFloat? = nil
     var onLift: ((CardLift) -> Void)? = nil
     var onSwipe: (SwipeDirection) -> Void
@@ -237,7 +238,7 @@ struct SwipeCard<Content: View>: View {
                     return
                 }
                 if armHaptic.contains(dir), allowed.contains(dir) {
-                    let threshold = axis == .horizontal ? size.width * 0.35 : 110
+                    let threshold = axis == .horizontal ? size.width * 0.35 : dir == .down ? downArm : 110
                     let straight = axis == .horizontal || abs(t.height) > abs(t.width)
                     setArmed(straight && abs(raw) > (armed ? threshold - 15 : threshold))
                 } else {
@@ -309,7 +310,7 @@ struct SwipeCard<Content: View>: View {
                 let current = axis == .horizontal ? drag.offset.width : drag.offset.height
                 let dir = direction(axis, raw)
                 let parks = allowed.contains(dir) && !flyOff.contains(dir) && park[dir] != nil
-                let threshold = axis == .horizontal ? size.width * 0.35 : parks ? parkThreshold : 110
+                let threshold = axis == .horizontal ? size.width * 0.35 : parks ? parkThreshold : dir == .down ? downArm : 110
                 var cardVelocity = velocity
                 if allowed.contains(dir), !flyOff.contains(dir), let stop = park[dir] {
                     cardVelocity *= resistedSlope(raw, stop: stop)

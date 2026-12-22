@@ -3,7 +3,8 @@ import SwiftData
 
 enum CardSlide {
     static var enabled: Bool { UserDefaults.standard.object(forKey: "cardSlide") as? Bool ?? true }
-    static let liftAt: CGFloat = 170
+    static let armAt: CGFloat = 80
+    static let liftAt: CGFloat = 140
     static let liftedScale: CGFloat = 0.34
     static let hoverScale: CGFloat = 0.28
     static let ring: CGFloat = 1.5
