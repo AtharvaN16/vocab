@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Look trade-offs</title>
+<style>
+  :root {
+    --page: #0f0f0f; --tray: #212121; --control: #2e2e2e;
+    --ink: #e0e0e0; --ink2: #bdbdbd; --ink3: #8f8f8f; --ink4: #666; --ink5: #424242;
+    --keep: #e0e0e0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--page); color: var(--ink); }
+  body { font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .app { display: grid; grid-template-columns: 220px 1fr 300px; gap: 28px; padding: 28px; min-height: 100vh; }
+  .col { display: flex; flex-direction: column; gap: 8px; }
+  h1 { font-size: 15px; font-weight: 600; color: var(--ink3); margin: 0 0 8px; }
+  .item { all: unset; cursor: pointer; padding: 10px 14px; border-radius: 999px; color: var(--ink3); font-weight: 600; }
+  .item:hover { color: var(--ink2); }
+  .item[aria-pressed="true"] { background: var(--control); color: var(--ink); }
+  .item:focus-visible, .key:focus-visible, .pill button:focus-visible { outline: 2px solid var(--ink3); outline-offset: 2px; }
+  .key { all: unset; cursor: pointer; margin-top: 16px; text-align: center; padding: 12px 18px; border-radius: 999px; background: var(--ink); color: var(--page); font-weight: 600; }
+  details { margin-top: 18px; color: var(--ink3); }
+  summary { cursor: pointer; font-weight: 600; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "+ "; }
+  details[open] summary::before { content: "– "; }
+  details label { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--ink2); }
+  details p { font-size: 13px; color: var(--ink4); margin: 12px 0 0; }
+  select { background: var(--control); color: var(--ink); border: 0; border-radius: 999px; padding: 6px 10px; font: inherit; }
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 14px; min-width: 0; }
+  .pill { display: inline-flex; background: var(--tray); border-radius: 999px; padding: 4px; gap: 2px; }
+  .pill button { all: unset; cursor: pointer; padding: 6px 14px; border-radius: 999px; color: var(--ink3); font-weight: 600; font-size: 14px; }
+  .pill button[aria-pressed="true"] { background: var(--control); color: var(--ink); }
+  .pill[hidden] { display: none; }
+  .transport { display: flex; align-items: center; gap: 14px; width: min(624px, 100%); }
+  .round { all: unset; cursor: pointer; width: 44px; height: 44px; flex: none; border-radius: 999px; background: var(--ink); color: var(--page); display: grid; place-items: center; }
+  .round:focus-visible, input[type=range]:focus-visible { outline: 2px solid var(--ink3); outline-offset: 2px; }
+  .round svg { width: 16px; height: 16px; fill: currentColor; }
+  input[type=range] { flex: 1; min-width: 0; height: 44px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(to right, var(--ink2) var(--fill, 0%), var(--control) var(--fill, 0%)); }
+  input[type=range]::-moz-range-track { height: 6px; border-radius: 999px; background: var(--control); }
+  input[type=range]::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--ink2); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 999px; background: var(--ink); }
+  input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 999px; background: var(--ink); }
+  .time { font-variant-numeric: tabular-nums; color: var(--ink3); font-weight: 600; font-size: 14px; width: 92px; text-align: right; flex: none; }
+  .phones { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; width: 100%; }
+  figure { margin: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  figcaption { font-weight: 600; color: var(--ink3); font-size: 14px; }
+  .frame { border-radius: 28px; overflow: hidden; background: var(--page); box-shadow: 0 0 0 1px var(--ink5); }
+  video { display: block; width: 300px; height: auto; max-height: 72vh; object-fit: contain; }
+  .side h2 { font-size: 26px; font-weight: 700; margin: 0 0 4px; letter-spacing: -0.3px; }
+  .side .row { margin-top: 18px; }
+  .side .k { font-size: 13px; font-weight: 600; color: var(--ink4); text-transform: none; }
+  .side .v { color: var(--ink2); margin-top: 2px; }
+  .pick { margin-top: 22px; padding: 14px 16px; border-radius: 16px; background: var(--tray); }
+  .pick .v { color: var(--ink); font-weight: 600; }
+  @media (max-width: 1000px) {
+    .app { grid-template-columns: 1fr; padding: 16px; gap: 20px; }
+    .list { flex-direction: row; flex-wrap: wrap; }
+    video { width: 44vw; }
+  }
+  @media (prefers-reduced-motion: reduce) { .item, .key { transition: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="col">
+    <h1>Look trade-offs</h1>
+    <div class="col list" id="list"></div>
+    <button class="key" id="play">Replay</button>
+    <details>
+      <summary>More</summary>
+      <label><input type="checkbox" id="diff"> Show difference ×8</label>
+      <p>Rendered on the Mac from the app's SwiftUI code: same blur, timing, colours and iPhone 11 Pro sizes. The deck card and Ask text are stand-ins built from Theme values. These are not phone recordings.</p>
+    </details>
+  </div>
+
+  <div class="stage">
+    <div class="pill" id="variants" hidden></div>
+    <div class="phones">
+      <figure><figcaption id="capA">Today</figcaption><div class="frame"><video id="a" muted playsinline preload="auto"></video></div></figure>
+      <figure><figcaption id="capB">Proposal</figcaption><div class="frame"><video id="b" muted playsinline preload="auto"></video></div></figure>
+    </div>
+    <div class="transport">
+      <button class="round" id="toggle" aria-label="Pause"><svg viewBox="0 0 16 16" id="icon"></svg></button>
+      <input type="range" id="scrub" min="0" max="1000" value="0" step="1" aria-label="Scrub">
+      <span class="time" id="time">0.00 s</span>
+    </div>
+    <div class="pill" id="speeds" role="group" aria-label="Speed"></div>
+  </div>
+
+  <div class="col side" id="side"></div>
+</div>
+
+<script>
+const items = [
+  { id: "letters", name: "AI answer writing in",
+    variants: [["proposal", "Per word"], ["noblur", "No blur"]],
+    today: "Each letter blurs on its own as it fades in.",
+    proposal: { proposal: "Each word blurs as one piece.", noblur: "No blur. Letters only fade and rise." },
+    look: { proposal: "Looks the same. The ×8 difference shows only faint edges.", noblur: "Loses the soft focus-in. Words just fade up." },
+    cost: { proposal: "About 5× fewer blur passes while words arrive.", noblur: "No blur passes at all." },
+    pick: "Per word" },
+  { id: "fog", name: "Page fog while you drag a sheet",
+    today: "The blur follows your finger, so the page sharpens as you drag the sheet down.",
+    proposal: "The blur stays full while your finger is down. Only the fog follows. The blur clears when you let go.",
+    look: "Visible. While you drag, the page stays blurry but gets brighter.",
+    cost: "Today the full-page 8 pt blur is redrawn at a new strength every frame. The edge hold on the word page uses the same fog.",
+    pick: "Keep today. Measure on the phone first." },
+  { id: "rim", name: "Ask rim glow",
+    today: "Three blurred strokes (30, 16 and 8 pt) draw the glow.",
+    proposal: "One shader draws the same glow with maths.",
+    look: "Almost the same. The corners are a touch tighter.",
+    cost: "Since today's fix the rim is drawn once and then sits still, so it only costs during the first 0.6 s.",
+    pick: "Keep today. Not worth it now." },
+  { id: "island", name: "Search panel shadow",
+    today: "A soft shadow grows with the panel as it opens.",
+    proposal: "The shadow fades in after the panel lands.",
+    look: "Very hard to see. It is a black shadow on a near-black page.",
+    cost: "Today a 24 pt shadow is re-blurred every frame of the 0.4 s open.",
+    pick: "Proposal" },
+  { id: "keyboard", name: "Ask text when the keyboard comes up",
+    today: "The text blurs and dims together.",
+    proposal: "The text crossfades to a blurred copy.",
+    look: "Visible. Halfway through you see a sharp and a blurred copy at once.",
+    cost: "Today four blurs are redrawn for 0.35 s.",
+    pick: "Keep today. A double image breaks the no-double-exposure rule." },
+  { id: "close", name: "Word page closing into the card",
+    today: "The card surface resizes every frame as the page shrinks.",
+    proposal: "The surface keeps one size. Only its rounded clip moves, and the light scales.",
+    look: "The grain is the same. The faint light differs slightly halfway through.",
+    cost: "Today the surface is laid out again every frame for 0.4 s.",
+    pick: "Proposal" },
+];
+
+const $ = (id) => document.getElementById(id);
+const a = $("a"), b = $("b");
+let current = items[0], variant = "proposal", loopTimer = null;
+
+function pickText(field) {
+  const f = current[field];
+  return typeof f === "string" ? f : f[variant];
+}
+
+function render() {
+  $("list").innerHTML = "";
+  for (const it of items) {
+    const btn = document.createElement("button");
+    btn.className = "item"; btn.textContent = it.name;
+    btn.setAttribute("aria-pressed", it === current);
+    btn.onclick = () => { current = it; variant = it.variants ? it.variants[0][0] : "proposal"; render(); load(); };
+    $("list").append(btn);
+  }
+  const v = $("variants");
+  v.hidden = !current.variants;
+  v.innerHTML = "";
+  for (const [key, label] of current.variants || []) {
+    const btn = document.createElement("button");
+    btn.textContent = label; btn.setAttribute("aria-pressed", key === variant);
+    btn.onclick = () => { variant = key; render(); load(); };
+    v.append(btn);
+  }
+  const label = current.variants ? current.variants.find(x => x[0] === variant)[1] : "Proposal";
+  $("capB").textContent = $("diff").checked ? "Difference ×8" : label;
+  $("side").innerHTML = `
+    <h2>${current.name}</h2>
+    <div class="row"><div class="k">Today</div><div class="v">${current.today}</div></div>
+    <div class="row"><div class="k">${label}</div><div class="v">${pickText("proposal")}</div></div>
+    <div class="row"><div class="k">Look</div><div class="v">${pickText("look")}</div></div>
+    <div class="row"><div class="k">Cost</div><div class="v">${pickText("cost")}</div></div>
+    <div class="pick"><div class="k">My pick</div><div class="v">${current.pick}</div></div>`;
+}
+
+function load() {
+  clearTimeout(loopTimer);
+  const base = "perf-look/vid/";
+  a.src = base + `${current.id}-today.mp4`;
+  b.src = base + ($("diff").checked ? `diff-${current.id}-${variant}.mp4` : `${current.id}-${variant}.mp4`);
+  a.poster = base + `${current.id}-today.png`;
+  b.poster = $("diff").checked ? "" : base + `${current.id}-${variant}.png`;
+  Promise.all([a, b].map(v => new Promise(r => { if (v.readyState >= 3) r(); else v.addEventListener("canplay", r, { once: true }); })))
+    .then(play);
+}
+
+const speeds = [[1, "1×"], [0.5, "½×"], [0.25, "¼×"], [0.1, "⅒×"]];
+let rate = 1, playing = true, scrubbing = false;
+const PLAY = '<path d="M4 2.5v11l9.5-5.5z"/>', PAUSE = '<path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/>';
+
+function drawSpeeds() {
+  const el = $("speeds");
+  el.innerHTML = "";
+  for (const [r, label] of speeds) {
+    const btn = document.createElement("button");
+    btn.textContent = label; btn.setAttribute("aria-pressed", r === rate);
+    btn.onclick = () => { rate = r; for (const v of [a, b]) v.playbackRate = rate; drawSpeeds(); };
+    el.append(btn);
+  }
+}
+
+function setPlaying(on) {
+  playing = on;
+  $("icon").innerHTML = on ? PAUSE : PLAY;
+  $("toggle").setAttribute("aria-label", on ? "Pause" : "Play");
+  clearTimeout(loopTimer);
+  if (on) {
+    if (a.ended || a.currentTime >= (a.duration || 0) - 0.01) { a.currentTime = 0; b.currentTime = 0; }
+    for (const v of [a, b]) v.playbackRate = rate;
+    b.currentTime = a.currentTime;
+    a.play(); b.play();
+  } else {
+    a.pause(); b.pause();
+  }
+}
+
+function play() {
+  clearTimeout(loopTimer);
+  for (const v of [a, b]) { v.pause(); v.currentTime = 0; }
+  setPlaying(true);
+}
+
+function seek(frac) {
+  const t = frac * (a.duration || 0);
+  a.currentTime = t;
+  b.currentTime = Math.min(t, b.duration || t);
+}
+
+function tick() {
+  if (!scrubbing && a.duration) {
+    const f = a.currentTime / a.duration;
+    $("scrub").value = Math.round(f * 1000);
+    $("scrub").style.setProperty("--fill", (f * 100) + "%");
+    $("time").textContent = a.currentTime.toFixed(2) + " s";
+    if (playing && Math.abs(b.currentTime - a.currentTime) > 0.04) b.currentTime = a.currentTime;
+  }
+  requestAnimationFrame(tick);
+}
+
+$("scrub").addEventListener("pointerdown", () => { scrubbing = true; if (playing) setPlaying(false); });
+$("scrub").addEventListener("input", (e) => {
+  const f = e.target.value / 1000;
+  e.target.style.setProperty("--fill", (f * 100) + "%");
+  if (!playing) { seek(f); $("time").textContent = (f * (a.duration || 0)).toFixed(2) + " s"; }
+  else { setPlaying(false); seek(f); }
+});
+$("scrub").addEventListener("pointerup", () => { scrubbing = false; });
+$("scrub").addEventListener("change", () => { scrubbing = false; });
+$("toggle").onclick = () => setPlaying(!playing);
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" && e.target.type !== "range") return;
+  if (e.key === " ") { e.preventDefault(); setPlaying(!playing); }
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    e.preventDefault();
+    if (playing) setPlaying(false);
+    const t = Math.min(Math.max(0, a.currentTime + (e.key === "ArrowRight" ? 1 : -1) / 60), a.duration || 0);
+    a.currentTime = t; b.currentTime = t;
+  }
+});
+
+a.addEventListener("ended", () => { if (playing) loopTimer = setTimeout(play, 900); });
+$("play").onclick = play;
+$("diff").onchange = () => { render(); load(); };
+drawSpeeds();
+requestAnimationFrame(tick);
+render(); load();
+</script>
+</body>
+</html>
