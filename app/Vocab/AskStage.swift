@@ -43,7 +43,40 @@ struct AskCardShade: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.cardShade, shade)
+            .environment(\.cardShaded, shade > 0)
             .environment(\.cardInkLight, inkLight)
+    }
+}
+
+struct AskMotion {
+    let progress: () -> Double
+    let lift: () -> CGFloat
+}
+
+private struct AskShadeEnv: ViewModifier {
+    let motion: AskMotion
+    let shade: Double
+    let inkLight: Bool
+    let dark: Bool
+
+    func body(content: Content) -> some View {
+        let back = Double(min(1, max(0, motion.lift() / AskStageSpan.shade)))
+        content
+            .environment(\.askShade, shade * (1 - back))
+            .environment(\.askInkLight, inkLight && back < 1)
+            .environment(\.askDark, dark)
+    }
+}
+
+private struct AskPanelPlacement: ViewModifier {
+    let motion: AskMotion
+    let panelLift: CGFloat?
+    let panelProgress: Double?
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: panelLift ?? motion.lift())
+            .opacity(min(1, max(0, ((panelProgress ?? motion.progress()) - 0.1) / 0.6)))
     }
 }
 
@@ -55,8 +88,7 @@ private enum AskStageSpan {
 }
 
 struct AskStage<Card: View>: View {
-    let progress: Double
-    let lift: CGFloat
+    let motion: AskMotion
     let open: Bool
     let opening: AskOpening
     let card: AskCard
@@ -81,8 +113,16 @@ struct AskStage<Card: View>: View {
          landed: Int = 0, inSheet: Bool = false, bottomInset: CGFloat = 0,
          panelLift: CGFloat? = nil, panelProgress: Double? = nil,
          @ViewBuilder content: @escaping () -> Card) {
-        self.progress = progress
-        self.lift = lift
+        self.init(motion: AskMotion(progress: { progress }, lift: { lift }), open: open, opening: opening,
+                  card: card, source: source, landed: landed, inSheet: inSheet, bottomInset: bottomInset,
+                  panelLift: panelLift, panelProgress: panelProgress, content: content)
+    }
+
+    init(motion: AskMotion, open: Bool, opening: AskOpening, card: AskCard, source: AskSource?,
+         landed: Int = 0, inSheet: Bool = false, bottomInset: CGFloat = 0,
+         panelLift: CGFloat? = nil, panelProgress: Double? = nil,
+         @ViewBuilder content: @escaping () -> Card) {
+        self.motion = motion
         self.open = open
         self.opening = opening
         self.card = card
@@ -97,16 +137,25 @@ struct AskStage<Card: View>: View {
 
     var body: some View {
         let island = IslandGeometry.current
+        let motion = self.motion
+        let card = self.card
+        let commit = self.commit, open = self.open, crossed = self.crossed, glow = self.phase
+        let settled = opening == .tap
+        let fog = typingFog
+        let source = self.source, landed = self.landed, inSheet = self.inSheet
+        let thinking = open && glow == .thinking
+        let voice = open ? self.voice : nil
         ZStack(alignment: .top) {
-            AskGlow(pull: progress, commit: commit, open: open, crossed: crossed, phase: phase,
-                    restBottom: card.restBottom, parkDistance: card.parkDistance, island: island,
-                    cardSpan: card.span, corner: card.corner, settled: opening == .tap)
+            ObservedLeaf {
+                AskGlow(pull: motion.progress(), commit: commit, open: open, crossed: crossed, phase: glow,
+                        restBottom: card.restBottom, parkDistance: card.parkDistance, island: island,
+                        cardSpan: card.span, corner: card.corner, settled: settled)
+            }
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             panel
-                .offset(y: panelLift ?? lift)
-                .opacity(min(1, max(0, ((panelProgress ?? progress) - 0.1) / 0.6)))
+                .modifier(AskPanelPlacement(motion: motion, panelLift: panelLift, panelProgress: panelProgress))
                 .animation(.strongEaseOut(0.2)) {
                     $0.opacity(leaving ? 0 : 1)
                         .blur(radius: leaving && !reduceMotion ? 6 : 0)
@@ -114,30 +163,33 @@ struct AskStage<Card: View>: View {
                 .allowsHitTesting(open)
                 .accessibilityHidden(!open)
             content()
-                .environment(\.askShade, shade * (1 - back(over: AskStageSpan.shade)))
-                .environment(\.askInkLight, inkLight && back(over: AskStageSpan.shade) < 1)
-                .environment(\.askDark, open && dark)
-                .blur(radius: Backdrop.blur * typingFog)
-            cardVeil
-                .opacity(typingFog)
+                .modifier(AskShadeEnv(motion: motion, shade: shade, inkLight: inkLight, dark: open && dark))
+                .blur(radius: Backdrop.blur * fog)
+            ObservedLeaf { Self.cardVeil(card, lift: motion.lift()) }
+                .opacity(fog)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             if typing && open {
-                Color.clear
-                    .contentShape(Rectangle())
-                    .frame(height: max(0, card.parkedBottom + lift))
+                ObservedLeaf {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .frame(height: max(0, card.parkedBottom + motion.lift()))
+                }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .ignoresSafeArea()
                     .onTapGesture { dismissKeyboard() }
                     .accessibilityHidden(true)
             }
-            AskIsland(geometry: island, inviting: crossed && !open, open: open, word: source?.islandWord ?? "",
-                      peekBottom: card.parkedBottom + lift, landed: landed,
-                      away: back(over: AskStageSpan.word), thinking: open && phase == .thinking,
-                      voice: open ? voice : nil, inSheet: inSheet)
-                .opacity(island.hasIsland ? 1 : 1 - Backdrop.fog * typingFog)
-                .blur(radius: island.hasIsland ? 0 : Backdrop.blur * typingFog)
+            ObservedLeaf {
+                let lift = motion.lift()
+                AskIsland(geometry: island, inviting: crossed && !open, open: open, word: source?.islandWord ?? "",
+                          peekBottom: card.parkedBottom + lift, landed: landed,
+                          away: Self.back(lift, over: AskStageSpan.word), thinking: thinking,
+                          voice: voice, inSheet: inSheet)
+            }
+                .opacity(island.hasIsland ? 1 : 1 - Backdrop.fog * fog)
+                .blur(radius: island.hasIsland ? 0 : Backdrop.blur * fog)
         }
         .onAppear {
             guard open else { return }
@@ -155,10 +207,10 @@ struct AskStage<Card: View>: View {
                 shade = now ? 1 : 0
             }
         }
-        .onChange(of: progress > 0) { _, moving in
+        .modifier(ObservedChange(value: { motion.progress() > 0 }) { _, moving in
             guard !open else { return }
             if moving { leaving = false } else { phase = .idle }
-        }
+        })
         .task(id: open) {
             let half = (reduceMotion ? 0.3 : open ? 0.65 : 0.45) / 2
             guard (try? await Task.sleep(for: .seconds(half))) != nil else { return }
@@ -186,7 +238,7 @@ struct AskStage<Card: View>: View {
 
     private var typingFog: Double { typing && open ? 1 : 0 }
 
-    private var cardVeil: some View {
+    private static func cardVeil(_ card: AskCard, lift: CGFloat) -> some View {
         let bottom = card.parkedBottom + lift
         let overshoot: CGFloat = 80
         return UnevenRoundedRectangle(bottomLeadingRadius: card.corner, bottomTrailingRadius: card.corner, style: .continuous)
@@ -213,7 +265,7 @@ struct AskStage<Card: View>: View {
         return false
     }
 
-    private func back(over span: CGFloat) -> Double {
+    private static func back(_ lift: CGFloat, over span: CGFloat) -> Double {
         Double(min(1, max(0, lift / span)))
     }
 

@@ -13,7 +13,7 @@ struct DeckView: View {
     @State private var lessonsDone: Set<DeckGesture> = []
     @State private var lessonReturns = 0
     @State private var index = 0
-    @State private var offset: CGSize = .zero
+    @State private var drag = CardDrag()
     @State private var showSearch = false
     @State private var searchClosesInstantly = false
     @State private var detailSource: String?
@@ -31,13 +31,10 @@ struct DeckView: View {
     @State private var study: StudySession?
     @State private var studyFan: StudyFan?
     @State private var studyFanRemoval: Task<Void, Never>?
-    @State private var studyRows: [StudyMode: CGRect] = [:]
-    @State private var studyFrame: CGRect = .zero
+    @State private var marks = DeckMarks()
     @State private var studyPress: StudyPress?
     @State private var wordFanRemoval: Task<Void, Never>?
     @State private var wordTouch = WordFanTouch()
-    @State private var counterFrame: CGRect = .zero
-    @State private var titleFrame: CGRect = .zero
     @State private var counterPress: CounterPress?
     @State private var counterHold: Task<Void, Never>?
     @AppStorage("studyLastQuiz") private var studyLastQuiz = false
@@ -103,8 +100,6 @@ struct DeckView: View {
     @State private var rowsDone = false
     @State private var rowsLeaving = false
     @State private var rowsGone = false
-    @State private var heartIconMidX: CGFloat = 0
-    @State private var rowWidth: CGFloat = 0
     @State private var collectArmed = false
     @State private var collectHeld: Double?
     @State private var collectHold: CollectHold?
@@ -131,15 +126,22 @@ struct DeckView: View {
     private let liftGap: CGFloat = 16
     private var deleteLift: CGFloat { deleteHeight + liftGap }
 
+    private var offset: CGSize {
+        get { drag.offset }
+        nonmutating set { drag.offset = newValue }
+    }
+
+    private var counterFrame: CGRect { marks.counter }
+
     private var words: [Word] {
-        let words = study?.queue ?? scopedWords.words(in: scope ?? .all, from: allWords, reuse: offset != .zero)
+        let words = study?.queue ?? scopedWords.words(in: scope ?? .all, from: allWords, reuse: drag.moving)
         return deleting.isEmpty ? words : words.filter { !deleting.contains($0.persistentModelID) }
     }
 
     var body: some View {
         let words = self.words
         let i = min(index, max(words.count - 1, 0))
-        AskStage(progress: askProgress, lift: askParkDistance + offset.height, open: askOpen,
+        AskStage(motion: AskMotion(progress: { askProgress }, lift: { askParkDistance + offset.height }), open: askOpen,
                  opening: .pull(commit: askCommit, crossed: askCrossed),
                  card: AskCard(span: cardArea.minX...max(cardArea.minX, cardArea.maxX),
                                restBottom: askRestBottom, parkDistance: askParkDistance, peek: askPeek),
@@ -149,16 +151,16 @@ struct DeckView: View {
                 .ignoresSafeArea(.keyboard)
         }
         .task(id: words.isEmpty ? nil : PanelSync(word: words[i].persistentModelID,
-                                                    still: offset == .zero && flying.isEmpty && dust == nil)) {
+                                                    still: !drag.moving && flying.isEmpty && dust == nil)) {
             guard !words.isEmpty else { return }
-            await syncPanelWhenIdle(words[i], still: offset == .zero && flying.isEmpty && dust == nil)
+            await syncPanelWhenIdle(words[i], still: !drag.moving && flying.isEmpty && dust == nil)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: askPullCloses)
         .sensoryFeedback(.impact(weight: .light), trigger: askCrossTaps)
-        .onChange(of: askProgress >= askCommit) { _, over in
+        .modifier(ObservedChange(value: { askProgress >= askCommit }) { _, over in
             if !over { askCrossed = false }
             else if !askOpen && !askCrossed { askCrossed = true; askCrossTaps += 1 }
-        }
+        })
         .onChange(of: askOpen) { _, open in askOpenChanged(open) }
         .pageObscured(detailWord != nil || detailLanding || pageGhost != nil)
         .onChange(of: detailWord?.persistentModelID) { old, new in
@@ -167,7 +169,7 @@ struct DeckView: View {
         .background(Theme.page.ignoresSafeArea())
         .overlay(alignment: .topLeading) { LaunchWarmup() }
         .overlay(alignment: .topLeading) { askFlightLayer }
-        .overlay(alignment: .topLeading) { lessonFingers(words: words, i: i) }
+        .overlay(alignment: .topLeading) { ObservedLeaf { lessonFingers(words: words, i: i) } }
         .overlay { dustLayer }
         .overlay { pageLayers(words: words, i: i) }
         .islandSearch(isPresented: $showSearch, parked: $searchParked, closesInstantly: searchClosesInstantly,
@@ -207,7 +209,7 @@ struct DeckView: View {
             menuSheet
         }
         .modifier(StudyFanHost(fan: studyFan, feed: quizFeed, close: closeStudyFan,
-                               pick: pickStudy, frames: { studyRows = $0 },
+                               pick: pickStudy, frames: { [marks] in marks.studyRows = $0 },
                                dropFailed: dropFailedQuizWords,
                                problem: { if study?.mode == .quiz { toaster.show($0) } }))
         .modifier(WordFanHost(touch: wordTouch, scope: scope, close: closeWordFan, pick: pickWord,
@@ -250,15 +252,13 @@ struct DeckView: View {
     private func deck(words: [Word], i: Int) -> some View {
         VStack(spacing: 18) {
             topChrome
-                .opacity(1 - chromeAway)
-                .blur(radius: Backdrop.blur * min(1, chromeAway / 0.4))
-                .backdropFaded(liftProgress)
+                .modifier(ObservedModifier { ChromeFade(away: chromeAway, lift: liftProgress) })
                 .modifier(StackFadeHost(zoom: stack))
                 .allowsHitTesting(!askOpen && !deleteOpen)
 
             GeometryReader { geo in
                 ZStack {
-                    gestureHints(in: geo.size)
+                    ObservedLeaf { gestureHints(in: geo.size) }
                     Color.clear
                         .contentShape(Rectangle())
                         .onTapGesture(perform: closeDelete)
@@ -274,18 +274,19 @@ struct DeckView: View {
                                                     removal: .identity))
                     } else {
                         let width = geo.size.width
-                        DeckStack(layers: study == nil ? min(2, words.count - 1 - i) : 0,
-                                  lift: offset.height, hidden: stackHidden,
-                                  reveal: riseDelay > 0 ? .strongEaseOut(0.18).delay(riseDelay) : .strongEaseOut(0.25))
+                        let layers = study == nil ? min(2, words.count - 1 - i) : 0
+                        let hidden = stackHidden
+                        let reveal: Animation = riseDelay > 0 ? .strongEaseOut(0.18).delay(riseDelay) : .strongEaseOut(0.25)
+                        ObservedLeaf { DeckStack(layers: layers, lift: offset.height, hidden: hidden, reveal: reveal) }
                             .frame(height: cardHeight(geo.size))
-                        behindCard(words: words, i: i, width: width)
+                        ObservedLeaf { behindCard(words: words, i: i, width: width) }
                             .frame(height: cardHeight(geo.size))
                         if deleteShown {
                             deleteButton(words[i])
                                 .frame(height: cardHeight(geo.size), alignment: .bottom)
                                 .zIndex(rowsLeaving ? 1 : 0)
                         }
-                        SwipeCard(offset: $offset, allowed: allowed(words: words, i: i),
+                        SwipeCard(drag: drag, allowed: allowed(words: words, i: i),
                                   flyOff: [], handOff: [.left, .right],
                                   park: [.up: askParkDistance],
                                   armHaptic: [.down],
@@ -297,7 +298,7 @@ struct DeckView: View {
                                   onLongPress: longPress,
                                   onHandOff: { dir, v in flip(dir, velocity: v, words: words, i: i, width: width) },
                                   probe: cardProbe,
-                                  suspended: stack.pinching,
+                                  suspended: { [stack] in stack.pinching },
                                   liftAt: slides ? CardSlide.liftAt : nil,
                                   onLift: slides ? { liftChanged($0, word: words[i]) } : nil) { dir in
                             handle(dir, words: words, i: i)
@@ -343,10 +344,14 @@ struct DeckView: View {
                                 .transition(.asymmetric(insertion: .thrown(from: card.from - card.to, fades: !card.simple), removal: .identity))
                         }
                         vanishingCard(height: cardHeight(geo.size))
+                        let travel = cardArea.maxY + 120
                         ZStack {
-                            ForEach(bursts, id: \.self) { _ in
-                                HeartBurst(iconX: heartIconMidX - rowWidth / 2, travel: cardArea.maxY + 120, lead: heartHold)
-                                    .transition(.identity)
+                            ObservedLeaf {
+                                let iconX = bursts.isEmpty ? 0 : marks.heartIconMidX - marks.rowWidth / 2
+                                ForEach(bursts, id: \.self) { _ in
+                                    HeartBurst(iconX: iconX, travel: travel, lead: heartHold)
+                                        .transition(.identity)
+                                }
                             }
                         }
                             .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: hearts)
@@ -359,19 +364,17 @@ struct DeckView: View {
             }
             .modifier(StackFadeHost(zoom: stack, card: true))
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardArea = $0 }
-            .onChange(of: offset) { old, new in
+            .modifier(ObservedChange(value: { offset }) { old, new in
                 if old == .zero && new != .zero {
                     quick = CACurrentMediaTime() < quickUntil || !flying.isEmpty
                 }
                 trackUnderSide(new)
                 if new == .zero && !deleteOpen && !rowsLeaving { deleteShown = false }
                 if new == .zero && !askOpen { askHintGone = false }
-            }
+            })
 
             bottomChrome(count: words.count, i: i)
-                .opacity(1 - chromeAway)
-                .blur(radius: Backdrop.blur * min(1, chromeAway / 0.4))
-                .backdropFaded(liftProgress)
+                .modifier(ObservedModifier { ChromeFade(away: chromeAway, lift: liftProgress) })
                 .modifier(StackFadeHost(zoom: stack))
                 .allowsHitTesting(!askOpen && !deleteOpen)
         }
@@ -408,7 +411,7 @@ struct DeckView: View {
                                     changed: stack.change, ended: stackPinchEnded)) {
             if !words.isEmpty { face(words[i], flipped: flipped) }
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: stack.arms)
+        .modifier(StackHaptics(zoom: stack))
     }
 
     private func scopeChanged(_ old: DeckScope?, _ new: DeckScope?) {
@@ -595,11 +598,11 @@ struct DeckView: View {
                       ink: .ink, fill: Color.ink.opacity(0.16)) { toggleFavorite(word) }
                 .accessibilityLabel(favorite ? "Remove \(word.text) from Favorites" : "Add \(word.text) to Favorites")
             HoldToDelete(height: deleteHeight) { delete(word, keep: LessonCards.contains(word)) }
-                .modifier(rowReveal(row: 0))
+                .modifier(ObservedModifier { rowReveal(row: 0) })
                 .accessibilityLabel("Delete \(word.text)")
         }
         .coordinateSpace(.named(Self.rowSpace))
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { [marks] in marks.rowWidth = $0 }
         .opacity(rowsGone ? 0 : 1)
         .blur(radius: rowsGone && !reduceMotion ? 8 : 0)
         .scaleEffect(rowsGone && !reduceMotion ? 0.94 : 1)
@@ -613,8 +616,8 @@ struct DeckView: View {
             HStack(spacing: 8) {
                 Image(systemName: systemImage)
                     .contentTransition(.symbolEffect(.replace))
-                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.rowSpace)).midX } action: { x in
-                        heartIconMidX = x
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.rowSpace)).midX } action: { [marks] x in
+                        marks.heartIconMidX = x
                     }
                 Text(title)
             }
@@ -626,7 +629,7 @@ struct DeckView: View {
                 .contentShape(Theme.cardActionShape)
         }
         .buttonStyle(PressStyle(pressedScale: 0.97))
-        .modifier(rowReveal(row: 0))
+        .modifier(ObservedModifier { rowReveal(row: 0) })
     }
 
     private func rowReveal(row: Int) -> RowReveal {
@@ -965,7 +968,7 @@ struct DeckView: View {
     private var ghostLayer: some View {
         if let g = pageGhost {
             PageGhostView(ghost: g, p: g.landed ? 1 : 0)
-                .offset(y: offset.height)
+                .modifier(ObservedModifier { _OffsetEffect(offset: CGSize(width: 0, height: offset.height)) })
                 .compositingGroup()
                 .opacity(g.gone ? 0 : 1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -1343,7 +1346,7 @@ struct DeckView: View {
     }
 
     private func panelWord(words: [Word], i: Int) -> Word {
-        if askOpen || (offset.height != 0 && !deleteShown) { return askWord ?? words[i] }
+        if askOpen || (drag.raised && !deleteShown) { return askWord ?? words[i] }
         return panelHold.flatMap { held in
             words.first { $0 == held } ?? (deleting.contains(held.persistentModelID) ? held : nil)
         } ?? words[i]
@@ -1363,8 +1366,9 @@ struct DeckView: View {
 
     private func trackUnderSide(_ offset: CGSize) {
         if offset.width != 0 {
-            underSide = offset.width < 0 ? .left : .right
-        } else if offset.height != 0 {
+            let side: SwipeDirection = offset.width < 0 ? .left : .right
+            if underSide != side { underSide = side }
+        } else if offset.height != 0, underSide != nil {
             underSide = nil
         }
     }
@@ -1406,7 +1410,7 @@ struct DeckView: View {
     }
 
     private var emptyCard: some View {
-        SwipeCard(offset: $offset, allowed: [], flyOff: []) { _ in
+        SwipeCard(drag: drag, allowed: [], flyOff: []) { _ in
         } content: {
             VStack(alignment: .leading, spacing: 14) {
                 Text("No words yet")
@@ -1434,7 +1438,7 @@ struct DeckView: View {
                 .font(.system(size: WordFanOverlay.titleSize, weight: .bold))
                 .foregroundStyle(.ink)
                 .lineLimit(1)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { titleFrame = $0 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [marks] in marks.title = $0 }
                 .overlay(alignment: .bottom) {
                     if scope?.isLessons == true {
                         progressBar(Double(lessonsDone.count) / Double(LessonPlan.order.count))
@@ -1518,7 +1522,7 @@ struct DeckView: View {
         HStack(alignment: .center) {
             if count > 0 {
                 DeckCounter(i: i, count: count)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { counterFrame = $0 }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [marks] in marks.counter = $0 }
                     .modifier(CounterHoldLook(touch: wordTouch))
                     .padding(.trailing, 16)
                     .frame(minHeight: 64)
@@ -1538,7 +1542,7 @@ struct DeckView: View {
                 .contentShape(Capsule())
                 .scaleEffect(studyPress != nil && studyFan == nil ? 0.94 : 1)
                 .animation(.spring(duration: 0.12, bounce: 0), value: studyPress != nil)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { studyFrame = $0 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [marks] in marks.study = $0 }
                 .gesture(studyDrag)
                 .opacity(scope?.isLessons == true ? 0 : 1)
                 .allowsHitTesting(count > 0 && scope?.isLessons != true)
@@ -1740,7 +1744,7 @@ struct DeckView: View {
                     press.moved = true
                     studyPress = press
                 }
-                let hit = studyRows.first { _, f in
+                let hit = marks.studyRows.first { _, f in
                     v.location.y >= f.minY && v.location.y <= f.maxY && v.location.x >= f.minX - 40
                 }?.key
                 if studyFan?.hovered != hit { studyFan?.hovered = hit }
@@ -1828,7 +1832,7 @@ struct DeckView: View {
         wordTouch.editStart = nil
         wordTouch.editEnd = nil
         if scope?.isLessons == true { lessonDid(.count) }
-        wordTouch.fan = WordFan(anchor: counterFrame, title: scope?.title ?? "All words", titleFrame: titleFrame,
+        wordTouch.fan = WordFan(anchor: counterFrame, title: scope?.title ?? "All words", titleFrame: marks.title,
                           keyX: keySlotX == 0 ? 0 : keyTarget.midX,
                           words: words.map(\.text), current: min(index, words.count - 1), pressed: pressed)
     }
@@ -1913,7 +1917,7 @@ struct DeckView: View {
     }
 
     private var lessonIdle: Bool {
-        offset == .zero && flying.isEmpty && !askOpen && !deleteOpen && !deleteShown && dust == nil
+        !drag.moving && flying.isEmpty && !askOpen && !deleteOpen && !deleteShown && dust == nil
             && collectWord == nil && collectHeld == nil && wordTouch.fan == nil && !stack.active
             && stack.progress < 0.001 && !showSearch && !showCollections
             && detailWord == nil && pageGhost == nil && vanishing == nil
@@ -1937,8 +1941,8 @@ struct DeckView: View {
     private func openStudyFan(_ scope: DeckScope) {
         guard !scope.isLessons else { return }
         studyFanRemoval?.cancel()
-        studyRows = [:]
-        studyFan = StudyFan(scope: scope, anchor: studyFrame, last: studyLastQuiz ? .quiz : .cards)
+        marks.studyRows = [:]
+        studyFan = StudyFan(scope: scope, anchor: marks.study, last: studyLastQuiz ? .quiz : .cards)
     }
 
     private func pickStudy(_ mode: StudyMode) {
@@ -2914,6 +2918,36 @@ final class FillHaptics {
 }
 
 private final class CardFrame { var rect: CGRect = .zero }
+
+@MainActor @Observable
+private final class DeckMarks {
+    var counter: CGRect = .zero
+    var heartIconMidX: CGFloat = 0
+    var rowWidth: CGFloat = 0
+    @ObservationIgnored var title: CGRect = .zero
+    @ObservationIgnored var study: CGRect = .zero
+    @ObservationIgnored var studyRows: [StudyMode: CGRect] = [:]
+}
+
+private struct ChromeFade: ViewModifier {
+    let away: Double
+    let lift: Double
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(1 - away)
+            .blur(radius: Backdrop.blur * min(1, away / 0.4))
+            .backdropFaded(lift)
+    }
+}
+
+private struct StackHaptics: ViewModifier {
+    let zoom: StackZoom
+
+    func body(content: Content) -> some View {
+        content.sensoryFeedback(.impact(weight: .medium), trigger: zoom.arms)
+    }
+}
 
 @MainActor
 private final class ScopedWords {

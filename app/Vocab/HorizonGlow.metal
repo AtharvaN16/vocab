@@ -30,6 +30,8 @@ static float3 horizonRing(float u, float3 a, float3 b, float3 c) {
     float dy = base - position.y;
     float v = dy >= 0.0 ? dy / hgt : -dy / (hgt * below);
     float intensity = exp(-1.6 * v * v);
+    float a = clamp(intensity * 0.92 * alpha, 0.0, 1.0);
+    if (a < 1.0 / 1024.0) { return half4(0.0h); }
     float e = 0.0;
     if (edge > 0.0) {
         float span = 17.0 * scale * edge;
@@ -43,6 +45,5 @@ static float3 horizonRing(float u, float3 a, float3 b, float3 c) {
     float h1 = horizonHash(p);
     float h2 = horizonHash(p + 19.19);
     rgb = mix(rgb, float3(step(0.5, h1)), 0.07 * (0.16 + 0.84 * h2));
-    float a = clamp(intensity * 0.92 * alpha, 0.0, 1.0);
     return half4(half3(rgb * a), half(a));
 }

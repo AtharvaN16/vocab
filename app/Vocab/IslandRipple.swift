@@ -19,7 +19,6 @@ struct IslandRipple: View {
         .frame(width: RippleBars.width, height: RippleBars.maxHeight)
         .onChange(of: voice != nil, initial: true) { _, on in
             settle?.cancel()
-            print("[ripple] voice=\(on) reduce=\(reduceMotion) running=\(running)")
             if on {
                 bars.reset()
                 running = true

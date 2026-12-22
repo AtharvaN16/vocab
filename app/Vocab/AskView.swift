@@ -67,6 +67,7 @@ struct AskView: View {
     @State private var fieldSize: CGFloat = AskView.fieldSizes[0]
     @State private var fieldOverflows = false
     @State private var pulling: Bool?
+    @State private var deckTexts = DeckTexts()
 
     private static let wordPresets = [
         "How would I use it in conversation?",
@@ -149,6 +150,7 @@ struct AskView: View {
     private static let fogLead: CGFloat = 252
     private static let fogBlur: Float = 1.84
     private static let fogClear: CGFloat = 170
+    private static let fogReach: CGFloat = 4
     private static let fieldSizes: [CGFloat] = [22, 20, 18]
     private static let fieldLines = 4
     #if DEBUG
@@ -228,6 +230,7 @@ struct AskView: View {
         let fog = fogBlurRange
         let space = Self.space
         let sigma = Self.fogBlur
+        let reach = Self.fogReach
         return ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -282,11 +285,12 @@ struct AskView: View {
                         .blur(radius: focused ? Backdrop.blur : 0)
                 }
                 .visualEffect { content, proxy in
-                    content.layerEffect(ShaderLibrary.askFog(.float(Float(proxy.frame(in: .named(space)).minY)),
-                                                             .float(fog.start), .float(fog.end), .float(fog.limit),
-                                                             .float(sigma)),
-                                        maxSampleOffset: CGSize(width: 4, height: 4),
-                                        isEnabled: fog.limit > 0)
+                    let frame = proxy.frame(in: .named(space))
+                    return content.layerEffect(ShaderLibrary.askFog(.float(Float(frame.minY)),
+                                                                    .float(fog.start), .float(fog.end), .float(fog.limit),
+                                                                    .float(sigma)),
+                                               maxSampleOffset: CGSize(width: reach, height: reach),
+                                               isEnabled: fog.limit > 0 && Float(frame.maxY + reach) >= fog.start)
                 }
             }
             .scrollBounceBehavior(.basedOnSize, axes: .vertical)
@@ -791,7 +795,7 @@ struct AskView: View {
     }
 
     private var pillContext: PillContext {
-        let inDeck = Set(deck.map { $0.text.lowercased() })
+        let inDeck = deckTexts.texts(for: deck)
         return PillContext(
             state: { tag in
                 pillStates[tag.id] ?? (tag.kind == .word && inDeck.contains(tag.payload.lowercased()) ? .added : .new)
@@ -800,7 +804,7 @@ struct AskView: View {
     }
 
     private var pageActions: PageActions {
-        let inDeck = Set(deck.map { $0.text.lowercased() })
+        let inDeck = deckTexts.texts(for: deck)
         return PageActions(
             isAdded: { key in
                 pillStates[key] == .added || (key.hasPrefix("w:") && inDeck.contains(String(key.dropFirst(2))))
@@ -1539,6 +1543,21 @@ struct ArriveOnce: ViewModifier {
 
 private final class ComposerEdge {
     var y: CGFloat = 0
+}
+
+private final class DeckTexts {
+    private var words: [Word] = []
+    private var texts: Set<String> = []
+    private var built = false
+
+    func texts(for deck: [Word]) -> Set<String> {
+        if !built || deck.count != words.count || zip(deck, words).contains(where: { $0 !== $1 }) {
+            words = deck
+            texts = Set(deck.map { $0.text.lowercased() })
+            built = true
+        }
+        return texts
+    }
 }
 
 struct AskPanel: View, Equatable {
