@@ -154,7 +154,8 @@ struct WordDetailView: View {
         .overlay {
             if usesEdge && stackFrame.height > 0 {
                 EdgePill(items: list.map(\.title),
-                         current: index, card: stackFrame, hold: $edgeHold, scrub: $edgeScrub, peek: edgePeek) { pickStacked($0) }
+                         current: index, card: stackFrame, hold: $edgeHold, scrub: $edgeScrub, peek: edgePeek,
+                         motifs: list.map(Self.motif(for:))) { pickStacked($0) }
                     .ignoresSafeArea()
             }
         }
@@ -257,7 +258,7 @@ struct WordDetailView: View {
         .opacity(swapFade ? 0 : 1)
         .background {
             ZStack {
-                Theme.wordPage.ignoresSafeArea()
+                Theme.page.ignoresSafeArea()
                 if let glowRun { GenerateGlow(run: glowRun, anchor: glowAnchor).ignoresSafeArea() }
             }
         }
@@ -760,8 +761,8 @@ struct WordDetailView: View {
                 ForEach(Array(defs.enumerated()), id: \.offset) { i, d in
                     Self.lettered(i) {
                         Text(d.capitalizedFirst)
-                            .font(Theme.detailDefinitionFont)
-                            .tracking(Theme.definitionTracking)
+                            .font(Theme.cardTitleFont)
+                            .tracking(Theme.cardTitleTracking)
                             .foregroundStyle(.inkBody)
                             .minimumScaleFactor(0.6)
                             .modifier(StreamIn(renderer: streamed(d.capitalizedFirst)))
@@ -799,8 +800,8 @@ struct WordDetailView: View {
 
     private func big(_ text: String, ink: AnyShapeStyle = AnyShapeStyle(Color.inkBody)) -> some View {
         Text(text)
-            .font(Theme.detailDefinitionFont)
-            .tracking(Theme.definitionTracking)
+            .font(Theme.cardTitleFont)
+            .tracking(Theme.cardTitleTracking)
             .foregroundStyle(ink)
             .minimumScaleFactor(0.6)
     }
@@ -1939,7 +1940,7 @@ struct WordDetailView: View {
     private func page(_ chunk: Chunk) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: Self.labelGap) {
-                sectionLabel(chunk.title, motif: Self.motif(for: chunk))
+                sectionLabel(chunk.title, motif: usesStack ? nil : Self.motif(for: chunk))
                     .modifier(quiet(focusing))
                 chunkView(chunk)
             }
@@ -1951,9 +1952,7 @@ struct WordDetailView: View {
     private func sectionLabel(_ text: String, motif: SectionMotif.Kind?) -> some View {
         HStack(spacing: 11) {
             if let motif { SectionMotif(kind: motif, size: 32, still: editing) }
-            Text(text)
-                .font(Theme.detailLabelFont)
-                .foregroundStyle(.ink2)
+            FadedTitle(text: text)
                 .accessibilityAddTraits(.isHeader)
         }
     }
@@ -1968,7 +1967,7 @@ struct WordDetailView: View {
         }
     }
 
-    private static let labelGap: CGFloat = 28
+    private static let labelGap: CGFloat = 4
     private static let sectionBarHeight: CGFloat = 40
 
     private func pageStack(_ list: [Chunk], _ index: Int) -> some View {
@@ -1989,6 +1988,10 @@ struct WordDetailView: View {
             SectionCard(shift: shift, fogged: focusing, footer: n > 1 ? meaningFooter(list[i].id, n) : nil) {
                 if n > 1 { pagedPage(list[i]) } else { page(list[i]) }
             }
+        }
+        .background {
+            DeckStack(layers: min(2, list.count - 1 - index), lift: 0, hidden: focusing,
+                      reveal: .strongEaseOut(0.25), tilts: false)
         }
         .padding(.horizontal, -16)
         .padding(.bottom, Self.cardFoot)
@@ -2020,7 +2023,7 @@ struct WordDetailView: View {
         let items = meanings(chunk)
         let p = min(meaningPage[chunk.id] ?? 0, items.count - 1)
         return VStack(alignment: .leading, spacing: Self.labelGap) {
-            sectionLabel(chunk.title, motif: Self.motif(for: chunk))
+            sectionLabel(chunk.title, motif: usesStack ? nil : Self.motif(for: chunk))
                 .modifier(quiet(focusing))
             MeaningPages(count: items.count, current: p, drag: chunk.id == currentID ? meaningDrag : 0,
                          exit: meaningExit) { items[$0] }
@@ -2906,9 +2909,13 @@ private struct SectionCard<Content: View>: View {
                 }
             }
             .background {
-                Theme.cardShape.fill(Theme.editCard)
-                    .fogged(fogged, pace)
-                    .animation(pace.animation(fogged), value: fogged)
+                ZStack {
+                    Theme.card
+                    CardLightPool()
+                }
+                .clipShape(Theme.cardShape)
+                .fogged(fogged, pace)
+                .animation(pace.animation(fogged), value: fogged)
             }
     }
 

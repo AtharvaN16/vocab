@@ -168,7 +168,7 @@ struct CardStack<Card: View>: View {
         let k = i - current
         let p = pose(i)
         return ZStack {
-            Theme.cardShape.fill(Theme.editCard)
+            Theme.cardShape.fill(Theme.card)
             if k >= -1 && k <= 1 {
                 card(i, -offset(i) + (k == 0 ? rubber : 0))
                     .onPreferenceChange(CardScrollLimit.self) { value in
