@@ -21,12 +21,13 @@ struct Fogged: ViewModifier {
     var p: CGFloat
     var depth: Backdrop.Depth = .standard
     var obscured: Bool? = nil
+    var holdBlur = false
 
     func body(content: Content) -> some View {
         ZStack {
             content
                 .pageObscured(obscured ?? (p > 0))
-                .blur(radius: depth.blur * p)
+                .blur(radius: depth.blur * (holdBlur && p > 0 ? 1 : p))
             Theme.page.opacity(depth.fog * p)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)

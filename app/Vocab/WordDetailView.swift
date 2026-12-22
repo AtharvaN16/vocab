@@ -2695,21 +2695,36 @@ struct WordHighlight: TextRenderer {
             for line in layout { ctx.draw(line) }
             return
         }
+        var groups: [(first: Int, glyphs: [Text.Layout.RunSlice])] = []
+        var lastWord = -1
         index = 0
         for line in layout {
             for run in line {
                 for glyph in run {
-                    let p = progress(index)
-                    index += 1
-                    guard p > 0 else { continue }
-                    var c = ctx
-                    if p < 1 {
-                        c.opacity = p
-                        c.translateBy(x: 0, y: (1 - p) * Self.rise)
-                        c.addFilter(.blur(radius: (1 - p) * 5))
+                    let word = words.isEmpty ? 0 : words[min(index, words.count - 1)]
+                    if word == lastWord, !groups.isEmpty {
+                        groups[groups.count - 1].glyphs.append(glyph)
+                    } else {
+                        groups.append((index, [glyph]))
+                        lastWord = word
                     }
-                    c.draw(glyph)
+                    index += 1
                 }
+            }
+        }
+        for group in groups {
+            let p = progress(group.first)
+            guard p > 0 else { continue }
+            var c = ctx
+            if p < 1 {
+                c.opacity = p
+                c.translateBy(x: 0, y: (1 - p) * Self.rise)
+                c.addFilter(.blur(radius: (1 - p) * 5))
+                c.drawLayer { layer in
+                    for glyph in group.glyphs { layer.draw(glyph) }
+                }
+            } else {
+                for glyph in group.glyphs { c.draw(glyph) }
             }
         }
     }

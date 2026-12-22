@@ -102,6 +102,11 @@ struct AskGlow: View {
             try? await Task.sleep(for: .seconds(Self.settle + 2.6))
             wake += 1
         }
+        .task {
+            _ = try? await ShaderLibrary.askRim(.float2(1, 1), .float(1), .float(1), .float(0), .float(Self.rimSigma),
+                                                .color(.clear), .color(.clear), .color(.clear))
+                .compile(as: .colorEffect)
+        }
         .task(id: rim.at) {
             guard (try? await Task.sleep(for: .seconds(Self.rimSettle))) != nil else { return }
             wake += 1
@@ -211,7 +216,6 @@ struct AskGlow: View {
             (radius + drop * 0.55, 0.6 * side), (radius + drop * 0.8, 0.18 * side), (radius + drop, 0)
         ].map { .init(color: .black.opacity($0.1), location: at($0.0)) }
         let ring = 70 + 490 * reach
-        let path = RimPath(radius: radius, drop: drop)
         return ZStack(alignment: .top) {
             Rectangle()
                 .fill(LinearGradient(stops: (0...10).map { i in
@@ -220,9 +224,12 @@ struct AskGlow: View {
                     return .init(color: shade.color.opacity(0.5 * tone * (1 - Self.smooth(t))), location: t)
                 }, startPoint: .top, endPoint: .bottom))
                 .frame(height: Self.topGlow)
-            path.stroke(palette.low.color.opacity(0.3 * tone), lineWidth: 64).blur(radius: 30)
-            path.stroke(palette.mid.color.opacity(0.28 * tone), lineWidth: 34).blur(radius: 16)
-            path.stroke(palette.hi.color.opacity(0.2 * tone), lineWidth: 14).blur(radius: 8)
+            Rectangle()
+                .fill(.white)
+                .frame(width: size.width, height: size.height)
+                .colorEffect(ShaderLibrary.askRim(.float2(size), .float(radius), .float(drop), .float(tone),
+                                                  .float(Self.rimSigma), .color(palette.low.color),
+                                                  .color(palette.mid.color), .color(palette.hi.color)))
         }
         .mask {
             LinearGradient(stops: fade, startPoint: .top, endPoint: .bottom)
@@ -238,6 +245,7 @@ struct AskGlow: View {
     }
 
     private static let breath = 2.4
+    private static let rimSigma = 0.91
     private static let breathIn = 0.5
     private static let breathHigh = 0.45
     private static let breathLow = 0.19 / 0.45
