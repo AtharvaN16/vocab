@@ -7,6 +7,10 @@ enum CardSlide {
     static let liftedScale: CGFloat = 0.34
     static let hoverScale: CGFloat = 0.28
     static let checkInset: CGFloat = 27
+    static let ring: CGFloat = 1.5
+    #if DEBUG
+    static let log = ProcessInfo.processInfo.arguments.contains("-slideLog")
+    #endif
 }
 
 @Observable @MainActor
@@ -72,9 +76,16 @@ struct LiftPlacement: ViewModifier, Animatable {
         let center = CGPoint(x: held.x + (goal.point.x - held.x) * f - origin.x,
                              y: held.y + (goal.point.y - held.y) * f - origin.y)
         let fade = goal.fades ? min(1, max(0, (f - 0.4) / 0.6)) : 0
+        let scale = heldScale + (goal.scale - heldScale) * f
+        let ring = min(1, max(0, t)) * (goal.fades ? 1 : 1 - f)
         return content
             .frame(width: lift.size.width, height: lift.size.height)
-            .scaleEffect(heldScale + (goal.scale - heldScale) * f)
+            .overlay {
+                Theme.cardShape
+                    .strokeBorder(Theme.cardOutline, lineWidth: CardSlide.ring / max(0.1, scale))
+                    .opacity(ring)
+            }
+            .scaleEffect(scale)
             .opacity(1 - fade)
             .position(center)
     }

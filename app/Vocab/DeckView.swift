@@ -311,6 +311,7 @@ struct DeckView: View {
                                 box.rect = $0
                             }
                             .modifier(CardTilt(on: study == nil && !askOpen && !deleteOpen))
+                            .pageObscured(offset.height > 4 || cardLift != nil)
                         }
                         .accessibilityHint(askOpen ? "Closes Ask AI" : deleteOpen ? "Hides delete"
                                            : study != nil ? "Turns the card over"
@@ -1158,7 +1159,9 @@ struct DeckView: View {
     private var liftCard: some View {
         if let cardLift {
             LiftCard(lift: cardLift, tracker: liftTracker, t: liftT, f: liftF, h: liftH, origin: liftOrigin) {
-                face(cardLift.word, flipped: flipped).modifier(AskCardShade())
+                face(cardLift.word, flipped: flipped)
+                    .modifier(AskCardShade())
+                    .pageObscured(true)
             }
         }
     }
@@ -1203,8 +1206,18 @@ struct DeckView: View {
             }
         case .cancelled:
             guard cardLift != nil, cardLift?.goal == nil else { return }
-            returnLift(velocity: .zero)
+            let finger = liftTracker.finger
+            if let row = collectDrop.target(at: finger), let frame = collectDrop.frames[row] {
+                dropLift(into: row, frame: frame, velocity: .zero)
+            } else {
+                returnLift(velocity: .zero)
+            }
         }
+        #if DEBUG
+        if CardSlide.log, case .moved = event {} else if CardSlide.log {
+            print("[slide] \(event) finger=\(liftTracker.finger) target=\(String(describing: collectDrop.target(at: liftTracker.finger))) rows=\(collectDrop.frames.count) viewport=\(collectDrop.viewport)")
+        }
+        #endif
     }
 
     private func liftCenter() -> CGPoint {
@@ -1237,6 +1250,9 @@ struct DeckView: View {
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 150 : 260))
             collectWord = nil
             if cardLift?.id == id { cardLift = nil }
+            #if DEBUG
+            if CardSlide.log { print("[slide] landed collection=\(collection?.name ?? "nil") already=\(already)") }
+            #endif
             if let collection {
                 toaster.show(already ? "Already in \(collection.name)" : "Added to \(collection.name)")
             }
