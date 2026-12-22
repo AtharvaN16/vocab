@@ -34,11 +34,6 @@ struct AddToCollectionView: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .animation(.spring(duration: 0.3, bounce: 0), value: step)
         .sensoryFeedback(.selection, trigger: toggles)
-        .onChange(of: drop?.drops) {
-            guard step == .pick, let id = drop?.dropped,
-                  let c = collections.first(where: { $0.persistentModelID == id }) else { return }
-            toggle(c)
-        }
         .task {
             WordCollection.ensureDefaults(in: context)
             #if DEBUG
