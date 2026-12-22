@@ -118,6 +118,7 @@ struct DeckView: View {
     @State private var liftLands = 0
     @State private var liftH: CGFloat = 0
     @State private var liftOrigin: CGPoint = .zero
+    @State private var liftTracker = LiftTracker()
     @State private var toaster = Toaster()
     @State private var scopedWords = ScopedWords()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1156,13 +1157,9 @@ struct DeckView: View {
     @ViewBuilder
     private var liftCard: some View {
         if let cardLift {
-            let rest = deckRestFrame
-            face(cardLift.word, flipped: flipped)
-                .modifier(AskCardShade())
-                .modifier(LiftPlacement(t: liftT, f: liftF, h: liftH, lift: cardLift,
-                                        deckCenter: CGPoint(x: rest.midX, y: rest.midY + offset.height),
-                                        origin: liftOrigin,
-                                        targetScale: 22 / max(1, cardLift.size.width)))
+            LiftCard(lift: cardLift, tracker: liftTracker, t: liftT, f: liftF, h: liftH, origin: liftOrigin) {
+                face(cardLift.word, flipped: flipped).modifier(AskCardShade())
+            }
         }
     }
 
@@ -1172,10 +1169,14 @@ struct DeckView: View {
         switch event {
         case .began(let finger, let start):
             let rest = deckRestFrame
+            let deck = CGPoint(x: rest.midX, y: rest.midY + offset.height)
+            let grab = CGSize(width: start.x - rest.midX, height: start.y - rest.midY)
+            liftTracker.finger = finger
             withTransaction(still) {
-                cardLift = CardLiftState(word: word, finger: finger,
-                                         grab: CGSize(width: start.x - rest.midX, height: start.y - rest.midY),
-                                         size: rest.size, startScale: 1)
+                cardLift = CardLiftState(word: word, grab: grab,
+                                         slack: CGSize(width: finger.x - grab.width - deck.x,
+                                                       height: finger.y - grab.height - deck.y),
+                                         size: rest.size)
                 liftT = 0
                 liftF = 0
                 liftH = 0
@@ -1189,33 +1190,41 @@ struct DeckView: View {
                 collectWord = word
             }
         case .moved(let finger):
-            guard cardLift != nil, cardLift?.target == nil else { return }
-            withTransaction(still) { cardLift?.finger = finger }
+            guard cardLift != nil, cardLift?.goal == nil else { return }
+            liftTracker.finger = finger
             hover(at: finger)
-        case .ended(let finger):
-            guard cardLift?.target == nil else { return }
-            withTransaction(still) { cardLift?.finger = finger }
+        case .ended(let finger, let velocity):
+            guard cardLift != nil, cardLift?.goal == nil else { return }
+            liftTracker.finger = finger
             if let row = collectDrop.target(at: finger), let frame = collectDrop.frames[row] {
-                dropLift(into: row, frame: frame)
+                dropLift(into: row, frame: frame, velocity: velocity)
             } else {
-                returnLift()
+                returnLift(velocity: velocity)
             }
         case .cancelled:
-            guard cardLift?.target == nil else { return }
-            returnLift()
+            guard cardLift != nil, cardLift?.goal == nil else { return }
+            returnLift(velocity: .zero)
         }
     }
 
-    private func dropLift(into row: PersistentIdentifier, frame: CGRect) {
+    private func liftCenter() -> CGPoint {
+        cardLift?.center(finger: liftTracker.finger, t: liftT, h: liftH) ?? liftTracker.finger
+    }
+
+    private func dropLift(into row: PersistentIdentifier, frame: CGRect, velocity: CGSize) {
         guard let lift = cardLift else { return }
         let id = lift.id
+        let goal = LiftGoal(point: CGPoint(x: frame.maxX - CardSlide.checkInset, y: frame.midY),
+                            scale: 22 / max(1, lift.size.width), fades: true)
+        let v = LiftRelease.velocity(velocity, from: liftCenter(), to: goal.point)
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
-            cardLift?.target = CGPoint(x: frame.maxX - CardSlide.checkInset, y: frame.midY)
+            cardLift?.goal = goal
             collectDrop.hover = row
         }
-        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.3, bounce: 0)) {
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2)
+                      : .interpolatingSpring(duration: 0.3, bounce: 0, initialVelocity: v)) {
             liftF = 1
         }
         Task { @MainActor in
@@ -1234,18 +1243,23 @@ struct DeckView: View {
         }
     }
 
-    private func returnLift() {
-        guard let id = cardLift?.id else { return }
+    private func returnLift(velocity: CGSize) {
+        guard let lift = cardLift else { return }
+        let id = lift.id
+        let rest = deckRestFrame
+        let goal = LiftGoal(point: CGPoint(x: rest.midX, y: rest.midY), scale: 1, fades: false)
+        let v = LiftRelease.velocity(velocity, from: liftCenter(), to: goal.point)
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
-            cardLift?.startScale = 1
+            cardLift?.goal = goal
             collectDrop.hover = nil
         }
         collectWord = nil
-        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .drawerClose, completionCriteria: .logicallyComplete) {
-            liftT = 0
-            liftH = 0
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2)
+                      : .interpolatingSpring(duration: 0.4, bounce: 0, initialVelocity: v),
+                      completionCriteria: .logicallyComplete) {
+            liftF = 1
         } completion: {
             if cardLift?.id == id { withTransaction(still) { cardLift = nil } }
         }

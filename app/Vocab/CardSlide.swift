@@ -21,14 +21,35 @@ final class CollectDrop {
     }
 }
 
+@Observable @MainActor
+final class LiftTracker {
+    var finger: CGPoint = .zero
+}
+
+struct LiftGoal {
+    let point: CGPoint
+    let scale: CGFloat
+    let fades: Bool
+}
+
 struct CardLiftState {
     let word: Word
-    var finger: CGPoint
     let grab: CGSize
+    let slack: CGSize
     let size: CGSize
-    var startScale: CGFloat
-    var target: CGPoint?
+    var goal: LiftGoal?
     let id = UUID()
+
+    func scale(t: CGFloat, h: CGFloat) -> CGFloat {
+        let lifted = CardSlide.liftedScale + (CardSlide.hoverScale - CardSlide.liftedScale) * h
+        return 1 + (lifted - 1) * t
+    }
+
+    func center(finger: CGPoint, t: CGFloat, h: CGFloat) -> CGPoint {
+        let s = scale(t: t, h: h)
+        return CGPoint(x: finger.x - grab.width * s - slack.width * (1 - t),
+                       y: finger.y - grab.height * s - slack.height * (1 - t))
+    }
 }
 
 struct LiftPlacement: ViewModifier, Animatable {
@@ -36,9 +57,8 @@ struct LiftPlacement: ViewModifier, Animatable {
     var f: CGFloat
     var h: CGFloat
     let lift: CardLiftState
-    let deckCenter: CGPoint
+    let finger: CGPoint
     let origin: CGPoint
-    let targetScale: CGFloat
 
     nonisolated var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
         get { AnimatablePair(AnimatablePair(t, f), h) }
@@ -46,18 +66,39 @@ struct LiftPlacement: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        let lifted = CardSlide.liftedScale + (CardSlide.hoverScale - CardSlide.liftedScale) * h
-        let scale = lift.startScale + (lifted - lift.startScale) * t
-        let up = CGPoint(x: lift.finger.x - lift.grab.width * lifted, y: lift.finger.y - lift.grab.height * lifted)
-        let held = CGPoint(x: deckCenter.x + (up.x - deckCenter.x) * t, y: deckCenter.y + (up.y - deckCenter.y) * t)
-        let goal = lift.target ?? held
-        let center = CGPoint(x: held.x + (goal.x - held.x) * f - origin.x,
-                             y: held.y + (goal.y - held.y) * f - origin.y)
-        let fade = min(1, max(0, (f - 0.4) / 0.6))
+        let held = lift.center(finger: finger, t: t, h: h)
+        let heldScale = lift.scale(t: t, h: h)
+        let goal = lift.goal ?? LiftGoal(point: held, scale: heldScale, fades: false)
+        let center = CGPoint(x: held.x + (goal.point.x - held.x) * f - origin.x,
+                             y: held.y + (goal.point.y - held.y) * f - origin.y)
+        let fade = goal.fades ? min(1, max(0, (f - 0.4) / 0.6)) : 0
         return content
             .frame(width: lift.size.width, height: lift.size.height)
-            .scaleEffect(scale + (targetScale - scale) * f)
+            .scaleEffect(heldScale + (goal.scale - heldScale) * f)
             .opacity(1 - fade)
             .position(center)
+    }
+}
+
+struct LiftCard<Face: View>: View {
+    let lift: CardLiftState
+    let tracker: LiftTracker
+    let t: CGFloat
+    let f: CGFloat
+    let h: CGFloat
+    let origin: CGPoint
+    @ViewBuilder let face: () -> Face
+
+    var body: some View {
+        face().modifier(LiftPlacement(t: t, f: f, h: h, lift: lift, finger: tracker.finger, origin: origin))
+    }
+}
+
+enum LiftRelease {
+    static func velocity(_ v: CGSize, from a: CGPoint, to b: CGPoint) -> Double {
+        let dx = b.x - a.x, dy = b.y - a.y
+        let d2 = dx * dx + dy * dy
+        guard d2 > 1 else { return 0 }
+        return Double(max(0, (v.width * dx + v.height * dy) / d2))
     }
 }

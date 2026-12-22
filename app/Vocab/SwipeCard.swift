@@ -7,7 +7,7 @@ enum SwipeDirection: Hashable {
 enum CardLift {
     case began(CGPoint, start: CGPoint)
     case moved(CGPoint)
-    case ended(CGPoint)
+    case ended(CGPoint, velocity: CGSize)
     case cancelled
 }
 
@@ -218,7 +218,7 @@ struct SwipeCard<Content: View>: View {
                     lifted = false
                     axis = nil
                     grabBase = nil
-                    onLift?(.ended(value.location))
+                    onLift?(.ended(value.location, velocity: value.velocity))
                     var still = Transaction()
                     still.disablesAnimations = true
                     withTransaction(still) { offset = .zero }
