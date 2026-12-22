@@ -164,8 +164,20 @@ struct AskIsland: View {
         }
     }
 
+    private static var widths: [WidthKey: CGFloat] = [:]
+
+    private struct WidthKey: Hashable {
+        let text: String
+        let font: UIFont
+    }
+
     private static func width(_ text: String, _ font: UIFont) -> CGFloat {
-        ceil((text as NSString).size(withAttributes: [.font: font]).width)
+        let key = WidthKey(text: text, font: font)
+        if let known = widths[key] { return known }
+        if widths.count > 64 { widths.removeAll() }
+        let w = ceil((text as NSString).size(withAttributes: [.font: font]).width)
+        widths[key] = w
+        return w
     }
 
     private func contentLayer(_ size: CGSize) -> some View {
