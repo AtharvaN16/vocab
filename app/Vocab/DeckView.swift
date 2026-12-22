@@ -2493,6 +2493,11 @@ struct DeckView: View {
                 try? await Task.sleep(for: .seconds(1))
                 stack.editing = true
             case "collect": collectWord = words.first
+            case "slidetoast":
+                collectWord = words.first
+                try? await Task.sleep(for: .seconds(1.5))
+                collectWord = nil
+                toaster.show("Added to Literary")
             case "askdetail":
                 detailWord = words.first
                 try? await Task.sleep(for: .seconds(2))
