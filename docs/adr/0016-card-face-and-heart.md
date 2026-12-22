@@ -15,6 +15,7 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 ### Card face
 
 - **A deck card's stand-in carries the light at rest.** The fade-delete copy is built with `restingLight: true`, so its `CardLightPool` matches the live card's and swapping it in changes nothing on screen. (`CardFace.init(title:...)`)
+- **The card face reads only whether it is shaded (2026-12-22).** Closing Ask by dragging changes `cardShade` every frame; `CardFace` reads the `cardShaded` flag for its text fade, and the black veil and its rim are small leaves (`CardShadeVeil`, `CardShadeRim`) that read the amount. Reading the amount in `CardFace` re-ran its whole body, definition decode included, on each frame. `AskCardShade` sets both values. (`CardFace.body`, `AskCardShade`)
 - **A saved word is read in `body`, not in `init`.** Reading `Word` properties inside `CardFace.body` scopes the SwiftData observation to this view; reading them in init would make the parent re-render on every change to the word. (`CardFace.body`)
 - **The definition shrinks by the same factor as a long word.** A long word shrinks to fit (then wraps at its floor) and the definition takes the same scale, floored at 22 pt, so it never reads larger than the word. (`CardFace.body`)
 - **The loading placeholder and the definition share one slot.** Both sit in one top-leading ZStack so the placeholder crossfades into the definition in place instead of the text pushing in below it. (`CardFace.body`)
@@ -82,6 +83,7 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **The light rests toward the top left (-0.3, -0.3 of the card).** That is how the motifs' gradients are lit, and a held-still card still shows which side the light is on. (`CardLightPool.rest`)
 - **The light peaks at 0.22 white in light mode and 0.05 in dark.** It must read as a hint of light barely off the card, never a patch of a different colour. (`CardLightPool.body`)
 - **The light moves against the tilt, half a card at full tip.** Picked in docs/explorations/tilt-direction-picker.html. (`CardLightPool.body`)
+- **The light's gradient stops are built once (2026-12-22).** `CardLightPool.stops` is static, so a motion update does not rebuild the stop list. (`CardLightPool.stops`)
 - **The light is wider than the card (radius 0.95 x the diagonal) with a smoothstep falloff and no shoulder.** With no visible rim it reads as the card catching light rather than a spot on it, and its centre can travel past the edges, washing one side brighter than the other. (`CardLightPool.body`, `CardLightPool.falloff`)
 - **The glimmer is a 1 pt hairline along the card's edge, brightest on the light's side and gone before the middle.** It only says the edge is catching the light too; it must never read as an outline. (`CardLightPool.body`)
 - **The glimmer is 0.28 white in light mode and 0.08 in dark, fading out by 40% of the way across.** That is about half its first strength (0.55 light, 0.16 dark) and gone a little sooner, so it reads as the edge catching light, never as an outline. (`CardLightPool.body`)
