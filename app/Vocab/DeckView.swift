@@ -1818,8 +1818,14 @@ struct DeckView: View {
     }
 
     private func refreshWordFan() {
+        let shown = wordTouch.fan.flatMap { f in f.words.indices.contains(f.current) ? f.words[f.current] : nil }
         let words = self.words
         guard !words.isEmpty else { closeWordFan(); return }
+        if let shown, let i = words.firstIndex(where: { $0.text == shown }), i != index {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { index = i }
+        }
         wordTouch.fan?.words = words.map(\.text)
         wordTouch.fan?.current = min(index, words.count - 1)
     }

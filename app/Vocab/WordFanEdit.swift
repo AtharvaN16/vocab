@@ -28,8 +28,6 @@ struct FanEditor: View {
     @State private var rows: [Word] = []
     @State private var selection: Set<PersistentIdentifier> = []
     @State private var position = ScrollPosition(idType: PersistentIdentifier.self)
-    @State private var drag = FanDrag()
-    @State private var lifts = 0
     @State private var removals = 0
     @State private var pendingDelete: [Word] = []
     @State private var renaming = false
@@ -70,8 +68,6 @@ struct FanEditor: View {
         .onAppear(perform: start)
         .onChange(of: editScope.words(from: allWords).map(\.persistentModelID)) { sync() }
         .sensoryFeedback(.selection, trigger: selection)
-        .modifier(FanDragHaptic(drag: drag))
-        .sensoryFeedback(.impact(weight: .light), trigger: lifts)
         .sensoryFeedback(.impact(weight: .light), trigger: removals)
         .sheetConfirm(isPresented: Binding(get: { !pendingDelete.isEmpty },
                                            set: { if !$0 { pendingDelete = [] } }),
@@ -96,7 +92,6 @@ struct FanEditor: View {
     }
 
     private func sync() {
-        guard drag.dragging == nil else { return }
         rows = editScope.words(from: allWords)
         selection.formIntersection(rows.map(\.persistentModelID))
     }
@@ -214,13 +209,7 @@ struct FanEditor: View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 ForEach(rows, id: \.persistentModelID) { word in
-                    let lifted = drag.dragging == word.persistentModelID
-                    row(word)
-                        .modifier(FanDragOffset(drag: drag, id: word.persistentModelID, lifted: lifted,
-                                                pitch: Self.rowHeight))
-                        .scaleEffect(lifted ? 1.02 : 1, anchor: .leading)
-                        .zIndex(lifted ? 1 : 0)
-                        .id(word.persistentModelID)
+                    row(word).id(word.persistentModelID)
                 }
             }
             .scrollTargetLayout()
@@ -230,7 +219,6 @@ struct FanEditor: View {
         }
         .scrollPosition($position, anchor: UnitPoint(x: 0, y: 0.55))
         .scrollIndicators(.hidden)
-        .scrollDisabled(drag.dragging != nil)
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
             touch.editEnd = y
         }
@@ -240,12 +228,10 @@ struct FanEditor: View {
 
     private func row(_ word: Word) -> some View {
         let on = selection.contains(word.persistentModelID)
-        let lifted = drag.dragging == word.persistentModelID
         return HStack(spacing: 8) {
-            grip(for: word, lifted: lifted)
             Text(word.text.capitalizedFirst)
                 .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(on || lifted ? Color.ink : Color.ink4)
+                .foregroundStyle(on ? Color.ink : Color.ink4)
                 .lineLimit(1)
             Spacer(minLength: 8)
             Image(systemName: on ? "checkmark.circle.fill" : "circle")
@@ -253,7 +239,7 @@ struct FanEditor: View {
                 .foregroundStyle(on ? Color.ink : Color.ink5)
                 .frame(width: 44, height: 44)
         }
-        .padding(.leading, 20)
+        .padding(.leading, Self.edge)
         .padding(.trailing, Self.edge - 11)
         .frame(height: Self.rowHeight)
         .contentShape(Rectangle())
@@ -261,75 +247,11 @@ struct FanEditor: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(word.text)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction(named: "Move up") { move(word, by: -1) }
-        .accessibilityAction(named: "Move down") { move(word, by: 1) }
     }
 
     private func toggle(_ word: Word) {
         let id = word.persistentModelID
         if selection.contains(id) { selection.remove(id) } else { selection.insert(id) }
-    }
-
-    private func grip(for word: Word, lifted: Bool) -> some View {
-        GripDots()
-            .foregroundStyle(lifted ? Color.ink2 : Color.ink5)
-            .frame(width: 24, height: Self.rowHeight)
-            .contentShape(Rectangle())
-            .highPriorityGesture(
-                HoldToDrag.gesture(onLift: { lift(word) }, onChanged: { value in
-                    lift(word)
-                    var t = Transaction()
-                    t.disablesAnimations = true
-                    withTransaction(t) { drag.y = value.translation.height }
-                    let slot = drag.start + Int((drag.y / Self.rowHeight).rounded())
-                    let target = min(max(slot, 0), rows.count - 1)
-                    if target != drag.target {
-                        withAnimation(.smooth(duration: 0.2)) { drag.target = target }
-                    }
-                }, onEnded: drop)
-            )
-            .accessibilityHidden(true)
-    }
-
-    private func lift(_ word: Word) {
-        guard drag.dragging == nil else { return }
-        withAnimation(.smooth(duration: 0.15)) { drag.dragging = word.persistentModelID }
-        reindex()
-        drag.start = drag.slots[word.persistentModelID] ?? 0
-        drag.target = drag.start
-        drag.y = 0
-        lifts += 1
-    }
-
-    private func reindex() {
-        drag.slots = Dictionary(rows.enumerated().map { ($1.persistentModelID, $0) }, uniquingKeysWith: { a, _ in a })
-    }
-
-    private func drop() {
-        guard drag.dragging != nil else { return }
-        let from = drag.start, to = drag.target
-        var t = Transaction()
-        t.disablesAnimations = true
-        withTransaction(t) {
-            if to != from { rows.move(fromOffsets: [from], toOffset: to > from ? to + 1 : to) }
-            drag.y -= CGFloat(to - from) * Self.rowHeight
-            drag.start = to
-        }
-        if to != from { editScope.setCustomOrder(rows.map(\.text)) }
-        withAnimation(.smooth(duration: 0.25)) {
-            drag.y = 0
-        } completion: {
-            withAnimation(.smooth(duration: 0.15)) { drag.dragging = nil }
-        }
-    }
-
-    private func move(_ word: Word, by step: Int) {
-        guard let i = rows.firstIndex(where: { $0.persistentModelID == word.persistentModelID }) else { return }
-        let to = i + step
-        guard rows.indices.contains(to) else { return }
-        rows.move(fromOffsets: [i], toOffset: to > i ? to + 1 : to)
-        if drag.dragging != nil { reindex() }
-        editScope.setCustomOrder(rows.map(\.text))
     }
 
     private var bottomRow: some View {
@@ -440,7 +362,6 @@ struct FanEditor: View {
             word.collections.removeAll { $0.persistentModelID == id }
         }
         withAnimation(.smooth(duration: 0.25)) { rows.removeAll { ids.contains($0.persistentModelID) } }
-        if drag.dragging != nil { reindex() }
         selection = []
         try? context.save()
         removals += 1
@@ -449,46 +370,10 @@ struct FanEditor: View {
     private func delete(_ words: [Word]) {
         let ids = Set(words.map(\.persistentModelID))
         withAnimation(.smooth(duration: 0.25)) { rows.removeAll { ids.contains($0.persistentModelID) } }
-        if drag.dragging != nil { reindex() }
         selection.subtract(ids)
         for word in words { context.delete(word) }
         try? context.save()
         deleted(ids)
-    }
-}
-
-@Observable @MainActor
-private final class FanDrag {
-    var dragging: PersistentIdentifier?
-    var start = 0
-    var target = 0
-    var y: CGFloat = 0
-    @ObservationIgnored var slots: [PersistentIdentifier: Int] = [:]
-
-    func shift(for id: PersistentIdentifier, pitch: CGFloat) -> CGFloat {
-        guard dragging != nil, let i = slots[id] else { return 0 }
-        if start < target, i > start, i <= target { return -pitch }
-        if start > target, i >= target, i < start { return pitch }
-        return 0
-    }
-}
-
-private struct FanDragOffset: ViewModifier {
-    let drag: FanDrag
-    let id: PersistentIdentifier
-    let lifted: Bool
-    let pitch: CGFloat
-
-    func body(content: Content) -> some View {
-        content.offset(y: lifted ? drag.y : drag.shift(for: id, pitch: pitch))
-    }
-}
-
-private struct FanDragHaptic: ViewModifier {
-    let drag: FanDrag
-
-    func body(content: Content) -> some View {
-        content.sensoryFeedback(.selection, trigger: drag.target) { _, _ in drag.dragging != nil }
     }
 }
 

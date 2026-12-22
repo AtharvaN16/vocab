@@ -59,6 +59,22 @@ private struct FanResults {
     }
 }
 
+@Observable @MainActor
+private final class FanReorder {
+    var dragging: Int?
+    var start = 0
+    var target = 0
+    var y: CGFloat = 0
+    var lifts = 0
+
+    func shift(for j: Int, pitch: CGFloat) -> CGFloat {
+        guard dragging != nil else { return 0 }
+        if start < target, j > start, j <= target { return -pitch }
+        if start > target, j >= target, j < start { return pitch }
+        return 0
+    }
+}
+
 private final class FanGeometry {
     var scroll = ScrollSpan()
     var listFrame: CGRect = .zero
@@ -119,6 +135,7 @@ struct WordFanOverlay: View {
     @State private var fieldReady = false
     @State private var titleWidth: CGFloat = 0
     @State private var sortOpen = false
+    @State private var reorder = FanReorder()
     @FocusState private var focused: Bool
     @Environment(\.pageCover) private var pageCover
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -166,6 +183,10 @@ struct WordFanOverlay: View {
     private var isCollection: Bool { if case .collection = scope { true } else { false } }
     private var keyOn: Bool { isCollection || visible }
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
+    private var handles: Bool {
+        let scope = scope ?? .all
+        return !scope.isLessons && scope.sort == .custom && trimmed.isEmpty && fan.words.count > 1
+    }
 
     private var shown: [Int] { results.shown }
     private var display: [Int] { results.display }
@@ -199,7 +220,7 @@ struct WordFanOverlay: View {
                 .animation(.strongEaseOut(0.35), value: visible)
                 list(first: shown.first, height: listHeight)
                     .frame(width: box.width, height: listHeight)
-                    .offset(x: editing && !reduceMotion ? Self.editShift : 0, y: listTop)
+                    .offset(x: editing && !reduceMotion && handles ? -Self.handleWidth : 0, y: listTop)
                     .opacity(editing ? 0 : 1)
                     .animation(Self.swap, value: editing)
                 title(maxWidth: fieldWidth - 40)
@@ -278,6 +299,8 @@ struct WordFanOverlay: View {
         .background(FanTracker(touch: touch, move: { track($0, haptic: true) }, step: scrollStep))
         .sensoryFeedback(.impact(weight: .medium), trigger: appeared) { _, now in now }
         .sensoryFeedback(.selection, trigger: touch.ticks)
+        .sensoryFeedback(.impact(weight: .light), trigger: reorder.lifts)
+        .modifier(FanReorderHaptic(reorder: reorder))
         .sensoryFeedback(.selection, trigger: touch.fieldLit) { _, now in now }
         .sensoryFeedback(.impact(weight: .medium), trigger: touch.editing) { _, now in now && touch.editSeed != nil }
         .accessibilityElement(children: .contain)
@@ -285,7 +308,7 @@ struct WordFanOverlay: View {
     }
 
     private static let swap = Animation.strongEaseOut(0.2)
-    private static let editShift: CGFloat = 28
+    static let handleWidth: CGFloat = 28
 
     private func startEdit(_ seed: String?) {
         guard choosing else { return }
@@ -297,6 +320,60 @@ struct WordFanOverlay: View {
         touch.editSeed = seed
         touch.renaming = false
         touch.editing = true
+    }
+
+    private func lift(_ j: Int) {
+        guard reorder.dragging == nil, handles else { return }
+        withAnimation(.smooth(duration: 0.15)) { reorder.dragging = j }
+        reorder.start = j
+        reorder.target = j
+        reorder.y = 0
+        reorder.lifts += 1
+    }
+
+    private func dragRow(_ j: Int, by dy: CGFloat) {
+        lift(j)
+        guard reorder.dragging != nil else { return }
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) { reorder.y = dy }
+        let slot = reorder.start + Int((dy / Self.rowHeight).rounded())
+        let target = min(max(slot, 0), fan.words.count - 1)
+        if target != reorder.target {
+            withAnimation(.smooth(duration: 0.2)) { reorder.target = target }
+        }
+    }
+
+    private func dropRow() {
+        guard reorder.dragging != nil else { return }
+        let from = reorder.start, to = reorder.target
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) {
+            if to != from { reorderWords(from: from, to: to) }
+            reorder.y -= CGFloat(to - from) * Self.rowHeight
+            reorder.start = to
+            reorder.target = to
+            reorder.dragging = to
+        }
+        withAnimation(.smooth(duration: 0.25)) {
+            reorder.y = 0
+        } completion: {
+            withAnimation(.smooth(duration: 0.15)) { reorder.dragging = nil }
+        }
+    }
+
+    private func moveRow(_ j: Int, by step: Int) {
+        let to = j + step
+        guard handles, reorder.dragging == nil, fan.words.indices.contains(j), fan.words.indices.contains(to) else { return }
+        reorderWords(from: j, to: to)
+    }
+
+    private func reorderWords(from: Int, to: Int) {
+        var texts = fan.words
+        texts.move(fromOffsets: [from], toOffset: to > from ? to + 1 : to)
+        (scope ?? .all).setCustomOrder(texts)
+        refresh()
     }
 
     private func endEdit() {
@@ -446,12 +523,13 @@ struct WordFanOverlay: View {
     }
 
     private func list(first: Int?, height: CGFloat) -> some View {
-        FanList(scroll: scroll, geo: geo, choosing: choosing,
+        FanList(scroll: scroll, geo: geo, choosing: choosing, reorder: reorder,
                 rows: FanListRows(words: fan.words, results: results, first: first, current: fan.current,
                                   picked: fan.picked, choosing: choosing, visible: visible,
-                                  searching: !trimmed.isEmpty, height: height,
-                                  below: Int(height * 0.45 / Self.rowHeight), touch: touch,
-                                  pick: pick, edit: { startEdit($0) }))
+                                  searching: !trimmed.isEmpty, handles: handles, height: height,
+                                  below: Int(height * 0.45 / Self.rowHeight), touch: touch, reorder: reorder,
+                                  pick: pick, edit: { startEdit($0) },
+                                  lift: lift, drag: dragRow, drop: dropRow, move: moveRow))
     }
 
     private func rowAt(_ y: CGFloat) -> Int? {
@@ -503,12 +581,14 @@ private struct FanList: View {
     let scroll: FanScroll
     let geo: FanGeometry
     let choosing: Bool
+    let reorder: FanReorder
     let rows: FanListRows
 
     var body: some View {
         ScrollView {
             rows.equatable()
         }
+        .scrollDisabled(reorder.dragging != nil)
         .scrollPosition(Bindable(scroll).position, anchor: UnitPoint(x: 0, y: 0.55))
         .scrollIndicators(.hidden)
         .onScrollGeometryChange(for: ScrollSpan.self) { g in
@@ -532,11 +612,17 @@ private struct FanListRows: View, Equatable {
     let choosing: Bool
     let visible: Bool
     let searching: Bool
+    let handles: Bool
     let height: CGFloat
     let below: Int
     let touch: WordFanTouch
+    let reorder: FanReorder
     let pick: (Int) -> Void
     let edit: (String) -> Void
+    let lift: (Int) -> Void
+    let drag: (Int, CGFloat) -> Void
+    let drop: () -> Void
+    let move: (Int, Int) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let font = Font.system(size: 22, weight: .semibold)
@@ -546,7 +632,8 @@ private struct FanListRows: View, Equatable {
     static func == (a: FanListRows, b: FanListRows) -> Bool {
         a.words == b.words && a.results.display == b.results.display && a.first == b.first
             && a.current == b.current && a.picked == b.picked && a.choosing == b.choosing && a.visible == b.visible
-            && a.searching == b.searching && a.height == b.height && a.below == b.below && a.touch === b.touch
+            && a.searching == b.searching && a.handles == b.handles && a.height == b.height && a.below == b.below
+            && a.touch === b.touch && a.reorder === b.reorder
     }
 
     var body: some View {
@@ -562,6 +649,7 @@ private struct FanListRows: View, Equatable {
             }
             ForEach(display, id: \.self) { j in
                 row(j, rank: max(0, anchor - (results.index(of: j) ?? 0)))
+                    .modifier(FanLiftOrder(reorder: reorder, j: j))
             }
         }
         .scrollTargetLayout()
@@ -575,11 +663,15 @@ private struct FanListRows: View, Equatable {
         let step = Double(min(rank, 8)) / 8
         let delay = 0.06 + 0.12 * (1 - (1 - step) * (1 - step))
         let choosing = choosing
-        return FanRowSlot(j: j, text: words[j].capitalizedFirst, touch: touch, picked: picked,
+        let drag = drag
+        let move = move
+        return FanRowSlot(j: j, text: words[j].capitalizedFirst, touch: touch, reorder: reorder, picked: picked,
                           rest: picked == nil && (searching ? j == first : j == current),
                           on: on, shown: on || reduceMotion, delay: reduceMotion ? 0 : delay,
-                          exit: picked == nil ? 0.18 : 0.12, current: j == current,
-                          action: { if choosing { pick(j) } }, hold: { edit(words[j]) })
+                          exit: picked == nil ? 0.18 : 0.12, current: j == current, handle: handles,
+                          action: { if choosing { pick(j) } }, hold: { edit(words[j]) },
+                          lift: { lift(j) }, drag: { drag(j, $0) }, drop: drop,
+                          moveUp: { move(j, -1) }, moveDown: { move(j, 1) })
             .id(j)
     }
 }
@@ -588,6 +680,7 @@ private struct FanRowSlot: View {
     let j: Int
     let text: String
     let touch: WordFanTouch
+    let reorder: FanReorder
     let picked: Int?
     let rest: Bool
     let on: Bool
@@ -595,15 +688,52 @@ private struct FanRowSlot: View {
     let delay: Double
     let exit: Double
     let current: Bool
+    let handle: Bool
     let action: () -> Void
     let hold: () -> Void
+    let lift: () -> Void
+    let drag: (CGFloat) -> Void
+    let drop: () -> Void
+    let moveUp: () -> Void
+    let moveDown: () -> Void
 
     var body: some View {
         let lit = touch.hovered == j
         let anyLit = touch.hovered != nil
-        FanRow(text: text, bright: lit || picked == j || (!anyLit && rest), lit: lit, on: on,
-               shown: shown, delay: delay, exit: exit, current: current, action: action, hold: hold)
+        let lifted = reorder.dragging == j
+        FanRow(text: text, bright: lit || picked == j || lifted || (!anyLit && rest), lit: lit, on: on,
+               shown: shown, delay: delay, exit: exit, current: current, handle: handle, lifted: lifted,
+               action: action, hold: hold, lift: lift, drag: drag, drop: drop, moveUp: moveUp, moveDown: moveDown)
             .equatable()
+            .modifier(FanReorderOffset(reorder: reorder, j: j, lifted: lifted))
+            .scaleEffect(lifted ? 1.02 : 1, anchor: .leading)
+    }
+}
+
+private struct FanLiftOrder: ViewModifier {
+    let reorder: FanReorder
+    let j: Int
+
+    func body(content: Content) -> some View {
+        content.zIndex(reorder.dragging == j ? 1 : 0)
+    }
+}
+
+private struct FanReorderOffset: ViewModifier {
+    let reorder: FanReorder
+    let j: Int
+    let lifted: Bool
+
+    func body(content: Content) -> some View {
+        content.offset(y: lifted ? reorder.y : reorder.shift(for: j, pitch: 44))
+    }
+}
+
+private struct FanReorderHaptic: ViewModifier {
+    let reorder: FanReorder
+
+    func body(content: Content) -> some View {
+        content.sensoryFeedback(.selection, trigger: reorder.target) { _, _ in reorder.dragging != nil }
     }
 }
 
@@ -657,35 +787,79 @@ private struct FanRow: View, Equatable {
     let delay: Double
     let exit: Double
     let current: Bool
+    let handle: Bool
+    let lifted: Bool
     let action: () -> Void
     let hold: () -> Void
+    let lift: () -> Void
+    let drag: (CGFloat) -> Void
+    let drop: () -> Void
+    let moveUp: () -> Void
+    let moveDown: () -> Void
 
     static func == (a: FanRow, b: FanRow) -> Bool {
         a.text == b.text && a.bright == b.bright && a.lit == b.lit && a.on == b.on && a.shown == b.shown
-            && a.delay == b.delay && a.exit == b.exit && a.current == b.current
+            && a.delay == b.delay && a.exit == b.exit && a.current == b.current && a.handle == b.handle
+            && a.lifted == b.lifted
     }
 
     var body: some View {
-        Group {
-            Text(text)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(bright ? Color.ink : Color.ink4)
-                .animation(.linear(duration: 0.12), value: bright)
-                .lineLimit(1)
-                .padding(.leading, 24)
-                .padding(.trailing, 40)
-                .frame(height: 44)
-                .offset(x: lit ? 6 : 0)
-                .animation(.spring(duration: 0.2, bounce: 0), value: lit)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+        HStack(spacing: 0) {
+            if handle {
+                grip.transition(.opacity)
+            }
+            label
         }
-        .onTapGesture(perform: action)
-        .onLongPressGesture(minimumDuration: 0.4, perform: hold)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(named: "Edit words", hold)
+        .animation(.strongEaseOut(0.2), value: handle)
         .modifier(FanEntrance(on: on, shown: shown, delay: delay, exit: exit))
-        .accessibilityAddTraits(current ? .isSelected : [])
+    }
+
+    private var grip: some View {
+        GripDots()
+            .foregroundStyle(lifted ? Color.ink2 : Color.ink5)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+            .highPriorityGesture(
+                HoldToDrag.gesture(onLift: lift, onChanged: { drag($0.translation.height) }, onEnded: drop)
+            )
+            .padding(.leading, 24 + WordFanOverlay.handleWidth - 44)
+            .accessibilityHidden(true)
+    }
+
+    private var label: some View {
+        Text(text)
+            .font(.system(size: 22, weight: .semibold))
+            .foregroundStyle(bright ? Color.ink : Color.ink4)
+            .animation(.linear(duration: 0.12), value: bright)
+            .lineLimit(1)
+            .padding(.leading, handle ? 0 : 24)
+            .padding(.trailing, 40)
+            .frame(height: 44)
+            .offset(x: lit ? 6 : 0)
+            .animation(.spring(duration: 0.2, bounce: 0), value: lit)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: action)
+            .onLongPressGesture(minimumDuration: 0.4, perform: hold)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(named: "Edit words", hold)
+            .modifier(FanMoveActions(on: handle, up: moveUp, down: moveDown))
+            .accessibilityAddTraits(current ? .isSelected : [])
+    }
+}
+
+private struct FanMoveActions: ViewModifier {
+    let on: Bool
+    let up: () -> Void
+    let down: () -> Void
+
+    func body(content: Content) -> some View {
+        content.accessibilityActions {
+            if on {
+                Button("Move up", action: up)
+                Button("Move down", action: down)
+            }
+        }
     }
 }
 
