@@ -3,6 +3,7 @@ import SwiftUI
 extension EnvironmentValues {
     @Entry var motifSkipEntrance = false
     @Entry var motifStandIn = false
+    @Entry var motifHidden = false
 }
 
 struct SectionMotif: View {
@@ -32,6 +33,7 @@ struct SectionMotif: View {
     @Environment(\.pageObscured) private var obscured
     @Environment(\.motifSkipEntrance) private var skipEntrance
     @Environment(\.motifStandIn) private var standIn
+    @Environment(\.motifHidden) private var hidden
 
     private var mayLoop: Bool { visible && !obscured && !still && !reduceMotion && !standIn }
 
@@ -140,7 +142,7 @@ struct SectionMotif: View {
     }
 
     private func ticking<V: View>(@ViewBuilder _ content: @escaping (Double) -> V) -> some View {
-        TimelineView(.animation(paused: !idle)) { context in
+        TimelineView(.animation(paused: !idle || hidden)) { context in
             ZStack(alignment: .topLeading) {
                 content(idle ? max(0, context.date.timeIntervalSince(idleSince)) : pausedAt)
             }

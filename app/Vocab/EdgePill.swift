@@ -6,7 +6,7 @@ struct EdgePill: View {
     let current: Int
     let card: CGRect
     @Binding var hold: CGFloat
-    @Binding var scrub: CGFloat?
+    let scrub: EdgeScrub
     var peek: StackPeek? = nil
     var onPick: (Int) -> Void
 
@@ -176,7 +176,7 @@ struct EdgePill: View {
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) { pinned = y }
-        withAnimation(.interactiveSpring(response: 0.1, dampingFraction: 1)) { scrub = position(y, r) }
+        withAnimation(.interactiveSpring(response: 0.1, dampingFraction: 1)) { scrub.value = position(y, r) }
         let i = indexAt(min(max(y, r.lowerBound), r.upperBound), r)
         if i != current {
             onPick(i)
@@ -213,10 +213,10 @@ struct EdgePill: View {
             withAnimation(.interpolatingSpring(duration: 0.3, bounce: 0.1, initialVelocity: rel)) { pinned = nil }
             withAnimation(.interpolatingSpring(duration: 0.3, bounce: 0, initialVelocity: rel)) {
                 if target != current { onPick(target) }
-                scrub = nil
+                scrub.value = nil
             }
         } else {
-            scrub = nil
+            scrub.value = nil
         }
         withAnimation(.spring(response: 0.2, dampingFraction: 1)) { dent = 0 }
         withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) { pull = 0 }
