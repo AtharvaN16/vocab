@@ -8,6 +8,7 @@ enum CardSlide {
     static let liftedScale: CGFloat = 0.34
     static let hoverScale: CGFloat = 0.28
     static let ring: CGFloat = 1.5
+    static let shrink = Animation.spring(duration: 0.5, bounce: 0)
     #if DEBUG
     static let log = ProcessInfo.processInfo.arguments.contains("-slideLog")
     #endif
@@ -28,6 +29,18 @@ final class CollectDrop {
 @Observable @MainActor
 final class LiftTracker {
     var finger: CGPoint = .zero
+    var lift: CardLiftState?
+    var hidden: PersistentIdentifier?
+    var t: CGFloat = 0
+    var f: CGFloat = 0
+    var h: CGFloat = 0
+    var ticks = 0
+    var hovers = 0
+    var lands = 0
+
+    var center: CGPoint {
+        lift?.center(finger: finger, t: t, h: h) ?? finger
+    }
 }
 
 struct LiftGoal {
@@ -41,6 +54,7 @@ struct CardLiftState {
     let grab: CGSize
     let slack: CGSize
     let size: CGSize
+    let home: CGPoint
     var goal: LiftGoal?
     let id = UUID()
 
@@ -95,17 +109,50 @@ struct LiftPlacement: ViewModifier, Animatable {
     }
 }
 
-struct LiftCard<Face: View>: View {
-    let lift: CardLiftState
+struct LiftLayer<Face: View>: View {
     let tracker: LiftTracker
-    let t: CGFloat
-    let f: CGFloat
-    let h: CGFloat
-    let origin: CGPoint
-    @ViewBuilder let face: () -> Face
+    @ViewBuilder let face: (Word) -> Face
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        face().modifier(LiftPlacement(t: t, f: f, h: h, lift: lift, finger: tracker.finger, origin: origin))
+        GeometryReader { geo in
+            if let lift = tracker.lift {
+                face(lift.word)
+                    .modifier(LiftPlacement(t: tracker.t, f: tracker.f, h: tracker.h, lift: lift,
+                                            finger: tracker.finger, origin: geo.frame(in: .global).origin))
+                    .onAppear(perform: shrink)
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .sensoryFeedback(.impact(weight: .medium), trigger: tracker.ticks)
+        .sensoryFeedback(.selection, trigger: tracker.hovers)
+        .sensoryFeedback(.impact(weight: .medium), trigger: tracker.lands)
+    }
+}
+
+extension LiftLayer {
+    private func shrink() {
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : CardSlide.shrink) { tracker.t = 1 }
+    }
+}
+
+struct LiftHidden: ViewModifier {
+    let tracker: LiftTracker
+    let word: PersistentIdentifier
+
+    func body(content: Content) -> some View {
+        content.opacity(tracker.hidden == word ? 0 : 1)
+    }
+}
+
+struct LiftObscured: ViewModifier {
+    let tracker: LiftTracker
+    let pulled: Bool
+
+    func body(content: Content) -> some View {
+        content.pageObscured(pulled || tracker.hidden != nil)
     }
 }
 
