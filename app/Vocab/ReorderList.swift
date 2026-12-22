@@ -67,7 +67,7 @@ struct ReorderList<Item: Identifiable, Row: View>: View where Item.ID: Hashable 
     }
 
     private func hold(_ item: Item) -> RowHold {
-        RowHold(enabled: grips && focus != item.id, onLift: { lift(item) }, onChanged: { travel in
+        RowHold(enabled: grips && focus != item.id, onLift: { _ in lift(item) }, onChanged: { travel, _ in
             guard let from = items.firstIndex(where: { $0.id == item.id }) else { return }
             lift(item)
             guard active == item.id else { return }
@@ -159,10 +159,10 @@ private struct ReorderOffset: ViewModifier {
     }
 }
 
-private struct RowHold: UIGestureRecognizerRepresentable {
+struct RowHold: UIGestureRecognizerRepresentable {
     var enabled: Bool
-    var onLift: () -> Void
-    var onChanged: (CGFloat) -> Void
+    var onLift: (_ y: CGFloat) -> Void
+    var onChanged: (_ travel: CGFloat, _ y: CGFloat) -> Void
     var onEnded: () -> Void
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
@@ -183,9 +183,9 @@ private struct RowHold: UIGestureRecognizerRepresentable {
         switch press.state {
         case .began:
             context.coordinator.startY = y
-            onLift()
+            onLift(y)
         case .changed:
-            onChanged(y - context.coordinator.startY)
+            onChanged(y - context.coordinator.startY, y)
         case .ended, .cancelled:
             onEnded()
         default:
