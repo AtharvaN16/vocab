@@ -270,7 +270,7 @@ struct StackEditRow: View {
         .opacity(quiet ? StackMetrics.emptyOpacity : 1)
         .offset(y: lifted ? editor.dragY : editor.shift(for: editor.index(of: collection)))
         .scaleEffect(lifted ? 1.02 : 1)
-        .shadow(color: .black.opacity(lifted ? 0.3 : 0), radius: 16, y: 6)
+        .modifier(LiftShadow(alpha: lifted ? 0.3 : 0, radius: 16, y: 6))
         .zIndex(lifted ? 1 : 0)
         .accessibilityAction(named: "Move up") { if editor.selection.isEmpty { editor.move(collection, by: -1) } }
         .accessibilityAction(named: "Move down") { if editor.selection.isEmpty { editor.move(collection, by: 1) } }
@@ -380,11 +380,26 @@ struct HeaderKeyFace: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .opacity(shown ? 1 : 0)
-            .blur(radius: shown || reduceMotion ? 0 : 2)
-            .scaleEffect(shown || reduceMotion ? 1 : 0.96)
+            .modifier(HeaderKeyFaceLook(t: shown ? 1 : 0, reduce: reduceMotion))
             .allowsHitTesting(shown)
             .accessibilityHidden(!shown)
+    }
+}
+
+private struct HeaderKeyFaceLook: ViewModifier, Animatable {
+    var t: CGFloat
+    let reduce: Bool
+
+    var animatableData: CGFloat {
+        get { t }
+        set { t = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(t)
+            .blur(radius: reduce ? 0 : StackBlur.radius(2 * (1 - t), shown: t))
+            .scaleEffect(reduce ? 1 : 0.96 + 0.04 * t)
     }
 }
 
@@ -675,5 +690,21 @@ private struct EditBarPop: ViewModifier {
         content
             .scaleEffect(on || reduce ? 1 : 0.96)
             .opacity(on ? 1 : 0)
+    }
+}
+
+struct LiftShadow: ViewModifier, Animatable {
+    var alpha: Double
+    let radius: CGFloat
+    let y: CGFloat
+
+    var animatableData: Double {
+        get { alpha }
+        set { alpha = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let on = alpha > 0
+        content.shadow(color: .black.opacity(alpha), radius: on ? radius : 0, y: on ? y : 0)
     }
 }

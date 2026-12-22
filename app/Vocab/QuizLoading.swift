@@ -15,6 +15,7 @@ struct QuizLoadingOverlay: View {
     @State private var started = Date.now
     @State private var endedAt: Date?
     @State private var statusShown = false
+    @State private var statusGone = false
 
     private static let fillDuration = 0.55
 
@@ -47,7 +48,11 @@ struct QuizLoadingOverlay: View {
         .onChange(of: loading.phase) { _, phase in
             guard phase != .waiting else { return }
             endedAt = .now
-            withAnimation(.strongEaseOut(0.12)) { statusShown = false }
+            withAnimation(.strongEaseOut(0.12), completionCriteria: .removed) {
+                statusShown = false
+            } completion: {
+                if !statusShown { statusGone = true }
+            }
             guard phase == .filling else {
                 withAnimation(.strongEaseOut(0.35)) { pageCover?(nil) }
                 return
@@ -70,7 +75,7 @@ struct QuizLoadingOverlay: View {
     }
 
     private var shimmer: some View {
-        TimelineView(.animation) { ctx in
+        TimelineView(.animation(paused: statusGone)) { ctx in
             let ph = (ctx.date.timeIntervalSince(started) - 0.2).truncatingRemainder(dividingBy: 3.5)
             GeometryReader { geo in
                 let w = geo.size.width

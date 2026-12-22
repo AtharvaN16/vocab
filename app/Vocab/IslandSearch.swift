@@ -232,11 +232,10 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
                      panelProgress: entering && !homing ? Double(panelIn) : nil) {
                 ZStack(alignment: .topLeading) {
                     StripSwap(hasCard: deckCard != .zero, held: homing, onSwap: { if !homing { deckCardHidden = $0 } }) {
-                    Group { if PerfProbe.on("-perfNoPanel") { Color.clear } else { panel() } }
-                        .environment(\.islandGeometry, g)
-                        .environment(\.islandPark, park)
-                        .environment(\.islandClosing, closing || homing)
-                        .environment(\.sheetDismiss) { isPresented = false }
+                    PanelSlot(panel: panel, geometry: g, park: panelPark, closing: closing || homing) {
+                        isPresented = false
+                    }
+                        .equatable()
                         .modifier(IslandMorph(progress: reduceMotion ? 1 : progress, park: park, geometry: g,
                                               closing: closing,
                                               surface: IslandSurface(rawValue: surfaceRaw) ?? .grainHairline))
@@ -281,6 +280,11 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
     }
 
     private var parkTravel: CGFloat { geometry?.parkTravel ?? 1 }
+
+    private var panelPark: CGFloat {
+        guard parked else { return park }
+        return park < 0.5 ? 0 : park > 0.5 ? 1 : 0.5
+    }
 
     private func liftFor(_ g: IslandGeometry) -> CGFloat {
         reduceMotion ? 0 : g.parkTravel * (1 - park)
@@ -435,6 +439,26 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
     }
 }
 
+private struct PanelSlot<Panel: View>: View, Equatable {
+    let panel: () -> Panel
+    let geometry: IslandGeometry
+    let park: CGFloat
+    let closing: Bool
+    let dismiss: () -> Void
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.geometry == b.geometry && a.park == b.park && a.closing == b.closing
+    }
+
+    var body: some View {
+        Group { if PerfProbe.on("-perfNoPanel") { Color.clear } else { panel() } }
+            .environment(\.islandGeometry, geometry)
+            .environment(\.islandPark, park)
+            .environment(\.islandClosing, closing)
+            .environment(\.sheetDismiss) { dismiss() }
+    }
+}
+
 private struct IslandMorph: ViewModifier, Animatable {
     var progress: CGFloat
     var park: CGFloat
@@ -484,7 +508,7 @@ private struct IslandMorph: ViewModifier, Animatable {
             shape.fill(.black)
                 .shadow(color: .black.opacity(0.18 * min(1, max(0, p))), radius: 24, y: 8)
         }
-        .compositingGroup()
+        .modifier(Flattened(on: !g.hasIsland))
         .opacity(Double(exitOpacity(g, p)))
         .position(x: midX, y: top + h / 2)
         .accessibilityElement(children: .contain)
@@ -497,6 +521,14 @@ private struct IslandMorph: ViewModifier, Animatable {
         if g.hasIsland { return 1 }
         if g.restHidden { return closing ? min(1, max(0, (p - 0.275) / 0.4)) : 1 }
         return min(1, max(0, closing ? (p - 0.25) / 0.35 : p / 0.25))
+    }
+}
+
+private struct Flattened: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on { content.compositingGroup() } else { content }
     }
 }
 
@@ -576,13 +608,22 @@ private struct IslandFinish: View {
 }
 
 enum KeyWindow {
+    private static weak var key: UIWindow?
+
     static var metrics: (insets: EdgeInsets, size: CGSize) {
+        guard let w = window else { return (EdgeInsets(), .zero) }
+        let i = w.safeAreaInsets
+        return (EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right), w.bounds.size)
+    }
+
+    private static var window: UIWindow? {
+        if let key, key.isKeyWindow { return key }
         let windows = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
-        guard let w = windows.first(where: \.isKeyWindow) ?? windows.first else { return (EdgeInsets(), .zero) }
-        let i = w.safeAreaInsets
-        return (EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right), w.bounds.size)
+        guard let found = windows.first(where: \.isKeyWindow) else { return windows.first }
+        key = found
+        return found
     }
 }
 

@@ -12,6 +12,24 @@ enum WordPageStyle: String {
     var value: CGFloat = 0
 }
 
+@Observable final class EdgeScrub {
+    var value: CGFloat?
+}
+
+@Observable final class StackMotion {
+    var drag: CGFloat = 0
+    var offsets: [Int: CGFloat] = [:]
+    var rubber: CGFloat = 0
+}
+
+struct StackShift {
+    let motion: StackMotion
+    let index: Int
+    let current: Bool
+
+    var value: CGFloat { -(motion.offsets[index] ?? 0) + (current ? motion.rubber : 0) }
+}
+
 @MainActor
 final class CardCoast: NSObject {
     private var link: CADisplayLink?
@@ -82,20 +100,19 @@ struct CardStack<Card: View>: View {
     let current: Int
     var onPick: (Int) -> Void
     var paged = false
-    var scrub: CGFloat? = nil
+    var scrub: EdgeScrub? = nil
     var peek: StackPeek? = nil
     var onSwipeX: (CGFloat) -> Void = { _ in }
     var onSwipeXEnd: (CGFloat, CGFloat) -> Void = { _, _ in }
     var onTap: () -> Void = {}
-    @ViewBuilder let card: (Int, CGFloat) -> Card
+    @ViewBuilder let card: (Int, StackShift) -> Card
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var drag: CGFloat = 0
+    @State private var motion = StackMotion()
     @State private var height: CGFloat = 0
     @State private var axis: Axis?
-    @State private var offsets: [Int: CGFloat] = [:]
     @State private var limits: [Int: CGFloat] = [:]
-    @State private var rubber: CGFloat = 0
+    @State private var firstScrolled = false
     @State private var scroll: Scroll?
     @State private var commits = 0
     @State private var coast = CardCoast()
@@ -110,13 +127,25 @@ struct CardStack<Card: View>: View {
     }
 
     private var below: CGFloat { max(1, height + 160) }
-    private static var follow: Animation { .interactiveSpring(response: 0.1, dampingFraction: 1) }
+    private static var follow: Animation { StackPose.follow }
     private static var commit: CGFloat { 90 }
     private static var project: CGFloat { 0.18 }
 
-    private func offset(_ i: Int) -> CGFloat { offsets[i] ?? 0 }
+    private var drag: CGFloat {
+        get { motion.drag }
+        nonmutating set { motion.drag = newValue }
+    }
+    private var rubber: CGFloat {
+        get { motion.rubber }
+        nonmutating set { motion.rubber = newValue }
+    }
+    private func offset(_ i: Int) -> CGFloat { motion.offsets[i] ?? 0 }
+    private func setOffset(_ i: Int, _ x: CGFloat) {
+        motion.offsets[i] = x
+        if i == 0, (x > 0.5) != firstScrolled { firstScrolled = x > 0.5 }
+    }
     private func limit(_ i: Int) -> CGFloat { (limits[i] ?? 0) > 1 ? limits[i] ?? 0 : 0 }
-    private var exclusive: Bool { current > 0 || offset(0) > 0.5 }
+    private var exclusive: Bool { current > 0 || firstScrolled }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -130,62 +159,24 @@ struct CardStack<Card: View>: View {
         .simultaneousGesture(catcher, including: coasting || caught ? .all : .none)
         .sensoryFeedback(.impact(weight: .light), trigger: commits)
         .onChange(of: current) { halt() }
-        .onChange(of: scrub != nil) { if scrub != nil { halt() } }
-    }
-
-    private struct Pose {
-        var offset: CGFloat = 0
-        var scale: CGFloat = 1
-        var opacity: Double = 1
-        var blur: CGFloat = 0
-
-        static func covered(_ t: CGFloat) -> Pose {
-            let c = 1 - t
-            return Pose(offset: -16 * c, scale: 1 - 0.08 * c, opacity: Double(t), blur: 4 * c)
-        }
-    }
-
-    private var position: CGFloat {
-        if let scrub { return min(CGFloat(count - 1), max(0, scrub)) }
-        if drag < 0 && current < count - 1 { return CGFloat(current) + min(1, -drag / below) }
-        if drag > 0 && current > 0 { return CGFloat(current) - min(1, drag / below) }
-        return CGFloat(current)
-    }
-
-    private func pose(_ i: Int) -> Pose {
-        if reduceMotion { return Pose(opacity: i == current ? 1 : 0) }
-        let p = position
-        if scrub == nil, p == CGFloat(current), i == current { return Pose(offset: drag * 0.2) }
-        let d = CGFloat(i) - p
-        if d >= 2 { return Pose(offset: below, opacity: 0) }
-        if d >= 1 { return Pose(offset: below) }
-        if d > 0 { return Pose(offset: d * below) }
-        if d > -1 { return .covered(1 + d) }
-        return .covered(0)
+        .modifier(ScrubStart(scrub: scrub) { halt() })
     }
 
     private func layer(_ i: Int) -> some View {
         let k = i - current
-        let p = pose(i)
         return ZStack {
-            Theme.cardShape.fill(Theme.editCard)
+            Theme.cardShape.fill(Theme.card)
             if k >= -1 && k <= 1 {
-                card(i, -offset(i) + (k == 0 ? rubber : 0))
+                card(i, StackShift(motion: motion, index: i, current: k == 0))
                     .onPreferenceChange(CardScrollLimit.self) { value in
                         limits[i] = value
-                        if offset(i) > value { offsets[i] = max(0, value) }
+                        if offset(i) > value { setOffset(i, max(0, value)) }
                     }
             }
         }
         .frame(height: height > 0 ? height : nil)
-        .scaleEffect(p.scale)
-        .blur(radius: scrub == nil ? p.blur : 0)
-        .offset(y: p.offset)
-        .opacity(p.opacity)
-        .transaction(value: current) { t in
-            guard t.animation == nil else { return }
-            t.animation = reduceMotion ? .strongEaseOut(0.2) : (scrub == nil ? .drawer(0.32) : Self.follow)
-        }
+        .modifier(StackPose(index: i, current: current, count: count, below: below,
+                            reduceMotion: reduceMotion, motion: motion, scrub: scrub))
         .zIndex(Double(i))
         .allowsHitTesting(k == 0)
         .accessibilityHidden(k != 0)
@@ -233,7 +224,7 @@ struct CardStack<Card: View>: View {
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
-            offsets[current] = min(max(raw, 0), top)
+            setOffset(current, min(max(raw, 0), top))
             rubber = reduceMotion ? 0 : -CGFloat(direction) * stretch(over)
             peek?.value = CGFloat(direction) * progress
         }
@@ -275,7 +266,7 @@ struct CardStack<Card: View>: View {
             var still = Transaction()
             still.disablesAnimations = true
             withTransaction(still) {
-                offsets[i] = min(max(x, 0), top)
+                setOffset(i, min(max(x, 0), top))
                 if i == current { rubber = min(max(x, 0), top) - x }
             }
             if !coast.running { coasting = false }
@@ -355,5 +346,88 @@ struct CardStack<Card: View>: View {
                     if next != current { onPick(next) }
                 }
             }
+    }
+}
+
+private struct ScrubStart: ViewModifier {
+    let scrub: EdgeScrub?
+    let onStart: () -> Void
+
+    func body(content: Content) -> some View {
+        let on = scrub?.value != nil
+        content.onChange(of: on) { if on { onStart() } }
+    }
+}
+
+private struct StackPose: ViewModifier {
+    let index: Int
+    let current: Int
+    let count: Int
+    let below: CGFloat
+    let reduceMotion: Bool
+    let motion: StackMotion
+    let scrub: EdgeScrub?
+
+    static var follow: Animation { .interactiveSpring(response: 0.1, dampingFraction: 1) }
+
+    private struct Pose {
+        var offset: CGFloat = 0
+        var scale: CGFloat = 1
+        var opacity: Double = 1
+        var blur: CGFloat = 0
+
+        static func covered(_ t: CGFloat) -> Pose {
+            let c = 1 - t
+            return Pose(offset: -16 * c, scale: 1 - 0.08 * c, opacity: Double(t), blur: 4 * c)
+        }
+    }
+
+    private func position(_ scrub: CGFloat?, _ drag: CGFloat) -> CGFloat {
+        if let scrub { return min(CGFloat(count - 1), max(0, scrub)) }
+        if drag < 0 && current < count - 1 { return CGFloat(current) + min(1, -drag / below) }
+        if drag > 0 && current > 0 { return CGFloat(current) - min(1, drag / below) }
+        return CGFloat(current)
+    }
+
+    private func pose(_ scrub: CGFloat?, _ drag: CGFloat) -> Pose {
+        if reduceMotion { return Pose(opacity: index == current ? 1 : 0) }
+        let p = position(scrub, drag)
+        if scrub == nil, p == CGFloat(current), index == current { return Pose(offset: drag * 0.2) }
+        let d = CGFloat(index) - p
+        if d >= 2 { return Pose(offset: below, opacity: 0) }
+        if d >= 1 { return Pose(offset: below) }
+        if d > 0 { return Pose(offset: d * below) }
+        if d > -1 { return .covered(1 + d) }
+        return .covered(0)
+    }
+
+    func body(content: Content) -> some View {
+        let scrub = scrub?.value
+        let p = pose(scrub, motion.drag)
+        let reduce = reduceMotion
+        let following = scrub != nil
+        content
+            .modifier(MotifGate(opacity: p.opacity))
+            .scaleEffect(p.scale)
+            .blur(radius: scrub == nil ? p.blur : 0)
+            .offset(y: p.offset)
+            .opacity(p.opacity)
+            .transaction(value: current) { t in
+                guard t.animation == nil else { return }
+                t.animation = reduce ? .strongEaseOut(0.2) : (following ? Self.follow : .drawer(0.32))
+            }
+    }
+}
+
+private struct MotifGate: ViewModifier, Animatable {
+    var opacity: Double
+
+    var animatableData: Double {
+        get { opacity }
+        set { opacity = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.environment(\.motifHidden, opacity <= 0)
     }
 }

@@ -64,14 +64,17 @@ struct CardLightPool: View {
         return (t, s * s * (3 - 2 * s))
     }
 
+    private static let peak = 0.05
+
+    private static let stops = falloff.map { Gradient.Stop(color: .white.opacity(peak * $0.strength), location: $0.at) }
+
     private var wanted: Bool { live && !reduceMotion && !obscured }
 
     var body: some View {
         let light = MotionLight.shared
         let x = following ? light.x : 0, y = following ? light.y : 0
-        let peak = 0.05
         let cx = Self.rest.x - x * 0.5, cy = Self.rest.y - y * 0.5
-        let stops = Self.falloff.map { Gradient.Stop(color: .white.opacity(peak * $0.strength), location: $0.at) }
+        let stops = Self.stops
         GeometryReader { g in
             let w = g.size.width, h = g.size.height, radius = 0.95 * hypot(w, h)
             RadialGradient(stops: stops, center: .center, startRadius: 0, endRadius: radius)

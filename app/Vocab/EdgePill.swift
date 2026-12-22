@@ -6,8 +6,9 @@ struct EdgePill: View {
     let current: Int
     let card: CGRect
     @Binding var hold: CGFloat
-    @Binding var scrub: CGFloat?
+    let scrub: EdgeScrub
     var peek: StackPeek? = nil
+    var motifs: [SectionMotif.Kind?] = []
     var onPick: (Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -32,6 +33,8 @@ struct EdgePill: View {
     static let box: CGFloat = 260
     static let height: CGFloat = 60
     static let dot: CGFloat = 12
+    static let motif: CGFloat = 18
+    static let motifFade: CGFloat = 0.35
     static let rest: CGFloat = 7
     static let held: CGFloat = 38
     static let strip: CGFloat = 24
@@ -54,16 +57,34 @@ struct EdgePill: View {
             let ahead = (p < 0 ? -1 : 1) * Self.ease(abs(p))
             let y = pinned ?? yAt(CGFloat(current) + ahead, range)
             let gap = items.count > 1 ? (range.upperBound - range.lowerBound) / CGFloat(items.count - 1) : 0
+            let g = max(hold, Self.peekHold * abs(p))
+            let marked = motifs.indices.contains(current) && motifs[current] != nil
+            let grown = reduceMotion ? 1 : Self.ease(g / Self.motifFade)
             ZStack(alignment: .topLeading) {
                 if !reduceMotion {
                     FluidDent(e: dent, pull: pull, lean: lean, click: click, target: y,
                               low: 90, high: proxy.size.height - 90, trail: trail)
                         .allowsHitTesting(false)
                 }
-                PillBody(g: max(hold, Self.peekHold * abs(p)), y: y, pull: pull, titles: items, widths: items.map(Self.labelWidth),
+                PillBody(g: g, y: y, pull: pull, titles: items, widths: items.map(Self.labelWidth),
                          top: range.lowerBound, gap: gap, edge: proxy.size.width, reduce: reduceMotion)
                     .animation(touch == nil ? .spring(response: 0.3, dampingFraction: 0.9) : nil, value: current)
+                    .opacity(marked ? grown : 1)
                     .allowsHitTesting(false)
+                if marked, let kind = motifs[current] {
+                    ZStack {
+                        SectionMotif(kind: kind, size: Self.motif, drawn: true)
+                            .id(current)
+                            .transition(.blurReplace)
+                    }
+                    .frame(width: Self.motif, height: Self.motif)
+                    .animation(.strongEaseOut(0.25), value: current)
+                    .opacity(1 - grown)
+                    .blur(radius: reduceMotion ? 0 : 4 * grown)
+                    .position(x: proxy.size.width - Self.rest - Self.dot / 2 - Self.pullShift * pull, y: y)
+                    .animation(touch == nil ? .spring(response: 0.3, dampingFraction: 0.9) : nil, value: current)
+                    .allowsHitTesting(false)
+                }
                 strip(range, size: proxy.size)
             }
             .coordinateSpace(.named(Self.space))
@@ -176,7 +197,7 @@ struct EdgePill: View {
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) { pinned = y }
-        withAnimation(.interactiveSpring(response: 0.1, dampingFraction: 1)) { scrub = position(y, r) }
+        withAnimation(.interactiveSpring(response: 0.1, dampingFraction: 1)) { scrub.value = position(y, r) }
         let i = indexAt(min(max(y, r.lowerBound), r.upperBound), r)
         if i != current {
             onPick(i)
@@ -213,10 +234,10 @@ struct EdgePill: View {
             withAnimation(.interpolatingSpring(duration: 0.3, bounce: 0.1, initialVelocity: rel)) { pinned = nil }
             withAnimation(.interpolatingSpring(duration: 0.3, bounce: 0, initialVelocity: rel)) {
                 if target != current { onPick(target) }
-                scrub = nil
+                scrub.value = nil
             }
         } else {
-            scrub = nil
+            scrub.value = nil
         }
         withAnimation(.spring(response: 0.2, dampingFraction: 1)) { dent = 0 }
         withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) { pull = 0 }

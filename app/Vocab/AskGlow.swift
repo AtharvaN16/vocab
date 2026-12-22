@@ -46,6 +46,7 @@ struct AskGlow: View {
     private static let rimOut = 0.08
     private static let rimSettle = 1.0
     private static let fadeSpan: CGFloat = 100
+    private static let reachIn = 0.6
 
     var body: some View {
         let live = active
@@ -110,7 +111,7 @@ struct AskGlow: View {
     private var active: Bool {
         _ = wake
         let now = Date.now
-        return crossed
+        return (crossed && now.timeIntervalSince(crossAt) < Self.reachIn)
             || (open && now.timeIntervalSince(openedAt) < Self.settle + 2.5)
             || now.timeIntervalSince(closedAt) < 1
             || now.timeIntervalSince(phaseAt) < 1.2
@@ -150,6 +151,7 @@ struct AskGlow: View {
                     width: size.width, spread: shown ? spread(now) : 1, height: 300, palette: palette)
             .frame(width: size.width, height: size.height)
             .drawingGroup()
+            .opacity(shown ? 1 : 0)
             .opacity(dim ? Self.breathLow : 1)
     }
 
@@ -179,7 +181,6 @@ struct AskGlow: View {
                 .float3(palette.mid.r, palette.mid.g, palette.mid.b),
                 .float3(palette.low.r, palette.low.g, palette.low.b),
                 .float(3.0 / 255), .float(width), .float(spread)))
-            .opacity(strength > 0.001 ? 1 : 0)
     }
 
     private func spread(_ now: Date) -> Double {
@@ -202,7 +203,7 @@ struct AskGlow: View {
         let drop: CGFloat = open ? 170 + (max(170, bandEnd - radius) - 170) * Self.smooth(tO / (settle + 0.2)) : 170
         let top = open ? 1 - Self.smooth((tO - settle) / 0.35) : 1
         let side = open ? rimOpenShown(now) : 1
-        let reach = reduceMotion ? 1 : 1 - pow(1 - min(1, max(0, now.timeIntervalSince(crossAt) / 0.6)), 3)
+        let reach = reduceMotion ? 1 : 1 - pow(1 - min(1, max(0, now.timeIntervalSince(crossAt) / Self.reachIn)), 3)
         let h = max(1, size.height)
         let at = { (y: CGFloat) in Double(min(1, max(0, y / h))) }
         let fade: [Gradient.Stop] = [

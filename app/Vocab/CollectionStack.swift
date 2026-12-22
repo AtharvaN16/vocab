@@ -294,7 +294,15 @@ struct StackFade: ViewModifier, Animatable {
             : StackZoom.window(StackZoom.chromeOut.lowerBound, StackZoom.chromeOut.upperBound, p)
         content
             .opacity(1 - away)
-            .blur(radius: reduceMotion || card ? 0 : Backdrop.blur * away)
+            .blur(radius: reduceMotion || card ? 0 : StackBlur.radius(Backdrop.blur * away, shown: 1 - away))
+    }
+}
+
+enum StackBlur {
+    static let floor: CGFloat = 0.1
+
+    static func radius(_ r: CGFloat, shown: CGFloat) -> CGFloat {
+        shown <= 0 || r < floor ? 0 : r
     }
 }
 
@@ -329,8 +337,8 @@ enum StackMetrics {
     static let emptyTileOpacity = 0.65
 }
 
-struct StackTile: Identifiable {
-    enum Icon {
+struct StackTile: Identifiable, Equatable {
+    enum Icon: Equatable {
         case motif(SectionMotif.Kind)
         case mark(CollectionColor)
         case guide
@@ -346,6 +354,28 @@ struct StackTile: Identifiable {
     var fan = 0
     var empty: Bool { count == 0 }
     var id: StackLead { lead }
+
+    static func == (a: StackTile, b: StackTile) -> Bool {
+        a.lead == b.lead && a.name == b.name && a.count == b.count && a.icon == b.icon && a.collection === b.collection
+            && a.minis == b.minis && a.top == b.top && a.fan == b.fan
+    }
+}
+
+@MainActor
+final class StackActions {
+    var open: (StackLead) -> Void = { _ in }
+    var hold: () -> Void = {}
+    var heldAt = Date.distantPast
+}
+
+extension StackZoom {
+    var clamped: CGFloat { min(1, max(0, progress)) }
+
+    func tileShift(_ lead: StackLead) -> CGFloat {
+        guard let frame = slots.frames[lead] else { return 0 }
+        let part = StackZoom.rowsPart * pow(1 - clamped, StackZoom.rowsCurve)
+        return frame.minY < leadSlot.minY ? -part : part
+    }
 }
 
 struct StackPage<Face: View>: View {
@@ -364,6 +394,7 @@ struct StackPage<Face: View>: View {
 
     @Query(sort: WordCollection.userOrder) private var collections: [WordCollection]
     @State private var editor = StackEditor()
+    @State private var actions = StackActions()
 
     private var tiles: [StackTile] {
         let editing = zoom.editing
@@ -404,8 +435,9 @@ struct StackPage<Face: View>: View {
     }
 
     var body: some View {
-        StackPageBody(progress: zoom.progress, zoom: zoom, current: current, tiles: tiles, layers: layers, open: open,
-                      close: close, deleted: deleted, editor: editor, face: face)
+        actions.open = open
+        return StackPageBody(zoom: zoom, current: current, tiles: tiles, layers: layers, actions: actions,
+                             close: close, deleted: deleted, editor: editor, face: face)
             .environment(\.miniCardWidth, cardWidth > 0 ? cardWidth : MiniFan.fullCard.width)
             .onChange(of: collections.map(\.persistentModelID), initial: true) { editor.sync(collections) }
             .onChange(of: zoom.editing) { _, on in if !on { editor.reset() } }
@@ -441,13 +473,12 @@ struct StackPage<Face: View>: View {
     }
 }
 
-private struct StackPageBody<Face: View>: View, Animatable {
-    var progress: CGFloat
+private struct StackPageBody<Face: View>: View {
     let zoom: StackZoom
     let current: StackLead
     let tiles: [StackTile]
     let layers: Int
-    let open: (StackLead) -> Void
+    let actions: StackActions
     let close: () -> Void
     let deleted: (Set<PersistentIdentifier>) -> Void
     let editor: StackEditor
@@ -455,27 +486,22 @@ private struct StackPageBody<Face: View>: View, Animatable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.modelContext) private var context
     @FocusState private var field: StackEditor.Field?
-    @State private var heldAt = Date.distantPast
     @State private var holds = 0
 
     private static var ghostID: String { "stack-new-collection" }
 
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
-
     var body: some View {
-        let pc = min(1, max(0, progress))
         let moving = zoom.active && !reduceMotion
-        let pageShown: CGFloat = reduceMotion ? pc : moving || pc > 0.5 ? 1 : 0
-        let cards = moving ? StackZoom.window(StackZoom.cardsIn, pc) : 1
-        let bar = reduceMotion ? pc : StackZoom.window(StackZoom.barIn.lowerBound, StackZoom.barIn.upperBound, pc)
+        actions.hold = { holdToEdit() }
         return ZStack(alignment: .top) {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: zoom.editing ? StackMetrics.editRowGap : StackMetrics.tileGap) {
-                        ForEach(tiles) { tileView($0, moving: moving, pc: pc) }
+                        ForEach(tiles) { tile in
+                            StackTileRow(tile: tile, zoom: zoom, editor: editor, actions: actions, focus: $field)
+                                .equatable()
+                                .transition(.blurFade)
+                        }
                         if editor.naming {
                             StackNamingTile(editor: editor, focus: $field, create: { editor.create(in: context) })
                                 .id(Self.ghostID)
@@ -485,8 +511,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
                     .padding(.horizontal, 24)
                     .padding(.top, StackMetrics.listTop)
                     .padding(.bottom, editor.typing ? 380 : zoom.editing ? 104 : 32)
-                    .opacity(cards)
-                    .blur(radius: moving ? Backdrop.blur * (1 - cards) : 0)
+                    .modifier(StackPageLook(zoom: zoom, part: .cards))
                 }
                 .task(id: current) {
                     await Task.yield()
@@ -512,13 +537,13 @@ private struct StackPageBody<Face: View>: View, Animatable {
                 }
             }
             .scrollIndicators(.hidden)
-            .scrollDisabled(zoom.pinching || (zoom.active && pc < 0.9) || editor.dragging != nil)
+            .modifier(StackScrollLock(zoom: zoom, editor: editor))
             .onScrollPhaseChange { _, phase in
                 if phase != .idle { zoom.finish() }
             }
-            .opacity(pageShown)
+            .modifier(StackPageLook(zoom: zoom, part: .list))
 
-            morph(pc: pc, moving: moving)
+            StackMorphLayer(zoom: zoom, layers: layers, tile: leadTile, face: face)
                 .opacity(moving ? 1 : 0)
 
             if editor.recoloring != nil {
@@ -527,20 +552,18 @@ private struct StackPageBody<Face: View>: View, Animatable {
             }
 
             topFade
-                .opacity(reduceMotion ? pc : StackZoom.window(0.05, 0.5, pc))
+                .modifier(StackPageLook(zoom: zoom, part: .topFade))
                 .allowsHitTesting(false)
-            self.bar
-                .opacity(bar)
-                .blur(radius: reduceMotion ? 0 : Backdrop.blur * (1 - bar))
+            bar
+                .modifier(StackPageLook(zoom: zoom, part: .bar))
         }
         .overlay(alignment: .bottom) {
             StackEditBar(editor: editor, editing: zoom.editing, newCollection: startNaming)
-                .opacity(bar)
+                .modifier(StackPageLook(zoom: zoom, part: .editBar))
         }
         .modifier(StackEditSupport(editor: editor, focus: $field, deleted: deleted))
         .sensoryFeedback(.impact(weight: .medium), trigger: holds)
-        .allowsHitTesting(pc > 0.5 && !zoom.pinching)
-        .accessibilityHidden(pc < 0.999)
+        .modifier(StackPageGate(zoom: zoom))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [slots = zoom.slots] in
             slots.page = $0
         }
@@ -559,158 +582,11 @@ private struct StackPageBody<Face: View>: View, Animatable {
         tiles.first { $0.lead == zoom.lead }
     }
 
-    private func morph(pc: CGFloat, moving: Bool) -> some View {
-        let slot = zoom.leadSlot
-        let grow = progress < 0 ? 1 - progress * 0.3 : 1
-        let gone = StackZoom.window(StackZoom.faceOut, pc)
-        let lift = StackZoom.window(StackZoom.liftIn, pc)
-        let rowIn = StackZoom.window(StackZoom.cardsIn, pc)
-        let titleIn = StackZoom.window(StackZoom.titleIn, pc)
-        let tile = leadTile
-        let card = zoom.card.offsetBy(dx: zoom.nudge.width, dy: zoom.nudge.height)
-        let flight = StackMorph.flight(progress: pc, card: card, rect: slot, tile: tile)
-        return GeometryReader { geo in
-            let o = geo.frame(in: .global).origin
-            ZStack {
-                if let tile {
-                    ZStack(alignment: .top) {
-                        Theme.cardShape
-                            .fill(StackMetrics.tray)
-                            .opacity(rowIn)
-                            .blur(radius: Backdrop.blur * (1 - rowIn))
-                        StackTileTitle(tile: tile)
-                            .opacity(titleIn)
-                            .blur(radius: Backdrop.blur * (1 - titleIn))
-                        MiniFanView(minis: tile.minis, top: tile.top, fan: tile.fan, hidesTop: true)
-                            .padding(.top, StackMetrics.cardsTop)
-                            .opacity(titleIn)
-                            .blur(radius: Backdrop.blur * (1 - titleIn))
-                    }
-                    .frame(width: slot.width, height: slot.height, alignment: .top)
-                    .position(x: slot.midX - o.x, y: slot.midY - o.y)
-                }
-
-                ZStack {
-                    if layers >= 2 { deckLayer(DeckStack.far, Theme.stackFar, tuck: gone) }
-                    if layers >= 1 { deckLayer(DeckStack.near, Theme.stackNear, tuck: gone) }
-                    face()
-                        .frame(width: zoom.card.width, height: zoom.card.height)
-                        .overlay(Color.white.opacity(MiniFan.lift * lift))
-                        .clipShape(Theme.cardShape)
-                }
-                .frame(width: zoom.card.width, height: zoom.card.height)
-                .compositingGroup()
-                .scaleEffect(x: flight.scale.width, y: flight.scale.height)
-                .shadow(color: .black.opacity(0.35 * lift), radius: 1, y: 0.5)
-                .shadow(color: .black.opacity(0.5 * lift), radius: 7, y: 4)
-                .rotationEffect(.degrees(flight.angle))
-                .modifier(StackTilt(amount: moving ? 1 - pc : 0))
-                .scaleEffect(grow)
-                .position(x: flight.center.x - o.x, y: flight.center.y - o.y)
-            }
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private func deckLayer(_ g: (inset: CGFloat, drop: CGFloat), _ fill: Color, tuck: CGFloat) -> some View {
-        Theme.cardShape
-            .fill(fill)
-            .frame(width: max(0, zoom.card.width - 2 * g.inset), height: zoom.card.height)
-            .offset(y: g.drop * (1 - tuck))
-            .opacity(1 - tuck)
-    }
-
-    private func tileView(_ tile: StackTile, moving: Bool, pc: CGFloat) -> some View {
-        let isLead = tile.lead == zoom.lead
-        let editing = zoom.editing
-        let custom = tile.collection
-        let id = custom?.persistentModelID
-        let lifted = id != nil && editor.dragging == id
-        let index = custom.map { editor.index(of: $0) } ?? 0
-        let renamingThis = id != nil && editor.renaming == id
-        let quiet = editor.typing && !renamingThis
-        let dimmed = editing && quiet
-        let tinted = editing && id != nil && editor.recoloring == id
-        let picked = editing && id.map { editor.selection.contains($0) } == true
-        return ZStack(alignment: .leading) {
-            Button { tap(tile) } label: {
-                ZStack {
-                    if editing, let custom {
-                        if !renamingThis {
-                            editRow(custom)
-                                .opacity(tinted ? StackMetrics.recolorDim : 1)
-                                .animation(.strongEaseOut(0.2), value: tinted)
-                                .transition(.blurFade)
-                        }
-                    } else {
-                        StackTileFace(tile: tile).transition(.blurFade)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: editing ? StackMetrics.editRowHeight : StackMetrics.browseHeight)
-                .clipShape(editing ? StackMetrics.editRowShape : Theme.cardShape)
-                .modifier(StackRowSurface(editing: editing, picked: picked))
-            }
-            .buttonStyle(PressStyle(pressedScale: editing ? 0.99 : 0.97))
-            .disabled(dimmed || (!editing && tile.empty))
-            .accessibilityAddTraits(picked ? .isSelected : [])
-            if editing, let custom {
-                StackEditControls(collection: custom, editor: editor, focus: $field)
-                    .transition(.blurFade)
-                    .allowsHitTesting(!quiet)
-            }
-        }
-        .compositingGroup()
-        .opacity(dimmed ? StackMetrics.emptyOpacity : !editing && tile.empty ? StackMetrics.emptyTileOpacity : 1)
-        .simultaneousGesture(LongPressGesture(minimumDuration: StackMetrics.holdToEdit).onEnded { _ in
-            if custom != nil { holdToEdit() }
-        })
-        .accessibilityActions {
-            if custom != nil && !editing { Button("Edit collections", action: holdToEdit) }
-        }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [slots = zoom.slots] in
-            slots.frames[tile.lead] = $0
-        }
-        .offset(y: lifted ? editor.dragY : editing && custom != nil ? editor.shift(for: index) : 0)
-        .scaleEffect(lifted ? 1.02 : 1)
-        .shadow(color: .black.opacity(lifted ? 0.3 : 0), radius: 16, y: 6)
-        .zIndex(lifted ? 1 : 0)
-        .offset(y: moving && !isLead ? rowShift(for: tile.lead, pc: pc) : 0)
-        .opacity(moving && isLead ? StackMetrics.hiddenButTappable : 1)
-        .transition(.blurFade)
-        .accessibilityAction(named: "Move up") { if editing, editor.selection.isEmpty, let custom { editor.move(custom, by: -1) } }
-        .accessibilityAction(named: "Move down") { if editing, editor.selection.isEmpty, let custom { editor.move(custom, by: 1) } }
-    }
-
-    private func rowShift(for lead: StackLead, pc: CGFloat) -> CGFloat {
-        guard let frame = zoom.slots.frames[lead] else { return 0 }
-        let part = StackZoom.rowsPart * pow(1 - pc, StackZoom.rowsCurve)
-        return frame.minY < zoom.leadSlot.minY ? -part : part
-    }
-
     private func holdToEdit() {
         guard !zoom.editing, !zoom.pinching, zoom.settledOnStack, !editor.typing else { return }
-        heldAt = .now
+        actions.heldAt = .now
         holds += 1
         toggleEditing()
-    }
-
-    private func tap(_ tile: StackTile) {
-        guard Date.now.timeIntervalSince(heldAt) > StackMetrics.holdTapGuard else { return }
-        if zoom.editing {
-            if let c = tile.collection { editor.toggle(c) }
-        } else if !tile.empty && zoom.canOpen(tile.lead) {
-            open(tile.lead)
-        }
-    }
-
-    private func editRow(_ c: WordCollection) -> some View {
-        let on = editor.selection.contains(c.persistentModelID)
-        return StackEditMark(on: on)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(c.name)
     }
 
     private func startNaming() {
@@ -791,6 +667,287 @@ private struct StackPageBody<Face: View>: View, Animatable {
         .accessibilityLabel(zoom.editing ? "Done" : "Edit collections")
     }
 }
+
+private struct StackTileRow: View, Equatable {
+    let tile: StackTile
+    let zoom: StackZoom
+    let editor: StackEditor
+    let actions: StackActions
+    let focus: FocusState<StackEditor.Field?>.Binding
+
+    static func == (a: StackTileRow, b: StackTileRow) -> Bool {
+        a.tile == b.tile && a.zoom === b.zoom && a.editor === b.editor && a.actions === b.actions
+    }
+
+    var body: some View {
+        let editing = zoom.editing
+        let custom = tile.collection
+        let id = custom?.persistentModelID
+        let lifted = id != nil && editor.dragging == id
+        let renamingThis = id != nil && editor.renaming == id
+        let quiet = editor.typing && !renamingThis
+        let dimmed = editing && quiet
+        let tinted = editing && id != nil && editor.recoloring == id
+        let picked = editing && id.map { editor.selection.contains($0) } == true
+        return ZStack(alignment: .leading) {
+            Button { tap() } label: {
+                ZStack {
+                    if editing, let custom {
+                        if !renamingThis {
+                            editRow(custom)
+                                .opacity(tinted ? StackMetrics.recolorDim : 1)
+                                .animation(.strongEaseOut(0.2), value: tinted)
+                                .transition(.blurFade)
+                        }
+                    } else {
+                        StackTileFace(tile: tile).transition(.blurFade)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: editing ? StackMetrics.editRowHeight : StackMetrics.browseHeight)
+                .clipShape(editing ? StackMetrics.editRowShape : Theme.cardShape)
+                .modifier(StackRowSurface(editing: editing, picked: picked))
+            }
+            .buttonStyle(PressStyle(pressedScale: editing ? 0.99 : 0.97))
+            .disabled(dimmed || (!editing && tile.empty))
+            .accessibilityAddTraits(picked ? .isSelected : [])
+            if editing, let custom {
+                StackEditControls(collection: custom, editor: editor, focus: focus)
+                    .transition(.blurFade)
+                    .allowsHitTesting(!quiet)
+            }
+        }
+        .compositingGroup()
+        .opacity(dimmed ? StackMetrics.emptyOpacity : !editing && tile.empty ? StackMetrics.emptyTileOpacity : 1)
+        .simultaneousGesture(LongPressGesture(minimumDuration: StackMetrics.holdToEdit).onEnded { _ in
+            if custom != nil { actions.hold() }
+        })
+        .accessibilityActions {
+            if custom != nil && !editing { Button("Edit collections") { actions.hold() } }
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [slots = zoom.slots, lead = tile.lead] in
+            slots.frames[lead] = $0
+        }
+        .modifier(StackDragOffset(editor: editor, collection: editing ? custom : nil, lifted: lifted))
+        .scaleEffect(lifted ? 1.02 : 1)
+        .modifier(LiftShadow(alpha: lifted ? 0.3 : 0, radius: 16, y: 6))
+        .zIndex(lifted ? 1 : 0)
+        .modifier(StackTileZoom(zoom: zoom, lead: tile.lead))
+        .accessibilityAction(named: "Move up") { if editing, editor.selection.isEmpty, let custom { editor.move(custom, by: -1) } }
+        .accessibilityAction(named: "Move down") { if editing, editor.selection.isEmpty, let custom { editor.move(custom, by: 1) } }
+    }
+
+    private func tap() {
+        guard Date.now.timeIntervalSince(actions.heldAt) > StackMetrics.holdTapGuard else { return }
+        if zoom.editing {
+            if let c = tile.collection { editor.toggle(c) }
+        } else if !tile.empty && zoom.canOpen(tile.lead) {
+            actions.open(tile.lead)
+        }
+    }
+
+    private func editRow(_ c: WordCollection) -> some View {
+        let on = editor.selection.contains(c.persistentModelID)
+        return StackEditMark(on: on)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(c.name)
+    }
+}
+
+private struct StackDragOffset: ViewModifier {
+    let editor: StackEditor
+    let collection: WordCollection?
+    let lifted: Bool
+
+    func body(content: Content) -> some View {
+        let y: CGFloat = if lifted {
+            editor.dragY
+        } else if let collection, editor.dragging != nil {
+            editor.shift(for: editor.index(of: collection))
+        } else {
+            0
+        }
+        content.offset(y: y)
+    }
+}
+
+private struct StackTileZoom: ViewModifier {
+    let zoom: StackZoom
+    let lead: StackLead
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let moving = zoom.active && !reduceMotion
+        let isLead = lead == zoom.lead
+        content
+            .offset(y: moving && !isLead ? zoom.tileShift(lead) : 0)
+            .opacity(moving && isLead ? StackMetrics.hiddenButTappable : 1)
+    }
+}
+
+private struct StackScrollLock: ViewModifier {
+    let zoom: StackZoom
+    let editor: StackEditor
+
+    func body(content: Content) -> some View {
+        content.scrollDisabled(zoom.pinching || (zoom.active && zoom.clamped < 0.9) || editor.dragging != nil)
+    }
+}
+
+private struct StackPageLook: ViewModifier {
+    enum Part { case list, cards, topFade, bar, editBar }
+
+    let zoom: StackZoom
+    let part: Part
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let pc = zoom.clamped
+        switch part {
+        case .list:
+            content.opacity(reduceMotion ? pc : zoom.active || pc > 0.5 ? 1 : 0)
+        case .cards:
+            let moving = zoom.active && !reduceMotion
+            let cards = moving ? StackZoom.window(StackZoom.cardsIn, pc) : 1
+            content
+                .opacity(cards)
+                .blur(radius: moving ? StackBlur.radius(Backdrop.blur * (1 - cards), shown: cards) : 0)
+        case .topFade:
+            content.opacity(reduceMotion ? pc : StackZoom.window(0.05, 0.5, pc))
+        case .bar:
+            let bar = barShown(pc)
+            content
+                .opacity(bar)
+                .blur(radius: reduceMotion ? 0 : StackBlur.radius(Backdrop.blur * (1 - bar), shown: bar))
+        case .editBar:
+            content.opacity(barShown(pc))
+        }
+    }
+
+    private func barShown(_ pc: CGFloat) -> CGFloat {
+        reduceMotion ? pc : StackZoom.window(StackZoom.barIn.lowerBound, StackZoom.barIn.upperBound, pc)
+    }
+}
+
+private struct StackPageGate: ViewModifier {
+    let zoom: StackZoom
+
+    func body(content: Content) -> some View {
+        let pc = zoom.clamped
+        content
+            .allowsHitTesting(pc > 0.5 && !zoom.pinching)
+            .accessibilityHidden(pc < 0.999)
+    }
+}
+
+private struct StackMorphLayer<Face: View>: View {
+    let zoom: StackZoom
+    let layers: Int
+    let tile: StackTile?
+    let face: () -> Face
+
+    var body: some View {
+        GeometryReader { geo in
+            let o = geo.frame(in: .global).origin
+            ZStack {
+                if let tile {
+                    Theme.cardShape
+                        .fill(StackMetrics.tray)
+                        .modifier(StackMorphTray(zoom: zoom, range: StackZoom.cardsIn, origin: o))
+                    StackTileTitle(tile: tile)
+                        .modifier(StackMorphTray(zoom: zoom, range: StackZoom.titleIn, origin: o))
+                    MiniFanView(minis: tile.minis, top: tile.top, fan: tile.fan, hidesTop: true)
+                        .padding(.top, StackMetrics.cardsTop)
+                        .modifier(StackMorphTray(zoom: zoom, range: StackZoom.titleIn, origin: o))
+                }
+
+                ZStack {
+                    if layers >= 2 {
+                        Theme.cardShape.fill(Theme.stackFar).modifier(StackDeckTuck(zoom: zoom, g: DeckStack.far))
+                    }
+                    if layers >= 1 {
+                        Theme.cardShape.fill(Theme.stackNear).modifier(StackDeckTuck(zoom: zoom, g: DeckStack.near))
+                    }
+                    face()
+                        .modifier(StackFaceLift(zoom: zoom))
+                        .clipShape(Theme.cardShape)
+                }
+                .modifier(StackMorphFlight(zoom: zoom, tile: tile, origin: o))
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct StackMorphTray: ViewModifier {
+    let zoom: StackZoom
+    let range: ClosedRange<CGFloat>
+    let origin: CGPoint
+
+    func body(content: Content) -> some View {
+        let t = StackZoom.window(range, zoom.clamped)
+        let slot = zoom.leadSlot
+        content
+            .opacity(t)
+            .blur(radius: StackBlur.radius(Backdrop.blur * (1 - t), shown: t))
+            .frame(width: slot.width, height: slot.height, alignment: .top)
+            .position(x: slot.midX - origin.x, y: slot.midY - origin.y)
+    }
+}
+
+private struct StackDeckTuck: ViewModifier {
+    let zoom: StackZoom
+    let g: (inset: CGFloat, drop: CGFloat)
+
+    func body(content: Content) -> some View {
+        let tuck = StackZoom.window(StackZoom.faceOut, zoom.clamped)
+        content
+            .frame(width: max(0, zoom.card.width - 2 * g.inset), height: zoom.card.height)
+            .offset(y: g.drop * (1 - tuck))
+            .opacity(1 - tuck)
+    }
+}
+
+private struct StackFaceLift: ViewModifier {
+    let zoom: StackZoom
+
+    func body(content: Content) -> some View {
+        let lift = StackZoom.window(StackZoom.liftIn, zoom.clamped)
+        content
+            .frame(width: zoom.card.width, height: zoom.card.height)
+            .overlay(Color.white.opacity(MiniFan.lift * lift))
+    }
+}
+
+private struct StackMorphFlight: ViewModifier {
+    let zoom: StackZoom
+    let tile: StackTile?
+    let origin: CGPoint
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let p = zoom.progress
+        let pc = zoom.clamped
+        let moving = zoom.active && !reduceMotion
+        let lift = StackZoom.window(StackZoom.liftIn, pc)
+        let grow = p < 0 ? 1 - p * 0.3 : 1
+        let card = zoom.card.offsetBy(dx: zoom.nudge.width, dy: zoom.nudge.height)
+        let flight = StackMorph.flight(progress: pc, card: card, rect: zoom.leadSlot, tile: tile)
+        content
+            .frame(width: zoom.card.width, height: zoom.card.height)
+            .compositingGroup()
+            .scaleEffect(x: flight.scale.width, y: flight.scale.height)
+            .modifier(LiftShadow(alpha: 0.35 * lift, radius: 1, y: 0.5))
+            .modifier(LiftShadow(alpha: 0.5 * lift, radius: 7, y: 4))
+            .rotationEffect(.degrees(flight.angle))
+            .modifier(StackTilt(amount: moving ? 1 - pc : 0))
+            .scaleEffect(grow)
+            .position(x: flight.center.x - origin.x, y: flight.center.y - origin.y)
+    }
+}
+
 
 struct StackPinch: UIGestureRecognizerRepresentable {
     var enabled: Bool
