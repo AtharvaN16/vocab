@@ -83,6 +83,8 @@ struct PillFace: View {
 struct RaisedFace<S: InsettableShape>: View {
     let shape: S
     var down = false
+    var top = Theme.raisedTop
+    var bottom = Theme.raisedBottom
 
     var body: some View {
         shape.fill(fill)
@@ -98,7 +100,6 @@ struct RaisedFace<S: InsettableShape>: View {
     }
 
     private var fill: AnyShapeStyle {
-        let top = Theme.raisedTop, bottom = Theme.raisedBottom
         if down { return AnyShapeStyle(bottom) }
         return AnyShapeStyle(LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom))
     }
@@ -111,9 +112,11 @@ struct RaisedFace<S: InsettableShape>: View {
 
 struct RaisedButtonStyle<S: InsettableShape>: ButtonStyle {
     let shape: S
+    var top = Theme.raisedTop
+    var bottom = Theme.raisedBottom
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background { RaisedFace(shape: shape, down: configuration.isPressed) }
+            .background { RaisedFace(shape: shape, down: configuration.isPressed, top: top, bottom: bottom) }
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .offset(y: configuration.isPressed ? 1 : 0)
             .animation(configuration.isPressed ? .spring(duration: 0.12, bounce: 0)

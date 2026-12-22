@@ -53,8 +53,19 @@ struct AddToCollectionView: View {
     }
 
     private var header: some View {
-        SheetHeader(title: "Save to") {
-            SheetIconButton(systemImage: "pencil", label: "Edit collections") { step = .edit }
+        SheetKeyHeader(title: "Save to") {
+            HStack {
+                SheetCloseKey { dismiss() }
+                Spacer()
+                Button { step = .edit } label: {
+                    CircleKey {
+                        FilledIcon(glyph: EditIcon(), lineWidth: 2)
+                            .frame(width: 18, height: 18)
+                    }
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel("Edit collections")
+            }
         }
     }
 
@@ -174,7 +185,14 @@ private struct LessonCollectPick: View {
             }
             .scrollDisabled(true)
             .scrollIndicators(.hidden)
-            .sheetEdgeFade { SheetHeader(title: "Save to") }
+            .sheetEdgeFade {
+                SheetKeyHeader(title: "Save to") {
+                    HStack {
+                        SheetCloseKey { dismiss() }
+                        Spacer()
+                    }
+                }
+            }
             .frame(maxHeight: .infinity, alignment: .top)
             if selected { done.transition(.blurFade) }
         }

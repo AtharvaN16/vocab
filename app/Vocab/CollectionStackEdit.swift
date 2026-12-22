@@ -25,7 +25,7 @@ final class StackEditor {
     var renames = 0
     var deletes = 0
 
-    static let pitch = StackMetrics.tileHeight + StackMetrics.tileGap
+    static let pitch = StackMetrics.editRowHeight + StackMetrics.editRowGap
 
     var typing: Bool { renaming != nil || naming }
     var field: Field? { renaming != nil ? .rename : naming ? .name : nil }
@@ -93,16 +93,30 @@ final class StackEditor {
         naming = true
     }
 
-    func create(in context: ModelContext) {
+    @discardableResult
+    func create(in context: ModelContext) -> WordCollection? {
         let name = newName.trimmingCharacters(in: .whitespaces)
         naming = false
         newName = ""
-        guard !name.isEmpty else { return }
+        guard !name.isEmpty else { return nil }
         let c = WordCollection(name: name, order: WordCollection.nextOrder(in: context),
                                color: WordCollection.nextColor(among: order))
         context.insert(c)
         try? context.save()
         creates += 1
+        return c
+    }
+
+    @discardableResult
+    func finishTyping(in context: ModelContext) -> WordCollection? {
+        if renaming != nil { commitRename(); try? context.save() }
+        return naming ? create(in: context) : nil
+    }
+
+    var canSave: Bool { !naming || !newName.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    static func motion(reduce: Bool) -> Animation {
+        reduce ? .easeOut(duration: 0.15) : .spring(duration: 0.3, bounce: 0)
     }
 
     func toggleRecolor(_ c: WordCollection) {
@@ -204,23 +218,211 @@ final class StackEditor {
     }
 }
 
-struct StackEditControls: View {
+struct StackEditMark: View {
+    let on: Bool
+
+    var body: some View {
+        HStack {
+            Spacer(minLength: 0)
+            Image(systemName: on ? "checkmark" : "trash.fill")
+                .font(.body.weight(on ? Theme.glyphWeight : .regular))
+                .foregroundStyle(on ? Color.ink : Color.ink3)
+                .frame(width: 44, height: 44)
+        }
+        .padding(.trailing, 4)
+    }
+}
+
+struct StackEditRow: View {
     let collection: WordCollection
     let editor: StackEditor
     var focus: FocusState<StackEditor.Field?>.Binding
 
     var body: some View {
         let id = collection.persistentModelID
+        let renamingThis = editor.renaming == id
+        let quiet = editor.typing && !renamingThis
+        let tinted = editor.recoloring == id
+        let picked = editor.selection.contains(id)
+        let lifted = editor.dragging == id
+        ZStack(alignment: .leading) {
+            Button { editor.toggle(collection) } label: {
+                ZStack {
+                    if !renamingThis {
+                        StackEditMark(on: picked)
+                            .opacity(tinted ? StackMetrics.recolorDim : 1)
+                            .animation(.strongEaseOut(0.2), value: tinted)
+                            .transition(.blurFade)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: StackMetrics.editRowHeight)
+                .modifier(StackRowSurface(editing: true, picked: picked))
+            }
+            .buttonStyle(PressStyle(pressedScale: 0.99))
+            .disabled(quiet)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(collection.name)
+            .accessibilityAddTraits(picked ? [.isButton, .isSelected] : .isButton)
+            StackEditControls(collection: collection, editor: editor, focus: focus)
+                .allowsHitTesting(!quiet)
+        }
+        .opacity(quiet ? StackMetrics.emptyOpacity : 1)
+        .offset(y: lifted ? editor.dragY : editor.shift(for: editor.index(of: collection)))
+        .scaleEffect(lifted ? 1.02 : 1)
+        .modifier(LiftShadow(alpha: lifted ? 0.3 : 0, radius: 16, y: 6))
+        .zIndex(lifted ? 1 : 0)
+        .accessibilityAction(named: "Move up") { if editor.selection.isEmpty { editor.move(collection, by: -1) } }
+        .accessibilityAction(named: "Move down") { if editor.selection.isEmpty { editor.move(collection, by: 1) } }
+    }
+}
+
+struct StackRowSurface: ViewModifier {
+    let editing: Bool
+    let picked: Bool
+    var browseFill: Color = StackMetrics.tray
+
+    func body(content: Content) -> some View {
+        content
+            .background(editing ? (picked ? StackMetrics.pickedFill : Theme.row) : browseFill,
+                        in: editing ? StackMetrics.editRowShape : Theme.cardShape)
+            .overlay {
+                if editing && picked {
+                    StackMetrics.editRowShape.strokeBorder(StackMetrics.pickedStroke, lineWidth: StackMetrics.pickedStrokeWidth)
+                }
+            }
+            .contentShape(editing ? StackMetrics.editRowShape : Theme.cardShape)
+    }
+}
+
+struct StackRecolorDismiss: View {
+    let editor: StackEditor
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { _ in
+                guard editor.recoloring != nil else { return }
+                editor.recoloring = nil
+            })
+            .accessibilityElement()
+            .accessibilityLabel("Close colours")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { editor.recoloring = nil }
+    }
+}
+
+struct StackTypingKeys<Leading: View, Trailing: View>: View {
+    let editor: StackEditor
+    let cancel: () -> Void
+    let save: () -> Void
+    @ViewBuilder var leading: () -> Leading
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        let typing = editor.typing
+        HStack {
+            ZStack(alignment: .leading) {
+                leading().modifier(HeaderKeyFace(shown: !typing))
+                Button(action: cancel) { StackBarPill(title: "Cancel") }
+                    .buttonStyle(PressStyle())
+                    .modifier(HeaderKeyFace(shown: typing))
+            }
+            Spacer()
+            ZStack(alignment: .trailing) {
+                trailing().modifier(HeaderKeyFace(shown: !typing))
+                Button(action: save) {
+                    StackBarPill(title: "Save", primary: true)
+                        .opacity(editor.canSave ? 1 : 0.4)
+                }
+                .buttonStyle(PressStyle())
+                .modifier(HeaderKeyFace(shown: typing))
+            }
+        }
+        .animation(.strongEaseOut(0.2), value: typing)
+    }
+}
+
+struct StackEditSupport: ViewModifier {
+    let editor: StackEditor
+    var focus: FocusState<StackEditor.Field?>.Binding
+    var created: (WordCollection) -> Void = { _ in }
+    var deleted: (Set<PersistentIdentifier>) -> Void = { _ in }
+    @Environment(\.modelContext) private var context
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: focus.wrappedValue) { _, f in
+                guard f == nil else { return }
+                withAnimation(StackEditor.motion(reduce: reduceMotion)) {
+                    if let c = editor.finishTyping(in: context) { created(c) }
+                }
+            }
+            .sensoryFeedback(.selection, trigger: editor.recolors)
+            .sensoryFeedback(.selection, trigger: editor.creates)
+            .sensoryFeedback(.impact(weight: .light), trigger: editor.lifts)
+            .sensoryFeedback(.selection, trigger: editor.picks)
+            .sensoryFeedback(.selection, trigger: editor.dragTarget) { _, _ in editor.dragging != nil }
+            .sensoryFeedback(.selection, trigger: editor.renames)
+            .sensoryFeedback(.impact(weight: .light), trigger: editor.deletes)
+            .sheetConfirm(isPresented: Binding(get: { !editor.pendingDelete.isEmpty },
+                                               set: { if !$0 { editor.pendingDelete = [] } }),
+                          title: editor.deleteTitle, message: editor.deleteMessage, confirm: "Delete") {
+                deleted(editor.delete(in: context))
+            }
+    }
+}
+
+struct HeaderKeyFace: ViewModifier {
+    let shown: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(HeaderKeyFaceLook(t: shown ? 1 : 0, reduce: reduceMotion))
+            .allowsHitTesting(shown)
+            .accessibilityHidden(!shown)
+    }
+}
+
+private struct HeaderKeyFaceLook: ViewModifier, Animatable {
+    var t: CGFloat
+    let reduce: Bool
+
+    var animatableData: CGFloat {
+        get { t }
+        set { t = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(t)
+            .blur(radius: reduce ? 0 : StackBlur.radius(2 * (1 - t), shown: t))
+            .scaleEffect(reduce ? 1 : 0.96 + 0.04 * t)
+    }
+}
+
+struct StackEditControls: View {
+    let collection: WordCollection
+    let editor: StackEditor
+    var focus: FocusState<StackEditor.Field?>.Binding
+    @Namespace private var nameSpace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let swap = AnyTransition.asymmetric(insertion: .identity, removal: .opacity)
+
+    var body: some View {
+        let id = collection.persistentModelID
         let lifted = editor.dragging == id
         let away = editor.recoloring == id ? StackMetrics.recolorDim : 1
-        if editor.renaming == id {
-            StackNameField(text: Bindable(editor).renameText, focus: focus, field: .rename,
-                           submit: editor.commitRename)
-        } else {
-            HStack(spacing: 6) {
+        let renamingThis = editor.renaming == id
+        let selecting = !editor.selection.isEmpty
+        ZStack(alignment: .leading) {
+            HStack(spacing: 12) {
                 GripDots()
                     .foregroundStyle(lifted ? Color.ink2 : Color.ink4)
-                    .frame(width: 32, height: StackMetrics.tileHeight)
+                    .frame(width: 24, height: StackMetrics.editRowHeight)
                     .contentShape(Rectangle())
                     .highPriorityGesture(
                         HoldToDrag.gesture(onLift: { editor.lift(collection) },
@@ -229,37 +431,88 @@ struct StackEditControls: View {
                     )
                     .accessibilityHidden(true)
                     .opacity(away)
+                    .modifier(RenameAway(on: renamingThis))
                 Button { editor.toggleRecolor(collection) } label: {
-                    CollectionMark(color: collection.color, size: StackMetrics.iconSize)
+                    CollectionMark(color: collection.color, size: 22)
+                        .padding(3)
                         .scaleEffect(editor.recoloring == id ? StackMetrics.recolorGrow : 1)
-                        .frame(width: 40, height: StackMetrics.tileHeight)
+                        .frame(width: 28, height: StackMetrics.editRowHeight)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel("Colour: \(collection.color.title)")
                 .accessibilityHint(editor.recoloring == id ? "Closes the colours" : "Shows colours to choose from")
-                namePill
-                    .opacity(away)
+                .modifier(RenameAway(on: renamingThis))
+                if !renamingThis {
+                    namePill
+                        .opacity(away)
+                        .transition(Self.swap)
+                }
             }
-            .padding(.leading, 10)
+            .padding(.leading, 16)
+            .allowsHitTesting(!renamingThis && !selecting)
+            .accessibilityHidden(renamingThis || selecting)
             .animation(.strongEaseOut(0.2), value: editor.recoloring)
+            if renamingThis {
+                StackNameField(text: Bindable(editor).renameText, focus: focus, field: .rename,
+                               submit: finishRename)
+                    .modifier(NameMatch(id: id, space: nameSpace, on: !reduceMotion))
+                    .transition(Self.swap)
+            }
         }
     }
 
     private var namePill: some View {
         Text(collection.name)
-            .font(StackMetrics.nameFont)
-            .foregroundStyle(Color.ink2)
+            .font(StackMetrics.editNameFont)
+            .foregroundStyle(Color.ink)
             .lineLimit(1)
-            .padding(.horizontal, 14)
-            .frame(height: 38)
-            .background { DashCapsule(gap: 6).fill(Color.ink5) }
-            .contentShape(Capsule())
-            .onTapGesture { editor.beginRename(collection) }
+            .padding(.bottom, 3)
+            .overlay(alignment: .bottom) { DashedUnderline().opacity(editor.selection.isEmpty ? 1 : 0) }
+            .frame(height: StackMetrics.editRowHeight)
+            .modifier(NameMatch(id: collection.persistentModelID, space: nameSpace, on: !reduceMotion))
+            .contentShape(Rectangle())
+            .onTapGesture(perform: rename)
             .accessibilityLabel(collection.name)
             .accessibilityHint("Rename collection")
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { editor.beginRename(collection) }
+            .accessibilityAction { rename() }
+    }
+
+    private func finishRename() {
+        withAnimation(StackEditor.motion(reduce: reduceMotion)) {
+            editor.commitRename()
+        }
+    }
+
+    private func rename() {
+        withAnimation(StackEditor.motion(reduce: reduceMotion)) {
+            editor.beginRename(collection)
+        }
+    }
+}
+
+private struct NameMatch: ViewModifier {
+    let id: PersistentIdentifier
+    let space: Namespace.ID
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on {
+            content.matchedGeometryEffect(id: id, in: space, properties: .position, anchor: .center)
+        } else {
+            content
+        }
+    }
+}
+
+private struct RenameAway: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(on ? 0 : 1)
+            .blur(radius: on ? 6 : 0)
     }
 }
 
@@ -272,18 +525,17 @@ struct StackNameField: View {
     var body: some View {
         TextField("", text: text, prompt: Text("Collection name").foregroundStyle(.ink4))
             .capped(text, at: TextLimit.collectionName)
-            .font(StackMetrics.fieldFont)
+            .font(StackMetrics.editNameFont)
             .foregroundStyle(Color.ink)
             .multilineTextAlignment(.center)
             .lineLimit(1)
             .submitLabel(.done)
             .focused(focus, equals: field)
             .onSubmit(submit)
-            .padding(.vertical, 11)
-            .background { RaisedPlate() }
-            .padding(.horizontal, 38)
+            .padding(.bottom, 3)
+            .padding(.horizontal, 24)
             .frame(maxWidth: .infinity)
-            .frame(height: StackMetrics.tileHeight)
+            .frame(height: StackMetrics.editRowHeight)
     }
 }
 
@@ -294,7 +546,7 @@ struct StackNamingTile: View {
 
     var body: some View {
         StackNameField(text: Bindable(editor).newName, focus: focus, field: .name, submit: create)
-            .background(Theme.card, in: Theme.cardShape)
+            .background(Theme.row, in: StackMetrics.editRowShape)
     }
 }
 
@@ -316,6 +568,7 @@ struct StackBarPill: View {
 struct StackEditBar: View {
     let editor: StackEditor
     let editing: Bool
+    var inset: CGFloat = 24
     let newCollection: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var barWidth: CGFloat = 0
@@ -328,7 +581,6 @@ struct StackEditBar: View {
                         .transition(.blurFade)
                 } else if !editor.selection.isEmpty {
                     deleteButton
-                        .padding(.horizontal, Self.deleteInset)
                         .transition(.asymmetric(
                             insertion: .modifier(active: EditBarPop(on: false, reduce: reduceMotion),
                                                  identity: EditBarPop(on: true, reduce: reduceMotion))
@@ -350,33 +602,27 @@ struct StackEditBar: View {
                 }
             }
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, inset)
         .padding(.bottom, 8)
         .animation(.strongEaseOut(0.2), value: editor.recoloring)
     }
 
     private var deleteButton: some View {
         Button(action: editor.askDelete) {
-            HStack(spacing: 8) {
-                FilledIcon(glyph: TrashIcon())
-                    .frame(width: 18, height: 18)
-                Text(label)
-                    .font(.headline)
-                    .lineLimit(1)
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 22)
-            .frame(maxWidth: .infinity)
-            .frame(height: Theme.headerKey)
-            .background(Theme.deleteSolid, in: Capsule())
-            .contentShape(Capsule())
+            Label(label, systemImage: "trash.fill")
+                .font(.headline)
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .frame(height: 56)
+                .contentShape(Capsule())
         }
-        .buttonStyle(PressStyle(pressedScale: 0.98))
+        .buttonStyle(RaisedButtonStyle(shape: Capsule(), top: Theme.deleteRaisedTop, bottom: Theme.deleteRaisedBottom))
     }
 
     private var label: String {
-        let picked = editor.order.filter { editor.selection.contains($0.persistentModelID) }
-        return picked.count == 1 ? "Delete \(picked[0].name)" : "Delete \(picked.count) collections"
+        let count = editor.order.filter { editor.selection.contains($0.persistentModelID) }.count
+        return count > 1 ? "Delete \(count)" : "Delete"
     }
 
     private func swatches(for c: WordCollection) -> some View {
@@ -428,7 +674,6 @@ struct StackEditBar: View {
     }
 
     private static let inset: CGFloat = 18
-    private static let deleteInset: CGFloat = (Theme.headerKey + 8) / 2 + 28
     private static let glide = Animation.spring(duration: 0.32, bounce: 0.15)
 
     private static let gem: CGFloat = 24
