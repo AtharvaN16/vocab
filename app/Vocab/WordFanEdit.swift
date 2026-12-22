@@ -272,7 +272,7 @@ struct FanEditor: View {
 
     private func grip(for word: Word, lifted: Bool) -> some View {
         GripDots()
-            .foregroundStyle(lifted ? Color.ink2 : Color.ink4)
+            .foregroundStyle(lifted ? Color.ink2 : Color.ink5)
             .frame(width: 24, height: Self.rowHeight)
             .contentShape(Rectangle())
             .highPriorityGesture(
