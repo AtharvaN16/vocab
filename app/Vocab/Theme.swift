@@ -279,7 +279,20 @@ enum Speaker {
 
 extension EnvironmentValues {
     @Entry var cardShade = 0.0
+    @Entry var cardShaded = false
     @Entry var cardInkLight = false
+}
+
+private struct CardShadeVeil: View {
+    @Environment(\.cardShade) private var shade
+
+    var body: some View { Color.black.opacity(shade) }
+}
+
+private struct CardShadeRim: View {
+    @Environment(\.cardShade) private var shade
+
+    var body: some View { Theme.cardShape.strokeBorder(.white.opacity(0.07 * shade), lineWidth: 1) }
 }
 
 struct CardFace: View {
@@ -301,7 +314,7 @@ struct CardFace: View {
     @State private var heartTop: CGFloat = .infinity
     @State private var letteredFit: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.cardShade) private var shade
+    @Environment(\.cardShaded) private var shaded
     @Environment(\.cardInkLight) private var inkLight
 
     private static let space = "cardFace"
@@ -414,8 +427,8 @@ struct CardFace: View {
                     .accessibilityHidden(true)
             }
         }
-        .animation(shade > 0 || inkLight ? .easeInOut(duration: 0.3) : .strongEaseOut(0.2)) {
-            $0.opacity(shade > 0 || inkLight ? 0 : 1)
+        .animation(shaded || inkLight ? .easeInOut(duration: 0.3) : .strongEaseOut(0.2)) {
+            $0.opacity(shaded || inkLight ? 0 : 1)
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -429,10 +442,10 @@ struct CardFace: View {
                     case .resting: CardLightPool(live: false)
                     case .none: EmptyView()
                     }
-                    Color.black.opacity(shade)
+                    CardShadeVeil()
                 }
                 .clipShape(Theme.cardShape)
-                .overlay { Theme.cardShape.strokeBorder(.white.opacity(0.07 * shade), lineWidth: 1) }
+                .overlay { CardShadeRim() }
             }
         }
         .overlay(alignment: .bottomTrailing) {
