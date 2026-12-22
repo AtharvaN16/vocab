@@ -5,7 +5,7 @@ enum SwipeDirection: Hashable {
 }
 
 enum CardLift {
-    case began(CGPoint)
+    case began(CGPoint, start: CGPoint)
     case moved(CGPoint)
     case ended(CGPoint)
     case cancelled
@@ -187,10 +187,7 @@ struct SwipeCard<Content: View>: View {
                 if let liftAt, let onLift, dir == .down, !parked {
                     if !lifted, armed, raw > liftAt {
                         lifted = true
-                        onLift(.began(value.location))
-                    } else if lifted, raw < liftAt - 40 {
-                        lifted = false
-                        onLift(.cancelled)
+                        onLift(.began(value.location, start: value.startLocation))
                     } else if lifted {
                         onLift(.moved(value.location))
                     }
