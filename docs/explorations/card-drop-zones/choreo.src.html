@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Card slide · quiet lift</title>
+<style>
+:root { color-scheme: dark;
+  --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46); --row: rgb(46,46,46); --hi: rgb(59,59,59); --sheet: rgb(33,33,33);
+  --stackNear: rgb(27,27,27); --stackFar: rgb(22,22,22); --outline: rgb(69,69,69);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #0b0b0b; color: #ededed; overscroll-behavior: none;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 72px 8px 24px; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: #9a9a9a; background: none; border: 1px solid rgba(127,127,127,.28); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: #ededed; background: rgba(127,127,127,.18); }
+.lbl { font-size: 12px; color: #7a7a7a; margin: 0 2px 0 8px; }
+#more { display: none; }
+#more.open { display: contents; }
+
+.pw { position: relative; width: calc(375px * var(--s)); height: calc(812px * var(--s)); }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate;
+  transform: scale(var(--s)); transform-origin: top left; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a;
+  user-select: none; -webkit-user-select: none; touch-action: none; }
+.abs { position: absolute; }
+.status { position: absolute; top: 15px; left: 33px; font-size: 16px; font-weight: 600; z-index: 60; }
+.chrome { position: absolute; inset: 0; z-index: 2; }
+.cb { position: absolute; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); }
+.cb.inv { background: var(--ink); color: var(--page); }
+.sym { display: block; position: relative; flex: none; }
+.sym::before { content: ''; position: absolute; inset: -25%; background: currentColor;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.word { font-weight: 800; letter-spacing: -1.1px; }
+.num { font-variant-numeric: tabular-nums; }
+.pill { position: absolute; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+.back { position: absolute; border-radius: 28px; z-index: 1; }
+.ttl { position: absolute; left: 0; right: 0; top: 66px; text-align: center; font-size: 20px; font-weight: 700; white-space: nowrap; }
+.bm { position: absolute; left: 157.5px; top: 177px; width: 60px; height: 60px; z-index: 3; will-change: transform, opacity, filter; }
+.bm img { position: absolute; inset: 0; width: 60px; height: 60px; }
+
+.card { position: absolute; left: 0; top: 0; width: 325px; height: 457px; border-radius: 28px; background: var(--card); overflow: hidden;
+  transform-origin: 0 0; z-index: 12; cursor: grab; will-change: transform, opacity, filter; }
+.card.top { z-index: 30; }
+.grain { position: absolute; inset: 0; background-image: var(--grain); background-size: 128px 128px; mix-blend-mode: overlay; opacity: .55; pointer-events: none; }
+.ring { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; }
+
+.sheetFog { position: absolute; inset: 0; z-index: 20; background: rgba(0,0,0,.7); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  opacity: 0; pointer-events: none; }
+.sheetWrap { position: absolute; left: 9px; right: 9px; top: 265px; height: 535px; z-index: 21; will-change: transform; }
+.sheet { position: absolute; inset: 0; border-radius: 36px; background: var(--sheet); }
+.sheet .handle { position: absolute; left: 50%; top: 10px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgb(78,78,78); }
+.sheet .sb { position: absolute; top: 25px; width: 32px; height: 32px; border-radius: 50%; background: var(--control); display: grid; place-items: center; color: var(--ink); cursor: pointer; }
+.sheet .st { position: absolute; left: 0; right: 0; top: 30px; text-align: center; font-size: 19px; font-weight: 700; }
+.sheet .rows { position: absolute; left: 16px; right: 16px; top: 80px; display: flex; flex-direction: column; gap: 9px; }
+.sheet .row { height: 58px; border-radius: 16px; background: var(--row); display: flex; align-items: center; gap: 13px; padding: 0 16px;
+  font-size: 17px; font-weight: 600; transition: transform .2s cubic-bezier(0.23, 1, 0.32, 1); will-change: transform; }
+.sheet .row.hov { background: var(--hi); transform: scale(.97); }
+.sheet .row .cnt { margin-left: -5px; color: var(--ink4); font-weight: 500; font-variant-numeric: tabular-nums; }
+.sheet .chk { margin-left: auto; width: 21px; height: 21px; border-radius: 50%; box-shadow: inset 0 0 0 1.6px var(--ink4); display: grid; place-items: center; }
+.sheet .row.on .chk { background: var(--ink); box-shadow: none; }
+.sheet .chk svg { opacity: 0; }
+.sheet .row.on .chk svg { opacity: 1; }
+.sheet .done { position: absolute; left: 16px; right: 16px; bottom: 22px; height: 56px; border-radius: 28px; background: var(--control);
+  display: grid; place-items: center; font-size: 18px; font-weight: 600; }
+
+.toast { position: absolute; top: 52px; left: 50%; z-index: 55; height: 44px; padding: 0 18px; border-radius: 16px; background: var(--ink); color: var(--page);
+  display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; white-space: nowrap; opacity: 0; will-change: transform, opacity, filter;
+  box-shadow: 0 6px 16px rgba(0,0,0,.12); }
+
+.touch { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; z-index: 70;
+  background: rgba(255,255,255,.22); box-shadow: 0 0 0 1px rgba(255,255,255,.35); pointer-events: none; opacity: 0; }
+
+/*PICKER_CSS*/
+.proto-picker-item { white-space: nowrap; }
+
+.split { display: flex; gap: 36px; align-items: flex-start; justify-content: center; }
+.notes { width: 340px; flex: none; padding-top: 8px; color: #bdbdbd; font-size: 13.5px; line-height: 1.45; }
+.notes h2 { margin: 0 0 4px; font-size: 22px; font-weight: 700; color: #ededed; letter-spacing: -.2px; }
+.notes .idea { margin: 0 0 14px; color: #d6d6d6; font-size: 15px; }
+.notes .pick { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #0f0f0f; background: #e0e0e0; border-radius: 6px; padding: 2px 6px; vertical-align: 3px; }
+.notes h3 { margin: 16px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: #8a8a8a; }
+.notes ul { margin: 0; padding-left: 18px; }
+.notes li { margin: 0 0 6px; }
+.notes table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.notes td { padding: 3px 6px 3px 0; vertical-align: top; }
+.notes td:first-child { color: #ededed; white-space: nowrap; }
+.notes td.r { color: #8a8a8a; white-space: nowrap; }
+.notes details { margin-top: 14px; border-top: 1px solid rgba(127,127,127,.2); padding-top: 10px; }
+.notes summary { cursor: pointer; color: #9a9a9a; font-size: 13px; }
+@media (max-width: 799px) { .split { flex-direction: column; align-items: center; } .notes { width: min(375px, 100%); padding: 0 8px; } }
+</style>
+</head>
+<body>
+<nav class="proto-picker" data-position="top" aria-label="Lift variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Today</button>
+  <button class="proto-picker-item">Quiet lift</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay (R)">↻</button>
+</nav>
+<main>
+  <div class="bar">
+    <span class="lbl">Let go</span>
+    <button class="tg" data-sc="row" aria-pressed="true">On a row</button>
+    <button class="tg" data-sc="off" aria-pressed="false">Off a row</button>
+    <button class="tg" data-sc="mid" aria-pressed="false">Mid-shrink</button>
+    <button class="tg" id="moreBtn" aria-pressed="false">More</button>
+    <span id="more">
+      <button class="tg" id="slow" aria-pressed="false">Slow</button>
+      <button class="tg" id="dot" aria-pressed="true">Touches</button>
+      <button class="tg" id="auto" aria-pressed="true">Auto-play</button>
+    </span>
+  </div>
+  <div class="split"><div class="pw" id="stage"></div><aside class="notes" id="notes"></aside></div>
+</main>
+<script>
+const IMG = __IMG__;
+const SYM = Object.keys(IMG).filter(k => k.startsWith('sym/')).map(k => k.slice(4));
+document.head.insertAdjacentHTML('beforeend', `<style>${SYM.map(n => `.s-${n}{--m:url(${IMG['sym/' + n]})}`).join('')}.scr{--grain:url(${IMG.grain})}</style>`);
+const sym = (n, size, extra = '') => `<i class="sym s-${n}" style="width:${size}px;height:${size}px;${extra}"></i>`;
+const img = (n, size) => `<img src="${IMG[n]}" alt="" draggable="false" style="width:${size}px;height:${size}px;display:block;flex:none">`;
+const cb = (x, y, d, glyph, cls = '') => `<div class="cb ${cls}" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px">${glyph}</div>`;
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const opts = { slow: 1, dot: true, auto: true, lift: 170, off: 'close' };
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const haptic = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
+
+
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = t => ((ax * t + bx) * t + cx) * t, Y = t => ((ay * t + by) * t + cy) * t, dX = t => (3 * ax * t + 2 * bx) * t + cx;
+  return x => { if (x <= 0) return 0; if (x >= 1) return 1; let t = x; for (let i = 0; i < 8; i++) { const d = dX(t); if (Math.abs(d) < 1e-6) break; t -= (X(t) - x) / d; } return Y(clamp(t)); };
+}
+const drawer = bezier(0.32, 0.72, 0, 1);
+const strongOut = bezier(0.23, 1, 0.32, 1);
+
+class Spring {
+  constructor(x = 0) { this.x = x; this.v = 0; this.t = x; this.set(0.3, 0); }
+  set(duration, bounce) { this.k = (2 * Math.PI / duration) ** 2; this.c = 4 * Math.PI * (1 - bounce) / duration; return this; }
+  step(dt) { const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n; for (let i = 0; i < n; i++) { const a = -this.k * (this.x - this.t) - this.c * this.v; this.v += a * h; this.x += this.v * h; } }
+  snap(x) { this.x = this.t = x; this.v = 0; }
+}
+class Tween {
+  constructor(x = 0) { this.x = x; this.from = x; this.to = x; this.t0 = 0; this.d = 0; this.ease = drawer; }
+  go(to, d, ease, clock) { this.from = this.x; this.to = to; this.t0 = clock; this.d = d; this.ease = ease; }
+  step(clock) { this.x = this.d <= 0 ? this.to : lerp(this.from, this.to, this.ease(clamp((clock - this.t0) / this.d))); }
+  snap(x) { this.x = this.from = this.to = x; this.d = 0; }
+}
+
+const ARM = 80, LIFT = 140, LIFTED = 0.34, HOVER = 0.28, RING = 1.5;
+const W = 325, H = 457, HX = 25, HY = 173, C0 = { x: HX + W / 2, y: HY + H / 2 };
+const LIM = H * 0.6;
+const rub = x => Math.sign(x) * (1 - 1 / (Math.abs(x) * 0.55 / LIM + 1)) * LIM;
+const smooth = u => { u = clamp(u); return u * u * (3 - 2 * u); };
+Object.assign(opts, { sc: 'row' });
+
+const COLS = () => [
+  { id: 'fav', name: 'Favorites', count: 3, img: 'fav', has: false },
+  { id: 'lit', name: 'Literary', count: 16, img: 'mark-peach', has: false },
+  { id: 'gre', name: 'GRE', count: 5, img: 'mark-butter', has: false },
+  { id: 'poe', name: 'Poetry', count: 0, img: 'mark-lime', has: false },
+];
+const SHEET = { y: 265, h: 535, rowX: 25, rowY: 345, rowH: 58, rowGap: 9, rowW: 325 };
+const rowRect = (i, drop) => ({ x: SHEET.rowX, y: SHEET.rowY + i * (SHEET.rowH + SHEET.rowGap) + drop, w: SHEET.rowW, h: SHEET.rowH });
+
+const CHECK = `<svg width="11" height="11" viewBox="0 0 14 14"><path d="M2.5 7.4l3 3 6-6.6" fill="none" stroke="#0f0f0f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function screenHTML(cols) {
+  return `<div class="scr">
+    <div class="status">9:41</div>
+    <div class="chrome">
+      ${cb(20, 53, 48, sym('ellipsis-h', 20))}
+      <div class="ttl">All words</div>
+      ${cb(307, 53, 48, sym('plus-h', 20), 'inv')}
+      <div class="abs" style="left:27px;top:722px;height:48px;display:flex;align-items:center;gap:8px"><span class="word num" style="font-size:34px;color:var(--ink2)">1/16</span>${sym('updown-h', 20, 'color:var(--ink4)')}</div>
+      <div class="pill" style="right:25px;top:722px;height:48px;padding:0 24px;font-size:18px;font-weight:600;background:var(--control)">Study</div>
+    </div>
+    <div class="backs">
+      <div class="back" style="left:${HX + 36}px;top:${HY}px;width:253px;height:479px;background:var(--stackFar)"></div>
+      <div class="back" style="left:${HX + 18}px;top:${HY}px;width:289px;height:468px;background:var(--stackNear)"></div>
+    </div>
+    <div class="bm"><img class="b0" src="${IMG['bookmark-faint']}"><img class="b1" src="${IMG.bookmark}" style="opacity:0"><img class="b2" src="${IMG['bookmark-armed']}" style="opacity:0"></div>
+    <div class="card"><div class="grain"></div>
+      <div class="abs word" style="left:32px;top:28px;font-size:44px">Lambent</div>
+      <div class="abs" style="left:32px;right:30px;top:92px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:1.18;color:var(--ink3)">Brushing or flickering gently over a surface.</div>
+      <div class="ring"></div>
+    </div>
+    <div class="sheetFog"></div>
+    <div class="sheetWrap"><div class="sheet"><div class="handle"></div>
+      <div class="sb" style="left:14px">${sym('x-h', 14)}</div>
+      <div class="st">Save to</div>
+      <div class="sb" style="right:14px">${sym('pencil-h', 14)}</div>
+      <div class="rows">${cols.map(c => `<div class="row" data-row="${c.id}">${img(c.img, 22)}<span>${c.name}</span><span class="cnt">${c.count}</span><span class="chk">${CHECK}</span></div>`).join('')}</div>
+      <div class="done">Done</div>
+    </div></div>
+    <div class="toast"><span style="font-weight:800">✓</span><span class="tt"></span></div>
+    <div class="touch"></div>
+  </div>`;
+}
+
+
+const VARIANTS = ['today', 'quiet'];
+const T = (...c) => `<tr>${c.map((x, i) => `<td${i === 2 || i === 3 ? ' class="r"' : ''}>${x}</td>`).join('')}</tr>`;
+const HEAD = '<tr><td>Element</td><td>Role</td><td class="r">Starts</td><td class="r">Lasts</td><td>Motion</td></tr>';
+const NOTES = {
+  today: {
+    name: 'Today', idea: 'What the phone does now. At 140 pt five things start on one frame.',
+    rows: [
+      T('Card', 'Lead', '140 pt', '0.5 s', 'shrinks + drifts'),
+      T('Sheet', 'Lead', '140 pt', '0.5 s', 'rises'),
+      T('Fog', 'Support', '140 pt', '0.5 s', 'with sheet'),
+      T('Header', 'Support', '140 pt', '0.5 s', 'with sheet'),
+      T('Bookmark', 'Decor', '140 pt', '0.18 s', 'fades out'),
+    ],
+    still: ['Nothing: every part moves at the lift.'],
+    feel: ['Scrub the frame after 140 pt at Slow: count the moving parts.', 'The card drifts down onto the finger while it shrinks: two motions on one object.'],
+  },
+  quiet: {
+    name: 'Quiet lift', pick: true, idea: 'The finger does the scene change from 80 to 140 pt. At 140 pt only two things move.',
+    rows: [
+      T('Bookmark', 'Decor', '80–140', 'finger', 'fades out'),
+      T('Header', 'Support', '80–140', 'finger', 'fades'),
+      T('Fog', 'Support', '80–140', 'finger', 'comes in'),
+      T('Card', 'Support', '80–140', 'finger', 'catches up'),
+      T('Card', 'Lead', '140 pt', '0.5 s', 'shrinks only'),
+      T('Sheet', 'Lead', '140 pt', '0.5 s', 'rises'),
+    ],
+    still: ['Fog, header, bookmark at the lift: already done by the finger, so the lift has two moves, not five.', 'Card position at the lift: it is already under the finger, so it only shrinks.', 'Bookmark on the way back: exits never replay cues; it stays gone until the next pull.'],
+    feel: ['Pull slowly from 80 to 140 pt: does the page dimming under your finger read as “getting ready”, or as the lift starting early?', 'Back up before 140 pt: everything must reverse with the finger.', 'Let go mid-shrink: the card must turn around without a stop.'],
+  },
+};
+const BACK = [
+  T('Sheet', 'Lead', '0', '0.4 s', 'closes'),
+  T('Fog, header', 'Support', '0', '0.4 s', 'with sheet'),
+  T('Card', 'Lead', '0', '0.4 s', 'springs home'),
+];
+function showNotes(i) {
+  const n = NOTES[VARIANTS[i]], el = document.getElementById('notes');
+  el.innerHTML = `<h2>${n.name}${n.pick ? '<span class="pick">My pick</span>' : ''}</h2><p class="idea">${n.idea}</p>
+    <h3>Pull and lift</h3><table>${HEAD}${n.rows.join('')}</table>
+    <h3>Let go off a row · both</h3><table>${HEAD}${BACK.join('')}</table>
+    <details><summary>What doesn’t move</summary><ul>${n.still.map(f => `<li>${f}</li>`).join('')}</ul></details>
+    <details><summary>Feel check</summary><ul>${n.feel.map(f => `<li>${f}</li>`).join('')}</ul></details>`;
+}
+
+let cur = null;
+function boot(i) {
+  const scr = document.querySelector('#stage .scr');
+  if (!scr) return;
+  const q = s => scr.querySelector(s);
+  const st = {
+    v: VARIANTS[i], scr, cols: COLS(), card: q('.card'), ring: q('.ring'), chrome: q('.chrome'), backs: q('.backs'), bm: q('.bm'),
+    b1: q('.b1'), b2: q('.b2'), fog: q('.sheetFog'), wrap: q('.sheetWrap'), toast: q('.toast'), tt: q('.tt'), touch: q('.touch'),
+    rows: [...scr.querySelectorAll('.row')], phase: 'idle', clock: 0, sched: [],
+    t: new Spring(0).set(reduce ? 0.2 : 0.5, 0), sh: new Tween(0), h: new Spring(0).set(0.25, 0), fT: new Tween(0),
+    home: { x: new Spring(C0.x), y: new Spring(C0.y), s: new Spring(1) }, to: new Spring(0).set(0.35, 0.12),
+    hover: null, armed: false, hist: [], out: null, bmOut: new Tween(0), chromeT: new Tween(0), q: 0,
+  };
+  cur = st;
+  showNotes(i);
+  wire(st);
+  render(st, 0);
+  if (opts.auto) autoplay(st);
+}
+
+function local(st, e) { const r = st.scr.getBoundingClientRect(), k = r.width / 375; return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; }
+function velocity(st) {
+  const now = st.clock, recent = st.hist.filter(p => now - p.t < 0.09);
+  if (recent.length < 2) return { x: 0, y: 0 };
+  const a = recent[0], b = recent[recent.length - 1], dt = Math.max(0.008, b.t - a.t);
+  return { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt };
+}
+const after = (st, s, fn) => st.sched.push({ at: st.clock + s, fn });
+
+const quietQ = dy => smooth((dy - ARM) / (LIFT - ARM));
+function pullOffset(st, dy) {
+  if (st.v !== 'quiet') return rub(dy);
+  return lerp(rub(dy), dy, quietQ(dy));
+}
+
+function down(st, p) {
+  if (st.phase !== 'idle') return;
+  st.phase = 'drag'; st.start = p; st.finger = p; st.hist = [{ ...p, t: st.clock }];
+  st.lifted = false; st.armed = false; st.hover = null; st.quick = false; st.q = 0;
+  st.bmOut.snap(0); st.chromeT.snap(0);
+}
+function move(st, p) {
+  if (st.phase !== 'drag') return;
+  st.finger = p; st.hist.push({ ...p, t: st.clock }); if (st.hist.length > 12) st.hist.shift();
+  const dy = p.y - st.start.y;
+  if (st.lifted) return setHover(st, rowAt(st, p));
+  const armed = dy > ARM;
+  if (armed !== st.armed) { st.armed = armed; if (armed) haptic(8); }
+  st.q = st.v === 'quiet' ? quietQ(dy) : 0;
+  st.card.classList.toggle('top', st.q > 0);
+  if (armed && dy > LIFT) lift(st);
+}
+function lift(st) {
+  st.lifted = true;
+  const dy = st.finger.y - st.start.y;
+  const grab = { x: st.start.x - C0.x, y: st.start.y - C0.y };
+  const deck = { x: C0.x, y: C0.y + pullOffset(st, dy) };
+  st.grab = grab;
+  st.slack = { x: st.finger.x - grab.x - deck.x, y: st.finger.y - grab.y - deck.y };
+  st.t.snap(0); st.t.t = 1;
+  st.sh.go(1, 0.5, drawer, st.clock);
+  if (st.v === 'today') { st.bmOut.go(1, 0.18, strongOut, st.clock); }
+  st.q = 1;
+  st.card.classList.add('top');
+  st.liftAt = st.clock;
+  haptic(15);
+}
+function sheetDrop(st) { return (1 - st.sh.x) * (SHEET.h + 30); }
+function rowAt(st, p) {
+  if (st.sh.x < 0.5) return null;
+  for (let i = 0; i < st.rows.length; i++) { const r = rowRect(i, sheetDrop(st)); if (p.x > r.x && p.x < r.x + r.w && p.y > r.y - 4 && p.y < r.y + r.h + 4) return i; }
+  return null;
+}
+function setHover(st, i) {
+  if (st.hover === i) return;
+  st.hover = i;
+  st.rows.forEach((r, j) => r.classList.toggle('hov', j === i));
+  st.h.t = i == null ? 0 : 1;
+  if (i != null) haptic(5);
+}
+function heldPose(st) {
+  const t = st.t.x, L = lerp(LIFTED, HOVER, st.h.x), s = 1 + (L - 1) * t, f = st.finger;
+  const k = clamp(t);
+  return { x: f.x - st.grab.x * s - st.slack.x * (1 - k), y: f.y - st.grab.y * s - st.slack.y * (1 - k), s };
+}
+
+function up(st) {
+  if (st.phase !== 'drag') return;
+  const v = velocity(st);
+  if (!st.lifted) {
+    if (st.armed) { st.sh.go(1, 0.5, drawer, st.clock); st.quick = true; }
+    return goHome(st, null, 0.45);
+  }
+  const i = st.hover;
+  if (i == null) { st.sh.go(0, 0.4, drawer, st.clock); return goHome(st, v, 0.4); }
+  drop(st, i);
+}
+function tick(st, i) {
+  const c = st.cols[i], already = c.has;
+  if (!already) { c.has = true; c.count += 1; }
+  st.rows[i].classList.add('on');
+  st.rows[i].querySelector('.cnt').textContent = c.count;
+  haptic(12);
+  return already ? `Already in ${c.name}` : `Added to ${c.name}`;
+}
+function showToast(st, text) {
+  st.tt.textContent = text; st.to.set(0.35, 0.12).t = 1;
+  after(st, 2.0, () => { st.to.set(0.3, 0).t = 0; });
+}
+function drop(st, i) {
+  st.phase = 'drop';
+  st.out = { from: heldPose(st) };
+  const label = tick(st, i); setHover(st, null);
+  st.fT.snap(0); st.fT.go(1, 0.12, strongOut, st.clock);
+  after(st, 0.15, () => { st.sh.go(0, 0.4, drawer, st.clock); showToast(st, label); st.phase = 'back'; st.backT = st.clock; st.card.classList.remove('top'); });
+}
+function goHome(st, v, d) {
+  st.phase = 'home';
+  const dy = st.finger.y - st.start.y;
+  const p = st.lifted ? heldPose(st) : { x: C0.x, y: C0.y + pullOffset(st, dy), s: 1 };
+  for (const k of ['x', 'y', 's']) { st.home[k].set(d, 0); st.home[k].snap(p[k]); }
+  if (v && st.lifted) { st.home.x.v = v.x; st.home.y.v = v.y; }
+  st.home.x.t = C0.x; st.home.y.t = C0.y; st.home.s.t = 1;
+  st.wasLifted = st.lifted;
+  st.lifted = false; setHover(st, null);
+  if (!st.quick) st.chromeT.go(1, 0.4, drawer, st.clock);
+}
+
+function wire(st) {
+  const { card } = st;
+  card.addEventListener('pointerdown', e => { st.auto = null; card.setPointerCapture(e.pointerId); down(st, local(st, e)); });
+  card.addEventListener('pointermove', e => { if (!st.auto) move(st, local(st, e)); });
+  const end = () => { if (!st.auto) up(st); };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
+  st.fog.addEventListener('click', () => { if (st.phase === 'idle' && st.sh.x > 0.5) { st.sh.go(0, 0.4, drawer, st.clock); st.quick = false; st.chromeT.go(1, 0.4, drawer, st.clock); } });
+}
+
+function autoplay(st) {
+  const lit = rowRect(1, 0), sx = 196, sy = 470, L = LIFT;
+  const S = {
+    row: [[0, sx, sy], [0.5, sx, sy + ARM], [1.1, sx + 2, sy + L + 25], [1.5, sx + 2, sy + L + 25], [2.1, lit.x + 210, lit.y + lit.h / 2], [2.35, lit.x + 210, lit.y + lit.h / 2]],
+    off: [[0, sx, sy], [0.5, sx, sy + ARM], [1.1, sx + 2, sy + L + 25], [1.6, sx + 2, sy + L + 25], [2.0, sx - 40, 250], [2.1, sx - 46, 236]],
+    mid: [[0, sx, sy], [0.5, sx, sy + ARM], [1.0, sx + 2, sy + L + 12], [1.12, sx + 6, sy + L + 60], [1.18, sx + 8, sy + L + 76]],
+  };
+  st.auto = { t0: st.clock + 0.6, keys: S[opts.sc], started: false };
+}
+function runAuto(st) {
+  const a = st.auto; if (!a) return;
+  const t = st.clock - a.t0; if (t < 0) return;
+  const k = a.keys;
+  if (!a.started) { a.started = true; down(st, { x: k[0][1], y: k[0][2] }); }
+  if (t >= k[k.length - 1][0]) { move(st, { x: k[k.length - 1][1], y: k[k.length - 1][2] }); up(st); st.auto = null; return; }
+  let j = 0; while (t > k[j + 1][0]) j++;
+  const u = (t - k[j][0]) / (k[j + 1][0] - k[j][0]), e = j === 0 ? u : u * u * (3 - 2 * u);
+  move(st, { x: lerp(k[j][1], k[j + 1][1], e), y: lerp(k[j][2], k[j + 1][2], e) });
+}
+
+function render(st, dt) {
+  st.clock += dt;
+  runAuto(st);
+  const due = st.sched.filter(s => s.at <= st.clock); st.sched = st.sched.filter(s => s.at > st.clock); due.forEach(s => s.fn());
+  st.sh.step(st.clock); st.fT.step(st.clock); st.bmOut.step(st.clock); st.chromeT.step(st.clock);
+  st.t.step(dt); st.h.step(dt); st.to.step(dt);
+  for (const s of Object.values(st.home)) s.step(dt);
+
+  let x = C0.x, y = C0.y, s = 1, o = 1, blur = 0, ring = 0, pull = 0;
+  if (st.phase === 'drag') {
+    const dy = st.finger.y - st.start.y;
+    if (st.lifted) { ({ x, y, s } = heldPose(st)); ring = clamp(st.t.x); }
+    else { pull = pullOffset(st, dy); y = C0.y + pull; }
+  } else if (st.phase === 'home') {
+    x = st.home.x.x; y = st.home.y.x; s = st.home.s.x; ring = st.wasLifted ? clamp((1 - s) / (1 - LIFTED)) : 0;
+    pull = st.wasLifted ? 0 : y - C0.y;
+    const settled = Object.values(st.home).every(k => Math.abs(k.x - k.t) < 0.05 && Math.abs(k.v) < 0.5);
+    if (settled && st.sh.x < 0.01) { st.phase = 'idle'; st.card.classList.remove('top'); st.chromeT.snap(0); }
+  } else if (st.phase === 'drop') {
+    const f = st.fT.x, from = st.out.from; x = from.x; y = from.y; s = from.s * lerp(1, 0.92, f); o = 1 - f; blur = reduce ? 0 : 4 * f; ring = 1;
+  } else if (st.phase === 'back') {
+    const k = clamp((st.clock - st.backT) / 0.25); o = strongOut(k);
+    if (k >= 1 && st.sh.x < 0.01) { st.phase = 'idle'; st.chromeT.snap(0); }
+  }
+
+  const w = W * s, h = H * s;
+  st.card.style.transform = `translate(${x - w / 2}px, ${y - h / 2}px) scale(${s})`;
+  st.card.style.opacity = o.toFixed(3);
+  st.card.style.filter = blur > 0.05 ? `blur(${(blur / Math.max(0.1, s)).toFixed(2)}px)` : '';
+  st.ring.style.boxShadow = `inset 0 0 0 ${(RING / Math.max(0.1, s)).toFixed(2)}px var(--outline)`;
+  st.ring.style.opacity = ring.toFixed(3);
+
+  const p = clamp(Math.max(0, pull) / rub(ARM));
+  const bt = clamp(Math.abs(pull) / 30);
+  st.backs.style.opacity = st.phase === 'drag' && st.lifted ? 0 : (1 - smooth(bt)).toFixed(3);
+  st.backs.style.transform = `translateY(${pull.toFixed(2)}px)`;
+
+  const pulling = st.phase === 'drag' && !st.lifted;
+  const quietOut = st.v === 'quiet' ? st.q : 0;
+  const bmShow = pulling ? p * (1 - quietOut) : (st.phase === 'home' && !st.wasLifted && !st.quick ? p : 0) * (1 - st.bmOut.x);
+  const bmGone = st.v === 'quiet' ? quietOut : st.bmOut.x;
+  st.bm.style.opacity = bmShow.toFixed(3);
+  st.bm.style.filter = `blur(${(4 * Math.max(1 - p, bmGone)).toFixed(2)}px)`;
+  st.bm.style.transform = `translateY(${(18 * (1 - p) - 12 * bmGone).toFixed(2)}px) scale(${((0.5 + 0.5 * p) * (st.armed && pulling ? 1.1 : 1)).toFixed(4)})`;
+  st.b1.style.opacity = p.toFixed(3);
+  st.b2.style.opacity = st.armed && pulling ? 1 : 0;
+
+  const SH = st.sh.x;
+  const scene = st.v === 'quiet' && st.phase === 'drag' ? Math.max(SH, quietOut) : SH;
+  st.wrap.style.transform = `translateY(${sheetDrop(st).toFixed(2)}px)`;
+  st.fog.style.opacity = clamp(scene).toFixed(3);
+  st.fog.style.pointerEvents = SH > 0.5 && st.phase === 'idle' ? 'auto' : 'none';
+  st.chrome.style.opacity = (1 - clamp(scene)).toFixed(3);
+
+  const tv = st.to.x;
+  st.toast.style.opacity = clamp(tv).toFixed(3);
+  st.toast.style.transform = `translate(-50%, ${(-110 * (1 - tv)).toFixed(2)}px)`;
+  st.toast.style.filter = tv < 0.99 ? `blur(${(4 * clamp(1 - tv)).toFixed(2)}px)` : '';
+
+  st.touch.style.opacity = opts.dot && st.phase === 'drag' ? 1 : 0;
+  if (st.finger) st.touch.style.transform = `translate(${st.finger.x}px, ${st.finger.y}px)`;
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000) / opts.slow; last = now;
+  if (cur && cur.scr.isConnected) render(cur, dt);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+function fit() {
+  const byH = (innerHeight - 130) / 812, byW = (innerWidth - 16 - (innerWidth >= 800 ? 380 : 0)) / 375;
+  document.getElementById('stage').style.setProperty('--s', clamp(Math.min(byH, byW), 0.5, 1).toFixed(3));
+}
+fit();
+
+const press = (el, on) => el.setAttribute('aria-pressed', on ? 'true' : 'false');
+const moreBtn = document.getElementById('moreBtn');
+moreBtn.onclick = () => press(moreBtn, document.getElementById('more').classList.toggle('open'));
+const toggle = (id, key) => { const b = document.getElementById(id); b.onclick = () => { opts[key] = !opts[key]; press(b, opts[key]); }; };
+toggle('dot', 'dot'); toggle('auto', 'auto');
+const slowBtn = document.getElementById('slow');
+slowBtn.onclick = () => { opts.slow = opts.slow === 1 ? 4 : 1; press(slowBtn, opts.slow !== 1); };
+document.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => {
+  opts.sc = b.dataset.sc; document.querySelectorAll('[data-sc]').forEach(x => press(x, x === b)); mount(current);
+});
+
+const variants = VARIANTS.map(() => () => screenHTML(COLS()));
+
+//PICKER_JS
+</script>
+</body>
+</html>

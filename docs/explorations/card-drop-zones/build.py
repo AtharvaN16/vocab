@@ -18,3 +18,5 @@ hifi = (here / 'hifi.src.html').read_text().replace('/*PICKER_CSS*/', picker_css
 (here.parent / 'card-drop-zones-hifi.html').write_text(hifi.replace('__IMG__', json.dumps(imgs)))
 rel = (here / 'release.src.html').read_text().replace('/*PICKER_CSS*/', picker_css).replace('//PICKER_JS', picker_js)
 (here.parent / 'card-drop-release.html').write_text(rel.replace('__IMG__', json.dumps(imgs)))
+cho = (here / 'choreo.src.html').read_text().replace('/*PICKER_CSS*/', picker_css).replace('//PICKER_JS', picker_js.replace('requested - 1 : 0)', 'requested - 1 : 1)'))
+(here.parent / 'card-drop-choreo.html').write_text(cho.replace('__IMG__', json.dumps(imgs)))
