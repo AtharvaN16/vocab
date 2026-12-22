@@ -86,7 +86,7 @@ struct AddToCollectionView: View {
                                 .foregroundStyle(selected ? AnyShapeStyle(Color.ink) : AnyShapeStyle(Color.ink4))
                                 .contentTransition(.identity)
                         }
-                        .background(Theme.row, in: Self.rowShape)
+                        .background(drop?.hover == c.persistentModelID ? Theme.highlight : Theme.row, in: Self.rowShape)
                         .transaction { $0.animation = nil }
                     }
                     .buttonStyle(PressStyle(held: drop?.hover == c.persistentModelID, pressedScale: 0.97))
