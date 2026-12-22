@@ -6,7 +6,6 @@ enum CardSlide {
     static let liftAt: CGFloat = 170
     static let liftedScale: CGFloat = 0.34
     static let hoverScale: CGFloat = 0.28
-    static let checkInset: CGFloat = 27
     static let ring: CGFloat = 1.5
     #if DEBUG
     static let log = ProcessInfo.processInfo.arguments.contains("-slideLog")
@@ -33,7 +32,7 @@ final class LiftTracker {
 struct LiftGoal {
     let point: CGPoint
     let scale: CGFloat
-    let fades: Bool
+    let dissolves: Bool
 }
 
 struct CardLiftState {
@@ -63,6 +62,7 @@ struct LiftPlacement: ViewModifier, Animatable {
     let lift: CardLiftState
     let finger: CGPoint
     let origin: CGPoint
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     nonisolated var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
         get { AnimatablePair(AnimatablePair(t, f), h) }
@@ -72,12 +72,14 @@ struct LiftPlacement: ViewModifier, Animatable {
     func body(content: Content) -> some View {
         let held = lift.center(finger: finger, t: t, h: h)
         let heldScale = lift.scale(t: t, h: h)
-        let goal = lift.goal ?? LiftGoal(point: held, scale: heldScale, fades: false)
-        let center = CGPoint(x: held.x + (goal.point.x - held.x) * f - origin.x,
-                             y: held.y + (goal.point.y - held.y) * f - origin.y)
-        let fade = goal.fades ? min(1, max(0, (f - 0.4) / 0.6)) : 0
-        let scale = heldScale + (goal.scale - heldScale) * f
-        let ring = min(1, max(0, t)) * (goal.fades ? 1 : 1 - f)
+        let goal = lift.goal ?? LiftGoal(point: held, scale: heldScale, dissolves: false)
+        let dissolves = goal.dissolves
+        let center = dissolves
+            ? CGPoint(x: held.x - origin.x, y: held.y - origin.y)
+            : CGPoint(x: held.x + (goal.point.x - held.x) * f - origin.x,
+                      y: held.y + (goal.point.y - held.y) * f - origin.y)
+        let scale = dissolves ? heldScale * (1 - (reduceMotion ? 0 : 0.08) * f) : heldScale + (goal.scale - heldScale) * f
+        let ring = min(1, max(0, t)) * (dissolves ? 1 : 1 - f)
         return content
             .frame(width: lift.size.width, height: lift.size.height)
             .overlay {
@@ -86,7 +88,8 @@ struct LiftPlacement: ViewModifier, Animatable {
                     .opacity(ring)
             }
             .scaleEffect(scale)
-            .opacity(1 - fade)
+            .blur(radius: dissolves && !reduceMotion ? 4 * f : 0)
+            .opacity(dissolves ? 1 - f : 1)
             .position(center)
     }
 }

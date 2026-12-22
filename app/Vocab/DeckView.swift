@@ -1202,16 +1202,16 @@ struct DeckView: View {
         case .ended(let finger, let velocity):
             guard cardLift != nil, cardLift?.goal == nil else { return }
             liftTracker.finger = finger
-            if let row = collectDrop.target(at: finger), let frame = collectDrop.frames[row] {
-                dropLift(into: row, frame: frame, velocity: velocity)
+            if let row = collectDrop.target(at: finger) {
+                dropLift(into: row)
             } else {
                 returnLift(velocity: velocity)
             }
         case .cancelled:
             guard cardLift != nil, cardLift?.goal == nil else { return }
             let finger = liftTracker.finger
-            if let row = collectDrop.target(at: finger), let frame = collectDrop.frames[row] {
-                dropLift(into: row, frame: frame, velocity: .zero)
+            if let row = collectDrop.target(at: finger) {
+                dropLift(into: row)
             } else {
                 returnLift(velocity: .zero)
             }
@@ -1227,35 +1227,27 @@ struct DeckView: View {
         cardLift?.center(finger: liftTracker.finger, t: liftT, h: liftH) ?? liftTracker.finger
     }
 
-    private func dropLift(into row: PersistentIdentifier, frame: CGRect, velocity: CGSize) {
+    private func dropLift(into row: PersistentIdentifier) {
         guard let lift = cardLift else { return }
         let id = lift.id
-        let goal = LiftGoal(point: CGPoint(x: frame.maxX - CardSlide.checkInset, y: frame.midY),
-                            scale: 22 / max(1, lift.size.width), fades: true)
-        let v = LiftRelease.velocity(velocity, from: liftCenter(), to: goal.point)
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
-            cardLift?.goal = goal
-            collectDrop.hover = row
-        }
-        withAnimation(reduceMotion ? .easeOut(duration: 0.2)
-                      : .interpolatingSpring(duration: 0.3, bounce: 0, initialVelocity: v)) {
-            liftF = 1
-        }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 190))
-            let collection = context.model(for: row) as? WordCollection
-            let already = lift.word.collections.contains { $0.persistentModelID == row }
-            if let collection, !already { lift.word.collections.append(collection) }
+            cardLift?.goal = LiftGoal(point: .zero, scale: 1, dissolves: true)
             collectDrop.hover = nil
-            liftLands += 1
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 150 : 260))
+        }
+        let collection = context.model(for: row) as? WordCollection
+        let already = lift.word.collections.contains { $0.persistentModelID == row }
+        if let collection, !already { lift.word.collections.append(collection) }
+        liftLands += 1
+        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .strongEaseOut(0.12)) { liftF = 1 }
+        #if DEBUG
+        if CardSlide.log { print("[slide] landed collection=\(collection?.name ?? "nil") already=\(already)") }
+        #endif
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(150))
             collectWord = nil
-            if cardLift?.id == id { cardLift = nil }
-            #if DEBUG
-            if CardSlide.log { print("[slide] landed collection=\(collection?.name ?? "nil") already=\(already)") }
-            #endif
+            if cardLift?.id == id { withTransaction(still) { cardLift = nil } }
             if let collection {
                 toaster.show(already ? "Already in \(collection.name)" : "Added to \(collection.name)")
             }
@@ -1266,7 +1258,7 @@ struct DeckView: View {
         guard let lift = cardLift else { return }
         let id = lift.id
         let rest = deckRestFrame
-        let goal = LiftGoal(point: CGPoint(x: rest.midX, y: rest.midY), scale: 1, fades: false)
+        let goal = LiftGoal(point: CGPoint(x: rest.midX, y: rest.midY), scale: 1, dissolves: false)
         let v = LiftRelease.velocity(velocity, from: liftCenter(), to: goal.point)
         var still = Transaction()
         still.disablesAnimations = true
