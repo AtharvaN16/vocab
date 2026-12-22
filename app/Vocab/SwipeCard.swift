@@ -177,6 +177,10 @@ struct SwipeCard<Content: View>: View {
                 } else {
                     tracked = rubberBand(raw, limit: limit * 0.6)
                 }
+                if lifted {
+                    onLift?(.moved(value.location))
+                    return
+                }
                 if armHaptic.contains(dir), allowed.contains(dir) {
                     let threshold = axis == .horizontal ? size.width * 0.35 : 110
                     let straight = axis == .horizontal || abs(t.height) > abs(t.width)
@@ -188,8 +192,6 @@ struct SwipeCard<Content: View>: View {
                     if !lifted, armed, raw > liftAt {
                         lifted = true
                         onLift(.began(value.location, start: value.startLocation))
-                    } else if lifted {
-                        onLift(.moved(value.location))
                     }
                 }
                 var tx = Transaction()

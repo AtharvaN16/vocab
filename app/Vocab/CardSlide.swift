@@ -3,16 +3,10 @@ import SwiftData
 
 enum CardSlide {
     static var enabled: Bool { UserDefaults.standard.object(forKey: "cardSlide") as? Bool ?? true }
-    static let liftAt: CGFloat = 180
-    static let readyScale: CGFloat = 0.94
+    static let liftAt: CGFloat = 170
     static let liftedScale: CGFloat = 0.34
     static let hoverScale: CGFloat = 0.28
     static let checkInset: CGFloat = 27
-
-    static func ready(_ p: CGFloat) -> CGFloat {
-        let t = min(1, max(0, p))
-        return 1 - (1 - readyScale) * t * t * (3 - 2 * t)
-    }
 }
 
 @Observable @MainActor
@@ -20,8 +14,6 @@ final class CollectDrop {
     @ObservationIgnored var frames: [PersistentIdentifier: CGRect] = [:]
     @ObservationIgnored var viewport: CGRect = .zero
     var hover: PersistentIdentifier?
-    var dropped: PersistentIdentifier?
-    var drops = 0
 
     func target(at point: CGPoint) -> PersistentIdentifier? {
         guard viewport.insetBy(dx: 0, dy: -8).contains(point) else { return nil }
