@@ -93,16 +93,30 @@ final class StackEditor {
         naming = true
     }
 
-    func create(in context: ModelContext) {
+    @discardableResult
+    func create(in context: ModelContext) -> WordCollection? {
         let name = newName.trimmingCharacters(in: .whitespaces)
         naming = false
         newName = ""
-        guard !name.isEmpty else { return }
+        guard !name.isEmpty else { return nil }
         let c = WordCollection(name: name, order: WordCollection.nextOrder(in: context),
                                color: WordCollection.nextColor(among: order))
         context.insert(c)
         try? context.save()
         creates += 1
+        return c
+    }
+
+    @discardableResult
+    func finishTyping(in context: ModelContext) -> WordCollection? {
+        if renaming != nil { commitRename(); try? context.save() }
+        return naming ? create(in: context) : nil
+    }
+
+    var canSave: Bool { !naming || !newName.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    static func motion(reduce: Bool) -> Animation {
+        reduce ? .easeOut(duration: 0.15) : .spring(duration: 0.3, bounce: 0)
     }
 
     func toggleRecolor(_ c: WordCollection) {
@@ -204,6 +218,176 @@ final class StackEditor {
     }
 }
 
+struct StackEditMark: View {
+    let on: Bool
+
+    var body: some View {
+        HStack {
+            Spacer(minLength: 0)
+            Image(systemName: on ? "checkmark" : "trash.fill")
+                .font(.body.weight(on ? Theme.glyphWeight : .regular))
+                .foregroundStyle(on ? Color.ink : Color.ink3)
+                .frame(width: 44, height: 44)
+        }
+        .padding(.trailing, 4)
+    }
+}
+
+struct StackEditRow: View {
+    let collection: WordCollection
+    let editor: StackEditor
+    var focus: FocusState<StackEditor.Field?>.Binding
+
+    var body: some View {
+        let id = collection.persistentModelID
+        let renamingThis = editor.renaming == id
+        let quiet = editor.typing && !renamingThis
+        let tinted = editor.recoloring == id
+        let picked = editor.selection.contains(id)
+        let lifted = editor.dragging == id
+        ZStack(alignment: .leading) {
+            Button { editor.toggle(collection) } label: {
+                ZStack {
+                    if !renamingThis {
+                        StackEditMark(on: picked)
+                            .opacity(tinted ? StackMetrics.recolorDim : 1)
+                            .animation(.strongEaseOut(0.2), value: tinted)
+                            .transition(.blurFade)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: StackMetrics.editRowHeight)
+                .modifier(StackRowSurface(editing: true, picked: picked))
+            }
+            .buttonStyle(PressStyle(pressedScale: 0.99))
+            .disabled(quiet)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(collection.name)
+            .accessibilityAddTraits(picked ? [.isButton, .isSelected] : .isButton)
+            StackEditControls(collection: collection, editor: editor, focus: focus)
+                .allowsHitTesting(!quiet)
+        }
+        .opacity(quiet ? StackMetrics.emptyOpacity : 1)
+        .offset(y: lifted ? editor.dragY : editor.shift(for: editor.index(of: collection)))
+        .scaleEffect(lifted ? 1.02 : 1)
+        .shadow(color: .black.opacity(lifted ? 0.3 : 0), radius: 16, y: 6)
+        .zIndex(lifted ? 1 : 0)
+        .accessibilityAction(named: "Move up") { if editor.selection.isEmpty { editor.move(collection, by: -1) } }
+        .accessibilityAction(named: "Move down") { if editor.selection.isEmpty { editor.move(collection, by: 1) } }
+    }
+}
+
+struct StackRowSurface: ViewModifier {
+    let editing: Bool
+    let picked: Bool
+    var browseFill: Color = StackMetrics.tray
+
+    func body(content: Content) -> some View {
+        content
+            .background(editing ? (picked ? StackMetrics.pickedFill : Theme.row) : browseFill,
+                        in: editing ? StackMetrics.editRowShape : Theme.cardShape)
+            .overlay {
+                if editing && picked {
+                    StackMetrics.editRowShape.strokeBorder(StackMetrics.pickedStroke, lineWidth: StackMetrics.pickedStrokeWidth)
+                }
+            }
+            .contentShape(editing ? StackMetrics.editRowShape : Theme.cardShape)
+    }
+}
+
+struct StackRecolorDismiss: View {
+    let editor: StackEditor
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { _ in
+                guard editor.recoloring != nil else { return }
+                editor.recoloring = nil
+            })
+            .accessibilityElement()
+            .accessibilityLabel("Close colours")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { editor.recoloring = nil }
+    }
+}
+
+struct StackTypingKeys<Leading: View, Trailing: View>: View {
+    let editor: StackEditor
+    let cancel: () -> Void
+    let save: () -> Void
+    @ViewBuilder var leading: () -> Leading
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        let typing = editor.typing
+        HStack {
+            ZStack(alignment: .leading) {
+                leading().modifier(HeaderKeyFace(shown: !typing))
+                Button(action: cancel) { StackBarPill(title: "Cancel") }
+                    .buttonStyle(PressStyle())
+                    .modifier(HeaderKeyFace(shown: typing))
+            }
+            Spacer()
+            ZStack(alignment: .trailing) {
+                trailing().modifier(HeaderKeyFace(shown: !typing))
+                Button(action: save) {
+                    StackBarPill(title: "Save", primary: true)
+                        .opacity(editor.canSave ? 1 : 0.4)
+                }
+                .buttonStyle(PressStyle())
+                .modifier(HeaderKeyFace(shown: typing))
+            }
+        }
+        .animation(.strongEaseOut(0.2), value: typing)
+    }
+}
+
+struct StackEditSupport: ViewModifier {
+    let editor: StackEditor
+    var focus: FocusState<StackEditor.Field?>.Binding
+    var created: (WordCollection) -> Void = { _ in }
+    var deleted: (Set<PersistentIdentifier>) -> Void = { _ in }
+    @Environment(\.modelContext) private var context
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: focus.wrappedValue) { _, f in
+                guard f == nil else { return }
+                withAnimation(StackEditor.motion(reduce: reduceMotion)) {
+                    if let c = editor.finishTyping(in: context) { created(c) }
+                }
+            }
+            .sensoryFeedback(.selection, trigger: editor.recolors)
+            .sensoryFeedback(.selection, trigger: editor.creates)
+            .sensoryFeedback(.impact(weight: .light), trigger: editor.lifts)
+            .sensoryFeedback(.selection, trigger: editor.picks)
+            .sensoryFeedback(.selection, trigger: editor.dragTarget) { _, _ in editor.dragging != nil }
+            .sensoryFeedback(.selection, trigger: editor.renames)
+            .sensoryFeedback(.impact(weight: .light), trigger: editor.deletes)
+            .sheetConfirm(isPresented: Binding(get: { !editor.pendingDelete.isEmpty },
+                                               set: { if !$0 { editor.pendingDelete = [] } }),
+                          title: editor.deleteTitle, message: editor.deleteMessage, confirm: "Delete") {
+                deleted(editor.delete(in: context))
+            }
+    }
+}
+
+struct HeaderKeyFace: ViewModifier {
+    let shown: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .blur(radius: shown || reduceMotion ? 0 : 2)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.96)
+            .allowsHitTesting(shown)
+            .accessibilityHidden(!shown)
+    }
+}
+
 struct StackEditControls: View {
     let collection: WordCollection
     let editor: StackEditor
@@ -211,7 +395,6 @@ struct StackEditControls: View {
     @Namespace private var nameSpace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let renameMotion = Animation.spring(duration: 0.3, bounce: 0)
     private static let swap = AnyTransition.asymmetric(insertion: .identity, removal: .opacity)
 
     var body: some View {
@@ -282,13 +465,13 @@ struct StackEditControls: View {
     }
 
     private func finishRename() {
-        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : Self.renameMotion) {
+        withAnimation(StackEditor.motion(reduce: reduceMotion)) {
             editor.commitRename()
         }
     }
 
     private func rename() {
-        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : Self.renameMotion) {
+        withAnimation(StackEditor.motion(reduce: reduceMotion)) {
             editor.beginRename(collection)
         }
     }
@@ -370,6 +553,7 @@ struct StackBarPill: View {
 struct StackEditBar: View {
     let editor: StackEditor
     let editing: Bool
+    var inset: CGFloat = 24
     let newCollection: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var barWidth: CGFloat = 0
@@ -403,7 +587,7 @@ struct StackEditBar: View {
                 }
             }
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, inset)
         .padding(.bottom, 8)
         .animation(.strongEaseOut(0.2), value: editor.recoloring)
     }

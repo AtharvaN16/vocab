@@ -493,17 +493,8 @@ private struct StackPageBody<Face: View>: View, Animatable {
             if moving { morph(pc: pc, names: names) }
 
             if editor.recoloring != nil {
-                Color.clear
-                    .contentShape(Rectangle())
+                StackRecolorDismiss(editor: editor)
                     .ignoresSafeArea()
-                    .gesture(DragGesture(minimumDistance: 0).onChanged { _ in
-                        guard editor.recoloring != nil else { return }
-                        editor.recoloring = nil
-                    })
-                    .accessibilityElement()
-                    .accessibilityLabel("Close colours")
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { editor.recoloring = nil }
             }
 
             topFade
@@ -517,25 +508,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
             StackEditBar(editor: editor, editing: zoom.editing, newCollection: startNaming)
                 .opacity(bar)
         }
-        .onChange(of: field) { _, f in
-            guard f == nil else { return }
-            withAnimation(reduceMotion ? .easeOut(duration: 0.15) : StackEditControls.renameMotion) {
-                if editor.renaming != nil { editor.commitRename(); try? context.save() }
-                if editor.naming { editor.create(in: context) }
-            }
-        }
-        .sensoryFeedback(.selection, trigger: editor.recolors)
-        .sensoryFeedback(.selection, trigger: editor.creates)
-        .sensoryFeedback(.impact(weight: .light), trigger: editor.lifts)
-        .sensoryFeedback(.selection, trigger: editor.picks)
-        .sensoryFeedback(.selection, trigger: editor.dragTarget) { _, _ in editor.dragging != nil }
-        .sensoryFeedback(.selection, trigger: editor.renames)
-        .sensoryFeedback(.impact(weight: .light), trigger: editor.deletes)
-        .sheetConfirm(isPresented: Binding(get: { !editor.pendingDelete.isEmpty },
-                                           set: { if !$0 { editor.pendingDelete = [] } }),
-                      title: editor.deleteTitle, message: editor.deleteMessage, confirm: "Delete") {
-            deleted(editor.delete(in: context))
-        }
+        .modifier(StackEditSupport(editor: editor, focus: $field, deleted: deleted))
         .allowsHitTesting(pc > 0.5 && !zoom.pinching)
         .accessibilityHidden(pc < 0.999)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [slots = zoom.slots] in
@@ -634,14 +607,7 @@ private struct StackPageBody<Face: View>: View, Animatable {
                 .frame(maxWidth: .infinity)
                 .frame(height: editing ? StackMetrics.editRowHeight : StackMetrics.browseHeight)
                 .clipShape(editing ? StackMetrics.editRowShape : Theme.cardShape)
-                .background(editing ? (picked ? StackMetrics.pickedFill : Theme.row) : StackMetrics.tray,
-                            in: editing ? StackMetrics.editRowShape : Theme.cardShape)
-                .overlay {
-                    if picked {
-                        StackMetrics.editRowShape.strokeBorder(StackMetrics.pickedStroke, lineWidth: StackMetrics.pickedStrokeWidth)
-                    }
-                }
-                .contentShape(editing ? StackMetrics.editRowShape : Theme.cardShape)
+                .modifier(StackRowSurface(editing: editing, picked: picked))
             }
             .buttonStyle(PressStyle(pressedScale: editing ? 0.99 : 0.97))
             .disabled(dimmed || (!editing && tile.empty))
@@ -677,16 +643,9 @@ private struct StackPageBody<Face: View>: View, Animatable {
 
     private func editRow(_ c: WordCollection) -> some View {
         let on = editor.selection.contains(c.persistentModelID)
-        return HStack {
-            Spacer(minLength: 0)
-            Image(systemName: on ? "checkmark" : "trash.fill")
-                .font(.body.weight(on ? Theme.glyphWeight : .regular))
-                .foregroundStyle(on ? Color.ink : Color.ink3)
-                .frame(width: 44, height: 44)
-        }
-        .padding(.trailing, 4)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(c.name)
+        return StackEditMark(on: on)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(c.name)
     }
 
     private func startNaming() {
@@ -697,14 +656,11 @@ private struct StackPageBody<Face: View>: View, Animatable {
     }
 
     private func saveTyping() {
-        withAnimation(.spring(duration: 0.3, bounce: 0)) {
-            if editor.renaming != nil { editor.commitRename(); try? context.save() }
-            if editor.naming { editor.create(in: context) }
-        }
+        withAnimation(StackEditor.motion(reduce: reduceMotion)) { editor.finishTyping(in: context) }
     }
 
     private func cancelTyping() {
-        withAnimation(.spring(duration: 0.3, bounce: 0)) { editor.cancelTyping() }
+        withAnimation(StackEditor.motion(reduce: reduceMotion)) { editor.cancelTyping() }
     }
 
     private func toggleEditing() {
@@ -742,34 +698,17 @@ private struct StackPageBody<Face: View>: View, Animatable {
                 .animation(.strongEaseOut(0.2), value: zoom.editing)
                 .padding(.horizontal, 60)
                 .accessibilityAddTraits(.isHeader)
-            HStack {
-                let typing = editor.typing
-                ZStack(alignment: .leading) {
-                    Button(action: close) {
-                        CircleKey { PlusCloseGlyph(morph: 1) }
-                    }
-                    .buttonStyle(PressStyle())
-                    .accessibilityLabel("Close")
-                    .modifier(StackBarFace(shown: !zoom.editing))
-                    Button(action: cancelTyping) {
-                        StackBarPill(title: "Cancel")
-                    }
-                    .buttonStyle(PressStyle())
-                    .modifier(StackBarFace(shown: typing))
+            StackTypingKeys(editor: editor, cancel: cancelTyping, save: saveTyping) {
+                Button(action: close) {
+                    CircleKey { PlusCloseGlyph(morph: 1) }
                 }
-                Spacer()
-                ZStack(alignment: .trailing) {
-                    editKey.modifier(StackBarFace(shown: !typing))
-                    Button(action: saveTyping) {
-                        StackBarPill(title: "Save", primary: true)
-                            .opacity(editor.naming && editor.newName.trimmingCharacters(in: .whitespaces).isEmpty ? 0.4 : 1)
-                    }
-                    .buttonStyle(PressStyle())
-                    .modifier(StackBarFace(shown: typing))
-                }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel("Close")
+                .modifier(HeaderKeyFace(shown: !zoom.editing))
+            } trailing: {
+                editKey
             }
             .animation(.strongEaseOut(0.2), value: zoom.editing)
-            .animation(.strongEaseOut(0.2), value: editor.typing)
         }
         .frame(height: IslandGeometry.headerHeight)
         .padding(.horizontal, 24)
@@ -791,20 +730,6 @@ private struct StackPageBody<Face: View>: View, Animatable {
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(zoom.editing ? "Done" : "Edit collections")
-    }
-}
-
-private struct StackBarFace: ViewModifier {
-    let shown: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(shown ? 1 : 0)
-            .blur(radius: shown || reduceMotion ? 0 : 2)
-            .scaleEffect(shown || reduceMotion ? 1 : 0.96)
-            .allowsHitTesting(shown)
-            .accessibilityHidden(!shown)
     }
 }
 
