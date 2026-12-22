@@ -27,7 +27,6 @@ final class WordFanTouch {
     var editing = false
     @ObservationIgnored var keyboard: CGFloat = 0
     var editSeed: String?
-    var editDirect = false
     var renaming = false
     @ObservationIgnored var editStart: CGFloat?
     @ObservationIgnored var editEnd: CGFloat?
@@ -301,7 +300,6 @@ struct WordFanOverlay: View {
     }
 
     private func endEdit() {
-        if touch.editDirect { close(); return }
         touch.editing = false
         touch.editSeed = nil
         touch.renaming = false

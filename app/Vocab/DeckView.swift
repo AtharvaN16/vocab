@@ -1464,28 +1464,13 @@ struct DeckView: View {
                 .accessibilityHidden(lessonsTrapped)
                 .offset(x: -nudgeX)
                 Spacer()
-                ZStack {
-                    if let scope, !scope.isLessons {
-                        Button { openWordFan(edit: true) } label: {
-                            CircleKey {
-                                FilledIcon(glyph: EditIcon(), lineWidth: 2)
-                                    .frame(width: 18, height: 18)
-                            }
-                        }
-                        .buttonStyle(PressStyle())
-                        .accessibilityLabel("Edit words")
-                        .transition(.blurReplace)
-                    } else {
-                        Button(action: openSearch) {
-                            CircleKey(inked: 1) { PlusCloseGlyph(morph: 0) }
-                        }
-                        .buttonStyle(PressStyle())
-                        .accessibilityLabel("Add word")
-                        .opacity(showSearch ? 0 : 1)
-                        .transition(.blurReplace)
-                    }
+                Button(action: openSearch) {
+                    CircleKey(inked: 1) { PlusCloseGlyph(morph: 0) }
                 }
-                .modifier(FanKeyHidden(touch: wordTouch, early: scope == nil))
+                .buttonStyle(PressStyle())
+                .accessibilityLabel("Add word")
+                .opacity(showSearch ? 0 : 1)
+                .modifier(FanKeyHidden(touch: wordTouch, early: true))
                 .offset(x: nudgeX)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midX } action: { keySlotX = $0 }
             }
@@ -1800,16 +1785,15 @@ struct DeckView: View {
             }
     }
 
-    private func openWordFan(pressed: Bool = false, edit: Bool = false) {
+    private func openWordFan(pressed: Bool = false) {
         let words = self.words
         guard study == nil, !words.isEmpty, !askOpen, !deleteOpen else { return }
         wordFanRemoval?.cancel()
         wordTouch.hovered = nil
         wordTouch.fieldLit = false
         wordTouch.moved = false
-        wordTouch.editing = edit
+        wordTouch.editing = false
         wordTouch.editSeed = nil
-        wordTouch.editDirect = edit
         wordTouch.editStart = nil
         wordTouch.editEnd = nil
         if scope?.isLessons == true { lessonDid(.count) }
@@ -1909,7 +1893,6 @@ struct DeckView: View {
         wordTouch.fan?.shown = false
         wordTouch.editing = false
         wordTouch.editSeed = nil
-        wordTouch.editDirect = false
         wordTouch.renaming = false
         wordTouch.hovered = nil
         wordTouch.fieldLit = false
