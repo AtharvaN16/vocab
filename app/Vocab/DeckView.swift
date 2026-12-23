@@ -397,6 +397,12 @@ struct DeckView: View {
         .padding(.horizontal, 24)
         .padding(.top, 8)
         .modifier(StackDeckGate(zoom: stack))
+        .background {
+            Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                .onTapGesture { advanceQuiz() }
+                .allowsHitTesting(study?.mode == .quiz && quizPicked != nil)
+                .accessibilityHidden(true)
+        }
         .modifier(ObservedModifier { pinchGate(words) })
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { safeTop = $0 }
     }
@@ -1779,7 +1785,9 @@ struct DeckView: View {
                 .font(.title3).foregroundStyle(.ink3)
                 .modifier(ArrivesOnAppear(delay: 0.14, enabled: earned))
             Spacer()
-            Button { startStudy(s.scope, all: true, mode: s.mode) } label: {
+            Button {
+                if s.mode == .quiz { chooseQuiz(s.scope, all: true) } else { startStudy(s.scope, all: true, mode: s.mode) }
+            } label: {
                 Text("Study everything anyway")
                     .font(.headline).frame(maxWidth: .infinity).frame(height: 56)
                     .background(Theme.control, in: Capsule())
@@ -2028,7 +2036,7 @@ struct DeckView: View {
     private func pickStudy(_ mode: StudyMode) {
         guard let fan = studyFan, fan.shown, fan.picked == nil else { return }
         studyLastQuiz = mode == .quiz
-        if mode == .quiz, Engine.cloud() == nil {
+        if mode == .quiz, quizEngine() == nil {
             closeStudyFan()
             toaster.show("Quiz needs an AI key")
             return
@@ -2056,14 +2064,21 @@ struct DeckView: View {
         }
     }
 
-    private func chooseQuiz(_ scope: DeckScope) {
-        guard let explainer = Engine.cloud() else {
+    private func quizEngine() -> (any Explainer)? {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-fakeAI") { return FakeQuizAI.shared }
+        #endif
+        return Engine.cloud()
+    }
+
+    private func chooseQuiz(_ scope: DeckScope, all: Bool = false) {
+        guard let explainer = quizEngine() else {
             closeStudyFan()
             toaster.show("Quiz needs an AI key")
             return
         }
         guard quizLoading == nil else { return }
-        let due = StudySession.queue(from: scope.words(from: allWords), all: false)
+        let due = StudySession.queue(from: scope.words(from: allWords), all: all)
         let queue = due.filter { QuizMaker.usable($0.text) }
         let skipped = due.count - queue.count
         guard !queue.isEmpty else {
@@ -2073,7 +2088,7 @@ struct DeckView: View {
                 return
             }
             closeStudyFan()
-            startStudy(scope, all: false, mode: .quiz)
+            startStudy(scope, all: all, mode: .quiz)
             return
         }
         if skipped > 0 {
@@ -2145,7 +2160,7 @@ struct DeckView: View {
         quizAdvance?.cancel()
         if running == nil {
             quizFeed.stop()
-            if mode == .quiz, let explainer = Engine.cloud() {
+            if mode == .quiz, let explainer = quizEngine() {
                 quizFeed.start(queue: queue, pool: allWords, explainer: explainer) { try? context.save() }
             }
         }
@@ -2567,6 +2582,8 @@ struct DeckView: View {
                     try? await Task.sleep(for: .milliseconds(900))
                     chooseQuiz(.collection(c))
                 }
+            case "quizrun":
+                await demoQuizRun()
             case "studysheet":
                 let all = (try? context.fetch(FetchDescriptor<WordCollection>())) ?? []
                 if let c = all.first(where: { !$0.words.isEmpty }) {
@@ -3305,3 +3322,56 @@ private struct QuizSurface: View {
         }
     }
 }
+
+#if DEBUG
+extension DeckView {
+    fileprivate func demoLog(_ s: String) {
+        print("QUIZRUN \(String(format: "%.1f", CACurrentMediaTime())) \(s)")
+    }
+
+    fileprivate func demoQuizState() -> String {
+        guard let s = study else { return "study=nil loading=\(quizLoading.map { "\($0.phase)" } ?? "nil")" }
+        let w = s.queue.indices.contains(index) ? s.queue[index] : nil
+        let q = w.flatMap { quizFeed.question(for: $0) }
+        return "mode=\(s.mode) index=\(index) queue=\(s.queue.count) total=\(s.total) reviewed=\(s.reviewed) word=\(w?.text ?? "-") q=\(q == nil ? "nil" : "ready") picked=\(quizPicked ?? "-") failed=\(quizFeed.failed) problem=\(quizFeed.problem ?? "-") fan=\(studyFan == nil ? "nil" : "on") loading=\(quizLoading.map { "\($0.phase)" } ?? "nil")"
+    }
+
+    func demoQuizRun() async {
+        guard ProcessInfo.processInfo.arguments.contains("-fakeAI") else { demoLog("needs -fakeAI"); return }
+        let all = (try? context.fetch(FetchDescriptor<WordCollection>())) ?? []
+        guard let c = all.max(by: { $0.words.count < $1.words.count }), !c.words.isEmpty else { demoLog("no collection"); return }
+        scope = .collection(c)
+        try? await Task.sleep(for: .milliseconds(500))
+        openStudyFan(.collection(c))
+        try? await Task.sleep(for: .milliseconds(900))
+        demoLog("choose \(c.name) words=\(c.words.count)")
+        chooseQuiz(.collection(c))
+        let start = CACurrentMediaTime()
+        while study?.mode != .quiz, CACurrentMediaTime() - start < 90 {
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        demoLog("started after \(Int(CACurrentMediaTime() - start)) s: \(demoQuizState())")
+        try? await Task.sleep(for: .seconds(1))
+        for step in 0..<12 {
+            guard let s = study, !s.queue.isEmpty else { demoLog("end: \(demoQuizState())"); return }
+            let waitStart = CACurrentMediaTime()
+            while let s = study, !s.queue.isEmpty, s.queue.indices.contains(index),
+                  quizFeed.question(for: s.queue[index]) == nil, CACurrentMediaTime() - waitStart < 120 {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            demoLog("step \(step) waited \(Int(CACurrentMediaTime() - waitStart)) s: \(demoQuizState())")
+            guard let s = study, s.queue.indices.contains(index) else { continue }
+            let word = s.queue[index]
+            guard let q = quizFeed.question(for: word) else { demoLog("STUCK no question"); return }
+            let right = step % 2 == 0
+            let choice = right ? q.answer : (q.options.first { $0 != q.answer } ?? q.answer)
+            answerQuiz(choice, word: word)
+            demoLog("answered \(right ? "right" : "wrong"): \(demoQuizState())")
+            try? await Task.sleep(for: .seconds(1.6))
+            if !right { advanceQuiz() }
+            try? await Task.sleep(for: .seconds(0.8))
+            demoLog("after: \(demoQuizState())")
+        }
+    }
+}
+#endif
