@@ -20,3 +20,5 @@ rel = (here / 'release.src.html').read_text().replace('/*PICKER_CSS*/', picker_c
 (here.parent / 'card-drop-release.html').write_text(rel.replace('__IMG__', json.dumps(imgs)))
 cho = (here / 'choreo.src.html').read_text().replace('/*PICKER_CSS*/', picker_css).replace('//PICKER_JS', picker_js.replace('requested - 1 : 0)', 'requested - 1 : 1)'))
 (here.parent / 'card-drop-choreo.html').write_text(cho.replace('__IMG__', json.dumps(imgs)))
+touch = (here / 'touch.src.html').read_text()
+(here.parent / 'card-drop-touch.html').write_text(touch.replace('__IMG__', json.dumps(imgs)))

@@ -13,6 +13,7 @@ struct AddToCollectionView: View {
     @State private var step = Step.pick
     @State private var toggles = 0
     @Environment(CollectDrop.self) private var drop: CollectDrop?
+    @Environment(SheetFollow.self) private var follow: SheetFollow?
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -53,7 +54,7 @@ struct AddToCollectionView: View {
     }
 
     private var header: some View {
-        SheetKeyHeader(title: "Save to") {
+        SheetKeyHeader(title: "Save to", forming: ("Drag here to save", "Drop on a collection", follow)) {
             HStack {
                 SheetCloseKey { dismiss() }
                 Spacer()
@@ -66,13 +67,14 @@ struct AddToCollectionView: View {
                 .buttonStyle(PressStyle())
                 .accessibilityLabel("Edit collections")
             }
+            .modifier(SheetFormingHidden(follow: follow))
         }
     }
 
     private var grid: some View {
         ScrollView {
             VStack(spacing: 8) {
-                ForEach(collections) { c in
+                ForEach(Array(collections.enumerated()), id: \.element.persistentModelID) { index, c in
                     let selected = contains(c)
                     Button { toggle(c) } label: {
                         CollectionRow(name: c.name, count: c.words.count, favorite: c.isFavorites, color: c.color) {
@@ -89,6 +91,7 @@ struct AddToCollectionView: View {
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [drop, id = c.persistentModelID] in
                         drop?.frames[id] = $0
                     }
+                    .modifier(SheetFormingRow(follow: follow, index: index))
                 }
             }
             .padding(.horizontal, 16)
@@ -160,11 +163,13 @@ private struct CollectionRow<Trailing: View>: View {
         .frame(minHeight: 60)
         .padding(.vertical, typeSize.isAccessibilitySize ? 10 : 0)
         .contentShape(Rectangle())
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
 
 private struct LessonCollectPick: View {
     @Environment(\.sheetDismiss) private var dismiss
+    @Environment(SheetFollow.self) private var follow: SheetFollow?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let space = "lessonCollect"
@@ -191,6 +196,7 @@ private struct LessonCollectPick: View {
                         SheetCloseKey { dismiss() }
                         Spacer()
                     }
+                    .modifier(SheetFormingHidden(follow: follow))
                 }
             }
             .frame(maxHeight: .infinity, alignment: .top)

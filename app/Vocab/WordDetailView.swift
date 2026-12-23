@@ -2488,7 +2488,8 @@ private struct TickerWord: View {
     let width: CGFloat
     @State private var atEnd = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.pageObscured) private var obscured
+    @Environment(\.pageObscured) private var obscurity
+    private var obscured: Bool { obscurity?.isOn ?? false }
 
     private static let speakerSpace: CGFloat = 40
     private static func glide(_ d: Double) -> Animation { .timingCurve(0.45, 0, 0.55, 1, duration: d) }

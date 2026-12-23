@@ -91,17 +91,38 @@ extension EnvironmentValues {
 
     @Entry var pageCoverAmount: (@MainActor (Double) -> Void)? = nil
 
-    @Entry var pageObscured = false
+    @Entry var pageObscured: PageObscurity? = nil
 
     @Entry var cardLightShown: Double = 1
+}
+
+@Observable @MainActor
+final class PageObscurity {
+    @ObservationIgnored var parent: PageObscurity?
+    var own: Bool
+
+    init(own: Bool) {
+        self.own = own
+    }
+
+    var isOn: Bool { own || (parent?.isOn ?? false) }
 }
 
 private struct PageObscured: ViewModifier {
     let on: Bool
     @Environment(\.pageObscured) private var outer
+    @State private var node: PageObscurity
+
+    init(on: Bool) {
+        self.on = on
+        _node = State(initialValue: PageObscurity(own: on))
+    }
 
     func body(content: Content) -> some View {
-        content.environment(\.pageObscured, outer || on)
+        node.parent = outer
+        return content
+            .environment(\.pageObscured, node)
+            .onChange(of: on) { _, now in node.own = now }
     }
 }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import QuartzCore
 
 enum SheetSize {
     case large
@@ -22,6 +23,253 @@ struct SheetLockedKey: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
+
+@Observable @MainActor
+final class SheetFollow {
+    var on = false
+    var peek: CGFloat = 0
+    var rise: CGFloat = 0 {
+        didSet {
+            let out = rise > rowsAt
+            if out != rowsOut { rowsOut = out }
+        }
+    }
+    private(set) var rowsOut = false
+    var settle: CGFloat = 0
+    var goal: CGFloat = 0
+    var opening = false
+    var lean: CGFloat = 0
+    var touched = false
+    let peekHeight: CGFloat
+    let midShare: CGFloat
+    let formingTop: CGFloat
+    let rowsAt: CGFloat
+    @ObservationIgnored var screen: CGFloat = 0
+    @ObservationIgnored var reduce = false
+    @ObservationIgnored var handoff: ((CGFloat) -> Void)?
+    @ObservationIgnored private(set) var round = 0
+
+    init(peekHeight: CGFloat, midShare: CGFloat, formingTop: CGFloat, rowsAt: CGFloat) {
+        self.peekHeight = peekHeight
+        self.midShare = midShare
+        self.formingTop = formingTop
+        self.rowsAt = rowsAt
+    }
+
+    var forming: Bool { on && !opening }
+
+    func begin() {
+        round += 1
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            on = true
+            peek = 0
+            rise = 0
+            settle = 0
+            goal = 0
+            opening = false
+            lean = 0
+            touched = false
+        }
+    }
+
+    func touch(_ on: Bool, lean height: CGFloat) {
+        withAnimation(.strongEaseOut(0.2)) { touched = on }
+        withAnimation(.spring(duration: 0.3, bounce: 0)) { lean = on ? height : 0 }
+    }
+
+    func panelTop() -> CGFloat {
+        screen - visible(screen: screen, peek: peek, rise: rise) - lean + formingTop
+    }
+
+    func open(riseSpeed: CGFloat) {
+        if let handoff { handoff(riseSpeed) } else { on = false }
+    }
+
+    var fogNow: CGFloat {
+        guard on else { return 0 }
+        let follow = reduce ? peek : fog(visible: visible(screen: screen, peek: peek, rise: rise), screen: screen)
+        return follow * (1 - settle) + (opening ? 1 : 0) * settle
+    }
+
+    func visible(screen: CGFloat, peek: CGFloat, rise: CGFloat) -> CGFloat {
+        peek * peekHeight + Self.eased(rise) * (screen * midShare - peekHeight)
+    }
+
+    func fog(visible: CGFloat, screen: CGFloat) -> CGFloat {
+        let span = max(1, screen * midShare - peekHeight)
+        return min(1, max(0, (visible - peekHeight) / span))
+    }
+
+    static func eased(_ p: CGFloat) -> CGFloat {
+        p <= 1 ? 0.9 * max(0, p) : 0.9 + 0.1 * (1 - exp(-9 * (p - 1)))
+    }
+
+    static func slope(_ p: CGFloat) -> CGFloat {
+        p < 0 ? 0 : p <= 1 ? 0.9 : 0.9 * exp(-9 * (p - 1))
+    }
+}
+
+private struct FollowPlaced<Body: View>: View {
+    let content: Body
+    let follow: SheetFollow?
+    let base: CGFloat
+    let travel: CGFloat
+    let closeTravel: CGFloat
+    let screen: CGFloat
+    let inset: CGFloat
+    let radius: CGFloat
+    let reduce: Bool
+
+    var body: some View {
+        content.modifier(FollowOffset(base: base, peek: follow?.peek ?? 0, settle: follow?.settle ?? 0,
+                                      goal: follow?.goal ?? 0, lean: follow?.lean ?? 0, follow: follow, on: follow?.on ?? false,
+                                      rise: follow?.rise ?? 0, travel: travel, closeTravel: closeTravel, screen: screen,
+                                      inset: inset, radius: radius, reduce: reduce))
+    }
+}
+
+private struct FollowFog<Body: View>: View {
+    let content: Body
+    let follow: SheetFollow?
+    let fallback: CGFloat
+    let obscured: Bool
+    let held: Bool
+
+    var body: some View {
+        let p = follow.flatMap { $0.on ? $0.fogNow : nil } ?? fallback
+        content.modifier(Fogged(p: p, obscured: obscured, holdBlur: held))
+    }
+}
+
+private struct FollowOffset: ViewModifier, Animatable {
+    var base: CGFloat
+    var peek: CGFloat
+    var settle: CGFloat
+    var goal: CGFloat
+    var lean: CGFloat
+    let follow: SheetFollow?
+    let on: Bool
+    var rise: CGFloat
+    let travel: CGFloat
+    let closeTravel: CGFloat
+    let screen: CGFloat
+    let inset: CGFloat
+    let radius: CGFloat
+    let reduce: Bool
+
+    nonisolated var animatableData: AnimatablePair<AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat>,
+                                                   AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>>> {
+        get { AnimatablePair(AnimatablePair(AnimatablePair(base, peek), rise), AnimatablePair(settle, AnimatablePair(goal, lean))) }
+        set {
+            base = newValue.first.first.first
+            peek = newValue.first.first.second
+            rise = newValue.first.second
+            settle = newValue.second.first
+            goal = newValue.second.second.first
+            lean = newValue.second.second.second
+        }
+    }
+
+    func body(content: Content) -> some View {
+        let y: CGFloat
+        let opacity: CGFloat
+        if on, let follow {
+            if reduce {
+                y = 0
+                opacity = peek * (1 - settle) + (1 - goal / max(1, travel)) * settle
+            } else {
+                y = (travel - follow.visible(screen: screen, peek: peek, rise: rise) - lean) * (1 - settle) + goal * settle
+                opacity = 1
+            }
+        } else {
+            y = reduce ? 0 : base
+            opacity = reduce ? min(1, max(0, 1 - base / max(1, closeTravel))) : 1
+        }
+        #if DEBUG
+        if SheetFollow.log { print(String(format: "FOLLOW %.4f y=%.1f o=%.2f on=%d s=%.3f", CACurrentMediaTime(), y, opacity, on ? 1 : 0, settle)) }
+        #endif
+        return content
+            .mask(alignment: .top) {
+                if on, !reduce, let follow {
+                    let top = follow.formingTop * (1 - settle)
+                    let out = 40 * settle
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .padding(.horizontal, inset - out)
+                        .frame(height: max(0, travel - inset - y - top + 2 * out))
+                        .offset(y: top - out)
+                } else {
+                    Rectangle().padding(-200)
+                }
+            }
+            .overlay(alignment: .top) {
+                if on, !reduce, let follow {
+                    LinearGradient(stops: [.init(color: Theme.sheet.opacity(0), location: 0),
+                                           .init(color: Theme.sheet.opacity(0.1), location: 0.25),
+                                           .init(color: Theme.sheet.opacity(0.45), location: 0.5),
+                                           .init(color: Theme.sheet.opacity(0.8), location: 0.75),
+                                           .init(color: Theme.sheet.opacity(0.95), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: 36)
+                        .padding(.horizontal, inset)
+                        .offset(y: max(follow.formingTop, travel - inset - y) - 36)
+                        .opacity(rise > follow.rowsAt ? 1 - settle : 0)
+                        .allowsHitTesting(false)
+                }
+            }
+            .offset(y: y)
+            .opacity(opacity)
+    }
+}
+
+struct SheetFormingHidden: ViewModifier {
+    let follow: SheetFollow?
+    var whileForming = false
+    var touched: Bool?
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    func body(content: Content) -> some View {
+        let away = touched.map { $0 != (follow?.touched ?? false) } ?? false
+        let off = (follow?.forming ?? false) != whileForming
+        let forming = off || away
+        let roll: CGFloat = away && !off && !reduce ? (touched == true ? -8 : 8) : 0
+        content
+            .opacity(forming ? 0 : 1)
+            .blur(radius: forming && !reduce ? 4 : 0)
+            .scaleEffect(off && !reduce ? 0.97 : 1)
+            .offset(y: roll)
+            .allowsHitTesting(!forming)
+            .accessibilityHidden(forming)
+            .animation((follow?.forming ?? false) ? nil : reduce ? .easeOut(duration: 0.2) : .strongEaseOut(0.2).delay(0.25),
+                       value: follow?.forming ?? false)
+    }
+}
+
+struct SheetFormingRow: ViewModifier {
+    let follow: SheetFollow?
+    let index: Int
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    func body(content: Content) -> some View {
+        let hidden = follow.map { $0.forming && !reduce && !$0.rowsOut } ?? false
+        content
+            .opacity(hidden ? 0 : 1)
+            .blur(radius: hidden ? 4 : 0)
+            .offset(y: hidden ? -12 : 0)
+            .transaction(value: hidden) { t in
+                t.disablesAnimations = false
+                t.animation = hidden ? .strongEaseOut(0.15)
+                    : .strongEaseOut(CardSlide.rowFade).delay(CardSlide.rowDelays[min(index, CardSlide.rowDelays.count - 1)])
+            }
+    }
+}
+
+#if DEBUG
+extension SheetFollow {
+    nonisolated static let log = ProcessInfo.processInfo.arguments.contains("-followLog")
+}
+#endif
 
 struct SheetPark {
     var revealed: Bool
@@ -47,25 +295,26 @@ extension View {
                              parkable: true, sheet: content, under: under))
     }
 
-    func bottomSheet<Item, Sheet: View>(item: Binding<Item?>, size: SheetSize = .large,
+    func bottomSheet<Item, Sheet: View>(item: Binding<Item?>, size: SheetSize = .large, follow: SheetFollow? = nil,
                                         @ViewBuilder content: @escaping (Item) -> Sheet) -> some View {
-        modifier(ItemBottomSheet(item: item, size: size, sheet: content))
+        modifier(ItemBottomSheet(item: item, size: size, follow: follow, sheet: content))
     }
 }
 
 private struct ItemBottomSheet<Item, Sheet: View>: ViewModifier {
     @Binding var item: Item?
     let size: SheetSize
+    let follow: SheetFollow?
     let sheet: (Item) -> Sheet
     @State private var shown: Item?
 
     func body(content: Content) -> some View {
         content
-            .bottomSheet(isPresented: Binding(get: { shown != nil && item != nil },
-                                              set: { if !$0 { item = nil } }),
-                         size: size) {
-                if let shown { sheet(shown) }
-            }
+            .modifier(BottomSheet(isPresented: Binding(get: { shown != nil && item != nil },
+                                                       set: { if !$0 { item = nil } }),
+                                  size: size, parked: .constant(false), parkable: false,
+                                  sheet: { shown.map(sheet) }, under: { _ in EmptyView() },
+                                  follow: follow))
             .onChange(of: item != nil, initial: true) { _, has in
                 if has { shown = item }
             }
@@ -388,6 +637,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
     let parkable: Bool
     let sheet: () -> Sheet
     let under: (SheetPark) -> Under
+    var follow: SheetFollow? = nil
 
     @State private var y: CGFloat = 2000
     @State private var sheetHeight: CGFloat = 0
@@ -414,12 +664,17 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
     private var travel: CGFloat { max(1, sheetHeight > 0 ? sheetHeight + inset : screen.height) }
     private var progress: CGFloat { mounted ? min(1, max(0, 1 - y / (closing?.travel ?? travel))) : 0 }
 
+    private var fog: CGFloat {
+        guard let follow, mounted else { return progress }
+        return follow.fog(visible: (closing?.travel ?? travel) - y, screen: screen.height)
+    }
+
     private var parkDistance: CGFloat { max(1, screen.height - inset - insets.top - peek) }
     private var parkProgress: CGFloat { parkable ? min(1, max(0, -y / parkDistance)) : 0 }
 
     func body(content: Content) -> some View {
-        content
-            .modifier(Fogged(p: progress, obscured: mounted, holdBlur: held))
+        FollowFog(content: content, follow: mounted ? follow : nil, fallback: fog,
+                  obscured: mounted && (isPresented || closing != nil), held: held)
         .overlay {
             Color.clear
                 .allowsHitTesting(false)
@@ -427,12 +682,15 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
                     let window = Self.window
                     insets = window.insets
                     screen = window.size
+                    follow?.screen = window.size.height
                 }
         }
         .overlay {
             if mounted { sheetLayer }
         }
         .onChange(of: isPresented) { _, show in show ? present() : dismiss() }
+        .onAppear(perform: attachFollow)
+        .onChange(of: reduceMotion) { _, now in follow?.reduce = now }
         .onChange(of: parked) { _, park in
             guard isPresented, mounted else { return }
             park ? self.park() : unpark()
@@ -459,13 +717,14 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
                 panelLayer(pp)
             }
 
-            sheetBody
-                .offset(y: reduceMotion ? 0 : y)
-                .opacity(reduceMotion ? Double(progress) : 1)
+            FollowPlaced(content: sheetBody, follow: follow, base: y, travel: travel,
+                         closeTravel: closing?.travel ?? travel, screen: screen.height,
+                         inset: inset, radius: radius, reduce: reduceMotion)
                 .ignoresSafeArea(keyboardFree ? .keyboard : [])
         }
         .ignoresSafeArea(.container)
-        .allowsHitTesting(closing == nil)
+        .allowsHitTesting(closing == nil && isPresented)
+        .accessibilityHidden(!isPresented && closing == nil)
     }
 
     private func panelLayer(_ pp: CGFloat) -> some View {
@@ -509,7 +768,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
                     .shadow(color: .black.opacity(0.18), radius: 24, y: 8)
                     .ignoresSafeArea(.keyboard)
             }
-            .overlay(alignment: .top) { grabber }
+            .overlay(alignment: .top) { grabber.modifier(SheetFormingHidden(follow: follow)) }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sheetHeight = $0 }
             .padding(.top, size == .large ? insets.top + 10 : 0)
             .padding(.horizontal, inset)
@@ -631,11 +890,49 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
         }
     }
 
+    private func attachFollow() {
+        guard let follow else { return }
+        follow.reduce = reduceMotion
+        if screen.height > 0 { follow.screen = screen.height }
+        let y = $y, height = $sheetHeight, screen = $screen, inset = inset
+        follow.handoff = { [weak follow] riseSpeed in
+            guard let follow, follow.on, !follow.opening else { return }
+            let travel = max(1, height.wrappedValue > 0 ? height.wrappedValue + inset : screen.wrappedValue.height)
+            let tall = screen.wrappedValue.height
+            let now = travel - follow.visible(screen: tall, peek: follow.peek, rise: follow.rise)
+            let speed = -SheetFollow.slope(follow.rise) * (tall * follow.midShare - follow.peekHeight) * riseSpeed
+            let v = now > 1 && !follow.reduce ? min(20, max(-10, speed / -now)) : 0
+            let round = follow.round
+            withAnimation(follow.reduce ? .easeOut(duration: 0.2)
+                          : .interpolatingSpring(duration: 0.5, bounce: 0, initialVelocity: v),
+                          completionCriteria: .removed) {
+                follow.opening = true
+                follow.goal = 0
+                follow.settle = 1
+            } completion: {
+                guard follow.round == round, follow.on, follow.opening else { return }
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) {
+                    y.wrappedValue = 0
+                    follow.on = false
+                    follow.settle = 0
+                }
+            }
+        }
+    }
+
     private func present() {
+        let reopening = closing != nil
         closing = nil
         held = false
+        if let follow, follow.on {
+            y = travel
+            mounted = true
+            return
+        }
         if mounted {
-            withAnimation(.spring(duration: 0.35, bounce: 0)) { y = 0 }
+            withAnimation(reopening ? .spring(duration: 0.35, bounce: 0) : Self.open) { y = 0 }
             return
         }
         y = max(screen.height, 1000)
@@ -650,6 +947,10 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
         let target = travel
         closing = (target, keyboard)
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        if let follow, follow.on {
+            dismissFollow(follow, to: target)
+            return
+        }
         let v = releaseVelocity
         releaseVelocity = 0
         let animation: Animation = v > 0
@@ -661,7 +962,33 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
             held = false
         } completion: {
             if !isPresented {
-                mounted = false
+                if follow == nil { mounted = false }
+                keyboardFree = false
+                closing = nil
+            }
+        }
+    }
+
+    private func dismissFollow(_ follow: SheetFollow, to target: CGFloat) {
+        releaseVelocity = 0
+        if parked { parked = false }
+        y = target
+        let round = follow.round
+        withAnimation(Self.close, completionCriteria: .removed) {
+            follow.opening = false
+            follow.goal = target
+            follow.settle = 1
+            held = false
+        } completion: {
+            if follow.round == round, follow.on, !follow.opening {
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) {
+                    follow.on = false
+                    follow.settle = 0
+                }
+            }
+            if !isPresented {
                 keyboardFree = false
                 closing = nil
             }

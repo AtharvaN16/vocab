@@ -50,7 +50,7 @@ struct CardLightPool: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.pageObscured) private var obscured
+    @Environment(\.pageObscured) private var obscurity
     @Environment(\.cardLightShown) private var shown
     @State private var following = false
     #if DEBUG
@@ -69,6 +69,7 @@ struct CardLightPool: View {
 
     private static let stops = falloff.map { Gradient.Stop(color: .white.opacity(peak * $0.strength), location: $0.at) }
 
+    private var obscured: Bool { obscurity?.isOn ?? false }
     private var wanted: Bool { live && !reduceMotion && !obscured }
 
     var body: some View {
@@ -136,12 +137,12 @@ struct CardLightPool: View {
 struct CardTilt: ViewModifier {
     let on: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.pageObscured) private var obscured
+    @Environment(\.pageObscured) private var obscurity
     @State private var engaged: Bool?
 
     static let maxDegrees = 4.0
 
-    private var wanted: Bool { on && !reduceMotion && !obscured }
+    private var wanted: Bool { on && !reduceMotion && !(obscurity?.isOn ?? false) }
 
     func body(content: Content) -> some View {
         let light = MotionLight.shared

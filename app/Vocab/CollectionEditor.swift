@@ -105,20 +105,32 @@ struct CollectionEditor: View {
 
 struct SheetKeyHeader<Keys: View>: View {
     let title: String
+    var forming: (title: String, touched: String, follow: SheetFollow?)? = nil
     @ViewBuilder var keys: () -> Keys
 
     var body: some View {
         ZStack {
-            Text(title)
-                .font(.title3.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .padding(.horizontal, Theme.headerKey + 24)
-                .accessibilityAddTraits(.isHeader)
+            label(title)
+                .modifier(SheetFormingHidden(follow: forming?.follow))
+            if let forming {
+                label(forming.title, keyed: false)
+                    .modifier(SheetFormingHidden(follow: forming.follow, whileForming: true, touched: false))
+                label(forming.touched, keyed: false)
+                    .modifier(SheetFormingHidden(follow: forming.follow, whileForming: true, touched: true))
+            }
             keys()
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
+    }
+
+    private func label(_ text: String, keyed: Bool = true) -> some View {
+        Text(text)
+            .font(.title3.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding(.horizontal, keyed ? Theme.headerKey + 24 : 0)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

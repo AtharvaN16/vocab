@@ -30,11 +30,12 @@ struct SectionMotif: View {
     @State private var pausedAt: Double = 0
     @State private var visible = false
     @State private var idleStart: Task<Void, Never>?
-    @Environment(\.pageObscured) private var obscured
+    @Environment(\.pageObscured) private var obscurity
     @Environment(\.motifSkipEntrance) private var skipEntrance
     @Environment(\.motifStandIn) private var standIn
     @Environment(\.motifHidden) private var hidden
 
+    private var obscured: Bool { obscurity?.isOn ?? false }
     private var mayLoop: Bool { visible && !obscured && !still && !reduceMotion && !standIn }
 
     var body: some View {

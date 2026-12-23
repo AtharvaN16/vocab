@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Card slide · quiet lift</title>
+<title>Card slide · peek</title>
 <style>
 :root { color-scheme: dark;
   --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46); --row: rgb(46,46,46); --hi: rgb(59,59,59); --sheet: rgb(33,33,33);
@@ -70,6 +70,10 @@ main { display: flex; flex-direction: column; align-items: center; gap: 14px; pa
   display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; white-space: nowrap; opacity: 0; will-change: transform, opacity, filter;
   box-shadow: 0 6px 16px rgba(0,0,0,.12); }
 
+.hap { position: absolute; left: 0; top: 0; z-index: 71; pointer-events: none; opacity: 0; }
+.hap i { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.9); }
+.hap b { position: absolute; left: 26px; top: -10px; font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; text-shadow: 0 1px 6px rgba(0,0,0,.8); }
+.hint { font-size: 13px; color: #9a9a9a; margin-right: 6px; }
 .touch { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; z-index: 70;
   background: rgba(255,255,255,.22); box-shadow: 0 0 0 1px rgba(255,255,255,.35); pointer-events: none; opacity: 0; }
 
@@ -97,18 +101,21 @@ main { display: flex; flex-direction: column; align-items: center; gap: 14px; pa
 <nav class="proto-picker" data-position="top" aria-label="Lift variants">
   <span class="proto-picker-highlight" aria-hidden="true"></span>
   <button class="proto-picker-item" data-active aria-current="true">Today</button>
-  <button class="proto-picker-item">Quiet lift</button>
+  <button class="proto-picker-item">Peek</button>
   <span class="proto-picker-divider" aria-hidden="true"></span>
   <button class="proto-picker-item proto-picker-replay" aria-label="Replay (R)">↻</button>
 </nav>
 <main>
   <div class="bar">
-    <span class="lbl">Let go</span>
-    <button class="tg" data-sc="row" aria-pressed="true">On a row</button>
-    <button class="tg" data-sc="off" aria-pressed="false">Off a row</button>
-    <button class="tg" data-sc="mid" aria-pressed="false">Mid-shrink</button>
+    <span class="hint">Watch it play, or drag the card down yourself</span>
     <button class="tg" id="moreBtn" aria-pressed="false">More</button>
     <span id="more">
+      <span class="lbl">Let go</span>
+      <button class="tg" data-sc="row" aria-pressed="true">On a row</button>
+      <button class="tg" data-sc="off" aria-pressed="false">Off a row</button>
+      <button class="tg" data-sc="mid" aria-pressed="false">Mid-shrink</button>
+      <button class="tg" data-sc="flick" aria-pressed="false">Pull and release</button>
+      <button class="tg" data-sc="back" aria-pressed="false">Back up</button>
       <button class="tg" id="slow" aria-pressed="false">Slow</button>
       <button class="tg" id="dot" aria-pressed="true">Touches</button>
       <button class="tg" id="auto" aria-pressed="true">Auto-play</button>
@@ -128,7 +135,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const opts = { slow: 1, dot: true, auto: true, lift: 170, off: 'close' };
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
-const haptic = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
+const haptic = ms => { if (cur) cur.hapAt = cur.clock; try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
 
 
 function bezier(x1, y1, x2, y2) {
@@ -165,6 +172,7 @@ const COLS = () => [
   { id: 'gre', name: 'GRE', count: 5, img: 'mark-butter', has: false },
   { id: 'poe', name: 'Poetry', count: 0, img: 'mark-lime', has: false },
 ];
+const BREAK = 130, UNBREAK = 112, COMMIT = 250, SHRINK = 45, TENSION = 0.5, PEEK_TOP = 742, MID_TOP = 455, TALL_TOP = 265, OFF_TOP = 832;
 const SHEET = { y: 265, h: 535, rowX: 25, rowY: 345, rowH: 58, rowGap: 9, rowW: 325 };
 const rowRect = (i, drop) => ({ x: SHEET.rowX, y: SHEET.rowY + i * (SHEET.rowH + SHEET.rowGap) + drop, w: SHEET.rowW, h: SHEET.rowH });
 
@@ -199,16 +207,18 @@ function screenHTML(cols) {
     </div></div>
     <div class="toast"><span style="font-weight:800">✓</span><span class="tt"></span></div>
     <div class="touch"></div>
+    <div class="hap"><i></i><b>haptic</b></div>
   </div>`;
 }
 
 
-const VARIANTS = ['today', 'quiet'];
+const VARIANTS = ['today', 'peek'];
 const T = (...c) => `<tr>${c.map((x, i) => `<td${i === 2 || i === 3 ? ' class="r"' : ''}>${x}</td>`).join('')}</tr>`;
 const HEAD = '<tr><td>Element</td><td>Role</td><td class="r">Starts</td><td class="r">Lasts</td><td>Motion</td></tr>';
 const NOTES = {
   today: {
     name: 'Today', idea: 'What the phone does now. At 140 pt five things start on one frame.',
+    look: 'The second haptic: the card shrinks and the sheet jumps up together.',
     rows: [
       T('Card', 'Lead', '140 pt', '0.5 s', 'shrinks + drifts'),
       T('Sheet', 'Lead', '140 pt', '0.5 s', 'rises'),
@@ -219,18 +229,34 @@ const NOTES = {
     still: ['Nothing: every part moves at the lift.'],
     feel: ['Scrub the frame after 140 pt at Slow: count the moving parts.', 'The card drifts down onto the finger while it shrinks: two motions on one object.'],
   },
-  quiet: {
-    name: 'Quiet lift', pick: true, idea: 'The finger does the scene change from 80 to 140 pt. At 140 pt only two things move.',
+  peek: {
+    name: 'Peek', pick: true, idea: 'Past the first haptic the card resists. Pull through the resistance and it breaks free with a second haptic: the sheet peeks, then rises with your pull so the rows meet the card.',
+    look: 'The resistance between the two haptics, and the break-free at the second one.',
     rows: [
-      T('Bookmark', 'Decor', '80–140', 'finger', 'fades out'),
-      T('Header', 'Support', '80–140', 'finger', 'fades'),
-      T('Fog', 'Support', '80–140', 'finger', 'comes in'),
-      T('Card', 'Support', '80–140', 'finger', 'catches up'),
-      T('Card', 'Lead', '140 pt', '0.5 s', 'shrinks only'),
-      T('Sheet', 'Lead', '140 pt', '0.5 s', 'rises'),
+      T('Bookmark', 'Decor', '80 pt', '—', 'arms, haptic 1'),
+      T('Card', 'Lead', '80–130', 'finger', 'resists, half the pull'),
+      T('Card', 'Lead', '130 pt', '0.3 s', 'breaks free to the finger, haptic 2'),
+      T('Sheet', 'Support', '130 pt', '0.35 s', 'peeks 70 pt'),
+      T('Card', 'Lead', '130–175', 'finger', 'shrinks under the finger, fast first'),
+      T('Sheet', 'Support', '130–250', 'finger', 'rises 2.2× the pull, eases into place'),
+      T('Fog, header', 'Support', '130–250', 'finger', 'follow the sheet'),
+      T('Bookmark', 'Decor', '130–250', 'finger', 'fades out'),
     ],
-    still: ['Fog, header, bookmark at the lift: already done by the finger, so the lift has two moves, not five.', 'Card position at the lift: it is already under the finger, so it only shrinks.', 'Bookmark on the way back: exits never replay cues; it stays gone until the next pull.'],
-    feel: ['Pull slowly from 80 to 140 pt: does the page dimming under your finger read as “getting ready”, or as the lift starting early?', 'Back up before 140 pt: everything must reverse with the finger.', 'Let go mid-shrink: the card must turn around without a stop.'],
+    back: [
+      T('<b>Between the haptics</b>', '', '', '', ''),
+      T('Sheet', 'Lead', '0', '0.5 s', 'rises to full, stays'),
+      T('Card', 'Support', '0', '0.45 s', 'springs home'),
+      T('<b>On a row</b>', '', '', '', ''),
+      T('Card', 'Lead', '0', '0.12 s', 'dissolves'),
+      T('Sheet', 'Support', '0.15 s', '0.4 s', 'sinks, toast with it'),
+      T('<b>Past 130, not on a row</b>', '', '', '', ''),
+      T('Sheet', 'Lead', '0', '0.5 s', 'rises to full, stays'),
+      T('Card', 'Support', '0', '0.12 s', 'dissolves, re-forms home'),
+      T('<b>Back above 80</b>', '', '', '', ''),
+      T('Card', 'Lead', '0', '0.45 s', 'springs home'),
+    ],
+    still: ['Sheet before 130 pt: the first haptic only arms pull and release, as today.', 'No lift moment: the break-free is the only switch, after it everything follows the pull.', 'Rows: one entrance per container, the sheet carries them; no stagger.', 'Row haptic while the sheet still rises: the highlight follows, the tick waits until the sheet settles.', 'Bookmark on the way back: exits never replay cues; pushing back above 112 pt sinks the sheet with no haptic.'],
+    feel: ['Is 50 pt of resistance enough to feel, and short enough not to feel stuck?', 'Does the break-free read as a switch into drop mode?', 'Pull slowly from 130 to 250 pt: do the rows arrive before you choose?', 'Back up from 200 to 60 pt: the sheet must sink with the finger.'],
   },
 };
 const BACK = [
@@ -241,8 +267,9 @@ const BACK = [
 function showNotes(i) {
   const n = NOTES[VARIANTS[i]], el = document.getElementById('notes');
   el.innerHTML = `<h2>${n.name}${n.pick ? '<span class="pick">My pick</span>' : ''}</h2><p class="idea">${n.idea}</p>
-    <h3>Pull and lift</h3><table>${HEAD}${n.rows.join('')}</table>
-    <h3>Let go off a row · both</h3><table>${HEAD}${BACK.join('')}</table>
+    <h3>What to look at</h3><p class="idea">${n.look}</p>
+    <details><summary>Timeline</summary><h3>Pull</h3><table>${HEAD}${n.rows.join('')}</table>
+    <h3>${n.back ? 'Let go' : 'Let go off a row'}</h3><table>${HEAD}${(n.back || BACK).join('')}</table></details>
     <details><summary>What doesn’t move</summary><ul>${n.still.map(f => `<li>${f}</li>`).join('')}</ul></details>
     <details><summary>Feel check</summary><ul>${n.feel.map(f => `<li>${f}</li>`).join('')}</ul></details>`;
 }
@@ -254,11 +281,12 @@ function boot(i) {
   const q = s => scr.querySelector(s);
   const st = {
     v: VARIANTS[i], scr, cols: COLS(), card: q('.card'), ring: q('.ring'), chrome: q('.chrome'), backs: q('.backs'), bm: q('.bm'),
-    b1: q('.b1'), b2: q('.b2'), fog: q('.sheetFog'), wrap: q('.sheetWrap'), toast: q('.toast'), tt: q('.tt'), touch: q('.touch'),
+    b1: q('.b1'), b2: q('.b2'), fog: q('.sheetFog'), wrap: q('.sheetWrap'), toast: q('.toast'), tt: q('.tt'), touch: q('.touch'), hap: q('.hap'), hapAt: -9,
     rows: [...scr.querySelectorAll('.row')], phase: 'idle', clock: 0, sched: [],
     t: new Spring(0).set(reduce ? 0.2 : 0.5, 0), sh: new Tween(0), h: new Spring(0).set(0.25, 0), fT: new Tween(0),
     home: { x: new Spring(C0.x), y: new Spring(C0.y), s: new Spring(1) }, to: new Spring(0).set(0.35, 0.12),
-    hover: null, armed: false, hist: [], out: null, bmOut: new Tween(0), chromeT: new Tween(0), q: 0,
+    hover: null, armed: false, hist: [], out: null, bmOut: new Tween(0), chromeT: new Tween(0),
+    pk: new Spring(0).set(SD(0.35), 0), sp: new Spring(OFF_TOP).set(0.45, 0), prog: 0, track: false, open: false, broken: false, fr: new Spring(0).set(reduce ? 0.2 : 0.3, reduce ? 0 : 0.1), tap: null,
   };
   cur = st;
   showNotes(i);
@@ -276,27 +304,73 @@ function velocity(st) {
 }
 const after = (st, s, fn) => st.sched.push({ at: st.clock + s, fn });
 
-const quietQ = dy => smooth((dy - ARM) / (LIFT - ARM));
-function pullOffset(st, dy) {
-  if (st.v !== 'quiet') return rub(dy);
-  return lerp(rub(dy), dy, quietQ(dy));
+const pullOffset = (st, dy) => rub(dy);
+const tensionY = dy => dy <= ARM ? rub(dy) : rub(ARM) + (rub(dy) - rub(ARM)) * TENSION;
+const rise = p => p <= 1 ? 0.9 * p : 0.9 + 0.1 * (1 - Math.exp(-9 * (p - 1)));
+const rubD = x => 0.55 / (Math.abs(x) * 0.55 / LIM + 1) ** 2;
+const SD = d => reduce ? 0.2 : d;
+const trackTop = st => lerp(OFF_TOP, PEEK_TOP, st.pk.x) - (PEEK_TOP - MID_TOP) * rise(st.prog);
+const shrinkK = st => { const u = st.broken ? clamp((st.finger.y - st.start.y - BREAK) / SHRINK) : 0; return 1 - (1 - u) ** 2; };
+function rowAtTop(p, top) {
+  for (let i = 0; i < COLS().length; i++) { const y = top + 80 + i * (SHEET.rowH + SHEET.rowGap); if (p.x > SHEET.rowX && p.x < SHEET.rowX + SHEET.rowW && p.y > y - 4 && p.y < y + SHEET.rowH + 4) return i; }
+  return null;
+}
+function peekPose(st) {
+  const dy = st.finger.y - st.start.y, k = shrinkK(st), f = Math.max(0, st.fr.x);
+  const s = lerp(1, lerp(LIFTED, HOVER, st.h.x), k);
+  return { x: lerp(C0.x, st.finger.x - st.grab.x * s, f), y: lerp(C0.y + tensionY(dy), st.finger.y - st.grab.y * s, f), s };
+}
+function movePeek(st, dy, p) {
+  const armed = dy > ARM;
+  if (armed !== st.armed) { st.armed = armed; if (armed) haptic(8); }
+  if (!st.broken && dy > BREAK) { st.broken = true; st.pk.t = 1; st.fr.t = 1; haptic(15); }
+  else if (st.broken && dy < UNBREAK) { st.broken = false; st.pk.t = 0; st.fr.t = 0; }
+  st.prog = st.broken ? Math.max(0, (dy - BREAK) / (COMMIT - BREAK)) : 0;
+  st.card.classList.toggle('top', st.broken || st.fr.x > 0.02);
+  setHover(st, st.prog > 0.5 ? rowAtTop(p, trackTop(st)) : null, st.prog < 1.15);
+}
+function upPeek(st) {
+  const top = trackTop(st), pose = peekPose(st), i = st.hover;
+  st.track = false; st.sp.snap(top);
+  if (i != null) {
+    st.phase = 'drop'; st.out = { from: pose };
+    const label = tick(st, i); setHover(st, null);
+    st.fT.snap(0); st.fT.go(1, 0.12, strongOut, st.clock);
+    after(st, 0.15, () => { st.sp.set(SD(0.4), 0).t = OFF_TOP; showToast(st, label); st.phase = 'back'; st.backT = st.clock; st.card.classList.remove('top'); });
+    return;
+  }
+  if (!st.armed) {
+    const dy = st.finger.y - st.start.y, vy = velocity(st).y * rubD(dy);
+    st.sp.set(SD(0.35), 0).t = OFF_TOP; st.card.classList.remove('top'); goHome(st, null, 0.45, pose);
+    if (!reduce) st.home.y.v = vy;
+    return;
+  }
+  st.open = true; st.sp.set(SD(0.5), 0).t = TALL_TOP; setHover(st, null);
+  if (!st.broken) { st.card.classList.remove('top'); return goHome(st, null, 0.45, pose); }
+  st.phase = 'drop'; st.out = { from: pose };
+  st.fT.snap(0); st.fT.go(1, 0.12, strongOut, st.clock);
+  after(st, 0.15, () => { st.phase = 'back'; st.backT = st.clock; st.card.classList.remove('top'); });
+}
+function closeOpen(st, i) {
+  if (i != null) showToast(st, tick(st, i));
+  st.sp.set(SD(0.4), 0).t = OFF_TOP; st.open = false;
 }
 
 function down(st, p) {
   if (st.phase !== 'idle') return;
   st.phase = 'drag'; st.start = p; st.finger = p; st.hist = [{ ...p, t: st.clock }];
-  st.lifted = false; st.armed = false; st.hover = null; st.quick = false; st.q = 0;
+  st.lifted = false; st.armed = false; st.hover = null; st.quick = false;
   st.bmOut.snap(0); st.chromeT.snap(0);
+  st.grab = { x: p.x - C0.x, y: p.y - C0.y }; st.prog = 0; st.broken = false; st.fr.snap(0); st.track = st.v === 'peek'; st.pk.snap(0);
 }
 function move(st, p) {
   if (st.phase !== 'drag') return;
   st.finger = p; st.hist.push({ ...p, t: st.clock }); if (st.hist.length > 12) st.hist.shift();
   const dy = p.y - st.start.y;
+  if (st.v === 'peek') return movePeek(st, dy, p);
   if (st.lifted) return setHover(st, rowAt(st, p));
   const armed = dy > ARM;
   if (armed !== st.armed) { st.armed = armed; if (armed) haptic(8); }
-  st.q = st.v === 'quiet' ? quietQ(dy) : 0;
-  st.card.classList.toggle('top', st.q > 0);
   if (armed && dy > LIFT) lift(st);
 }
 function lift(st) {
@@ -309,7 +383,6 @@ function lift(st) {
   st.t.snap(0); st.t.t = 1;
   st.sh.go(1, 0.5, drawer, st.clock);
   if (st.v === 'today') { st.bmOut.go(1, 0.18, strongOut, st.clock); }
-  st.q = 1;
   st.card.classList.add('top');
   st.liftAt = st.clock;
   haptic(15);
@@ -320,12 +393,12 @@ function rowAt(st, p) {
   for (let i = 0; i < st.rows.length; i++) { const r = rowRect(i, sheetDrop(st)); if (p.x > r.x && p.x < r.x + r.w && p.y > r.y - 4 && p.y < r.y + r.h + 4) return i; }
   return null;
 }
-function setHover(st, i) {
+function setHover(st, i, quiet) {
   if (st.hover === i) return;
   st.hover = i;
   st.rows.forEach((r, j) => r.classList.toggle('hov', j === i));
   st.h.t = i == null ? 0 : 1;
-  if (i != null) haptic(5);
+  if (i != null && !quiet) haptic(5);
 }
 function heldPose(st) {
   const t = st.t.x, L = lerp(LIFTED, HOVER, st.h.x), s = 1 + (L - 1) * t, f = st.finger;
@@ -335,6 +408,7 @@ function heldPose(st) {
 
 function up(st) {
   if (st.phase !== 'drag') return;
+  if (st.v === 'peek') return upPeek(st);
   const v = velocity(st);
   if (!st.lifted) {
     if (st.armed) { st.sh.go(1, 0.5, drawer, st.clock); st.quick = true; }
@@ -363,10 +437,10 @@ function drop(st, i) {
   st.fT.snap(0); st.fT.go(1, 0.12, strongOut, st.clock);
   after(st, 0.15, () => { st.sh.go(0, 0.4, drawer, st.clock); showToast(st, label); st.phase = 'back'; st.backT = st.clock; st.card.classList.remove('top'); });
 }
-function goHome(st, v, d) {
+function goHome(st, v, d, pose) {
   st.phase = 'home';
   const dy = st.finger.y - st.start.y;
-  const p = st.lifted ? heldPose(st) : { x: C0.x, y: C0.y + pullOffset(st, dy), s: 1 };
+  const p = pose || (st.lifted ? heldPose(st) : { x: C0.x, y: C0.y + pullOffset(st, dy), s: 1 });
   for (const k of ['x', 'y', 's']) { st.home[k].set(d, 0); st.home[k].snap(p[k]); }
   if (v && st.lifted) { st.home.x.v = v.x; st.home.y.v = v.y; }
   st.home.x.t = C0.x; st.home.y.t = C0.y; st.home.s.t = 1;
@@ -382,24 +456,37 @@ function wire(st) {
   const end = () => { if (!st.auto) up(st); };
   card.addEventListener('pointerup', end);
   card.addEventListener('pointercancel', end);
-  st.fog.addEventListener('click', () => { if (st.phase === 'idle' && st.sh.x > 0.5) { st.sh.go(0, 0.4, drawer, st.clock); st.quick = false; st.chromeT.go(1, 0.4, drawer, st.clock); } });
+  st.rows.forEach((r, j) => r.addEventListener('click', () => { if (st.v === 'peek' && st.open && st.phase === 'idle') closeOpen(st, j); }));
+  st.fog.addEventListener('click', () => { if (st.v === 'peek') { if (st.open && st.phase === 'idle') closeOpen(st, null); return; } if (st.phase === 'idle' && st.sh.x > 0.5) { st.sh.go(0, 0.4, drawer, st.clock); st.quick = false; st.chromeT.go(1, 0.4, drawer, st.clock); } });
 }
 
 function autoplay(st) {
   const lit = rowRect(1, 0), sx = 196, sy = 470, L = LIFT;
-  const S = {
+  const flick = [[0, sx, sy], [0.5, sx, sy + ARM], [1.0, sx, sy + 118], [1.3, sx, sy + 118]];
+  const back = [[0, sx, sy], [0.5, sx, sy + ARM], [1.0, sx, sy + 124], [1.15, sx + 2, sy + 140], [1.5, sx + 2, sy + 200], [2.0, sx, sy + 50], [2.25, sx, sy + 30]];
+  const S = st.v === 'peek' ? {
+    row: [[0, sx, sy], [0.5, sx, sy + ARM], [1.0, sx, sy + 124], [1.15, sx + 2, sy + 140], [1.8, sx + 2, 712], [2.0, sx + 2, 712]],
+    off: [[0, sx, sy], [0.5, sx, sy + ARM], [1.0, sx, sy + 124], [1.15, sx + 2, sy + 140], [1.8, sx + 2, 740], [2.05, sx + 2, 740], [2.4, sx + 4, 803], [2.5, sx + 4, 805]],
+    mid: [[0, sx, sy], [0.5, sx, sy + ARM], [1.0, sx, sy + 124], [1.15, sx + 2, sy + 140], [1.45, sx + 2, 650]],
+    flick, back,
+  } : {
     row: [[0, sx, sy], [0.5, sx, sy + ARM], [1.1, sx + 2, sy + L + 25], [1.5, sx + 2, sy + L + 25], [2.1, lit.x + 210, lit.y + lit.h / 2], [2.35, lit.x + 210, lit.y + lit.h / 2]],
     off: [[0, sx, sy], [0.5, sx, sy + ARM], [1.1, sx + 2, sy + L + 25], [1.6, sx + 2, sy + L + 25], [2.0, sx - 40, 250], [2.1, sx - 46, 236]],
     mid: [[0, sx, sy], [0.5, sx, sy + ARM], [1.0, sx + 2, sy + L + 12], [1.12, sx + 6, sy + L + 60], [1.18, sx + 8, sy + L + 76]],
+    flick, back: [[0, sx, sy], [0.5, sx, sy + ARM], [1.05, sx + 2, sy + 125], [1.6, sx, sy + 50], [1.85, sx, sy + 30]],
   };
-  st.auto = { t0: st.clock + 0.6, keys: S[opts.sc], started: false };
+  const then = st.v === 'peek' && opts.sc !== 'row' && opts.sc !== 'back' ? () => after(st, 1.3, () => {
+    if (!st.open || st.phase !== 'idle') return;
+    const r = rowRect(1, 0); st.tap = { x: r.x + 190, y: r.y + r.h / 2, until: st.clock + 0.22 }; closeOpen(st, 1);
+  }) : null;
+  st.auto = { t0: st.clock + 0.6, keys: S[opts.sc], started: false, then };
 }
 function runAuto(st) {
   const a = st.auto; if (!a) return;
   const t = st.clock - a.t0; if (t < 0) return;
   const k = a.keys;
   if (!a.started) { a.started = true; down(st, { x: k[0][1], y: k[0][2] }); }
-  if (t >= k[k.length - 1][0]) { move(st, { x: k[k.length - 1][1], y: k[k.length - 1][2] }); up(st); st.auto = null; return; }
+  if (t >= k[k.length - 1][0]) { move(st, { x: k[k.length - 1][1], y: k[k.length - 1][2] }); up(st); st.auto = null; if (a.then) a.then(); return; }
   let j = 0; while (t > k[j + 1][0]) j++;
   const u = (t - k[j][0]) / (k[j + 1][0] - k[j][0]), e = j === 0 ? u : u * u * (3 - 2 * u);
   move(st, { x: lerp(k[j][1], k[j + 1][1], e), y: lerp(k[j][2], k[j + 1][2], e) });
@@ -412,22 +499,29 @@ function render(st, dt) {
   st.sh.step(st.clock); st.fT.step(st.clock); st.bmOut.step(st.clock); st.chromeT.step(st.clock);
   st.t.step(dt); st.h.step(dt); st.to.step(dt);
   for (const s of Object.values(st.home)) s.step(dt);
+  const peek = st.v === 'peek';
+  if (peek) { st.pk.step(dt); st.sp.step(dt); st.fr.step(dt); }
+  const top = peek ? (st.track ? trackTop(st) : st.sp.x) : 0;
+  const fogV = peek ? clamp((PEEK_TOP - top) / (PEEK_TOP - MID_TOP)) : 0;
+  const shut = peek ? !st.open && st.sp.x > OFF_TOP - 1 : st.sh.x < 0.01;
 
   let x = C0.x, y = C0.y, s = 1, o = 1, blur = 0, ring = 0, pull = 0;
   if (st.phase === 'drag') {
     const dy = st.finger.y - st.start.y;
-    if (st.lifted) { ({ x, y, s } = heldPose(st)); ring = clamp(st.t.x); }
+    if (peek) { ({ x, y, s } = peekPose(st)); ring = shrinkK(st); pull = rub(dy); }
+    else if (st.lifted) { ({ x, y, s } = heldPose(st)); ring = clamp(st.t.x); }
     else { pull = pullOffset(st, dy); y = C0.y + pull; }
   } else if (st.phase === 'home') {
     x = st.home.x.x; y = st.home.y.x; s = st.home.s.x; ring = st.wasLifted ? clamp((1 - s) / (1 - LIFTED)) : 0;
     pull = st.wasLifted ? 0 : y - C0.y;
     const settled = Object.values(st.home).every(k => Math.abs(k.x - k.t) < 0.05 && Math.abs(k.v) < 0.5);
-    if (settled && st.sh.x < 0.01) { st.phase = 'idle'; st.card.classList.remove('top'); st.chromeT.snap(0); }
+    if (settled && (shut || st.open)) { st.phase = 'idle'; st.card.classList.remove('top'); st.chromeT.snap(0); }
   } else if (st.phase === 'drop') {
     const f = st.fT.x, from = st.out.from; x = from.x; y = from.y; s = from.s * lerp(1, 0.92, f); o = 1 - f; blur = reduce ? 0 : 4 * f; ring = 1;
   } else if (st.phase === 'back') {
     const k = clamp((st.clock - st.backT) / 0.25); o = strongOut(k);
-    if (k >= 1 && st.sh.x < 0.01) { st.phase = 'idle'; st.chromeT.snap(0); }
+    if (st.v === 'peek') { s = lerp(0.97, 1, o); blur = reduce ? 0 : 4 * (1 - o); }
+    if (k >= 1 && (shut || st.open)) { st.phase = 'idle'; st.chromeT.snap(0); }
   }
 
   const w = W * s, h = H * s;
@@ -443,9 +537,9 @@ function render(st, dt) {
   st.backs.style.transform = `translateY(${pull.toFixed(2)}px)`;
 
   const pulling = st.phase === 'drag' && !st.lifted;
-  const quietOut = st.v === 'quiet' ? st.q : 0;
+  const quietOut = peek ? fogV : 0;
   const bmShow = pulling ? p * (1 - quietOut) : (st.phase === 'home' && !st.wasLifted && !st.quick ? p : 0) * (1 - st.bmOut.x);
-  const bmGone = st.v === 'quiet' ? quietOut : st.bmOut.x;
+  const bmGone = peek ? fogV : st.bmOut.x;
   st.bm.style.opacity = bmShow.toFixed(3);
   st.bm.style.filter = `blur(${(4 * Math.max(1 - p, bmGone)).toFixed(2)}px)`;
   st.bm.style.transform = `translateY(${(18 * (1 - p) - 12 * bmGone).toFixed(2)}px) scale(${((0.5 + 0.5 * p) * (st.armed && pulling ? 1.1 : 1)).toFixed(4)})`;
@@ -453,10 +547,10 @@ function render(st, dt) {
   st.b2.style.opacity = st.armed && pulling ? 1 : 0;
 
   const SH = st.sh.x;
-  const scene = st.v === 'quiet' && st.phase === 'drag' ? Math.max(SH, quietOut) : SH;
-  st.wrap.style.transform = `translateY(${sheetDrop(st).toFixed(2)}px)`;
+  const scene = peek ? fogV : SH;
+  st.wrap.style.transform = `translateY(${(peek ? top - SHEET.y : sheetDrop(st)).toFixed(2)}px)`;
   st.fog.style.opacity = clamp(scene).toFixed(3);
-  st.fog.style.pointerEvents = SH > 0.5 && st.phase === 'idle' ? 'auto' : 'none';
+  st.fog.style.pointerEvents = (peek ? st.open : SH > 0.5) && st.phase === 'idle' ? 'auto' : 'none';
   st.chrome.style.opacity = (1 - clamp(scene)).toFixed(3);
 
   const tv = st.to.x;
@@ -464,8 +558,14 @@ function render(st, dt) {
   st.toast.style.transform = `translate(-50%, ${(-110 * (1 - tv)).toFixed(2)}px)`;
   st.toast.style.filter = tv < 0.99 ? `blur(${(4 * clamp(1 - tv)).toFixed(2)}px)` : '';
 
-  st.touch.style.opacity = opts.dot && st.phase === 'drag' ? 1 : 0;
-  if (st.finger) st.touch.style.transform = `translate(${st.finger.x}px, ${st.finger.y}px)`;
+  const tapOn = st.tap && st.clock < st.tap.until;
+  st.touch.style.opacity = opts.dot && (st.phase === 'drag' || tapOn) ? 1 : 0;
+  const tp = tapOn ? st.tap : st.finger;
+  if (tp) st.touch.style.transform = `translate(${tp.x}px, ${tp.y}px)`;
+  const hk = (st.clock - st.hapAt) / (0.45 * opts.slow);
+  st.hap.style.opacity = hk >= 0 && hk < 1 && st.finger ? (1 - hk).toFixed(3) : 0;
+  if (st.finger) st.hap.style.transform = `translate(${st.finger.x}px, ${st.finger.y}px)`;
+  st.hap.firstChild.style.transform = `scale(${(1 + 0.9 * clamp(hk)).toFixed(3)})`;
 }
 
 let last = performance.now();

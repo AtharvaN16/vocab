@@ -107,6 +107,7 @@ struct SwipeCard<Content: View>: View {
     var downArm: CGFloat = 110
     var liftAt: CGFloat? = nil
     var onLift: ((CardLift) -> Void)? = nil
+    var onTouch: (() -> Void)? = nil
     var onSwipe: (SwipeDirection) -> Void
     @ViewBuilder var content: () -> Content
 
@@ -125,6 +126,10 @@ struct SwipeCard<Content: View>: View {
     @State private var dragging = false
     @State private var sidelined = false
     @State private var lifted = false
+    @State private var charging = false
+    @State private var dwellPoint: CGPoint = .zero
+    @State private var dwellStart: CGPoint = .zero
+    @State private var dwellTask: Task<Void, Never>?
     @GestureState private var touching = false
     private let holdDuration = 0.45
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -136,6 +141,7 @@ struct SwipeCard<Content: View>: View {
                 .scaleEffect(pressed ? 0.98 : 1)
                 .animation(.spring(duration: 0.2, bounce: 0), value: pressed)
                 .scaleEffect(holding ? 0.98 : 1)
+                .scaleEffect(charging ? CardSlide.chargedScale : 1)
                 .modifier(DragPlacement(drag: drag, probe: probe ?? ownProbe, tilt: tilt, width: geo.size.width))
                 .gesture(drag(in: geo.size))
                 .sensoryFeedback(.impact(weight: .light), trigger: commits)
@@ -163,6 +169,7 @@ struct SwipeCard<Content: View>: View {
             onLift?(.cancelled)
         }
         cancelHold()
+        cancelDwell()
         pressed = false
         held = false
         axis = nil
@@ -179,7 +186,10 @@ struct SwipeCard<Content: View>: View {
         DragGesture(minimumDistance: onTap == nil ? 8 : 0, coordinateSpace: onLift == nil ? .local : .global)
             .updating($touching) { _, state, _ in state = true }
             .onChanged { value in
-                if !dragging { dragging = true }
+                if !dragging {
+                    dragging = true
+                    onTouch?()
+                }
                 if suspended() || sidelined {
                     if !sidelined { sidelined = true; resetTracking() }
                     return
@@ -230,6 +240,8 @@ struct SwipeCard<Content: View>: View {
                     tracked = raw
                 } else if allowed.contains(dir), let stop = park[dir] {
                     tracked = resisted(raw, stop: stop)
+                } else if liftAt != nil, dir == .down {
+                    tracked = CardSlide.pull(raw, limit: limit * 0.6)
                 } else {
                     tracked = rubberBand(raw, limit: limit * 0.6)
                 }
@@ -244,11 +256,11 @@ struct SwipeCard<Content: View>: View {
                 } else {
                     setArmed(false)
                 }
-                if let liftAt, let onLift, dir == .down, !parked {
-                    if !lifted, armed, raw > liftAt {
-                        lifted = true
-                        onLift(.began(value.location, start: value.startLocation))
-                    }
+                if let liftAt, onLift != nil, dir == .down, !parked, !lifted, armed, raw > liftAt {
+                    dwell(at: value.location, start: value.startLocation,
+                          speed: hypot(value.velocity.width, value.velocity.height))
+                } else if dwellTask != nil || charging {
+                    cancelDwell()
                 }
                 var tx = Transaction()
                 tx.disablesAnimations = true
@@ -260,6 +272,7 @@ struct SwipeCard<Content: View>: View {
             }
             .onEnded { value in
                 dragging = false
+                cancelDwell()
                 if sidelined {
                     sidelined = false
                     resetTracking()
@@ -314,6 +327,8 @@ struct SwipeCard<Content: View>: View {
                 var cardVelocity = velocity
                 if allowed.contains(dir), !flyOff.contains(dir), let stop = park[dir] {
                     cardVelocity *= resistedSlope(raw, stop: stop)
+                } else if liftAt != nil, dir == .down {
+                    cardVelocity *= CardSlide.pullSlope(raw, limit: size.height * 0.6)
                 }
                 let flicked = abs(velocity) > (parks ? parkFlick : 700) && velocity.sign == raw.sign
                 let straight = axis == .horizontal
@@ -364,6 +379,31 @@ struct SwipeCard<Content: View>: View {
         armed = on
         if on { arms += 1 }
         onArmChange?(on)
+    }
+
+    private func dwell(at point: CGPoint, start: CGPoint, speed: CGFloat) {
+        dwellPoint = point
+        dwellStart = start
+        let fast = speed >= CardSlide.dwellSpeed
+        guard fast || dwellTask == nil else { return }
+        dwellTask?.cancel()
+        withAnimation(.linear(duration: CardSlide.dwell)) { charging = true }
+        dwellTask = Task {
+            try? await Task.sleep(for: .seconds(CardSlide.dwell))
+            guard !Task.isCancelled, !lifted, armed, let onLift else { return }
+            dwellTask = nil
+            lifted = true
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { charging = false }
+            onLift(.began(dwellPoint, start: dwellStart))
+        }
+    }
+
+    private func cancelDwell() {
+        dwellTask?.cancel()
+        dwellTask = nil
+        if charging { withAnimation(.spring(duration: 0.2, bounce: 0)) { charging = false } }
     }
 
     private func cancelHold() {
