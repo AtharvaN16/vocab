@@ -121,12 +121,13 @@ private struct FollowPlaced<Body: View>: View {
     let inset: CGFloat
     let radius: CGFloat
     let reduce: Bool
+    let resting: Bool
 
     var body: some View {
         content.modifier(FollowOffset(base: base, peek: follow?.peek ?? 0, settle: follow?.settle ?? 0,
                                       goal: follow?.goal ?? 0, lean: follow?.lean ?? 0, follow: follow, on: follow?.on ?? false,
                                       rise: follow?.rise ?? 0, travel: travel, closeTravel: closeTravel, screen: screen,
-                                      inset: inset, radius: radius, reduce: reduce))
+                                      inset: inset, radius: radius, reduce: reduce, resting: resting))
     }
 }
 
@@ -158,6 +159,7 @@ private struct FollowOffset: ViewModifier, Animatable {
     let inset: CGFloat
     let radius: CGFloat
     let reduce: Bool
+    let resting: Bool
 
     nonisolated var animatableData: AnimatablePair<AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat>,
                                                    AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>>> {
@@ -190,7 +192,10 @@ private struct FollowOffset: ViewModifier, Animatable {
         #if DEBUG
         if SheetFollow.log { print(String(format: "FOLLOW %.4f y=%.1f o=%.2f on=%d s=%.3f", CACurrentMediaTime(), y, opacity, on ? 1 : 0, settle)) }
         #endif
+        let hidden = resting && !on
         return content
+            .opacity(hidden ? 0 : 1)
+            .transaction(value: hidden) { $0.animation = nil }
             .mask(alignment: .top) {
                 if on, !reduce, let follow {
                     let top = follow.formingTop * (1 - settle)
@@ -719,7 +724,8 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
 
             FollowPlaced(content: sheetBody, follow: follow, base: y, travel: travel,
                          closeTravel: closing?.travel ?? travel, screen: screen.height,
-                         inset: inset, radius: radius, reduce: reduceMotion)
+                         inset: inset, radius: radius, reduce: reduceMotion,
+                         resting: !isPresented && closing == nil)
                 .ignoresSafeArea(keyboardFree ? .keyboard : [])
         }
         .ignoresSafeArea(.container)
