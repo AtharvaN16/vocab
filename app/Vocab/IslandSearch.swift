@@ -754,6 +754,7 @@ private struct IslandKey: View, Animatable {
 nonisolated private struct PlusCrossShape: Shape {
     var progress: CGFloat
     static let grid: CGFloat = 24
+    static let halfLine: CGFloat = 3.5 * (1 + 2.squareRoot())
 
     var animatableData: CGFloat {
         get { progress }
@@ -765,7 +766,7 @@ nonisolated private struct PlusCrossShape: Shape {
         let k = rect.width / Self.grid
         let center = CGPoint(x: rect.midX, y: rect.midY)
         let angle = t * .pi / 4
-        let half = (7 + 7 * (2.squareRoot() - 1) * t) * k
+        let half = Self.halfLine * k
         let dx = cos(angle) * half, dy = sin(angle) * half
         var path = Path()
         path.move(to: CGPoint(x: center.x - dx, y: center.y - dy))

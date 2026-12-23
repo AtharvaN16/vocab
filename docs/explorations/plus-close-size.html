@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plus and close size</title>
+<style>
+  :root {
+    --page: rgb(15,15,15);
+    --control: rgb(46,46,46);
+    --ink: rgb(224,224,224);
+    --ink3: rgb(140,140,140);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .panel {
+    background: var(--page); color: var(--ink); border-radius: var(--radius, 16px);
+    font: 15px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center; padding: 28px 16px 32px; gap: 28px;
+  }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .chip {
+    border: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-weight: 600;
+    background: var(--control); color: var(--ink3); cursor: pointer;
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+  .stage { display: flex; gap: 48px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .label { color: var(--ink3); font-size: 13px; }
+  .key { border-radius: 50%; display: grid; place-items: center; }
+  .key.inked { background: var(--ink); color: var(--page); }
+  .key.grey { background: var(--control); color: var(--ink); }
+  .key svg { overflow: visible; }
+  .row { display: flex; gap: 16px; }
+  .controls { display: flex; gap: 10px; align-items: center; }
+  input[type=range] { width: 220px; accent-color: var(--ink); }
+  details { color: var(--ink3); font-size: 13px; max-width: 420px; }
+  summary { cursor: pointer; text-align: center; }
+  table { border-collapse: collapse; margin-top: 10px; width: 100%; }
+  td, th { padding: 4px 8px; text-align: left; font-weight: 400; }
+  th { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="panel">
+  <div class="chips" id="chips"></div>
+
+  <div class="stage">
+    <div class="col">
+      <div class="key inked" id="big" data-scale="4"></div>
+      <div class="label">Search morph, 4×</div>
+    </div>
+    <div class="col">
+      <div class="row">
+        <div class="key inked" id="small" data-scale="1"></div>
+      </div>
+      <div class="label">1×</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="chip" id="play" aria-pressed="true">Playing</button>
+    <button class="chip" id="slow" aria-pressed="false">Slow 5×</button>
+    <input type="range" id="scrub" min="0" max="1" step="0.001" value="0">
+  </div>
+
+  <div class="col">
+    <div class="row">
+      <div class="key inked" id="restPlus" data-scale="1"></div>
+      <div class="key grey" id="restClose" data-scale="1"></div>
+    </div>
+    <div class="label">At rest: header plus, close key</div>
+  </div>
+
+  <details>
+    <summary>More</summary>
+    <table>
+      <tr><th></th><th>Plus line</th><th>X line</th></tr>
+      <tr><td>Today</td><td>11.7 pt</td><td>16.5 pt</td></tr>
+      <tr><td>Plus grows</td><td>16.5 pt</td><td>16.5 pt</td></tr>
+      <tr><td>Middle</td><td>14.1 pt</td><td>14.1 pt</td></tr>
+      <tr><td>X shrinks</td><td>11.7 pt</td><td>11.7 pt</td></tr>
+    </table>
+    <p>Geometry is PlusCrossShape: 24-unit grid in a 20 pt frame, 2.8 pt round stroke, 48 pt key. Morph timing here is a stand-in (0.3 s smoothstep in, hold, 0.3 s out), not the island spring.</p>
+  </details>
+
+</div>
+<script>
+const KEY = 48, FRAME = 20, GRID = 24, STROKE = 2.8;
+const R2 = Math.SQRT2;
+const OPTIONS = {
+  "Today":      t => 7 + 7 * (R2 - 1) * t,
+  "Plus grows": () => 7 * R2,
+  "Middle":     () => (7 + 7 * R2) / 2,
+  "X shrinks":  () => 7,
+};
+let option = "Today";
+
+const chips = document.getElementById("chips");
+for (const name of Object.keys(OPTIONS)) {
+  const b = document.createElement("button");
+  b.className = "chip"; b.textContent = name;
+  b.setAttribute("aria-pressed", name === option);
+  b.onclick = () => {
+    option = name;
+    for (const c of chips.children) c.setAttribute("aria-pressed", c.textContent === name);
+    drawRest(); draw(lastMorph);
+  };
+  chips.appendChild(b);
+}
+
+function setup(el) {
+  const s = +el.dataset.scale;
+  el.style.width = el.style.height = KEY * s + "px";
+  el.innerHTML = `<svg width="${FRAME * s}" height="${FRAME * s}" viewBox="0 0 ${FRAME} ${FRAME}">
+    <path fill="none" stroke="currentColor" stroke-width="${STROKE}" stroke-linecap="round"/></svg>`;
+  return el.querySelector("path");
+}
+const paths = Object.fromEntries(["big", "small", "restPlus", "restClose"].map(id => [id, setup(document.getElementById(id))]));
+
+function d(t) {
+  const k = FRAME / GRID, c = FRAME / 2;
+  const a = t * Math.PI / 4, h = OPTIONS[option](t) * k;
+  const dx = Math.cos(a) * h, dy = Math.sin(a) * h;
+  return `M${c - dx} ${c - dy}L${c + dx} ${c + dy}M${c + dy} ${c - dx}L${c - dy} ${c + dx}`;
+}
+function drawRest() {
+  paths.restPlus.setAttribute("d", d(0));
+  paths.restClose.setAttribute("d", d(1));
+}
+let lastMorph = 0;
+function draw(m) {
+  lastMorph = m;
+  paths.big.setAttribute("d", d(m));
+  paths.small.setAttribute("d", d(m));
+}
+
+const smooth = x => x * x * (3 - 2 * x);
+const IN = 0.3, HOLD = 0.9, OUT = 0.3, REST = 0.9, CYCLE = IN + HOLD + OUT + REST;
+function morphAt(s) {
+  s %= CYCLE;
+  if (s < IN) return smooth(s / IN);
+  if (s < IN + HOLD) return 1;
+  if (s < IN + HOLD + OUT) return 1 - smooth((s - IN - HOLD) / OUT);
+  return 0;
+}
+
+let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+let slow = 1, clock = 0, prev = null;
+const playBtn = document.getElementById("play"), slowBtn = document.getElementById("slow"), scrub = document.getElementById("scrub");
+function syncButtons() {
+  playBtn.setAttribute("aria-pressed", playing);
+  playBtn.textContent = playing ? "Playing" : "Paused";
+  slowBtn.setAttribute("aria-pressed", slow > 1);
+}
+playBtn.onclick = () => { playing = !playing; prev = null; syncButtons(); };
+slowBtn.onclick = () => { slow = slow > 1 ? 1 : 5; syncButtons(); };
+scrub.oninput = () => { playing = false; syncButtons(); draw(+scrub.value); };
+
+function tick(now) {
+  if (playing) {
+    if (prev !== null) clock += (now - prev) / 1000 / slow;
+    prev = now;
+    const m = morphAt(clock);
+    scrub.value = m;
+    draw(m);
+  }
+  requestAnimationFrame(tick);
+}
+syncButtons(); drawRest(); draw(0);
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
