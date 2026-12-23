@@ -1,0 +1,36 @@
+#if DEBUG
+import Foundation
+
+final class FakeQuizAI: Explainer, @unchecked Sendable {
+    static let shared = FakeQuizAI()
+    var label: String { "Fake quiz AI" }
+    private var target = ""
+
+    private var delay: Double {
+        let args = ProcessInfo.processInfo.arguments
+        return args.firstIndex(of: "-fakeAIDelay").flatMap { args[safe: $0 + 1] }.flatMap(Double.init) ?? 0.6
+    }
+
+    func respond(instructions: String, prompt: String) -> AsyncThrowingStream<String, Error> {
+        let reply: String
+        if let line = prompt.components(separatedBy: .newlines).first(where: { $0.hasPrefix("Target word: ") }) {
+            target = String(line.dropFirst("Target word: ".count).prefix { $0.isLetter || $0 == "-" })
+            reply = "SENTENCE: After the long meeting, everyone agreed the new plan was \(QuizQuestion.blank) and worth trying again next week."
+        } else {
+            let words = prompt.components(separatedBy: .newlines)
+                .filter { $0.hasPrefix("- ") }
+                .compactMap { $0.dropFirst(2).split(separator: ":").first.map(String.init) }
+            reply = words.map { "\($0): \($0 == target ? "YES" : "NO")" }.joined(separator: "\n")
+        }
+        let wait = delay
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                try? await Task.sleep(for: .seconds(wait))
+                continuation.yield(reply)
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}
+#endif
