@@ -53,9 +53,7 @@ main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column;
 .sent { font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 1.2; color: var(--ink); }
 .blank { display: inline-block; vertical-align: baseline; position: relative; }
 .blank.line { width: 102px; height: 3px; border-radius: 2px; background: var(--ink4); }
-.blank.dotted { width: 112px; height: 36px; vertical-align: -8px; border: 2.5px dashed var(--ink4); border-radius: 12px; }
 .fill { font-weight: 700; color: var(--rightInk); }
-.fill.dotted { display: inline-block; padding: 0 10px; height: 38px; line-height: 34px; vertical-align: -1px; border-radius: 12px; background: var(--rightSoft); color: var(--rightSoftInk); }
 
 /* QuizTiles: 2×2, Theme.control, 22 pt corners, 104 tall, 26 bold */
 .tiles { position: absolute; left: 24px; top: 550px; width: 327px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -66,20 +64,21 @@ main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column;
 .tile.ph { cursor: default; }
 
 /* Sudoku: tighter card, answer rows (Difficulty list), right row grows in place */
-.qcard.tight { height: 262px; padding: 24px 0; }
-.rows { position: absolute; left: 24px; top: 396px; width: 327px; }
+.qcard.tight { height: 348px; padding: 24px; }
+.rows { position: absolute; left: 24px; top: 484px; width: 327px; }
 .row { position: absolute; left: 0; width: 100%; height: 64px; border-radius: 22px; background: var(--control); color: var(--ink);
   padding: 16px 22px 0; overflow: hidden; cursor: pointer; }
 .row .w { display: flex; align-items: center; justify-content: space-between; height: 32px; font-size: 26px; font-weight: 700; letter-spacing: -.4px; }
 .row .w .sym { width: 20px; height: 20px; color: currentColor; }
-.row .m { margin-top: 6px; font-size: 17px; font-weight: 600; line-height: 1.3; opacity: .85; }
+.row .m { margin-top: 10px; font-size: 20px; font-weight: 600; line-height: 1.3; opacity: .85; }
 .row.r { background: var(--right); color: var(--rightInk); } .row.w { background: var(--wrong); color: var(--wrongInk); }
 .row.d { color: var(--ink4); }
-.row.grow { height: 120px; background: var(--rightSoft); color: var(--rightSoftInk); animation: grow 300ms var(--ease-out) both; }
-.row.w.deep { background: var(--wrongSoft); color: var(--wrongSoftInk); animation: tintW 300ms var(--ease-out) both; }
+.row.grow { height: 130px; background: var(--right); color: var(--rightInk); animation: grow 300ms var(--ease-out) both; }
+.row.w.deep { background: var(--wrong); color: var(--wrongInk); animation: tintW 300ms var(--ease-out) both; }
 .row.r.tint { animation: tintR 250ms ease both; } .row.w.tint { animation: tintW2 250ms ease both; }
 .row.out { animation: out 200ms var(--ease-out) forwards; pointer-events: none; }
 @keyframes grow { from { height: 64px; background: var(--control); color: var(--ink); } }
+.row.grow .m { color: #C4EBCF; opacity: 1; }
 @keyframes tintW { from { background: var(--control); color: var(--ink); } }
 @keyframes tintR { from { background: var(--control); color: var(--ink); } }
 @keyframes tintW2 { from { background: var(--control); color: var(--ink); } }
@@ -94,7 +93,7 @@ main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column;
   background: linear-gradient(90deg, transparent, rgba(224,224,224,.07), transparent) no-repeat, rgba(224,224,224,.08);
   background-size: var(--band) 100%, auto; background-position: calc(var(--band) * -1) 0, 0 0; animation: sweep 1.4s linear infinite; }
 @keyframes sweep { to { background-position: var(--w) 0, 0 0; } }
-.skb { --band: 164px; --w: 327px; } .skr { --w: 327px; }
+.skb { --band: 140px; --w: 279px; } .skr { --w: 327px; }
 
 /* results: stats + word list (rows with the mark at the right end) */
 .wl { position: absolute; left: 24px; top: 262px; width: 327px; height: 428px; overflow-y: auto; scrollbar-width: none;
@@ -104,7 +103,7 @@ main { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column;
   border-radius: 18px; background: var(--control); font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
 .wl .it small { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--ink3); letter-spacing: 0; }
 .wl .it .sym { width: 20px; height: 20px; }
-.wl .it .ok { color: var(--rightSoftInk); } .wl .it .no { color: var(--wrongSoftInk); }
+.wl .it .ok { color: var(--rightInk); } .wl .it .no { color: var(--wrongInk); }
 .wl .it.miss { height: 64px; }
 
 /* waiting */
@@ -148,7 +147,6 @@ const ANSWER = 'Sanguine', MEANING = 'Cheerfully hopeful, even when things look 
 const OPTS = ['Morose', 'Sanguine', 'Brusque', 'Indolent'];
 const STATES = [['ask', 'Question'], ['right', 'Right'], ['wrong', 'Wrong'], ['wait', 'Next loading'], ['done', 'Done']];
 const PARTS = [
-  ['blank', 'Dotted blank', 'Streak empties', ['ask', 'right', 'wrong']],
   ['grow', 'Right row grows in place', 'Difficulty pick', ['right', 'wrong']],
   ['hide', 'Others disappear', 'DESIGN.md', ['right', 'wrong']],
   ['next', 'Next key', 'Game corner keys', ['right', 'wrong']],
@@ -202,11 +200,11 @@ function sudoku() {
       <div class="bottomBtn">Done</div>`;
   }
   const blank = state === 'wait' ? '' : answered
-    ? `<span class="fill ${P('blank') ? 'dotted' : ''}">${P('blank') ? ANSWER : ANSWER.toLowerCase()}</span>`
-    : `<span class="blank ${P('blank') ? 'dotted' : 'line'}"></span>`;
+    ? `<span class="fill">${ANSWER.toLowerCase()}</span>`
+    : `<span class="blank line"></span>`;
   const card = state === 'wait'
-    ? (P('skel') ? [1, .86, .58].map(f => `<i class="skb" style="width:${Math.round(327 * f)}px"></i>`).join('')
-                 : `<div class="pulse">${[.92, .8, .55].map(f => `<i class="sk" style="width:${Math.round(327 * f)}px"></i>`).join('')}</div>`)
+    ? (P('skel') ? [1, .86, .58].map(f => `<i class="skb" style="width:${Math.round(279 * f)}px"></i>`).join('')
+                 : `<div class="pulse">${[.92, .8, .55].map(f => `<i class="sk" style="width:${Math.round(279 * f)}px"></i>`).join('')}</div>`)
     : `<div class="sent">${SENT[0]}${blank}${SENT[1]}</div>`;
   body = `<div class="qcard tight">${card}</div>`;
   const rows = OPTS.map((o, i) => {
