@@ -394,7 +394,7 @@ struct CardFace: View {
                                 .transition(.opacity)
                         }
                     }
-                    .modifier(HeartRoom(heartTop: favorite ? heartTop : nil))
+                    .modifier(HeartRoom(heartTop: word != nil || favorite ? heartTop : nil))
                     .onGeometryChange(for: CGFloat.self) { g in
                         (g.bounds(of: .named(Self.space))?.maxY ?? 0) - Self.heartFromFoot
                     } action: { y in
@@ -452,6 +452,9 @@ struct CardFace: View {
         .overlay(alignment: .bottomTrailing) {
             if favorite && !heartHeld {
                 CardHeart(size: Self.heartSize, arriving: heartArriving)
+                    .animation(shaded || inkLight ? .easeInOut(duration: 0.3) : .strongEaseOut(0.2)) {
+                        $0.opacity(shaded || inkLight ? 0 : 1)
+                    }
                     .padding(Self.heartInset)
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))
                     .accessibilityLabel("Favorited")
