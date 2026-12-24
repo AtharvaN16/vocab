@@ -81,7 +81,7 @@ struct SearchView: View {
             Group {
                 fieldScroller
                     .modifier(Ramp(t: halves.listing ? 1 : 0, from: 0, to: 0.16, falling: true))
-                    .offset(y: halves.apart ? upperShift : 0)
+                    .modifier(UpperPlace(split: halves.apart ? 1 : 0, shift: upperShift, stepped: reduceMotion))
                 if mode == .search, !halves.apart { results.transition(rowsFade) }
             }
             .opacity(parked ? 0 : Double(1 - park))
@@ -111,8 +111,10 @@ struct SearchView: View {
         }
         .overlay(alignment: .topLeading) {
             if lowerReady, mode == .search, let geometry {
-                LanguageList(halves: halves, geometry: geometry, split: halves.apart ? 1 : 0,
-                             list: halves.listing ? 1 : 0, reduceMotion: reduceMotion, pick: choose)
+                Healed(heal: halves.heal) { heal in
+                    LanguageList(halves: halves, geometry: geometry, split: halves.apart ? 1 : 0,
+                                 list: halves.listing ? 1 : 0, heal: heal, reduceMotion: reduceMotion, pick: choose)
+                }
             }
         }
         .overlay {
@@ -354,7 +356,8 @@ struct SearchView: View {
                         .tracking(-0.2)
                         .foregroundStyle(.ink4)
                         .fixedSize()
-                        .modifier(Ramp(t: halves.apart ? 1 : 0, from: 0, to: 0.5, falling: true))
+                        .offset(y: halves.apart && !reduceMotion ? -upperShift : 0)
+                        .modifier(Ramp(t: halves.apart ? 1 : 0, from: 0, to: 0.28, falling: true))
                         .accessibilityHidden(true)
                 }
             }
@@ -403,7 +406,7 @@ struct SearchView: View {
         .frame(height: halfHeight, alignment: .topLeading)
         .modifier(Ramp(t: halves.listing ? 1 : 0, from: 0, to: 0.7, falling: true))
         .padding(.top, geometry?.boxTop ?? 68)
-        .transition(HalfFade.transition(from: 0.4))
+        .transition(.modifier(active: UpperArrival(halves: halves, split: 0), identity: UpperArrival(halves: halves, split: 1)))
         .allowsHitTesting(answer != nil && side == .lower)
     }
 
@@ -439,8 +442,10 @@ struct SearchView: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .frame(height: halfHeight, alignment: .topLeading)
             .modifier(Ramp(t: list, from: 0, to: 0.16, falling: true))
-            .modifier(Ramp(t: halves.apart ? 1 : 0, from: 0.3, to: 1))
-            .modifier(LowerPlace(geometry: geometry, split: halves.apart ? 1 : 0, list: list, stepped: reduceMotion))
+            .modifier(HealedModifier(heal: halves.heal) { SplitFade(split: halves.apart ? 1 : 0, heal: $0) })
+            .modifier(HealedModifier(heal: halves.heal) {
+                LowerPlace(geometry: geometry, split: halves.apart ? 1 : 0, list: list, heal: $0, stepped: reduceMotion)
+            })
             .allowsHitTesting(halves.apart && !halves.listing)
             .accessibilityHidden(!halves.apart || halves.listing)
         }
@@ -492,12 +497,12 @@ struct SearchView: View {
 
     private var rowsFade: AnyTransition {
         .asymmetric(insertion: .opacity.animation(.strongEaseOut(0.18).delay(joining ? 0.12 : 0)),
-                    removal: .opacity.animation(.strongEaseOut(0.12)))
+                    removal: .opacity.animation(.strongEaseOut(0.1)))
     }
 
     private func part(_ on: Bool) {
         joining = !on
-        withAnimation(Halves.motion(apart: on, reduceMotion: reduceMotion)) { halves.split = on }
+        halves.move(apart: on, reduceMotion: reduceMotion) { halves.split = on }
     }
 
     private func gather() {
@@ -877,7 +882,7 @@ struct SearchView: View {
             focus = .upper
         }
         if halves.split {
-            withAnimation(Halves.motion(apart: m == .search, reduceMotion: reduceMotion)) { halves.asking = m == .ask }
+            halves.move(apart: m == .search, reduceMotion: reduceMotion) { halves.asking = m == .ask }
         } else {
             halves.asking = m == .ask
         }
@@ -986,10 +991,6 @@ private struct SoftIn: ViewModifier {
 private enum HalfFade {
     static func soft(_ reduceMotion: Bool) -> AnyTransition {
         .modifier(active: SoftIn(shown: false, blur: reduceMotion ? 0 : 8), identity: SoftIn(shown: true, blur: 0))
-    }
-
-    static func transition(from: CGFloat) -> AnyTransition {
-        .modifier(active: Ramp(t: 0, from: from, to: 1, blur: 4), identity: Ramp(t: 1, from: from, to: 1, blur: 4))
     }
 }
 

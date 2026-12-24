@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-24
-- Code: `Language`, `WordKey`, `Article`, `Translation`, `HalfAnswer`, `TranslationTable`, `Gloss`, `Wiktionary.answer(english:in:)`, `Wiktionary.answer(foreign:in:)`, `PageCache`, `Halves`, `HalfLayout`, `LanguageList`, `AddPill`, `FlagMark`, `SearchView.toggleHalves`, `SearchView.translate`, `SearchView.lookUp`, `SearchView.add`, `ForeignEntry`, `Word.save`, `Gloss.meanings`, `Gloss.tidy`, `SearchWordStage.load`, `CardFace.language`, `Sense.marked`, `WordForms.regex(for:in:)`, `QuizMaker.target`
+- Code: `Language`, `WordKey`, `Article`, `Translation`, `HalfAnswer`, `TranslationTable`, `Gloss`, `Wiktionary.answer(english:in:)`, `Wiktionary.answer(foreign:in:)`, `PageCache`, `Halves`, `HalfLayout`, `Halves.move`, `Halves.fillSeams`, `HealedModifier`, `SplitFade`, `UpperArrival`, `UpperPlace`, `LanguageList`, `AddPill`, `FlagMark`, `IslandMorph.keyBack`, `SearchView.toggleHalves`, `SearchView.translate`, `SearchView.lookUp`, `SearchView.add`, `ForeignEntry`, `Word.save`, `Gloss.meanings`, `Gloss.tidy`, `SearchWordStage.load`, `CardFace.language`, `Sense.marked`, `WordForms.regex(for:in:)`, `QuizMaker.target`
 
 ## Context
 
@@ -12,7 +12,14 @@ The user wants to revise vocabulary in French, Korean and Spanish (2026-12-23/24
 
 ### Search box
 
-- **あ in the box splits it; あ and the mic drop out under it together.** The split is one value (`IslandMorph.split`) for the seam, the two halves, the labels and the keys, so an interrupted split turns around from where it is. Opening is `.spring(0.34, bounce 0.14)`, joining has no bounce.
+- **あ breaks the box into three pieces: English, the other language, and the row with the keys** (2026-12-24, `docs/explorations/halves-motion.html`). The row carries あ and the mic down (`HalfLayout.keyTop`) and closes up into "+ Add" (`HalfLayout.gather`), so no key slides over an edge of the box. Before, the bottom edge rose 29 pt while the keys dropped 47 pt, and "+ Add" came from behind the panel while the other two passed in front of it.
+- **The gaps open wide and settle to 8 pt, and the one near the finger opens first** (`rowSeam` peaks at 14 pt, `seam` at 16 pt). Growing only from 0 to 8 pt, the split read as a line being drawn. While a gap is under 1 pt the pieces overlap (`HalfLayout.overlap`), so no hairline shows.
+- **Opening is `islandOpen` (0.5 s, bounce 0.18), the spring the panel itself opens with.** Everything is drawn from one value (`IslandMorph.split`), so an interrupted split turns around from where it is.
+- **Joining is not the opening backwards.** Played backwards, the gaps closed last, where the spring is slowest, and thin lines stayed until 0.22 s. `Halves.heal` runs 0 to 1 in 0.11 s when the box joins: it fills the gaps with the grey of the box and widens "+ Add" into the row sooner, so the box is solid at about 0.1 s and then settles on `.spring(0.34, bounce 0)`. `heal` is 0 for every opening. A tap during the join takes it back to 0 in 0.14 s, and it is reset, unseen, when the join is done.
+- **`heal` has its own animated group (`Healed`, `HealedModifier`), and starts one step after the join (`Halves.fillSeams`).** SwiftUI gives a second animation to every value in the same animated group. With `split` and `heal` in one group, the box was joined after 0.1 s while the keys moved for 0.3 s.
+- **The white of "+ Add" leaves with its label (`HalfLayout.addShown`), not on its own clock.** On its own 0.15 s fade the key was already as wide as the box, so a pale slab showed across the bottom.
+- **"English" uses the same fade in both directions (`UpperArrival`),** so a second tap on あ halfway fades it from where it is. With Reduce Motion the typed word fades between its two places (`UpperPlace`) and does not travel.
+- **"Search a word" fades in its place; the typed word moves with the box.** The language names come in when their halves are nearly at rest (`SplitFade`), so they never cross the word.
 - **あ is white with a black mark while the box is split,** the same as the mic while it listens. It changes at once on the tap, without a fade (DESIGN.md: toggle state is instant). It follows the saved setting, so it stays white while it fades out for Ask AI.
 - **"+ Add" sits between the two keys and saves at once to All words.** It replaced "Look up" the same day: the box already shows both words, so the card only repeated them and cost a second tap and 1.6 s. No chevrons here (the user). It is white when the word's entry is loaded; a tap before that is remembered (`wanted`). A word that is already saved shows "Saved".
 - **After "Added" the box empties itself (1 s) and stays open for the next word.** Typing sooner starts the next word. The message with Undo comes when the box is empty, so it does not compete with "Added" on the key (as in ADR 0037).

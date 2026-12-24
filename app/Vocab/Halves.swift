@@ -16,6 +16,9 @@ final class Halves {
     }
     var asking = false
     var listing = false
+    private(set) var heal: CGFloat = 0
+    private(set) var joining = false
+    @ObservationIgnored private var moves = 0
     var keep: Keep = .empty
     @ObservationIgnored var add: () -> Void = {}
 
@@ -26,8 +29,26 @@ final class Halves {
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: on ? 0.34 : 0.3, bounce: 0)) { listing = on }
     }
 
-    static func motion(apart: Bool, reduceMotion: Bool) -> Animation {
-        reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.34, bounce: apart ? 0.14 : 0)
+    func move(apart on: Bool, reduceMotion: Bool, _ change: () -> Void) {
+        moves += 1
+        let run = moves
+        let motion: Animation = reduceMotion ? .easeOut(duration: 0.2) : on ? .islandOpen : .spring(duration: 0.34, bounce: 0)
+        withAnimation(motion, completionCriteria: .logicallyComplete) {
+            change()
+            joining = !on && !reduceMotion
+        } completion: {
+            guard !on, run == self.moves else { return }
+            self.heal = 0
+            self.joining = false
+        }
+    }
+
+    func fillSeams() {
+        if joining {
+            withAnimation(.smoothStep(0.11)) { heal = 1 }
+        } else if heal != 0 {
+            withAnimation(.strongEaseOut(0.14)) { heal = 0 }
+        }
     }
 }
 
@@ -39,21 +60,58 @@ struct HalfLayout {
     static let keyGap: CGFloat = 12
     static let key: CGFloat = 44
 
+    static let keyInset: CGFloat = 20
+    static let whole: CGFloat = 0.001
+    private static let seamStart: CGFloat = 0.16
+    private static let rowStart: CGFloat = 0.06
+
     let geometry: IslandGeometry
     var split: CGFloat
     var list: CGFloat = 0
+    var heal: CGFloat = 0
 
     var top: CGFloat { geometry.boxTop }
-    var height: CGFloat { geometry.open.height - IslandGeometry.boxInset - top - geometry.splitDrop * split }
-    var half: CGFloat { (height - Self.gap * split) / 2 }
-    var lowerTop: CGFloat { top + (half + Self.gap * split) * (1 - list) }
-    var lowerHeight: CGFloat { top + height - lowerTop }
-    var seamRadius: CGFloat { Self.corner * min(1, max(0, split * 1.6)) }
+    var apart: Bool { split > Self.whole }
+    var keyTop: CGFloat { restKeyTop + Self.keyDrop(geometry) * split }
+    var seam: CGFloat { gap(from: Self.seamStart, stretch: 46) }
+    var rowSeam: CGFloat { gap(from: Self.rowStart, stretch: 40) }
+    var bottom: CGFloat { keyTop - Self.keyGap - rowSeam }
+    var panel: CGFloat { apart ? bottom + IslandGeometry.boxInset : geometry.open.height }
+    var half: CGFloat { middle - seam / 2 - top }
+    var lowerTop: CGFloat { top + (middle + seam / 2 - top) * (1 - list) }
+    var lowerHeight: CGFloat { bottom - lowerTop }
+    var seamRadius: CGFloat { Self.corner * ramp(Self.seamStart * 0.3, Self.seamStart + 0.24, split) }
+    var rowRadius: CGFloat { Self.corner * ramp(0, 0.24, split) }
     var lowerRadius: CGFloat { seamRadius + (Self.corner - seamRadius) * min(1, max(0, list)) }
 
+    var gather: CGFloat { healed(ramp(0.22, 0.92, split), ramp(0.5, 1, split)) }
+    var rowWidth: CGFloat { between(geometry.open.width - 2 * IslandGeometry.boxInset, AddPill.width, gather) }
+    var rowHeight: CGFloat { between(Self.key + 2 * Self.keyGap, Self.key, gather) }
+    var rowTop: CGFloat { keyTop + (Self.key - rowHeight) / 2 }
+    var rowTopRadius: CGFloat { between(rowRadius, Self.key / 2, gather) }
+    var rowBottomRadius: CGFloat { between(Self.corner, Self.key / 2, gather) }
+    var addShown: CGFloat { healed(ramp(0.52, 0.92, split), ramp(0.7, 1, split)) }
+    var rowHeal: CGFloat { heal * (1 - ramp(0, 0.3, gather)) }
+
+    static func overlap(_ gap: CGFloat) -> CGFloat { gap < 1 ? 1 + max(0, gap) : 0 }
     static func keyDrop(_ g: IslandGeometry) -> CGFloat { keyInset + key + keyGap - g.splitDrop }
-    static let keyInset: CGFloat = 20
+
+    private var restKeyTop: CGFloat { geometry.open.height - Self.keyInset - Self.key }
+    private var middle: CGFloat {
+        let joined = (top + restKeyTop - Self.keyGap) / 2
+        let open = (top + geometry.open.height - IslandGeometry.boxInset - geometry.splitDrop) / 2
+        return between(joined, open, split)
+    }
+
+    private func gap(from start: CGFloat, stretch: CGFloat) -> CGFloat {
+        let u = max(0, (split - start) / (1 - start))
+        return healed(Self.gap * u + stretch * max(0, u * (1 - u)), Self.gap * split)
+    }
+
+    private func healed(_ opening: CGFloat, _ closing: CGFloat) -> CGFloat { between(opening, closing, heal) }
 }
+
+nonisolated func between(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat { a + (b - a) * t }
 
 nonisolated func ramp(_ a: CGFloat, _ b: CGFloat, _ x: CGFloat) -> CGFloat {
     let u = min(1, max(0, (x - a) / (b - a)))
@@ -78,10 +136,84 @@ struct Ramp: ViewModifier, Animatable {
     }
 }
 
+struct Healed<Content: View>: View, Animatable {
+    var heal: CGFloat
+    @ViewBuilder let content: (CGFloat) -> Content
+
+    var animatableData: CGFloat {
+        get { heal }
+        set { heal = newValue }
+    }
+
+    var body: some View { content(heal) }
+}
+
+struct HealedModifier<Inner: ViewModifier>: ViewModifier, Animatable {
+    var heal: CGFloat
+    let inner: (CGFloat) -> Inner
+
+    var animatableData: CGFloat {
+        get { heal }
+        set { heal = newValue }
+    }
+
+    func body(content: Content) -> some View { content.modifier(inner(heal)) }
+}
+
+struct SplitFade: ViewModifier, Animatable {
+    var split: CGFloat
+    let heal: CGFloat
+    var blur: CGFloat = 0
+
+    var animatableData: CGFloat {
+        get { split }
+        set { split = newValue }
+    }
+
+    static func shown(split: CGFloat, heal: CGFloat) -> CGFloat {
+        between(ramp(0.5, 0.95, split), ramp(0.72, 1, split), heal)
+    }
+
+    func body(content: Content) -> some View {
+        let shown = Self.shown(split: split, heal: heal)
+        content.opacity(Double(shown)).blur(radius: blur * (1 - shown))
+    }
+}
+
+struct UpperArrival: ViewModifier {
+    let halves: Halves
+    let split: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.modifier(HealedModifier(heal: halves.heal) {
+            SplitFade(split: split, heal: $0, blur: reduceMotion ? 0 : 4)
+        })
+    }
+}
+
+struct UpperPlace: ViewModifier, Animatable {
+    var split: CGFloat
+    let shift: CGFloat
+    let stepped: Bool
+
+    var animatableData: CGFloat {
+        get { split }
+        set { split = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: shift * (stepped ? split.rounded() : split))
+            .opacity(stepped ? Double(abs(2 * min(1, max(0, split)) - 1)) : 1)
+    }
+}
+
 struct LowerPlace: ViewModifier, Animatable {
     let geometry: IslandGeometry
     var split: CGFloat
     var list: CGFloat
+    let heal: CGFloat
     let stepped: Bool
 
     var animatableData: AnimatablePair<CGFloat, CGFloat> {
@@ -91,7 +223,7 @@ struct LowerPlace: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         content.offset(y: HalfLayout(geometry: geometry, split: stepped ? split.rounded() : split,
-                                     list: stepped ? list.rounded() : list).lowerTop)
+                                     list: stepped ? list.rounded() : list, heal: heal).lowerTop)
     }
 }
 
@@ -123,6 +255,7 @@ struct LanguageList: View, Animatable {
     let geometry: IslandGeometry
     var split: CGFloat
     var list: CGFloat
+    let heal: CGFloat
     let reduceMotion: Bool
     let pick: (Language) -> Void
 
@@ -139,7 +272,7 @@ struct LanguageList: View, Animatable {
 
     var body: some View {
         let l = reduceMotion ? list.rounded() : list
-        let layout = HalfLayout(geometry: geometry, split: reduceMotion ? split.rounded() : split, list: l)
+        let layout = HalfLayout(geometry: geometry, split: reduceMotion ? split.rounded() : split, list: l, heal: heal)
         let now = Language.foreign.firstIndex(of: halves.language) ?? 0
         ZStack(alignment: .topLeading) {
             ScrollView {
@@ -176,7 +309,7 @@ struct LanguageList: View, Animatable {
     }
 
     private func row(_ language: Language, current: Bool) -> some View {
-        let label = ramp(0.4, 1, split), others = ramp(0.25, 0.9, list)
+        let label = SplitFade.shown(split: split, heal: heal), others = ramp(0.25, 0.9, list)
         let dip = reduceMotion ? abs(2 * min(1, max(0, list)) - 1) : 1
         let shown = current ? label : others
         let chosen = current ? ramp(0.35, 1, list) : 0
@@ -214,34 +347,44 @@ private struct HeldReport: ButtonStyle {
 
 struct AddPill: View {
     let halves: Halves
+    let layout: HalfLayout
+    let paper: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let width: CGFloat = 128
 
-    private var fill: Color {
-        switch halves.keep {
-        case .empty: Theme.control
-        case .ready, .added: .ink
-        case .saved: .ink.opacity(0.16)
-        }
-    }
-
     var body: some View {
-        let keep = halves.keep
+        let keep = halves.keep, lit = keep == .ready || keep == .added
         Button { halves.add() } label: {
             ZStack {
                 face("Add", symbol: "plus", ink: keep == .empty ? .ink4 : Theme.page, on: keep == .empty || keep == .ready)
                 face("Added", symbol: "checkmark", ink: Theme.page, on: keep == .added)
                 face("Saved", symbol: "checkmark", ink: .ink3, on: keep == .saved)
             }
-            .frame(width: Self.width, height: HalfLayout.key)
-            .background(fill, in: Capsule())
             .animation(.easeOut(duration: 0.15), value: keep)
+            .opacity(Double(layout.addShown))
+            .frame(width: Self.width, height: HalfLayout.key)
+            .background {
+                ZStack {
+                    shape.fill(paper.mix(with: keep == .saved ? .ink.opacity(0.16) : Theme.control,
+                                         by: Double(layout.gather), in: .device))
+                    shape.fill(.ink)
+                        .animation(.easeOut(duration: 0.15)) { $0.opacity(lit ? 1 : 0) }
+                        .opacity(Double(layout.addShown))
+                }
+                .frame(width: layout.rowWidth, height: layout.rowHeight)
+            }
             .contentShape(Capsule())
         }
         .buttonStyle(PressStyle(pressedScale: 0.97))
         .allowsHitTesting(keep == .empty || keep == .ready)
         .accessibilityLabel(keep == .added ? "Added" : keep == .saved ? "Saved" : "Add")
+    }
+
+    private var shape: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(topLeadingRadius: layout.rowTopRadius, bottomLeadingRadius: layout.rowBottomRadius,
+                               bottomTrailingRadius: layout.rowBottomRadius, topTrailingRadius: layout.rowTopRadius,
+                               style: .continuous)
     }
 
     private func face(_ title: String, symbol: String, ink: Color, on: Bool) -> some View {

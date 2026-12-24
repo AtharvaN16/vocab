@@ -538,9 +538,13 @@ private struct IslandBody: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.modifier(IslandMorph(progress: progress, park: park, split: halves.apart ? 1 : 0,
-                                     list: halves.listing ? 1 : 0, halves: halves, stepped: reduceMotion,
-                                     geometry: geometry, closing: closing, surface: surface))
+        content
+            .modifier(HealedModifier(heal: halves.heal) { heal in
+                IslandMorph(progress: progress, park: park, split: halves.apart ? 1 : 0,
+                            list: halves.listing ? 1 : 0, heal: heal, halves: halves, stepped: reduceMotion,
+                            geometry: geometry, closing: closing, surface: surface)
+            })
+            .onChange(of: halves.joining) { halves.fillSeams() }
     }
 }
 
@@ -562,6 +566,7 @@ private struct IslandMorph: ViewModifier, Animatable {
     var park: CGFloat
     var split: CGFloat
     var list: CGFloat
+    let heal: CGFloat
     let halves: Halves
     let stepped: Bool
     let geometry: IslandGeometry
@@ -581,7 +586,7 @@ private struct IslandMorph: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         let g = geometry, p = progress
-        let layout = HalfLayout(geometry: g, split: stepped ? split.rounded() : split, list: stepped ? list.rounded() : list)
+        let layout = HalfLayout(geometry: g, split: stepped ? split.rounded() : split, list: stepped ? list.rounded() : list, heal: heal)
         let k = min(1, max(0, park)) * min(1, max(0, p))
         let w = g.width(at: p) - 2 * g.parkInset * k
         let drop = g.splitDrop * layout.split
@@ -596,16 +601,17 @@ private struct IslandMorph: ViewModifier, Animatable {
                                            bottomTrailingRadius: bottomRadius, topTrailingRadius: topRadius,
                                            style: .continuous)
         let reveal = g.reveal(at: p)
-        let clip = IslandClip(box: shape, below: split > 0.001 ? Self.keyRoom * scale : 0)
+        let clip = IslandClip(box: shape, below: split > HalfLayout.whole ? Self.keyRoom * scale : 0)
         ZStack(alignment: .top) {
-            if split > 0.05 {
-                keyBack(layout)
+            shape.fill(.black)
+                .frame(height: h * layout.panel / (g.open.height - drop))
+            if layout.apart {
+                keyBack(layout, edge: bottomRadius)
                     .frame(width: g.open.width, height: g.open.height, alignment: .top)
                     .opacity(reveal)
                     .scaleEffect(scale, anchor: .top)
                     .frame(width: w, height: h, alignment: .top)
             }
-            shape.fill(.black)
             ZStack(alignment: .top) {
                 IslandFinish(surface: surface, shape: g.openShape, contentTop: g.contentTop,
                              shade: shade, fill: k, halves: layout)
@@ -631,23 +637,40 @@ private struct IslandMorph: ViewModifier, Animatable {
 
     private static let keyRoom: CGFloat = 80
 
-    private func keyBack(_ layout: HalfLayout) -> some View {
-        let g = geometry, k = layout.split
-        let top = g.open.height - HalfLayout.keyInset - HalfLayout.key + HalfLayout.keyDrop(g) * k
+    private func keyBack(_ layout: HalfLayout, edge: CGFloat) -> some View {
         let even = stepped ? abs(2 * min(1, max(0, split)) - 1) : 1
+        let paper = Theme.grey(Theme.cardGrey * (1 - shade))
+        let rim = IslandGeometry.boxInset * (1 - layout.gather)
+        let held = ramp(0, 0.4, layout.split) * (1 - layout.rowHeal)
+        let rimTop = lerp(layout.panel - 40, layout.rowTop, held)
+        let rimCut = 30 * ramp(0.18, 0.5, layout.split) * (1 - layout.rowHeal)
+        let rimEdge = lerp(edge, HalfLayout.key / 2, layout.gather)
+        let fillTop = layout.bottom - 40
         return ZStack(alignment: .top) {
             Color.clear
                 .frame(height: HalfLayout.key + 2 * HalfLayout.keyGap)
                 .contentShape(Rectangle())
                 .onTapGesture { if halves.listing { halves.list(false, reduceMotion: stepped) } }
-                .offset(y: -HalfLayout.keyGap)
+                .offset(y: layout.keyTop - HalfLayout.keyGap)
                 .accessibilityHidden(true)
-            AddPill(halves: halves)
+            UnevenRoundedRectangle(topLeadingRadius: rimCut, bottomLeadingRadius: rimEdge,
+                                   bottomTrailingRadius: rimEdge, topTrailingRadius: rimCut, style: .continuous)
+                .fill(.black)
+                .frame(width: layout.rowWidth + 2 * rim, height: max(0, layout.rowTop + layout.rowHeight + rim - rimTop))
+                .offset(y: rimTop)
+                .opacity(Double(1 - ramp(0.85, 1, layout.gather)))
+                .allowsHitTesting(false)
+            paper
+                .frame(width: layout.rowWidth, height: max(0, layout.keyTop + HalfLayout.key / 2 - fillTop))
+                .offset(y: fillTop)
+                .opacity(Double(layout.rowHeal))
+                .allowsHitTesting(false)
+            AddPill(halves: halves, layout: layout, paper: paper)
                 .modifier(Hushed(halves: halves))
                 .opacity(Double(even))
                 .allowsHitTesting(!halves.listing)
+                .offset(y: layout.keyTop)
         }
-        .offset(y: top)
     }
 
     private func lerp(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat { a + (b - a) * t }
@@ -723,21 +746,25 @@ private struct IslandFinish: View {
     }
 
     @ViewBuilder private var splitSurface: some View {
-        if halves.split > 0.06 {
+        if halves.apart {
             let seam = halves.seamRadius, corner = HalfLayout.corner
             ZStack(alignment: .top) {
+                cardPaper
+                    .frame(height: 80)
+                    .padding(.top, halves.lowerTop - 40)
+                    .opacity(Double(halves.heal * (1 - halves.list)))
                 cardPaper
                     .clipShape(UnevenRoundedRectangle(topLeadingRadius: corner, bottomLeadingRadius: seam,
                                                       bottomTrailingRadius: seam, topTrailingRadius: corner,
                                                       style: .continuous))
-                    .frame(height: max(0, halves.half))
+                    .frame(height: max(0, halves.half + HalfLayout.overlap(halves.seam)))
                     .padding(.top, halves.top)
                     .opacity(Double(1 - ramp(0, 0.7, halves.list)))
                 cardPaper
-                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: halves.lowerRadius, bottomLeadingRadius: corner,
-                                                      bottomTrailingRadius: corner, topTrailingRadius: halves.lowerRadius,
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: halves.lowerRadius, bottomLeadingRadius: halves.rowRadius,
+                                                      bottomTrailingRadius: halves.rowRadius, topTrailingRadius: halves.lowerRadius,
                                                       style: .continuous))
-                    .frame(height: max(0, halves.lowerHeight))
+                    .frame(height: max(0, halves.lowerHeight + HalfLayout.overlap(halves.rowSeam)))
                     .padding(.top, halves.lowerTop)
             }
             .padding(.horizontal, IslandGeometry.boxInset * (1 - fill))
