@@ -5,10 +5,13 @@ enum Theme {
     nonisolated private static let pageGrey: CGFloat = 0.06
     nonisolated static let cardGrey: CGFloat = 0.13
     nonisolated static let controlGrey: CGFloat = 0.18
+    nonisolated static let sheetCardGrey: CGFloat = 0.22
     static let page = grey(pageGrey)
     static let wordPage = grey(0.08)
     static let card = grey(cardGrey)
     static let control = grey(controlGrey)
+    static let keyWell = grey(0.80)
+    static let keyInk2 = grey(0.305)
     static let outline = grey(0.18)
     static let quietControl = grey(0.15)
     static let sheet = grey(0.13)
@@ -313,6 +316,10 @@ struct CardFace: View {
     private let alsoMeans: [String]
     private let moreCount: Int
     private let searched: String?
+    private let definitions: [String]
+    private let definitionInk: Color
+    private let page: Double
+    private let track: PageTrack?
     private let linksRoot: Bool
     @State private var titleWidth: CGFloat = 0
     @State private var heartTop: CGFloat = .infinity
@@ -340,13 +347,18 @@ struct CardFace: View {
         alsoMeans = []
         moreCount = 0
         searched = nil
+        definitions = []
+        definitionInk = .ink3
+        page = 0
+        track = nil
         linksRoot = false
     }
 
     init(title: String, definition: String?, definitionIn: Double = 1,
          loading: Double = 0, alsoMeans: [String] = [], moreCount: Int = 0, searched: String? = nil,
          restingLight: Bool = false, surface: Bool = true, linksRoot: Bool = false,
-         favorited: Bool = false, heartHeld: Bool = false, heartArriving: Bool = false) {
+         favorited: Bool = false, heartHeld: Bool = false, heartArriving: Bool = false,
+         definitions: [String] = [], definitionInk: Color = .ink3, page: Double = 0, track: PageTrack? = nil) {
         word = nil
         self.linksRoot = linksRoot
         self.surface = surface
@@ -361,6 +373,10 @@ struct CardFace: View {
         self.alsoMeans = alsoMeans
         self.moreCount = moreCount
         self.searched = searched
+        self.definitions = definitions
+        self.definitionInk = definitionInk
+        self.page = page
+        self.track = track
     }
 
     var body: some View {
@@ -393,7 +409,15 @@ struct CardFace: View {
                                 .opacity(loading)
                                 .transition(.opacity)
                         }
-                        if let meaning {
+                        if definitions.count > 1 {
+                            ZStack(alignment: .topLeading) {
+                                ForEach(definitions.indices, id: \.self) { i in
+                                    single(definitions[i], size: definitionSize)
+                                        .modifier(SlidingPage(page: page, index: i, count: definitions.count, track: track))
+                                }
+                            }
+                            .modifier(Arriving(on: definitionIn))
+                        } else if let meaning {
                             single(meaning, size: definitionSize)
                                 .modifier(Arriving(on: definitionIn))
                                 .transition(.opacity)
@@ -504,7 +528,7 @@ struct CardFace: View {
             .tint(.ink)
             .font(.system(size: size, weight: .semibold))
             .tracking(Theme.definitionTracking)
-            .foregroundStyle(.ink3)
+            .foregroundStyle(definitionInk)
             .minimumScaleFactor(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale / size)
     }
 
@@ -623,6 +647,43 @@ private struct Arriving: ViewModifier {
             .opacity(on)
             .blur(radius: reduceMotion ? 0 : 6 * (1 - on))
             .offset(y: reduceMotion ? 0 : 8 * (1 - on))
+    }
+}
+
+final class PageTrack {
+    var page = 0.0
+}
+
+private struct SlidingPage: ViewModifier, Animatable {
+    var page: Double
+    let index: Int
+    let count: Int
+    let track: PageTrack?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var animatableData: Double {
+        get { page }
+        set { page = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        track?.page = page
+        let half = Double(count) / 2
+        let away = (Double(index) - page + half).wrapped(in: Double(count)) - half
+        let u = min(1, max(0, (abs(away) - 0.05) / 0.73))
+        let shown = 1 - u * u * (3 - 2 * u)
+        return content
+            .opacity(shown)
+            .blur(radius: reduceMotion || shown == 0 ? 0 : 6 * (1 - shown))
+            .offset(x: reduceMotion ? 0 : 60 * away)
+            .allowsHitTesting(abs(away) < 0.5)
+    }
+}
+
+extension Double {
+    func wrapped(in n: Double) -> Double {
+        let r = truncatingRemainder(dividingBy: n)
+        return r < 0 ? r + n : r
     }
 }
 

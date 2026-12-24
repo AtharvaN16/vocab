@@ -66,6 +66,68 @@ enum SenseRanker {
         return Result(shown: shown, hidden: hidden)
     }
 
+    static func different(_ senses: [Sense], tags: [SenseTag]?, headword: String, limit: Int = 3) -> [Sense] {
+        var kept: [Sense] = []
+        for sense in rank(senses, tags: tags, limit: limit + 1).shown where kept.count < limit {
+            if kept.isEmpty || !repeats(sense, kept, headword: headword.lowercased()) { kept.append(sense) }
+        }
+        return kept
+    }
+
+    private static func repeats(_ sense: Sense, _ kept: [Sense], headword: String) -> Bool {
+        if refersBack(sense.definition) || usesHeadword(sense, kept, headword) { return true }
+        let own = stems(sense.definition)
+        return kept.contains { other in
+            let theirs = stems(other.definition)
+            let common = own.intersection(theirs).count
+            let small = min(own.count, theirs.count)
+            let share = small == 0 ? 0 : Double(common) / Double(small)
+            if common >= 3, share >= 0.3 { return true }
+            guard let distance = embedding?.distance(between: other.definition, and: sense.definition) else { return share >= 0.6 }
+            return distance < 0.72 || distance - 0.6 * share < 0.6
+        }
+    }
+
+    private static func refersBack(_ definition: String) -> Bool {
+        let text = definition.replacing(try! Regex(#"\(Can we [^)]*\)"#), with: "")
+        let list = text.lowercased().split { !$0.isLetter }
+        return list.indices.contains { i in
+            if list[i] == "this" || list[i] == "these" { return true }
+            return list[i] == "such" && i + 1 < list.count && list[i + 1] != "as" && list[i + 1] != "that"
+        }
+    }
+
+    private static func usesHeadword(_ sense: Sense, _ kept: [Sense], _ headword: String) -> Bool {
+        guard headword.count > 2, headword.allSatisfy(\.isLetter) else { return false }
+        let own = words(sense.definition)
+        let bases = [headword, String(headword.dropLast()), headword + headword.suffix(1)]
+        if !own.isDisjoint(with: bases.flatMap { [$0 + "ing", $0 + "ed"] }) { return true }
+        let newPOS = !kept.contains { $0.partOfSpeech.lowercased() == sense.partOfSpeech.lowercased() }
+        return newPOS && !own.isDisjoint(with: [headword, headword + "s", headword + "es"])
+    }
+
+    private static let fillers = stopWords.union([
+        "are", "was", "this", "such", "any", "used", "using", "use", "being", "having", "have", "make", "made",
+        "especially", "usually", "often", "who", "person", "thing", "very", "more", "so", "into", "other", "etc",
+        "their", "his", "her", "they", "than", "but",
+    ])
+    private static let endings = [
+        "ingly", "edly", "ness", "ment", "ing", "ied", "ies", "ous", "ful", "ity", "ion", "ive",
+        "ed", "es", "ly", "en", "er", "al", "s", "y", "e", "t",
+    ]
+
+    private static func stems(_ text: String) -> Set<String> {
+        Set(words(text).subtracting(fillers).filter { $0.count > 1 }.map(stem))
+    }
+
+    private static func stem(_ word: String) -> String {
+        var word = word
+        while let end = endings.first(where: { word.hasSuffix($0) && word.count - $0.count >= 4 }) {
+            word.removeLast(end.count)
+        }
+        return word
+    }
+
     static func primary(_ senses: [Sense], tags: [SenseTag]?) -> Sense? {
         rank(senses, tags: tags).shown.first ?? senses.first
     }

@@ -41,3 +41,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0033 | [Lessons: a collection that teaches the deck's gestures](0033-gesture-lessons.md) | 9 |
 | 0034 | [Tappable root word on the search card](0034-tappable-root-word.md) | 7 |
 | 0035 | [Deck keys: cards, shuffle, practice](0035-deck-keys.md) | 24 |
+| 0037 | [Add key and definitions on the search card](0037-add-key.md) | 14 |

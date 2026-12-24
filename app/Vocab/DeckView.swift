@@ -210,7 +210,7 @@ struct DeckView: View {
                                 searchSubject = word
                                 searchAsk = ""
                             }, onDone: { searchPick = nil },
-                            onSaved: { toaster.show("Word saved", after: 0.2) })
+                            onSaved: { toaster.show("Added to \($0)", after: 0.5) })
         }
         .modifier(ObservedChange(value: { search.shown }) { _, shown in
             if !shown { searchQuestion = nil; searchSubject = nil; searchParked = false }

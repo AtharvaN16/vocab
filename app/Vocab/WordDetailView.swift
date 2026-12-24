@@ -3077,6 +3077,7 @@ private struct MeaningPages: View {
 struct SectionDots: View {
     let titles: [String]
     let current: Int
+    var quiet = Color.ink5
     var onPick: (Int) -> Void
 
     private static let height: CGFloat = 22
@@ -3091,7 +3092,7 @@ struct SectionDots: View {
                 let isCurrent = i == current
                 Button { onPick(i) } label: {
                     Capsule()
-                        .fill(isCurrent ? Color.ink : Color.ink5)
+                        .fill(isCurrent ? Color.ink : quiet)
                         .frame(width: isCurrent ? Self.bar : Self.dot, height: Self.dot)
                         .padding(.horizontal, Self.reach)
                         .frame(height: Self.height)

@@ -6,9 +6,9 @@ Rules marked **(checked)** are enforced by `python3 scripts/design_check.py` in 
 
 ## Surfaces
 
-- **Surfaces separate by a grey fill step from `Theme`, never by a drop shadow or a stroke.** Raised keys keep only a faint shadow. The only strokes are `Theme.outline` on unsaved-word and AI-suggestion pills, and the faint hairline on the island search box.
+- **Surfaces separate by a grey fill step from `Theme`, never by a drop shadow or a stroke.** Raised keys keep only a faint shadow. Exception: word cards (deck, word page, search sheet) also cast a soft dark shadow, on top of the grey step. The only strokes are `Theme.outline` on unsaved-word and AI-suggestion pills, and the faint hairline on the island search box.
   Why: the user doesn't like drop shadows, and outlines read as UI-kit chrome.
-  <!-- 2026-11-20: "I don't like drop shadows particularly"; 2026-11-24: "reduce the drop shadow intensity from the raised buttons"; 2026-12-03: "Remove the stroked frame you have put around the motifs"; 2026-12-07/08: "remove stroke"; island surface "Black with a full hairline: 👎" -->
+  <!-- 2026-12-24, search sheet card: "give it a drop shadow because we are using drop shadow in a lot of places"; 2026-11-20: "I don't like drop shadows particularly"; 2026-11-24: "reduce the drop shadow intensity from the raised buttons"; 2026-12-03: "Remove the stroked frame you have put around the motifs"; 2026-12-07/08: "remove stroke"; island surface "Black with a full hairline: 👎" -->
 
 - **Buttons and pills are opaque, solid fills: nothing behind them shows through, and no gradients.** Tints go through `Theme.solidTint(_:opacity:darkOpacity:)`, never a raw `.opacity()` fill.
   Why: a translucent fill shifts with whatever moves behind it (a card, the fog), and a gradient on a control reads as a defect.
