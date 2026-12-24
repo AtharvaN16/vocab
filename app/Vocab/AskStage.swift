@@ -27,7 +27,7 @@ struct AskSource {
     var onAddKey: (() -> Void)? = nil
     var lesson = false
 
-    var islandWord: String { word?.text ?? subject ?? "" }
+    var islandWord: String { word?.title ?? subject.map(WordKey.title(ofToken:)) ?? "" }
 }
 
 extension EnvironmentValues {

@@ -102,8 +102,12 @@ struct AskView: View {
         return Self.openPresets
     }
 
+    private var subjectTitle: String? { subject.map(WordKey.title(ofToken:)) }
+    private var language: Language { word?.language ?? subject.map(WordKey.language(ofToken:)) ?? .english }
+    private var pillLanguage: Language { page.origin == nil ? language : .english }
+
     private func spelledOut(_ q: String) -> String {
-        guard let subject,
+        guard let subject = subjectTitle,
               let i = presets.firstIndex(of: q), i < Self.subjectPresets.count else { return q }
         return Self.subjectPresets[i].replacingOccurrences(of: "%@", with: "\u{201C}\(subject)\u{201D}")
     }
@@ -250,13 +254,13 @@ struct AskView: View {
                                     failureLine(failure)
                                         .transition(.blurFade)
                                 } else if !page.isEmpty {
-                                    PageAnswerView(page: page, base: pageBase, word: word?.text ?? subject ?? "",
+                                    PageAnswerView(page: page, base: pageBase, word: word?.text ?? subjectTitle ?? "",
                                                    actions: pageActions)
                                         .id(asked)
                                 } else if isFind, !candidates.isEmpty {
                                     candidateList
                                 } else if !tokens.isEmpty {
-                                    StreamingAnswer(tokens: tokens, highlight: word?.text ?? subject ?? "", pills: pillContext)
+                                    StreamingAnswer(tokens: tokens, highlight: word?.text ?? subjectTitle ?? "", pills: pillContext)
                                         .id(asked)
                                         .transaction { $0.animation = nil }
                                 } else if waiting && !clearBackground {
@@ -363,7 +367,7 @@ struct AskView: View {
         }
         .pageOverlay(item: job) { job in
             if job.tag.kind == .word {
-                SearchWordStage(pick: SearchPick(text: job.tag.payload), onAsk: nil,
+                SearchWordStage(pick: SearchPick(text: job.tag.payload, language: pillLanguage), onAsk: nil,
                                 onDone: {
                                     if pillStates[job.tag.id] == .generating { pillStates[job.tag.id] = nil }
                                     self.job = nil
@@ -455,7 +459,7 @@ struct AskView: View {
 
     private var presetList: some View {
         VStack(spacing: 26) {
-            if let subject { subjectHeading(subject) }
+            if let subjectTitle { subjectHeading(subjectTitle) }
             if lesson { lessonHeading }
             ForEach(Array(presets.enumerated()), id: \.element) { i, p in
                 let exit = exitMotion(for: i)
@@ -795,19 +799,19 @@ struct AskView: View {
     }
 
     private var pillContext: PillContext {
-        let inDeck = deckTexts.texts(for: deck)
+        let inDeck = deckTexts.texts(for: deck), language = pillLanguage
         return PillContext(
             state: { tag in
-                pillStates[tag.id] ?? (tag.kind == .word && inDeck.contains(tag.payload.lowercased()) ? .added : .new)
+                pillStates[tag.id] ?? (tag.kind == .word && inDeck.contains(WordKey.key(tag.payload, language)) ? .added : .new)
             },
             onTap: { tapPill($0) })
     }
 
     private var pageActions: PageActions {
-        let inDeck = deckTexts.texts(for: deck)
+        let inDeck = deckTexts.texts(for: deck), language = pillLanguage
         return PageActions(
             isAdded: { key in
-                pillStates[key] == .added || (key.hasPrefix("w:") && inDeck.contains(String(key.dropFirst(2))))
+                pillStates[key] == .added || (key.hasPrefix("w:") && inDeck.contains(WordKey.key(String(key.dropFirst(2)), language)))
             },
             canAddExamples: word != nil,
             addWord: { addWord($0) },
@@ -823,9 +827,10 @@ struct AskView: View {
         let key = PageActions.wordKey(text)
         guard pillStates[key] != .added else { return }
         pillStates[key] = .added
+        let language = pillLanguage
         Task {
             do {
-                let entry = try await Wiktionary.resolve(text)
+                let entry = try await Wiktionary.resolve(text, in: language)
                 let (added, inserted) = Word.findOrInsert(entry.headword, senses: entry.senses, in: context)
                 if inserted { added.details = entry.details }
                 try context.save()
@@ -927,9 +932,10 @@ struct AskView: View {
         let host = self.word
         let word = host?.text ?? "", facts = host?.facts ?? ""
         let senses = host?.senses ?? [], details = host?.details
-        let about = subject
+        let language = self.language
+        let about = subjectTitle.map(language.naming)
         let kind: PageKind = find ? .open : PageKind.of(q, aboutWord: host != nil || about != nil)
-        let term = host?.text ?? about ?? ""
+        let term = host?.text ?? subjectTitle ?? ""
         let saved = host?.origin
         let definitions = host?.shownSenses(tags: details?.senseTags).map(\.definition) ?? []
         answering = true
@@ -946,17 +952,17 @@ struct AskView: View {
                     let text = "ORIGIN: \(saved.text)\nSAME ROOT: \(saved.relatives.joined(separator: ", "))"
                     source = AsyncThrowingStream { $0.yield(text); $0.finish() }
                 } else if kind == .origin {
-                    source = explainer.respond(instructions: OriginPrompt.instructions,
-                                               prompt: OriginPrompt.user(word: term, definitions: definitions,
+                    source = explainer.respond(instructions: OriginPrompt.instructions(for: language),
+                                               prompt: OriginPrompt.user(word: language.naming(term), definitions: definitions,
                                                                          etymology: details?.etymology))
                 } else if host != nil, explainer is TemplateExplainer {
                     source = await TemplateAnswers.stream(explainer, word: word, facts: facts, senses: senses,
-                                                          details: details, question: q)
+                                                          details: details, question: q, language: language)
                 } else if host != nil {
-                    source = explainer.respond(instructions: PagePrompt.instructions(kind),
-                                               prompt: TutorPrompt.user(word: word, facts: facts, question: q))
+                    source = explainer.respond(instructions: PagePrompt.instructions(kind, language: language),
+                                               prompt: TutorPrompt.user(word: language.naming(word), facts: facts, question: q))
                 } else {
-                    source = explainer.respond(instructions: PagePrompt.instructions(kind, grounded: false),
+                    source = explainer.respond(instructions: PagePrompt.instructions(kind, grounded: false, language: language),
                                                prompt: GeneralPrompt.user(question: q, previous: previous, about: about))
                 }
                 @MainActor func parsed(_ text: String, complete: Bool) -> PageAnswer {
@@ -1553,7 +1559,7 @@ private final class DeckTexts {
     func texts(for deck: [Word]) -> Set<String> {
         if !built || deck.count != words.count || zip(deck, words).contains(where: { $0 !== $1 }) {
             words = deck
-            texts = Set(deck.map { $0.text.lowercased() })
+            texts = Set(deck.map(\.key))
             built = true
         }
         return texts
@@ -1593,6 +1599,6 @@ struct AskPanel: View, Equatable {
                 onSettled: onSettled, onAddKey: onAddKey,
                 onFocus: onFocus, minimumWait: minimumWait, underlap: underlap, underEdge: underEdge,
                 lesson: lesson)
-            .id(word?.text ?? subject.map { "about:" + $0 } ?? "")
+            .id(word?.token ?? subject.map { "about:" + $0 } ?? "")
     }
 }

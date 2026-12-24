@@ -199,6 +199,13 @@ nonisolated enum PagePrompt {
     If you are unsure of a fact about the word, say so rather than guess. Keep the whole reply under 150 words.
     """
 
+    static func instructions(_ kind: PageKind, grounded: Bool = true, language: Language) -> String {
+        let base = instructions(kind, grounded: grounded)
+        guard language.isForeign else { return base }
+        return base.replacingOccurrences(of: "bring precise, literary words into their active vocabulary", with: language.revising)
+            + "\n" + language.voice + (kind == .quiz ? " The quiz is the exception: write its sentences and options in \(language.name) with no translation, and the M: line in English." : "")
+    }
+
     static func instructions(_ kind: PageKind, grounded: Bool = true) -> String {
         if kind == .open { return open }
         let task: String = switch kind {

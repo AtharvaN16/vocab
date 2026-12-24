@@ -141,6 +141,9 @@ enum SenseRanker {
     private static let formOfWording = try! Regex(
         #"(?i)^(present participle|past participle|simple past|plural|third-person|comparative|superlative|alternative (form|spelling)|obsolete (form|spelling)|archaic (form|spelling)|misspelling|abbreviation|initialism)\b.*\bof\b"#)
 
+    private static let inflectionWording = try! Regex(
+        #"(?i)^(inflection of\b|(first|second|third)(/(first|second|third))*-person\b.*\b(singular|plural)\b)"#)
+
     static let narrow: Set<String> = [
         "slang", "fandom", "internet", "dialectal", "dialect", "regional", "eye dialect",
         "bermuda", "mle", "aave", "scouse", "geordie", "cockney", "appalachia", "northern england",
@@ -150,7 +153,7 @@ enum SenseRanker {
 
     static func isOwnMeaning(_ sense: Sense, tags: [SenseTag]?) -> Bool {
         guard sense.formOf == nil, !noisePOS.contains(sense.partOfSpeech.lowercased()),
-              !isOutOfUse(sense, tags: tags) else { return false }
+              !isOutOfUse(sense, tags: tags), !sense.definition.contains(inflectionWording) else { return false }
         guard let labels = bestTag(for: sense, in: tags)?.labels else { return true }
         return !labels.contains { l in
             narrow.contains(l) || l.contains("in combination") || l.contains("in the form")
@@ -160,7 +163,7 @@ enum SenseRanker {
     private static func isNoise(_ sense: Sense) -> Bool {
         if noisePOS.contains(sense.partOfSpeech.lowercased()) { return true }
         if let f = sense.formOf, f.kind != .other { return true }
-        return sense.definition.contains(formOfWording)
+        return sense.definition.contains(formOfWording) || sense.definition.contains(inflectionWording)
     }
 
     static func bestTag(for sense: Sense, in tags: [SenseTag]?) -> SenseTag? {

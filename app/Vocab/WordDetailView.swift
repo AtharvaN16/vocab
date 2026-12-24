@@ -164,7 +164,7 @@ struct WordDetailView: View {
         .sensoryFeedback(.error, trigger: failCount)
         .fullScreenCover(item: $openWord) { w in
             WordDetailView(word: w, onAsk: onAsk)
-                .navigationTransition(.zoom(sourceID: w.text, in: pillZoom))
+                .navigationTransition(.zoom(sourceID: w.token, in: pillZoom))
         }
         .pageOverlay(item: stagePick) { pick in
             let kind = stageKind
@@ -182,11 +182,11 @@ struct WordDetailView: View {
         .bottomSheet(item: $collecting, size: .tall) { AddToCollectionView(word: $0) }
         .interactiveDismissDisabled(editing)
         .task { await loadDetails() }
-        .onAppear { MeaningSorter.open.insert(word.text.lowercased()) }
+        .onAppear { MeaningSorter.open.insert(word.key) }
         .onDisappear {
-            MeaningSorter.open.remove(word.text.lowercased())
+            MeaningSorter.open.remove(word.key)
             guard !(word.curated?.guessedExamples.isEmpty ?? true) else { return }
-            MeaningSorter.enqueue(word.text)
+            MeaningSorter.enqueue(word.key)
             Task { await MeaningSorter.sweep(context) }
         }
         #if DEBUG
@@ -469,7 +469,7 @@ struct WordDetailView: View {
     }
     #endif
 
-    private var displayWord: String { word.text.capitalizedFirst }
+    private var displayWord: String { word.title.capitalizedFirst }
 
     private func header(_ respell: Respelling?) -> some View {
         VStack(alignment: .leading, spacing: Self.respellGap) {
@@ -526,7 +526,7 @@ struct WordDetailView: View {
 
     private var respell: Respelling? {
         let accent = SpeechAccent.current
-        guard let ipa = (details ?? word.details)?.ipa(for: accent) else { return nil }
+        guard !word.language.isForeign, let ipa = (details ?? word.details)?.ipa(for: accent) else { return nil }
         return Pronunciation.respell(ipa, accent: accent)
     }
 
@@ -538,7 +538,7 @@ struct WordDetailView: View {
     private func pronounce() {
         sayRun += 1
         let run = sayRun
-        Speaker.say(word.text, onStart: {
+        Speaker.say(word.title, in: word.language, onStart: {
             guard run == sayRun else { return }
             sayShown = true
             playing = true
@@ -605,7 +605,7 @@ struct WordDetailView: View {
     private var chunks: [Chunk] {
         let senses = word.shownSenses(tags: pageTags)
         var out: [Chunk] = []
-        out.append(Chunk(id: Chunk.meaningID, title: senses.count == 1 || usesStack ? "Definition" : "Definitions",
+        out.append(Chunk(id: Chunk.meaningID, title: senses.count == 1 || (usesStack && !listsMeanings) ? "Definition" : "Definitions",
                          kind: .definitions(senses.map(\.definition))))
         let examples: [(index: Int?, text: String)]
         if let c = word.curated {
@@ -805,7 +805,7 @@ struct WordDetailView: View {
 
     private func exampleLine(_ text: String) -> some View {
         let quoted = "“\(text.capitalizedFirst)”"
-        return Self.highlighting(word.text, in: quoted)
+        return Self.highlighting(word.text, in: quoted, language: word.language)
             .font(Theme.detailDefinitionFont)
             .tracking(Theme.definitionTracking)
             .foregroundStyle(.inkBody)
@@ -813,8 +813,8 @@ struct WordDetailView: View {
             .textRenderer(streamed(quoted) ?? WordHighlight(fill: Theme.highlight))
     }
 
-    static func highlighting(_ word: String, in sentence: String) -> Text {
-        guard let regex = WordForms.regex(for: word) else { return Text(verbatim: sentence) }
+    static func highlighting(_ word: String, in sentence: String, language: Language = .english) -> Text {
+        guard let regex = WordForms.regex(for: word, in: language) else { return Text(verbatim: sentence) }
         var out = Text(verbatim: "")
         var last = sentence.startIndex
         let ns = sentence as NSString
@@ -835,7 +835,7 @@ struct WordDetailView: View {
     }
 
     private func pills(_ words: [String], kind: Relation?, emptyNote: Bool = true) -> some View {
-        let byText = savedByText
+        let byText = saved(in: language(of: kind))
         let hasPills = !words.isEmpty
             || (editing && kind.map { !(suggested[$0] ?? []).isEmpty || entering == $0 } == true)
         return VStack(alignment: .leading, spacing: 16) {
@@ -855,7 +855,7 @@ struct WordDetailView: View {
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(PressStyle(pressedScale: 0.97, anchor: .leading))
-                        .matchedTransitionSource(id: target.text, in: pillZoom) {
+                        .matchedTransitionSource(id: target.token, in: pillZoom) {
                             $0.background(Theme.quietControl).clipShape(RoundedRectangle(cornerRadius: BigPill.height / 2))
                         }
                         .accessibilityHint("Opens \(target.text)")
@@ -868,7 +868,7 @@ struct WordDetailView: View {
                             settle(w)
                         } onTap: {
                             stageKind = kind
-                            stagePick = SearchPick(text: w)
+                            stagePick = SearchPick(text: w, language: language(of: kind))
                         }
                         .transition(swap)
                     }
@@ -1166,7 +1166,7 @@ struct WordDetailView: View {
     }
 
     private func redoText(_ target: (example: Bool, text: String, meaning: String?)) -> Text {
-        target.example ? Self.highlighting(word.text, in: "“\(target.text.capitalizedFirst)”")
+        target.example ? Self.highlighting(word.text, in: "“\(target.text.capitalizedFirst)”", language: word.language)
                        : Text(target.text.capitalizedFirst)
     }
 
@@ -1324,8 +1324,8 @@ struct WordDetailView: View {
         let token = redoToken
         let tapped = Date.now
         redoJobs[id] = RedoJob(style: style, token: token, started: tapped)
-        let instructions = RedoPrompt.instructions(example: target.example)
-        let prompt = RedoPrompt.user(word: word.text, text: target.text, style: style, custom: custom,
+        let instructions = RedoPrompt.instructions(example: target.example, language: word.language)
+        let prompt = RedoPrompt.user(word: word.language.naming(word.text), text: target.text, style: style, custom: custom,
                                      meaning: target.meaning, example: target.example)
         Task { @MainActor in
             var text = ""
@@ -1487,7 +1487,7 @@ struct WordDetailView: View {
                         if !group.examples.isEmpty {
                             ReorderList(items: group.examples, quiet: focusing, focus: rewriting ?? redoing, grips: false,
                                         dragging: $reordering, onMove: { _, _ in }) { ex in
-                                let quote = Self.highlighting(word.text, in: "“\(ex.text.capitalizedFirst)”")
+                                let quote = Self.highlighting(word.text, in: "“\(ex.text.capitalizedFirst)”", language: word.language)
                                 editRow(ex.id, quote, hangs: hangs, sub: nested, grip: false,
                                         current: ex.text, remove: "Remove example",
                                         onRemove: {
@@ -1718,16 +1718,16 @@ struct WordDetailView: View {
         }
         guard !(explainer is TemplateExplainer) else { return fail() }
         if target == .usage { return generateExamples(with: explainer, only: slot, fail: fail) }
-        let term = word.text
+        let term = word.text, language = word.language, named = language.naming(term)
         let definitions = editList.senses.map(\.definition)
         let synonyms = details?.synonyms ?? [], antonyms = details?.antonyms ?? []
         let (instructions, prompt): (String, String) = switch target {
-        case .definitions: (DefinitionPrompt.instructions, DefinitionPrompt.user(word: term, existing: definitions))
+        case .definitions: (DefinitionPrompt.instructions(for: language), DefinitionPrompt.user(word: named, existing: definitions))
         case .usage: ("", "")
-        case .synonyms: (RelatedPrompt.instructions, RelatedPrompt.user(word: term, opposite: false, existing: synonyms))
-        case .antonyms: (RelatedPrompt.instructions, RelatedPrompt.user(word: term, opposite: true, existing: antonyms))
-        case .origin: (retell ? OriginPrompt.retellInstructions : OriginPrompt.instructions,
-                       OriginPrompt.user(word: term, definitions: definitions, etymology: details?.etymology))
+        case .synonyms: (RelatedPrompt.instructions(for: language), RelatedPrompt.user(word: named, opposite: false, existing: synonyms))
+        case .antonyms: (RelatedPrompt.instructions(for: language), RelatedPrompt.user(word: named, opposite: true, existing: antonyms))
+        case .origin: (OriginPrompt.instructions(for: language, retell: retell),
+                       OriginPrompt.user(word: named, definitions: definitions, etymology: details?.etymology))
         }
         glowTargets.insert(target)
         withAnimation(.strongEaseOut(0.2)) { ai[target] = .working }
@@ -1781,16 +1781,16 @@ struct WordDetailView: View {
     }
 
     private func generateExamples(with explainer: any Explainer, only: ExampleSlot?, fail: @escaping () -> Void) {
-        let term = word.text
+        let term = word.text, language = word.language
         let start = editList
         let existing = start.examples.map(\.text)
         exampleSlot = only
         let jobs = (only.map { [$0] } ?? ExampleSlots.pick(start)).map { slot in
             let meaning = slot.senseID.flatMap { id in start.senses.first { $0.id == id }?.definition }
             let others = start.senses.filter { $0.id != slot.senseID }.map(\.definition)
-            let prompt = ExamplePrompt.user(word: term, meaning: meaning, otherMeanings: others,
+            let prompt = ExamplePrompt.user(word: language.naming(term), meaning: meaning, otherMeanings: others,
                                             existing: existing, count: slot.count)
-            return (slot: slot, stream: explainer.respond(instructions: ExamplePrompt.instructions, prompt: prompt))
+            return (slot: slot, stream: explainer.respond(instructions: ExamplePrompt.instructions(for: language), prompt: prompt))
         }
         glowTargets.insert(.usage)
         withAnimation(.strongEaseOut(0.2)) { ai[.usage] = .working }
@@ -1811,7 +1811,8 @@ struct WordDetailView: View {
             }
             await AIPacing.holdMinimum(since: asked)
             let results = zip(jobs, replies).map { job, text in
-                (slot: job.slot, sentences: ExamplePrompt.parse(text, word: term, existing: existing, count: job.slot.count))
+                (slot: job.slot, sentences: ExamplePrompt.parse(text, word: term, existing: existing, count: job.slot.count,
+                                                                 language: language))
             }
             let new = ExampleSlots.assemble(results, into: editList)
             guard !new.isEmpty else { return fail() }
@@ -1978,9 +1979,11 @@ struct WordDetailView: View {
         .onChange(of: ai.values.contains(.working)) { _, working in trackGlow(working) }
     }
 
+    private var listsMeanings: Bool { word.language.isForeign }
+
     private func meaningCount(_ chunk: Chunk) -> Int {
         switch chunk.kind {
-        case .definitions(let defs): defs.count
+        case .definitions(let defs): listsMeanings ? min(1, defs.count) : defs.count
         case .usage(let examples, _): examples.count
         case .related, .origin: 0
         }
@@ -2218,9 +2221,14 @@ struct WordDetailView: View {
         }
     }
 
-    private var savedByText: [String: Word] {
-        Dictionary(saved.map { ($0.text.lowercased(), $0) }, uniquingKeysWith: { a, _ in a })
+    private var savedByText: [String: Word] { saved(in: word.language) }
+
+    private func saved(in language: Language) -> [String: Word] {
+        Dictionary(saved.filter { $0.language == language }.map { ($0.text.lowercased(), $0) },
+                   uniquingKeysWith: { a, _ in a })
     }
+
+    private func language(of kind: Relation?) -> Language { kind == .roots ? .english : word.language }
 
     private func top(_ words: [String], saved: [String: Word], always: Set<String> = []) -> [String] {
         let me = word.text.lowercased()
@@ -2238,7 +2246,7 @@ struct WordDetailView: View {
     private var namedBy: (synonyms: [String], antonyms: [String]) {
         let me = word.text.lowercased()
         var syn: [String] = [], ant: [String] = []
-        for other in saved where other.text.lowercased() != me {
+        for other in saved where other.language == word.language && other.text.lowercased() != me {
             guard let d = other.details else { continue }
             if d.synonyms.contains(where: { $0.lowercased() == me }) { syn.append(other.text) }
             if d.antonyms.contains(where: { $0.lowercased() == me }) { ant.append(other.text) }
@@ -2336,7 +2344,7 @@ struct WordDetailView: View {
     }
 
     private func settle(_ w: String) {
-        guard folded.contains(w), savedByText[w.lowercased()] != nil else { return }
+        guard folded.contains(w), saved.contains(where: { $0.text.lowercased() == w.lowercased() }) else { return }
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
@@ -2352,7 +2360,7 @@ struct WordDetailView: View {
         toaster.show("Word added")
         Task {
             do {
-                let entry = try await Wiktionary.resolve(text)
+                let entry = try await Wiktionary.resolve(text, in: language(of: kind))
                 commit(text, as: entry.headword, kind: kind, senses: entry.senses, details: entry.details)
             } catch {
                 withAnimation(Self.change) {
@@ -2390,7 +2398,7 @@ struct WordDetailView: View {
 
     private func commit(_ pill: String, as target: String, kind: Relation?, senses: [Sense],
                         details new: WordDetails?) {
-        let existing = Word.find(target, in: context)
+        let existing = Word.find(target, language: language(of: kind), in: context)
         let added = existing ?? Word(text: target, senses: senses)
         if existing == nil, let new { added.details = new }
         withAnimation(Self.change) {
@@ -2439,7 +2447,7 @@ struct WordDetailView: View {
         details = word.details
         detailsLoading = true
         defer { detailsLoading = false }
-        guard let fetched = try? await Wiktionary.details(for: word.text) else {
+        guard let fetched = try? await Wiktionary.details(for: word.text, in: word.language) else {
             withAnimation(Self.change) { detailsLoading = false }
             return
         }

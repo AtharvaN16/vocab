@@ -9,9 +9,16 @@ struct WordFan: Identifiable, Equatable {
     let keyX: CGFloat
     let pill: CGRect?
     var words: [String]
+    var names: [String: String] = [:]
     var current: Int
     var shown = true
     var picked: Int?
+
+    static func names(of words: [Word]) -> [String: String] {
+        var names: [String: String] = [:]
+        for word in words where word.language.isForeign { names[word.token] = word.title }
+        return names
+    }
 }
 
 @Observable @MainActor
@@ -143,18 +150,22 @@ struct WordFanOverlay: View {
         self.refresh = refresh
         self.deleted = deleted
         _scroll = State(initialValue: FanScroll(ScrollPosition(id: fan.current, anchor: UnitPoint(x: 0, y: 0.55))))
-        _results = State(initialValue: Self.match(fan.words, ""))
+        _results = State(initialValue: Self.match(fan.words, "", names: fan.names))
     }
 
-    private static func match(_ words: [String], _ q: String) -> FanResults {
+    private static func match(_ words: [String], _ q: String, names: [String: String]) -> FanResults {
         guard !q.isEmpty else {
             let all = Array(words.indices)
             return FanResults(shown: all, display: all, slot: nil)
         }
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
         var starts: [Int] = [], rest: [Int] = []
-        for i in words.indices where words[i].range(of: q, options: options) != nil {
-            if words[i].range(of: q, options: options.union(.anchored)) != nil { starts.append(i) } else { rest.append(i) }
+        for i in words.indices {
+            let title = WordKey.title(ofToken: words[i])
+            let named = names[words[i]] ?? title
+            guard named.range(of: q, options: options) != nil else { continue }
+            if title.range(of: q, options: options.union(.anchored)) != nil
+                || named.range(of: q, options: options.union(.anchored)) != nil { starts.append(i) } else { rest.append(i) }
         }
         let shown = starts + rest
         let display = Array(shown.reversed())
@@ -260,10 +271,10 @@ struct WordFanOverlay: View {
         .onChange(of: touch.focusRequests) { focusField() }
         .onChange(of: fan.words) {
             if !pending { order = nil }
-            results = Self.match(words, trimmed)
+            results = Self.match(words, trimmed, names: fan.names)
         }
         .onChange(of: trimmed) { _, q in
-            results = Self.match(words, q)
+            results = Self.match(words, q, names: fan.names)
             touch.hovered = nil
             if q.isEmpty { scroll.position.scrollTo(id: current, anchor: UnitPoint(x: 0, y: 0.55)) }
             else { scroll.position.scrollTo(edge: .bottom) }
@@ -592,7 +603,7 @@ struct WordFanOverlay: View {
 
     private func list(first: Int?, height: CGFloat) -> some View {
         FanList(scroll: scroll, geo: geo, choosing: choosing, reorder: reorder,
-                rows: FanListRows(words: words, results: results, first: first, current: current,
+                rows: FanListRows(words: words, names: fan.names, results: results, first: first, current: current,
                                   picked: fan.picked, choosing: choosing, visible: visible,
                                   searching: !trimmed.isEmpty, slot: slot, handles: handles, height: height,
                                   below: Int(height * 0.45 / Self.rowHeight), touch: touch, reorder: reorder,
@@ -673,6 +684,7 @@ private struct FanList: View {
 
 private struct FanListRows: View, Equatable {
     let words: [String]
+    let names: [String: String]
     let results: FanResults
     let first: Int?
     let current: Int
@@ -699,7 +711,7 @@ private struct FanListRows: View, Equatable {
     private static let edge: CGFloat = 24
 
     static func == (a: FanListRows, b: FanListRows) -> Bool {
-        a.words == b.words && a.results.display == b.results.display && a.first == b.first
+        a.words == b.words && a.names == b.names && a.results.display == b.results.display && a.first == b.first
             && a.current == b.current && a.picked == b.picked && a.choosing == b.choosing && a.visible == b.visible
             && a.searching == b.searching && a.slot == b.slot && a.handles == b.handles && a.height == b.height && a.below == b.below
             && a.touch === b.touch && a.reorder === b.reorder
@@ -734,7 +746,7 @@ private struct FanListRows: View, Equatable {
         let choosing = choosing
         let lift = lift
         let move = move
-        return FanRowSlot(j: j, text: words[j].capitalizedFirst, touch: touch, reorder: reorder, picked: picked,
+        return FanRowSlot(j: j, text: (names[words[j]] ?? WordKey.title(ofToken: words[j])).capitalizedFirst, touch: touch, reorder: reorder, picked: picked,
                           rest: picked == nil && (searching ? j == first : j == current),
                           on: on, shown: on || reduceMotion, delay: reduceMotion ? 0 : delay,
                           exit: picked == nil ? 0.18 : 0.12, current: j == current, slot: slot, handle: handles,

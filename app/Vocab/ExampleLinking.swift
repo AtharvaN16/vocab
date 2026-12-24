@@ -26,11 +26,53 @@ nonisolated enum WordForms {
         return cache
     }()
 
-    static func regex(for word: String) -> NSRegularExpression? {
-        if let hit = compiled.object(forKey: word as NSString) { return hit }
-        guard let regex = compile(word) else { return nil }
-        compiled.setObject(regex, forKey: word as NSString)
+    static func regex(for word: String, in language: Language = .english) -> NSRegularExpression? {
+        let key = WordKey.token(word, language) as NSString
+        if let hit = compiled.object(forKey: key) { return hit }
+        guard let regex = language.isForeign ? compile(word, language) : compile(word) else { return nil }
+        compiled.setObject(regex, forKey: key)
         return regex
+    }
+
+    private static func compile(_ word: String, _ language: Language) -> NSRegularExpression? {
+        let tokens = word.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !tokens.isEmpty else { return nil }
+        let body = tokens.map { language == .korean ? hangul($0) : romance($0, language) }.joined(separator: "\\s+")
+        let edge = language == .korean ? "(?<![가-힣])" : "(?<![\\p{L}\\p{M}])"
+        let end = language == .korean ? "" : "(?![\\p{L}\\p{M}])"
+        return try? NSRegularExpression(pattern: edge + body + end, options: .caseInsensitive)
+    }
+
+    private static let accents: [Character: String] = [
+        "a": "[aáàâä]", "e": "[eéèêë]", "i": "[iíìîï]", "o": "[oóòôö]", "u": "[uúùûü]", "c": "[cç]", "n": "[nñ]",
+    ]
+
+    private static func romance(_ word: String, _ language: Language) -> String {
+        let cut = word.count >= 6 ? 2 : word.count >= 4 ? 1 : 0
+        let stem = word.folding(options: .diacriticInsensitive, locale: nil).dropLast(cut)
+        var out = ""
+        for (i, c) in stem.enumerated() {
+            if i == stem.count - 1, c == "z" { out += "[zc]"; continue }
+            if language == .spanish, i > 0, c == "o" { out += "(?:[oó]|ue|ué)"; continue }
+            if language == .spanish, i > 0, c == "e" { out += "(?:[eéií]|ie|ié)"; continue }
+            out += accents[c] ?? NSRegularExpression.escapedPattern(for: String(c)).replacingOccurrences(of: "'", with: "['’]")
+        }
+        return out + (cut == 0 ? "(?:e?s|x)?" : "\\p{L}{0,6}")
+    }
+
+    private static func hangul(_ word: String) -> String {
+        guard word.count > 1, word.hasSuffix("다"), let last = word.dropLast().last,
+              let code = last.unicodeScalars.first?.value, (0xAC00...0xD7A3).contains(code) else {
+            return NSRegularExpression.escapedPattern(for: word)
+        }
+        let vowel = (code - 0xAC00) % 588 / 28, lead = (code - 0xAC00) / 588
+        let contracted: [UInt32: UInt32] = [0: 1, 8: 9, 13: 14, 18: 4, 20: 6]
+        let spans = [vowel, contracted[vowel]].compactMap { $0 }.map { v -> String in
+            let first = 0xAC00 + lead * 588 + v * 28
+            return "\(Character(UnicodeScalar(first)!))-\(Character(UnicodeScalar(first + 27)!))"
+        }
+        let stem = NSRegularExpression.escapedPattern(for: String(word.dropLast(2)))
+        return stem + "[" + spans.joined() + "][가-힣]*"
     }
 
     private static func compile(_ word: String) -> NSRegularExpression? {
@@ -80,8 +122,8 @@ nonisolated enum WordForms {
         return forms
     }
 
-    static func contains(_ word: String, in sentence: String) -> Bool {
-        guard let regex = regex(for: word) else { return false }
+    static func contains(_ word: String, in sentence: String, language: Language = .english) -> Bool {
+        guard let regex = regex(for: word, in: language) else { return false }
         return regex.firstMatch(in: sentence, range: NSRange(location: 0, length: (sentence as NSString).length)) != nil
     }
 }
@@ -123,6 +165,17 @@ nonisolated enum ExampleSlots {
 }
 
 nonisolated enum ExamplePrompt {
+    static func instructions(for language: Language) -> String {
+        guard language.isForeign else { return instructions }
+        return """
+        You write natural \(language.name) example sentences that show how a \(language.name) word is used, \
+        for an English speaker who is learning \(language.name). Each sentence is under 16 words, in everyday \
+        \(language.name), uses the word exactly once in the meaning you are given, and may change its form to \
+        fit the grammar. One sentence per line, with no translation, no quotation marks, no letters or \
+        numbering, no preamble.
+        """
+    }
+
     static let instructions = """
     You write natural example sentences that show how a word is used, for a fluent, native \
     English speaker. Each sentence is under 22 words, uses the word exactly once in the meaning \
@@ -143,7 +196,7 @@ nonisolated enum ExamplePrompt {
         return p
     }
 
-    static func parse(_ text: String, word: String, existing: [String], count: Int) -> [String] {
+    static func parse(_ text: String, word: String, existing: [String], count: Int, language: Language = .english) -> [String] {
         var seen = Set(existing.map(ExampleSlots.key))
         var out: [String] = []
         for raw in text.components(separatedBy: .newlines) {
@@ -151,7 +204,7 @@ nonisolated enum ExamplePrompt {
             line = line.replacingOccurrences(of: #"^([-•*]|\d+[.)])\s*"#, with: "", options: .regularExpression)
             line = line.replacingOccurrences(of: #"^\([a-zA-Z]\)\s*"#, with: "", options: .regularExpression)
             line = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"“”'")).trimmingCharacters(in: .whitespaces)
-            guard line.count > 8, !line.hasSuffix(":"), WordForms.contains(word, in: line),
+            guard line.count > (language == .korean ? 4 : 8), !line.hasSuffix(":"), WordForms.contains(word, in: line, language: language),
                   seen.insert(ExampleSlots.key(line)).inserted else { continue }
             out.append(line)
             if out.count == count { break }

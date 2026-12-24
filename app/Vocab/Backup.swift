@@ -37,6 +37,8 @@ nonisolated struct WordBackup: Codable, Equatable {
     var mnemonic: String?
     var links: [String]
     var study: StudyBackup
+
+    var key: String { WordKey.key(text, senses.first?.language ?? .english) }
 }
 
 nonisolated struct StudyBackup: Codable, Equatable {
@@ -74,7 +76,7 @@ enum BackupCodec {
             collections: collections.map { c in
                 CollectionBackup(name: c.name, isFavorites: c.isFavorites, createdAt: c.createdAt, order: c.order,
                                  colorKey: c.colorKey, sortKey: c.sortKey, wordOrder: c.wordOrder,
-                                 words: c.words.sorted { $0.createdAt < $1.createdAt }.map(\.text))
+                                 words: c.words.sorted { $0.createdAt < $1.createdAt }.map(\.token))
             },
             words: words.map(backup))
     }
@@ -86,7 +88,7 @@ enum BackupCodec {
             senses: (try? JSONDecoder().decode([Sense].self, from: w.sensesData)) ?? [],
             details: w.details, curated: w.curated, origin: w.origin,
             quiz: quiz.isEmpty ? nil : quiz, mnemonic: w.mnemonic,
-            links: w.linksOut.map(\.text),
+            links: w.linksOut.map(\.token),
             study: StudyBackup(stability: w.stability, difficulty: w.difficulty, due: w.due,
                                lastReview: w.lastReview, reps: w.reps, lapses: w.lapses))
     }
@@ -147,14 +149,14 @@ enum BackupImporter {
     static func apply(_ backup: VocabBackup, to context: ModelContext) throws -> ImportResult {
         var index: [String: Word] = [:]
         for w in try context.fetch(FetchDescriptor<Word>()) {
-            let key = w.text.lowercased()
+            let key = w.key
             if let kept = index[key], WordMerge.older(kept, w) { continue }
             index[key] = w
         }
         let wasEmpty = index.isEmpty
         var added = Set<String>(), changed = Set<String>()
         for b in backup.words {
-            let key = b.text.lowercased()
+            let key = b.key
             if let existing = index[key] {
                 if WordMerge.take(b, into: existing) { changed.insert(key) }
             } else {
@@ -163,9 +165,9 @@ enum BackupImporter {
             }
         }
         for b in backup.words {
-            guard let w = index[b.text.lowercased()] else { continue }
+            guard let w = index[b.key] else { continue }
             for target in b.links {
-                if let other = index[target.lowercased()], WordMerge.link(w, other) { changed.insert(w.text.lowercased()) }
+                if let other = index[target.lowercased()], WordMerge.link(w, other) { changed.insert(w.key) }
             }
         }
         var collections = try context.fetch(FetchDescriptor<WordCollection>())

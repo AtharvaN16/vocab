@@ -7,11 +7,13 @@ struct IslandGeometry: Equatable {
     var hasIsland: Bool
     var contentTop: CGFloat
     var restHidden = true
+    var splitDrop: CGFloat = 0
 
     static let bottomRadius: CGFloat = 32
     static let headerHeight: CGFloat = 44
     static let headerBottom: CGFloat = 8
     static let edgeInset: CGFloat = 12
+    static let boxInset: CGFloat = 8
     static let revealScale: (start: CGFloat, end: CGFloat) = (0.6, 0.9)
 
     static var fakeIsland: Bool {
@@ -33,6 +35,7 @@ struct IslandGeometry: Equatable {
         let window = KeyWindow.metrics
         return make(size: window.size, insets: window.insets)
     }
+    var boxTop: CGFloat { contentTop + Self.headerHeight + 12 }
     var parkTravel: CGFloat { max(1, open.height - parkedHeight) }
     var parkInset: CGFloat { max(0, Self.cardInset - open.minX) }
     var parkedSpan: ClosedRange<CGFloat> { (open.minX + parkInset)...(open.maxX - parkInset) }
@@ -64,11 +67,13 @@ struct IslandGeometry: Equatable {
         let inset: CGFloat = 8
         let pill = CGSize(width: 126, height: 37)
         let height = min(440, size.height * 0.53)
+        let keyboardTop = size.height - (insets.bottom > 0 ? 336 : 260)
+        let drop = max(0, inset + height + 67 - keyboardTop)
         if insets.top >= 51 || IslandGeometry.fakeIsland {
             let rest = CGRect(x: (size.width - pill.width) / 2, y: 11, width: pill.width, height: pill.height)
             let open = CGRect(x: inset, y: inset, width: size.width - inset * 2, height: height)
             return IslandGeometry(rest: rest, open: open, topRadius: 46, hasIsland: true,
-                                  contentTop: rest.maxY - open.minY + 8)
+                                  contentTop: rest.maxY - open.minY + 8, splitDrop: drop)
         }
         let notchBottom: CGFloat = insets.top > 24 ? 32 : insets.top
         let top = notchBottom + 10
@@ -79,7 +84,7 @@ struct IslandGeometry: Equatable {
             ? CGRect(x: (size.width - tuck.width) / 2, y: 3, width: tuck.width, height: tuck.height)
             : CGRect(x: (size.width - pill.width) / 2, y: 11, width: pill.width, height: pill.height)
         return IslandGeometry(rest: rest, open: open, topRadius: bottomRadius, hasIsland: false, contentTop: 12,
-                              restHidden: hasNotch)
+                              restHidden: hasNotch, splitDrop: drop)
     }
 }
 
@@ -181,6 +186,7 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
     @State private var panelIn: CGFloat = 1
     @State private var entryRun = 0
     @State private var awaitingKeyboard = false
+    @State private var halves = Halves()
     @AppStorage("islandSurface") private var surfaceRaw = IslandSurface.grain.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -242,7 +248,7 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
         ZStack(alignment: .topLeading) {
             Color.clear
                 .contentShape(Rectangle())
-                .onTapGesture { isPresented = false }
+                .onTapGesture(perform: tapAway)
                 .accessibilityHidden(true)
 
             Theme.page
@@ -265,16 +271,16 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
                         isPresented = false
                     }
                         .equatable()
-                        .modifier(IslandMorph(progress: reduceMotion ? 1 : progress, park: park, geometry: g,
-                                              closing: closing,
-                                              surface: IslandSurface(rawValue: surfaceRaw) ?? .grainHairline))
+                        .modifier(IslandBody(halves: halves, progress: reduceMotion ? 1 : progress, park: park,
+                                             geometry: g, closing: closing,
+                                             surface: IslandSurface(rawValue: surfaceRaw) ?? .grainHairline))
+                        .environment(halves)
                         .opacity(reduceMotion ? Double(progress) : 1)
                         .ignoresSafeArea(.keyboard)
 
-                    IslandKey(progress: progress, park: park, geometry: g, reduceMotion: reduceMotion) {
-                        isPresented = false
-                    }
-                    .allowsHitTesting(!parked && !closing)
+                    IslandKey(progress: progress, park: park, geometry: g, reduceMotion: reduceMotion, close: tapAway)
+                        .modifier(Hushed(halves: halves))
+                        .allowsHitTesting(!parked && !closing)
                     } card: {
                         parkedCard()
                             .frame(width: deckCard.width, height: deckCard.height)
@@ -302,6 +308,11 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
         }
         .allowsHitTesting(!closing)
         .ignoresSafeArea(.container)
+    }
+
+    private func tapAway() {
+        if halves.listing { return halves.list(false, reduceMotion: reduceMotion) }
+        isPresented = false
     }
 
     private var askSource: AskSource {
@@ -430,6 +441,7 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
             dragStart = nil
             closing = false
             mounted = true
+            halves.asking = parked
             awaitingKeyboard = true
         }
         let run = generation
@@ -453,6 +465,7 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
     private func dismiss() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         awaitingKeyboard = false
+        halves.list(false, reduceMotion: reduceMotion)
         generation += 1
         let run = generation
         if closesInstantly || homing {
@@ -504,24 +517,76 @@ private struct PanelSlot<Panel: View>: View, Equatable {
     }
 }
 
+struct Hushed: ViewModifier {
+    let halves: Halves
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(halves.listing ? 0.3 : 1)
+            .blur(radius: halves.listing && !reduceMotion ? 8 : 0)
+    }
+}
+
+private struct IslandBody: ViewModifier {
+    let halves: Halves
+    let progress: CGFloat
+    let park: CGFloat
+    let geometry: IslandGeometry
+    let closing: Bool
+    let surface: IslandSurface
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.modifier(IslandMorph(progress: progress, park: park, split: halves.apart ? 1 : 0,
+                                     list: halves.listing ? 1 : 0, halves: halves, stepped: reduceMotion,
+                                     geometry: geometry, closing: closing, surface: surface))
+    }
+}
+
+nonisolated private struct IslandClip: Shape {
+    let box: UnevenRoundedRectangle
+    let below: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = box.path(in: rect)
+        if below > 0 {
+            path = path.union(Path(CGRect(x: rect.minX - 8, y: rect.maxY - 32, width: rect.width + 16, height: 32 + below)))
+        }
+        return path
+    }
+}
+
 private struct IslandMorph: ViewModifier, Animatable {
     var progress: CGFloat
     var park: CGFloat
+    var split: CGFloat
+    var list: CGFloat
+    let halves: Halves
+    let stepped: Bool
     let geometry: IslandGeometry
     let closing: Bool
     let surface: IslandSurface
     @Environment(\.askShade) private var shade
 
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(progress, park) }
-        set { progress = newValue.first; park = newValue.second }
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(AnimatablePair(progress, park), AnimatablePair(split, list)) }
+        set {
+            progress = newValue.first.first
+            park = newValue.first.second
+            split = newValue.second.first
+            list = newValue.second.second
+        }
     }
 
     func body(content: Content) -> some View {
         let g = geometry, p = progress
+        let layout = HalfLayout(geometry: g, split: stepped ? split.rounded() : split, list: stepped ? list.rounded() : list)
         let k = min(1, max(0, park)) * min(1, max(0, p))
         let w = g.width(at: p) - 2 * g.parkInset * k
-        let h = g.height(at: p)
+        let drop = g.splitDrop * layout.split
+        let h = g.height(at: p) - drop * p
+        let scale = max(0, min(1, g.width(at: p) / g.open.width, h / (g.open.height - drop)))
         let midX = lerp(g.rest.midX, g.open.midX, p)
         let top = lerp(g.rest.minY, g.open.minY, p) - g.parkTravel * park * p
         let topRadius = min(lerp(g.restRadius, g.topRadius, p), h / 2)
@@ -531,29 +596,58 @@ private struct IslandMorph: ViewModifier, Animatable {
                                            bottomTrailingRadius: bottomRadius, topTrailingRadius: topRadius,
                                            style: .continuous)
         let reveal = g.reveal(at: p)
+        let clip = IslandClip(box: shape, below: split > 0.001 ? Self.keyRoom * scale : 0)
         ZStack(alignment: .top) {
+            if split > 0.05 {
+                keyBack(layout)
+                    .frame(width: g.open.width, height: g.open.height, alignment: .top)
+                    .opacity(reveal)
+                    .scaleEffect(scale, anchor: .top)
+                    .frame(width: w, height: h, alignment: .top)
+            }
             shape.fill(.black)
             ZStack(alignment: .top) {
                 IslandFinish(surface: surface, shape: g.openShape, contentTop: g.contentTop,
-                             shade: shade, fill: k)
+                             shade: shade, fill: k, halves: layout)
                     .allowsHitTesting(false)
                 content
             }
                 .frame(width: g.open.width, height: g.open.height, alignment: .top)
                 .opacity(reveal)
                 .blur(radius: (1 - reveal) * 6)
-                .scaleEffect(g.contentScale(at: p), anchor: .top)
+                .scaleEffect(scale, anchor: .top)
                 .frame(width: w, height: h, alignment: .top)
                 .allowsHitTesting(reveal > 0.5)
         }
         .frame(width: w, height: h)
-        .clipShape(shape)
-        .contentShape(shape)
+        .clipShape(clip)
+        .contentShape(clip)
         .modifier(Flattened(on: !g.hasIsland))
         .opacity(Double(exitOpacity(g, p)))
         .position(x: midX, y: top + h / 2)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
+    }
+
+    private static let keyRoom: CGFloat = 80
+
+    private func keyBack(_ layout: HalfLayout) -> some View {
+        let g = geometry, k = layout.split
+        let top = g.open.height - HalfLayout.keyInset - HalfLayout.key + HalfLayout.keyDrop(g) * k
+        let even = stepped ? abs(2 * min(1, max(0, split)) - 1) : 1
+        return ZStack(alignment: .top) {
+            Color.clear
+                .frame(height: HalfLayout.key + 2 * HalfLayout.keyGap)
+                .contentShape(Rectangle())
+                .onTapGesture { if halves.listing { halves.list(false, reduceMotion: stepped) } }
+                .offset(y: -HalfLayout.keyGap)
+                .accessibilityHidden(true)
+            AddPill(halves: halves)
+                .modifier(Hushed(halves: halves))
+                .opacity(Double(even))
+                .allowsHitTesting(!halves.listing)
+        }
+        .offset(y: top)
     }
 
     private func lerp(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat { a + (b - a) * t }
@@ -579,6 +673,7 @@ private struct IslandFinish: View {
     let contentTop: CGFloat
     var shade = 0.0
     var fill: CGFloat = 0
+    let halves: HalfLayout
     @AppStorage("paperSplit") private var split = "tabs"
     @AppStorage("paperSplitStyle") private var splitStyle = "inset"
     @AppStorage("paperFade") private var fadeEnd = 1.0
@@ -628,12 +723,30 @@ private struct IslandFinish: View {
     }
 
     @ViewBuilder private var splitSurface: some View {
-        if splitStyle == "inset" {
+        if halves.split > 0.06 {
+            let seam = halves.seamRadius, corner = HalfLayout.corner
+            ZStack(alignment: .top) {
+                cardPaper
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: corner, bottomLeadingRadius: seam,
+                                                      bottomTrailingRadius: seam, topTrailingRadius: corner,
+                                                      style: .continuous))
+                    .frame(height: max(0, halves.half))
+                    .padding(.top, halves.top)
+                    .opacity(Double(1 - ramp(0, 0.7, halves.list)))
+                cardPaper
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: halves.lowerRadius, bottomLeadingRadius: corner,
+                                                      bottomTrailingRadius: corner, topTrailingRadius: halves.lowerRadius,
+                                                      style: .continuous))
+                    .frame(height: max(0, halves.lowerHeight))
+                    .padding(.top, halves.lowerTop)
+            }
+            .padding(.horizontal, IslandGeometry.boxInset * (1 - fill))
+        } else if splitStyle == "inset" {
             let inner = RoundedRectangle(cornerRadius: IslandGeometry.bottomRadius - 8, style: .continuous)
             cardPaper
                 .clipShape(inner)
                 .padding(.horizontal, 8 * (1 - fill))
-                .padding(.bottom, 8 * (1 - fill))
+                .padding(.bottom, 8 * (1 - fill) + halves.geometry.splitDrop * halves.split)
                 .padding(.top, splitY)
         } else {
             cardPaper

@@ -80,7 +80,7 @@ struct FanEditor: View {
 
     private func start() {
         rows = editScope.words(from: allWords)
-        let seeded = seed.flatMap { s in rows.first { $0.text == s } }
+        let seeded = seed.flatMap { s in rows.first { $0.token == s } }
         if let seeded { selection = [seeded.persistentModelID] }
         if let y = touch.editStart {
             position.scrollTo(y: y)
@@ -229,7 +229,7 @@ struct FanEditor: View {
     private func row(_ word: Word) -> some View {
         let on = selection.contains(word.persistentModelID)
         return HStack(spacing: 8) {
-            Text(word.text.capitalizedFirst)
+            Text(word.title.capitalizedFirst)
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(on ? Color.ink : Color.ink4)
                 .lineLimit(1)
@@ -245,7 +245,7 @@ struct FanEditor: View {
         .contentShape(Rectangle())
         .onTapGesture { toggle(word) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(word.text)
+        .accessibilityLabel(word.title)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -344,7 +344,7 @@ struct FanEditor: View {
     private var countLabel: String { selection.count == 1 ? "1 word" : "\(selection.count) words" }
 
     private var deleteTitle: String {
-        pendingDelete.count == 1 ? "Delete \u{201C}\(pendingDelete[0].text)\u{201D}?"
+        pendingDelete.count == 1 ? "Delete \u{201C}\(pendingDelete[0].title)\u{201D}?"
                                  : "Delete \(pendingDelete.count) words?"
     }
 

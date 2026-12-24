@@ -52,6 +52,10 @@ enum Theme {
     static let quizRightInk = Color(uiColor: .systemGreen)
     static let quizWrong = Color(uiColor: hex(0x3C2220))
     static let quizWrongInk = Color(uiColor: .systemRed)
+    static let flagRed = Color(uiColor: hex(0xD23C46))
+    static let flagBlue = Color(uiColor: hex(0x2F58B8))
+    static let flagYellow = Color(uiColor: hex(0xF0BD45))
+    static let flagBar = grey(0.165)
     static let quizMeaning = Color(uiColor: hex(0xC4EBCF))
 
     nonisolated static let aiGlowHex: (hi: UInt32, mid: UInt32, low: UInt32) = (0xE0DBF0, 0xA89ACC, 0x8677B4)
@@ -258,19 +262,19 @@ enum Speaker {
         return d
     }()
 
-    private static func voice(for accent: SpeechAccent) -> AVSpeechSynthesisVoice? {
+    private static func voice(for region: String) -> AVSpeechSynthesisVoice? {
         let better = AVSpeechSynthesisVoice.speechVoices()
             .filter {
-                $0.language == accent.language && !$0.voiceTraits.contains(.isNoveltyVoice)
+                $0.language == region && !$0.voiceTraits.contains(.isNoveltyVoice)
                     && $0.quality.rawValue > AVSpeechSynthesisVoiceQuality.default.rawValue
             }
             .max { $0.quality.rawValue < $1.quality.rawValue }
-        return better ?? AVSpeechSynthesisVoice(language: accent.language)
+        return better ?? AVSpeechSynthesisVoice(language: region)
     }
 
-    static func say(_ text: String, onStart: (() -> Void)? = nil, onFinish: (() -> Void)? = nil) {
+    static func say(_ text: String, in language: Language = .english, onStart: (() -> Void)? = nil, onFinish: (() -> Void)? = nil) {
         let u = AVSpeechUtterance(string: text)
-        u.voice = voice(for: SpeechAccent.current)
+        u.voice = voice(for: language.isForeign ? language.region : SpeechAccent.current.language)
         synth.stopSpeaking(at: .immediate)
         if delegate.current != nil {
             delegate.current = nil
@@ -321,6 +325,7 @@ struct CardFace: View {
     private let page: Double
     private let track: PageTrack?
     private let linksRoot: Bool
+    private let language: Language
     @State private var titleWidth: CGFloat = 0
     @State private var heartTop: CGFloat = .infinity
     @State private var letteredFit: CGFloat?
@@ -332,6 +337,8 @@ struct CardFace: View {
     private static let heartSize: CGFloat = 44
     private static let heartInset: CGFloat = 28
     private static var heartFromFoot: CGFloat { heartInset + heartSize }
+    private static let flagSize: CGFloat = 37.4
+    private static let flagInset: CGFloat = 30.7
 
     init(word: Word, heartHeld: Bool = false, heartArriving: Bool = false, lit: Bool = true, surface: Bool = true) {
         self.word = word
@@ -352,15 +359,18 @@ struct CardFace: View {
         page = 0
         track = nil
         linksRoot = false
+        language = word.language
     }
 
     init(title: String, definition: String?, definitionIn: Double = 1,
          loading: Double = 0, alsoMeans: [String] = [], moreCount: Int = 0, searched: String? = nil,
          restingLight: Bool = false, surface: Bool = true, linksRoot: Bool = false,
          favorited: Bool = false, heartHeld: Bool = false, heartArriving: Bool = false,
-         definitions: [String] = [], definitionInk: Color = .ink3, page: Double = 0, track: PageTrack? = nil) {
+         definitions: [String] = [], definitionInk: Color = .ink3, page: Double = 0, track: PageTrack? = nil,
+         language: Language = .english) {
         word = nil
         self.linksRoot = linksRoot
+        self.language = language
         self.surface = surface
         self.title = title
         self.definition = definition
@@ -380,7 +390,7 @@ struct CardFace: View {
     }
 
     var body: some View {
-        let text = word?.text ?? title
+        let text = word?.title ?? title
         let meaning = word.map { $0.primaryDefinition } ?? definition
         let favorite = word?.collections.contains { $0.isFavorites } ?? favorited
         let wordScale = CardTitle.scale(for: text, width: titleWidth)
@@ -423,7 +433,7 @@ struct CardFace: View {
                                 .transition(.opacity)
                         }
                     }
-                    .modifier(HeartRoom(heartTop: word != nil || favorite ? heartTop : nil))
+                    .modifier(HeartRoom(heartTop: word != nil || favorite || language.isForeign ? heartTop : nil))
                     .onGeometryChange(for: CGFloat.self) { g in
                         (g.bounds(of: .named(Self.space))?.maxY ?? 0) - Self.heartFromFoot
                     } action: { y in
@@ -487,6 +497,15 @@ struct CardFace: View {
                     .padding(Self.heartInset)
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))
                     .accessibilityLabel("Favorited")
+            }
+        }
+        .overlay(alignment: .bottomLeading) {
+            if language.isForeign {
+                FlagMark(language: language, size: Self.flagSize)
+                    .animation(shaded || inkLight ? .easeInOut(duration: 0.3) : .strongEaseOut(0.2)) {
+                        $0.opacity(shaded || inkLight ? 0 : 1)
+                    }
+                    .padding(Self.flagInset)
             }
         }
     }

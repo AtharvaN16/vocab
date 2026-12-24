@@ -4,7 +4,11 @@ import SwiftData
 struct SearchPick: Identifiable, Equatable {
     var text: String
     var note: String?
-    var id: String { text }
+    var language: Language = .english
+    var article: String?
+    var english: String?
+    var id: String { WordKey.token(text, language) }
+    var title: String { Article.join(article, text) }
 }
 
 enum SearchMode: String, CaseIterable, Identifiable {
@@ -39,7 +43,18 @@ struct SearchView: View {
     @State private var query = ""
     @State private var suggestions: [String] = []
     @State private var suggestionsFor = ""
-    @FocusState private var focused: Bool
+    @FocusState private var focus: Half?
+    @State private var lower = ""
+    @State private var side: Half = .upper
+    @State private var answer: HalfAnswer?
+    @State private var miss: String?
+    @State private var wanted: Wanted?
+    @State private var entry: ForeignEntry?
+    @State private var adds = 0
+    @State private var clearing: Task<Void, Never>?
+    @Environment(\.modelContext) private var context
+    @State private var lowerReady = false
+    @State private var joining = false
     @State private var lastSubmit = Date.distantPast
     @State private var explicitAsk = false
     @State private var dictation = Dictation()
@@ -49,6 +64,7 @@ struct SearchView: View {
     @State private var closingNow = false
     @State private var focusTicket = 0
     @Environment(\.islandClosing) private var islandClosing
+    @Environment(Halves.self) private var halves
 
     private static let maxSuggestions = 3
     private static let maxSaved = 4
@@ -64,7 +80,9 @@ struct SearchView: View {
             header
             Group {
                 fieldScroller
-                if mode == .search { results.transition(.opacity.animation(.strongEaseOut(0.15))) }
+                    .modifier(Ramp(t: halves.listing ? 1 : 0, from: 0, to: 0.16, falling: true))
+                    .offset(y: halves.apart ? upperShift : 0)
+                if mode == .search, !halves.apart { results.transition(rowsFade) }
             }
             .opacity(parked ? 0 : Double(1 - park))
             .animation(.strongEaseOut(0.18), value: parked)
@@ -72,12 +90,30 @@ struct SearchView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(alignment: .topLeading) { if halves.apart { upperTouch } }
+        .overlay(alignment: .topLeading) { if halves.apart { upperHalf } }
+        .overlay(alignment: .topLeading) { if lowerReady { lowerHalf } }
         .overlay(alignment: .bottom) {
             keyRow
                 .padding(cornerInset)
                 .opacity(parked ? 0 : Double(1 - park))
                 .animation(.strongEaseOut(0.18), value: parked)
                 .allowsHitTesting(park < 0.5)
+        }
+        .overlay {
+            if halves.listing {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { halves.list(false, reduceMotion: reduceMotion) }
+                    .padding(.bottom, -HalfLayout.labelRow)
+                    .accessibilityHidden(true)
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if lowerReady, mode == .search, let geometry {
+                LanguageList(halves: halves, geometry: geometry, split: halves.apart ? 1 : 0,
+                             list: halves.listing ? 1 : 0, reduceMotion: reduceMotion, pick: choose)
+            }
         }
         .overlay {
             if parked {
@@ -88,6 +124,29 @@ struct SearchView: View {
                     .accessibilityAddTraits(.isButton)
             }
         }
+        .onAppear {
+            halves.asking = mode == .ask
+            halves.add = add
+            if halves.split { lowerReady = true }
+        }
+        .onChange(of: focus) { _, half in
+            guard let half, half != side, halves.apart else { return }
+            stopDictation()
+            side = half
+            query = ""
+            lower = ""
+        }
+        .onChange(of: typing) { old, new in
+            startOver(old, new)
+            wanted = nil
+            answer = nil
+            entry = nil
+            miss = nil
+            halves.keep = .empty
+            halves.list(false, reduceMotion: reduceMotion)
+        }
+        .sensoryFeedback(.success, trigger: adds)
+        .task(id: typing) { await translate() }
         .task {
             #if DEBUG
             let args = ProcessInfo.processInfo.arguments
@@ -95,6 +154,9 @@ struct SearchView: View {
             if let i = args.firstIndex(of: "-demoQuery"), i + 1 < args.count { query = args[i + 1] }
             #endif
             await focusWhenSettled(settle: false)
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            lowerReady = true
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-demoModes") {
                 for _ in 0..<6 {
@@ -109,21 +171,28 @@ struct SearchView: View {
         }
         .onChange(of: dictation.transcript) { _, t in
             guard dictating else { return }
-            query = dictationBase.isEmpty ? t : dictationBase + " " + t
+            let said = dictationBase.isEmpty ? t : dictationBase + " " + t
+            if halves.apart, side == .lower { lower = said } else { query = said }
+        }
+        .onChange(of: dictation.error) { _, error in
+            if let error, halves.apart { Toaster.shared.show(error) }
         }
         .onChange(of: mode) { stopDictation() }
         .onChange(of: islandClosing) { _, closing in
             closingNow = closing
             if !closing, !parked { Task { await focusWhenSettled(settle: true) } }
         }
-        .onDisappear { stopDictation() }
+        .onDisappear {
+            stopDictation()
+            halves.keep = .empty
+        }
         .onChange(of: pick) { _, p in
-            if p == nil, !parked { focused = true }
+            if p == nil, !parked { focus = side }
         }
         .onChange(of: parked) { _, isParked in
             if isParked {
                 stopDictation()
-                focused = false
+                focus = nil
                 if explicitAsk {
                     explicitAsk = false
                 } else if !trimmed.isEmpty, trimmed != question {
@@ -132,7 +201,7 @@ struct SearchView: View {
                 }
                 clearBox()
             } else if !islandClosing {
-                focused = true
+                focus = .upper
             }
         }
         .onChange(of: askRequest) { _, request in
@@ -141,13 +210,14 @@ struct SearchView: View {
             select(.ask)
             ask(request)
         }
-        .task(id: SuggestionKey(text: trimmed, mode: mode)) {
+        .task(id: SuggestionKey(text: trimmed, mode: mode, apart: halves.apart)) {
             let q = trimmed
             guard mode == .search, !q.isEmpty, !q.contains(" ") else {
                 suggestions = []
                 suggestionsFor = q
                 return
             }
+            guard !halves.apart else { return }
             try? await Task.sleep(for: .milliseconds(200))
             guard !Task.isCancelled else { return }
             let found = (try? await Wiktionary.suggestions(for: q)) ?? []
@@ -170,7 +240,12 @@ struct SearchView: View {
                 pillTabs(wide: false).frame(maxWidth: .infinity, alignment: .leading)
             case .separate:
                 EqualWidthHStack(spacing: 4) {
-                    ForEach(SearchMode.allCases) { m in tab(m) }
+                    ForEach(SearchMode.allCases) { m in
+                        tab(m)
+                            .modifier(Ramp(t: m == .ask && halves.apart ? 1 : 0, from: 0, to: 0.5, falling: true, blur: 6))
+                            .allowsHitTesting(m == .search || !halves.apart)
+                            .accessibilityHidden(m == .ask && halves.apart)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             case .text:
@@ -184,6 +259,7 @@ struct SearchView: View {
                 .frame(width: IslandGeometry.headerHeight, height: IslandGeometry.headerHeight)
                 .accessibilityHidden(true)
         }
+        .modifier(Hushed(halves: halves))
         .frame(height: IslandGeometry.headerHeight)
         .padding(.top, geometry?.contentTop ?? 12)
         .padding(.horizontal, IslandGeometry.edgeInset)
@@ -256,12 +332,12 @@ struct SearchView: View {
     }
 
     private var field: some View {
-        TextField("", text: $query, prompt: Text(mode.prompt).foregroundStyle(.ink4), axis: .vertical)
-            .focused($focused)
-            .font(.system(size: long ? 22 : 30, weight: .bold))
+        TextField("", text: $query, axis: .vertical)
+            .focused($focus, equals: .upper)
+            .font(.system(size: long ? 22 : halves.apart ? fit(query) : 30, weight: .bold))
             .tracking(-0.2)
             .foregroundStyle(.ink)
-            .lineLimit(1...6)
+            .lineLimit(halves.apart ? 1...3 : 1...6)
             .textInputAutocapitalization(mode == .search ? .never : .sentences)
             .autocorrectionDisabled(mode == .search)
             .submitLabel(mode == .search ? .search : .send)
@@ -271,12 +347,279 @@ struct SearchView: View {
                 query = q.replacingOccurrences(of: "\n", with: "")
                 submit()
             }
+            .background(alignment: .topLeading) {
+                if query.isEmpty {
+                    Text(mode.prompt)
+                        .font(.system(size: 30, weight: .bold))
+                        .tracking(-0.2)
+                        .foregroundStyle(.ink4)
+                        .fixedSize()
+                        .modifier(Ramp(t: halves.apart ? 1 : 0, from: 0, to: 0.5, falling: true))
+                        .accessibilityHidden(true)
+                }
+            }
             .padding(.top, 30)
             .padding(.leading, 26)
             .padding(.trailing, mode == .ask ? 26 + 44 : 26)
             .transaction(value: long) { $0.animation = nil }
-            .accessibilityLabel(mode.prompt)
+            .accessibilityLabel(halves.apart ? "English word" : mode.prompt)
     }
+
+    private var upperShift: CGFloat { (geometry?.boxTop ?? 68) + HalfLayout.textTop - (geometry?.contentTop ?? 12) - IslandGeometry.headerHeight - 30 }
+
+    private var typed: String { side == .lower && halves.apart ? lower : query }
+    private var typing: TypingKey {
+        TypingKey(text: typed.trimmingCharacters(in: .whitespacesAndNewlines), side: side,
+                  language: halves.language, apart: halves.apart)
+    }
+
+    private func fit(_ text: String) -> CGFloat {
+        let font = UIFont.systemFont(ofSize: 30, weight: .bold)
+        let width = (text as NSString).size(withAttributes: [.font: font, .kern: -0.2]).width
+        let room = (geometry?.open.width ?? 359) - 2 * Self.textInset - 4
+        return width > room ? max(20, 30 * room / width) : 30
+    }
+
+    private var upperTouch: some View {
+        Color.clear
+            .frame(height: halfHeight)
+            .contentShape(Rectangle())
+            .onTapGesture { focus = .upper }
+            .padding(.top, geometry?.boxTop ?? 68)
+            .accessibilityHidden(true)
+    }
+
+    private var halfHeight: CGFloat { geometry.map { HalfLayout(geometry: $0, split: 1).half } ?? 140 }
+
+    private var upperHalf: some View {
+        ZStack(alignment: .topLeading) {
+            HalfLabel(language: .english)
+                .foregroundStyle(.ink3)
+                .padding(.leading, Self.textInset)
+                .accessibilityHidden(true)
+            if side == .lower { reply(answer?.english, label: "English") }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(height: halfHeight, alignment: .topLeading)
+        .modifier(Ramp(t: halves.listing ? 1 : 0, from: 0, to: 0.7, falling: true))
+        .padding(.top, geometry?.boxTop ?? 68)
+        .transition(HalfFade.transition(from: 0.4))
+        .allowsHitTesting(answer != nil && side == .lower)
+    }
+
+    @ViewBuilder private var lowerHalf: some View {
+        if let geometry {
+            let list: CGFloat = halves.listing ? 1 : 0
+            ZStack(alignment: .topLeading) {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { focus = .lower }
+                    .accessibilityHidden(true)
+                TextField("", text: $lower, axis: .vertical)
+                    .focused($focus, equals: .lower)
+                    .font(.system(size: fit(lower), weight: .bold))
+                    .tracking(-0.2)
+                    .foregroundStyle(.ink)
+                    .lineLimit(1...3)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .onSubmit(lookUp)
+                    .onChange(of: lower) { _, t in
+                        guard t.contains("\n") else { return }
+                        lower = t.replacingOccurrences(of: "\n", with: "")
+                        lookUp()
+                    }
+                    .padding(.horizontal, Self.textInset)
+                    .padding(.top, HalfLayout.textTop)
+                    .accessibilityLabel("\(halves.language.name) word")
+                    .allowsHitTesting(answer == nil)
+                if side == .upper { reply(answer?.foreign.title, label: halves.language.name) }
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .frame(height: halfHeight, alignment: .topLeading)
+            .modifier(Ramp(t: list, from: 0, to: 0.16, falling: true))
+            .modifier(Ramp(t: halves.apart ? 1 : 0, from: 0.3, to: 1))
+            .modifier(LowerPlace(geometry: geometry, split: halves.apart ? 1 : 0, list: list, stepped: reduceMotion))
+            .allowsHitTesting(halves.apart && !halves.listing)
+            .accessibilityHidden(!halves.apart || halves.listing)
+        }
+    }
+
+    private func reply(_ text: String?, label: String) -> some View {
+        ZStack(alignment: .topLeading) {
+            if let text {
+                Button(action: lookUp) {
+                    Text(text)
+                        .font(.system(size: fit(text), weight: .bold))
+                        .tracking(-0.2)
+                        .foregroundStyle(.ink)
+                        .lineLimit(3)
+                        .multilineTextAlignment(.leading)
+                        .padding(.horizontal, Self.textInset)
+                        .padding(.top, HalfLayout.textTop)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle(pressedScale: 0.97, anchor: .leading))
+                .accessibilityLabel("\(label): \(text)")
+                .accessibilityHint("Opens the card")
+                .id(text)
+                .transition(.asymmetric(insertion: HalfFade.soft(reduceMotion).animation(.strongEaseOut(0.25)),
+                                        removal: .opacity.animation(.strongEaseOut(0.12))))
+            } else if let miss {
+                Text(miss)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.ink4)
+                    .frame(height: Self.rowHeight)
+                    .padding(.leading, Self.textInset)
+                    .padding(.top, HalfLayout.textTop - 1)
+                    .transition(.opacity.animation(.strongEaseOut(0.15)))
+            }
+        }
+    }
+
+    private func toggleHalves() {
+        stopDictation()
+        halves.list(false, reduceMotion: reduceMotion)
+        let on = !halves.split
+        gather()
+        focus = .upper
+        guard on, !lowerReady else { return part(on) }
+        lowerReady = true
+        Task { part(on) }
+    }
+
+    private var rowsFade: AnyTransition {
+        .asymmetric(insertion: .opacity.animation(.strongEaseOut(0.18).delay(joining ? 0.12 : 0)),
+                    removal: .opacity.animation(.strongEaseOut(0.12)))
+    }
+
+    private func part(_ on: Bool) {
+        joining = !on
+        withAnimation(Halves.motion(apart: on, reduceMotion: reduceMotion)) { halves.split = on }
+    }
+
+    private func gather() {
+        guard side == .lower else { return }
+        query = answer?.search ?? ""
+        lower = ""
+        side = .upper
+    }
+
+    private func choose(_ language: Language) {
+        if language != halves.language {
+            gather()
+            halves.language = language
+            focus = .upper
+        }
+        halves.list(false, reduceMotion: reduceMotion)
+    }
+
+    private func translate() async {
+        let key = typing
+        guard key.apart, !key.text.isEmpty else { return }
+        try? await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled else { return }
+        do {
+            let found = key.side == .upper
+                ? try await Wiktionary.answer(english: key.text, in: key.language)
+                : try await Wiktionary.answer(foreign: key.text, in: key.language)
+            guard !Task.isCancelled, key == typing else { return }
+            guard let found else {
+                try? await Task.sleep(for: .milliseconds(300))
+                if !Task.isCancelled, key == typing { miss = "No dictionary match" }
+                return
+            }
+            answer = found
+            if wanted == .card { return lookUp() }
+            let looked = try? await Wiktionary.resolve(found.foreign.word, in: found.language)
+            guard !Task.isCancelled, key == typing else { return }
+            entry = ForeignEntry(looked, word: found.foreign.word, language: found.language,
+                                 article: found.foreign.article, english: found.english)
+            guard let entry else { return }
+            let mine = WordKey.key(entry.headword, found.language)
+            halves.keep = words.contains { $0.key == mine } ? .saved : .ready
+            if wanted == .add { add() }
+        } catch {
+            guard !Task.isCancelled, key == typing else { return }
+            miss = AskFailure(error) == .offline ? "No connection" : "The dictionary did not answer"
+        }
+    }
+
+    private func lookUp() {
+        stopDictation()
+        halves.list(false, reduceMotion: reduceMotion)
+        guard halves.apart, pick == nil else { return }
+        guard let answer else {
+            wanted = typing.text.isEmpty || miss != nil ? nil : .card
+            return
+        }
+        wanted = nil
+        remember(answer.foreign.title)
+        focus = nil
+        let opened = SearchPick(text: answer.foreign.word, language: answer.language,
+                                article: answer.foreign.article, english: answer.english)
+        pick = opened
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            guard pick == opened else { return }
+            query = ""
+            lower = ""
+        }
+    }
+
+    private func add() {
+        stopDictation()
+        halves.list(false, reduceMotion: reduceMotion)
+        guard halves.apart, pick == nil, halves.keep == .empty || halves.keep == .ready else { return }
+        guard let entry, let answer else {
+            wanted = typing.text.isEmpty || miss != nil ? nil : .add
+            return
+        }
+        wanted = nil
+        guard let word = Word.save(entry.headword, senses: entry.senses, details: entry.details,
+                                   leading: entry.lead, in: context) else {
+            halves.keep = .saved
+            return
+        }
+        try? context.save()
+        remember(answer.foreign.title)
+        adds += 1
+        halves.keep = .added
+        clearing?.cancel()
+        clearing = Task {
+            try? await Task.sleep(for: .seconds(Self.addedHold))
+            guard !Task.isCancelled else { return }
+            query = ""
+            lower = ""
+        }
+        announce(word)
+    }
+
+    private func announce(_ word: Word) {
+        let title = word.title
+        Task { [context] in
+            try? await Task.sleep(for: .seconds(Self.addedHold))
+            Toaster.shared.show("Added “\(title)”", undo: {
+                guard !word.isDeleted, word.modelContext != nil else { return }
+                context.delete(word)
+                try? context.save()
+            })
+        }
+    }
+
+    private func startOver(_ old: TypingKey, _ new: TypingKey) {
+        guard halves.keep == .added else { return }
+        clearing?.cancel()
+        guard old.side == new.side, new.text.count > old.text.count, new.text.hasPrefix(old.text) else { return }
+        let rest = new.text.dropFirst(old.text.count).trimmingCharacters(in: .whitespaces)
+        if side == .lower { lower = rest } else { query = rest }
+    }
+
+    private static let addedHold = 1.0
+
+    private static let textInset: CGFloat = 26
 
     private var fieldScroller: some View {
         let ask = mode == .ask
@@ -306,13 +649,21 @@ struct SearchView: View {
     private static let fieldTopFade: CGFloat = 30
     private static let fieldBottomFade: CGFloat = 28
 
-    private var savedMatches: [(text: String, place: String)] {
-        let q = trimmed.lowercased()
+    private struct SavedHit: Identifiable {
+        let id: String
+        let text: String
+        let title: String
+        let language: Language
+        let place: String
+    }
+
+    private var savedMatches: [SavedHit] {
+        let q = Wiktionary.folded(trimmed)
         guard mode == .search, !q.isEmpty, !q.contains(" ") else { return [] }
-        let hits = words.filter { $0.text.lowercased().hasPrefix(q) }
+        let hits = words.filter { Wiktionary.folded($0.text).hasPrefix(q) }
             .sorted { $0.text.count < $1.text.count }
             .prefix(Self.maxSaved)
-        return hits.map { ($0.text, place(of: $0)) }
+        return hits.map { SavedHit(id: $0.token, text: $0.text, title: $0.title, language: $0.language, place: place(of: $0)) }
     }
 
     private func place(of word: Word) -> String {
@@ -326,7 +677,7 @@ struct SearchView: View {
         let q = trimmed.lowercased()
         guard !q.isEmpty, !q.contains(" ") else { return [] }
         let fresh = suggestionsFor == trimmed
-        let saved = Set(words.map { $0.text.lowercased() })
+        let saved = Set(words.map(\.key))
         return Array(suggestions
             .filter { fresh || $0.lowercased().hasPrefix(q) }
             .filter { !saved.contains($0.lowercased()) }
@@ -349,14 +700,14 @@ struct SearchView: View {
                         .frame(height: Self.rowHeight, alignment: .leading)
                         .transition(.resultRow)
                 }
-                ForEach(saved, id: \.text) { s in
-                    row(s.text, place: s.place).transition(.resultRow)
+                ForEach(saved) { s in
+                    row(s.title, saved: s).transition(.resultRow)
                 }
                 ForEach(dictionary, id: \.self) { w in
-                    row(w, place: nil).transition(.resultRow)
+                    row(w, saved: nil).transition(.resultRow)
                 }
             }
-            .animation(reduceMotion ? nil : .strongEaseOut(0.2), value: saved.map(\.text) + dictionary)
+            .animation(reduceMotion ? nil : .strongEaseOut(0.2), value: saved.map(\.id) + dictionary)
             .padding(.horizontal, 26)
             .padding(.top, 22)
             .padding(.bottom, 28 + 44)
@@ -367,14 +718,20 @@ struct SearchView: View {
         .mask(BottomFade())
     }
 
-    private func row(_ text: String, place: String?) -> some View {
-        Button { place == nil ? open(text) : openWord(text) } label: {
+    private func row(_ text: String, saved: SavedHit?) -> some View {
+        let place = saved?.place
+        return Button { if let saved { openWord(saved.id) } else { open(text) } } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(text)
                     .font(place == nil ? .system(size: 17) : .system(size: 18, weight: .semibold))
                     .foregroundStyle(.ink2)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                if let saved, saved.language.isForeign {
+                    FlagMark(language: saved.language, size: 18)
+                        .alignmentGuide(.firstTextBaseline) { $0.height * 0.84 }
+                        .padding(.leading, -4)
+                }
                 Spacer(minLength: 0)
                 if let place {
                     Text(place)
@@ -388,7 +745,7 @@ struct SearchView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(pressedScale: 0.98))
-        .zoomSource(place == nil ? nil : "search:" + text, in: zoom)
+        .zoomSource(saved.map { "search:" + $0.id }, in: zoom)
         .accessibilityLabel(place.map { "\(text), in \($0)" } ?? text)
     }
 
@@ -397,9 +754,18 @@ struct SearchView: View {
     private var keyRow: some View {
         let left = (sendReady && !dictation.isRecording) || parked
         return ZStack {
-            dictationError(left: left)
-                .animation(nil, value: left)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if !halves.apart {
+                dictationError(left: left)
+                    .animation(nil, value: left)
+                    .padding(.leading, mode == .search ? 44 + 12 : 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if mode == .search {
+                translateKey
+                    .modifier(KeyDrop(apart: halves.apart, geometry: geometry, outward: -1, reduceMotion: reduceMotion))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(HalfFade.soft(reduceMotion).animation(.strongEaseOut(0.15)))
+            }
             if left {
                 sendButton
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -411,16 +777,34 @@ struct SearchView: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .id(left)
                     .transition(.opacity)
+                    .modifier(KeyDrop(apart: halves.apart, geometry: geometry, outward: 1, reduceMotion: true))
             } else {
                 micButton
                     .offset(x: left ? -Self.micShift : 0)
+                    .modifier(KeyDrop(apart: halves.apart, geometry: geometry, outward: 1, reduceMotion: false))
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
+        .modifier(Hushed(halves: halves))
         .animation(park > 0.5 ? nil : reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.28), value: left)
     }
 
     private static let micShift: CGFloat = 44 + 12
+
+    private var translateKey: some View {
+        let on = halves.split
+        return Button(action: toggleHalves) {
+            Text(verbatim: "あ")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(on ? Color.black : Color.ink)
+                .frame(width: HalfLayout.key, height: HalfLayout.key)
+                .background(on ? Color.ink : Theme.control, in: Circle())
+                .transaction { $0.animation = nil }
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("Translate")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
 
     private var micButton: some View {
         let on = dictation.isRecording
@@ -460,9 +844,11 @@ struct SearchView: View {
 
     private func toggleDictation() {
         if dictation.isRecording { stopDictation(); return }
-        dictationBase = trimmed
+        halves.list(false, reduceMotion: reduceMotion)
+        dictationBase = typing.text
         dictating = true
-        Task { await dictation.start() }
+        let language = halves.apart && side == .lower ? halves.language : .english
+        Task { await dictation.start(in: language, punctuated: !halves.apart) }
     }
 
     private func stopDictation() {
@@ -478,45 +864,59 @@ struct SearchView: View {
         let wait = reduceMotion ? 0 : settle ? settled : KeyboardWarmth.warm ? 0 : 450
         if wait > 0 { try? await Task.sleep(for: .milliseconds(wait)) }
         guard ticket == focusTicket, !closingNow, !parked else { return }
-        focused = true
+        focus = side
     }
 
     private func select(_ m: SearchMode) {
         if parked { parked = false }
         guard m != mode else { return }
+        halves.list(false, reduceMotion: reduceMotion)
+        if side == .lower {
+            gather()
+            focus = .upper
+        }
+        if halves.split {
+            withAnimation(Halves.motion(apart: m == .search, reduceMotion: reduceMotion)) { halves.asking = m == .ask }
+        } else {
+            halves.asking = m == .ask
+        }
+        joining = false
         withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.2)) { mode = m }
     }
 
     private func submit() {
+        if halves.apart { return lookUp() }
         guard Date.now.timeIntervalSince(lastSubmit) > 0.4 else { return }
         lastSubmit = .now
         let t = trimmed
         guard !t.isEmpty else { return }
         if mode == .ask { ask(t); return }
-        let saved = savedMatches.map(\.text)
-        let all = saved + dictionaryMatches
-        let target = all.first { $0.lowercased() == t.lowercased() } ?? all.first ?? t
-        saved.contains(target) ? openWord(target) : open(target)
+        let saved = savedMatches, dictionary = dictionaryMatches
+        func same(_ s: String) -> Bool { s.lowercased() == t.lowercased() }
+        if let hit = saved.first(where: { same($0.text) && !$0.language.isForeign }) { return openWord(hit.id) }
+        if let hit = dictionary.first(where: same) { return open(hit) }
+        if let hit = saved.first(where: { same($0.text) }) ?? saved.first { return openWord(hit.id) }
+        open(dictionary.first ?? t)
     }
 
     private func open(_ word: String) {
         remember(word)
-        focused = false
+        focus = nil
         clearBox()
         pick = SearchPick(text: word)
     }
 
-    private func openWord(_ word: String) {
-        guard let openSaved else { return open(word) }
-        remember(word)
-        focused = false
-        openSaved(word)
+    private func openWord(_ token: String) {
+        guard let openSaved else { return open(WordKey.title(ofToken: token)) }
+        remember(WordKey.title(ofToken: token))
+        focus = nil
+        openSaved(token)
     }
 
     private func ask(_ raw: String) {
         let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         stopDictation()
-        focused = false
+        focus = nil
         if !q.isEmpty {
             remember(q)
             question = q
@@ -532,7 +932,7 @@ struct SearchView: View {
     }
 
     private func close() {
-        focused = false
+        focus = nil
         onClose()
     }
 
@@ -545,6 +945,51 @@ struct SearchView: View {
 private struct SuggestionKey: Equatable {
     var text: String
     var mode: SearchMode
+    var apart: Bool
+}
+
+private enum Wanted { case card, add }
+
+private struct TypingKey: Equatable {
+    var text: String
+    var side: Half
+    var language: Language
+    var apart: Bool
+}
+
+private struct KeyDrop: ViewModifier {
+    let apart: Bool
+    let geometry: IslandGeometry?
+    let outward: CGFloat
+    let reduceMotion: Bool
+
+    func body(content: Content) -> some View {
+        let placed = content.offset(x: apart ? 8 * outward : 0, y: apart ? geometry.map(HalfLayout.keyDrop) ?? 0 : 0)
+        if reduceMotion {
+            placed.id(apart).transition(.opacity)
+        } else {
+            placed
+        }
+    }
+}
+
+private struct SoftIn: ViewModifier {
+    let shown: Bool
+    let blur: CGFloat
+
+    func body(content: Content) -> some View {
+        content.opacity(shown ? 1 : 0).blur(radius: shown ? 0 : blur)
+    }
+}
+
+private enum HalfFade {
+    static func soft(_ reduceMotion: Bool) -> AnyTransition {
+        .modifier(active: SoftIn(shown: false, blur: reduceMotion ? 0 : 8), identity: SoftIn(shown: true, blur: 0))
+    }
+
+    static func transition(from: CGFloat) -> AnyTransition {
+        .modifier(active: Ramp(t: 0, from: from, to: 1, blur: 4), identity: Ramp(t: 1, from: from, to: 1, blur: 4))
+    }
 }
 
 private struct FieldFade: View {

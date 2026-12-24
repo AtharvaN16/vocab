@@ -276,6 +276,13 @@ struct RedoPills: View {
 }
 
 nonisolated enum RedoPrompt {
+    static func instructions(example: Bool, language: Language) -> String {
+        let base = instructions(example: example)
+        guard language.isForeign else { return base }
+        return base + (example ? " The word is \(language.name): write the sentence in \(language.name), with no translation."
+                               : " The word is \(language.name): write the definition in English.")
+    }
+
     static func instructions(example: Bool) -> String {
         example
             ? """

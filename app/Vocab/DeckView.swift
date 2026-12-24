@@ -205,9 +205,9 @@ struct DeckView: View {
             WordSheet(pick: pick) { searchAsk = $0 }
         }
         .pageOverlay(item: searchPick?.note == nil ? searchPick : nil) { pick in
-            SearchWordStage(pick: pick, onAsk: { word in
+            SearchWordStage(pick: pick, onAsk: { pick in
                                 searchQuestion = nil
-                                searchSubject = word
+                                searchSubject = WordKey.token(pick.title, pick.language)
                                 searchAsk = ""
                             }, onDone: { searchPick = nil },
                             onSaved: { toaster.show("Added to \($0)", after: 0.5) })
@@ -243,7 +243,7 @@ struct DeckView: View {
         }) { word in
             WordDetailView(word: word, onAsk: { w, q in askFromDetail(about: w, asking: q) },
                            onClose: { closeDetail(word) })
-                .navigationTransition(.zoom(sourceID: detailSource ?? word.text, in: cardZoom))
+                .navigationTransition(.zoom(sourceID: detailSource ?? word.token, in: cardZoom))
         }
         .onChange(of: scope, scopeChanged)
         .modifier(ObservedChange(value: { collectWord == nil }) { _, gone in
@@ -328,7 +328,7 @@ struct DeckView: View {
                         } content: {
                             face(words[i], flipped: flipped)
                             .modifier(AskCardShade())
-                            .matchedTransitionSource(id: words[i].text, in: cardZoom) {
+                            .matchedTransitionSource(id: words[i].token, in: cardZoom) {
                                 $0.background(study == nil ? Theme.card : .clear).clipShape(Theme.cardShape)
                             }
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [box = cardFrame] in
@@ -852,7 +852,7 @@ struct DeckView: View {
     }
 
     private func fadeDelete(_ word: Word, keep: Bool) {
-        let copy = VanishingCard(title: word.text, definition: word.primaryDefinition, y: offset.height)
+        let copy = VanishingCard(title: word.title, definition: word.primaryDefinition, y: offset.height)
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
@@ -902,13 +902,13 @@ struct DeckView: View {
                 set: { searchPick = $0 })
     }
 
-    private func openSavedFromSearch(_ text: String) {
-        guard let word = allWords.first(where: { $0.text.lowercased() == text.lowercased() }) else {
-            searchPick = SearchPick(text: text)
+    private func openSavedFromSearch(_ token: String) {
+        guard let word = allWords.first(where: { $0.token == token }) else {
+            searchPick = SearchPick(text: WordKey.title(ofToken: token))
             return
         }
         dismissKeyboard()
-        detailSource = "search:" + word.text
+        detailSource = "search:" + word.token
         openDetail(word)
     }
 
@@ -2042,7 +2042,8 @@ struct DeckView: View {
         if lessons { lessonDid(.count) }
         let current = min(index, words.count - 1)
         if var closing = wordTouch.fan {
-            closing.words = words.map(\.text)
+            closing.words = words.map(\.token)
+            closing.names = WordFan.names(of: words)
             closing.current = current
             closing.picked = nil
             closing.shown = true
@@ -2051,7 +2052,7 @@ struct DeckView: View {
         }
         wordTouch.fan = WordFan(anchor: listKeyFrame, title: scope?.title ?? "All words", titleFrame: marks.title,
                           keyX: keySlotX == 0 ? 0 : keyTarget.midX, pill: lessons ? nil : marks.shuffle,
-                          words: words.map(\.text), current: current)
+                          words: words.map(\.token), names: WordFan.names(of: words), current: current)
     }
 
     private func pickWord(_ j: Int) {
@@ -2063,7 +2064,7 @@ struct DeckView: View {
             closeWordFan()
             let words = self.words
             guard fan.words.indices.contains(j),
-                  let target = words.firstIndex(where: { $0.text == fan.words[j] }),
+                  let target = words.firstIndex(where: { $0.token == fan.words[j] }),
                   target != min(index, words.count - 1) else { return }
             jump(to: target)
         }
@@ -2073,12 +2074,13 @@ struct DeckView: View {
         let shown = wordTouch.fan.flatMap { f in f.words.indices.contains(f.current) ? f.words[f.current] : nil }
         let words = self.words
         guard !words.isEmpty else { closeWordFan(); return }
-        if let shown, let i = words.firstIndex(where: { $0.text == shown }), i != index {
+        if let shown, let i = words.firstIndex(where: { $0.token == shown }), i != index {
             var still = Transaction()
             still.disablesAnimations = true
             withTransaction(still) { index = i }
         }
-        wordTouch.fan?.words = words.map(\.text)
+        wordTouch.fan?.words = words.map(\.token)
+        wordTouch.fan?.names = WordFan.names(of: words)
         wordTouch.fan?.current = min(index, words.count - 1)
     }
 
@@ -2119,7 +2121,7 @@ struct DeckView: View {
     }
 
     private func cardID(_ word: Word) -> String {
-        LessonCards.contains(word) ? "\(word.text)#\(lessonReturns)" : word.text
+        LessonCards.contains(word) ? "\(word.text)#\(lessonReturns)" : word.token
     }
 
     private func lessonDid(_ gesture: DeckGesture) {
@@ -2237,7 +2239,7 @@ struct DeckView: View {
     private var quizLoadingReady: Bool {
         guard quizLoading?.phase == .waiting, let pending = quizPending else { return false }
         let failed = Set(quizFeed.failed)
-        guard let first = pending.queue.first(where: { !failed.contains($0.text) }) else { return false }
+        guard let first = pending.queue.first(where: { !failed.contains($0.token) }) else { return false }
         return quizFeed.question(for: first) != nil
     }
 
@@ -2255,7 +2257,7 @@ struct DeckView: View {
             try? await Task.sleep(for: .seconds(0.08))
             guard !Task.isCancelled else { return }
             let failed = Set(quizFeed.failed)
-            startStudy(pending.scope, all: false, mode: .quiz, queue: pending.queue.filter { !failed.contains($0.text) }, animated: false)
+            startStudy(pending.scope, all: false, mode: .quiz, queue: pending.queue.filter { !failed.contains($0.token) }, animated: false)
             quizPending = nil
             try? await Task.sleep(for: .seconds(0.55))
             guard !Task.isCancelled else { return }
@@ -2280,7 +2282,7 @@ struct DeckView: View {
     private func failQuizLoadingIfEmpty() {
         guard quizLoading?.phase == .waiting, let pending = quizPending else { return }
         let failed = Set(quizFeed.failed)
-        guard pending.queue.allSatisfy({ failed.contains($0.text) }) else { return }
+        guard pending.queue.allSatisfy({ failed.contains($0.token) }) else { return }
         let message = quizFeed.problem
         cancelQuizLoading()
         toaster.show(message ?? "Couldn't make a quiz")
@@ -2347,7 +2349,7 @@ struct DeckView: View {
         let failed = Set(quizFeed.failed)
         let current = s.queue.indices.contains(index) ? s.queue[index] : nil
         let before = s.queue.count
-        s.queue.removeAll { failed.contains($0.text) }
+        s.queue.removeAll { failed.contains($0.token) }
         guard s.queue.count != before else { return }
         s.total = max(0, s.total - (before - s.queue.count))
         s.dropped += before - s.queue.count
@@ -2383,7 +2385,7 @@ struct DeckView: View {
         FSRS.review(word, grade: g)
         try? context.save()
         if s.mode == .quiz, let picked = quizPicked {
-            s.results.append(QuizResult(word: word.text, right: picked == quizFeed.question(for: word)?.answer))
+            s.results.append(QuizResult(word: word.title, right: picked == quizFeed.question(for: word)?.answer))
         }
         s.queue.remove(at: i)
         if g == .again && s.mode == .cards { s.queue.append(word) }
@@ -2450,7 +2452,7 @@ struct DeckView: View {
             guard !Task.isCancelled else { return }
             guard let word = allWords.first(where: { $0.persistentModelID == id }),
                   word.details?.senseTags == nil, !onScreen(word),
-                  let fetched = try? await Wiktionary.details(for: word.text) else { continue }
+                  let fetched = try? await Wiktionary.details(for: word.text, in: word.language) else { continue }
             guard word.details?.senseTags == nil, !onScreen(word) else { continue }
             word.details = fetched
             try? context.save()
@@ -2467,7 +2469,7 @@ struct DeckView: View {
         for id in ids {
             guard !Task.isCancelled else { return }
             guard let word = allWords.first(where: { $0.persistentModelID == id }), !onScreen(word),
-                  let fetched = try? await Wiktionary.details(for: word.text),
+                  let fetched = try? await Wiktionary.details(for: word.text, in: word.language),
                   !onScreen(word), var details = word.details else { continue }
             details.ipaUS = fetched.ipaUS
             details.ipaUK = fetched.ipaUK

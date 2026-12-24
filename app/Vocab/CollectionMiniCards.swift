@@ -6,7 +6,7 @@ struct StackMini: Hashable {
     var favorite = false
 
     init(_ word: Word) {
-        self.word = word.text
+        self.word = word.title
         meaning = word.primaryDefinition
         favorite = word.collections.contains { $0.isFavorites }
     }

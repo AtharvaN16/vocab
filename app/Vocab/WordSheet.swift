@@ -17,7 +17,7 @@ struct WordSheet: View {
     @State private var error: String?
     @State private var adds = 0
 
-    private var isSaved: Bool { saved.contains { $0.text.lowercased() == headword.lowercased() } }
+    private var isSaved: Bool { saved.contains { $0.key == WordKey.key(headword, pick.language) } }
 
     init(pick: SearchPick, onAsk: ((String) -> Void)? = nil) {
         self.pick = pick
@@ -35,7 +35,7 @@ struct WordSheet: View {
                             .lineLimit(2)
                             .minimumScaleFactor(0.5)
                             .contentTransition(.opacity)
-                        Button { Speaker.say(headword) } label: {
+                        Button { Speaker.say(headword, in: pick.language) } label: {
                             Image(systemName: "speaker.wave.2.fill")
                                 .font(.system(size: 16, weight: .semibold))
                                 .frame(width: 44, height: 44)
@@ -83,7 +83,7 @@ struct WordSheet: View {
                 .padding(.top, 8)
         }
         .sensoryFeedback(.success, trigger: adds)
-        .task(id: pick.text) { await load() }
+        .task(id: pick.id) { await load() }
     }
 
     private var actions: some View {
@@ -136,7 +136,7 @@ struct WordSheet: View {
         loading = true
         error = nil
         do {
-            let entry = try await Wiktionary.resolve(pick.text)
+            let entry = try await Wiktionary.resolve(pick.text, in: pick.language)
             withAnimation(.strongEaseOut(0.2)) { headword = entry.headword }
             senses = entry.senses
             details = entry.details
@@ -157,7 +157,7 @@ struct WordSheet: View {
 
 struct SearchWordStage: View {
     let pick: SearchPick
-    var onAsk: ((String) -> Void)?
+    var onAsk: ((SearchPick) -> Void)?
     let onDone: () -> Void
     var onSaved: (String) -> Void = { _ in }
     var onAdded: (Word) -> Void = { _ in }
@@ -186,6 +186,7 @@ struct SearchWordStage: View {
     @State private var adds = 0
     @State private var flips = 0
     @State private var rootPick: SearchPick?
+    @State private var article: String?
 
     @State private var start = Date.now
     @State private var landedAt: Date?
@@ -219,7 +220,7 @@ struct SearchWordStage: View {
     private static let bloomSize: CGFloat = 544
     private static let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
 
-    init(pick: SearchPick, onAsk: ((String) -> Void)?, onDone: @escaping () -> Void,
+    init(pick: SearchPick, onAsk: ((SearchPick) -> Void)?, onDone: @escaping () -> Void,
          onSaved: @escaping (String) -> Void = { _ in }, onAdded: @escaping (Word) -> Void = { _ in }) {
         self.pick = pick
         self.onAsk = onAsk
@@ -227,7 +228,10 @@ struct SearchWordStage: View {
         self.onSaved = onSaved
         self.onAdded = onAdded
         _headword = State(initialValue: pick.text)
+        _article = State(initialValue: pick.article)
     }
+
+    private var named: String { Article.join(article, headword) }
 
     private var meaning: String? {
         guard landed else { return nil }
@@ -344,9 +348,10 @@ struct SearchWordStage: View {
             }
             .opacity(paper ? 1 : 0)
             Theme.cardShape.strokeBorder(.white.opacity(0.1), lineWidth: 1.5 / scale)
-            CardFace(title: headword, definition: meaning, definitionIn: meaningIn, surface: false,
-                     linksRoot: !closing && !added,
-                     definitions: landed ? choices.map(\.definition) : [], definitionInk: .inkBody, page: page, track: track)
+            CardFace(title: named, definition: meaning, definitionIn: meaningIn, surface: false,
+                     linksRoot: !closing && !added && !pick.language.isForeign,
+                     definitions: landed ? choices.map(\.definition) : [], definitionInk: .inkBody, page: page, track: track,
+                     language: pick.language)
                 .accessibilityHidden(true)
                 .environment(\.openURL, OpenURLAction { url in
                     guard let word = RootWord.word(from: url) else { return .systemAction }
@@ -359,7 +364,7 @@ struct SearchWordStage: View {
         .contentShape(Theme.cardShape)
         .onTapGesture(perform: next)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([headword, meaning].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityLabel([named, meaning].compactMap { $0 }.joined(separator: ". "))
         .accessibilityHint(cycles ? "Shows definition \((index + 1) % choices.count + 1) of \(choices.count)" : "")
         .accessibilityAddTraits(cycles ? .isButton : [])
         .accessibilityActions {
@@ -374,7 +379,7 @@ struct SearchWordStage: View {
     }
 
     private var shownRoot: String? {
-        guard let meaning, !closing, !added else { return nil }
+        guard let meaning, !closing, !added, !pick.language.isForeign else { return nil }
         let text = meaning.capitalizedFirst
         return RootWord.find(in: text, headword: headword).map { text[$0].lowercased() }
     }
@@ -646,22 +651,46 @@ struct SearchWordStage: View {
     }
 
     private func load() async {
-        do {
-            let entry = try await Wiktionary.resolve(pick.text)
-            let found = entry.senses
-            let tags = entry.details?.senseTags
-            details = entry.details
-            senses = found
-            headword = entry.headword
-            searched = entry.searched
-            wasSaved = saved.contains { $0.text.lowercased() == entry.headword.lowercased() }
-            choices = SenseRanker.different(found, tags: tags, headword: entry.headword, limit: Self.mostChoices)
-            if choices.isEmpty { message = "No definition found." }
-        } catch {
-            message = "Not in Wiktionary, so it can’t be added yet."
+        if pick.language.isForeign {
+            await loadForeign()
+        } else {
+            await loadEnglish()
         }
         await land()
     }
+
+    private func loadForeign() async {
+        let found = try? await Wiktionary.resolve(pick.text, in: pick.language)
+        guard let entry = ForeignEntry(found, word: pick.text, language: pick.language,
+                                       article: pick.article, english: pick.english) else {
+            message = found == nil ? Self.missing : "No definition found."
+            return
+        }
+        headword = entry.headword
+        article = entry.article
+        details = entry.details
+        senses = entry.senses
+        choices = [entry.lead]
+        wasSaved = saved.contains { $0.key == WordKey.key(entry.headword, pick.language) }
+    }
+
+    private func loadEnglish() async {
+        do {
+            let entry = try await Wiktionary.resolve(pick.text, in: pick.language)
+            let tags = entry.details?.senseTags
+            details = entry.details
+            headword = entry.headword
+            wasSaved = saved.contains { $0.key == WordKey.key(entry.headword, pick.language) }
+            senses = entry.senses
+            searched = entry.searched
+            choices = SenseRanker.different(entry.senses, tags: tags, headword: entry.headword, limit: Self.mostChoices)
+            if choices.isEmpty { message = "No definition found." }
+        } catch {
+            message = Self.missing
+        }
+    }
+
+    private static let missing = "Not in Wiktionary, so it can’t be added yet."
 
     private func land() async {
         let rest = Self.minimumWait - Date.now.timeIntervalSince(start)
@@ -681,7 +710,7 @@ struct SearchWordStage: View {
     private func leading() {
         if split, let onAsk {
             chosen = .ask
-            onAsk(headword)
+            onAsk(SearchPick(text: headword, language: pick.language, article: article))
         }
         close()
     }
@@ -709,12 +738,8 @@ struct SearchWordStage: View {
 
     private func add(to collection: WordCollection?) {
         guard !senses.isEmpty, !closing, !added else { return }
-        let (word, inserted) = Word.findOrInsert(headword, senses: senses, in: context)
-        guard inserted else { return }
-        word.details = details
-        if index > 0, choices.indices.contains(index) {
-            word.curated = Self.curated(word, leading: choices[index], tags: details?.senseTags)
-        }
+        let leading = choices.indices.contains(index) && (index > 0 || pick.language.isForeign) ? choices[index] : nil
+        guard let word = Word.save(headword, senses: senses, details: details, leading: leading, in: context) else { return }
         if let collection { word.collections.append(collection) }
         try? context.save()
         adds += 1
@@ -727,19 +752,6 @@ struct SearchWordStage: View {
             try? await Task.sleep(for: .seconds(0.5))
             close()
         }
-    }
-
-    static func curated(_ word: Word, leading sense: Sense, tags: [SenseTag]?) -> Curated {
-        let base = word.curate(tags: tags)
-        let definition = Wiktionary.clean(sense.definition)
-        let lead = CuratedSense(partOfSpeech: sense.partOfSpeech, definition: definition)
-        var c = Curated()
-        c.senses = [lead] + base.senses.filter { $0.definition != definition }.prefix(2)
-        if let ex = sense.examples.first {
-            c.examples.append(CuratedExample(text: Wiktionary.clean(ex), senseID: lead.id))
-        }
-        c.examples += base.examples.filter { e in c.senses.contains { $0.id == e.senseID } }
-        return c
     }
 }
 

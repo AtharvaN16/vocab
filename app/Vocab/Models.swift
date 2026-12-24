@@ -6,6 +6,15 @@ nonisolated struct Sense: Codable, Hashable {
     var definition: String
     var examples: [String]
     var formOf: FormOf? = nil
+    var language: Language? = nil
+    var article: String? = nil
+
+    func marked(_ language: Language, article: String?) -> Sense {
+        var s = self
+        s.language = language.isForeign ? language : nil
+        s.article = article
+        return s
+    }
 }
 
 nonisolated struct FormOf: Codable, Hashable {
@@ -63,8 +72,21 @@ final class Word {
     var senses: [Sense] {
         let raw = (try? JSONDecoder().decode([Sense].self, from: sensesData)) ?? []
         return raw.map { Sense(partOfSpeech: $0.partOfSpeech, definition: Wiktionary.clean($0.definition),
-                               examples: $0.examples.map(Wiktionary.clean), formOf: $0.formOf) }
+                               examples: $0.examples.map(Wiktionary.clean), formOf: $0.formOf,
+                               language: $0.language, article: $0.article) }
     }
+
+    var language: Language { WordKey.language(in: sensesData) }
+
+    var title: String {
+        guard language.isForeign else { return text }
+        let raw = (try? JSONDecoder().decode([Sense].self, from: sensesData)) ?? []
+        return Article.join(raw.first?.article, text)
+    }
+
+    var token: String { WordKey.token(text, language) }
+
+    var key: String { WordKey.key(text, language) }
 
     var details: WordDetails? {
         get { detailsData.flatMap { try? JSONDecoder().decode(WordDetails.self, from: $0) } }
@@ -93,6 +115,7 @@ final class Word {
             }
         }
         let all = senses
+        if language.isForeign { return Gloss.meanings(all, tags: tags) }
         guard let primary = SenseRanker.primary(all, tags: tags) else { return [] }
         let others = SenseRanker.rank(all, tags: tags).shown.filter { $0.definition != primary.definition }.prefix(2)
         return [primary] + others
@@ -110,6 +133,23 @@ final class Word {
             c.senses.append(sense)
             if let ex = s.examples.first { c.examples.append(CuratedExample(text: ex, senseID: sense.id)) }
         }
+        return c
+    }
+
+    @MainActor
+    func curate(leading sense: Sense, tags: [SenseTag]?) -> Curated {
+        let base = curate(tags: tags)
+        let foreign = language.isForeign
+        let definition = Wiktionary.clean(sense.definition)
+        let lead = CuratedSense(partOfSpeech: sense.partOfSpeech, definition: definition)
+        var c = Curated()
+        c.senses = [lead] + base.senses.filter {
+            $0.definition != definition && !(foreign && Gloss.same($0.definition, definition))
+        }.prefix(2)
+        if let ex = sense.examples.first {
+            c.examples.append(CuratedExample(text: Wiktionary.clean(ex), senseID: lead.id))
+        }
+        c.examples += base.examples.filter { e in c.senses.contains { $0.id == e.senseID } }
         return c
     }
 
@@ -279,8 +319,8 @@ enum WordSort: String, CaseIterable, Identifiable {
             return words.sorted { $0.text.localizedStandardCompare($1.text) == .orderedAscending }
         case .custom:
             let rank = Dictionary(custom.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
-            let fresh = words.filter { rank[$0.text] == nil }.sorted { $0.createdAt > $1.createdAt }
-            let placed = words.compactMap { w in rank[w.text].map { (w, $0) } }
+            let fresh = words.filter { rank[$0.token] == nil }.sorted { $0.createdAt > $1.createdAt }
+            let placed = words.compactMap { w in rank[w.token].map { (w, $0) } }
                 .sorted { $0.1 < $1.1 }.map(\.0)
             return fresh + placed
         }
