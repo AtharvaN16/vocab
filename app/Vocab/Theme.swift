@@ -312,6 +312,7 @@ struct CardFace: View {
     private let alsoMeans: [String]
     private let moreCount: Int
     private let searched: String?
+    private let linksRoot: Bool
     @State private var titleWidth: CGFloat = 0
     @State private var heartTop: CGFloat = .infinity
     @State private var letteredFit: CGFloat?
@@ -338,13 +339,15 @@ struct CardFace: View {
         alsoMeans = []
         moreCount = 0
         searched = nil
+        linksRoot = false
     }
 
     init(title: String, definition: String?, definitionIn: Double = 1,
          loading: Double = 0, alsoMeans: [String] = [], moreCount: Int = 0, searched: String? = nil,
-         restingLight: Bool = false, surface: Bool = true,
+         restingLight: Bool = false, surface: Bool = true, linksRoot: Bool = false,
          favorited: Bool = false, heartHeld: Bool = false, heartArriving: Bool = false) {
         word = nil
+        self.linksRoot = linksRoot
         self.surface = surface
         self.title = title
         self.definition = definition
@@ -496,11 +499,22 @@ struct CardFace: View {
     }
 
     private func single(_ meaning: String, size: CGFloat) -> some View {
-        Text(meaning.capitalizedFirst)
+        Text(linked(meaning.capitalizedFirst))
+            .tint(.ink)
             .font(.system(size: size, weight: .semibold))
             .tracking(Theme.definitionTracking)
             .foregroundStyle(.ink3)
             .minimumScaleFactor(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale / size)
+    }
+
+    private func linked(_ meaning: String) -> AttributedString {
+        var text = AttributedString(meaning)
+        guard linksRoot, let found = RootWord.find(in: meaning, headword: title),
+              let range = Range(found, in: text), let url = RootWord.url(for: String(meaning[found]).lowercased())
+        else { return text }
+        text[range].link = url
+        text[range].underlineStyle = Text.LineStyle(pattern: .solid, color: .ink4)
+        return text
     }
 
     private static func listSizes(wordScale: CGFloat) -> [CGFloat] {

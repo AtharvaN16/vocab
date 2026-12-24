@@ -181,6 +181,7 @@ struct SearchWordStage: View {
     @State private var wasSaved = false
     @State private var adds = 0
     @State private var flips = 0
+    @State private var rootPick: SearchPick?
 
     @State private var start = Date.now
     @State private var landedAt: Date?
@@ -264,6 +265,9 @@ struct SearchWordStage: View {
         }
         .sensoryFeedback(.success, trigger: adds)
         .sensoryFeedback(.selection, trigger: flips)
+        .pageOverlay(item: rootPick) { pick in
+            SearchWordStage(pick: pick, onAsk: nil, onDone: { rootPick = nil }, onSaved: onSaved)
+        }
         .onAppear(perform: appear)
         .task { await load() }
         .onDisappear { swap?.cancel() }
@@ -321,8 +325,14 @@ struct SearchWordStage: View {
             .clipShape(Theme.cardShape)
             .opacity(paper ? 1 : 0)
             Theme.cardShape.strokeBorder(.white.opacity(0.1), lineWidth: 1.5 / scale)
-            CardFace(title: headword, definition: meaning, definitionIn: meaningIn, surface: false)
+            CardFace(title: headword, definition: meaning, definitionIn: meaningIn, surface: false,
+                     linksRoot: !closing && !added)
                 .accessibilityHidden(true)
+                .environment(\.openURL, OpenURLAction { url in
+                    guard let word = RootWord.word(from: url) else { return .systemAction }
+                    openRoot(word)
+                    return .handled
+                })
         }
         .overlay(alignment: .bottom) { foot }
         .frame(width: width, height: height)
@@ -332,10 +342,27 @@ struct SearchWordStage: View {
         .accessibilityLabel([headword, meaning].compactMap { $0 }.joined(separator: ". "))
         .accessibilityHint(cycles ? "Shows meaning \((index + 1) % choices.count + 1) of \(choices.count)" : "")
         .accessibilityAddTraits(cycles ? .isButton : [])
+        .accessibilityActions {
+            if let root = shownRoot {
+                Button("Look up \(root)") { openRoot(root) }
+            }
+        }
         .scaleEffect(scale)
         return TimelineView(.animation(paused: !swaying)) { ctx in
             face.rotationEffect(.degrees(sway(at: ctx.date)))
         }
+    }
+
+    private var shownRoot: String? {
+        guard let meaning, !closing, !added else { return nil }
+        let text = meaning.capitalizedFirst
+        return RootWord.find(in: text, headword: headword).map { text[$0].lowercased() }
+    }
+
+    private func openRoot(_ word: String) {
+        guard rootPick == nil, !closing else { return }
+        flips += 1
+        rootPick = SearchPick(text: word)
     }
 
     private var cycles: Bool { landed && choices.count > 1 && !closing && !added }
