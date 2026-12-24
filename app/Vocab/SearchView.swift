@@ -110,7 +110,7 @@ struct SearchView: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            if lowerReady, mode == .search, let geometry {
+            if lowerReady, let geometry {
                 Healed(heal: halves.heal) { heal in
                     LanguageList(halves: halves, geometry: geometry, split: halves.apart ? 1 : 0,
                                  list: halves.listing ? 1 : 0, heal: heal, reduceMotion: reduceMotion, pick: choose)
@@ -163,7 +163,15 @@ struct SearchView: View {
             if ProcessInfo.processInfo.arguments.contains("-demoModes") {
                 for _ in 0..<6 {
                     try? await Task.sleep(for: .seconds(1.6))
+                    HitchMonitor.shared.trace(0.6)
                     select(mode == .search ? .ask : .search)
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-demoHalves") {
+                for _ in 0..<6 {
+                    try? await Task.sleep(for: .seconds(1.6))
+                    HitchMonitor.shared.trace(0.6)
+                    toggleHalves()
                 }
             }
             #endif
@@ -765,12 +773,14 @@ struct SearchView: View {
                     .padding(.leading, mode == .search ? 44 + 12 : 0)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if mode == .search {
-                translateKey
-                    .modifier(KeyDrop(apart: halves.apart, geometry: geometry, outward: -1, reduceMotion: reduceMotion))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .transition(HalfFade.soft(reduceMotion).animation(.strongEaseOut(0.15)))
-            }
+            translateKey
+                .modifier(KeyDrop(apart: halves.apart, geometry: geometry, outward: -1, reduceMotion: reduceMotion))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .animation(.strongEaseOut(0.15)) {
+                    $0.modifier(SoftIn(shown: mode == .search, blur: reduceMotion ? 0 : 8))
+                }
+                .allowsHitTesting(mode == .search)
+                .accessibilityHidden(mode != .search)
             if left {
                 sendButton
                     .frame(maxWidth: .infinity, alignment: .trailing)
