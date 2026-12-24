@@ -61,7 +61,7 @@ struct MenuView: View {
 
             #if DEBUG
             section("Word page") {
-                segmented([(WordPageStyle.row.rawValue, "Row"), (WordPageStyle.stackEdge.rawValue, "Stack + Edge")],
+                segmented([(WordPageStyle.row.rawValue, "Row"), (WordPageStyle.stack.rawValue, "Stack")],
                           $wordPageRaw, id: "wordPageThumb")
             }
             #endif

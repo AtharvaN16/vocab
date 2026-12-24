@@ -70,15 +70,10 @@ struct WordDetailView: View {
     private static let originRowID = UUID()
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
     @AppStorage(WordPageStyle.key) private var pageStyleRaw = WordPageStyle.standard
-    @State private var edgeHold: CGFloat = 0
-    @State private var stackFrame: CGRect = .zero
     @State private var meaningPage: [String: Int] = [:]
-    @State private var edgeScrub = EdgeScrub()
-    @State private var edgePeek = StackPeek()
     @State private var meaningDrag = MeaningDrag()
     @State private var meaningExit: CGFloat = 0
-    private var usesStack: Bool { pageStyleRaw == WordPageStyle.stackEdge.rawValue && !editing }
-    private var usesEdge: Bool { usesStack && !typingEntry }
+    private var usesStack: Bool { pageStyleRaw == WordPageStyle.stack.rawValue && !editing }
     private let accent = Accent.ink
 
     enum AIState: Equatable { case idle, working, failed }
@@ -143,22 +138,6 @@ struct WordDetailView: View {
         let list = chunks
         let index = position(in: list)
         wordPage(list, index)
-        .blur(radius: usesEdge && !reduceMotion ? 8 * edgeHold : 0)
-        .overlay {
-            if usesEdge {
-                Color.black.opacity(0.3 * edgeHold)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-            }
-        }
-        .overlay {
-            if usesEdge && stackFrame.height > 0 {
-                EdgePill(items: list.map(\.title),
-                         current: index, card: stackFrame, hold: $edgeHold, scrub: edgeScrub, peek: edgePeek,
-                         motifs: list.map(Self.motif(for:))) { pickStacked($0) }
-                    .ignoresSafeArea()
-            }
-        }
         .environment(\.fogPace, redoFog ? .slow : .snappy)
         .overlay {
             if let still = editStill {
@@ -1981,7 +1960,6 @@ struct WordDetailView: View {
         let shown = list[index]
         let pages = meaningCount(shown)
         return CardStack(count: list.count, current: index, onPick: { pickStacked($0) }, paged: pages > 1,
-                         scrub: usesEdge ? edgeScrub : nil, peek: usesEdge ? edgePeek : nil,
                          onSwipeX: { dragMeaning(shown.id, pages, $0) },
                          onSwipeXEnd: { endMeaning(shown.id, pages, $0, $1) },
                          onTap: { pickMeaning(shown.id, ((meaningPage[shown.id] ?? 0) + 1) % max(1, pages)) }) { i, shift in
@@ -1996,10 +1974,7 @@ struct WordDetailView: View {
             let r = g.frame(in: .global)
             return CGRect(x: r.minX.rounded(), y: r.minY.rounded(), width: r.width.rounded(),
                           height: (r.height - Self.cardFoot).rounded())
-        } action: { r in
-            stackFrame = r
-            glowAnchor = r
-        }
+        } action: { glowAnchor = $0 }
         .onChange(of: ai.values.contains(.working)) { _, working in trackGlow(working) }
     }
 
