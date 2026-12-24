@@ -75,10 +75,8 @@ struct DeckView: View {
     @State private var flying: [FlyingCard] = []
     @State private var quizFrom: CGRect = .zero
     @State private var underSide: SwipeDirection?
-    @State private var riseFrom: CGFloat = 1
-    @State private var quick = false
-    @State private var quickUntil: CFTimeInterval = 0
-    @State private var riseSimple = false
+    @State private var arrival = CardArrival.turn(from: 1, peeks: false)
+    @State private var pile = PileSettle()
     @State private var riseDelay: Double = 0
     @State private var panelHold: Word?
     @State private var deleteOpen = false
@@ -283,17 +281,19 @@ struct DeckView: View {
                     if let study, study.queue.isEmpty {
                         studyDoneCard(study)
                             .frame(height: cardHeight(geo.size))
-                            .transition(.rise(from: 0, reduce: reduceMotion))
+                            .transition(.rise(reduce: reduceMotion))
                     } else if words.isEmpty {
                         emptyCard.frame(height: cardHeight(geo.size))
-                            .transition(.asymmetric(insertion: .rise(from: 0, delay: riseDelay, reduce: reduceMotion),
+                            .transition(.asymmetric(insertion: .rise(delay: riseDelay, reduce: reduceMotion),
                                                     removal: .identity))
                     } else {
                         let width = geo.size.width
-                        let layers = study == nil ? min(2, words.count - 1 - i) : 0
                         let hidden = stackHidden
                         let reveal: Animation = riseDelay > 0 ? .strongEaseOut(0.18).delay(riseDelay) : .strongEaseOut(0.25)
-                        ObservedLeaf { DeckStack(layers: layers, lift: offset.height, hidden: hidden, reveal: reveal) }
+                        ObservedLeaf {
+                            DeckStack(turn: pileTurn(words: words, i: i, width: width), lift: offset.height,
+                                      hidden: hidden, reveal: reveal)
+                        }
                             .frame(height: cardHeight(geo.size))
                         ObservedLeaf { behindCard(words: words, i: i, width: width) }
                             .frame(height: cardHeight(geo.size))
@@ -303,7 +303,7 @@ struct DeckView: View {
                                 .zIndex(rowsLeaving ? 1 : 0)
                         }
                         SwipeCard(drag: drag, allowed: allowed(words: words, i: i),
-                                  flyOff: [], handOff: [.left, .right],
+                                  handOff: [.left, .right],
                                   park: [.up: askParkDistance],
                                   armHaptic: [.down],
                                   quietPark: [.up],
@@ -348,16 +348,17 @@ struct DeckView: View {
                         .opacity(dustHidden == words[i].persistentModelID || searchCardOut ? 0 : 1)
                         .modifier(LiftHidden(tracker: liftTracker, word: words[i].persistentModelID, reduce: reduceMotion))
                         .id(cardID(words[i]))
-                        .transition(.asymmetric(insertion: .rise(from: riseFrom, simple: riseSimple, delay: riseDelay,
-                                                                 reduce: reduceMotion), removal: .identity))
+                        .transition(.asymmetric(insertion: arrivalTransition(width: width), removal: .identity))
                         ForEach(flying) { card in
                             face(card.word, flipped: card.flipped)
                                 .modifier(CardTilt(on: study == nil))
                                 .frame(height: cardHeight(geo.size))
                                 .allowsHitTesting(false)
                                 .accessibilityHidden(true)
-                                .offset(x: card.to)
-                                .transition(.asymmetric(insertion: .thrown(from: card.from - card.to, fades: !card.simple), removal: .identity))
+                                .offset(x: reduceMotion ? card.from : card.to)
+                                .transition(.asymmetric(insertion: reduceMotion ? .fadeInPlace
+                                                            : .thrown(from: card.from - card.to, fades: card.fades),
+                                                        removal: .identity))
                         }
                         vanishingCard(height: cardHeight(geo.size))
                         let travel = cardArea.maxY + 120
@@ -380,10 +381,8 @@ struct DeckView: View {
             }
             .modifier(StackFadeHost(zoom: stack, card: true))
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardArea = $0 }
-            .modifier(ObservedChange(value: { offset }) { old, new in
-                if old == .zero && new != .zero {
-                    quick = CACurrentMediaTime() < quickUntil || !flying.isEmpty
-                }
+            .modifier(ObservedChange(value: { offset }) { _, new in
+                if new.width != 0 { pile.clear() }
                 trackUnderSide(new)
                 if new == .zero && !deleteOpen && !rowsLeaving { deleteShown = false }
                 if new == .zero && !askOpen { askHintGone = false }
@@ -815,8 +814,7 @@ struct DeckView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
             withTransaction(still) {
                 offset = .zero
-                riseFrom = 0
-                riseSimple = false
+                arrival = .rise
                 riseDelay = max(0.02, 0.2 - (CACurrentMediaTime() - p.start))
             }
             withAnimation(.strongEaseOut(0.22), completionCriteria: .logicallyComplete) {
@@ -844,8 +842,7 @@ struct DeckView: View {
             deleteOpen = false
             rowsLeaving = true
             offset = .zero
-            riseFrom = 0
-            riseSimple = false
+            arrival = .rise
             riseDelay = 0.06
         }
         withAnimation(.strongEaseOut(0.22), completionCriteria: .logicallyComplete) {
@@ -1415,23 +1412,54 @@ struct DeckView: View {
         let word: Word
         let from: CGFloat
         let to: CGFloat
-        var simple = false
+        var fades = false
         var flipped = false
     }
 
-    private let quickWindow: CFTimeInterval = 0.4
+    private enum CardArrival: Equatable {
+        case rise
+        case turn(from: CGFloat, peeks: Bool)
+    }
+
+    private func arrivalTransition(width: CGFloat) -> AnyTransition {
+        guard case let .turn(from, peeks) = arrival else { return .rise(delay: riseDelay, reduce: reduceMotion) }
+        return .modifier(active: PileSlot(progress: from, width: width, peeks: peeks, flat: reduceMotion),
+                         identity: PileSlot(progress: 1, width: width, peeks: peeks, flat: reduceMotion))
+    }
 
     private func travel(_ width: CGFloat) -> CGFloat { width + 32 }
 
+    private func pileLayers(_ words: [Word], _ i: Int) -> Int {
+        study == nil ? min(2, words.count - 1 - i) : 0
+    }
+
+    private var turnSide: SwipeDirection? {
+        offset.width == 0 ? underSide : offset.width < 0 ? .left : .right
+    }
+
+    private func turnProgress(_ side: SwipeDirection, width: CGFloat) -> CGFloat {
+        (side == .left ? -offset.width : offset.width) / travel(width)
+    }
+
+    private func pileTurn(words: [Word], i: Int, width: CGFloat) -> PileTurn {
+        let rest = pileLayers(words, i)
+        guard !reduceMotion else { return .rest(rest) }
+        if study == nil, let turn = pile.turn { return turn }
+        guard let side = turnSide else { return .rest(rest) }
+        let neighbor = side == .left ? i + 1 : i - 1
+        guard words.indices.contains(neighbor) else { return .rest(rest) }
+        return PileTurn(from: rest, to: pileLayers(words, neighbor), progress: turnProgress(side, width: width))
+    }
+
     @ViewBuilder
     private func behindCard(words: [Word], i: Int, width: CGFloat) -> some View {
-        let dx = offset.width
-        if let side = underSide, dx != 0 || flying.isEmpty {
+        if let side = turnSide {
             let neighbor = side == .left ? i + 1 : i - 1
             if words.indices.contains(neighbor) {
                 face(words[neighbor], flipped: false)
                     .modifier(CardTilt(on: study == nil))
-                    .underCard(abs(dx) / width, simple: quick)
+                    .modifier(PileSlot(progress: turnProgress(side, width: width), width: width,
+                                       peeks: pileLayers(words, i) > 0, hidesAtRest: true, flat: reduceMotion))
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                     .transition(.identity)
@@ -1477,27 +1505,29 @@ struct DeckView: View {
         #endif
         let next = dir == .left ? i + 1 : i - 1
         let card = FlyingCard(word: words[i], from: offset.width,
-                              to: dir == .left ? -travel(width) : travel(width), simple: quick, flipped: flipped)
-        quickUntil = CACurrentMediaTime() + quickWindow
+                              to: dir == .left ? -travel(width) : travel(width), flipped: flipped)
+        let progress = min(1, abs(card.from) / travel(width))
+        let layers = pileLayers(words, i)
         let spring = Animation.interpolatingSpring(duration: 0.3, bounce: 0,
                                                    initialVelocity: relative(velocity, from: card.from, to: card.to))
+        var settle = 0
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
             offset = .zero
             underSide = nil
-            riseFrom = abs(card.from) / width
-            riseSimple = card.simple
+            arrival = .turn(from: progress, peeks: layers > 0)
+            settle = pile.settle(from: layers, to: pileLayers(words, next), spring: spring)
             flipped = false
         }
         if LessonCards.contains(words[i]) { lessonDid(.next) }
         withAnimation(spring, completionCriteria: .logicallyComplete) {
             if panelHold == nil { panelHold = words[i] }
             index = next
-            flying.removeAll { $0.word == words[next] }
             flying.append(card)
         } completion: {
             flying.removeAll { $0.id == card.id }
+            withTransaction(still) { pile.finish(settle) }
         }
     }
 
@@ -1508,7 +1538,7 @@ struct DeckView: View {
     }
 
     private var emptyCard: some View {
-        SwipeCard(drag: drag, allowed: [], flyOff: []) { _ in
+        SwipeCard(drag: drag, allowed: []) { _ in
         } content: {
             VStack(alignment: .leading, spacing: 14) {
                 Text("No words yet")
@@ -1967,8 +1997,7 @@ struct DeckView: View {
         still.disablesAnimations = true
         withTransaction(still) {
             offset = .zero
-            riseFrom = 0
-            riseSimple = false
+            arrival = .rise
             underSide = nil
             flipped = false
         }
@@ -2178,8 +2207,7 @@ struct DeckView: View {
         still.disablesAnimations = true
         withTransaction(still) {
             offset = .zero
-            riseFrom = 0
-            riseSimple = false
+            arrival = .rise
             underSide = nil
             flipped = false
             quizPicked = nil
@@ -2244,8 +2272,7 @@ struct DeckView: View {
         still.disablesAnimations = true
         withTransaction(still) {
             offset = .zero
-            riseFrom = 0
-            riseSimple = false
+            arrival = .rise
             underSide = nil
             flipped = false
         }
@@ -2267,13 +2294,13 @@ struct DeckView: View {
         s.queue.remove(at: i)
         if g == .again && s.mode == .cards { s.queue.append(word) }
         s.reviewed += 1
-        let card = FlyingCard(word: word, from: 0, to: -travel(cardArea.width), flipped: flipped)
+        let quiz = s.mode == .quiz
+        let card = FlyingCard(word: word, from: 0, to: -travel(cardArea.width), fades: quiz, flipped: flipped)
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
             offset = .zero
-            riseFrom = 0
-            riseSimple = false
+            arrival = quiz ? .rise : .turn(from: 0, peeks: false)
             underSide = nil
             flipped = false
             quizPicked = nil
@@ -2613,6 +2640,23 @@ struct DeckView: View {
                 try? await Task.sleep(for: .seconds(1))
                 stack.editing = true
             case "collect": collectWord = words.first
+            case "turns":
+                let fast = args.contains("-demoFast")
+                for round in 0..<16 {
+                    try? await Task.sleep(for: fast && round % 4 != 0 ? .milliseconds(150) : .seconds(1))
+                    let deck = words, at = min(index, deck.count - 1)
+                    let left = round % 8 < 4
+                    guard deck.indices.contains(left ? at + 1 : at - 1) else { continue }
+                    var still = Transaction()
+                    still.disablesAnimations = true
+                    HitchMonitor.shared.trace(0.5)
+                    for step in 1...6 {
+                        withTransaction(still) { offset = CGSize(width: CGFloat(step) * (left ? -14 : 14), height: 0) }
+                        try? await Task.sleep(for: .milliseconds(16))
+                    }
+                    flip(left ? .left : .right, velocity: left ? -1300 : 1300, words: deck, i: at, width: cardArea.width)
+                }
+                print("TURNS done")
             case "liftreturn":
                 for round in 0..<(ProcessInfo.processInfo.arguments.contains("-rounds6") ? 6 : 3) {
                     try? await Task.sleep(for: .seconds(1.5))
@@ -3018,7 +3062,9 @@ private struct HoldToDelete: View {
 }
 
 private extension AnyTransition {
-    static func thrown(from offset: CGFloat, fades: Bool = true) -> AnyTransition {
+    static var fadeInPlace: AnyTransition { vanishFading.animation(.strongEaseOut(0.2)) }
+
+    static func thrown(from offset: CGFloat, fades: Bool) -> AnyTransition {
         let travel = AnyTransition.modifier(active: _OffsetEffect(offset: CGSize(width: offset, height: 0)),
                                             identity: _OffsetEffect(offset: .zero))
         guard fades else { return travel }
@@ -3041,18 +3087,14 @@ private extension AnyTransition {
                                       identity: _BlurEffect(radius: 8, opaque: false)))
     }
 
-    static func rise(from revealed: CGFloat, simple: Bool = false, delay: Double = 0,
-                     reduce: Bool = false) -> AnyTransition {
-        let p = min(1, max(0, revealed))
-        let s = 0.94 + 0.06 * p
-        let grow = AnyTransition.modifier(active: _ScaleEffect(scale: CGSize(width: s, height: s)),
+    static func rise(delay: Double = 0, reduce: Bool = false) -> AnyTransition {
+        let grow = AnyTransition.modifier(active: _ScaleEffect(scale: CGSize(width: 0.94, height: 0.94)),
                                           identity: _ScaleEffect(scale: CGSize(width: 1, height: 1)))
-        var veil = AnyTransition.modifier(active: Veil(amount: Veil.amount(revealed: p)), identity: Veil(amount: 0))
+        var veil = AnyTransition.modifier(active: Veil(amount: Veil.receded), identity: Veil(amount: 0))
         let rise = Animation.strongEaseOut(0.18).delay(delay)
         if delay > 0 { veil = veil.animation(rise) }
         if reduce { return veil }
-        if simple { return grow.animation(rise).combined(with: veil) }
-        let focus = AnyTransition.modifier(active: _BlurEffect(radius: 4 * (1 - p), opaque: false),
+        let focus = AnyTransition.modifier(active: _BlurEffect(radius: 4, opaque: false),
                                            identity: _BlurEffect(radius: 0, opaque: false))
         return grow.animation(rise)
             .combined(with: focus.animation(rise))
@@ -3243,44 +3285,6 @@ private struct PageGhostView: View, Animatable {
         .frame(width: w, height: h, alignment: .topLeading)
         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         .offset(x: x, y: y)
-    }
-}
-
-struct DeckStack: View {
-    let layers: Int
-    let lift: CGFloat
-    let hidden: Bool
-    let reveal: Animation
-
-    static let near = (inset: CGFloat(18), drop: CGFloat(11))
-    static let far = (inset: CGFloat(36), drop: CGFloat(22))
-    static let fadeDistance: CGFloat = 30
-
-    private var trackedOpacity: Double {
-        let t = min(1, abs(lift) / Self.fadeDistance)
-        return Double(1 - t * t * (3 - 2 * t))
-    }
-
-    var body: some View {
-        ZStack {
-            if layers >= 2 { layer(Self.far, Theme.stackFar) }
-            if layers >= 1 { layer(Self.near, Theme.stackNear) }
-        }
-        .modifier(CardTilt(on: true))
-        .offset(y: lift)
-        .opacity(trackedOpacity)
-        .opacity(hidden ? 0 : 1)
-        .animation(hidden ? .strongEaseOut(0.25) : reveal, value: hidden)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private func layer(_ g: (inset: CGFloat, drop: CGFloat), _ fill: Color) -> some View {
-        Theme.cardShape
-            .fill(fill)
-            .padding(.horizontal, g.inset)
-            .offset(y: g.drop)
-            .transition(.opacity)
     }
 }
 

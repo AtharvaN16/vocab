@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-02
-- Code: `app/Vocab/SwipeCard.swift`
+- Code: `app/Vocab/SwipeCard.swift`, `app/Vocab/CardPile.swift`
 
 ## Context
 
@@ -12,10 +12,15 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 
 ## Decisions
 
-- **SwipeCard tracks the finger 1:1, then hands off to a velocity-seeded spring.** Follows Emil Kowalski's gesture rules. A swipe commits on distance or a fast flick. `flyOff` directions throw the card off screen and then call `onSwipe`; the parent must swap content and reset `offset` without animation. `park` directions slide the card that far and leave it (to open something underneath); the parent springs `offset` back when done. Other allowed directions call `onSwipe` and spring home; disallowed directions rubber-band. (`SwipeCard`)
+- **SwipeCard tracks the finger 1:1, then hands off to a velocity-seeded spring.** Follows Emil Kowalski's gesture rules. A swipe commits on distance or a fast flick. `handOff` directions leave the throw to the parent. `park` directions slide the card that far and leave it (to open something underneath); the parent springs `offset` back when done. Other allowed directions call `onSwipe` and spring home; disallowed directions rubber-band. (`SwipeCard`)
 - **SwipeCard drives a `CardDrag` box, read only by its placement modifier (2026-12-22).** The card writes `drag.offset` on every move and only `DragPlacement` (offset, probe, tilt) reads it, so the card's content is not rebuilt each frame. The box drops writes of an unchanged offset and keeps `moving` and `raised`, which flip only at the start and end of a drag. `suspended` is a closure, read in SwipeCard's own body and gesture, so the parent does not have to re-render when a pinch starts. Writes of an unchanged `dragging` or `pressed` are skipped. (`CardDrag`, `DragPlacement`, `SwipeCard.suspended`)
-- **Deck swipes hand off instead of flying off.** For `handOff` directions SwipeCard skips its own throw and passes the release velocity to `onHandOff`, so the parent animates the exit and the next card is interactive immediately rather than after the throw finishes. (`SwipeCard.handOff`, `SwipeCard.onHandOff`)
+- **Deck swipes hand off instead of flying off.** For `handOff` directions SwipeCard passes the release velocity to `onHandOff`, so the parent animates the exit and the next card is interactive immediately rather than after the throw finishes. (`SwipeCard.handOff`, `SwipeCard.onHandOff`)
 - **Armed swipes tap once mid-drag, and the release stays silent.** For `armHaptic` directions the haptic fires when the pull crosses the commit threshold (letting go now will go through); a committed release then does not tap again, so the user feels exactly one confirmation. (`SwipeCard.armHaptic`, `SwipeCard.setArmed(_:)`)
+- **A sideways release is judged by where the card is heading (2026-12-23).** It turns when travel plus 0.099 × speed (the distance a scroll view would still glide at the fast deceleration rate) passes 35% of the card width, so a flick back past the line cancels; before, only distance counted there and the flick back was ignored. A forward flick over 700 pt/s still turns however short it is, and a release within 8 pt of the start never turns, so a fast swing back to the start cannot open the card on the other side. (`SwipeTurn.commits`, `SwipeCard.endTurn`)
+- **Sideways swipes tap once, at the line, and the tap is light.** Crossing the line taps mid-drag and the release then stays silent; a flick that never crossed it taps on release. Light, not the medium of the pull haptics, because this happens on every card. (`SwipeCard.turnDrag`)
+- **A sideways drag starts from zero.** The 8 pt slop is taken off, so the card does not jump 8 pt when the axis locks. (`SwipeCard.slop`)
+- **A touch catches a card on its way back.** If it is still more than 8 pt out, touching it stops it at once; letting go without a drag sends it home and does not count as a tap or a hold. A caught card moves only sideways: a pull up or down used to drop its sideways offset in one frame. The base is stored in finger distance (`unbanded`), so a card caught in the resistance zone does not jump either. (`SwipeCard.catchReturning`, `SwipeCard.unbanded`)
+- **A drag the system takes away sends the card home.** The gesture then ends without `onEnded`, which would leave a sideways card where it was. (`SwipeCard.body`)
 - **`onArmChange(false)` fires after `onSwipe`.** The disarm on touch end is deferred so a committed swipe handler can still read the armed state; reordering it breaks callers that branch on armed. (`SwipeCard.onArmChange`)
 - **Tap and long-press live inside the drag gesture.** A touch that never moves past the 8 pt slop counts as a tap, and one held still for `holdDuration` (0.45 s) fires `onLongPress`; moving past the slop cancels the hold. Separate SwiftUI tap/long-press gestures alongside the `DragGesture` fight each other, so they are not used. (`SwipeCard.onTap`, `SwipeCard.onLongPress`)
 - **Long press is part of the drag gesture, cancelled by movement past the slop.** Keeps hold and drag from competing as separate SwiftUI gestures. (`SwipeCard.onLongPress`, `SwipeCard.cancelHold()`)

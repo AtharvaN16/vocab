@@ -81,7 +81,7 @@ enum Theme {
     static let labelFont = Font.system(size: 13, weight: .medium)
     static let pillFont = Font.system(size: 18, weight: .semibold)
 
-    static let cardShape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+    nonisolated static let cardShape = RoundedRectangle(cornerRadius: 28, style: .continuous)
     static let actionShape = Capsule()
     static let cardActionShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
 

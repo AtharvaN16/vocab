@@ -22,6 +22,7 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **`-demo askdetail` opens the first word's page and taps its Ask AI.** After 2 s it calls `closePageIntoCard`, to record the page-into-card close. (`DeckView.debugHooks`)
 - **`-demo detailclose` opens and ✕-closes the first word's page three times.** 2.5 s apart, for recording the ✕ close and hitch traces. (`DeckView.debugHooks`)
 - **`-demo detail -demoWord <text>` picks which word's page opens.** Falls back to the first word. (`DeckView.debugHooks`)
+- **`-demo turns [-demoFast]` swipes 16 cards, four each way.** It drags 84 pt in six steps and throws at 1300 pt/s, 1 s apart or 150 ms apart with `-demoFast`; `-hitchLog` then prints the frames of each swipe. Use it with `-seedDemo -noBackfill`. (`DeckView.debugHooks`)
 - **`-demo dust` lifts the card and plays the delete three times, keeping the word.** It calls `delete(_:keep: true)`, so the burst can be recorded without losing data. (`DeckView.debugHooks`, `DeckView.delete`)
 - **`-seedDemo` adds only missing words.** It can be run again on a deck that already has words; seeded words go into a Literary collection. (`DemoSeed.run`)
 - **`-seedStress` creates a worst-case word for the detail page.** "incomprehensibilities" with three long definitions and examples, more synonyms and antonyms than fit, a long usage note and links to every other saved word; running it again resets it. (`StressSeed`)
