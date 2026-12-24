@@ -1770,7 +1770,17 @@ struct DeckView: View {
         .padding(.bottom, 8)
     }
 
+    @ViewBuilder
     private func studyDoneCard(_ s: StudySession) -> some View {
+        if s.mode == .quiz, !s.results.isEmpty {
+            QuizResultsCard(results: s.results)
+                .modifier(SucceedsOnAppear(enabled: true))
+        } else {
+            studyDoneText(s)
+        }
+    }
+
+    private func studyDoneText(_ s: StudySession) -> some View {
         let earned = s.reviewed > 0
         return VStack(alignment: .leading, spacing: 12) {
             Text(s.reviewed > 0 ? "Done for now" : s.dropped > 0 ? "No questions" : "Nothing due")
@@ -2183,8 +2193,8 @@ struct DeckView: View {
 
     private func quizTiles(_ s: StudySession, i: Int) -> some View {
         let word = s.queue[min(max(i, 0), s.queue.count - 1)]
-        return QuizTiles(question: quizFeed.question(for: word), picked: quizPicked,
-                         pick: { answerQuiz($0, word: word) }, next: advanceQuiz)
+        return QuizTiles(question: quizFeed.question(for: word), meaning: word.primaryDefinition?.capitalizedFirst,
+                         picked: quizPicked, pick: { answerQuiz($0, word: word) }, next: advanceQuiz)
     }
 
     private func answerQuiz(_ choice: String, word: Word) {
@@ -2251,6 +2261,9 @@ struct DeckView: View {
         let word = s.queue[i]
         FSRS.review(word, grade: g)
         try? context.save()
+        if s.mode == .quiz, let picked = quizPicked {
+            s.results.append(QuizResult(word: word.text, right: picked == quizFeed.question(for: word)?.answer))
+        }
         s.queue.remove(at: i)
         if g == .again && s.mode == .cards { s.queue.append(word) }
         s.reviewed += 1
@@ -2584,6 +2597,8 @@ struct DeckView: View {
                 }
             case "quizrun":
                 await demoQuizRun()
+            case "quizshots":
+                await demoQuizShots()
             case "studysheet":
                 let all = (try? context.fetch(FetchDescriptor<WordCollection>())) ?? []
                 if let c = all.first(where: { !$0.words.isEmpty }) {
@@ -2841,7 +2856,7 @@ enum StressSeed {
 }
 #endif
 
-private struct ArrivesOnAppear: ViewModifier {
+struct ArrivesOnAppear: ViewModifier {
     let delay: Double
     let enabled: Bool
     @State private var on = false
@@ -3334,6 +3349,54 @@ extension DeckView {
         let w = s.queue.indices.contains(index) ? s.queue[index] : nil
         let q = w.flatMap { quizFeed.question(for: $0) }
         return "mode=\(s.mode) index=\(index) queue=\(s.queue.count) total=\(s.total) reviewed=\(s.reviewed) word=\(w?.text ?? "-") q=\(q == nil ? "nil" : "ready") picked=\(quizPicked ?? "-") failed=\(quizFeed.failed) problem=\(quizFeed.problem ?? "-") fan=\(studyFan == nil ? "nil" : "on") loading=\(quizLoading.map { "\($0.phase)" } ?? "nil")"
+    }
+
+    func demoQuizShots() async {
+        guard ProcessInfo.processInfo.arguments.contains("-fakeAI") else { demoLog("needs -fakeAI"); return }
+        let all = (try? context.fetch(FetchDescriptor<WordCollection>())) ?? []
+        let usable = all.filter { $0.words.filter { QuizMaker.usable($0.text) }.count >= 3 }
+        guard let c = usable.min(by: { $0.words.count < $1.words.count }) else { demoLog("no collection"); return }
+        scope = .collection(c)
+        try? await Task.sleep(for: .milliseconds(500))
+        openStudyFan(.collection(c))
+        try? await Task.sleep(for: .milliseconds(900))
+        demoLog("choose \(c.name) words=\(c.words.count)")
+        chooseQuiz(.collection(c), all: true)
+        try? await Task.sleep(for: .milliseconds(300))
+        demoLog("SHOT waiting")
+        try? await Task.sleep(for: .seconds(3))
+        let start = CACurrentMediaTime()
+        while study?.mode != .quiz, CACurrentMediaTime() - start < 90 {
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        for step in 0..<10 {
+            guard let s = study, !s.queue.isEmpty else { break }
+            let waitStart = CACurrentMediaTime()
+            while let s = study, !s.queue.isEmpty, s.queue.indices.contains(index),
+                  quizFeed.question(for: s.queue[index]) == nil, CACurrentMediaTime() - waitStart < 120 {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            guard let s = study, s.queue.indices.contains(index) else { continue }
+            let word = s.queue[index]
+            guard let q = quizFeed.question(for: word) else { demoLog("STUCK no question"); return }
+            try? await Task.sleep(for: .seconds(1))
+            if step < 2 { demoLog("SHOT question\(step)") ; try? await Task.sleep(for: .seconds(3)) }
+            let right = step % 2 == 0
+            let choice = right ? q.answer : (q.options.first { $0 != q.answer } ?? q.answer)
+            answerQuiz(choice, word: word)
+            quizAdvance?.cancel()
+            quizAdvance = nil
+            try? await Task.sleep(for: .seconds(0.8))
+            demoLog("SHOT \(right ? "right" : "wrong")\(step) slot=\(q.options.firstIndex(of: q.answer) ?? -1) pick=\(q.options.firstIndex(of: choice) ?? -1)")
+            try? await Task.sleep(for: .seconds(3))
+            advanceQuiz()
+            try? await Task.sleep(for: .seconds(0.8))
+            demoLog("after: \(demoQuizState())")
+        }
+        try? await Task.sleep(for: .seconds(1.5))
+        demoLog("SHOT done")
+        try? await Task.sleep(for: .seconds(3))
+        demoLog("FINISHED")
     }
 
     func demoQuizRun() async {

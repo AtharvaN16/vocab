@@ -48,6 +48,7 @@ enum Theme {
     static let quizRightInk = Color(uiColor: .systemGreen)
     static let quizWrong = Color(uiColor: hex(0x3C2220))
     static let quizWrongInk = Color(uiColor: .systemRed)
+    static let quizMeaning = Color(uiColor: hex(0xC4EBCF))
 
     nonisolated static let aiGlowHex: (hi: UInt32, mid: UInt32, low: UInt32) = (0xE0DBF0, 0xA89ACC, 0x8677B4)
 

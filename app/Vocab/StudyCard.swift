@@ -12,6 +12,7 @@ struct StudySession {
     var dropped = 0
     let returnIndex: Int
     var mode: StudyMode = .cards
+    var results: [QuizResult] = []
 
     var progress: Double { total == 0 ? 1 : 1 - Double(queue.count) / Double(total) }
 
