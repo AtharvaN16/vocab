@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shuffle motion</title>
+<style>
+:root { --fg: var(--foreground, #ededed); --dim: var(--muted-foreground, #9a9a9a); --line: rgba(127,127,127,.28);
+  --page: rgb(15,15,15); --control: rgb(46,46,46); --ink: rgb(224,224,224); --ink3: rgb(143,143,143); }
+:root.alone { color-scheme: dark; background: #111; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.alone body { padding: 24px; }
+main { --phone: 286px; display: grid; grid-template-columns: clamp(220px, 28vw, 300px) repeat(2, minmax(0, var(--phone))); gap: 24px; justify-content: center; align-items: start; }
+.alone main { --phone: min(323px, calc((100svh - 72px) * 375 / 812)); column-gap: clamp(20px, 3vw, 44px); }
+.panel { display: grid; gap: 24px; min-width: 0; }
+.lab { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--dim); font-weight: 600; margin-bottom: 7px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--dim); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.tg:focus-visible, .key:focus-visible, #play:focus-visible, #range:focus-visible { outline: 2px solid var(--ink3); outline-offset: 3px; }
+#say { font-size: 15px; line-height: 1.4; margin: 12px 0 0; min-height: 63px; }
+[hidden] { display: none !important; }
+.col { display: grid; gap: 9px; justify-items: center; align-content: start; min-width: 0; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); }
+.pw { width: 100%; aspect-ratio: 375 / 812; position: relative; }
+.scrub { display: grid; gap: 14px; }
+.scrub .lab { display: flex; justify-content: space-between; margin: 0; }
+.row { display: flex; align-items: center; gap: 12px; }
+#play { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; padding: 0; background: var(--control); color: var(--ink); cursor: pointer; }
+#play svg { display: block; }
+.rail { position: relative; flex: 1; min-width: 0; }
+.rail input { display: block; width: 100%; height: 44px; margin: 0; accent-color: #e0e0e0; cursor: pointer; }
+#marks { position: absolute; left: 8px; right: 8px; top: 33px; height: 16px; pointer-events: none; }
+#marks span { position: absolute; transform: translateX(-50%); font-size: 12px; line-height: 16px; color: var(--dim); white-space: nowrap; }
+#time { font-size: 13px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { main, .alone main { grid-template-columns: minmax(0, 1fr); } .col.prop { order: 1; } .col.now { order: 2; } .col.prop .pw { max-width: 360px; } .col.now .pw { max-width: 220px; } #say { min-height: 42px; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; transform-origin: 0 0;
+  background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; }
+.strip { position: absolute; left: 0; top: 0; width: 375px; height: 47px; background-size: 375px 812px; z-index: 30; }
+.key { position: absolute; border: 0; padding: 0; color: inherit; background: var(--control); display: grid; place-items: center; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
+.top { width: 48px; height: 48px; top: 52px; }
+.side { width: 56px; height: 56px; top: 710px; }
+.key.white { background: var(--ink); color: var(--page); }
+.shuf { left: 123.5px; top: 706px; width: 128px; height: 64px; border-radius: 32px; cursor: pointer; touch-action: manipulation; }
+.shuf svg { width: 48px; height: 48px; display: block; overflow: visible; }
+.sym { display: block; width: 36px; height: 36px; background: currentColor; -webkit-mask: var(--m) center / 100% no-repeat; mask: var(--m) center / 100% no-repeat; }
+.side .sym, .side svg { width: 42px; height: 42px; }
+.ttl { position: absolute; left: 0; right: 0; top: 52px; text-align: center; font-size: 24px; font-weight: 700; line-height: 48px; }
+.pb { position: absolute; left: 159.5px; top: 98.3px; width: 56px; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(224,224,224,.1); }
+.pb i { position: absolute; inset: 0; transform-origin: 0 50%; background: linear-gradient(90deg, #f4ebdb, #f4ebdb 50%, #f5f5f5); }
+.box { position: absolute; left: 24px; top: 174px; width: 327px; height: 458px; isolation: isolate; }
+.back { position: absolute; border-radius: 28px; }
+.card { position: absolute; inset: 0; transform-origin: 50% 100%; will-change: transform; background: var(--cardimg) 0 0 / 327px 458px no-repeat; border-radius: 28px; overflow: hidden; }
+.card .t { position: absolute; inset: 0; }
+.card b { position: absolute; left: 32px; top: 32px; font-weight: 800; letter-spacing: -1.1px; color: #fff; white-space: nowrap; line-height: 52px; font-size: 44px; }
+.card p { position: absolute; left: 32px; right: 32px; top: 104.5px; margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 36px; color: var(--ink3); }
+.card u { position: absolute; inset: 0; background: var(--page); opacity: 0; }
+.reel { -webkit-mask: linear-gradient(transparent, #000 32px, #000 calc(100% - 32px), transparent); mask: linear-gradient(transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div><div class="lab">Shuffle</div><div class="seg" data-k="mode"><button class="tg" data-v="swap">Swap</button><button class="tg" data-v="fan">Fan</button><button class="tg" data-v="reel">Reel</button></div><p id="say" aria-live="polite"></p></div>
+    <div class="scrub">
+      <div class="lab"><span>Timeline</span><output id="time">0.00</output></div>
+      <div class="row"><button id="play"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" value="0" step="any" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div class="seg"><span class="seg" data-k="speed" role="group" aria-label="Speed"><button class="tg" data-v="1">1×</button><button class="tg" data-v="0.25">¼×</button><button class="tg" data-v="0.1">⅒×</button></span><button class="tg" id="demo" style="visibility:hidden;margin-left:auto">Back to demo</button></div>
+    </div>
+    <div><div class="lab">Bar under the title</div><div class="seg" data-k="bar"><button class="tg" data-v="on">Shown</button><button class="tg" data-v="off">Gone</button></div></div>
+    <div><button class="tg" id="moreBtn" aria-expanded="false">More</button><div id="more" hidden style="margin-top:18px"><div class="lab">Reduce Motion</div><div class="seg" data-k="calm"><button class="tg" data-v="off">Off</button><button class="tg" data-v="on">On</button></div></div></div>
+  </div>
+  <div class="col now"><div class="cap">Today</div><div class="pw"><div class="scr"></div></div></div>
+  <div class="col prop"><div class="cap" id="cap"></div><div class="pw"><div class="scr"></div></div></div>
+</main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="run" x="0" y="-10%" width="100%" height="120%"><feGaussianBlur id="runBlur" stdDeviation="0 0"/></filter></svg>
+<script>
+const IMG = __IMG__;
+const $ = id => document.getElementById(id), root = document.documentElement;
+if (!getComputedStyle(root).getPropertyValue('--background').trim()) root.classList.add('alone');
+root.style.setProperty('--cardimg', `url(${IMG.card})`);
+const WORDS = [
+  ['Lambent', 'Brushing or flickering gently over a surface.'], ['Aplomb', 'Self-confidence; poise; composure.'], ['Petrichor', 'The smell of earth after rain.'],
+  ['Liminal', 'At a boundary or threshold.'], ['Sonorous', 'Deep and full in sound.'], ['Halcyon', 'Calm and peaceful, often of a time past.'],
+  ['Ineffable', 'Too great to be put into words.'], ['Ephemeral', 'Lasting a very short time.'], ['Susurrus', 'A soft murmuring or rustling sound.'],
+  ['Palimpsest', 'Something reused but still showing its past.'], ['Laconic', 'Using very few words.'], ['Pellucid', 'Translucently clear in meaning or style.'],
+  ['Recondite', 'Little known; obscure.'], ['Gossamer', 'Very light, thin and delicate.'], ['Plangent', 'Loud, deep and mournful in sound.'],
+  ['Querulous', 'Complaining in a petulant way.'], ['Sanguine', 'Hopeful, even when things look bad.'], ['Vestige', 'A trace of something that is gone.'],
+  ['Mellifluous', 'Sweet and smooth to hear.'], ['Quixotic', 'Hopeful and romantic, but not practical.'],
+];
+const N = WORDS.length, SAY = {
+  swap: 'Two cards trade places, like the two arrows on the key. The old word goes back into the deck.',
+  fan: 'The deck opens like a hand of cards and closes on the new word. Fast presses use Swap.',
+  reel: 'The card stays still. The words run past and stop on the new one.',
+};
+const url = new URLSearchParams(location.search);
+const state = { mode: url.get('mode') || 'swap', bar: 'on', speed: '1', calm: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'on' : 'off' };
+
+/* a fixed random round, so any moment can be drawn again */
+const ROUND = (() => { let s = 5; const r = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const out = [1]; let left = []; for (let n = 0; n < 600; n++) { if (!left.length) left = WORDS.map((_, i) => i).filter(i => i !== out[out.length - 1]); out.push(left.splice(Math.floor(r() * left.length), 1)[0]); } return out; })();
+const word = k => ROUND[k + 1];
+const passing = (k, n) => { const free = WORDS.map((_, i) => i).filter(i => ![word(k - 1), word(k), word(k + 1), word(k + 2)].includes(i)); return free[(k * 5 + n * 7 + 4) % free.length]; };
+
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const spr = (e, d) => e <= 0 ? 0 : 1 - (1 + 2 * Math.PI / d * e) * Math.exp(-2 * Math.PI / d * e);
+const bouncy = (e, d, b) => { if (e <= 0) return 0; const w = 2 * Math.PI / d, z = 1 - b, wd = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * e) * (Math.cos(wd * e) + z * w / wd * Math.sin(wd * e)); };
+
+let presses = [], clock = 0, end = 1, playing = false, own = false;
+const since = k => k < 0 ? 99 : k < presses.length ? clock - presses[k].t : -1;
+const again = k => k > 0 && presses[k].t - presses[k - 1].t < .7;
+
+/* ---- the four motions: each returns cards [{ key, w, x, rot, depth, z }] ---- */
+const OFF = 359, GAP = .08;
+function today(now) {
+  const out = []; let left = true;
+  for (let k = 0; k <= now; k++) {
+    const extra = again(k) ? [] : [passing(k, 0), passing(k, 1)], first = left ? -1 : 1; if (extra.length % 2 === 0) left = !left;
+    [word(k - 1), ...extra].forEach((w, n) => { const p = spr(since(k) - n * GAP, .3); if (p < .998) out.push({ key: `f${k}.${n}`, w, x: first * (n % 2 ? -1 : 1) * OFF * p, depth: 0, z: 100 + k * 10 - n }); });
+  }
+  const lead = now >= 0 && !again(now) ? 2 * GAP : 0, p = now < 0 ? 1 : spr(since(now) - lead, .3);
+  out.push({ key: 'top' + now, w: word(now), x: 0, depth: (1 - p) ** 2, z: 50 }); return out;
+}
+const REACH = 170, LEAN = +(url.get('lean') ?? 2.5), SWAP = +(url.get('d') ?? .4), HALF = .17, FANLEAN = +(url.get('fan') ?? 9);
+const sideOf = k => k % 2 ? -1 : 1;
+/* go: 0 = on its old place, 1 = on its new place. The card swings out to its side and back. */
+const fans = k => state.mode === 'fan' && !again(k);
+const open = (e, late) => { const o = spr(e, .24), i = spr(e - HALF - late, .32); return { x: o - i, go: .5 * o + .5 * i }; };
+const swing = (k, late) => { const e = since(k); if (fans(k)) { const m = open(e, late); return { ...m, rot: m.x * FANLEAN }; } const p = spr(e, SWAP), x = Math.sin(Math.PI * p); return { x, go: p, rot: x * LEAN }; };
+const crossed = k => fans(k) ? since(k) >= HALF : spr(since(k), SWAP) >= .5;
+/* a press while an older card is still going back: the new word takes that card over, so no card appears from nowhere */
+const swingAt = (k, late) => k < 0 ? { x: 0, rot: 0, go: 1 } : swing(k, late);
+const taken = (k, now) => { if (k + 2 > now) return false; const gap = presses[k + 2].t - presses[k + 1].t; return gap < (fans(k + 1) ? .75 : .55); };
+function pose(k, now) {
+  let x = 0, rot = 0, from = 1; const a = -sideOf(k), b = sideOf(k + 1), come = swingAt(k, .05);
+  if (k >= 1 && taken(k - 2, now)) { const o = pose(k - 2, k - 1); if (o) { x += o.x; rot += o.rot; from = o.depth; } }
+  x += a * come.x * REACH; rot += a * come.rot; let depth = from - come.go;
+  if (k < now) { const leave = swingAt(k + 1, .02); x += b * leave.x * REACH; rot += b * leave.rot; depth = clamp(depth) + leave.go; if (leave.go > .997) return null; }
+  return { x, rot, depth: clamp(depth) };
+}
+function trade(now) {
+  const out = [];
+  for (let k = -1; k <= now; k++) {
+    const z = k < 0 || crossed(k) ? 20 + k * 10 : 14 + (k - 1) * 10;
+    if (taken(k, now)) continue;
+    const c = pose(k, now); if (!c) continue;
+    const e = since(k), swapped = k >= 1 && taken(k - 2, now), old = swapped && e < .06;
+    out.push({ key: 'c' + (old ? k - 2 : k), w: word(old ? k - 2 : k), ...c, z, ink: !swapped ? 1 : old ? 1 - e / .06 : clamp((e - .06) / .08) });
+  }
+  for (let k = 0; k <= now; k++) if (fans(k)) [-1, 1, 0].forEach((s, n) => {
+    const m = open(since(k), 0); if (m.go > .997) return;
+    out.push({ key: `h${k}.${n}`, w: passing(k, n), x: s * m.x * 62, rot: s * m.x * FANLEAN * .42, depth: 1 - .3 * m.x, z: 11 + (k - 1) * 10 + n * .5 });
+  });
+  return out;
+}
+function reel(now) {
+  const list = [word(-1)]; let pos = 0, speed = 0;
+  for (let k = 0; k <= now; k++) {
+    const n = again(k) ? 1 : 4, d = again(k) ? .34 : .56, e = since(k); for (let j = 1; j < n; j++) list.push(passing(k, j)); list.push(word(k));
+    pos += n * spr(e, d); speed += n * (spr(e + .004, d) - spr(e - .004, d)) / .008;
+  }
+  return { list, pos, speed };
+}
+
+/* ---- phones ---- */
+const STRANDS = '<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path/><path/><path fill="currentColor" stroke-width="1.6"/><path fill="currentColor" stroke-width="1.6"/></svg>';
+const CARDS = '<svg viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><rect x="9.15" y="6.95" width="14.2" height="17.6" rx="3.3" transform="rotate(-9.5 16.25 15.75)"/><rect x="13.6" y="11.05" width="14.2" height="17.6" rx="3.3" stroke="rgb(46,46,46)" stroke-width="2.9"/><rect x="13.6" y="11.05" width="14.2" height="17.6" rx="3.3"/></svg>';
+function drawShuffle(host, a) {
+  const p = host.querySelectorAll('path'), m = 17.95;
+  [1, -1].forEach((s, i) => { const y0 = m - 5.2 * s * a, y1 = m + 5.2 * s * a;
+    p[i].setAttribute('d', `M7.1 ${y0}H9.6C12.6 ${y0} 13.7 ${m - 2.6 * s * a} 15.65 ${m}S18.7 ${y1} 21.7 ${y1}H25`); p[i + 2].setAttribute('d', `M24.8 ${y1 - 3.6}V${y1 + 3.6}L29.4 ${y1}Z`); });
+}
+const text = w => `<b>${WORDS[w][0]}</b><p>${WORDS[w][1]}</p>`;
+class Phone {
+  constructor(scr, now) {
+    this.scr = scr; this.now = now; this.els = new Map();
+    scr.innerHTML = `<div class="strip" style="background-image:url(${IMG.today})"></div>
+      <div class="key top" style="left:20px"><i class="sym" style="--m:url(${IMG['s-ellipsis']})"></i></div>
+      <div class="key top white" style="left:307px"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M18 10.96v14.08M10.96 18h14.08"/></svg></div>
+      <div class="ttl">All words</div><div class="pb"><i></i></div>
+      <div class="box"><div class="back" style="left:36px;width:255px;top:122px;height:358px;background:rgb(22,22,22)"></div><div class="back" style="left:18px;width:291px;top:62px;height:407px;background:rgb(27,27,27)"></div></div>
+      <div class="key side" style="left:20px">${CARDS}</div><button class="key shuf" aria-label="Shuffle">${STRANDS}</button><div class="key side" style="right:20px"><i class="sym" style="--m:url(${IMG['s-study-dumbbell']})"></i></div>`;
+    this.box = scr.querySelector('.box'); this.key = scr.querySelector('.shuf'); this.bar = scr.querySelector('.pb');
+    this.key.onclick = press;
+  }
+  card(key, w) {
+    let e = this.els.get(key); if (e) return e;
+    e = document.createElement('div'); e.className = 'card'; e.innerHTML = `<div class="t">${w == null ? '' : text(w)}</div><u></u>`; this.box.append(e); this.els.set(key, e); return e;
+  }
+  draw() {
+    const now = presses.filter(p => p.t <= clock).length - 1, mode = this.now ? 'today' : state.mode, calm = state.calm === 'on', keep = new Set();
+    const put = c => { const e = this.card(c.key, c.w), d = c.depth || 0; keep.add(c.key); e.style.zIndex = Math.round(c.z * 10); e.style.opacity = c.o ?? 1;
+      e.style.transform = `translate(${c.x || 0}px,${(c.y || 0) + 11 * d}px) rotate(${c.rot || 0}deg) scale(${1 - .11 * d})`;
+      e.firstElementChild.style.opacity = c.ink ?? 1; e.firstElementChild.style.filter = d > .05 ? `blur(${2 * d}px)` : 'none'; e.lastElementChild.style.opacity = .42 * d; };
+    if (calm) { const p = now < 0 ? 1 : clamp(since(now) / .2); if (p < 1) put({ key: 'c' + (now - 1), w: word(now - 1), z: 1 }); put({ key: 'c' + now, w: word(now), z: 2, o: p }); }
+    else if (mode === 'reel') {
+      const { list, pos, speed } = reel(now), i = Math.floor(pos + 1e-4), e = this.card('reel', null), t = e.firstElementChild; keep.add('reel'); t.className = 't reel';
+      const key = i + ':' + list.length; if (this.shown !== key) { this.shown = key; t.innerHTML = `<div class="t"></div>`; t.firstElementChild.innerHTML = [i, i + 1].filter(j => j < list.length).map((j, n) => `<div class="t" style="top:${n * 458}px;bottom:auto;height:458px">${text(list[j])}</div>`).join(''); }
+      t.style.webkitMask = t.style.mask = Math.abs(pos - Math.round(pos)) < .002 ? 'none' : ''; const b = Math.min(26, Math.abs(speed) * 458 / 60 * .16); $('runBlur').setAttribute('stdDeviation', `0 ${b.toFixed(2)}`); t.style.filter = b > .15 ? 'url(#run)' : 'none';
+      t.firstElementChild.style.transform = `translateY(${-(pos - i) * 458}px)`; }
+    else (mode === 'today' ? today(now) : trade(now)).forEach(put);
+    for (const [k, e] of this.els) if (!keep.has(k)) { e.remove(); this.els.delete(k); if (k === 'reel') this.shown = null; }
+
+    const turn = now < 0 || calm ? 1 : mode === 'swap' || (mode === 'fan' && again(now)) ? spr(since(now), SWAP) : bouncy(since(now), .4, .18), sign = now % 2 ? 1 : -1;
+    drawShuffle(this.key, now < 0 ? 1 : sign * (2 * turn - 1)); if (now < 0) drawShuffle(this.key, 1);
+    let s = 1; for (const p of presses) { const e = clock - (p.t - .1); if (e > 0 && e < .1) s = 1 - .06 * spr(e, .1); else if (e >= .1 && e < .4) s = Math.min(s, 1 - .06 * (1 - spr(e - .1, .2))); } this.key.style.scale = s;
+    const at = k => (word(k) + 1) / N; let v = at(-1); for (let k = 0; k <= now; k++) v += (at(k) - at(k - 1)) * (calm ? 1 : spr(since(k), .3));
+    this.bar.firstElementChild.style.transform = `scaleX(${clamp(v)})`; this.bar.style.visibility = this.now || state.bar === 'on' ? 'visible' : 'hidden';
+  }
+}
+const phones = [...document.querySelectorAll('.scr')].map((e, i) => new Phone(e, i === 0));
+
+/* one clock */
+function draw() {
+  phones.forEach(p => p.draw()); $('range').max = end; $('range').value = clock; $('time').textContent = clock.toFixed(2); $('range').setAttribute('aria-valuetext', clock.toFixed(2) + ' seconds');
+}
+function marks() {
+  const wide = $('marks').clientWidth || 300; let edge = -99;
+  $('marks').innerHTML = presses.map((p, k) => { const x = wide * p.t / end, fast = !own && k === 2; if (x < edge + 48) return ''; edge = x; return `<span style="left:${100 * (fast ? presses[3].t : p.t) / end}%">${fast ? '3 fast' : 'Shuffle'}</span>`; }).join('');
+}
+function setPlay(on) { playing = on; $('glyph').setAttribute('d', on ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17L31 22z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); }
+function demo() { own = false; presses = [.6, 2, 3.4, 3.62, 3.84].map(t => ({ t })); end = 5.1; clock = 0; $('demo').style.visibility = 'hidden'; marks(); draw(); }
+function press() {
+  if (!own) { const k = presses.filter(p => p.t <= clock).length; own = true; presses = presses.slice(0, k); }
+  else presses = presses.filter(p => p.t <= clock);
+  presses.push({ t: clock }); end = clock + 1.3; $('demo').style.visibility = 'visible'; marks(); setPlay(true); draw();
+}
+$('demo').onclick = () => { demo(); setPlay(true); };
+$('play').onclick = () => { if (!playing && clock >= end - .01) clock = 0; setPlay(!playing); };
+$('range').oninput = e => { setPlay(false); clock = +e.target.value; draw(); };
+$('range').onkeydown = e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); setPlay(false); clock = clamp(clock + d / 60, 0, end); draw(); } };
+function apply() { document.querySelectorAll('[data-k]').forEach(g => g.querySelectorAll('.tg').forEach(b => b.setAttribute('aria-pressed', state[g.dataset.k] === b.dataset.v))); $('say').textContent = SAY[state.mode]; $('cap').textContent = { swap: 'Swap', fan: 'Fan', reel: 'Reel' }[state.mode] + ' · tap shuffle'; draw(); }
+document.querySelectorAll('[data-k]').forEach(g => g.addEventListener('click', e => { const b = e.target.closest('.tg'); if (!b) return; state[g.dataset.k] = b.dataset.v; if (g.dataset.k === 'mode') { demo(); setPlay(true); } apply(); }));
+$('moreBtn').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); $('moreBtn').textContent = m.hidden ? 'More' : 'Less'; };
+function fit() { document.querySelectorAll('.pw').forEach(p => { p.firstElementChild.style.transform = `scale(${p.clientWidth / 375})`; }); marks(); }
+demo(); apply(); new ResizeObserver(fit).observe(document.querySelector('main')); fit(); setPlay(false);
+let last = 0;
+requestAnimationFrame(function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000) * state.speed; last = now;
+  if (playing) { clock = Math.min(end, clock + dt); if (clock >= end - 1e-6) { if (own) setPlay(false); else clock = 0; } draw(); }
+  requestAnimationFrame(frame);
+});
+if (url.has('t')) { clock = +url.get('t'); draw(); } else if (state.calm === 'off') setPlay(true);
+window.__at = (mode, t) => { state.mode = mode; setPlay(false); clock = t; apply(); };
+</script>
+</body>
+</html>
