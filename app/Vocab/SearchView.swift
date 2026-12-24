@@ -861,7 +861,8 @@ struct SearchView: View {
         focusTicket += 1
         let ticket = focusTicket
         let settled = geometry?.hasIsland == true ? 420 : 320
-        let wait = reduceMotion ? 0 : settle ? settled : KeyboardWarmth.warm ? 0 : 450
+        let faded = 250
+        let wait = settle ? (reduceMotion ? faded : settled) : KeyboardWarmth.warm ? 0 : (reduceMotion ? faded : 450)
         if wait > 0 { try? await Task.sleep(for: .milliseconds(wait)) }
         guard ticket == focusTicket, !closingNow, !parked else { return }
         focus = side

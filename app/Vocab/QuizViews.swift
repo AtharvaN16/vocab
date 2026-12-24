@@ -27,9 +27,14 @@ struct QuizCard: View {
 
     private func sentence(_ q: QuizQuestion) -> some View {
         let (before, after) = q.parts
-        let gap: Text = answered
-            ? Text(q.answer).foregroundStyle(Color(uiColor: .systemGreen)).fontWeight(.bold)
-            : Text(Self.blank)
+        let room = Self.room(for: q.options)
+        let gap: Text
+        if answered {
+            let word = Text(q.answer).foregroundStyle(Color(uiColor: .systemGreen)).fontWeight(.bold)
+            gap = Text("\(word)\(Text(Self.spacer(max(0, room - Self.width(of: q.answer)))))")
+        } else {
+            gap = Text(Self.blank(room))
+        }
         return Text("\(Text(before))\(gap)\(Text(after))")
             .font(.system(size: Self.size, weight: .semibold))
             .tracking(Theme.definitionTracking)
@@ -37,12 +42,26 @@ struct QuizCard: View {
             .minimumScaleFactor(Theme.cardDefinitionMinScale)
     }
 
-    private static var blank: Image {
-        let width = (size * 3.4).rounded(), height = max(3, (size / 9).rounded())
+    private static let answerFont = UIFont.systemFont(ofSize: size, weight: .bold)
+
+    private static func width(of word: String) -> CGFloat {
+        (word as NSString).size(withAttributes: [.font: answerFont, .kern: Theme.definitionTracking]).width.rounded(.up)
+    }
+
+    private static func room(for options: [String]) -> CGFloat {
+        max((size * 2).rounded(), options.map(width(of:)).max() ?? 0)
+    }
+
+    private static func blank(_ width: CGFloat) -> Image {
+        let height = max(3, (size / 9).rounded())
         return Image(size: CGSize(width: width, height: height), label: Text("blank")) { ctx in
             ctx.fill(Path(roundedRect: CGRect(x: 0, y: 0, width: width, height: height), cornerRadius: height / 2),
                      with: .color(.ink4))
         }
+    }
+
+    private static func spacer(_ width: CGFloat) -> Image {
+        Image(size: CGSize(width: max(width, 0.01), height: 1)) { _ in }
     }
 
     private var label: String {
@@ -125,36 +144,69 @@ struct QuizTiles: View {
     private static let tracking: CGFloat = -0.4
     private static let inset: CGFloat = 22
     private static let meaningFont = Font.system(size: 20, weight: .semibold)
+    private static let settle: Duration = .milliseconds(300)
     @State private var width: CGFloat = 0
+    @State private var armed = false
+
+    private struct Slot: Identifiable {
+        let id: String
+        let index: Int
+        let word: String
+    }
+
+    private static func slots(_ q: QuizQuestion) -> [Slot] {
+        q.options.enumerated().map { Slot(id: "\(q.id)|\($0.element)", index: $0.offset, word: $0.element) }
+    }
+
+    private var rowTransition: AnyTransition {
+        let fade = AnyTransition.modifier(active: QuizRowFade(shown: false, reduceMotion: reduceMotion),
+                                          identity: QuizRowFade(shown: true, reduceMotion: reduceMotion))
+        return .asymmetric(insertion: fade.animation(.strongEaseOut(0.2)), removal: fade.animation(.strongEaseOut(0.15)))
+    }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             if let question {
                 let size = sharedSize(question.options)
                 let plan = QuizRowPlan(options: question.options, answer: question.answer, picked: picked)
-                ForEach(Array(question.options.enumerated()), id: \.element) { i, word in
-                    row(word, answer: question.answer, place: plan.places[i], size: size)
+                ForEach(Self.slots(question)) { slot in
+                    let place = plan.places[slot.index]
+                    row(slot.word, answer: question.answer, place: place, size: size)
+                        .zIndex(place.shown ? 1 : 0)
+                        .transition(rowTransition)
                 }
             } else {
                 ForEach(0..<QuizRowPlan.slots, id: \.self) { i in
                     Self.shape.fill(Theme.control)
                         .frame(height: Self.rowHeight)
                         .offset(y: Self.top(i))
+                        .transition(rowTransition)
                 }
                 .accessibilityHidden(true)
             }
-            nextKey
+            nextKey.zIndex(2)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .frame(height: Self.height, alignment: .top)
-        .animation(.spring(duration: 0.3, bounce: 0), value: question?.id)
-        .animation(reduceMotion ? .strongEaseOut(0.2) : .spring(duration: 0.3, bounce: 0), value: picked)
+        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: question?.id)
+        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: picked)
+        .task(id: question?.id) {
+            armed = false
+            guard (try? await Task.sleep(for: Self.settle)) != nil else { return }
+            armed = true
+        }
         .sensoryFeedback(trigger: picked) { _, new in
             guard let new, let question else { return nil }
             return new == question.answer ? .success : .error
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .padding(.bottom, 8)
+    }
+
+    private static func firstClause(_ meaning: String) -> String {
+        let head = meaning.split(separator: ";", maxSplits: 1).first.map(String.init) ?? meaning
+        let trimmed = head.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? meaning : trimmed
     }
 
     private static func top(_ slot: Int) -> CGFloat { CGFloat(slot) * (rowHeight + gap) }
@@ -173,6 +225,7 @@ struct QuizTiles: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
         .offset(y: Self.top(QuizRowPlan.slots - 1) + (Self.rowHeight - Theme.headerKey) / 2)
         .opacity(on ? 1 : 0)
+        .blur(radius: on || reduceMotion ? 0 : 8)
         .animation(.strongEaseOut(0.2), value: on)
         .allowsHitTesting(on)
         .accessibilityLabel("Next question")
@@ -196,7 +249,11 @@ struct QuizTiles: View {
         let ink: Color = state == 1 ? Theme.quizRightInk : state == -1 ? Theme.quizWrongInk : .ink
         let grown = state == 1 && place.span > 1
         return Button {
-            if picked == nil { pick(word) } else { next() }
+            if picked == nil {
+                if armed { pick(word) }
+            } else {
+                next()
+            }
         } label: {
             VStack(alignment: .leading, spacing: 10) {
                 Text(word.capitalizedFirst)
@@ -207,10 +264,10 @@ struct QuizTiles: View {
                     .minimumScaleFactor(0.6)
                     .frame(height: 32)
                 if grown, let meaning {
-                    Text(meaning)
+                    Text(Self.firstClause(meaning))
                         .font(Self.meaningFont)
                         .foregroundStyle(Theme.quizMeaning)
-                        .lineLimit(2)
+                        .lineLimit(3)
                         .minimumScaleFactor(0.75)
                         .fixedSize(horizontal: false, vertical: true)
                         .transition(.identity)
@@ -233,6 +290,17 @@ struct QuizTiles: View {
         .accessibilityHidden(!place.shown)
         .accessibilityLabel(word)
         .accessibilityValue(state == 1 ? "Right answer" + (grown ? ", " + (meaning ?? "") : "") : state == -1 ? "Your answer, wrong" : "")
+    }
+}
+
+private struct QuizRowFade: ViewModifier {
+    let shown: Bool
+    let reduceMotion: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .blur(radius: shown || reduceMotion ? 0 : 8)
     }
 }
 
@@ -271,7 +339,7 @@ struct QuizResultsCard: View {
                 stat("xmark", "Missed", results.count - right)
                 stat("flame.fill", "Best run", bestRun)
             }
-            .modifier(ArrivesOnAppear(delay: 0.14, enabled: true))
+            .modifier(ArrivesOnAppear(delay: 0.13, enabled: true, rise: 6))
             ScrollView {
                 LazyVStack(spacing: 8) {
                     ForEach(Array(results.enumerated()), id: \.offset) { _, r in item(r) }
@@ -280,7 +348,7 @@ struct QuizResultsCard: View {
             }
             .scrollIndicators(.hidden)
             .mask(BottomFade())
-            .modifier(ArrivesOnAppear(delay: 0.2, enabled: true))
+            .modifier(ArrivesOnAppear(delay: 0.16, enabled: true, rise: 4))
         }
         .padding(.top, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -309,6 +377,7 @@ struct QuizResultsCard: View {
                 .tracking(-0.3)
                 .foregroundStyle(.ink)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Spacer(minLength: 0)
             Image(systemName: r.right ? "checkmark" : "xmark")
                 .font(.system(size: 17, weight: Theme.glyphWeight))
