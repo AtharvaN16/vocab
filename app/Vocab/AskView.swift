@@ -1185,11 +1185,12 @@ struct Arrive: ViewModifier {
     let on: Bool
     let delay: Double
     let reduceMotion: Bool
+    var rise: CGFloat = 10
     func body(content: Content) -> some View {
         content
             .opacity(on ? 1 : 0)
             .blur(radius: on || reduceMotion ? 0 : 8)
-            .offset(y: on || reduceMotion ? 0 : 10)
+            .offset(y: on || reduceMotion ? 0 : rise)
             .animation(.spring(duration: 0.6, bounce: 0).delay(reduceMotion ? 0 : delay), value: on)
     }
 }

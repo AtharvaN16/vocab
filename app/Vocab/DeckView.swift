@@ -42,7 +42,6 @@ struct DeckView: View {
     @AppStorage("studyLastQuiz") private var studyLastQuiz = false
     @State private var quizFeed = QuizFeed()
     @State private var quizPicked: String?
-    @State private var quizAdvance: Task<Void, Never>?
     @State private var quizLoading: QuizLoading?
     @State private var quizPending: (scope: DeckScope, queue: [Word])?
     @State private var quizLoadingStart = Date.distantPast
@@ -2290,7 +2289,6 @@ struct DeckView: View {
         guard !scope.isLessons else { return }
         let queue = running ?? StudySession.queue(from: scope.words(from: allWords), all: all)
         let back = study?.returnIndex ?? index
-        quizAdvance?.cancel()
         if running == nil {
             quizFeed.stop()
             if mode == .quiz, let explainer = quizEngine() {
@@ -2327,17 +2325,10 @@ struct DeckView: View {
             quizPicked = choice
             flipped = true
         }
-        guard choice == q.answer else { return }
-        quizAdvance = Task {
-            try? await Task.sleep(for: .seconds(0.9))
-            if !Task.isCancelled { advanceQuiz() }
-        }
     }
 
     private func advanceQuiz() {
         guard let s = study, s.mode == .quiz, !s.queue.isEmpty, let picked = quizPicked else { return }
-        quizAdvance?.cancel()
-        quizAdvance = nil
         let word = s.queue[min(index, s.queue.count - 1)]
         grade(picked == quizFeed.question(for: word)?.answer ? .good : .again)
     }
@@ -2360,7 +2351,6 @@ struct DeckView: View {
 
     private func endStudy() {
         guard let s = study else { return }
-        quizAdvance?.cancel()
         quizFeed.stop()
         var still = Transaction()
         still.disablesAnimations = true
@@ -3025,12 +3015,13 @@ enum StressSeed {
 struct ArrivesOnAppear: ViewModifier {
     let delay: Double
     let enabled: Bool
+    var rise: CGFloat = 10
     @State private var on = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
-            .modifier(Arrive(on: on || !enabled, delay: delay, reduceMotion: reduceMotion))
+            .modifier(Arrive(on: on || !enabled, delay: delay, reduceMotion: reduceMotion, rise: rise))
             .onAppear { on = true }
     }
 }
@@ -3511,8 +3502,6 @@ extension DeckView {
             let right = step % 2 == 0
             let choice = right ? q.answer : (q.options.first { $0 != q.answer } ?? q.answer)
             answerQuiz(choice, word: word)
-            quizAdvance?.cancel()
-            quizAdvance = nil
             try? await Task.sleep(for: .seconds(0.8))
             demoLog("SHOT \(right ? "right" : "wrong")\(step) slot=\(q.options.firstIndex(of: q.answer) ?? -1) pick=\(q.options.firstIndex(of: choice) ?? -1)")
             try? await Task.sleep(for: .seconds(3))
@@ -3558,7 +3547,7 @@ extension DeckView {
             answerQuiz(choice, word: word)
             demoLog("answered \(right ? "right" : "wrong"): \(demoQuizState())")
             try? await Task.sleep(for: .seconds(1.6))
-            if !right { advanceQuiz() }
+            advanceQuiz()
             try? await Task.sleep(for: .seconds(0.8))
             demoLog("after: \(demoQuizState())")
         }
