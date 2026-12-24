@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Forming card sheet, Sudoku language</title>
+<style>
+:root { color-scheme: dark; --s: .9; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #0a0a0a; color: #e0e0e0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: flex; gap: 72px; justify-content: center; align-items: center; padding: 72px 24px 20px; }
+aside { width: 300px; flex: none; }
+h1 { font-size: 30px; font-weight: 700; letter-spacing: -.5px; line-height: 1.15; margin: 0 0 10px; }
+#idea { font-size: 17px; line-height: 1.4; color: #bdbdbd; margin: 0 0 20px; }
+.opts { display: grid; gap: 6px; margin: 0 0 18px; } .opts p { margin: 0 0 2px; font-size: 15px; font-weight: 600; color: #e0e0e0; }
+aside .opts button { display: block; width: 100%; min-height: 52px; padding: 7px 14px; border-radius: 16px; text-align: left; line-height: 20px; }
+.opts small { display: block; font-size: 13px; line-height: 18px; font-weight: 400; opacity: .7; }
+[hidden] { display: none !important; }
+@media (max-width: 430px) { .proto-picker .proto-picker-item { padding: 0 9px; } }
+.line { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.line button { flex: 1 1 auto; padding: 0 10px; white-space: nowrap; }
+aside button { font: inherit; font-size: 15px; font-weight: 600; color: #bdbdbd; background: #1c1c1c; border: 0; border-radius: 999px; min-height: 44px; padding: 0 14px; cursor: pointer; transition: transform 160ms cubic-bezier(.23,1,.32,1); }
+aside button:active { transform: scale(.97); }
+aside button[aria-pressed="true"] { background: #e0e0e0; color: #0f0f0f; }
+aside button:focus-visible, summary:focus-visible, .hit:focus-visible { outline: 2px solid #8f8f8f; outline-offset: 2px; }
+.scrub { display: flex; align-items: center; gap: 10px; margin: 14px 0 12px; }
+.scrub #play { width: 44px; padding: 0; flex: none; }
+.scrub svg { display: block; }
+.rail { position: relative; flex: 1; min-width: 0; }
+.rail input { display: block; width: 100%; height: 44px; margin: 0; accent-color: #e0e0e0; cursor: pointer; }
+.rail input:focus-visible { outline: 2px solid #8f8f8f; outline-offset: 2px; border-radius: 8px; }
+#marks { position: absolute; left: 8px; right: 8px; top: 33px; height: 0; pointer-events: none; }
+#marks span { position: absolute; transform: translateX(-50%); font-size: 12px; line-height: 16px; color: #8f8f8f; }
+#time { width: 38px; flex: none; text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; color: #8f8f8f; }
+details { margin-top: 10px; }
+summary { cursor: pointer; color: #8f8f8f; font-size: 15px; min-height: 44px; display: flex; align-items: center; }
+@media (prefers-reduced-motion: reduce) { aside button { transition: none; } }
+
+.pw { width: calc(375px * var(--s)); height: calc(812px * var(--s)); position: relative; flex: none; }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; border-radius: 44px; overflow: hidden; user-select: none; -webkit-user-select: none; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; touch-action: manipulation; }
+.scr img { display: block; pointer-events: none; -webkit-user-drag: none; position: absolute; left: 0; top: 0; }
+.scr div, .scr button { position: absolute; }
+.full { inset: 0; }
+.none { pointer-events: none; }
+.hit { background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.deep, .fog { inset: 0; background: #0f0f0f; pointer-events: none; }
+.counter { left: 27px !important; top: 722px !important; width: 190px; height: 48px; }
+.near { left: 42px !important; top: 173px !important; width: 291px; height: 457.8px; transform-origin: 50% 100%; }
+.far { left: 60px !important; top: 173px !important; width: 255px; height: 457.8px; transform-origin: 50% 100%; }
+.card { left: 24px; top: 173px; width: 327px; height: 457.8px; pointer-events: none; }
+.card img { width: 327px; height: 457.8px; }
+.panel { left: 8px; top: 0; width: 359px; height: 396.36px; overflow: hidden; }
+.pin { inset: 0; transform-origin: 50% 0; }
+.pin > img { width: 359px; height: 396.36px; }
+.q { left: 26px; top: 86px; height: 36px; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -.2px; white-space: pre; color: #e0e0e0; }
+.q.empty { color: #666; }
+.caret { width: 2px; height: 36px; top: 86px; border-radius: 1px; background: #0a84ff; }
+.fieldhit { left: 8px; top: 68px; width: 343px; height: 66px; cursor: text; }
+.row { left: 26px; width: 307px; height: 38px; display: flex; justify-content: space-between; align-items: center; text-align: left; color: #bdbdbd; font: 600 18px/38px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+.row span { font-size: 14px; font-weight: 400; color: #666; }
+.row.dict { font-weight: 400; font-size: 17px; }
+.key { left: 307px; top: 52px; width: 48px; height: 48px; border-radius: 50%; background: #e0e0e0; }
+.key svg { position: absolute; inset: 0; }
+.kb { width: 375px; height: 335px; top: 477px !important; }
+.sheet .bgt, .sheet .bgb { left: 8px; width: 359px; height: 300px; }
+.sheet .bgb { top: 504px; } .sheet .mid { left: 8px; top: 420px; width: 359px; height: 200px; background: #212121; }
+.body { left: 8px; bottom: 8px; width: 359px; pointer-events: auto; }
+.bloom { left: -84.5px; width: 544px; height: 544px; background: radial-gradient(circle closest-side, #fff 0%, rgba(255,255,255,.42) 30%, rgba(255,255,255,0) 66%); pointer-events: none; }
+.label { left: 0; width: 375px; text-align: center; font-size: 17px; font-weight: 600; line-height: 22px; pointer-events: none; }
+.grab { left: 169.5px; width: 36px; height: 5px; border-radius: 3px; background: rgba(235,235,245,.3); pointer-events: none; }
+.btn { width: 158.5px; height: 52px; top: 726px; border-radius: 26px; }
+.btn img { width: 158.5px; height: 52px; }
+.toast { left: 0; top: 52px; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 18px; border-radius: 16px; background: #e0e0e0; color: #0f0f0f; font: 600 15px/20px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; white-space: pre; box-shadow: 0 6px 32px rgba(0,0,0,.12); cursor: pointer; }
+.toast img { position: static; width: 16px; height: 16px; margin: 0 -1px; }
+.toast .offer { position: static; min-height: 44px; padding: 0 6px; margin-right: -12px; color: #4e4e4e; font: inherit; }
+.coll .bgt, .coll .bgb { left: 8px; width: 359px; height: 300px; }
+.coll .bgt { top: 268px; } .coll .bgb { top: 504px; }
+.cbg { left: 8px; top: 268px; width: 359px; height: 536px; border-radius: 32px; pointer-events: auto; }
+.coll .grab { top: 277.5px; }
+.coll h2 { position: absolute; left: 0; top: 292px; width: 375px; margin: 0; text-align: center; font-size: 20px; line-height: 48px; font-weight: 600; letter-spacing: -.2px; }
+.ckey { top: 292px; width: 48px; height: 48px; border-radius: 50%; } .ckey img { width: 48px; height: 48px; }
+.cr { left: 24px; width: 327px; height: 60px; border-radius: 16px; background: #2e2e2e; color: #e0e0e0; font: 600 17px/60px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; text-align: left; }
+.cr.kept { background: none; }
+.cr img { width: 24px; height: 24px; left: 16px; top: 18px; } .cr .tk { width: 26px; height: 26px; left: auto; right: 15px; top: 17px; }
+.cr span { position: absolute; left: 52px; top: 0; white-space: pre; } .cr i { font-style: normal; font-weight: 400; color: #8f8f8f; margin-left: 6px; }
+.cr em { position: absolute; right: 50px; top: 0; font-style: normal; font-weight: 400; font-size: 15px; color: #8f8f8f; }
+.cdone { left: 20px; top: 717px; width: 335px; height: 66px; } .cdone img { width: 335px; height: 66px; }
+.menu { right: 24px; bottom: 98px; width: 252px; padding: 8px 0; border-radius: 28px; background: rgba(44,44,46,.96); box-shadow: 0 12px 40px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.12) inset; transform-origin: 72% 100%; }
+.veil { inset: 0; }
+.hint { left: 0; width: 375px; height: 44px; text-align: center; color: #bdbdbd; font: 700 20px/44px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; letter-spacing: -.3px; white-space: pre; }
+.hint i { font-style: normal; color: #666; }
+.grp { left: 24px; top: 173px; width: 327px; height: 457.8px; }
+.grp .card { left: 0; top: 0; }
+.swipe { left: 8px; width: 359px; cursor: grab; touch-action: none; }
+
+.ask { left: 24px; top: 726px; width: 158.5px; height: 52px; border-radius: 26px; background: #2e2e2e; color: #e0e0e0; font: 600 17px/52px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; } .ask div { inset: 0; text-align: center; } .ask .as { display: flex; align-items: center; justify-content: center; gap: 6px; } .ask .as img { position: static; width: 20px; height: 20px; }
+.one { left: 192.5px; top: 726px; width: 158.5px; height: 52px; border-radius: 26px; background: #2e2e2e; pointer-events: none; font: 600 17px/52px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+.one > div { pointer-events: none; } .one .lit { inset: 0; border-radius: 26px; background: #e0e0e0; }
+.one .say { left: 0; top: 0; width: 114.5px; height: 52px; display: flex; align-items: center; justify-content: center; gap: 7px; white-space: pre; } .one .say img { position: static; width: 18px; height: 18px; }
+.one .cir { right: 8px; top: 8px; width: 36px; height: 36px; border-radius: 50%; } .one .cir svg { position: absolute; left: 12px; top: 8px; overflow: visible; fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.one button { top: 0; height: 52px; pointer-events: auto; } .plus { left: 0; width: 108.5px; border-radius: 26px 0 0 26px; } .chv { right: 0; width: 50px; border-radius: 0 26px 26px 0; touch-action: none; }
+.dim { inset: 0; }
+.grow { left: 142px; top: 536px; width: 209px; height: 242px; border-radius: 26px; background: #e0e0e0; }
+.grow button { left: 0; width: 209px; height: 44px; padding: 0 16px 0 26px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 700 20px/44px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; letter-spacing: -.3px; touch-action: none; }
+.pager { left: 0; width: 375px; height: 44px; }
+.pager button { top: 11px; height: 22px; } .pager button::before { content: ""; position: absolute; inset: -11px 0; } .pager button div { left: 7px; right: 7px; top: 7.5px; height: 7px; border-radius: 3.5px; }
+.menu button { position: static; display: block; width: 100%; height: 44px; padding: 0 24px; text-align: left; color: #fff; font: 400 17px/44px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+.menu button:active { background: rgba(255,255,255,.12); }
+.notch { left: 83px; top: -1px; width: 209px; height: 31px; background: #000; border-radius: 0 0 20px 20px; pointer-events: none; }
+.status { width: 375px; height: 44px; }
+@media (max-width: 860px) { main { gap: 32px; } aside { width: 270px; } }
+@media (max-width: 690px) { main { flex-direction: column; gap: 24px; padding: 72px 16px 40px; } aside { width: min(420px, 100%); order: 2; } }
+
+html.embed, .embed body { background: none; color: var(--foreground); }
+.embed .opts p { color: var(--foreground); }
+.embed .rail input { accent-color: var(--foreground); }
+.embed #idea, .embed summary, .embed #time, .embed #marks span { color: var(--muted-foreground); }
+.embed aside button { background: var(--secondary); color: var(--secondary-foreground); }
+.embed aside button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+.proto-picker-item {
+  white-space: nowrap;
+  position: relative; /* sits above the highlight */
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+</style>
+</head>
+<body>
+<nav class="proto-picker" data-position="top" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Today</button>
+  <button class="proto-picker-item">New</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+<main>
+  <aside>
+    <h1 id="name"></h1>
+    <p id="idea"></p>
+    <div id="decs"></div>
+    <div id="move">
+    <div class="scrub"><button id="play" aria-label="Pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" value="0" step="any" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div><output id="time">0.00</output></div>
+    <div class="line" role="group" aria-label="Speed">
+      <button data-sp="1" aria-pressed="true">1×</button><button data-sp=".5" aria-pressed="false">½×</button><button data-sp=".2" aria-pressed="false">⅕×</button>
+    </div>
+    </div>
+    <details><summary>More</summary>
+      <div class="line"><button id="one" aria-pressed="false">Word with 1 meaning</button><button id="rm" aria-pressed="false">Reduce Motion</button></div>
+    </details>
+  </aside>
+  <div class="pw"><div class="scr" id="stage"></div></div>
+</main>
+<script>
+const IMG = __IMG__;
+const $ = id => document.getElementById(id), url = new URLSearchParams(location.search);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+function bezier(x1, y1, x2, y2) {
+  const f = (a, b, t) => 3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t * t * b + t ** 3;
+  return x => { if (x <= 0) return 0; if (x >= 1) return 1; let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; f(x1, x2, m) < x ? lo = m : hi = m; } return f(y1, y2, (lo + hi) / 2); };
+}
+/* the app's curves, from Motion.swift */
+const OUT = bezier(.23, 1, .32, 1), DRAWER = bezier(.32, .72, 0, 1), INOUT = bezier(.42, 0, .58, 1);
+
+/* one animated number on the page's own clock; retargets from where it is, springs keep their speed */
+let clock = 0, values = [], jobs = [];
+class V {
+  constructor(x = 0) { this.x = x; this.v = 0; this.a = null; this.q = null; values.push(this); }
+  set(x) { this.x = x; this.v = 0; this.a = this.q = null; return this; }
+  go(a, delay) { if (delay > 0) this.q = { at: clock + delay, a }; else { this.q = null; this.a = a; a.t = 0; a.from = this.x; } return this; }
+  ease(to, d, c = OUT, delay = 0) { return this.go({ to, d, c }, delay); }
+  spring(to, d, b = 0, delay = 0) { return this.go({ to, k: (2 * Math.PI / d) ** 2, z: 4 * Math.PI * (1 - b) / d }, delay); }
+  step(h) {
+    if (this.q && clock >= this.q.at) { const a = this.q.a; this.go(a, 0); }
+    const a = this.a; if (!a) return;
+    if (a.c) { a.t += h; this.x = lerp(a.from, a.to, a.c(a.t / a.d)); this.v = 0; if (a.t >= a.d) { this.x = a.to; this.a = null; } }
+    else { this.v += (-a.k * (this.x - a.to) - a.z * this.v) * h; this.x += this.v * h; if (Math.abs(this.x - a.to) < 2e-4 && Math.abs(this.v) < 2e-3) { this.x = a.to; this.v = 0; this.a = null; } }
+  }
+}
+const after = (s, fn) => jobs.push({ at: clock + s, fn });
+const STEP = 1 / 240;
+/* everything that happens is an event with a time; the scrubber replays them up to any moment, your own taps too */
+let track = [], cursor = 0, end = 0, playing = true;
+const ACTS = { add: () => S.menu || addWord(), close: () => closeSearch(), open: () => openSearch(), type: () => typeWord(), cancel: () => closeSheet(), word: id => openSheet(id), next: () => openSheet(nextWord()),
+  offer: () => openColl(), toggle: k => toggleColl(k), done: () => closeColl(), dismiss: () => hideToast(), menu: () => openMenu(), unmenu: () => closeMenu(), pick: k => { closeMenu(); addWord(k); },
+  page: d => turn(Math.round(S.pg.a ? S.pg.a.to : S.pg.x) + d), jump: i => { const n = S.sheet.n, now = Math.round(S.pg.x); turn(now + i - mod(now, n)); }, grab: () => { S.base = S.pg.x; S.pg.set(S.base); }, drag: x => S.pg.set(S.base - x / PULL), drop: ([x, v]) => letGo(x, v), tmenu: () => openPlaces(), tpick: k => pickPlace(k), hot: k => { S.hot = k; light(); },
+  press: k => S[k].spring(/^p(Key|X|Cv)$/.test(k) ? .9 + .04 * (k !== 'pCv') : .97, .12), lift: k => S[k].spring(1, .2) };
+function act(name, arg) { track = track.slice(0, cursor); track.push({ t: clock, name, arg }); end = clock + 2.8; setPlay(true); step(); }
+function seek(t) { if (t < clock) reset(); while (clock < t) step(); draw(); }
+function step() {
+  clock += STEP; while (cursor < track.length && track[cursor].t < clock) { const e = track[cursor++]; ACTS[e.name](e.arg); }
+  values.forEach(v => v.step(STEP));
+  const due = jobs.filter(j => j.at <= clock); if (due.length) { jobs = jobs.filter(j => j.at > clock); due.forEach(j => j.fn()); }
+}
+
+let QUEUE; const WORDS = ['lambent', 'susurrus', 'pellucid', 'petrichor'], MEANINGS = { lambent: 3, pellucid: 2 }, TYPED = { lambent: 'lamb', susurrus: 'susurr', pellucid: 'pelluc', petrichor: 'petrich' };
+const OLD = ['laconic', 'ineffable', 'aplomb', 'limpid'];
+const COLLS = [['fav', 'Favorites', 6], ['lit', 'Literary', 8], ['work', 'Work', 14], ['talk', 'Speeches', 5]], NAME = { all: 'All words', ...Object.fromEntries(COLLS) }, PLACES = ['all', ...COLLS.map(c => c[0])];
+/* one step for each question, so that the look, the two motions and the save are never judged together */
+const STEPS = [['Today', 'The sheet as it is on your phone.'], ['New', 'What you can do on the sheet.']];
+const PLAYS = [['Change the definition', 'Swipe or tap the card.'], ['Press Add', 'Saves to All words.'], ['Press the chevrons', 'Pick a collection. It saves at once.']];
+const TODAY = 0, SLIDE = 1, PULL = 130;
+const mod = (a, n) => ((a % n) + n) % n, wrap = (d, n, lo) => mod(d - lo, n) + lo;
+let mode = 0, play = 2, base = 0, one = url.has('one'), stay = 4, speed = 1, rm = url.has('rm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* sheet height and card size once the word is found */
+/* height, card size, card top */
+const shape = n => mode === TODAY ? [555.6, .72, 84] : n < 2 ? [522, .8, 48] : [566, .72, 84];
+
+const TONE = { all: [122, 92, 18], fav: [150, 46, 80], lit: [104, 52, 150], work: [38, 70, 168], talk: [168, 80, 24] };
+const stage = $('stage'), H = 457.8, REST = 401.9, WAIT = 506.06, TRAVEL = 603.6, CTRAVEL = 584;
+const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+const pic = (n, c = '') => `<img decoding="sync" class="${c}" src="${IMG[n]}">`, meanPic = (id, i) => IMG[`mean-${id}${i ? '-' + (i + 1) : ''}`];
+let S;
+
+let D;
+function build() {
+  stage.className = `scr m${mode}`;
+  stage.innerHTML = `
+  <div class="full page"><div class="full deck"><img decoding="sync" class="chrome" style="width:375px;height:812px"><img decoding="sync" class="counter"><img decoding="sync" class="far" src="${IMG['plate-far']}"><img decoding="sync" class="near" src="${IMG['plate-near']}"><div class="full pile none"></div></div>
+    <div class="deep"></div>
+    <div class="panel"><div class="pin"><img decoding="sync" src="${IMG.panel}"><div class="q none"></div><div class="caret none"></div><button class="hit fieldhit" aria-label="Search a word"></button><div class="rows"></div></div></div>
+    <button class="hit key" data-k="pKey" aria-label="Add or close"><svg viewBox="0 0 48 48"><g stroke="#0f0f0f" stroke-width="2.8" stroke-linecap="round"><path d="M16.96 24H31.04M24 16.96V31.04"/></g></svg></button></div>
+  <div class="fog"></div><img decoding="sync" class="kb" src="${IMG.keyboard}">
+  <div class="full scrim"></div>
+  <div class="full sheet none"><div class="body"></div><div class="mid"></div><img decoding="sync" class="bgt" src="${IMG['sheet-top']}"><img decoding="sync" class="bgb" src="${IMG['sheet-bottom']}"><div class="full clip"><div class="bloom"></div><div class="full slot"></div><div class="label">Searching</div></div><div class="grab"></div><button class="hit hint" data-k="pHint" aria-label="Next meaning"></button><div class="swipe"></div><div class="pager"></div>
+    <button class="hit btn lead" style="left:24px" aria-label="Ask AI"><img decoding="sync" class="kc" src="${IMG['key-cancel']}"><img decoding="sync" class="ka" src="${IMG['key-ask']}"></button>
+    <button class="hit btn add" data-k="pAdd" style="left:192.5px" aria-label="Add"><img decoding="sync" class="ko" src="${IMG['key-off']}"><img decoding="sync" class="kn" src="${IMG['key-add']}"><img decoding="sync" class="kd" src="${IMG['key-added']}"></button>
+    <button class="hit ask" data-k="pAi"><div class="ax">Cancel</div><div class="as">${pic('g-ai')}<span>Ask AI</span></div></button>
+    <div class="dim"></div>
+    <div class="grow">${COLLS.map(([k, n], i) => `<button class="hit" data-t="${k}" style="top:${12 + 44 * (3 - i)}px">${n}</button>`).join('')}</div>
+    <div class="one"><div class="lit"></div><div class="say s0">${pic('a-plus')}Add</div><div class="say s1">${pic('a-check')}Added</div><div class="cir"><svg width="12" height="20"><path d="M2 7 6 3 10 7M2 13 6 17 10 13"/></svg></div>
+      <button class="hit plus" data-k="pAdd" aria-label="Add"></button><button class="hit chv" data-k="pCv" aria-label="Choose a collection"></button></div></div>
+  <div class="veil"></div>
+  <div class="menu">${[...COLLS].reverse().map(([k, n]) => `<button class="hit" data-pick="${k}">Add to ${n}</button>`).join('')}<button class="hit" data-pick="">Just add</button></div>
+  <div class="full coll none"><div class="cbg"></div><img decoding="sync" class="bgt" src="${IMG['sheet-top']}"><img decoding="sync" class="bgb" src="${IMG['sheet-bottom']}"><div class="grab"></div><h2>Save to</h2>
+    <button class="hit ckey" style="left:24px" data-k="pX" aria-label="Close"><img decoding="sync" src="${IMG['key-x']}"></button><div class="ckey none" style="left:303px"><img decoding="sync" src="${IMG['key-edit']}"></div>
+    <div class="cr kept" style="top:356px"><img decoding="sync" src="${IMG['m-all']}"><span>All words<i></i></span><em>Always</em><img decoding="sync" class="tk" src="${IMG['tick-kept']}"></div>
+    ${COLLS.map(([k, n], i) => `<button class="hit cr" style="top:${424 + 68 * i}px" data-k="r${i}" data-c="${k}"><img decoding="sync" src="${IMG['m-' + k]}"><span>${n}<i></i></span><img decoding="sync" class="tk"></button>`).join('')}
+    <button class="hit cdone" data-k="pDone" aria-label="Done"><img decoding="sync" src="${IMG.done}"></button></div>
+  <div class="toast"><img decoding="sync" src="${IMG.check}"><span class="tt"></span><button class="hit offer" data-k="pOffer">Add to collection</button></div>
+  <div class="notch"></div><img decoding="sync" class="status" src="${IMG.status}">`;
+  const q = s => stage.querySelector(s); D = {};
+  for (const k of ['chrome', 'page', 'counter', 'far', 'near', 'pile', 'deep', 'panel', 'pin', 'q', 'caret', 'fieldhit', 'rows', 'key', 'fog', 'kb', 'scrim', 'sheet', 'bgt', 'body', 'clip', 'bloom', 'slot', 'label', 'grab', 'lead', 'add', 'kc', 'ka', 'ko', 'kn', 'kd', 'menu', 'veil', 'hint', 'ask', 'swipe', 'pager', 'as', 'ax', 'plus', 'one', 'lit', 's0', 's1', 'cir', 'chv', 'dim', 'grow', 'coll', 'cdone', 'toast', 'tt', 'offer']) D[k] = q('.' + k);
+  D.crs = [...stage.querySelectorAll('.cr')]; D.cx = q('.ckey');
+  D.cross = q('.key g');
+  D.scrim.onclick = () => S.menu || S.tmenu ? act('unmenu') : S.coll ? act('done') : S.sheet && !S.sheet.added && act('cancel');
+  D.add.onclick = () => { if (held) held = false; else act('add'); };
+  D.veil.onclick = () => act('unmenu');
+  D.plus.onclick = () => act('add'); D.hint.onclick = () => act('page', 1);
+  D.ask.onclick = () => S.sheet.landed || act('cancel');
+  D.dim.onclick = () => act('unmenu');
+  D.tbs = [...D.grow.children];
+  if (mode) [D.chv, D.grow].forEach(slide);
+  D.tbs.concat(D.chv).forEach(b => b.addEventListener('click', e => { if (e.detail === 0) b !== D.chv ? act('tpick', b.dataset.t) : act(S.tmenu ? 'unmenu' : 'tmenu'); }));
+  swipes(D.swipe);
+  D.menu.onclick = e => { const b = e.target.closest('button'); if (b) act('pick', b.dataset.pick); };
+  D.toast.onclick = e => act(e.target === D.offer ? 'offer' : 'dismiss');
+  D.crs.slice(1).forEach(b => b.onclick = () => act('toggle', b.dataset.c));
+  D.cdone.onclick = D.cx.onclick = () => act('done');
+  D.key.onclick = () => act(S.open && !S.closing ? 'close' : 'open');
+  D.fieldhit.onclick = () => S.open && !S.query && act('type');
+}
+const src = (img, name) => { if (img.dataset.n !== name) { img.dataset.n = name; img.src = IMG[name]; } };
+function reset() {
+  values = []; jobs = []; clock = 0; cursor = 0;
+  src(D.chrome, 'chrome-all'); D.slot.replaceChildren();
+  S = { p: new V(1), kb: new V(0), cover: new V(1), drop: new V(0), land: new V(1), rise: new V(1), paper: new V(1), mean: new V(1), foot: new V(1), split: new V(1), label: new V(0), glow: new V(0), glowS: new V(.5),
+    toast: new V(0), pAdd: new V(1), pLead: new V(1), pKey: new V(1), push: new V(1),
+    cdrop: new V(CTRAVEL), doneIn: new V(0), menuV: new V(0), pg: new V(0), tmenuV: new V(0), done: new V(0), pCv: new V(1), ...Object.fromEntries(PLACES.map(k => ['l_' + k, new V(0)])), pHint: new V(1), pAi: new V(1), pOffer: new V(1), pDone: new V(1), pX: new V(1), r0: new V(1), r1: new V(1), r2: new V(1), r3: new V(1),
+    open: true, closing: false, sheet: null, focus: false, query: '', hits: null, fresh: [], added: [], member: {}, coll: null, menu: false, tmenu: false, place: 'all', hot: null, base: 0, chosen: {}, msg: { text: 'Word saved', offer: null }, shown: false, at: 12, tilt: 7, born: -9, landing: [], toasts: 0, run: 0 };
+  QUEUE = one ? ['susurrus', ...WORDS.filter(w => w !== 'susurrus')] : WORDS;
+  S.cover.set(0); openSheet(QUEUE[0]);
+  showDeck([OLD[0]]);
+}
+
+const topCard = id => el(`<div class="card">${pic('deck-paper')}${pic('title-' + id)}<img decoding="sync" src="${meanPic(id, S?.chosen[id] || 0)}"></div>`);
+function showDeck(ids) { D.pile.innerHTML = ''; S.landing = []; D.pile.append(topCard(ids[0])); }
+/* always one card: the word stays, and only the definition changes, because the choice is which one the card shows */
+function putCard(id) {
+  const n = MEANINGS[id] || 1, all = [...Array(n).keys()];
+  const g = el(`<div class="grp none"><div class="card">${pic('wait-paper', 'wp')}${pic('sheet-paper', 'sp')}${pic('title-' + id, 'h')}${all.map(i => `<img decoding="sync" class="m" src="${meanPic(id, i)}">`).join('')}${mode === TODAY && n > 1 ? pic('foot', 'f') : ''}</div></div>`);
+  D.slot.innerHTML = ''; D.slot.append(g); D.hint.textContent = n > 1 && mode ? n + ' definitions' : '';
+  D.pager.innerHTML = n < 2 || mode !== SLIDE ? '' : all.map(i => `<button class="hit" data-i="${i}" aria-label="Meaning ${i + 1}"><div></div></button>`).join('');
+  D.pager.querySelectorAll('[data-i]').forEach(b => b.onclick = () => act('jump', +b.dataset.i));
+  S.sheet = { id, n, card: g, defs: [...g.querySelectorAll('.m')], tabs: [...D.pager.children], landed: false, settled: false, added: false };
+  S.pg.set(0); S.place = 'all'; S.hot = null; PLACES.forEach(k => S['l_' + k].set(0)); S.done.set(0); S.tmenuV.set(0);
+}
+const free = () => { const me = S.sheet; return me && me.landed && !me.added && !me.closing && me.n > 1; };
+function turn(to) {
+  if (!free()) return;
+  S.pg.ease(to, rm ? .2 : .3, rm ? OUT : DRAWER);
+}
+/* a flick counts by where it would have stopped, and never skips a meaning */
+function letGo(x, v) {
+  const w = PULL, here = Math.round(S.base), q = clamp(S.base - (x + v * .18) / w, here - 1, here + 1), to = Math.abs(q - here) > .3 ? here + Math.sign(q - here) : here;
+  turn(to); if (!S.pg.a.c) S.pg.v = clamp(-v / w, -9, 9);
+}
+function swipes(e) {
+  let id = null, x0, moved, pts;
+  const scale = () => stage.getBoundingClientRect().width / 375;
+  e.onpointerdown = p => { if (id !== null || !free()) return; id = p.pointerId; x0 = p.clientX; moved = false; pts = [[p.timeStamp, 0]]; e.setPointerCapture(id); };
+  e.onpointermove = p => {
+    if (p.pointerId !== id) return; const x = (p.clientX - x0) / scale();
+    if (!moved) { if (Math.abs(x) < 8) return; moved = true; if (mode !== SLIDE) return; x0 = p.clientX; act('grab'); pts = [[p.timeStamp, 0]]; return; }
+    pts.push([p.timeStamp, x]); pts = pts.filter(q => p.timeStamp - q[0] < 90); if (mode === SLIDE && free()) act('drag', x);
+  };
+  const up = (p, dead) => {
+    if (p.pointerId !== id) return; id = null; if (!moved) { if (!dead) { act('page', 1); } return; }
+    if (mode !== SLIDE) return; const a = pts[0], b = pts[pts.length - 1], still = p.timeStamp - b[0] > 80; act('drop', [b[1], dead || still || b[0] === a[0] ? 0 : (b[1] - a[1]) / (b[0] - a[0]) * 1000]);
+  };
+  e.onpointerup = p => up(p); e.onpointercancel = p => up(p, true);
+}
+
+/* the app's own sheet, from WordSheet.swift */
+function openSheet(id) {
+  if (S.sheet || S.coll || !id || S.added.includes(id)) return;
+  if (mode) hideToast();
+  putCard(id); const me = S.sheet; S.focus = false; S.query = ''; S.hits = null; S.born = clock; S.tilt = S.added.length % 2 ? 7 : -7;
+  S.kb.ease(0, .3, DRAWER);
+  for (const k of ['land', 'rise', 'paper', 'mean', 'foot', 'split']) S[k].set(0);
+  S.label.set(1); S.drop.set(TRAVEL).ease(0, rm ? .3 : .5, rm ? OUT : DRAWER); S.cover.ease(1, .5, DRAWER);
+  rm ? S.rise.ease(1, .3, OUT, .1) : S.rise.spring(1, .75, .12, .14);
+  after(1.6, () => {
+    if (S.sheet !== me || me.closing) return; me.landed = true;
+    S.land.spring(1, .5, .1); S.paper.ease(1, .45); S.label.ease(0, .25);
+    if (!rm) { S.glow.set(0).ease(.14, .14); S.glowS.set(.5).ease(1.2, .8); after(.14, () => S.glow.ease(0, .7)); }
+    S.mean.ease(1, .4, OUT, .2); S.foot.ease(1, .4, OUT, .36); S.split.ease(1, .35, OUT, .2); after(.6, () => { me.settled = true; });
+  });
+}
+function closeSheet() {
+  const me = S.sheet; if (!me || me.closing) return; me.closing = true;
+  S.drop.ease(TRAVEL, rm ? .25 : .4, rm ? OUT : DRAWER); S.cover.ease(0, .7, INOUT);
+  after(.4, () => { if (S.sheet === me) { S.sheet = null; D.slot.innerHTML = ''; } if (S.open && !S.closing && !S.coll) focus(); });
+}
+const focus = () => { S.focus = true; S.kb.ease(1, .4, DRAWER); };
+
+/* every word is in All words; a collection only ever comes on top */
+const inColl = k => S.added.filter(id => S.member[id].has(k)).length;
+const total = () => 34 + S.added.length;
+function addWord(pick) {
+  const me = S.sheet; if (!me || !me.landed || me.added || me.closing) return;
+  me.added = true; S.added.push(me.id); S.fresh.push(me.id);
+  const own = S.member[me.id] = new Set(pick ? [pick] : S.place === 'all' ? [] : [S.place]); closeMenu();
+  S.chosen[me.id] = mod(Math.round(S.pg.a ? S.pg.a.to : S.pg.x), me.n);
+  rm ? S.done.ease(1, .2) : S.done.spring(1, .3); if (mode) { S.at = 1; showToast('Added to ' + NAME[S.place], null, .2); } else showToast('Word saved', null, .2);
+  after(.5, closeSheet);
+}
+
+/* Toast.swift: 1.8 s on screen, or longer with a button */
+function showToast(text, offer, delay) {
+  const n = ++S.toasts;
+  after(delay, () => { if (n !== S.toasts) return; S.msg = { text, offer }; S.shown = true; S.toast.spring(1, .35, .12); });
+  after(delay + (offer ? stay : 1.8), () => { if (n === S.toasts) hideToast(); });
+}
+function hideToast() { S.toasts++; if (S.shown) { S.shown = false; S.toast.spring(0, .3); } }
+
+/* the app's Save to sheet, with All words kept at the top */
+function openColl() {
+  const id = S.msg.offer; if (!id || !S.shown || S.coll) return;
+  hideToast(); S.focus = false; S.kb.ease(0, .3, DRAWER);
+  S.coll = { id, closing: false, before: new Set(S.member[id]) }; S.doneIn.set(S.member[id].size ? 1 : 0);
+  S.cdrop.set(CTRAVEL).ease(0, rm ? .3 : .5, rm ? OUT : DRAWER); S.cover.ease(1, .5, DRAWER);
+}
+function toggleColl(k) {
+  const c = S.coll; if (!c || c.closing) return; const own = S.member[c.id];
+  own.has(k) ? own.delete(k) : own.add(k); S.doneIn.spring(own.size ? 1 : 0, .3);
+}
+function closeColl() {
+  const c = S.coll; if (!c || c.closing) return; c.closing = true;
+  S.cdrop.ease(CTRAVEL, rm ? .25 : .4, rm ? OUT : DRAWER); S.cover.ease(0, .4, DRAWER);
+  const own = S.member[c.id], gain = [...own].filter(k => !c.before.has(k)), lost = [...c.before].filter(k => !own.has(k)), what = a => a.length > 1 ? a.length + ' collections' : NAME[a[0]];
+  if (gain.length) showToast('Added to ' + what(gain), null, .2); else if (lost.length) showToast('Removed from ' + what(lost), null, .2);
+  after(.4, () => { if (S.coll === c) S.coll = null; if (S.open && !S.closing && !S.sheet) focus(); });
+}
+
+/* today's hidden way in: hold Add, and iOS opens this menu */
+function openMenu() { const me = S.sheet; if (mode || !me || !me.landed || me.added || me.closing) return; S.menu = true; S.menuV.spring(1, .35, .1); }
+function closeMenu() { if (S.menu) { S.menu = false; S.menuV.ease(0, .2); } if (S.tmenu) { S.tmenu = false; S.hot = null; light(); rm ? S.tmenuV.ease(0, .24) : S.tmenuV.spring(0, .36); } }
+
+/* one place at a time. Every word is in All words anyway, so a collection is shown on its own */
+function openPlaces() { const me = S.sheet; if (!mode || !me || !me.landed || me.added || me.closing || S.tmenu) return; S.tmenu = true; S.hot = null; light(); rm ? S.tmenuV.ease(1, .3) : S.tmenuV.spring(1, .4, .06); }
+function light() { PLACES.forEach(k => S['l_' + k].ease(k === (S.hot || S.place) ? 1 : 0, .12)); }
+function pickPlace(k) {
+  const me = S.sheet; if (!k || !me || !me.landed || me.added || me.closing || !S.tmenu) return;
+  S.tmenu = false; rm ? S.tmenuV.ease(0, .24, OUT, .1) : S.tmenuV.spring(0, .36, 0, .1);
+  S.hot = null; S.place = k; light(); addWord();
+}
+const placeAt = p => { const b = document.elementFromPoint(p.clientX, p.clientY)?.closest('[data-t]'); return b && D.tbs.includes(b) ? b.dataset.t : null; };
+/* press and slide to a name, or let go and tap one */
+function slide(e) {
+  let id = null, shut = false;
+  e.onpointerdown = p => { if (id !== null) return; id = p.pointerId; e.setPointerCapture(id); shut = false; if (e === D.chv) { if (S.tmenu) shut = true; else act('tmenu'); } else act('hot', placeAt(p)); };
+  e.onpointermove = p => { if (p.pointerId !== id || shut || !S.tmenu) return; const k = placeAt(p); if (k !== S.hot) act('hot', k); };
+  e.onpointerup = e.onpointercancel = p => { if (p.pointerId !== id) return; id = null; if (shut) act('unmenu'); else if (p.type === 'pointerup' && S.hot) act('tpick', S.hot); else if (S.hot) act('hot', null); };
+}
+function closeSearch() {
+  if (!S.open || S.closing || S.sheet || S.coll) return;
+  S.closing = true; S.focus = false; S.kb.ease(0, .3, DRAWER); S.p.spring(0, .3);
+  const fresh = S.fresh; S.fresh = [];
+  if (mode === TODAY) showDeck([OLD[Math.min(total() - 34, OLD.length - 1)]]);
+  else if (!fresh.length) {} else if (rm) showDeck([fresh[fresh.length - 1]]); else settle(fresh);
+  const run = ++S.run; after(.45, () => { if (run === S.run) { S.open = S.closing = false; S.query = ''; S.hits = null; } });
+}
+
+/* the proof: the new words are held just above the deck as search lifts away, then square up onto it */
+function settle(ids) {
+  const last = ids.length - 1, shown = ids.slice(-3);
+  S.landing = shown.map((id, i) => { const c = topCard(id); D.pile.append(c); return { id, c, back: shown.length - 1 - i, k: new V(0).spring(1, .65, .14, .15 + i * .07) }; });
+  const mine = S.landing; S.push.set(0).spring(1, .65, .14, .15);
+  after(1.5, () => { if (S.landing === mine) { S.push.set(1); showDeck([ids[last]]); } });
+}
+
+function openSearch() {
+  if (S.sheet && !S.sheet.closing) return;
+  if (S.cover.x > .15) return;
+  if (S.coll) return;
+  if (!S.closing) { S.query = ''; S.hits = null; }
+  S.run++; S.open = true; S.closing = false; S.p.spring(1, .4); focus();
+}
+const nextWord = () => QUEUE.find(w => !S.added.includes(w));
+function typeWord() {
+  const w = nextWord(); if (!w || S.coll || S.sheet) return; const s = TYPED[w];
+  [...s].forEach((_, i) => after(i * .075, () => { if (S.open && !S.sheet && !S.coll) S.query = s.slice(0, i + 1); }));
+  after(s.length * .075 + .2, () => { if (S.open && !S.sheet && S.query) { S.hits = { id: w, show: new V(0).ease(1, .15) }; } });
+}
+
+/* ---------- drawing ---------- */
+const SHADE = (a, b, t) => { const c = Math.round(lerp(a, b, t)); return `rgb(${c},${c},${c})`; };
+let rowKeys = '', rowsOf = null, said = null;
+function draw() {
+  const p = S.p.x, cv = clamp(S.cover.x);
+  D.page.style.filter = cv > .004 ? `blur(${8 * cv}px)` : 'none'; D.fog.style.opacity = .7 * cv;
+  D.deep.style.opacity = S.open ? clamp(p) : 0;
+  /* panel, from IslandMorph */
+  const vis = S.open, P = rm ? 1 : p, w = 120 + 239 * P, h = Math.max(0, 24 + 372.36 * P), top = 3 + 39 * P, cs = clamp(Math.min(w / 359, h / 396.36)), rev = clamp((cs - .6) / .3);
+  D.panel.style.display = vis ? 'block' : 'none';
+  if (vis) {
+    D.panel.style.opacity = rm ? clamp(p) : S.closing ? clamp((p - .275) / .4) : 1;
+    D.panel.style.transform = `translateY(${top}px)`;
+    const r = Math.min(lerp(12, 32, P), h / 2), x = (359 - w) / 2; D.panel.style.clipPath = Math.abs(P - 1) < .002 ? 'none' : `inset(0 ${x}px ${396.36 - h}px ${x}px round ${r}px)`;
+    D.panel.style.background = Math.abs(P - 1) < .002 ? 'none' : '#000';
+    D.pin.style.opacity = rev; D.pin.style.filter = rev < .99 ? `blur(${6 * (1 - rev)}px)` : 'none'; D.pin.style.transform = `scale(${cs})`;
+  }
+  const u = clamp((clamp(p) - .498) / .402), mor = S.open ? u * u * (3 - 2 * u) : 0; D.cross.setAttribute('transform', `rotate(${45 * mor} 24 24)`); D.key.style.transform = `scale(${S.pKey.x})`;
+  D.kb.style.transform = `translateY(${335 * (1 - S.kb.x)}px)`;
+  /* text in the panel */
+  const text = S.query ? S.query : 'Search a word'; if (D.q.textContent !== text) D.q.textContent = text; D.q.classList.toggle('empty', !S.query);
+  D.caret.style.opacity = S.focus && (S.query || clock % 1 < .55) ? 1 : 0; D.caret.style.left = 26 + (S.query ? D.q.offsetWidth + 1 : 0) + 'px';
+  drawRows();
+  /* deck */
+  const c = `c-${S.at}-${total()}`; if (D.counter.dataset.c !== c) { D.counter.dataset.c = c; D.counter.src = IMG[c]; }
+  const k = S.push.x;
+  D.near.style.filter = 'none';
+  if (S.landing.length) {
+    const old = D.pile.firstChild, s = lerp(1, 291 / 327, k); old.style.transformOrigin = '50% 100%'; old.style.transform = `translateY(${11 * k}px) scale(${s})`; old.style.filter = `brightness(${lerp(1, .81, clamp(k))})`;
+    D.near.style.opacity = 1; D.near.style.transform = `translateY(${11 + 11 * k}px) scaleX(${lerp(1, 255 / 291, k)})`; D.near.style.filter = `brightness(${lerp(1, .81, clamp(k))})`;
+    D.far.style.opacity = 1 - clamp(k); D.far.style.transform = `translateY(${22 + 8 * k}px) scaleX(${lerp(1, .88, k)})`;
+    for (const l of S.landing) { const q = 1 - l.k.x; l.c.style.transformOrigin = '50% 0'; l.c.style.transform = `translateY(${(-38 - 17 * l.back) * q + (l.back ? 3 : 0)}px) scale(${1 + (.03 - .04 * l.back) * q - (l.back ? .014 : 0)})`; l.c.style.filter = l.back ? `brightness(${1 - .12 * l.back})` : 'none'; }
+  } else { D.near.style.opacity = D.far.style.opacity = 1; D.near.style.filter = 'none'; D.near.style.transform = 'translateY(11px)'; D.far.style.transform = 'translateY(22px)'; }
+  /* sheet */
+  const sh = S.sheet; D.sheet.style.display = S.sheet ? 'block' : 'none'; D.scrim.style.pointerEvents = (S.sheet && !S.sheet.closing) || (S.coll && !S.coll.closing) ? 'auto' : 'none';
+  const g = S.land.x, [FULL, big, topY] = shape(S.sheet ? S.sheet.n : 1), height = rm ? FULL : lerp(WAIT, FULL, g), y0 = 804 - height, tp = rm ? topY : lerp(100, topY, g), sc = rm ? big : lerp(.52, big, g), cy = y0 + tp + H * sc / 2;
+  if (S.sheet) {
+    const off = rm ? 0 : S.drop.x; D.sheet.style.transform = `translateY(${off}px)`; D.sheet.style.opacity = rm ? 1 - S.drop.x / TRAVEL : 1;
+    D.bgt.style.transform = `translateY(${y0}px)`; D.body.style.height = height + 'px'; D.grab.style.top = y0 + 9.5 + 'px'; D.clip.style.clipPath = `inset(${y0}px 8px 8px 8px round 32px)`;
+    D.label.style.top = y0 + (mode ? 37 : 42) + 'px'; const lo = S.label.x; D.label.style.opacity = lo; D.label.style.filter = lo > 0 && lo < 1 && !rm ? `blur(${4 * (1 - lo)}px)` : 'none'; D.label.style.transform = `translateY(${rm ? 0 : -6 * (1 - lo)}px)`;
+    const sw = ((clock - S.born) % 1.6) / 1.6 * 200 - 50; D.label.style.color = 'transparent'; D.label.style.background = `linear-gradient(90deg,#8a8a8a ${sw - 26 + 0}%,#f0f0f0 ${sw}%,#8a8a8a ${sw + 26}%) 140px 0/95px 100% no-repeat`; D.label.style.webkitBackgroundClip = 'text';
+    D.bloom.style.top = 804 - FULL + topY + H * big / 2 - 272 + 'px'; D.bloom.style.opacity = S.glow.x; D.bloom.style.transform = `scale(${S.glowS.x})`;
+    const sp = S.split.x, me = S.sheet; D.ka.style.opacity = sp; D.kc.style.opacity = 1; D.ko.style.opacity = 1; D.kn.style.opacity = me.added ? 0 : sp; D.kd.style.opacity = me.added ? 1 : 0;
+    D.add.style.transform = `scale(${S.pAdd.x})`; D.lead.style.transform = `scale(${S.pLead.x})`; D.add.style.pointerEvents = me.landed && !me.added && !me.closing ? 'auto' : 'none'; D.lead.style.pointerEvents = 'none'; D.add.style.display = D.lead.style.display = mode ? 'none' : 'block';
+    drawKeys(me, y0, sp, tp, sc);
+  }
+  if (sh) {
+    const pp = S.paper.x;
+    drawCards(sh, pp, sc);
+    const e = clock - S.born, sway = rm || sh.settled ? 0 : 1.1 * smooth(.55, 1.2, e) * (sh.landed ? 1 - OUT((e - 1.6) / .5) : 1) * Math.sin(2 * Math.PI * (e - .55) / 2.6), r = S.rise.x;
+    /* Make room: the card shrinks up so the names fit under it */
+    sh.card.style.opacity = rm ? r : 1; sh.card.style.transform = `translateY(${cy - REST + (rm ? 0 : (height + 12 - tp) * (1 - r))}px) rotate(${(rm ? 0 : S.tilt * (1 - r)) + sway}deg) scale(${sc})`;
+  }
+  drawMenu(); D.veil.style.display = S.menu ? 'block' : 'none'; drawColl(); drawToast();
+}
+const fade = (e, x, blur) => { e.style.opacity = clamp(x); e.style.filter = x < .99 && !rm ? `blur(${blur * clamp(1 - x)}px)` : 'none'; };
+function drawMenu() {
+  const x = S.menuV.x; D.menu.style.display = x > .004 ? 'block' : 'none'; if (x <= .004) return;
+  D.menu.style.opacity = clamp(x * 1.6); D.menu.style.transform = `scale(${rm ? 1 : lerp(.4, 1, x)})`; D.menu.style.pointerEvents = S.menu ? 'auto' : 'none';
+}
+/* every meaning's place comes from one number, S.pg, so a swipe, a tap and the scrubber all draw the same way */
+function drawCards(me, pp) {
+  const pg = S.pg.x, m = S.mean.x, c = me.card.firstChild; c.querySelector('.wp').style.opacity = 1 - pp; c.querySelector('.sp').style.opacity = pp;
+  me.defs.forEach((x, k) => {
+    const d = wrap(k - pg, me.n, -me.n / 2), a = Math.abs(d);
+    const o = me.n < 2 ? 1 : 1 - smooth(.05, .78, a); reveal(x, m, o, rm ? 0 : d * 60); x.style.display = o > .004 ? 'block' : 'none';
+  });
+  const f = c.querySelector('.f'); if (f) f.style.opacity = S.foot.x;
+}
+function reveal(e, m, o, x) { e.style.opacity = m * o; const b = 6 * Math.max(1 - m, 1 - o); e.style.filter = b > .06 && !rm ? `blur(${b}px)` : 'none'; e.style.transform = `translate(${x}px, ${rm ? 0 : 8 * (1 - m)}px)`; }
+function drawKeys(me, y0, sp, tp, sc) {
+  for (const k of ['hint', 'ask', 'pager', 'one']) D[k].style.display = mode ? 'block' : 'none';
+  for (const k of ['dim', 'grow']) D[k].style.display = 'none';
+  const live = me.landed && !me.added && !me.closing, on = live ? 'auto' : 'none', base = y0 + tp + H * sc;
+  D.swipe.style.top = y0 + tp + 'px'; D.swipe.style.height = H * sc + 'px'; D.swipe.style.pointerEvents = free() ? 'auto' : 'none'; D.swipe.style.cursor = mode === SLIDE ? 'grab' : 'pointer';
+  if (!mode) return;
+  D.hint.style.top = y0 + 26 + 'px'; fade(D.hint, sp, 4); D.hint.style.transform = `translateY(${rm ? 0 : 6 * (1 - sp)}px) scale(${S.pHint.x})`; D.hint.style.pointerEvents = me.n > 1 ? on : 'none';
+  D.ask.style.transform = `scale(${S.pAi.x})`; D.ask.style.pointerEvents = me.added || me.closing ? 'none' : 'auto'; D.ask.setAttribute('aria-label', me.landed ? 'Ask AI' : 'Cancel'); D.as.style.opacity = clamp(sp * 1.8 - .8); D.ax.style.opacity = 1 - clamp(sp * 1.8);
+  /* one key: Add on the left, a quiet round key for the collections at its end. The key grows into the list, and Ask AI gives it the room */
+  const ov = S.tmenuV.x, o1 = clamp(ov), open = ov > .002, hit = S.tmenu ? 'auto' : 'none', dn = clamp(S.done.x), wide = rm ? 0 : 50.5 * o1, merged = open && !rm;
+  D.one.style.transform = `scale(${S.pAdd.x})`; D.one.style.background = open ? 'none' : '#2e2e2e'; D.lit.style.opacity = merged ? 0 : sp;
+  D.plus.style.pointerEvents = D.chv.style.pointerEvents = on; D.plus.style.left = -wide + 'px'; D.plus.style.width = 108.5 + wide + 'px';
+  const ink = SHADE(102, 15, sp), move = 22 * S.done.x - wide; D.s0.style.color = D.s1.style.color = ink; D.s0.firstChild.style.opacity = sp;
+  fade(D.s0, 1 - dn * 1.6, 4); fade(D.s1, dn * 1.6 - .6, 4); D.s0.style.transform = D.s1.style.transform = `translateX(${move}px)`;
+  D.cir.style.opacity = sp * (1 - dn); D.cir.style.background = SHADE(224, 204, sp); D.cir.firstChild.style.stroke = SHADE(130, 78, sp); D.cir.style.transform = `scale(${S.pCv.x})`;
+  D.ask.style.width = 158.5 - wide + 'px'; D.ask.style.opacity = 1 - .6 * o1; D.clip.style.opacity = 1 - .6 * o1;
+  const calm = 1 - .6 * o1;
+  if (open) {
+    D.dim.style.display = D.grow.style.display = 'block'; D.dim.style.pointerEvents = hit;
+    D.grow.style.opacity = rm ? o1 : 1; D.grow.style.transformOrigin = '129.75px 216px'; D.grow.style.transform = `scale(${S.pAdd.x})`; D.grow.style.clipPath = rm ? 'inset(0 0 0 50.5px round 26px)' : `inset(${190 * (1 - o1)}px 0 0 ${50.5 * (1 - o1)}px round 26px)`;
+    D.tbs.forEach(b => { b.style.pointerEvents = hit; b.style.transform = `translateX(${50.5 - wide}px)`; b.style.color = SHADE(78, 15, S['l_' + b.dataset.t].x); b.style.opacity = clamp(ov * 2 - .7) * (S.hot && S.hot !== b.dataset.t ? .55 : 1); });
+  }
+  if (calm < 1) D.hint.style.opacity = sp * calm;
+  /* pager */
+  const pg = S.pg.x, ft = S.foot.x, n = me.n; D.pager.style.top = (base + 726) / 2 - 22 + 'px'; D.pager.style.opacity = ft * calm; D.pager.style.pointerEvents = n > 1 ? on : 'none';
+  let left = 187.5 - (n * 21 + 15) / 2; me.tabs.forEach((b, k) => { const near = 1 - clamp(Math.abs(wrap(k - pg, n, -n / 2))), w = 21 + 15 * near; b.style.left = left + 'px'; b.style.width = w + 'px'; b.firstChild.style.background = SHADE(66, 224, near); left += w; });
+}
+function drawColl() {
+  const c = S.coll; D.coll.style.display = c ? 'block' : 'none'; if (!c) return;
+  const x = S.cdrop.x, own = S.member[c.id], live = c.closing ? 'none' : 'auto'; D.coll.style.transform = `translateY(${rm ? 0 : x}px)`; D.coll.style.opacity = rm ? 1 - x / CTRAVEL : 1;
+  const put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+  put(D.crs[0].querySelector('i'), String(34 + S.added.length));
+  COLLS.forEach(([k, , n], i) => { const b = D.crs[i + 1]; src(b.lastElementChild, own.has(k) ? 'tick-on' : 'tick-off'); put(b.querySelector('i'), String(n + inColl(k))); b.style.transform = `scale(${S['r' + i].x})`; b.style.pointerEvents = live; b.setAttribute('aria-pressed', own.has(k)); });
+  D.cx.style.transform = `scale(${S.pX.x})`; D.cx.style.pointerEvents = live;
+  const d = S.doneIn.x; fade(D.cdone, d, 6); D.cdone.style.transform = `scale(${S.pDone.x})`; D.cdone.style.pointerEvents = d > .5 ? live : 'none';
+}
+function drawToast() {
+  const t = S.toast.x, key = S.msg.text + !!S.msg.offer;
+  if (said !== key) { said = key; D.tt.textContent = S.msg.text; D.offer.style.display = S.msg.offer ? 'block' : 'none'; D.toast.w = D.toast.offsetWidth; }
+  /* centred, unless that would cover the key that closes search */
+  const w = D.toast.w, x = Math.min(187.5, 299 - w / 2) - w / 2;
+  fade(D.toast, t, 4); D.toast.style.transform = `translate(${x}px, ${rm ? 0 : -110 * (1 - t)}px)`; D.toast.style.pointerEvents = S.shown ? 'auto' : 'none';
+  D.offer.style.opacity = 1 - (1 - S.pOffer.x) / .03 * .5;
+}
+function drawRows() {
+  const key = S.query ? (S.hits ? 'h:' + S.hits.id : 'typed') : '';
+  if (key !== rowKeys || rowsOf !== S) {
+    rowKeys = key; rowsOf = S; D.rows.innerHTML = '';
+    if (S.query && S.hits) { const id = S.hits.id, b = el(`<button class="hit row dict" style="top:144px">${id}</button>`); b.onclick = () => act('word', id); D.rows.append(b); S.hits.el = b; }
+  }
+  if (S.query && S.hits) S.hits.el.style.opacity = S.hits.show.x;
+}
+
+/* ---------- the demo plays itself until you use the phone ---------- */
+function demo() {
+  let t = mode ? base + .5 : 3; track = [];
+  const at = (name, arg) => track.push({ t, name, arg }), tap = (k, name, arg) => { at('press', k); t += .12; at(name, arg); at('lift', k); };
+  if (!mode && !one) at('page', 1);
+  if (mode && !play && !one) {
+    if (mode === SLIDE) { const far = -PULL * .62, t0 = t; at('grab'); for (let i = 1; i <= 16; i++) { t = t0 + i / 60; at('drag', far * smooth(0, 1.25, i / 16)); } at('drop', [far * smooth(0, 1.25, 1), -500]); t += 1; }
+    at('page', 1);
+  }
+  if (mode && play === 1) { t += .2; tap('pAdd', 'add'); t += 1.4; }
+  if (mode && play === 2) { tap('pCv', 'tmenu'); t += .9; at('hot', 'fav'); t += .18; at('hot', 'lit'); t += .4; at('tpick', 'lit'); t += 1.4; }
+  end = t + 1.2;
+}
+let held = false;
+stage.addEventListener('pointerdown', e => {
+  const t = e.target.closest('[data-k]'); if (!t) return; const k = t.dataset.k; held = false;
+  act('press', k);
+  const hold = k === 'pAdd' && setTimeout(() => { held = true; act('menu'); }, 400);
+  const up = () => { clearTimeout(hold); act('lift', k); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+
+function start(i) {
+  mode = i ? SLIDE : TODAY; base = i ? 2.6 : 0; [$('name').textContent, $('idea').textContent] = STEPS[i]; paint(); build(); demo(); reset(); seek(base); draw(); setPlay(true);
+}
+
+/* ---------- scrubber ---------- */
+const range = $('range');
+function setPlay(on) { playing = on; $('glyph').setAttribute('d', on ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17L31 22z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); }
+function toggle() { if (!playing && clock >= end - .01) seek(base); setPlay(!playing); }
+const nudge = d => { setPlay(false); seek(clamp(clock + d, base, end)); };
+$('play').onclick = toggle;
+range.oninput = () => { const t = +range.value; setPlay(false); seek(t); };
+range.onkeydown = e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); nudge(d / 60); } };
+let marked = '';
+const MARK = { grab: 'Swipe', page: 'Tap', jump: 'Tap', tmenu: 'Open', unmenu: 'Close', tpick: 'Pick', add: 'Add', menu: 'Hold', toggle: 'Pick', close: 'Close' };
+function drawScrubber() {
+  range.min = base; range.max = end; range.value = clock; const now = Math.max(0, clock - base).toFixed(2); $('time').textContent = now; range.setAttribute('aria-valuetext', now + ' seconds');
+  let near = -9; const m = track.filter(e => MARK[e.name] && (e.t - near) / (end - base) > .2 && (near = e.t, true)), key = end + m.map(e => e.t + e.name).join(); if (key === marked) return; marked = key;
+  $('marks').innerHTML = m.map(e => `<span style="left:${100 * (e.t - base) / (end - base)}%">${MARK[e.name]}</span>`).join('');
+}
+
+/* ---------- picker, wired as in PICKER.md ---------- */
+const picker = document.querySelector('.proto-picker'), highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')], replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+function moveHighlight() { const e = items[current]; highlight.style.width = e.offsetWidth + 'px'; highlight.style.transform = `translateX(${e.offsetLeft}px)`; }
+function mount(i) { start(i); }
+function setActive(i) {
+  if (i < 0 || i >= items.length) return;
+  current = i;
+  items.forEach((e, j) => { e.toggleAttribute('data-active', j === i); if (j === i) e.setAttribute('aria-current', 'true'); else e.removeAttribute('aria-current'); });
+  moveHighlight();
+  try { const u = new URL(location); u.searchParams.set('v', i + 1); history.replaceState(null, '', u); } catch {}
+  mount(i);
+}
+items.forEach((e, i) => e.addEventListener('click', () => setActive(i)));
+replay.addEventListener('click', () => mount(current));
+addEventListener('resize', moveHighlight);
+document.addEventListener('keydown', e => {
+  if ((e.target !== range && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= items.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % items.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + items.length) % items.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+  else if (e.key === ' ' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SUMMARY') { e.preventDefault(); toggle(); }
+  else if (e.key === ',') nudge(-1 / 60);
+  else if (e.key === '.') nudge(1 / 60);
+});
+
+const press = (sel, on) => document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', on(b)));
+$('one').onclick = () => { one = !one; press('#one', () => one); mount(current); }; press('#one', () => one);
+document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { speed = +b.dataset.sp; press('[data-sp]', o => o === b); });
+$('rm').onclick = () => { rm = !rm; press('#rm', () => rm); mount(current); }; press('#rm', () => rm);
+
+$('decs').innerHTML = `<div class="opts" role="group" aria-label="Play"><p>Play</p>${PLAYS.map(([a, b]) => `<button>${a}<small>${b}</small></button>`).join('')}</div>`;
+const plays = [...$('decs').querySelectorAll('button')];
+function paint() { $('decs').hidden = !current; plays.forEach((b, i) => b.setAttribute('aria-pressed', i === play)); }
+plays.forEach((b, i) => b.onclick = () => { play = i; mount(current); });
+
+const embed = window.self !== window.top; document.documentElement.classList.toggle('embed', embed);
+const fit = () => { const w = innerWidth, side = w > 860 ? 420 : w > 690 ? 350 : 32; document.documentElement.style.setProperty('--s', Math.min(1, (w - side) / 375, embed || w <= 690 ? 1 : (innerHeight - 96) / 812).toFixed(3)); };
+addEventListener('resize', fit); fit();
+let last = 0, acc = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000) * speed; last = now;
+  if (playing) { acc += dt; while (acc > STEP) { if (clock < end) step(); acc -= STEP; } if (clock >= end) setPlay(false); }
+  draw(); drawScrubber();
+  requestAnimationFrame(frame);
+}
+/* steps the clock by hand, for checking frames */
+window.__reset = (v, o = {}) => { play = o.play ?? 2; one = !!o.one; rm = !!o.rm; current = v - 1; start(v - 1); setPlay(false); };
+window.__to = seek;
+const req = parseInt(url.get('v'), 10); setActive(req >= 1 && req <= items.length ? req - 1 : 1);
+draw(); drawScrubber();
+requestAnimationFrame(() => requestAnimationFrame(t => { picker.setAttribute('data-ready', ''); last = t; frame(t); }));
+</script>
+</body>
+</html>
