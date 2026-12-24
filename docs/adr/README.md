@@ -34,9 +34,10 @@ Add or extend a record in the same commit as the code it explains.
 | 0026 | [Dark mode only](0026-dark-only.md) | 4 |
 | 0027 | [Privacy policy, terms and support pages](0027-legal-pages-and-support-links.md) | 4 |
 | 0028 | [Pinch to Collections (Stack)](0028-pinch-to-collections.md) | 25 |
-| 0029 | [Hold the counter for every word (Morph)](0029-counter-word-list.md) | 10 |
+| 0029 | [The word list behind the cards key (Morph)](0029-counter-word-list.md) | 10 |
 | 0030 | [Nothing moves under the finger; closing never eats taps](0030-jumps-and-interruptions.md) | 7 |
 | 0031 | [Ask AI answers come back in parts (Page)](0031-ask-answers-in-parts.md) | 8 |
 | 0032 | [Word page Stack + Edge (variant)](0032-word-page-stack-edge.md) | 13 |
 | 0033 | [Lessons: a collection that teaches the deck's gestures](0033-gesture-lessons.md) | 9 |
 | 0034 | [Tappable root word on the search card](0034-tappable-root-word.md) | 7 |
+| 0035 | [Deck keys: cards, shuffle, practice](0035-deck-keys.md) | 24 |

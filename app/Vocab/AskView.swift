@@ -441,7 +441,8 @@ struct AskView: View {
                     withAnimation(.spring(duration: 0.4, bounce: 0)) { engineRaw = e.rawValue }
                 }
             }
-            if ProcessInfo.processInfo.arguments.contains("-demo") {
+            let args = ProcessInfo.processInfo.arguments
+            if let i = args.firstIndex(of: "-demo"), args[safe: i + 1]?.hasPrefix("ask") == true {
                 ask(presets[min(presets.count - 1, UserDefaults.standard.string(forKey: "askPreset").flatMap { Int($0) } ?? 1)])
                 if ProcessInfo.processInfo.arguments.contains("-followUp") {
                     try? await Task.sleep(for: .seconds(7))

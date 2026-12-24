@@ -16,8 +16,9 @@ enum LessonFingerScript {
     private static let press = 0.25...0.4
     private static let travel = 0.4...1.05
     private static let release = 1.05...1.3
+    private static let tapRelease = 0.5...0.75
 
-    static func paths(_ gesture: DeckGesture, card: CGRect, counter: CGRect) -> [(from: CGPoint, to: CGPoint)] {
+    static func paths(_ gesture: DeckGesture, card: CGRect, listKey: CGRect) -> [(from: CGPoint, to: CGPoint)] {
         let c = CGPoint(x: card.midX, y: card.midY)
         let dx = card.width * 0.22
         let dy = card.height * 0.16
@@ -31,7 +32,7 @@ enum LessonFingerScript {
         case .hold:
             return [(c, c)]
         case .count:
-            let p = CGPoint(x: counter.midX, y: counter.midY)
+            let p = CGPoint(x: listKey.midX, y: listKey.midY)
             return [(p, p)]
         case .collections:
             let far = card.width * 0.24
@@ -41,9 +42,10 @@ enum LessonFingerScript {
         }
     }
 
-    static func poses(_ gesture: DeckGesture, at t: Double, card: CGRect, counter: CGRect, reduce: Bool) -> [FingerPose] {
-        let paths = paths(gesture, card: card, counter: counter)
-        if reduce { return paths.flatMap { still($0.from, $0.to, at: t) } }
+    static func poses(_ gesture: DeckGesture, at t: Double, card: CGRect, listKey: CGRect, reduce: Bool) -> [FingerPose] {
+        let paths = paths(gesture, card: card, listKey: listKey)
+        let release = gesture == .count ? tapRelease : release
+        if reduce { return paths.flatMap { still($0.from, $0.to, at: t, release: release) } }
         let shown = UnitCurve.strongEaseOut.value(at: phase(t, appear))
         let pressed = UnitCurve.strongEaseOut.value(at: phase(t, press))
         let moved = UnitCurve.strongEaseInOut.value(at: phase(t, travel))
@@ -57,7 +59,7 @@ enum LessonFingerScript {
         }
     }
 
-    private static func still(_ from: CGPoint, _ to: CGPoint, at t: Double) -> [FingerPose] {
+    private static func still(_ from: CGPoint, _ to: CGPoint, at t: Double, release: ClosedRange<Double>) -> [FingerPose] {
         let shown = phase(t, appear)
         let swap = phase(t, travel)
         let gone = phase(t, release)
@@ -90,7 +92,7 @@ struct FingerDot: View {
 struct LessonFingers: View {
     let gesture: DeckGesture
     let card: CGRect
-    let counter: CGRect
+    let listKey: CGRect
     let playing: Bool
 
     @State private var start = Date.now
@@ -101,7 +103,7 @@ struct LessonFingers: View {
             let t = context.date.timeIntervalSince(start) - LessonFingerScript.lead
             let poses = t < 0 ? [] : LessonFingerScript.poses(
                 gesture, at: t.truncatingRemainder(dividingBy: LessonFingerScript.length),
-                card: card, counter: counter, reduce: reduceMotion)
+                card: card, listKey: listKey, reduce: reduceMotion)
             ZStack(alignment: .topLeading) {
                 ForEach(poses.indices, id: \.self) { i in
                     FingerDot(down: poses[i].down)

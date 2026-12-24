@@ -9,7 +9,7 @@ nonisolated enum DeckGesture: String, CaseIterable, Sendable {
         case .ask: "Swipe up"
         case .collect: "Pull down"
         case .hold: "Hold"
-        case .count: "Hold the count"
+        case .count: "Tap the cards"
         case .collections: "Pinch"
         }
     }

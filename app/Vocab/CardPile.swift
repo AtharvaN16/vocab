@@ -21,13 +21,12 @@ nonisolated enum SwipeTurn {
 }
 
 struct PileTurn {
-    var from: Int
-    var to: Int
+    var layers: Int
     var progress: CGFloat
     var run = 0
     var spring: Animation?
 
-    static func rest(_ layers: Int) -> PileTurn { PileTurn(from: layers, to: layers, progress: 0) }
+    static func rest(_ layers: Int) -> PileTurn { PileTurn(layers: layers, progress: 0) }
 
     nonisolated static func depth(_ progress: CGFloat) -> CGFloat {
         let left = 1 - min(1, max(0, progress))
@@ -40,9 +39,9 @@ final class PileSettle {
     private(set) var turn: PileTurn?
     @ObservationIgnored private var run = 0
 
-    func settle(from: Int, to: Int, spring: Animation) -> Int {
+    func settle(layers: Int, spring: Animation) -> Int {
         run += 1
-        turn = PileTurn(from: from, to: to, progress: 1, run: run, spring: spring)
+        turn = PileTurn(layers: layers, progress: 1, run: run, spring: spring)
         return run
     }
 
@@ -55,15 +54,55 @@ final class PileSettle {
     }
 }
 
+struct PileCast: ViewModifier {
+    func body(content: Content) -> some View {
+        content.shadow(color: .black.opacity(0.45), radius: 2.5, y: 1.5)
+    }
+}
+
+struct CardCast: View {
+    var lift: CGFloat = 0
+
+    var body: some View {
+        Theme.cardShape.fill(Theme.card).modifier(PileCast()).opacity(DeckStack.shown(lift: lift))
+    }
+}
+
+struct PileSink: ViewModifier {
+    let depth: CGFloat
+    let width: CGFloat
+    let peeks: Bool
+    var tilts = true
+
+    static let veil: CGFloat = 0.42
+    static let blur: CGFloat = 2
+    static let tucked: CGFloat = 0.01
+
+    func body(content: Content) -> some View {
+        let out = min(1, (1 - depth) / Self.tucked)
+        let radius = Self.blur * depth * out
+        let soft = radius >= 0.1
+        let veil = 1 - out * (1 - Self.veil * depth)
+        content
+            .blur(radius: soft ? radius : 0)
+            .background { if soft { sheet(Theme.card) } }
+            .overlay { if veil > 0 { sheet(Theme.stackNear.opacity(veil)) } }
+            .scaleEffect(1 - 2 * DeckStack.near.inset / max(width, 1) * depth, anchor: .bottom)
+            .offset(y: peeks ? DeckStack.near.drop * depth : 0)
+    }
+
+    private func sheet(_ color: Color) -> some View {
+        Theme.cardShape.fill(color).modifier(CardTilt(on: tilts)).allowsHitTesting(false).transition(.identity)
+    }
+}
+
 struct PileSlot: ViewModifier, Animatable {
     var progress: CGFloat
     let width: CGFloat
     let peeks: Bool
     var hidesAtRest = false
     var flat = false
-
-    static let veil: CGFloat = 0.42
-    static let blur: CGFloat = 2
+    var tilts = true
 
     nonisolated var animatableData: CGFloat {
         get { progress }
@@ -71,40 +110,39 @@ struct PileSlot: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        let depth = flat ? 0 : PileTurn.depth(progress)
-        let radius = Self.blur * depth
-        let soft = radius >= 0.1
         content
-            .blur(radius: soft ? radius : 0)
-            .background { Theme.cardShape.fill(Theme.card.opacity(soft ? 1 : 0)) }
-            .overlay {
-                Theme.cardShape.fill(Theme.page.opacity(Self.veil * depth)).allowsHitTesting(false)
-            }
-            .scaleEffect(1 - 2 * DeckStack.near.inset / max(width, 1) * depth, anchor: .bottom)
-            .offset(y: peeks ? DeckStack.near.drop * depth : 0)
+            .modifier(PileSink(depth: flat ? 0 : PileTurn.depth(progress), width: width, peeks: peeks, tilts: tilts))
             .opacity(hidesAtRest && progress <= 0 ? 0 : 1)
     }
 }
 
-struct PilePlate: Shape {
-    let inset: CGFloat
+struct PilePlate: View {
+    let place: (inset: CGFloat, drop: CGFloat)
+    let width: CGFloat
+    var near = 0.0
+    var tilts = true
 
-    nonisolated func path(in rect: CGRect) -> Path {
-        let top = rect.height * 2 * inset / max(rect.width, 1)
-        return Theme.cardShape.path(in: CGRect(x: rect.minX + inset, y: rect.minY + top,
-                                               width: max(0, rect.width - 2 * inset), height: max(0, rect.height - top)))
+    var body: some View {
+        Theme.cardShape.fill(Theme.stackFar)
+            .modifier(PileCast())
+            .overlay { Theme.cardShape.fill(Theme.stackNear.opacity(near)) }
+            .modifier(CardTilt(on: tilts))
+            .scaleEffect(1 - 2 * place.inset / max(width, 1), anchor: .bottom)
+            .offset(y: place.drop)
     }
 }
 
 struct PilePlates: View, Animatable {
-    let from: Int
-    let to: Int
+    let layers: Int
+    let swapping: Bool
+    let width: CGFloat
     var progress: CGFloat
 
-    init(_ turn: PileTurn) {
-        from = turn.from
-        to = turn.to
+    init(_ turn: PileTurn, swapping: Bool, width: CGFloat) {
+        layers = turn.layers
         progress = turn.progress
+        self.swapping = swapping
+        self.width = width
     }
 
     nonisolated var animatableData: CGFloat {
@@ -115,27 +153,27 @@ struct PilePlates: View, Animatable {
     var body: some View {
         let moving = progress > 0
         let depth = PileTurn.depth(progress)
-        let arriving = from >= 2 ? 1 : 1 - depth
-        let leaving = from >= 2 ? depth : 0
         let far = DeckStack.far, near = DeckStack.near
-        let rising = PilePlate(inset: near.inset + (far.inset - near.inset) * depth)
         ZStack {
-            PilePlate(inset: far.inset).fill(Theme.stackFar)
-                .offset(y: far.drop)
-                .opacity(moving ? (to >= 2 ? arriving : 0) : (from >= 2 ? 1 : 0))
-            rising.fill(Theme.stackFar)
-                .overlay { rising.fill(Theme.stackNear.opacity(1 - depth)) }
-                .offset(y: near.drop + (far.drop - near.drop) * depth)
-                .opacity(moving ? (to >= 1 ? arriving : leaving) : 0)
-            PilePlate(inset: near.inset).fill(Theme.stackNear)
-                .offset(y: near.drop)
-                .opacity(!moving && from >= 1 ? 1 : 0)
+            PilePlate(place: far, width: width)
+                .opacity(layers >= 2 ? 1 : 0)
+            if moving, layers >= 1 {
+                PilePlate(place: (near.inset + (far.inset - near.inset) * depth, near.drop + (far.drop - near.drop) * depth),
+                          width: width, near: 1 - depth)
+                    .opacity(layers >= 2 ? 1 : 1 - depth)
+                    .transition(.identity)
+            }
+            PilePlate(place: near, width: width, near: 1)
+                .opacity(moving || swapping || layers < 1 ? 0 : 1)
+                .transaction { if swapping { $0.animation = nil } }
         }
     }
 }
 
 struct DeckStack: View {
     let turn: PileTurn
+    let swapping: Bool
+    let width: CGFloat
     let lift: CGFloat
     let hidden: Bool
     let reveal: Animation
@@ -144,21 +182,20 @@ struct DeckStack: View {
     static let far = (inset: CGFloat(36), drop: CGFloat(22))
     static let fadeDistance: CGFloat = 30
 
-    private var trackedOpacity: Double {
-        let t = min(1, abs(lift) / Self.fadeDistance)
+    static func shown(lift: CGFloat) -> Double {
+        let t = min(1, abs(lift) / fadeDistance)
         return Double(1 - t * t * (3 - 2 * t))
     }
 
     var body: some View {
-        PilePlates(turn)
+        PilePlates(turn, swapping: swapping, width: width)
             .transaction(value: turn.run) {
                 guard let spring = turn.spring else { return }
                 $0.disablesAnimations = false
                 $0.animation = spring
             }
-            .modifier(CardTilt(on: true))
             .offset(y: lift)
-            .opacity(trackedOpacity)
+            .opacity(Self.shown(lift: lift))
             .opacity(hidden ? 0 : 1)
             .animation(hidden ? .strongEaseOut(0.25) : reveal, value: hidden)
             .allowsHitTesting(false)

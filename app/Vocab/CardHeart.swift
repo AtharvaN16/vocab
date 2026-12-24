@@ -52,7 +52,7 @@ struct CardLightPool: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.pageObscured) private var obscurity
     @Environment(\.cardLightShown) private var shown
-    @State private var following = false
+    @State private var following: Bool?
     #if DEBUG
     @State private var tag = String(UUID().uuidString.prefix(4))
     @State private var drawn: CGSize = .zero
@@ -74,7 +74,8 @@ struct CardLightPool: View {
 
     var body: some View {
         let light = MotionLight.shared
-        let x = following ? light.x : 0, y = following ? light.y : 0
+        let lit = following ?? wanted
+        let x = lit ? light.x : 0, y = lit ? light.y : 0
         let cx = Self.rest.x - x * 0.5, cy = Self.rest.y - y * 0.5
         let stops = Self.stops
         GeometryReader { g in
@@ -101,12 +102,12 @@ struct CardLightPool: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { drawn = $0 }
         .task {
             guard MotionLight.debug else { return }
-            print("[light \(tag)] appear following=\(following) obscured=\(obscured) reduce=\(reduceMotion)")
+            print("[light \(tag)] appear following=\(following == true) obscured=\(obscured) reduce=\(reduceMotion)")
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 let l = MotionLight.shared
                 print(String(format: "[light %@] size=%.0fx%.0f x=%.2f y=%.2f following=%d sensor=%@",
-                             tag, drawn.width, drawn.height, l.x, l.y, following ? 1 : 0, l.status))
+                             tag, drawn.width, drawn.height, l.x, l.y, following == true ? 1 : 0, l.status))
             }
         }
         .onDisappear { if MotionLight.debug { print("[light \(tag)] gone") } }
@@ -126,10 +127,11 @@ struct CardLightPool: View {
 
     private func follow(_ on: Bool) {
         #if DEBUG
-        if MotionLight.debug { print("[light \(tag)] follow(\(on)) was=\(following) obscured=\(obscured)") }
+        if MotionLight.debug { print("[light \(tag)] follow(\(on)) was=\(following == true) obscured=\(obscured)") }
         #endif
-        guard on != following else { return }
+        let was = following ?? false
         following = on
+        guard on != was else { return }
         if on { MotionLight.shared.retain() } else { MotionLight.shared.release() }
     }
 }

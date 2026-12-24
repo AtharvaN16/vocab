@@ -256,8 +256,8 @@ struct FanEditor: View {
 
     private var bottomRow: some View {
         let on = !selection.isEmpty
-        let rowWidth = layout.size.width - layout.left - Self.edge
-        let pillWidth = max(120, rowWidth - Self.key - 8 - 2 * Self.removeInset)
+        let rowWidth = layout.size.width - 2 * layout.left
+        let pillWidth = max(120, rowWidth - DeckKeys.side - 8 - 2 * Self.removeInset)
         return HStack(spacing: 8) {
             if collection != nil {
                 if on {
@@ -276,7 +276,6 @@ struct FanEditor: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: collection != nil ? .center : .trailing)
-        .offset(x: collection != nil ? (Self.edge - layout.left) / 2 : 0)
         .animation(.strongEaseOut(0.3), value: on)
         .animation(.strongEaseOut(0.2), value: shownCount)
         .frame(width: rowWidth)
@@ -291,7 +290,7 @@ struct FanEditor: View {
                 .foregroundStyle(Theme.page)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
-                .frame(height: Self.key)
+                .frame(height: DeckKeys.side)
                 .background(Color.ink, in: Capsule())
                 .contentShape(Capsule())
         }
@@ -302,7 +301,7 @@ struct FanEditor: View {
     private var trashKey: some View {
         Button { pendingDelete = selectedWords } label: {
             trash
-                .frame(width: Self.key, height: Self.key)
+                .frame(width: DeckKeys.side, height: DeckKeys.side)
                 .background(Theme.deleteSolid, in: Circle())
                 .contentShape(Circle())
         }
@@ -318,7 +317,7 @@ struct FanEditor: View {
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 22)
-            .frame(height: Self.key)
+            .frame(height: DeckKeys.side)
             .background(Theme.deleteSolid, in: Capsule())
             .contentShape(Capsule())
         }

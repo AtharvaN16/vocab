@@ -348,7 +348,7 @@ struct StudyFanOverlay: View {
     private static let rows: [(mode: StudyMode, title: String)] = [(.cards, "Flashcards"), (.quiz, "Quiz")]
     private static let font = Font.system(size: 22, weight: .semibold)
     private static let rowHeight: CGFloat = 52
-    private static let trailing: CGFloat = 22
+    private static let trailing: CGFloat = 20
 
     var body: some View {
         GeometryReader { geo in
@@ -382,13 +382,8 @@ struct StudyFanOverlay: View {
     }
 
     private var studyStandIn: some View {
-        Text("Study")
-            .font(Theme.pillFont)
+        PracticeKey()
             .foregroundStyle(.ink)
-            .padding(.horizontal, 24)
-            .frame(height: 48)
-            .background(Theme.control, in: Capsule())
-            .contentShape(Capsule())
             .onTapGesture(perform: close)
             .allowsHitTesting(choosing)
             .accessibilityLabel("Close")

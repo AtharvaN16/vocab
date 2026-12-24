@@ -7,9 +7,9 @@ struct WordFan: Identifiable, Equatable {
     let title: String
     let titleFrame: CGRect
     let keyX: CGFloat
+    let pill: CGRect?
     var words: [String]
     var current: Int
-    var pressed = false
     var shown = true
     var picked: Int?
 }
@@ -101,27 +101,6 @@ private struct FanTracker: View {
     }
 }
 
-func deckCounterText(i: Int, count: Int) -> Text {
-    Text(verbatim: (i + 1).formatted() + "/" + count.formatted()).foregroundStyle(.ink2)
-}
-
-struct DeckCounter: View {
-    let i: Int
-    let count: Int
-
-    var body: some View {
-        HStack(spacing: 8) {
-            deckCounterText(i: i, count: count)
-                .font(.system(size: 34, weight: Theme.titleWeight).monospacedDigit())
-                .contentTransition(.identity)
-            Image(systemName: "chevron.up.chevron.down")
-                .font(.system(size: 20, weight: Theme.glyphWeight))
-                .foregroundStyle(.ink4)
-                .accessibilityHidden(true)
-        }
-    }
-}
-
 struct WordFanOverlay: View {
     let fan: WordFan
     let touch: WordFanTouch
@@ -148,10 +127,10 @@ struct WordFanOverlay: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let rowHeight: CGFloat = 44
-    private static let key: CGFloat = 48
+    private static let key = DeckKeys.side
+    private static let headerKey = Theme.headerKey
     static let titleSize: CGFloat = 24
     private static let gap: CGFloat = 8
-    private static let edge: CGFloat = 24
 
     init(fan: WordFan, touch: WordFanTouch, scope: DeckScope?, close: @escaping () -> Void,
          pick: @escaping (Int) -> Void, refresh: @escaping () -> Void,
@@ -186,7 +165,6 @@ struct WordFanOverlay: View {
     private var visible: Bool { appeared && fan.shown }
     private var editing: Bool { touch.editing && visible }
     private var choosing: Bool { visible && fan.picked == nil && !touch.editing }
-    private var barOn: Bool { visible && !touch.editing }
     private var isCollection: Bool { if case .collection = scope { true } else { false } }
     private var keyOn: Bool { isCollection || visible }
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
@@ -213,14 +191,18 @@ struct WordFanOverlay: View {
             let lift = keyboard > 0 && !touch.editing
                 ? min(0, box.height - keyboard - 8 - (rowMid + Self.key / 2)) : 0
             let titleMid = CGPoint(x: fan.titleFrame.midX - box.minX, y: fan.titleFrame.midY - box.minY)
-            let keyX = fan.keyX > 0 ? fan.keyX - box.minX : box.width - Self.edge - Self.key / 2 + 6
+            let keyX = fan.keyX > 0 ? fan.keyX - box.minX : box.width - 20 - Self.headerKey / 2
             let leftX = box.width - keyX
-            let fieldWidth = max(120, 2 * min(titleMid.x - leftX - Self.key / 2 - 10,
-                                              keyX - Self.key / 2 - 10 - titleMid.x))
+            let fieldWidth = max(120, 2 * min(titleMid.x - leftX - Self.headerKey / 2 - 10,
+                                              keyX - Self.headerKey / 2 - 10 - titleMid.x))
             let listTop = titleMid.y
             let listHeight = max(Self.rowHeight, rowMid + lift + Self.key / 2 + FanListMask.below - listTop)
             let left = fan.anchor.minX - box.minX
-            let barWidth = box.width - left - Self.edge - Self.key - Self.gap
+            let barLeft = left + Self.key + Self.gap
+            let barWidth = box.width - left - barLeft
+            let pillMid = (fan.pill?.midX ?? box.midX) - box.minX - barLeft
+            let pill = CGRect(x: pillMid - DeckKeys.shuffle.width / 2, y: 0,
+                              width: DeckKeys.shuffle.width, height: DeckKeys.shuffle.height)
             ZStack(alignment: .topLeading) {
                 ZStack {
                     if visible {
@@ -243,30 +225,11 @@ struct WordFanOverlay: View {
                     .position(x: leftX, y: titleMid.y)
                 editKey
                     .position(x: keyX, y: titleMid.y)
-                counterStandIn
-                    .frame(width: 240, alignment: .leading)
-                    .position(x: left + 120, y: rowMid)
-                ZStack {
-                    if appeared && !fan.shown {
-                        DeckCounter(i: fan.picked ?? current, count: fan.words.count)
-                            .scaleEffect(touch.holding ? 0.94 : 1, anchor: .leading)
-                            .animation(touch.holding ? .linear(duration: 0.35) : .strongEaseOut(0.12), value: touch.holding)
-                            .frame(width: 240, alignment: .leading)
-                            .transition(.asymmetric(insertion: .modifier(active: Emerge(t: 0, reduce: reduceMotion),
-                                                                         identity: Emerge(t: 1, reduce: reduceMotion)),
-                                                    removal: .identity))
-                    }
-                }
-                .animation(.strongEaseOut(0.32).delay(reduceMotion ? 0 : 0.12), value: appeared && !fan.shown)
-                .frame(width: 240, height: Self.key)
-                .position(x: left + 120, y: rowMid)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-                bottomRow(barWidth: barWidth)
-                    .offset(x: left, y: rowMid - Self.key / 2 + lift)
+                bottomRow(width: barWidth, pill: pill)
+                    .offset(x: left, y: rowMid - DeckKeys.shuffle.height / 2 + lift)
                     .animation(.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500), value: lift)
                 FanSortMenu(scope: scope ?? .all, open: $sortOpen, size: box.size,
-                            top: titleMid.y + Self.key / 2 + 8, leading: leftX - Self.key / 2, picked: refresh)
+                            top: titleMid.y + Self.headerKey / 2 + 8, leading: leftX - Self.headerKey / 2, picked: refresh)
                 ZStack(alignment: .topLeading) {
                     if editing {
                         FanEditor(scope: scope, seed: touch.editSeed, touch: touch,
@@ -291,7 +254,7 @@ struct WordFanOverlay: View {
         }
         .onChange(of: visible, initial: true) { _, v in
             withAnimation(.strongEaseOut(0.35)) { pageCover?(v ? .dim : nil) }
-            if !v { focused = false; sortOpen = false; commitOrder() }
+            if v { rewind() } else { focused = false; sortOpen = false; commitOrder() }
         }
         .onDisappear(perform: commitOrder)
         .onChange(of: touch.focusRequests) { focusField() }
@@ -328,6 +291,10 @@ struct WordFanOverlay: View {
 
     private static let swap = Animation.strongEaseOut(0.2)
     static let handleWidth: CGFloat = 28
+
+    private func rewind() {
+        if query.isEmpty { scroll.position.scrollTo(id: current, anchor: UnitPoint(x: 0, y: 0.55)) } else { query = "" }
+    }
 
     private func startEdit(_ seed: String?) {
         guard choosing else { return }
@@ -515,42 +482,89 @@ struct WordFanOverlay: View {
         .accessibilityValue((scope ?? .all).sort.title)
     }
 
-    private var counterStandIn: some View {
-        DeckCounter(i: fan.picked ?? current, count: fan.words.count)
-            .scaleEffect(appeared && !reduceMotion ? 0.6 : fan.pressed ? 0.94 : 1, anchor: .leading)
-            .offset(x: appeared && !reduceMotion ? 8 : 0)
-            .blur(radius: appeared && !reduceMotion ? 4 : 0)
-            .opacity(appeared ? 0 : 1)
-            .animation(.strongEaseOut(0.28), value: appeared)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
-    private func bottomRow(barWidth: CGFloat) -> some View {
+    private func bottomRow(width: CGFloat, pill: CGRect) -> some View {
         HStack(spacing: Self.gap) {
             Button(action: close) {
-                CircleKey { PlusCloseGlyph(morph: 1) }
+                DeckKey { closeGlyph }
             }
             .buttonStyle(PressStyle())
-            .scaleEffect(visible || reduceMotion ? 1 : appeared ? 0.6 : 0.9)
-            .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04)
-                       : .strongEaseOut(0.2).delay(reduceMotion ? 0 : 0.04), value: visible)
-            .opacity(visible ? 1 : 0)
-            .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04)
-                       : .easeOut(duration: 0.12).delay(reduceMotion ? 0 : 0.04), value: visible)
+            .scaleEffect(appeared && !touch.holding ? 1 : 0.94)
+            .animation(.spring(duration: 0.2, bounce: 0), value: appeared && !touch.holding)
             .scaleEffect(editing && !reduceMotion ? 0.9 : 1)
             .opacity(editing ? 0 : 1)
             .animation(editing ? Self.swap : .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.04), value: editing)
             .allowsHitTesting(choosing)
             .accessibilityHidden(editing)
             .accessibilityLabel("Close")
-            searchBar(width: barWidth)
+            searchBar(width: width, pill: pill)
         }
     }
 
-    private func searchBar(width: CGFloat) -> some View {
-        let grown = barOn || reduceMotion
-        return HStack(spacing: 8) {
+    private var closeGlyph: some View {
+        ZStack {
+            if reduceMotion {
+                CardsCrossGlyph(cross: 0).compositingGroup().opacity(visible ? 0 : 1)
+                CardsCrossGlyph(cross: 1).compositingGroup().opacity(visible ? 1 : 0)
+            } else {
+                CardsCrossGlyph(cross: visible ? 1 : 0)
+            }
+        }
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.36, bounce: 0), value: visible)
+    }
+
+    private func searchBar(width: CGFloat, pill: CGRect) -> some View {
+        let height = DeckKeys.shuffle.height
+        let bar = CGRect(x: 0, y: (height - Self.key) / 2, width: width, height: Self.key)
+        let grown = visible || reduceMotion
+        return ZStack(alignment: .leading) {
+            (touch.fieldLit ? Theme.highlight : Theme.control)
+                .animation(.linear(duration: 0.12), value: touch.fieldLit)
+            searchField
+                .frame(width: width, alignment: .leading)
+                .opacity(visible ? 1 : 0)
+                .animation(visible ? .strongEaseOut(0.25).delay(reduceMotion ? 0 : 0.08) : .easeOut(duration: 0.1), value: visible)
+                .offset(x: grown ? 0 : pill.minX)
+            if fan.pill != nil, !reduceMotion {
+                ShuffleGlyph()
+                    .foregroundStyle(.ink)
+                    .blur(radius: visible ? 4 : 0)
+                    .opacity(visible ? 0 : 1)
+                    .animation(visible ? .easeOut(duration: 0.1) : .strongEaseOut(0.2).delay(0.04), value: visible)
+                    .position(x: pill.midX, y: height / 2)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(width: width, height: height)
+        .clipShape(PillToBar(progress: grown ? 1 : 0, pill: pill, bar: bar))
+        .animation(.strongEaseOut(visible ? 0.42 : 0.34), value: visible)
+        .opacity(barShown ? 1 : 0)
+        .animation(barShown ? .strongEaseOut(0.2) : .easeOut(duration: 0.15), value: barShown)
+        .background {
+            if fan.pill != nil, reduceMotion {
+                ShuffleGlyph()
+                    .foregroundStyle(.ink)
+                    .frame(width: pill.width, height: pill.height)
+                    .background(Theme.control, in: Capsule())
+                    .compositingGroup()
+                    .opacity(visible ? 0 : 1)
+                    .animation(.easeOut(duration: 0.15), value: visible)
+                    .position(x: pill.midX, y: height / 2)
+            }
+        }
+        .contentShape(Capsule())
+        .onTapGesture(perform: focusField)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [geo] in geo.fieldFrame = $0 }
+        .allowsHitTesting(choosing)
+    }
+
+    private var barShown: Bool {
+        if touch.editing { return false }
+        return visible || (fan.pill != nil && !reduceMotion)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(.ink)
@@ -573,20 +587,7 @@ struct WordFanOverlay: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.horizontal, 18)
-        .frame(width: width, height: Self.key, alignment: .leading)
-        .background(touch.fieldLit ? Theme.highlight : Theme.control, in: Capsule())
-        .clipShape(LeadingCapsule(width: grown ? width : Self.key))
-        .animation(barOn ? .strongEaseOut(0.38).delay(reduceMotion ? 0 : 0.08) : .strongEaseOut(0.24), value: barOn)
-        .opacity(barOn ? 1 : 0)
-        .animation(barOn ? .strongEaseOut(0.38).delay(reduceMotion ? 0 : 0.08)
-                   : .easeOut(duration: 0.12).delay(reduceMotion ? 0 : 0.04), value: barOn)
-        .animation(.linear(duration: 0.12), value: touch.fieldLit)
-        .frame(width: width, alignment: .leading)
-        .contentShape(Capsule())
-        .onTapGesture(perform: focusField)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [geo] in geo.fieldFrame = $0 }
-        .allowsHitTesting(choosing)
+        .padding(.horizontal, 20)
     }
 
     private func list(first: Int?, height: CGFloat) -> some View {
@@ -826,32 +827,6 @@ private struct FanReorderHaptic: ViewModifier {
     }
 }
 
-private struct Emerge: ViewModifier {
-    let t: Double
-    let reduce: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(reduce ? 1 : 0.5 + 0.5 * t, anchor: UnitPoint(x: 24.0 / 240, y: 0.5))
-            .blur(radius: reduce ? 0 : 2 * (1 - t))
-            .opacity(t)
-    }
-}
-
-nonisolated private struct LeadingCapsule: Shape {
-    var width: CGFloat
-
-    var animatableData: CGFloat {
-        get { width }
-        set { width = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        let w = min(max(width, rect.height), rect.width)
-        return Capsule().path(in: CGRect(x: rect.minX, y: rect.minY, width: w, height: rect.height))
-    }
-}
-
 private struct FanEntrance: ViewModifier {
     let on: Bool
     let shown: Bool
@@ -959,7 +934,7 @@ struct FanListMask: View {
     static let padTop: CGFloat = 56
     static let below: CGFloat = 16
     static let rest: CGFloat = 28
-    static let under = Theme.headerKey + below
+    static let under = DeckKeys.side + below
     static let padBottom = under + rest
     static let fadeBottom = padBottom + 8
 
@@ -1024,14 +999,13 @@ struct FanHidden: ViewModifier {
     }
 }
 
-struct CounterHoldLook: ViewModifier {
+struct ListKeyLook: ViewModifier {
     let touch: WordFanTouch
 
     func body(content: Content) -> some View {
-        let holding = touch.holding && touch.fan == nil
         content
-            .scaleEffect(holding ? 0.94 : 1, anchor: .leading)
-            .animation(holding ? .linear(duration: 0.35) : .strongEaseOut(0.12), value: holding)
+            .scaleEffect(touch.holding ? 0.94 : 1)
+            .animation(.spring(duration: touch.holding ? 0.12 : 0.2, bounce: 0), value: touch.holding)
             .opacity(touch.fan == nil ? 1 : 0)
     }
 }

@@ -34,8 +34,11 @@ struct DeckView: View {
     @State private var studyPress: StudyPress?
     @State private var wordFanRemoval: Task<Void, Never>?
     @State private var wordTouch = WordFanTouch()
-    @State private var counterPress: CounterPress?
-    @State private var counterHold: Task<Void, Never>?
+    @State private var listPress: ListPress?
+    @State private var listHold: Task<Void, Never>?
+    @State private var shuffleBag = ShuffleBag()
+    @State private var swap = CardSwap()
+    @State private var swapProbe = SwapProbe()
     @AppStorage("studyLastQuiz") private var studyLastQuiz = false
     @State private var quizFeed = QuizFeed()
     @State private var quizPicked: String?
@@ -141,7 +144,7 @@ struct DeckView: View {
         nonmutating set { collect.armed = newValue }
     }
 
-    private var counterFrame: CGRect { marks.counter }
+    private var listKeyFrame: CGRect { marks.listKey }
 
     private var keyTarget: CGRect { IslandGeometry.current.closeFrame }
 
@@ -163,9 +166,9 @@ struct DeckView: View {
                 .ignoresSafeArea(.keyboard)
         }
         .task(id: words.isEmpty ? nil : PanelSync(word: words[i].persistentModelID,
-                                                    still: !drag.moving && flying.isEmpty && dust == nil)) {
+                                                    still: deckStill)) {
             guard !words.isEmpty else { return }
-            await syncPanelWhenIdle(words[i], still: !drag.moving && flying.isEmpty && dust == nil)
+            await syncPanelWhenIdle(words[i], still: deckStill)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: askPullCloses)
         .sensoryFeedback(.impact(weight: .light), trigger: askCrossTaps)
@@ -249,6 +252,7 @@ struct DeckView: View {
         .onChange(of: index) {
             askWord = nil
             heartArriving = nil
+            if let currentWord { shuffleBag.saw(currentWord) }
         }
         .task {
             openLessonsOnFirstLaunch()
@@ -265,7 +269,7 @@ struct DeckView: View {
 
     private func deck(words: [Word], i: Int) -> some View {
         VStack(spacing: 18) {
-            topChrome
+            topChrome(count: words.count, i: i)
                 .modifier(ObservedModifier { ChromeFade(away: chromeAway, lift: liftProgress) })
                 .modifier(StackFadeHost(zoom: stack))
                 .allowsHitTesting(!askOpen && !deleteOpen)
@@ -291,7 +295,8 @@ struct DeckView: View {
                         let hidden = stackHidden
                         let reveal: Animation = riseDelay > 0 ? .strongEaseOut(0.18).delay(riseDelay) : .strongEaseOut(0.25)
                         ObservedLeaf {
-                            DeckStack(turn: pileTurn(words: words, i: i, width: width), lift: offset.height,
+                            DeckStack(turn: pileTurn(words: words, i: i, width: width), swapping: swap.moving,
+                                      width: width, lift: offset.height,
                                       hidden: hidden, reveal: reveal)
                         }
                             .frame(height: cardHeight(geo.size))
@@ -329,6 +334,7 @@ struct DeckView: View {
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [box = cardFrame] in
                                 box.rect = $0
                             }
+                            .background { ObservedLeaf { if piled { CardCast(lift: offset.height) } } }
                             .modifier(CardTilt(on: study == nil && !askOpen && !deleteOpen))
                             .modifier(LiftObscured(tracker: liftTracker, pulled: offset.height > 4))
                         }
@@ -349,8 +355,13 @@ struct DeckView: View {
                         .modifier(LiftHidden(tracker: liftTracker, word: words[i].persistentModelID, reduce: reduceMotion))
                         .id(cardID(words[i]))
                         .transition(.asymmetric(insertion: arrivalTransition(width: width), removal: .identity))
+                        .modifier(CardSwapStage(swap, width: width, peeks: pileLayers(words) > 0,
+                                                drag: { [drag] in drag.offset }, probe: swapProbe) {
+                            swapFace($0, height: cardHeight(geo.size))
+                        })
                         ForEach(flying) { card in
                             face(card.word, flipped: card.flipped)
+                                .background { if piled { CardCast() } }
                                 .modifier(CardTilt(on: study == nil))
                                 .frame(height: cardHeight(geo.size))
                                 .allowsHitTesting(false)
@@ -383,6 +394,11 @@ struct DeckView: View {
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardArea = $0 }
             .modifier(ObservedChange(value: { offset }) { _, new in
                 if new.width != 0 { pile.clear() }
+                if new != .zero, swap.landed(at: swapProbe.turn) {
+                    var still = Transaction()
+                    still.disablesAnimations = true
+                    withTransaction(still) { swap.settle() }
+                }
                 trackUnderSide(new)
                 if new == .zero && !deleteOpen && !rowsLeaving { deleteShown = false }
                 if new == .zero && !askOpen { askHintGone = false }
@@ -425,7 +441,7 @@ struct DeckView: View {
     private func stackLayer(words: [Word], i: Int) -> some View {
         StackPage(zoom: stack, current: StackLead(scope), allWords: allWords, deck: words, index: i,
                   cardWidth: cardArea.width,
-                  layers: study == nil && !stackHidden && !words.isEmpty ? min(2, words.count - 1 - i) : 0,
+                  layers: stackHidden ? 0 : pileLayers(words),
                   open: zoomIntoDeck,
                   close: { if stack.settledOnStack || stack.settlingToStack { zoomIntoDeck(StackLead(scope)) } },
                   deleted: collectionsDeleted,
@@ -438,6 +454,7 @@ struct DeckView: View {
 
     private func scopeChanged(_ old: DeckScope?, _ new: DeckScope?) {
         index = 0
+        shuffleBag.empty()
         if new == .lessons, old != .lessons {
             lessonHearts = []
             lessonsDone = []
@@ -447,7 +464,7 @@ struct DeckView: View {
 
     private func canStackPinch(_ words: [Word]) -> Bool {
         study == nil && !askOpen && !deleteOpen && !search.shown && collectHeld == nil
-            && flying.isEmpty && detailWord == nil && !words.isEmpty
+            && flying.isEmpty && !swap.moving && detailWord == nil && !words.isEmpty
             && !showCollections && collectWord == nil
             && searchPick == nil && pageGhost == nil && quizLoading == nil && vanishing == nil
             && wordTouch.fan == nil && !stack.editing
@@ -456,8 +473,8 @@ struct DeckView: View {
     private func stackPinchBegan() {
         studyPress = nil
         if studyFan?.shown == true { closeStudyFan() }
-        counterHold?.cancel()
-        counterPress = nil
+        listHold?.cancel()
+        listPress = nil
         wordTouch.holding = false
         titleHolding = false
         if !stack.active {
@@ -1418,19 +1435,35 @@ struct DeckView: View {
 
     private enum CardArrival: Equatable {
         case rise
+        case still
         case turn(from: CGFloat, peeks: Bool)
     }
 
     private func arrivalTransition(width: CGFloat) -> AnyTransition {
+        if arrival == .still { return .identity }
         guard case let .turn(from, peeks) = arrival else { return .rise(delay: riseDelay, reduce: reduceMotion) }
-        return .modifier(active: PileSlot(progress: from, width: width, peeks: peeks, flat: reduceMotion),
-                         identity: PileSlot(progress: 1, width: width, peeks: peeks, flat: reduceMotion))
+        return .modifier(active: PileSlot(progress: from, width: width, peeks: peeks, flat: reduceMotion, tilts: piled),
+                         identity: PileSlot(progress: 1, width: width, peeks: peeks, flat: reduceMotion, tilts: piled))
     }
 
     private func travel(_ width: CGFloat) -> CGFloat { width + 32 }
 
-    private func pileLayers(_ words: [Word], _ i: Int) -> Int {
-        study == nil ? min(2, words.count - 1 - i) : 0
+    private func swapFace(_ word: Word, height: CGFloat) -> some View {
+        CardFace(word: word).background { CardCast() }.modifier(CardTilt(on: true)).frame(height: height)
+    }
+
+    private func pileLayers(_ words: [Word]) -> Int {
+        study == nil ? max(0, min(2, words.count - 1)) : 0
+    }
+
+    private var piled: Bool { study == nil }
+
+    private var loops: Bool { study == nil && scope?.isLessons != true }
+
+    private func neighbor(_ side: SwipeDirection, of i: Int, in words: [Word]) -> Int? {
+        let next = side == .left ? i + 1 : i - 1
+        if words.indices.contains(next) { return next }
+        return loops && words.count > 1 ? (next + words.count) % words.count : nil
     }
 
     private var turnSide: SwipeDirection? {
@@ -1442,30 +1475,32 @@ struct DeckView: View {
     }
 
     private func pileTurn(words: [Word], i: Int, width: CGFloat) -> PileTurn {
-        let rest = pileLayers(words, i)
+        let rest = pileLayers(words)
         guard !reduceMotion else { return .rest(rest) }
         if study == nil, let turn = pile.turn { return turn }
         guard let side = turnSide else { return .rest(rest) }
-        let neighbor = side == .left ? i + 1 : i - 1
-        guard words.indices.contains(neighbor) else { return .rest(rest) }
-        return PileTurn(from: rest, to: pileLayers(words, neighbor), progress: turnProgress(side, width: width))
+        guard neighbor(side, of: i, in: words) != nil else { return .rest(rest) }
+        return PileTurn(layers: rest, progress: turnProgress(side, width: width))
     }
 
     @ViewBuilder
     private func behindCard(words: [Word], i: Int, width: CGFloat) -> some View {
         if let side = turnSide {
-            let neighbor = side == .left ? i + 1 : i - 1
-            if words.indices.contains(neighbor) {
+            if let neighbor = neighbor(side, of: i, in: words) {
                 face(words[neighbor], flipped: false)
+                    .background { if piled { CardCast() } }
                     .modifier(CardTilt(on: study == nil))
                     .modifier(PileSlot(progress: turnProgress(side, width: width), width: width,
-                                       peeks: pileLayers(words, i) > 0, hidesAtRest: true, flat: reduceMotion))
+                                       peeks: pileLayers(words) > 0, hidesAtRest: true, flat: reduceMotion,
+                                       tilts: piled))
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                     .transition(.identity)
             }
         }
     }
+
+    private var deckStill: Bool { !drag.moving && flying.isEmpty && !swap.moving && dust == nil }
 
     private var stackHidden: Bool {
         stackHeld || askOpen || deleteOpen || searchCardOut
@@ -1499,15 +1534,53 @@ struct DeckView: View {
         }
     }
 
+    private func shuffle() -> Bool {
+        let deck = words
+        guard study == nil, deck.count > 1, !askOpen, !deleteOpen, !drag.moving, collectHeld == nil, collectWord == nil,
+              liftTracker.lift == nil, !stack.active, wordTouch.fan?.shown != true else { return false }
+        let i = min(index, deck.count - 1)
+        guard let goal = shuffleBag.next(in: deck, from: i) else { return false }
+        if reduceMotion { jump(to: goal) } else { trade(words: deck, from: i, to: goal) }
+        return true
+    }
+
+    private func trade(words: [Word], from i: Int, to goal: Int) {
+        #if DEBUG
+        HitchMonitor.shared.mark()
+        #endif
+        let shown = swapProbe.turn
+        if swap.waits(at: shown) { shuffleBag.forget(words[i]) }
+        var next = swap
+        next.advance(past: words[i], at: shown)
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            arrival = .still
+            underSide = nil
+            pile.clear()
+            flipped = false
+        }
+        withAnimation(CardSwap.spring) {
+            if panelHold == nil { panelHold = words[i] }
+            index = goal
+            swap = next
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(CardSwap.rest))
+            guard swap.run == next.run else { return }
+            withTransaction(still) { swap.settle() }
+        }
+    }
+
     private func flip(_ dir: SwipeDirection, velocity: CGFloat, words: [Word], i: Int, width: CGFloat) {
         #if DEBUG
         HitchMonitor.shared.mark()
         #endif
-        let next = dir == .left ? i + 1 : i - 1
+        guard let next = neighbor(dir, of: i, in: words) else { return }
         let card = FlyingCard(word: words[i], from: offset.width,
                               to: dir == .left ? -travel(width) : travel(width), flipped: flipped)
         let progress = min(1, abs(card.from) / travel(width))
-        let layers = pileLayers(words, i)
+        let layers = pileLayers(words)
         let spring = Animation.interpolatingSpring(duration: 0.3, bounce: 0,
                                                    initialVelocity: relative(velocity, from: card.from, to: card.to))
         var settle = 0
@@ -1517,7 +1590,8 @@ struct DeckView: View {
             offset = .zero
             underSide = nil
             arrival = .turn(from: progress, peeks: layers > 0)
-            settle = pile.settle(from: layers, to: pileLayers(words, next), spring: spring)
+            settle = pile.settle(layers: layers, spring: spring)
+            if swap.moving { swap.settle() }
             flipped = false
         }
         if LessonCards.contains(words[i]) { lessonDid(.next) }
@@ -1558,22 +1632,25 @@ struct DeckView: View {
         }
     }
 
-    private var topBar: some View {
+    private func topBar(count: Int, i: Int) -> some View {
         let nudgeX = keySlotX == 0 ? 0 : keyTarget.midX - keySlotX
         let nudgeY = topBarFrame == .zero ? 0 : keyTarget.midY - topBarFrame.midY
+        let lessons = scope?.isLessons == true
         return ZStack {
             Text(scope?.title ?? "All words")
                 .font(.system(size: WordFanOverlay.titleSize, weight: .bold))
                 .foregroundStyle(.ink)
                 .lineLimit(1)
+                .accessibilityValue(lessons || count == 0 ? "" : "Card \(i + 1) of \(count)")
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [marks] in marks.title = $0 }
+                .modifier(FanHidden(touch: wordTouch))
                 .overlay(alignment: .bottom) {
-                    if scope?.isLessons == true {
+                    if lessons {
                         progressBar(Double(lessonsDone.count) / Double(LessonPlan.order.count))
                             .offset(y: 14)
+                            .modifier(FanKeyHidden(touch: wordTouch, early: true))
                     }
                 }
-                .modifier(FanHidden(touch: wordTouch))
                 .frame(height: IslandGeometry.headerHeight)
                 .contentShape(Rectangle())
                 .scaleEffect(titleHolding ? 0.94 : 1)
@@ -1630,41 +1707,48 @@ struct DeckView: View {
         Text("\(Text(verbatim: (i + 1).formatted()).foregroundStyle(.ink))\(Text(verbatim: "/" + count.formatted()).foregroundStyle(.ink3))")
     }
 
-    private func bottomBar(count: Int, i: Int) -> some View {
-        HStack(alignment: .center) {
-            if count > 0 {
-                DeckCounter(i: i, count: count)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [marks] in marks.counter = $0 }
-                    .modifier(CounterHoldLook(touch: wordTouch))
-                    .padding(.trailing, 16)
-                    .frame(minHeight: 64)
-                    .contentShape(Rectangle())
-                    .gesture(counterDrag)
-                    .accessibilityLabel("Card \(i + 1) of \(count)")
-                    .accessibilityHint("Shows every word")
-                    .accessibilityAction(named: "Show every word") { openWordFan() }
-            }
-            Spacer()
-            Text("Study")
-                .font(Theme.pillFont)
+    private var keyEdge: CGFloat {
+        keyTarget == .zero ? 20 : KeyWindow.metrics.size.width - keyTarget.maxX
+    }
+
+    private func bottomBar(count: Int) -> some View {
+        let lessons = scope?.isLessons == true
+        return HStack(spacing: 0) {
+            DeckKey { CardsCrossGlyph(cross: 0) }
                 .foregroundStyle(count == 0 ? Color.ink5 : Color.ink)
-                .padding(.horizontal, 24)
-                .frame(height: 48)
-                .background(Theme.control, in: Capsule())
-                .contentShape(Capsule())
+                .modifier(ListKeyLook(touch: wordTouch))
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [marks] in marks.listKey = $0 }
+                .contentShape(Circle())
+                .gesture(listDrag)
+                .allowsHitTesting(count > 0)
+                .accessibilityElement()
+                .accessibilityLabel("Show every word")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { openWordFan() }
+            Spacer(minLength: 0)
+            ShuffleKey(touch: wordTouch, enabled: count > 1 && !lessons, action: shuffle)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [marks] in marks.shuffle = $0 }
+                .opacity(lessons ? 0 : 1)
+                .accessibilityHidden(lessons)
+            Spacer(minLength: 0)
+            PracticeKey()
+                .foregroundStyle(count == 0 ? Color.ink5 : Color.ink)
                 .scaleEffect(studyPress != nil && studyFan == nil ? 0.94 : 1)
                 .animation(.spring(duration: 0.12, bounce: 0), value: studyPress != nil)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [marks] in marks.study = $0 }
                 .gesture(studyDrag)
-                .opacity(scope?.isLessons == true ? 0 : 1)
-                .allowsHitTesting(count > 0 && scope?.isLessons != true)
+                .modifier(FanKeyHidden(touch: wordTouch, early: true))
+                .opacity(lessons ? 0 : 1)
+                .allowsHitTesting(count > 0 && !lessons)
                 .sensoryFeedback(.selection, trigger: studyFan?.hovered) { _, now in now != nil }
                 .accessibilityElement()
                 .accessibilityLabel("Study")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { openStudyFan(scope ?? .all) }
-                .accessibilityHidden(scope?.isLessons == true)
+                .accessibilityHidden(lessons)
         }
+        .frame(height: DeckKeys.shuffle.height)
+        .padding(.horizontal, keyEdge - 24)
         .padding(.bottom, 8)
     }
 
@@ -1673,11 +1757,11 @@ struct DeckView: View {
     }
 
     @ViewBuilder
-    private var topChrome: some View {
+    private func topChrome(count: Int, i: Int) -> some View {
         if let study {
             studyTopBar(study).transition(.blurReplace)
         } else {
-            topBar.transition(.blurReplace)
+            topBar(count: count, i: i).transition(.blurReplace)
         }
     }
 
@@ -1691,7 +1775,7 @@ struct DeckView: View {
             }
             .transition(.blurReplace)
         } else {
-            bottomBar(count: count, i: i).transition(.blurReplace)
+            bottomBar(count: count).transition(.blurReplace)
         }
     }
 
@@ -1882,52 +1966,52 @@ struct DeckView: View {
             }
     }
 
-    private struct CounterPress {
+    private struct ListPress {
         let start: CGPoint
         var held = false
         var ignore = false
         var moved = false
     }
 
-    private var counterDrag: some Gesture {
+    private var listDrag: some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .onChanged { v in
                 if stack.pinching { return }
-                if counterPress == nil {
+                if listPress == nil {
                     let ignore = wordTouch.fan?.shown == true
-                    counterPress = CounterPress(start: v.location, ignore: ignore)
+                    listPress = ListPress(start: v.location, ignore: ignore)
                     wordTouch.holding = !ignore
-                    counterHold?.cancel()
-                    counterHold = Task { @MainActor in
+                    listHold?.cancel()
+                    listHold = Task { @MainActor in
                         try? await Task.sleep(for: .seconds(0.35))
-                        guard !Task.isCancelled, let press = counterPress, !press.ignore, !press.held else { return }
-                        counterPress?.held = true
+                        guard !Task.isCancelled, let press = listPress, !press.ignore, !press.held else { return }
+                        listPress?.held = true
                         wordTouch.holding = false
-                        openWordFan(pressed: true)
+                        openWordFan()
                     }
                 }
-                guard let press = counterPress, !press.ignore else { return }
+                guard let press = listPress, !press.ignore else { return }
                 let distance = hypot(v.location.x - press.start.x, v.location.y - press.start.y)
                 guard press.held else {
                     if distance > 10 {
-                        counterHold?.cancel()
-                        counterPress?.ignore = true
+                        listHold?.cancel()
+                        listPress?.ignore = true
                         wordTouch.holding = false
                     }
                     return
                 }
                 guard wordTouch.fan?.shown == true, wordTouch.fan?.picked == nil else { return }
                 if !press.moved, distance > 8 {
-                    counterPress?.moved = true
+                    listPress?.moved = true
                     wordTouch.moved = true
                 }
                 wordTouch.finger = v.location
             }
             .onEnded { _ in
-                counterHold?.cancel()
+                listHold?.cancel()
                 wordTouch.holding = false
-                let press = counterPress
-                counterPress = nil
+                let press = listPress
+                listPress = nil
                 defer { wordTouch.finger = nil }
                 if let press, !press.held, !press.ignore {
                     openWordFan()
@@ -1943,7 +2027,7 @@ struct DeckView: View {
             }
     }
 
-    private func openWordFan(pressed: Bool = false) {
+    private func openWordFan() {
         let words = self.words
         guard study == nil, !words.isEmpty, !askOpen, !deleteOpen else { return }
         wordFanRemoval?.cancel()
@@ -1954,10 +2038,20 @@ struct DeckView: View {
         wordTouch.editSeed = nil
         wordTouch.editStart = nil
         wordTouch.editEnd = nil
-        if scope?.isLessons == true { lessonDid(.count) }
-        wordTouch.fan = WordFan(anchor: counterFrame, title: scope?.title ?? "All words", titleFrame: marks.title,
-                          keyX: keySlotX == 0 ? 0 : keyTarget.midX,
-                          words: words.map(\.text), current: min(index, words.count - 1), pressed: pressed)
+        let lessons = scope?.isLessons == true
+        if lessons { lessonDid(.count) }
+        let current = min(index, words.count - 1)
+        if var closing = wordTouch.fan {
+            closing.words = words.map(\.text)
+            closing.current = current
+            closing.picked = nil
+            closing.shown = true
+            wordTouch.fan = closing
+            return
+        }
+        wordTouch.fan = WordFan(anchor: listKeyFrame, title: scope?.title ?? "All words", titleFrame: marks.title,
+                          keyX: keySlotX == 0 ? 0 : keyTarget.midX, pill: lessons ? nil : marks.shuffle,
+                          words: words.map(\.text), current: current)
     }
 
     private func pickWord(_ j: Int) {
@@ -2039,7 +2133,7 @@ struct DeckView: View {
            let gesture = LessonCards.gesture(for: words[i]) {
             let learned = lessonsDone.contains(gesture)
             let hint: DeckGesture = learned ? .next : gesture
-            LessonFingers(gesture: hint, card: deckRestFrame, counter: counterFrame,
+            LessonFingers(gesture: hint, card: deckRestFrame, listKey: listKeyFrame,
                           playing: lessonIdle && (!learned || i < words.count - 1))
         }
     }
@@ -2317,8 +2411,7 @@ struct DeckView: View {
     private func allowed(words: [Word], i: Int) -> Set<SwipeDirection> {
         if study?.mode == .quiz { return [] }
         var set: Set<SwipeDirection> = [.up, .down]
-        if i < words.count - 1 { set.insert(.left) }
-        if i > 0 { set.insert(.right) }
+        for side in [SwipeDirection.left, .right] where neighbor(side, of: i, in: words) != nil { set.insert(side) }
         return set
     }
 
@@ -2390,7 +2483,8 @@ struct DeckView: View {
         let words = self.words
         guard !words.isEmpty else { return false }
         let i = min(index, words.count - 1)
-        return words[max(0, i - 1)...min(words.count - 1, i + 1)].contains { $0 === word }
+        return [i, neighbor(.left, of: i, in: words), neighbor(.right, of: i, in: words)]
+            .contains { $0.map { words[$0] === word } ?? false }
     }
 
     #if DEBUG
@@ -2485,6 +2579,34 @@ struct DeckView: View {
                     scope = .collection(c)
                 }
             case "search": openSearch()
+            case "shuffle":
+                let before = words.map(\.text)
+                var seen = [index]
+                for _ in 1..<min(before.count, 12) {
+                    try? await Task.sleep(for: .seconds(1))
+                    HitchMonitor.shared.trace(0.6)
+                    let took = shuffle()
+                    try? await Task.sleep(for: .milliseconds(800))
+                    seen.append(index)
+                    print("SHUFFLE took=\(took) index=\(index) settled=\(!swap.moving)")
+                }
+                print("SHUFFLE repeats=\(seen.count - Set(seen).count) sameOrder=\(words.map(\.text) == before)")
+                for _ in 0..<6 {
+                    _ = shuffle()
+                    try? await Task.sleep(for: .milliseconds(120))
+                }
+                openWordFan()
+                try? await Task.sleep(for: .seconds(1))
+                print("SHUFFLE quick index=\(index) settled=\(!swap.moving) list=\(wordTouch.fan?.current == index)")
+                closeWordFan()
+                try? await Task.sleep(for: .seconds(1))
+                _ = shuffle()
+                openWordFan()
+                print("SHUFFLE midswap list=\(wordTouch.fan?.current == index)")
+                try? await Task.sleep(for: .seconds(1))
+                closeWordFan()
+                try? await Task.sleep(for: .seconds(1))
+                print("SHUFFLE end settled=\(!swap.moving) sameOrder=\(words.map(\.text) == before)")
             case "wordfan":
                 for round in 0..<3 {
                     try? await Task.sleep(for: .seconds(1))
@@ -2492,9 +2614,9 @@ struct DeckView: View {
                     wordTouch.holding = true
                     try? await Task.sleep(for: .milliseconds(350))
                     wordTouch.holding = false
-                    openWordFan(pressed: true)
+                    openWordFan()
                     try? await Task.sleep(for: .milliseconds(450))
-                    let x = counterFrame.midX, from = counterFrame.midY, to = topBarFrame.maxY + 50
+                    let x = listKeyFrame.midX, from = listKeyFrame.midY, to = topBarFrame.maxY + 50
                     wordTouch.moved = true
                     for step in 0...50 {
                         wordTouch.finger = CGPoint(x: x, y: from + (to - from) * Double(step) / 50)
@@ -2523,14 +2645,14 @@ struct DeckView: View {
                     wordTouch.holding = true
                     try? await Task.sleep(for: .milliseconds(350))
                     wordTouch.holding = false
-                    openWordFan(pressed: true)
+                    openWordFan()
                     try? await Task.sleep(for: .seconds(1))
                     closeWordFan()
                     try? await Task.sleep(for: .milliseconds(150))
                     wordTouch.holding = true
                     try? await Task.sleep(for: .milliseconds(350))
                     wordTouch.holding = false
-                    openWordFan(pressed: true)
+                    openWordFan()
                     try? await Task.sleep(for: .seconds(1))
                     closeWordFan()
                 }
@@ -3170,10 +3292,11 @@ private final class CardFrame { var rect: CGRect = .zero }
 
 @MainActor @Observable
 private final class DeckMarks {
-    var counter: CGRect = .zero
+    var listKey: CGRect = .zero
     var heartIconMidX: CGFloat = 0
     var rowWidth: CGFloat = 0
     @ObservationIgnored var title: CGRect = .zero
+    @ObservationIgnored var shuffle: CGRect = .zero
     @ObservationIgnored var study: CGRect = .zero
     @ObservationIgnored var studyRows: [StudyMode: CGRect] = [:]
 }

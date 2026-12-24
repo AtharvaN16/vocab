@@ -405,7 +405,7 @@ enum StackMetrics {
     static let cardsTop: CGFloat = 72
     static let hiddenButTappable = 0.001
     static let cardsBottom: CGFloat = 34
-    static let tray = Theme.stackNear
+    static let tray = Theme.stackTray
     static let holdToEdit = 0.4
     static let holdTapGuard = 0.6
     static let titleIconSize: CGFloat = 24
@@ -973,14 +973,15 @@ private struct StackMorphLayer<Face: View>: View {
 
                 ZStack {
                     if layers >= 2 {
-                        Theme.cardShape.fill(Theme.stackFar).modifier(StackDeckTuck(zoom: zoom, g: DeckStack.far))
+                        StackDeckPlate(zoom: zoom, g: DeckStack.far, near: 0)
                     }
                     if layers >= 1 {
-                        Theme.cardShape.fill(Theme.stackNear).modifier(StackDeckTuck(zoom: zoom, g: DeckStack.near))
+                        StackDeckPlate(zoom: zoom, g: DeckStack.near, near: 1)
                     }
                     face()
                         .modifier(StackFaceLift(zoom: zoom))
                         .clipShape(Theme.cardShape)
+                        .background { if layers >= 1 { StackFaceCast(zoom: zoom) } }
                 }
                 .modifier(StackMorphFlight(zoom: zoom, tile: tile, origin: o))
             }
@@ -1008,15 +1009,23 @@ private struct StackMorphTray: ViewModifier {
     }
 }
 
-private struct StackDeckTuck: ViewModifier {
+private struct StackFaceCast: View {
+    let zoom: StackZoom
+
+    var body: some View {
+        CardCast().opacity(1 - StackZoom.window(StackZoom.faceOut, zoom.clamped))
+    }
+}
+
+private struct StackDeckPlate: View {
     let zoom: StackZoom
     let g: (inset: CGFloat, drop: CGFloat)
+    let near: Double
 
-    func body(content: Content) -> some View {
+    var body: some View {
         let tuck = StackZoom.window(StackZoom.faceOut, zoom.clamped)
-        content
-            .frame(width: max(0, zoom.card.width - 2 * g.inset), height: zoom.card.height)
-            .offset(y: g.drop * (1 - tuck))
+        PilePlate(place: (g.inset, g.drop * (1 - tuck)), width: zoom.card.width, near: near, tilts: false)
+            .frame(width: zoom.card.width, height: zoom.card.height)
             .opacity(1 - tuck)
     }
 }
