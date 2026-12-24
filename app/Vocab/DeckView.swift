@@ -14,7 +14,7 @@ struct DeckView: View {
     @State private var lessonReturns = 0
     @State private var index = 0
     @State private var drag = CardDrag()
-    @State private var showSearch = false
+    @State private var search = SearchPresence()
     @State private var searchClosesInstantly = false
     @State private var detailSource: String?
     @State private var searchPick: SearchPick?
@@ -186,7 +186,7 @@ struct DeckView: View {
         .overlay(alignment: .topLeading) { ObservedLeaf { lessonFingers(words: words, i: i) } }
         .overlay { dustLayer }
         .overlay { pageLayers(words: words, i: i) }
-        .islandSearch(isPresented: $showSearch, parked: $searchParked, closesInstantly: searchClosesInstantly,
+        .islandSearch(presence: search, parked: $searchParked, closesInstantly: searchClosesInstantly,
                       deckCard: words.isEmpty ? .zero : deckRestFrame, deckCardHidden: $searchCardOut) {
             SearchView(onClose: closeSearch, pick: $searchPick, question: $searchQuestion,
                        parked: $searchParked, askRequest: $searchAsk, openSaved: openSavedFromSearch,
@@ -211,9 +211,9 @@ struct DeckView: View {
                             }, onDone: { searchPick = nil },
                             onSaved: { toaster.show("Word saved", after: 0.2) })
         }
-        .onChange(of: showSearch) { _, shown in
+        .modifier(ObservedChange(value: { search.shown }) { _, shown in
             if !shown { searchQuestion = nil; searchSubject = nil; searchParked = false }
-        }
+        })
         .onChange(of: searchQuestion) { _, q in
             if q != nil { searchSubject = nil }
         }
@@ -447,7 +447,7 @@ struct DeckView: View {
     }
 
     private func canStackPinch(_ words: [Word]) -> Bool {
-        study == nil && !askOpen && !deleteOpen && !showSearch && collectHeld == nil
+        study == nil && !askOpen && !deleteOpen && !search.shown && collectHeld == nil
             && flying.isEmpty && detailWord == nil && !words.isEmpty
             && !showCollections && collectWord == nil
             && searchPick == nil && pageGhost == nil && quizLoading == nil && vanishing == nil
@@ -909,19 +909,19 @@ struct DeckView: View {
     private func askFromDetail(about word: Word, asking question: String?) {
         if detailSource != nil {
             searchClosesInstantly = true
-            showSearch = false
+            search.shown = false
         }
         closePageIntoCard(about: word, asking: question)
     }
 
     private func openSearch() {
-        searchClosesInstantly = false
-        showSearch = true
+        if searchClosesInstantly { searchClosesInstantly = false }
+        search.shown = true
     }
 
     private func closeSearch() {
         dismissKeyboard()
-        showSearch = false
+        search.shown = false
     }
 
     private func openAsk(about word: Word, asking question: String?) {
@@ -1585,7 +1585,7 @@ struct DeckView: View {
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel("Add word")
-                .opacity(showSearch ? 0 : 1)
+                .modifier(SearchKeyHidden(search: search))
                 .modifier(FanKeyHidden(touch: wordTouch, early: true))
                 .offset(x: nudgeX)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midX } action: { keySlotX = $0 }
@@ -2008,7 +2008,7 @@ struct DeckView: View {
     private var lessonIdle: Bool {
         !drag.moving && flying.isEmpty && !askOpen && !deleteOpen && !deleteShown && dust == nil
             && collectWord == nil && collectHeld == nil && wordTouch.fan == nil && !stack.active
-            && stack.progress < 0.001 && !showSearch && !showCollections
+            && stack.progress < 0.001 && !search.shown && !showCollections
             && detailWord == nil && pageGhost == nil && vanishing == nil
     }
 

@@ -49,7 +49,6 @@ struct SearchView: View {
     @State private var closingNow = false
     @State private var focusTicket = 0
     @Environment(\.islandClosing) private var islandClosing
-    private static var keyboardWarm = false
 
     private static let maxSuggestions = 3
     private static let maxSaved = 4
@@ -95,7 +94,7 @@ struct SearchView: View {
             if args.contains("-demoAsk") { mode = .ask }
             if let i = args.firstIndex(of: "-demoQuery"), i + 1 < args.count { query = args[i + 1] }
             #endif
-            await focusWhenSettled()
+            await focusWhenSettled(settle: false)
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-demoModes") {
                 for _ in 0..<6 {
@@ -115,7 +114,7 @@ struct SearchView: View {
         .onChange(of: mode) { stopDictation() }
         .onChange(of: islandClosing) { _, closing in
             closingNow = closing
-            if !closing, !parked { Task { await focusWhenSettled() } }
+            if !closing, !parked { Task { await focusWhenSettled(settle: true) } }
         }
         .onDisappear { stopDictation() }
         .onChange(of: pick) { _, p in
@@ -472,15 +471,14 @@ struct SearchView: View {
     }
 
 
-    private func focusWhenSettled() async {
+    private func focusWhenSettled(settle: Bool) async {
         focusTicket += 1
         let ticket = focusTicket
         let settled = geometry?.hasIsland == true ? 420 : 320
-        let lead = reduceMotion ? 0 : Self.keyboardWarm ? settled : 450
-        try? await Task.sleep(for: .milliseconds(lead))
+        let wait = reduceMotion ? 0 : settle ? settled : KeyboardWarmth.warm ? 0 : 450
+        if wait > 0 { try? await Task.sleep(for: .milliseconds(wait)) }
         guard ticket == focusTicket, !closingNow, !parked else { return }
         focused = true
-        Self.keyboardWarm = true
     }
 
     private func select(_ m: SearchMode) {
@@ -573,7 +571,7 @@ private struct FieldFade: View {
     }
 }
 
-private struct BottomFade: View {
+struct BottomFade: View {
     var body: some View {
         VStack(spacing: 0) {
             Color.black

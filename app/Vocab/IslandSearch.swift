@@ -97,6 +97,24 @@ enum IslandSurface: String, CaseIterable {
     case plain, hairline, outline, grain, grainHairline
 }
 
+@Observable @MainActor
+final class SearchPresence {
+    var shown = false
+}
+
+@MainActor
+enum KeyboardWarmth {
+    static var warm = false
+}
+
+struct SearchKeyHidden: ViewModifier {
+    let search: SearchPresence
+
+    func body(content: Content) -> some View {
+        content.opacity(search.shown ? 0 : 1)
+    }
+}
+
 extension EnvironmentValues {
     @Entry var islandGeometry: IslandGeometry?
     @Entry var islandPark: CGFloat = 0
@@ -104,14 +122,14 @@ extension EnvironmentValues {
 }
 
 extension View {
-    func islandSearch<Panel: View, Card: View>(isPresented: Binding<Bool>, parked: Binding<Bool>,
+    func islandSearch<Panel: View, Card: View>(presence: SearchPresence, parked: Binding<Bool>,
                                                closesInstantly: Bool = false,
                                                deckCard: CGRect = .zero,
                                                deckCardHidden: Binding<Bool> = .constant(false),
                                                @ViewBuilder content: @escaping () -> Panel,
                                                ask: @escaping (SheetPark) -> AskSource,
                                                @ViewBuilder parkedCard: @escaping () -> Card) -> some View {
-        modifier(IslandSearchHost(isPresented: isPresented, parked: parked, panel: content,
+        modifier(IslandSearchHost(presence: presence, parked: parked, panel: content,
                                   closesInstantly: closesInstantly, ask: ask, deckCardHidden: deckCardHidden,
                                   deckCard: deckCard, parkedCard: parkedCard))
     }
@@ -134,7 +152,7 @@ extension Animation {
 }
 
 private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
-    @Binding var isPresented: Bool
+    let presence: SearchPresence
     @Binding var parked: Bool
     let panel: () -> Panel
     let closesInstantly: Bool
@@ -162,8 +180,14 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
     @State private var entering = false
     @State private var panelIn: CGFloat = 1
     @State private var entryRun = 0
+    @State private var awaitingKeyboard = false
     @AppStorage("islandSurface") private var surfaceRaw = IslandSurface.grain.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isPresented: Bool {
+        get { presence.shown }
+        nonmutating set { presence.shown = newValue }
+    }
 
     func body(content: Content) -> some View {
         content
@@ -206,6 +230,11 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
                 guard let end = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
                 keyboard = max(0, KeyWindow.metrics.size.height - end.minY)
+                if keyboard > 0 {
+                    KeyboardWarmth.warm = true
+                    let run = generation
+                    DispatchQueue.main.async { startOpen(run) }
+                }
             }
     }
 
@@ -401,13 +430,29 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
             dragStart = nil
             closing = false
             mounted = true
+            awaitingKeyboard = true
         }
+        let run = generation
+        if reopening || parked || !KeyboardWarmth.warm {
+            startOpen(run)
+            return
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            startOpen(run)
+        }
+    }
+
+    private func startOpen(_ run: Int) {
+        guard awaitingKeyboard, run == generation, mounted, !closing else { return }
+        awaitingKeyboard = false
         let open: Animation = geometry?.hasIsland == true ? .islandOpen : .islandOpenFlat
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : open) { progress = 1 }
     }
 
     private func dismiss() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        awaitingKeyboard = false
         generation += 1
         let run = generation
         if closesInstantly || homing {
@@ -425,7 +470,7 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
             }
             return
         }
-        deckCardHidden = false
+        if deckCardHidden { deckCardHidden = false }
         closing = true
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .islandClose,
                       completionCriteria: .logicallyComplete) {
