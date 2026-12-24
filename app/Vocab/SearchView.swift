@@ -111,7 +111,7 @@ struct SearchView: View {
         }
         .overlay(alignment: .topLeading) {
             if lowerReady, let geometry {
-                Healed(heal: halves.heal) { heal in
+                Healed(halves: halves) { heal in
                     LanguageList(halves: halves, geometry: geometry, split: halves.apart ? 1 : 0,
                                  list: halves.listing ? 1 : 0, heal: heal, reduceMotion: reduceMotion, pick: choose)
                 }
@@ -140,11 +140,7 @@ struct SearchView: View {
         }
         .onChange(of: typing) { old, new in
             startOver(old, new)
-            wanted = nil
-            answer = nil
-            entry = nil
-            miss = nil
-            halves.keep = .empty
+            forget()
             halves.list(false, reduceMotion: reduceMotion)
         }
         .sensoryFeedback(.success, trigger: adds)
@@ -450,8 +446,8 @@ struct SearchView: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .frame(height: halfHeight, alignment: .topLeading)
             .modifier(Ramp(t: list, from: 0, to: 0.16, falling: true))
-            .modifier(HealedModifier(heal: halves.heal) { SplitFade(split: halves.apart ? 1 : 0, heal: $0) })
-            .modifier(HealedModifier(heal: halves.heal) {
+            .modifier(HealedModifier(halves: halves) { SplitFade(split: halves.apart ? 1 : 0, heal: $0) })
+            .modifier(HealedModifier(halves: halves) {
                 LowerPlace(geometry: geometry, split: halves.apart ? 1 : 0, list: list, heal: $0, stepped: reduceMotion)
             })
             .allowsHitTesting(halves.apart && !halves.listing)
@@ -510,7 +506,20 @@ struct SearchView: View {
 
     private func part(_ on: Bool) {
         joining = !on
-        halves.move(apart: on, reduceMotion: reduceMotion) { halves.split = on }
+        halves.move(apart: on, reduceMotion: reduceMotion) {
+            halves.split = on
+            guard !on else { return }
+            clearing?.cancel()
+            forget()
+        }
+    }
+
+    private func forget() {
+        wanted = nil
+        answer = nil
+        entry = nil
+        miss = nil
+        halves.keep = .empty
     }
 
     private func gather() {

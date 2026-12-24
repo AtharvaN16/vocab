@@ -539,7 +539,7 @@ private struct IslandBody: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .modifier(HealedModifier(heal: halves.heal) { heal in
+            .modifier(HealedModifier(halves: halves) { heal in
                 IslandMorph(progress: progress, park: park, split: halves.apart ? 1 : 0,
                             list: halves.listing ? 1 : 0, heal: heal, halves: halves, stepped: reduceMotion,
                             geometry: geometry, closing: closing, surface: surface)
