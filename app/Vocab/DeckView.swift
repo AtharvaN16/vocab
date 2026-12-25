@@ -918,7 +918,7 @@ struct DeckView: View {
             card: card,
             leadKey: key == .zero ? .zero : CGPoint(x: window.size.width - key.midX, y: key.midY),
             trailKey: key == .zero ? .zero : CGPoint(x: key.midX, y: key.midY),
-            leadSymbol: scope == nil ? "ellipsis" : "chevron.left",
+            leadsBack: scope != nil,
             titleSize: CardTitle.oneLineSize(for: word.title, width: card.width - 64)
         ), calm: reduceMotion || rows || card.isEmpty)
         #if DEBUG
@@ -1736,13 +1736,11 @@ struct DeckView: View {
                     if scope == nil { showCollections = true } else { scope = nil }
                 } label: {
                     CircleKey {
-                        Image(systemName: scope == nil ? "ellipsis" : "chevron.left")
-                            .font(.system(size: 18, weight: Theme.glyphWeight))
-                            .contentTransition(.symbolEffect(.replace))
+                        DeckLeadGlyph(back: scope != nil)
                     }
                 }
                 .buttonStyle(PressStyle())
-                .accessibilityLabel(scope == nil ? "Menu" : "Back")
+                .accessibilityLabel(scope == nil ? "Settings" : "Back")
                 .modifier(FanKeyHidden(touch: wordTouch, early: true))
                 .modifier(DeckCardLent(opening: opening))
                 .opacity(lessonsTrapped ? 0 : 1)

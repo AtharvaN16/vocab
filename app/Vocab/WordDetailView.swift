@@ -276,8 +276,7 @@ struct WordDetailView: View {
                         Image(systemName: "xmark")
                             .font(.system(size: 17, weight: Theme.glyphWeight))
                     } deck: {
-                        Image(systemName: opening?.origin.leadSymbol ?? "ellipsis")
-                            .font(.system(size: 18, weight: Theme.glyphWeight))
+                        DeckLeadGlyph(back: opening?.origin.leadsBack ?? false)
                     }
                 }
                 .buttonStyle(PressStyle())
