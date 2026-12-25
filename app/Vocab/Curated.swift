@@ -11,11 +11,13 @@ nonisolated struct CuratedExample: Codable, Hashable, Identifiable {
     var text: String
     var senseID: UUID?
     var guessed: Bool? = nil
+    var lines: ExampleLines? = nil
 }
 
 nonisolated struct Curated: Codable, Hashable {
     var senses: [CuratedSense] = []
     var examples: [CuratedExample] = []
+    var translated: Bool? = nil
 
     var normalized: Curated {
         let known = Set(senses.map(\.id))
@@ -63,7 +65,7 @@ nonisolated struct Curated: Codable, Hashable {
 
     var examplesInSenseOrder: [CuratedExample] { exampleGroups().flatMap(\.examples) }
 
-    mutating func addExample(_ text: String, to senseID: UUID?) {
-        examples.append(CuratedExample(text: text, senseID: senseID))
+    mutating func addExample(_ text: String, to senseID: UUID?, lines: ExampleLines? = nil) {
+        examples.append(CuratedExample(text: text, senseID: senseID, lines: lines))
     }
 }

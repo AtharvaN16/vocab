@@ -276,6 +276,13 @@ struct RedoPills: View {
 }
 
 nonisolated enum RedoPrompt {
+    static func instructions(example: Bool, language: Language) -> String {
+        let base = instructions(example: example)
+        guard language.isForeign else { return base }
+        return base + (example ? " The word is \(language.name): write the sentence in \(language.name). Reply with one line, exactly as: \(ExamplePrompt.pattern(for: language))"
+                               : " The word is \(language.name): write the definition in English.")
+    }
+
     static func instructions(example: Bool) -> String {
         example
             ? """
@@ -314,13 +321,14 @@ nonisolated enum RedoPrompt {
         }
     }
 
-    enum Outcome { case text(String), unchanged, failed }
+    enum Outcome { case text(WrittenExample), unchanged, failed }
 
-    static func outcome(_ text: String, original: String) -> Outcome {
+    static func outcome(_ text: String, original: String, language: Language) -> Outcome {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
         if trimmed.uppercased() == "SAME" { return .unchanged }
         guard let line = parse(text, original: original) else { return .failed }
-        return line.lowercased() == original.lowercased() ? .unchanged : .text(line)
+        let new = WrittenExample(line, language: language)
+        return new.text.lowercased() == original.lowercased() ? .unchanged : .text(new)
     }
 
     static func parse(_ text: String, original: String) -> String? {

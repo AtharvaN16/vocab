@@ -2,14 +2,14 @@ import Foundation
 import SwiftData
 
 @MainActor extension Word {
-    static func find(_ text: String, in context: ModelContext) -> Word? {
-        let key = text.lowercased()
+    static func find(_ text: String, language: Language = .english, in context: ModelContext) -> Word? {
+        let key = WordKey.key(text, language)
         let all = (try? context.fetch(FetchDescriptor<Word>())) ?? []
-        return all.filter { $0.text.lowercased() == key }.sorted { WordMerge.older($0, $1) }.first
+        return all.filter { $0.key == key }.sorted { WordMerge.older($0, $1) }.first
     }
 
     static func findOrInsert(_ text: String, senses: [Sense], in context: ModelContext) -> (word: Word, inserted: Bool) {
-        if let existing = find(text, in: context) { return (existing, false) }
+        if let existing = find(text, language: senses.first?.language ?? .english, in: context) { return (existing, false) }
         let word = Word(text: text, senses: senses)
         context.insert(word)
         return (word, true)
@@ -17,16 +17,44 @@ import SwiftData
 
     static func delete(_ words: [Word], in context: ModelContext) {
         let ids = Set(words.map(\.persistentModelID))
-        let kept = Set(((try? context.fetch(FetchDescriptor<Word>())) ?? []).filter { !ids.contains($0.persistentModelID) }.map(\.text))
-        let gone = Set(words.map(\.text)).subtracting(kept)
+        let kept = Set(((try? context.fetch(FetchDescriptor<Word>())) ?? []).filter { !ids.contains($0.persistentModelID) }.map(\.token))
+        let gone = Set(words.map(\.token)).subtracting(kept)
         if !gone.isEmpty {
             for c in (try? context.fetch(FetchDescriptor<WordCollection>())) ?? [] where c.wordOrder.contains(where: gone.contains) {
                 c.wordOrder.removeAll(where: gone.contains)
             }
-            let all = AllWordsOrder.shared
-            if all.order.contains(where: gone.contains) { all.order.removeAll(where: gone.contains) }
+            for order in Language.allCases.map(AllWordsOrder.of) where order.order.contains(where: gone.contains) {
+                order.order.removeAll(where: gone.contains)
+            }
         }
         for word in words { context.delete(word) }
+    }
+
+    static func keep(_ entry: ForeignEntry, in context: ModelContext) -> (word: Word, undo: () -> Void)? {
+        let (word, inserted) = findOrInsert(entry.headword, senses: entry.senses, in: context)
+        guard !inserted else {
+            word.details = entry.details
+            word.curated = Curated(translating: entry.lead)
+            return (word, { context.delete(word) })
+        }
+        guard !word.means(entry.lead.definition) else { return nil }
+        let before = (word.curatedData, word.detailsData)
+        var both = word.translations
+        both.translate(entry.lead)
+        word.curated = both
+        word.details = word.details?.joined(with: entry.details) ?? entry.details
+        return (word, { (word.curatedData, word.detailsData) = before })
+    }
+
+    static func save(_ text: String, senses: [Sense], details: WordDetails?, leading: Sense?,
+                     in context: ModelContext) -> (word: Word, undo: () -> Void)? {
+        let (word, inserted) = findOrInsert(text, senses: senses, in: context)
+        guard inserted else { return nil }
+        word.details = details
+        if let leading, word.primaryDefinition != Wiktionary.clean(leading.definition) {
+            word.curated = word.curate(leading: leading, tags: details?.senseTags)
+        }
+        return (word, { context.delete(word) })
     }
 }
 
@@ -88,7 +116,7 @@ enum WordMerge {
 
     @discardableResult
     static func link(_ a: Word, _ b: Word) -> Bool {
-        guard a !== b, a.text.lowercased() != b.text.lowercased(), !a.linked.contains(where: { $0 === b }) else { return false }
+        guard a !== b, a.key != b.key, !a.linked.contains(where: { $0 === b }) else { return false }
         a.linksOut.append(b)
         return true
     }
@@ -96,7 +124,7 @@ enum WordMerge {
     static func mergeDuplicateWords(in context: ModelContext, skipping: Set<String> = []) -> Int {
         let all = (try? context.fetch(FetchDescriptor<Word>())) ?? []
         var removed = 0
-        for (key, group) in Dictionary(grouping: all, by: { $0.text.lowercased() })
+        for (key, group) in Dictionary(grouping: all, by: { $0.key })
         where group.count > 1 && !skipping.contains(key) {
             let sorted = group.sorted { older($0, $1) }
             for dup in sorted.dropFirst() {

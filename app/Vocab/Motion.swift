@@ -9,6 +9,10 @@ extension Animation {
         .timingCurve(UnitCurve.strongEaseInOut, duration: duration)
     }
 
+    static func smoothStep(_ duration: Double) -> Animation {
+        .timingCurve(1.0 / 3, 0, 2.0 / 3, 1, duration: duration)
+    }
+
     static func drawer(_ duration: Double) -> Animation {
         .timingCurve(0.32, 0.72, 0, 1, duration: duration)
     }

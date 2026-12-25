@@ -6,6 +6,7 @@ nonisolated struct VocabBackup: Codable, Equatable {
     var version: Int
     var exportedAt: Date
     var allWords: AllWordsBackup
+    var languages: [String: AllWordsBackup]? = nil
     var collections: [CollectionBackup]
     var words: [WordBackup]
 }
@@ -38,6 +39,8 @@ nonisolated struct WordBackup: Codable, Equatable {
     var mnemonic: String?
     var links: [String]
     var study: StudyBackup
+
+    var key: String { WordKey.key(text, senses.first?.language ?? .english) }
 }
 
 nonisolated struct StudyBackup: Codable, Equatable {
@@ -67,15 +70,16 @@ enum BackupCodec {
     static let format = "vocab-backup"
     static let version = 1
 
-    static func snapshot(_ context: ModelContext, allWords: AllWordsBackup, now: Date = .now) throws -> VocabBackup {
+    static func snapshot(_ context: ModelContext, allWords: AllWordsBackup,
+                         languages: [String: AllWordsBackup]? = nil, now: Date = .now) throws -> VocabBackup {
         let words = try context.fetch(FetchDescriptor<Word>(sortBy: [SortDescriptor(\.createdAt)]))
         let collections = try context.fetch(FetchDescriptor<WordCollection>(sortBy: WordCollection.userOrder))
         return VocabBackup(
-            format: format, version: version, exportedAt: now, allWords: allWords,
+            format: format, version: version, exportedAt: now, allWords: allWords, languages: languages,
             collections: collections.map { c in
                 CollectionBackup(name: c.name, isFavorites: c.isFavorites, createdAt: c.createdAt, order: c.order,
                                  colorKey: c.colorKey, sortKey: c.sortKey, wordOrder: c.wordOrder,
-                                 words: c.words.sorted { $0.createdAt < $1.createdAt }.map(\.text),
+                                 words: c.words.sorted { $0.createdAt < $1.createdAt }.map(\.token),
                                  uid: c.uid.isEmpty ? nil : c.uid)
             },
             words: words.map(backup))
@@ -88,7 +92,7 @@ enum BackupCodec {
             senses: (try? JSONDecoder().decode([Sense].self, from: w.sensesData)) ?? [],
             details: w.details, curated: w.curated, origin: w.origin,
             quiz: quiz.isEmpty ? nil : quiz, mnemonic: w.mnemonic,
-            links: w.linksOut.map(\.text),
+            links: w.linksOut.map(\.token),
             study: StudyBackup(stability: w.stability, difficulty: w.difficulty, due: w.due,
                                lastReview: w.lastReview, reps: w.reps, lapses: w.lapses))
     }
@@ -143,20 +147,21 @@ nonisolated struct ImportResult: Equatable {
     var added: Int
     var updated: Int
     var allWords: AllWordsBackup?
+    var languages: [String: AllWordsBackup]? = nil
 }
 
 enum BackupImporter {
     static func apply(_ backup: VocabBackup, to context: ModelContext) throws -> ImportResult {
         var index: [String: Word] = [:]
         for w in try context.fetch(FetchDescriptor<Word>()) {
-            let key = w.text.lowercased()
+            let key = w.key
             if let kept = index[key], WordMerge.older(kept, w) { continue }
             index[key] = w
         }
         let wasEmpty = index.isEmpty
         var added = Set<String>(), changed = Set<String>()
         for b in backup.words {
-            let key = b.text.lowercased()
+            let key = b.key
             if let existing = index[key] {
                 if WordMerge.take(b, into: existing) { changed.insert(key) }
             } else {
@@ -165,9 +170,9 @@ enum BackupImporter {
             }
         }
         for b in backup.words {
-            guard let w = index[b.text.lowercased()] else { continue }
+            guard let w = index[b.key] else { continue }
             for target in b.links {
-                if let other = index[target.lowercased()], WordMerge.link(w, other) { changed.insert(w.text.lowercased()) }
+                if let other = index[WordKey.key(ofToken: target)], WordMerge.link(w, other) { changed.insert(w.key) }
             }
         }
         var collections = try context.fetch(FetchDescriptor<WordCollection>())
@@ -181,9 +186,10 @@ enum BackupImporter {
                 collections.append(c)
             }
             for text in cb.words {
-                guard let w = index[text.lowercased()], !w.collections.contains(where: { $0 === c }) else { continue }
+                let key = WordKey.key(ofToken: text)
+                guard let w = index[key], !w.collections.contains(where: { $0 === c }) else { continue }
                 w.collections.append(c)
-                changed.insert(text.lowercased())
+                changed.insert(key)
             }
         }
         do {
@@ -193,7 +199,8 @@ enum BackupImporter {
             throw error
         }
         return ImportResult(added: added.count, updated: changed.subtracting(added).count,
-                            allWords: wasEmpty ? backup.allWords : nil)
+                            allWords: wasEmpty ? backup.allWords : nil,
+                            languages: wasEmpty ? backup.languages : nil)
     }
 
     private static func insert(_ b: WordBackup, into context: ModelContext) -> Word {

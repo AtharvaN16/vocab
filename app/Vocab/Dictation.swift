@@ -15,17 +15,17 @@ final class Dictation {
     private var recognition: SFSpeechRecognitionTask?
 
     func toggle() async {
-        if isRecording { stop() } else { await start() }
+        if isRecording { stop() } else { await start(in: .english) }
     }
 
-    func start() async {
+    func start(in language: Language, punctuated: Bool = true) async {
         error = nil
         guard await Self.authorize() else {
             error = "Allow microphone and speech recognition in Settings to dictate."
             return
         }
-        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")), recognizer.isAvailable else {
-            error = "Dictation isn't available right now."
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language.region)), recognizer.isAvailable else {
+            error = language.isForeign ? "\(language.name) dictation is not available on this iPhone." : "Dictation isn't available right now."
             return
         }
         do {
@@ -36,7 +36,7 @@ final class Dictation {
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.shouldReportPartialResults = true
             request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
-            request.addsPunctuation = true
+            request.addsPunctuation = punctuated
             self.request = request
 
             level = 0
@@ -59,6 +59,7 @@ final class Dictation {
         } catch {
             self.error = error.localizedDescription
             stop()
+            Self.releaseAudio()
         }
     }
 
@@ -72,7 +73,13 @@ final class Dictation {
         recognition = nil
         isRecording = false
         level = 0
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        Self.releaseAudio()
+    }
+
+    private static func releaseAudio() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        try? session.setCategory(.soloAmbient, mode: .default)
     }
 
     nonisolated private static func installTap(on input: AVAudioInputNode,

@@ -165,4 +165,37 @@ import Testing
         again.collections.append(lit)
         #expect(DeckScope.collection(lit).words(from: [b, again]).map(\.text) == ["a", "b"])
     }
+
+    @Test func deletingAForeignWordForgetsOnlyItsOwnPlace() throws {
+        let context = try makeTestContext()
+        let french = AllWordsOrder.of(.french), all = AllWordsOrder.shared
+        let before = (french.backup, all.backup)
+        defer { french.backup = before.0; all.backup = before.1 }
+        let sense = Sense(partOfSpeech: "Noun", definition: "coin", examples: []).marked(.french, article: nil)
+        let coin = Word.findOrInsert("coin", senses: [sense], in: context).word
+        makeWord("coin", in: context)
+        french.order = ["fr:coin", "fr:pain"]
+        all.order = ["coin", "limn"]
+        try context.save()
+        Word.delete([coin], in: context)
+        try context.save()
+        #expect(french.order == ["fr:pain"])
+        #expect(all.order == ["coin", "limn"])
+    }
+
+    @Test func undoTakesTheNewWordAway() throws {
+        let context = try makeTestContext()
+        let sense = Sense(partOfSpeech: "Adjective", definition: "Easy to understand", examples: [])
+        let (word, undo) = try #require(Word.save("lucid", senses: [sense], details: nil, leading: nil, in: context))
+        let literary = WordCollection(name: "Literary")
+        context.insert(literary)
+        word.collections.append(literary)
+        try context.save()
+        #expect(Word.save("Lucid", senses: [sense], details: nil, leading: nil, in: context) == nil)
+        undo()
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<Word>()) == 0)
+        #expect(literary.words.isEmpty)
+        #expect(try context.fetchCount(FetchDescriptor<WordCollection>()) == 1)
+    }
 }

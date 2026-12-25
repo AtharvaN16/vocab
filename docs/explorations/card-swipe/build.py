@@ -1,0 +1,4 @@
+import base64, json, pathlib
+here = pathlib.Path(__file__).parent
+imgs = {p.stem: 'data:image/webp;base64,' + base64.b64encode(p.read_bytes()).decode() for p in sorted((here / 'img').glob('*.webp'))}
+(here.parent / 'card-swipe.html').write_text((here / 'page.src.html').read_text().replace('__IMG__', json.dumps(imgs)))

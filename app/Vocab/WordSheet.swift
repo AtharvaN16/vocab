@@ -17,7 +17,7 @@ struct WordSheet: View {
     @State private var error: String?
     @State private var adds = 0
 
-    private var isSaved: Bool { saved.contains { $0.text.lowercased() == headword.lowercased() } }
+    private var isSaved: Bool { saved.contains { $0.key == WordKey.key(headword, pick.language) } }
 
     init(pick: SearchPick, onAsk: ((String) -> Void)? = nil) {
         self.pick = pick
@@ -35,7 +35,7 @@ struct WordSheet: View {
                             .lineLimit(2)
                             .minimumScaleFactor(0.5)
                             .contentTransition(.opacity)
-                        Button { Speaker.say(headword) } label: {
+                        Button { Speaker.say(headword, in: pick.language) } label: {
                             Image(systemName: "speaker.wave.2.fill")
                                 .font(.system(size: 16, weight: .semibold))
                                 .frame(width: 44, height: 44)
@@ -83,7 +83,7 @@ struct WordSheet: View {
                 .padding(.top, 8)
         }
         .sensoryFeedback(.success, trigger: adds)
-        .task(id: pick.text) { await load() }
+        .task(id: pick.id) { await load() }
     }
 
     private var actions: some View {
@@ -136,7 +136,7 @@ struct WordSheet: View {
         loading = true
         error = nil
         do {
-            let entry = try await Wiktionary.resolve(pick.text)
+            let entry = try await Wiktionary.resolve(pick.text, in: pick.language)
             withAnimation(.strongEaseOut(0.2)) { headword = entry.headword }
             senses = entry.senses
             details = entry.details
@@ -152,15 +152,17 @@ struct WordSheet: View {
         if let collection { word.collections.append(collection) }
         try? context.save()
         adds += 1
+        Toaster.shared.added(word, to: collection?.name, in: context) { [context] in context.delete(word) }
     }
 }
 
 struct SearchWordStage: View {
     let pick: SearchPick
-    var onAsk: ((String) -> Void)?
+    var onAsk: ((SearchPick) -> Void)?
     let onDone: () -> Void
-    var onSaved: () -> Void = {}
+    var onOpen: ((Word) -> Void)?
     var onAdded: (Word) -> Void = { _ in }
+    var onUndone: () -> Void = {}
 
     @Environment(\.modelContext) private var context
     @Environment(\.pageCover) private var pageCover
@@ -175,12 +177,20 @@ struct SearchWordStage: View {
     @State private var searched: String?
     @State private var choices: [Sense] = []
     @State private var message: String?
-    @State private var index = 0
-    @State private var target = 0
-    @State private var swap: Task<Void, Never>?
-    @State private var wasSaved = false
+    @State private var page = 0.0
+    @State private var track = PageTrack()
+    @State private var pull: Pull?
+    @State private var base = 0.0
+    @State private var slack: CGFloat = 0
+    @GestureState private var held = false
+    @State private var listOpen = false
+    @State private var owned: Word?
+    @State private var opens = false
     @State private var adds = 0
     @State private var flips = 0
+    @State private var rootPick: SearchPick?
+    @State private var article: String?
+    @State private var entry: ForeignEntry?
 
     @State private var start = Date.now
     @State private var landedAt: Date?
@@ -201,41 +211,45 @@ struct SearchWordStage: View {
     @State private var tilt = Bool.random() ? 7.0 : -7.0
 
     private static let minimumWait = 1.6
+    private static let noticeDelay = 0.5
     private static let fogLift = Animation.easeInOut(duration: 0.7)
-    private static let waitTop: CGFloat = 100
-    private static let fullTop: CGFloat = 84
-    private static let waitGap: CGFloat = 90
-    private static let fullGap: CGFloat = 64
     private static let labelTop: CGFloat = 42
-    private static let mostChoices = 4
-    private static let waitScale: CGFloat = 0.52
-    private static let fullScale: CGFloat = 0.72
+    private static let mostChoices = 3
+    private static let waiting = Fit(top: 100, gap: 90, scale: 0.52)
+    private static let found = Fit(top: 90, gap: 58, scale: 0.72)
+    private static let pageWidth = 130.0
+    private static let openShare: CGFloat = 0.64
     private static let inset: CGFloat = 8
     private static let button: CGFloat = 52
-    private static let lift = (Theme.controlGrey - Theme.cardGrey) / (1 - Theme.cardGrey)
+    private static let lift = (Theme.sheetCardGrey - Theme.cardGrey) / (1 - Theme.cardGrey)
     private static let bloomSize: CGFloat = 544
     private static let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
 
-    init(pick: SearchPick, onAsk: ((String) -> Void)?, onDone: @escaping () -> Void,
-         onSaved: @escaping () -> Void = {}, onAdded: @escaping (Word) -> Void = { _ in }) {
+    init(pick: SearchPick, onAsk: ((SearchPick) -> Void)?, onDone: @escaping () -> Void,
+         onOpen: ((Word) -> Void)? = nil, onAdded: @escaping (Word) -> Void = { _ in },
+         onUndone: @escaping () -> Void = {}) {
         self.pick = pick
         self.onAsk = onAsk
         self.onDone = onDone
-        self.onSaved = onSaved
+        self.onOpen = onOpen
         self.onAdded = onAdded
+        self.onUndone = onUndone
         _headword = State(initialValue: pick.text)
+        _article = State(initialValue: pick.article)
     }
+
+    private var named: String { Article.join(article, headword) }
 
     private var meaning: String? {
         guard landed else { return nil }
         return choices.indices.contains(index) ? choices[index].definition : message
     }
 
-    private var footText: String? {
-        let parts = [searched.map { "from \($0)" }, choices.count > 1 ? "+\(choices.count - 1) more" : nil]
-        let text = parts.compactMap { $0 }.joined(separator: " · ")
-        return text.isEmpty ? nil : text
+    private var index: Int {
+        choices.isEmpty ? 0 : Int(page.rounded().wrapped(in: Double(choices.count)))
     }
+
+    private var pages: Bool { landed && choices.count > 1 }
 
     var body: some View {
         GeometryReader { geo in
@@ -244,19 +258,17 @@ struct SearchWordStage: View {
             let pad = max(Self.inset, bottom - Self.inset)
             let width = geo.size.width - Self.inset * 2
             let cardHeight = (width - 32) * 1.4
-            let grown = landed || reduceMotion
-            let top = landed && !reduceMotion ? Self.fullTop : Self.waitTop
-            let scale = grown ? Self.fullScale : Self.waitScale
-            let height = min(top + cardHeight * scale + (grown ? Self.fullGap : Self.waitGap) + Self.button + pad, room)
+            let now = landed || reduceMotion ? Self.found : Self.waiting
+            let height = min(now.top + cardHeight * now.scale + now.gap + Self.button + pad, room)
             ZStack(alignment: .bottom) {
                 StandInFog()
                     .opacity(open && !closing ? fogAmount : 0)
                     .animation(closing ? Self.fogLift : nil, value: closing)
                     .allowsHitTesting(!closing)
                     .contentShape(Rectangle())
-                    .onTapGesture { close() }
+                    .onTapGesture { stepBack() }
                     .accessibilityHidden(true)
-                sheet(width: width, height: height, pad: pad, top: top, scale: scale)
+                sheet(width: width, height: height, pad: pad, now: now)
                     .padding(.bottom, Self.inset)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -264,38 +276,58 @@ struct SearchWordStage: View {
         }
         .sensoryFeedback(.success, trigger: adds)
         .sensoryFeedback(.selection, trigger: flips)
+        .onChange(of: held) { _, now in
+            if !now, pull != nil { letGo() }
+        }
+        .pageOverlay(item: rootPick) { pick in
+            SearchWordStage(pick: pick, onAsk: nil, onDone: { rootPick = nil }, onOpen: onOpen.map { open in { word in
+                close()
+                open(word)
+            } })
+        }
         .onAppear(perform: appear)
         .task { await load() }
-        .onDisappear { swap?.cancel() }
     }
 
-    private func sheet(width: CGFloat, height: CGFloat, pad: CGFloat, top: CGFloat, scale: CGFloat) -> some View {
+    private func sheet(width: CGFloat, height: CGFloat, pad: CGFloat, now: Fit) -> some View {
         let cardWidth = width - 32
         let cardHeight = cardWidth * 1.4
-        let center = top + cardHeight * scale / 2
-        let fullCenter = Self.fullTop + cardHeight * Self.fullScale / 2
-        let below = height + 12 - top
+        let center = now.top + cardHeight * now.scale / 2
+        let fullCenter = Self.found.top + cardHeight * Self.found.scale / 2
+        let foot = now.top + cardHeight * now.scale
+        let below = height + 12 - now.top
         reach.travel = height + 48
         let shown = open && !closing
         return ZStack(alignment: .top) {
             ZStack(alignment: .top) {
                 bloomLight
                     .offset(y: (reduceMotion ? center : fullCenter) - Self.bloomSize / 2)
-                card(width: cardWidth, height: cardHeight, scale: scale)
+                card(width: cardWidth, height: cardHeight, scale: now.scale)
                     .rotationEffect(.degrees(risen || reduceMotion ? 0 : tilt))
                     .offset(y: center - cardHeight / 2 + (risen || reduceMotion ? 0 : below))
                     .opacity(reduceMotion && !risen ? 0 : 1)
                 searching
+                    .overlay {
+                        if pages { title.fixedSize() }
+                    }
                     .padding(.top, Self.labelTop)
             }
-            .frame(width: width, height: height)
+            .frame(width: width, height: height, alignment: .top)
             .clipped()
+            .allowsHitTesting(!added)
+            Self.shape
+                .fill(Theme.sheet)
+                .opacity(listOpen ? 0.6 : 0)
+                .contentShape(Self.shape)
+                .onTapGesture { shutList() }
+                .allowsHitTesting(listOpen)
+                .accessibilityHidden(true)
             Capsule()
                 .fill(.tertiary)
                 .frame(width: 36, height: 5)
                 .padding(.top, 9.5)
                 .accessibilityHidden(true)
-            buttons
+            buttons(row: width - 32, room: height - pad - Self.button - 24)
                 .padding(.horizontal, 16)
                 .padding(.bottom, pad)
                 .frame(width: width, height: height, alignment: .bottom)
@@ -304,10 +336,10 @@ struct SearchWordStage: View {
         .background(Theme.sheet, in: Self.shape)
         .offset(y: (shown || reduceMotion ? 0 : height + 48) + drag)
         .opacity(reduceMotion && !shown ? 0 : 1)
-        .gesture(dragToClose)
+        .gesture(dragging(card: now.top...foot))
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape) { close() }
+        .accessibilityAction(.escape) { stepBack() }
     }
 
     private func card(width: CGFloat, height: CGFloat, scale: CGFloat) -> some View {
@@ -315,30 +347,60 @@ struct SearchWordStage: View {
             Theme.cardShape.fill(.white.opacity(0.045))
                 .opacity(paper ? 0 : 1)
             ZStack {
-                CardSurface()
-                Color.white.opacity(Self.lift)
+                Theme.cardShape.fill(Theme.control)
+                    .shadow(color: .black.opacity(0.45), radius: 3.5, y: 2)
+                    .shadow(color: .black.opacity(0.35), radius: 28, y: 14)
+                ZStack {
+                    CardSurface()
+                    Color.white.opacity(Self.lift)
+                }
+                .clipShape(Theme.cardShape)
             }
-            .clipShape(Theme.cardShape)
             .opacity(paper ? 1 : 0)
             Theme.cardShape.strokeBorder(.white.opacity(0.1), lineWidth: 1.5 / scale)
-            CardFace(title: headword, definition: meaning, definitionIn: meaningIn, surface: false)
+            CardFace(title: named, definition: meaning, definitionIn: meaningIn, surface: false,
+                     linksRoot: !closing && !added && !pick.language.isForeign,
+                     definitions: landed ? choices.map(\.definition) : [], definitionInk: .inkBody, page: page, track: track,
+                     language: pick.language)
                 .accessibilityHidden(true)
+                .environment(\.openURL, OpenURLAction { url in
+                    guard let word = RootWord.word(from: url) else { return .systemAction }
+                    openRoot(word)
+                    return .handled
+                })
         }
         .overlay(alignment: .bottom) { foot }
         .frame(width: width, height: height)
         .contentShape(Theme.cardShape)
-        .onTapGesture(perform: nextMeaning)
+        .onTapGesture(perform: next)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([headword, meaning].compactMap { $0 }.joined(separator: ". "))
-        .accessibilityHint(cycles ? "Shows meaning \((index + 1) % choices.count + 1) of \(choices.count)" : "")
+        .accessibilityLabel([named, meaning].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityHint(cycles ? "Shows definition \((index + 1) % choices.count + 1) of \(choices.count)" : "")
         .accessibilityAddTraits(cycles ? .isButton : [])
+        .accessibilityActions {
+            if let root = shownRoot {
+                Button("Look up \(root)") { openRoot(root) }
+            }
+        }
         .scaleEffect(scale)
         return TimelineView(.animation(paused: !swaying)) { ctx in
             face.rotationEffect(.degrees(sway(at: ctx.date)))
         }
     }
 
-    private var cycles: Bool { landed && choices.count > 1 && !closing && !added }
+    private var shownRoot: String? {
+        guard let meaning, !closing, !added, !pick.language.isForeign else { return nil }
+        let text = meaning.capitalizedFirst
+        return RootWord.find(in: text, headword: headword).map { text[$0].lowercased() }
+    }
+
+    private func openRoot(_ word: String) {
+        guard rootPick == nil, !closing else { return }
+        flips += 1
+        rootPick = SearchPick(text: word)
+    }
+
+    private var cycles: Bool { pages && !closing && !added && !listOpen }
 
     private var swaying: Bool { !reduceMotion && !closing && !settled }
 
@@ -350,14 +412,42 @@ struct SearchWordStage: View {
         return 1.1 * live * sin(2 * .pi * (t - 0.55) / 2.6)
     }
 
-    @ViewBuilder private var foot: some View {
-        if let footText {
-            Text(footText)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.ink4)
-                .opacity(footIn)
-                .padding(.bottom, 28)
+    private var foot: some View {
+        HStack(spacing: 12) {
+            if pages {
+                SectionDots(titles: choices.indices.map { "Definition \($0 + 1)" }, current: index, quiet: .ink4) { _ in }
+                    .padding(.leading, -7)
+            }
+            if let searched {
+                Text("from \(searched)")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.ink3)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: pages ? .trailing : .center)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 22)
+        .padding(.horizontal, 32)
+        .padding(.bottom, 16)
+        .opacity(footIn)
+        .allowsHitTesting(false)
+    }
+
+    private var title: some View {
+        Button(action: next) {
+            Text("\(choices.count) definitions")
+                .font(.headline)
+                .foregroundStyle(.ink3)
+                .frame(height: 44)
+                .padding(.horizontal, 12)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(pressedScale: 0.97))
+        .opacity(meaningIn)
+        .blur(radius: reduceMotion ? 0 : 4 * (1 - meaningIn))
+        .offset(y: reduceMotion ? 0 : 6 * (1 - meaningIn))
+        .accessibilityHint("Shows the next definition")
     }
 
     private var searching: some View {
@@ -395,8 +485,10 @@ struct SearchWordStage: View {
             .accessibilityHidden(true)
     }
 
-    private var buttons: some View {
-        HStack(spacing: 10) {
+    private func buttons(row: CGFloat, room: CGFloat) -> some View {
+        let half = (row - 10) / 2
+        let wide = max(half, row * Self.openShare)
+        return HStack(spacing: 10) {
             Button(action: leading) {
                 ZStack {
                     Text("Cancel")
@@ -407,6 +499,7 @@ struct SearchWordStage: View {
                     }
                 }
                 .font(.headline)
+                .lineLimit(1)
                 .foregroundStyle(.ink)
                 .frame(maxWidth: .infinity)
                 .frame(height: Self.button)
@@ -415,37 +508,36 @@ struct SearchWordStage: View {
             }
             .buttonStyle(PressStyle(pressedScale: 0.97))
             .accessibilityLabel(split && onAsk != nil ? "Ask AI" : "Cancel")
-            .allowsHitTesting(chosen == nil && (!split || settled || onAsk == nil))
-            addButton
-                .allowsHitTesting(chosen == nil && split)
+            .overlay {
+                Capsule().fill(Theme.sheet)
+                    .opacity(listOpen ? 0.6 : 0)
+                    .allowsHitTesting(false)
+            }
+            .frame(width: listOpen && !reduceMotion ? row - 10 - wide : half)
+            .allowsHitTesting(chosen == nil && !listOpen && (!split || settled || onAsk == nil))
+            Group {
+                if owned != nil, onOpen != nil {
+                    Button(action: openOwned) {
+                        capsule("Open", ink: Theme.page, fill: .ink) { Image(systemName: "arrow.up.forward") }
+                    }
+                    .buttonStyle(PressStyle(pressedScale: 0.97))
+                    .accessibilityHint("Opens the word you saved")
+                    .frame(width: half)
+                } else if owned != nil {
+                    capsule("Saved", ink: .ink3, fill: Color.ink.opacity(0.16)) { Image(systemName: "checkmark") }
+                        .frame(width: half)
+                } else {
+                    AddKey(width: half, openWidth: wide, room: room, ready: addReady, added: added,
+                           names: collections.map(\.name), open: $listOpen) { i in
+                        add(to: i.map { collections[$0] })
+                    }
+                }
+            }
+            .allowsHitTesting(chosen == nil && split)
         }
     }
 
     private var addReady: Bool { split && !senses.isEmpty }
-
-    @ViewBuilder private var addButton: some View {
-        if wasSaved {
-            capsule("Saved", ink: .ink3, fill: Color.ink.opacity(0.16)) { Image(systemName: "checkmark") }
-        } else if added {
-            capsule("Added", ink: Theme.page, fill: .ink) { Image(systemName: "checkmark") }
-        } else {
-            Menu {
-                Button("Just add") { add(to: nil) }
-                ForEach(collections) { c in
-                    Button("Add to \(c.name)") { add(to: c) }
-                }
-            } label: {
-                capsule("Add", ink: addReady ? Theme.page : .ink4, fill: addReady ? .ink : Theme.control) {
-                    Image(systemName: "plus")
-                }
-            } primaryAction: {
-                add(to: nil)
-            }
-            .menuStyle(.button)
-            .buttonStyle(PressStyle(pressedScale: 0.97))
-            .disabled(!addReady)
-        }
-    }
 
     private func capsule(_ title: String, ink: Color, fill: Color, @ViewBuilder icon: () -> some View) -> some View {
         HStack(spacing: 8) {
@@ -462,29 +554,103 @@ struct SearchWordStage: View {
 
     private var fogAmount: Double { 1 - min(1, max(0, drag) / reach.travel) }
 
-    private var dragToClose: some Gesture {
+    private func dragging(card: ClosedRange<CGFloat>) -> some Gesture {
         DragGesture(minimumDistance: 6)
+            .updating($held) { _, on, _ in on = true }
             .onChanged { v in
                 guard !closing else { return }
-                let y = v.translation.height
+                if pull == nil { begin(v, card: card) }
                 var still = Transaction()
                 still.disablesAnimations = true
-                withTransaction(still) {
-                    drag = y > 0 ? y : -2 * sqrt(-y)
-                    pageCoverAmount?(fogAmount)
+                switch pull {
+                case .page:
+                    withTransaction(still) { page = base - (v.translation.width - slack) / Self.pageWidth }
+                case .sheet:
+                    let y = v.translation.height
+                    withTransaction(still) {
+                        drag = y > 0 ? y : -2 * sqrt(-y)
+                        pageCoverAmount?(fogAmount)
+                    }
+                case .none, .list: break
                 }
             }
             .onEnded { v in
+                let was = pull
+                pull = nil
                 guard !closing else { return }
-                if v.translation.height > 110 || v.predictedEndTranslation.height > 260 {
-                    close(speed: max(0, v.velocity.height))
-                } else {
-                    withAnimation(.spring(duration: 0.3, bounce: 0)) {
-                        drag = 0
-                        pageCoverAmount?(1)
-                    }
+                switch was {
+                case .page: settlePage(v)
+                case .sheet: settleSheet(v)
+                case .none, .list: break
                 }
             }
+    }
+
+    private func begin(_ v: DragGesture.Value, card: ClosedRange<CGFloat>) {
+        if listOpen {
+            pull = .list
+            shutList()
+        } else if cycles, card.contains(v.startLocation.y), abs(v.translation.width) > abs(v.translation.height) {
+            pull = .page
+            base = track.page
+            slack = v.translation.width
+        } else {
+            pull = .sheet
+        }
+    }
+
+    private func settlePage(_ v: DragGesture.Value) {
+        let here = base.rounded()
+        let moved = -(v.translation.width - slack + v.velocity.width * 0.18) / Self.pageWidth
+        let goal = if abs(moved) <= 0.3 { here }
+            else if moved > 0 { (base + 0.3).rounded(.down) + 1 }
+            else { (base - 0.3).rounded(.up) - 1 }
+        turn(to: goal, from: here, speed: -v.velocity.width / Self.pageWidth)
+    }
+
+    private func settleSheet(_ v: DragGesture.Value) {
+        if v.translation.height > 110 || v.predictedEndTranslation.height > 260 {
+            close(speed: max(0, v.velocity.height))
+        } else {
+            withAnimation(.spring(duration: 0.3, bounce: 0)) {
+                drag = 0
+                pageCoverAmount?(1)
+            }
+        }
+    }
+
+    private func letGo() {
+        pull = nil
+        guard !closing else { return }
+        withAnimation(.spring(duration: 0.3, bounce: 0)) {
+            page = page.rounded()
+            drag = 0
+            pageCoverAmount?(1)
+        }
+    }
+
+    private func turn(to goal: Double, from here: Double, speed: Double? = nil) {
+        if goal != here { flips += 1 }
+        let left = goal - page
+        let motion: Animation = if reduceMotion { .strongEaseOut(0.2) }
+            else if let speed, abs(left) > 0.01 {
+                .interpolatingSpring(Spring(duration: 0.3, bounce: 0), initialVelocity: min(15, max(-15, speed / left)))
+            } else { .drawer(0.3) }
+        withAnimation(motion) { page = goal }
+    }
+
+    private func next() {
+        guard cycles else { return }
+        let here = page.rounded()
+        turn(to: here + 1, from: here)
+    }
+
+    private func shutList() {
+        withAnimation(AddKey.toggle(false, reduceMotion: reduceMotion)) { listOpen = false }
+    }
+
+    private func stepBack() {
+        if listOpen { shutList() } else { close() }
     }
 
     private func appear() {
@@ -502,28 +668,48 @@ struct SearchWordStage: View {
     }
 
     private func load() async {
-        do {
-            let entry = try await Wiktionary.resolve(pick.text)
-            let found = entry.senses
-            let tags = entry.details?.senseTags
-            details = entry.details
-            senses = found
-            headword = entry.headword
-            searched = entry.searched
-            wasSaved = saved.contains { $0.text.lowercased() == entry.headword.lowercased() }
-            var list: [Sense] = []
-            for s in SenseRanker.rank(found, tags: tags, limit: Self.mostChoices).shown
-            where !list.contains(where: { $0.definition == s.definition }) {
-                list.append(s)
-            }
-            if list.isEmpty, let first = found.first { list = [first] }
-            choices = Array(list.prefix(Self.mostChoices))
-            if list.isEmpty { message = "No definition found." }
-        } catch {
-            message = "Not in Wiktionary, so it can’t be added yet."
+        if pick.language.isForeign {
+            await loadForeign()
+        } else {
+            await loadEnglish()
         }
         await land()
     }
+
+    private func loadForeign() async {
+        let found = try? await Wiktionary.resolve(pick.text, in: pick.language)
+        guard let entry = ForeignEntry(found, word: pick.text, language: pick.language,
+                                       article: pick.article, english: pick.english, hint: pick.hint) else {
+            message = found == nil ? Self.missing : "No definition found."
+            return
+        }
+        self.entry = entry
+        headword = entry.headword
+        article = entry.article
+        details = entry.details
+        senses = entry.senses
+        choices = [entry.lead]
+        let mine = WordKey.key(entry.headword, pick.language)
+        owned = saved.first { $0.key == mine && $0.means(entry.lead.definition) }
+    }
+
+    private func loadEnglish() async {
+        do {
+            let entry = try await Wiktionary.resolve(pick.text, in: pick.language)
+            let tags = entry.details?.senseTags
+            details = entry.details
+            headword = entry.headword
+            owned = saved.first { $0.key == WordKey.key(entry.headword, pick.language) }
+            senses = entry.senses
+            searched = entry.searched
+            choices = SenseRanker.different(entry.senses, tags: tags, headword: entry.headword, limit: Self.mostChoices)
+            if choices.isEmpty { message = "No definition found." }
+        } catch {
+            message = Self.missing
+        }
+    }
+
+    private static let missing = "Not in Wiktionary, so it can’t be added yet."
 
     private func land() async {
         let rest = Self.minimumWait - Date.now.timeIntervalSince(start)
@@ -534,37 +720,23 @@ struct SearchWordStage: View {
         withAnimation(.strongEaseOut(0.45)) { paper = true }
         if !reduceMotion { bloom += 1 }
         withAnimation(.strongEaseOut(0.4).delay(0.2)) { meaningIn = 1 }
-        withAnimation(.strongEaseOut(0.4).delay(0.36)) { footIn = 1 }
+        withAnimation(.strongEaseOut(0.3).delay(0.26)) { footIn = 1 }
         withAnimation(.strongEaseOut(0.35).delay(0.2)) { split = true }
         try? await Task.sleep(for: .seconds(0.6))
         settled = true
     }
 
-    private func nextMeaning() {
-        guard cycles else { return }
-        target = (target + 1) % choices.count
-        flips += 1
-        withAnimation(.strongEaseOut(0.14)) { meaningIn = 0 }
-        swap?.cancel()
-        swap = Task {
-            try? await Task.sleep(for: .milliseconds(140))
-            guard !Task.isCancelled else { return }
-            index = target
-            withAnimation(.strongEaseOut(0.3)) { meaningIn = 1 }
-        }
-    }
-
     private func leading() {
         if split, let onAsk {
             chosen = .ask
-            onAsk(headword)
+            onAsk(SearchPick(text: headword, language: pick.language, article: article))
         }
         close()
     }
 
     private func close(speed: CGFloat = 0) {
         guard !closing else { return }
-        swap?.cancel()
+        if listOpen { shutList() }
         #if DEBUG
         HitchMonitor.shared.trace(1.2)
         #endif
@@ -580,47 +752,50 @@ struct SearchWordStage: View {
         Task {
             try? await Task.sleep(for: .seconds(0.4))
             onDone()
+            if opens, let owned { onOpen?(owned) }
         }
+    }
+
+    private func openOwned() {
+        guard !closing else { return }
+        opens = true
+        close()
     }
 
     private func add(to collection: WordCollection?) {
         guard !senses.isEmpty, !closing, !added else { return }
-        let (word, inserted) = Word.findOrInsert(headword, senses: senses, in: context)
-        guard inserted else { return }
-        word.details = details
-        if index > 0, choices.indices.contains(index) {
-            word.curated = Self.curated(word, leading: choices[index], tags: details?.senseTags)
-        }
-        if let collection { word.collections.append(collection) }
+        let leading = choices.indices.contains(index) && index > 0 ? choices[index] : nil
+        guard let (word, undo) = entry.map({ Word.keep($0, in: context) })
+            ?? Word.save(headword, senses: senses, details: details, leading: leading, in: context) else { return }
+        let before = word.collections
+        if let collection, !before.contains(where: { $0 === collection }) { word.collections.append(collection) }
         try? context.save()
         adds += 1
         onAdded(word)
-        onSaved()
-        var instant = Transaction()
-        instant.disablesAnimations = true
-        withTransaction(instant) { added = true }
+        Toaster.shared.added(word, to: collection?.name, after: Self.noticeDelay, in: context) { [onUndone] in
+            word.collections = before
+            undo()
+            onUndone()
+        }
+        withAnimation(reduceMotion ? .strongEaseOut(0.2) : .spring(duration: 0.3, bounce: 0)) { added = true }
+        withAnimation(AddKey.toggle(false, reduceMotion: reduceMotion).delay(0.1)) { listOpen = false }
         chosen = .add
         Task {
             try? await Task.sleep(for: .seconds(0.5))
             close()
         }
     }
-
-    static func curated(_ word: Word, leading sense: Sense, tags: [SenseTag]?) -> Curated {
-        let base = word.curate(tags: tags)
-        let definition = Wiktionary.clean(sense.definition)
-        let lead = CuratedSense(partOfSpeech: sense.partOfSpeech, definition: definition)
-        var c = Curated()
-        c.senses = [lead] + base.senses.filter { $0.definition != definition }.prefix(2)
-        if let ex = sense.examples.first {
-            c.examples.append(CuratedExample(text: Wiktionary.clean(ex), senseID: lead.id))
-        }
-        c.examples += base.examples.filter { e in c.senses.contains { $0.id == e.senseID } }
-        return c
-    }
 }
 
 private enum Choice { case ask, add }
+
+private enum Pull { case page, sheet, list }
+
+private struct Fit {
+    let top: CGFloat
+    let gap: CGFloat
+    let scale: CGFloat
+}
 
 private final class Reach {
     var travel: CGFloat = 600

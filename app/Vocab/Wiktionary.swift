@@ -44,7 +44,7 @@ enum Wiktionary {
         throw LookupError.notFound
     }
 
-    static func fetch(_ word: String) async throws -> [Sense]? {
+    static func fetch(_ word: String, in language: Language = .english) async throws -> [Sense]? {
         let path = word.replacingOccurrences(of: " ", with: "_")
             .addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(["/"])) ?? word
         let url = URL(string: "https://en.wiktionary.org/api/rest_v1/page/definition/\(path)")!
@@ -53,10 +53,10 @@ enum Wiktionary {
         let (data, response) = try await URLSession.shared.data(for: req)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let english = json["en"] as? [[String: Any]] else { return nil }
+              let entries = json[language.rawValue] as? [[String: Any]] else { return nil }
 
         var senses: [Sense] = []
-        for group in english {
+        for group in entries {
             let pos = group["partOfSpeech"] as? String ?? ""
             for def in group["definitions"] as? [[String: Any]] ?? [] {
                 let raw = def["definition"] as? String ?? ""
@@ -64,13 +64,26 @@ enum Wiktionary {
                 guard !text.isEmpty else { continue }
                 let examples = (def["examples"] as? [String] ?? []).map(clean).filter { !$0.isEmpty }
                 senses.append(Sense(partOfSpeech: pos, definition: text, examples: examples,
-                                    formOf: formOf(html: raw, text: text)))
+                                    formOf: formOf(html: raw, text: text),
+                                    language: language.isForeign ? language : nil,
+                                    lines: language.isForeign ? lines(def["parsedExamples"]) : nil))
             }
         }
         return senses
     }
 
-    private static func get(_ url: URL) async throws -> Data {
+    static func lines(_ parsed: Any?) -> [String: ExampleLines]? {
+        var out: [String: ExampleLines] = [:]
+        for item in parsed as? [[String: Any]] ?? [] {
+            func text(_ key: String) -> String? { (item[key] as? String).map(clean).flatMap { $0.isEmpty ? nil : $0 } }
+            guard let example = text("example") else { continue }
+            let lines = ExampleLines(latin: text("transliteration"), english: text("translation"))
+            if !lines.isEmpty { out[example] = lines }
+        }
+        return out.isEmpty ? nil : out
+    }
+
+    static func get(_ url: URL) async throws -> Data {
         var req = URLRequest(url: url)
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         return try await URLSession.shared.data(for: req).0

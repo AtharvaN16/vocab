@@ -16,8 +16,9 @@ enum LessonFingerScript {
     private static let press = 0.25...0.4
     private static let travel = 0.4...1.05
     private static let release = 1.05...1.3
+    private static let tapRelease = 0.5...0.75
 
-    static func paths(_ gesture: DeckGesture, card: CGRect, counter: CGRect) -> [(from: CGPoint, to: CGPoint)] {
+    static func paths(_ gesture: DeckGesture, card: CGRect, listKey: CGRect) -> [(from: CGPoint, to: CGPoint)] {
         let c = CGPoint(x: card.midX, y: card.midY)
         let dx = card.width * 0.22
         let dy = card.height * 0.16
@@ -31,7 +32,7 @@ enum LessonFingerScript {
         case .hold:
             return [(c, c)]
         case .count:
-            let p = CGPoint(x: counter.midX, y: counter.midY)
+            let p = CGPoint(x: listKey.midX, y: listKey.midY)
             return [(p, p)]
         case .collections:
             let far = card.width * 0.24
@@ -41,9 +42,10 @@ enum LessonFingerScript {
         }
     }
 
-    static func poses(_ gesture: DeckGesture, at t: Double, card: CGRect, counter: CGRect, reduce: Bool) -> [FingerPose] {
-        let paths = paths(gesture, card: card, counter: counter)
-        if reduce { return paths.flatMap { still($0.from, $0.to, at: t) } }
+    static func poses(_ gesture: DeckGesture, at t: Double, card: CGRect, listKey: CGRect, reduce: Bool) -> [FingerPose] {
+        let paths = paths(gesture, card: card, listKey: listKey)
+        let release = gesture == .count ? tapRelease : release
+        if reduce { return paths.flatMap { still($0.from, $0.to, at: t, release: release) } }
         let shown = UnitCurve.strongEaseOut.value(at: phase(t, appear))
         let pressed = UnitCurve.strongEaseOut.value(at: phase(t, press))
         let moved = UnitCurve.strongEaseInOut.value(at: phase(t, travel))
@@ -57,7 +59,7 @@ enum LessonFingerScript {
         }
     }
 
-    private static func still(_ from: CGPoint, _ to: CGPoint, at t: Double) -> [FingerPose] {
+    private static func still(_ from: CGPoint, _ to: CGPoint, at t: Double, release: ClosedRange<Double>) -> [FingerPose] {
         let shown = phase(t, appear)
         let swap = phase(t, travel)
         let gone = phase(t, release)
@@ -90,7 +92,7 @@ struct FingerDot: View {
 struct LessonFingers: View {
     let gesture: DeckGesture
     let card: CGRect
-    let counter: CGRect
+    let listKey: CGRect
     let playing: Bool
 
     @State private var start = Date.now
@@ -101,7 +103,7 @@ struct LessonFingers: View {
             let t = context.date.timeIntervalSince(start) - LessonFingerScript.lead
             let poses = t < 0 ? [] : LessonFingerScript.poses(
                 gesture, at: t.truncatingRemainder(dividingBy: LessonFingerScript.length),
-                card: card, counter: counter, reduce: reduceMotion)
+                card: card, listKey: listKey, reduce: reduceMotion)
             ZStack(alignment: .topLeading) {
                 ForEach(poses.indices, id: \.self) { i in
                     FingerDot(down: poses[i].down)
@@ -119,5 +121,44 @@ struct LessonFingers: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+struct TapInvite: ViewModifier {
+    let playing: Bool
+
+    @State private var start = Date.now
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let length = 2.0
+    private static let reach = 0.6
+    private static let strength = 0.3
+    private static let stillLength = 1.6
+    private static let stillReach = 0.8
+    private static let stillStrength = 0.36
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                TimelineView(.animation(paused: !playing)) { context in
+                    let swell = playing ? swell(context.date) : 0
+                    Circle()
+                        .fill(.white)
+                        .frame(width: Theme.headerKey, height: Theme.headerKey)
+                        .scaleEffect(1 + (reduceMotion ? Self.stillReach : Self.reach * swell))
+                        .opacity((reduceMotion ? Self.stillStrength : Self.strength) * swell)
+                }
+                .animation(.strongEaseOut(0.15), value: playing)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .onChange(of: playing) { _, on in if on { start = .now } }
+    }
+
+    private func swell(_ now: Date) -> Double {
+        let elapsed = now.timeIntervalSince(start) - LessonFingerScript.lead
+        guard elapsed > 0 else { return 0 }
+        let t = elapsed.truncatingRemainder(dividingBy: LessonFingerScript.length) / (reduceMotion ? Self.stillLength : Self.length)
+        return t < 1 ? (1 - cos(t * 2 * .pi)) / 2 : 0
     }
 }

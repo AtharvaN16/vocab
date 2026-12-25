@@ -13,12 +13,12 @@ enum TemplateAnswers {
     }
 
     static func stream(_ explainer: any Explainer, word: String, facts: String, senses: [Sense],
-                       details: WordDetails?, question: String) async -> AsyncThrowingStream<String, Error> {
+                       details: WordDetails?, question: String, language: Language) async -> AsyncThrowingStream<String, Error> {
         guard explainer is TemplateExplainer, let kind = kind(for: question) else {
-            return explainer.answer(word: word, facts: facts, question: question)
+            return explainer.answer(word: word, facts: facts, question: question, language: language)
         }
         var details = details
-        if details == nil { details = try? await Wiktionary.details(for: word) }
+        if details == nil { details = try? await Wiktionary.details(for: word, in: language) }
         let text = answer(kind, word: word, senses: senses, details: details)
         return AsyncThrowingStream { $0.yield(text); $0.finish() }
     }

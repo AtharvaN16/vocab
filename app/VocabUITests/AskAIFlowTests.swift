@@ -18,7 +18,7 @@ final class AskAIFlowTests: XCTestCase {
         let engine = extra.contains("-engine") ? [] : ["-engine", "groq"]
         app.launchArguments = ["-uiTestStore", "-seedDemo", "-noBackfill"] + engine + extra
         app.launch()
-        let deck = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Card 1 of'")).firstMatch
+        let deck = app.descendants(matching: .any).matching(NSPredicate(format: "value BEGINSWITH 'Card 1 of'")).firstMatch
         XCTAssertTrue(deck.waitForExistence(timeout: 60), "Seeded deck never appeared")
         sleep(1)
     }
@@ -198,8 +198,8 @@ final class AskAIFlowTests: XCTestCase {
     @MainActor
     func test05_Templates_ExampleAndWordPills() {
         launch(["-engine", "templates"])
-        let cards = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Card 1 of'")).firstMatch
-        let before = cards.label
+        let cards = app.descendants(matching: .any).matching(NSPredicate(format: "value BEGINSWITH 'Card 1 of'")).firstMatch
+        let before = cards.value as? String
         swipeUpCard()
         XCTAssertTrue(button(Self.wordPresets[2]).waitForExistence(timeout: 10))
         button(Self.wordPresets[2]).tap()
@@ -233,7 +233,7 @@ final class AskAIFlowTests: XCTestCase {
         }
         drag(from: (0.5, 0.25), to: (0.5, 0.95))
         sleep(2)
-        let after = cards.label
+        let after = cards.value as? String
         snap("05-deck-after-pills")
         XCTAssertNotEqual(before, after, "Deck count unchanged after adding a word pill (\(before))")
         point(0.5, 0.4).tap()

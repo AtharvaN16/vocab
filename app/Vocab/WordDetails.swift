@@ -14,6 +14,7 @@ nonisolated struct WordDetails: Codable, Hashable {
     var usage: String?
     var senseTags: [SenseTag]?
     var userAdded: [String]?
+    var gender: String?
 }
 
 extension WordDetails {
@@ -39,15 +40,51 @@ nonisolated struct SenseTag: Codable, Hashable {
     var words: Set<String>
     var labels: [String]
     var isGroup: Bool?
+    var synonyms: [String]?
+    var antonyms: [String]?
+}
+
+extension WordDetails {
+    func narrowed(to sense: Sense, among senses: [Sense]) -> WordDetails {
+        guard let tags = senseTags else { return self }
+        let tag = tags.count == senses.count ? senses.firstIndex(of: sense).map { tags[$0] }
+            : SenseRanker.bestTag(for: sense, in: tags)
+        guard let tag else { return self }
+        func own(_ all: [String], _ list: (SenseTag) -> [String]?) -> [String] {
+            let mine = list(tag) ?? [], others = Set(tags.flatMap { list($0) ?? [] })
+            return mine + all.filter { !others.contains($0) }
+        }
+        var d = self
+        d.synonyms = own(synonyms) { $0.synonyms }
+        d.antonyms = own(antonyms) { $0.antonyms }
+        return d
+    }
+
+    func keepingOwn(of old: WordDetails?) -> WordDetails {
+        guard var old, let mine = old.userAdded else { return self }
+        old.synonyms.removeAll { !mine.contains($0.lowercased()) }
+        old.antonyms.removeAll { !mine.contains($0.lowercased()) }
+        var d = joined(with: old)
+        d.userAdded = mine
+        return d
+    }
+
+    func joined(with other: WordDetails?) -> WordDetails {
+        guard let other else { return self }
+        var d = self
+        d.synonyms += other.synonyms.filter { !synonyms.contains($0) }
+        d.antonyms += other.antonyms.filter { !antonyms.contains($0) }
+        return d
+    }
 }
 
 extension Wiktionary {
-    static func details(for word: String) async throws -> WordDetails {
+    static func details(for word: String, in language: Language = .english) async throws -> WordDetails {
         let trimmed = word.trimmingCharacters(in: .whitespaces)
         for candidate in [trimmed, trimmed.lowercased()] {
             guard let wikitext = try await wikitext(candidate),
-                  let english = WikitextEntry.englishSection(wikitext) else { continue }
-            let entry = WikitextEntry(english)
+                  let section = WikitextEntry.section(of: wikitext, in: language) else { continue }
+            let entry = WikitextEntry(section, language: language)
             var details = entry.structured
             let (etymology, usage) = try await render(etymology: entry.etymologyWikitext,
                                                       usage: entry.usageWikitext, title: candidate)
@@ -58,7 +95,7 @@ extension Wiktionary {
         throw LookupError.notFound
     }
 
-    private static func wikitext(_ page: String) async throws -> String? {
+    static func wikitext(_ page: String) async throws -> String? {
         var c = URLComponents(string: "https://en.wiktionary.org/w/api.php")!
         c.queryItems = [
             .init(name: "action", value: "parse"),
@@ -70,7 +107,8 @@ extension Wiktionary {
         ]
         var req = URLRequest(url: c.url!)
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        let (data, _) = try await URLSession.shared.data(for: req)
+        let (data, response) = try await URLSession.shared.data(for: req)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         return (json?["parse"] as? [String: Any])?["wikitext"] as? String
     }
@@ -121,9 +159,10 @@ extension Wiktionary {
 struct WikitextEntry {
     let sections: [(heading: String, body: String)]
     let full: String
+    let language: Language
 
-    static func englishSection(_ wikitext: String) -> String? {
-        guard let start = wikitext.range(of: "==English==") else { return nil }
+    static func section(of wikitext: String, in language: Language) -> String? {
+        guard let start = wikitext.range(of: "==\(language.name)==") else { return nil }
         let rest = wikitext[start.upperBound...]
         if let next = rest.range(of: "\n==[^=]", options: .regularExpression) {
             return String(rest[..<next.lowerBound])
@@ -131,12 +170,13 @@ struct WikitextEntry {
         return String(rest)
     }
 
-    init(_ english: String) {
-        full = english
+    init(_ section: String, language: Language = .english) {
+        full = section
+        self.language = language
         var result: [(String, String)] = []
         var heading = ""
         var body: [Substring] = []
-        for line in english.split(separator: "\n", omittingEmptySubsequences: false) {
+        for line in section.split(separator: "\n", omittingEmptySubsequences: false) {
             if let h = Self.heading(line) {
                 result.append((heading, body.joined(separator: "\n")))
                 heading = h
@@ -178,6 +218,13 @@ struct WikitextEntry {
         d.family = Self.unique(bodies("Derived terms").flatMap(Self.terms) + bodies("Related terms").flatMap(Self.terms))
         d.register = registerLabels
         d.senseTags = senseTags
+        if language.isForeign {
+            d.gender = Self.templates(in: full, named: ["\(language.rawValue)-noun"]).first?.positional.first
+            d.synonyms = d.synonyms.map(Self.withoutHanja)
+            d.antonyms = d.antonyms.map(Self.withoutHanja)
+            d.family = d.family.map(Self.withoutHanja)
+            d.senseTags = relatedPerSense
+        }
         return d
     }
 
@@ -195,6 +242,22 @@ struct WikitextEntry {
         let defLines = String(full.split(separator: "\n").first { $0.hasPrefix("# ") } ?? "")
         let labels = Self.templates(in: defLines, named: ["lb", "lbl", "label"]).flatMap { $0.positional.dropFirst() }
         return Self.unique(labels.map { $0.lowercased() }.filter(Self.registers.contains))
+    }
+
+    private var relatedPerSense: [SenseTag] {
+        var tags = senseTags, at = -1
+        for line in full.split(separator: "\n") {
+            if line.hasPrefix("# ") || line.hasPrefix("## ") { at += 1 }
+            guard tags.indices.contains(at), line.hasPrefix("#:") || line.hasPrefix("##:") else { continue }
+            func words(_ names: Set<String>) -> [String] {
+                Self.unique(Self.templates(in: String(line), named: names).flatMap { $0.positional.dropFirst() }.map(Self.word))
+                    .map(Self.withoutHanja)
+            }
+            let same = words(["syn", "synonyms"]), opposite = words(["ant", "antonyms"])
+            if !same.isEmpty { tags[at].synonyms = (tags[at].synonyms ?? []) + same }
+            if !opposite.isEmpty { tags[at].antonyms = (tags[at].antonyms ?? []) + opposite }
+        }
+        return tags
     }
 
     private var senseTags: [SenseTag] {
@@ -306,6 +369,10 @@ struct WikitextEntry {
         if let lt = w.firstIndex(of: "<") { w = String(w[..<lt]) }
         w = w.replacingOccurrences(of: "[[", with: "").replacingOccurrences(of: "]]", with: "")
         return w.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func withoutHanja(_ word: String) -> String {
+        word.replacingOccurrences(of: #"\s*\([^)]*\)"#, with: "", options: .regularExpression)
     }
 
     static func unique(_ words: [String]) -> [String] {

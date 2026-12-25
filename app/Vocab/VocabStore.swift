@@ -1,3 +1,4 @@
+import CoreData
 import Foundation
 import SwiftData
 
@@ -7,7 +8,7 @@ enum VocabStore {
     static let container: ModelContainer = {
         let args = ProcessInfo.processInfo.arguments
         #if DEBUG
-        if args.contains("-uiTestStore") {
+        if args.contains("-uiTestStore") || args.contains("-firstStart") {
             do { return try inMemory() } catch { fatalError("In-memory store failed: \(error)") }
         }
         if args.contains("-seedShowcase") {
@@ -30,9 +31,18 @@ enum VocabStore {
         let config = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
         do {
             return try ModelContainer(for: schema, migrationPlan: VocabMigrationPlan.self, configurations: config)
-        } catch SwiftDataError.unknownDataStoreSchema {
+        } catch {
+            guard isUnversioned(at: url) else { throw error }
             try upgradeUnversioned(at: url)
             return try ModelContainer(for: schema, migrationPlan: VocabMigrationPlan.self, configurations: config)
+        }
+    }
+
+    static func isUnversioned(at url: URL) -> Bool {
+        guard let metadata = try? NSPersistentStoreCoordinator.metadataForPersistentStore(type: .sqlite, at: url) else { return false }
+        return !VocabMigrationPlan.schemas.contains { version in
+            NSManagedObjectModel.makeManagedObjectModel(for: version.models)?
+                .isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata) == true
         }
     }
 

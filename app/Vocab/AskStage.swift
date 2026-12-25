@@ -26,8 +26,9 @@ struct AskSource {
     var onPick: ((SearchPick) -> Void)? = nil
     var onAddKey: (() -> Void)? = nil
     var lesson = false
+    var reused = false
 
-    var islandWord: String { word?.text ?? subject ?? "" }
+    var islandWord: String { word?.title ?? subject.map(WordKey.title(ofToken:)) ?? "" }
 }
 
 extension EnvironmentValues {
@@ -92,7 +93,7 @@ struct AskStage<Card: View>: View {
     let open: Bool
     let opening: AskOpening
     let card: AskCard
-    let source: AskSource?
+    let source: () -> AskSource?
     let landed: Int
     let inSheet: Bool
     let bottomInset: CGFloat
@@ -114,11 +115,11 @@ struct AskStage<Card: View>: View {
          panelLift: CGFloat? = nil, panelProgress: Double? = nil,
          @ViewBuilder content: @escaping () -> Card) {
         self.init(motion: AskMotion(progress: { progress }, lift: { lift }), open: open, opening: opening,
-                  card: card, source: source, landed: landed, inSheet: inSheet, bottomInset: bottomInset,
+                  card: card, source: { source }, landed: landed, inSheet: inSheet, bottomInset: bottomInset,
                   panelLift: panelLift, panelProgress: panelProgress, content: content)
     }
 
-    init(motion: AskMotion, open: Bool, opening: AskOpening, card: AskCard, source: AskSource?,
+    init(motion: AskMotion, open: Bool, opening: AskOpening, card: AskCard, source: @escaping () -> AskSource?,
          landed: Int = 0, inSheet: Bool = false, bottomInset: CGFloat = 0,
          panelLift: CGFloat? = nil, panelProgress: Double? = nil,
          @ViewBuilder content: @escaping () -> Card) {
@@ -154,7 +155,7 @@ struct AskStage<Card: View>: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            panel
+            ObservedLeaf { panel }
                 .modifier(AskPanelPlacement(motion: motion, panelLift: panelLift, panelProgress: panelProgress))
                 .animation(.strongEaseOut(0.2)) {
                     $0.opacity(leaving ? 0 : 1)
@@ -183,7 +184,7 @@ struct AskStage<Card: View>: View {
             }
             ObservedLeaf {
                 let lift = motion.lift()
-                AskIsland(geometry: island, inviting: crossed && !open, open: open, word: source?.islandWord ?? "",
+                AskIsland(geometry: island, inviting: crossed && !open, open: open, word: source()?.islandWord ?? "",
                           peekBottom: card.parkedBottom + lift, landed: landed,
                           away: Self.back(lift, over: AskStageSpan.word), thinking: thinking,
                           voice: voice, inSheet: inSheet)
@@ -222,13 +223,14 @@ struct AskStage<Card: View>: View {
 
     @ViewBuilder
     private var panel: some View {
-        if let source {
+        if let source = source() {
             AskPanel(word: source.word, subject: source.subject, opening: source.opening, revealed: open,
                      onPull: source.onPull, onPullEnd: source.onPullEnd, onClose: source.onClose,
                      onPick: source.onPick, warm: source.warm || open, clearBackground: true,
                      onThinking: thinking, onDictation: { voice = $0 }, onSettled: settled, onAddKey: source.onAddKey, onFocus: focusChanged,
                      minimumWait: AskStageSpan.minimumWait,
-                     underlap: card.peek + AskStageSpan.gap, underEdge: card.peek, lesson: source.lesson)
+                     underlap: card.peek + AskStageSpan.gap, underEdge: card.peek, lesson: source.lesson,
+                     reused: source.reused)
                 .equatable()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.top, card.peek + AskStageSpan.gap)

@@ -6,6 +6,13 @@ nonisolated struct WordOrigin: Codable, Hashable, Sendable {
 }
 
 nonisolated enum OriginPrompt {
+    static func instructions(for language: Language, retell: Bool = false) -> String {
+        let base = retell ? retellInstructions : instructions
+        guard language.isForeign else { return base }
+        return base.replacingOccurrences(of: "of an English word for a fluent native speaker",
+                                         with: "of a \(language.name) word, in English, for a fluent English speaker who is learning it")
+    }
+
     static let instructions = """
     You write the origin of an English word for a fluent native speaker. \
     Use the dictionary history you are given as the source of truth for the root, and never invent a different root. \

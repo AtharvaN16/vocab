@@ -1,11 +1,28 @@
 import Foundation
 import SwiftData
 
+nonisolated struct ExampleLines: Codable, Hashable, Sendable {
+    var latin: String? = nil
+    var english: String? = nil
+
+    var isEmpty: Bool { latin == nil && english == nil }
+}
+
 nonisolated struct Sense: Codable, Hashable {
     var partOfSpeech: String
     var definition: String
     var examples: [String]
     var formOf: FormOf? = nil
+    var language: Language? = nil
+    var article: String? = nil
+    var lines: [String: ExampleLines]? = nil
+
+    func marked(_ language: Language, article: String?) -> Sense {
+        var s = self
+        s.language = language.isForeign ? language : nil
+        s.article = article
+        return s
+    }
 }
 
 nonisolated struct FormOf: Codable, Hashable {
@@ -63,8 +80,28 @@ final class Word {
     var senses: [Sense] {
         let raw = (try? JSONDecoder().decode([Sense].self, from: sensesData)) ?? []
         return raw.map { Sense(partOfSpeech: $0.partOfSpeech, definition: Wiktionary.clean($0.definition),
-                               examples: $0.examples.map(Wiktionary.clean), formOf: $0.formOf) }
+                               examples: $0.examples.map(Wiktionary.clean), formOf: $0.formOf,
+                               language: $0.language, article: $0.article, lines: $0.lines) }
     }
+
+    @Transient private var knownLanguage: Language?
+
+    var language: Language {
+        if let knownLanguage { return knownLanguage }
+        let found = WordKey.language(in: sensesData)
+        if !sensesData.isEmpty { knownLanguage = found }
+        return found
+    }
+
+    var title: String {
+        guard language.isForeign else { return text }
+        let raw = (try? JSONDecoder().decode([Sense].self, from: sensesData)) ?? []
+        return Article.join(raw.first?.article, text)
+    }
+
+    var token: String { WordKey.token(text, language) }
+
+    var key: String { WordKey.key(text, language) }
 
     var details: WordDetails? {
         get { detailsData.flatMap { try? JSONDecoder().decode(WordDetails.self, from: $0) } }
@@ -86,7 +123,7 @@ final class Word {
 
     @MainActor
     func shownSenses(tags: [SenseTag]?) -> [Sense] {
-        if let c = curated {
+        if let c = language.isForeign ? translations : curated {
             return c.senses.map { s in
                 Sense(partOfSpeech: s.partOfSpeech, definition: s.definition,
                       examples: c.examples.filter { $0.senseID == s.id }.map(\.text))
@@ -99,10 +136,14 @@ final class Word {
     }
 
     @MainActor
-    var primaryDefinition: String? { shownSenses(tags: details?.senseTags).first?.definition }
+    var primaryDefinition: String? {
+        let shown = shownSenses(tags: details?.senseTags).map(\.definition)
+        return language.isForeign && !shown.isEmpty ? shown.joined(separator: ", ") : shown.first
+    }
 
     @MainActor
     func curate(tags: [SenseTag]?) -> Curated {
+        if language.isForeign { return translations }
         if let curated { return curated }
         var c = Curated()
         for s in shownSenses(tags: tags) {
@@ -114,8 +155,23 @@ final class Word {
     }
 
     @MainActor
+    func curate(leading sense: Sense, tags: [SenseTag]?) -> Curated {
+        let base = curate(tags: tags)
+        let definition = Wiktionary.clean(sense.definition)
+        let lead = CuratedSense(partOfSpeech: sense.partOfSpeech, definition: definition)
+        var c = Curated()
+        c.senses = [lead] + base.senses.filter { $0.definition != definition }.prefix(2)
+        if let ex = sense.examples.first {
+            c.examples.append(CuratedExample(text: Wiktionary.clean(ex), senseID: lead.id))
+        }
+        c.examples += base.examples.filter { e in c.senses.contains { $0.id == e.senseID } }
+        return c
+    }
+
+    @MainActor
     var facts: String {
-        var out = (curated == nil ? senses : shownSenses(tags: nil)).prefix(8).map { s in
+        let known = curated == nil || language.isForeign ? senses : shownSenses(tags: nil)
+        var out = ((language.isForeign ? shownSenses(tags: nil) : []) + known).prefix(8).map { s in
             let pos = s.partOfSpeech.isEmpty ? "" : "(\(s.partOfSpeech.lowercased())) "
             var line = "- \(pos)\(s.definition)"
             if let ex = s.examples.first { line += " Example: \"\(ex)\"" }
@@ -200,12 +256,14 @@ final class WordCollection {
 
 enum DeckScope: Hashable {
     case all
+    case language(Language)
     case collection(WordCollection)
     case lessons
 
     var title: String {
         switch self {
-        case .all: return "All words"
+        case .all: return Language.english.deckName
+        case .language(let l): return l.deckName
         case .collection(let c): return c.name
         case .lessons: return "Gesture guide"
         }
@@ -219,7 +277,9 @@ enum DeckScope: Hashable {
         case .lessons:
             return LessonCards.words
         case .all:
-            mine = allWords
+            mine = allWords.filter { !$0.language.isForeign }
+        case .language(let l):
+            mine = allWords.filter { $0.language == l }
         case .collection(let c):
             let id = c.persistentModelID
             mine = allWords.filter { $0.collections.contains { $0.persistentModelID == id } }
@@ -230,6 +290,7 @@ enum DeckScope: Hashable {
     var sort: WordSort {
         switch self {
         case .all: return AllWordsOrder.shared.sort
+        case .language(let l): return AllWordsOrder.of(l).sort
         case .collection(let c): return WordSort(rawValue: c.sortKey) ?? .newest
         case .lessons: return .custom
         }
@@ -238,6 +299,7 @@ enum DeckScope: Hashable {
     var customOrder: [String] {
         switch self {
         case .all: return AllWordsOrder.shared.order
+        case .language(let l): return AllWordsOrder.of(l).order
         case .collection(let c): return c.wordOrder
         case .lessons: return []
         }
@@ -246,6 +308,7 @@ enum DeckScope: Hashable {
     func setSort(_ sort: WordSort) {
         switch self {
         case .all: AllWordsOrder.shared.sort = sort
+        case .language(let l): AllWordsOrder.of(l).sort = sort
         case .collection(let c): c.sortKey = sort.rawValue
         case .lessons: break
         }
@@ -256,6 +319,9 @@ enum DeckScope: Hashable {
         case .all:
             AllWordsOrder.shared.order = texts
             AllWordsOrder.shared.sort = .custom
+        case .language(let l):
+            AllWordsOrder.of(l).order = texts
+            AllWordsOrder.of(l).sort = .custom
         case .collection(let c):
             c.wordOrder = texts
             c.sortKey = WordSort.custom.rawValue
@@ -288,8 +354,8 @@ enum WordSort: String, CaseIterable, Identifiable {
             return words.sorted { $0.text.localizedStandardCompare($1.text) == .orderedAscending }
         case .custom:
             let rank = Dictionary(custom.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
-            let fresh = words.filter { rank[$0.text] == nil }.sorted { $0.createdAt > $1.createdAt }
-            let placed = words.compactMap { w in rank[w.text].map { (w, $0) } }
+            let fresh = words.filter { rank[$0.token] == nil }.sorted { $0.createdAt > $1.createdAt }
+            let placed = words.compactMap { w in rank[w.token].map { (w, $0) } }
                 .sorted { $0.1 < $1.1 }.map(\.0)
             return fresh + placed
         }
@@ -298,20 +364,34 @@ enum WordSort: String, CaseIterable, Identifiable {
 
 @Observable
 final class AllWordsOrder {
-    static let shared = AllWordsOrder()
-    private static let sortKey = "allWordsSort", orderKey = "allWordsOrder"
+    static let shared = AllWordsOrder(.english)
+    private static let foreign = Dictionary(uniqueKeysWithValues: Language.foreign.map { ($0, AllWordsOrder($0)) })
+
+    static func of(_ language: Language) -> AllWordsOrder { foreign[language] ?? shared }
+
+    private let sortKey: String, orderKey: String
 
     var sort: WordSort {
-        didSet { UserDefaults.standard.set(sort.rawValue, forKey: Self.sortKey) }
+        didSet { UserDefaults.standard.set(sort.rawValue, forKey: sortKey) }
     }
     var order: [String] {
-        didSet { UserDefaults.standard.set(order, forKey: Self.orderKey) }
+        didSet { UserDefaults.standard.set(order, forKey: orderKey) }
     }
 
-    private init() {
-        let d = UserDefaults.standard
-        sort = d.string(forKey: Self.sortKey).flatMap(WordSort.init) ?? .newest
-        order = d.stringArray(forKey: Self.orderKey) ?? []
+    var backup: AllWordsBackup {
+        get { AllWordsBackup(sort: sort.rawValue, order: order) }
+        set {
+            order = newValue.order
+            sort = WordSort(rawValue: newValue.sort) ?? .newest
+        }
+    }
+
+    private init(_ language: Language) {
+        let d = UserDefaults.standard, end = language.isForeign ? "." + language.rawValue : ""
+        sortKey = "allWordsSort" + end
+        orderKey = "allWordsOrder" + end
+        sort = d.string(forKey: sortKey).flatMap(WordSort.init) ?? .newest
+        order = d.stringArray(forKey: orderKey) ?? []
     }
 }
 

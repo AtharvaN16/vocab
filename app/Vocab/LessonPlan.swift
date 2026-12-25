@@ -9,7 +9,7 @@ nonisolated enum DeckGesture: String, CaseIterable, Sendable {
         case .ask: "Swipe up"
         case .collect: "Pull down"
         case .hold: "Hold"
-        case .count: "Hold the count"
+        case .count: "Tap the cards"
         case .collections: "Pinch"
         }
     }
@@ -45,5 +45,40 @@ nonisolated enum LessonPlan {
     static func advance(from index: Int, after gesture: DeckGesture) -> Int? {
         guard order.indices.contains(index), index < order.count - 1, order[index] == gesture else { return nil }
         return index + 1
+    }
+}
+
+nonisolated struct FirstStart: Equatable, Sendable {
+    private static let key = "lessonsSeen"
+    static let quiet = 1.5
+
+    private(set) var lessonsWait: Bool
+    private var still = 0.0
+
+    init(lessonsWait: Bool) {
+        self.lessonsWait = lessonsWait
+    }
+
+    static func load() -> FirstStart {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-firstStart") { return FirstStart(lessonsWait: true) }
+        #endif
+        return FirstStart(lessonsWait: !UserDefaults.standard.bool(forKey: key))
+    }
+
+    static func remember() {
+        UserDefaults.standard.set(true, forKey: key)
+    }
+
+    mutating func wordsArrived(from old: Int, to new: Int) {
+        if old == 0, new > 1 { lessonsWait = false }
+    }
+
+    mutating func passed(_ seconds: Double, idle: Bool) -> Bool {
+        guard lessonsWait else { return false }
+        still = idle ? still + seconds : 0
+        guard still >= Self.quiet else { return false }
+        lessonsWait = false
+        return true
     }
 }

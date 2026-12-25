@@ -22,6 +22,7 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **`-demo askdetail` opens the first word's page and taps its Ask AI.** After 2 s it calls `closePageIntoCard`, to record the page-into-card close. (`DeckView.debugHooks`)
 - **`-demo detailclose` opens and ✕-closes the first word's page three times.** 2.5 s apart, for recording the ✕ close and hitch traces. (`DeckView.debugHooks`)
 - **`-demo detail -demoWord <text>` picks which word's page opens.** Falls back to the first word. (`DeckView.debugHooks`)
+- **`-demo turns [-demoFast]` swipes 16 cards, four each way.** It drags 84 pt in six steps and throws at 1300 pt/s, 1 s apart or 150 ms apart with `-demoFast`; `-hitchLog` then prints the frames of each swipe. Use it with `-seedDemo -noBackfill`. (`DeckView.debugHooks`)
 - **`-demo dust` lifts the card and plays the delete three times, keeping the word.** It calls `delete(_:keep: true)`, so the burst can be recorded without losing data. (`DeckView.debugHooks`, `DeckView.delete`)
 - **`-seedDemo` adds only missing words.** It can be run again on a deck that already has words; seeded words go into a Literary collection. (`DemoSeed.run`)
 - **`-seedStress` creates a worst-case word for the detail page.** "incomprehensibilities" with three long definitions and examples, more synonyms and antonyms than fit, a long usage note and links to every other saved word; running it again resets it. (`StressSeed`)
@@ -30,6 +31,7 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **The searchpick demo puts the keyboard away before each pick.** A real tap on a suggestion dismisses the keyboard first, so the demo resigns first responder and waits 0.5 s; otherwise the filmed card forms over a keyboard a user would never see. (`DeckView.debugHooks`)
 - **`-breakUI` (or `-data demo|worst|empty|one|huge`) swaps the store for a worst-case fixture.** DEBUG only. A small Demo / Worst / Empty / One / 1,284 switch sits in the home-indicator strip (long-press hides it). Demo is the real store; every other set is a fresh in-memory store seeded by `BreakUIFixture`, so real words are never touched. The choice persists in UserDefaults and `-data` overrides it. In the worst set, `-demoWord X` makes X the first card. Launch with `-noBackfill`, so the backfill doesn't refetch fixture details. (`BreakUI`, `BreakUIFixture`, `BreakUIWords`, `VocabApp.root`)
 - **`-demoSection <id> [-demoEditMode]` opens the word page at a section.** Ids are meaning, usage, synonyms, antonyms and origin. `-demoEditMode` then turns on edit mode. Used with `-demo detail -demoWord X` to capture each section without touching the screen. (`WordDetailView.demoEdit`)
+- **`-demo shuffle` checks the shuffle key.** It shuffles up to 11 times and prints whether a word repeated and whether the deck order changed, then six quick presses, then opens the word list in the middle of a swap. Run it with `-uiTestStore -seedMany 12 -noBackfill`, so no real words are used. (`DeckView.debugHooks`)
 
 ## Consequences
 

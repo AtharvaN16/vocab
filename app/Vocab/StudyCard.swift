@@ -12,14 +12,9 @@ struct StudySession {
     var dropped = 0
     let returnIndex: Int
     var mode: StudyMode = .cards
+    var results: [QuizResult] = []
 
     var progress: Double { total == 0 ? 1 : 1 - Double(queue.count) / Double(total) }
-
-    static func queue(from words: [Word], all: Bool, now: Date = .now) -> [Word] {
-        words
-            .filter { all || $0.due <= now }
-            .sorted { $0.due < $1.due }
-    }
 }
 
 struct StudyCard: View {
@@ -39,11 +34,11 @@ struct StudyCard: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(flipped ? backLabel : word.text)
+        .accessibilityLabel(flipped ? backLabel : word.title)
     }
 
     private var front: some View {
-        CardTitle(text: word.text)
+        CardTitle(text: word.title)
             .multilineTextAlignment(.center)
             .padding(32)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -52,7 +47,7 @@ struct StudyCard: View {
 
     private var backLabel: String {
         let meaning = word.primaryDefinition
-        return [word.text, meaning].compactMap { $0 }.joined(separator: ". ")
+        return [word.title, meaning].compactMap { $0 }.joined(separator: ". ")
     }
 }
 

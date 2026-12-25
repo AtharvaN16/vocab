@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plus key pulse</title>
+<style>
+:root{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font-sans,-apple-system,BlinkMacSystemFont,sans-serif);color:var(--foreground,CanvasText);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--ring,currentColor);outline-offset:2px}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start;max-width:760px;margin:auto}
+#opts{display:flex;flex-direction:column;gap:2px}
+#opts button{text-align:left;padding:9px 14px;border-radius:12px;min-height:58px}
+#opts b{display:block;font-size:16px;font-weight:600}
+#opts span{display:block;font-size:14px;line-height:1.35;color:var(--muted-foreground,GrayText);margin-top:1px}
+#opts [aria-pressed=true]{background:var(--secondary,rgba(128,128,128,.22))}
+.play{display:flex;align-items:center;gap:12px;margin-top:18px}
+.play button{height:44px;width:84px;border-radius:22px;background:var(--secondary,rgba(128,128,128,.22));font-weight:600;font-size:15px;flex:none}
+.play output{font-size:14px;font-variant-numeric:tabular-nums;color:var(--muted-foreground,GrayText);margin-left:auto}
+input[type=range]{width:100%;height:32px;margin:8px 0 0;accent-color:var(--primary,currentColor);display:block}
+.marks{position:relative;height:34px;font-size:12px;color:var(--muted-foreground,GrayText);margin:0 8px}
+.marks i{position:absolute;padding-left:6px;font-style:normal;white-space:nowrap}
+.marks i:before{content:"";position:absolute;left:0;top:calc(-1*var(--u));width:2px;height:var(--u);background:currentColor}
+details{margin-top:10px;font-size:14px}summary{cursor:pointer;padding:8px 0;width:max-content;color:var(--muted-foreground,GrayText)}
+details label{display:flex;gap:10px;align-items:center;min-height:36px}details input[type=checkbox]{width:18px;height:18px}
+.wrap{width:300px;height:650px;position:relative;overflow:hidden;border-radius:42px;background:#0f0f0f}
+.ph{position:absolute;left:0;top:0;width:393px;height:852px;transform:scale(.7634);transform-origin:0 0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif}
+.ph>*{position:absolute}
+.isl{left:134px;top:11px;width:125px;height:37px;border-radius:19px;background:#000}
+.t{left:0;right:0;top:62px;height:48px;line-height:48px;text-align:center;font-size:24px;font-weight:700;color:#e0e0e0}
+.k{border-radius:50%;background:#2e2e2e;display:grid;place-items:center;color:#e0e0e0}
+.off{color:#424242}
+#halos,#key{left:325px;top:62px;width:48px;height:48px}
+#halos i{position:absolute;inset:0;border-radius:50%;background:#fff;opacity:0}
+#key{background:#e0e0e0;color:#0f0f0f}
+#dot{width:44px;height:44px;left:327px;top:64px;border-radius:50%;background:#8f8f8f;opacity:0}
+.card{left:24px;top:152px;width:345px;height:483px;border-radius:28px;background:#212121;padding:32px}
+.card h1{margin:0;font-size:44px;line-height:52px;font-weight:800;letter-spacing:-1.1px;color:#424242;white-space:nowrap}
+.card p{margin:14px 0 0;font-size:30px;line-height:36px;font-weight:600;letter-spacing:-.3px;color:#666}
+#mini{display:inline-block;vertical-align:-5px;width:30px;height:30px}
+svg.f{fill:currentColor;stroke:none}svg{display:block;stroke-linecap:round}svg:not(.f){fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:600px){#app{grid-template-columns:1fr;gap:20px}.wrap{margin:auto}}
+</style></head><body>
+<div id="app">
+<section>
+<div id="opts" role="group" aria-label="Pulse"></div>
+<div class="play"><button id="pp">Pause</button><output id="time"></output></div>
+<input id="scrub" type="range" min="0" max="3.4" step="0.01" value="0" aria-label="Time">
+<div class="marks" id="marks" aria-hidden="true"></div>
+<details><summary>More</summary>
+<label><input type="checkbox" id="slow">Quarter speed</label>
+<label><input type="checkbox" id="calm">Reduce Motion version</label></details>
+</section>
+<div class="wrap" role="img" aria-label="Empty deck with the plus key at the top right"><div class="ph">
+<div class="isl"></div>
+<div class="k" style="left:20px;top:62px;width:48px;height:48px"><svg class="f" width="36" height="36" viewBox="0 0 36 36"><g id="teeth"></g><path fill-rule="evenodd" d="M18 10a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 4.500a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7z"/></svg></div>
+<div class="t">All words</div>
+<div id="halos"><i></i><i></i></div>
+<div class="k" id="key"><svg width="20" height="20" viewBox="0 0 20 20" stroke-width="2.8"><path d="M10 1.400v17.200M1.400 10h17.200"/></svg></div>
+<div id="dot"></div>
+<div class="card"><h1>No words yet</h1><p>Tap add <svg id="mini" viewBox="0 0 30 30" stroke-width="2.800"><circle cx="15" cy="15" r="13" fill="#e0e0e0" stroke="none"/><path stroke="#212121" d="M15 9v12M9 15h12"/></svg> to search for a word.</p></div>
+<div class="k off" style="left:20px;top:746px;width:56px;height:56px"><svg class="f" width="42" height="42" viewBox="0 0 36 36"><rect x="8" y="9" width="14" height="19" rx="3.500" transform="rotate(-10 15 18)" opacity=".6"/><rect x="13" y="8" width="15" height="20" rx="3.500" stroke="#2e2e2e" stroke-width="2" transform="rotate(6 20 18)"/></svg></div>
+<div class="k off" style="left:132px;top:742px;width:128px;height:64px;border-radius:32px"><svg width="38" height="38" viewBox="0 0 24 24" stroke-width="2.600"><path d="M3 7h4l9 10h5M3 17h4l9-10h5M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></div>
+<div class="k off" style="left:317px;top:746px;width:56px;height:56px"><svg width="42" height="42" viewBox="0 0 36 36"><g transform="rotate(8 18 18)"><rect x="10" y="7.600" width="16" height="20.800" rx="3.700" fill="currentColor" stroke="none"/><path stroke="#2e2e2e" stroke-width="2.600" d="M15 14.900C15 13.100 16.300 12.100 18 12.100S21 13.200 21 14.800C21 17 18 17 18 19.300"/><circle cx="18" cy="23.300" r="1.600" fill="#2e2e2e" stroke="none"/></g></svg></div>
+</div></div>
+</div>
+<script>
+const $=s=>document.querySelector(s),LEN=3.4;
+teeth.innerHTML=[0,1,2,3,4,5].map(i=>`<rect x="14.4" y="7" width="7.2" height="8" rx="2.7" transform="rotate(${i*60} 18 18)"/>`).join('');
+function bez(x1,y1,x2,y2){const f=(a,b,u)=>3*a*u*(1-u)**2+3*b*u*u*(1-u)+u**3;return x=>{if(x<=0)return 0;if(x>=1)return 1;let l=0,h=1;for(let i=0;i<24;i++){const m=(l+h)/2;f(x1,x2,m)<x?l=m:h=m}return f(y1,y2,(l+h)/2)}}
+const out=bez(.23,1,.32,1),io=bez(.77,0,.175,1),seg=(t,a,b,e=out)=>e((t-a)/(b-a)),swell=(t,a,b)=>t<a||t>b?0:(1-Math.cos((t-a)/(b-a)*2*Math.PI))/2;
+const press=(t,a)=>seg(t,a,a+.2)-seg(t,a+.2,a+.5),wave=(t,a,d,reach,o)=>t<a||t>a+d?[1,0]:[1+reach*seg(t,a,a+d),o*(1-seg(t,a,a+d))];
+const O=[
+['Ripple','On your phone now. One tap, one wave.',[[0,'press'],[.2,'wave']],t=>({k:1-.1*press(t,0),h:[wave(t,.2,1,.8,.36)]})],
+['Double ripple','One tap, two waves. Stronger.',[[0,'press'],[.2,'waves']],t=>({k:1-.1*press(t,0),h:[wave(t,.2,1.1,.8,.36),wave(t,.5,1.2,.8,.3)]})],
+['Breathe','The key grows and settles. No wave.',[[0,'grow'],[.8,'settle']],t=>({k:1+.16*swell(t,0,1.6)})],
+['Halo','The key stays still. A soft disc swells behind it.',[[0,'swell'],[1,'fade']],t=>{const s=swell(t,0,2);return{h:[[1+.6*s,.3*s]]}}],
+['Finger','The dot from the lessons comes in and taps.',[[0,'dot in'],[.85,'tap']],t=>{const m=seg(t,.1,.85,io),p=press(t,.85),v=seg(t,0,.25)*(1-seg(t,1.15,1.45));return{k:1-.1*p,h:[wave(t,1.05,1,.8,.3)],d:[(1-m)*-70,(1-m)*110,1.1-.15*p,.55*v+.2*p*v]}}],
+['Echo','The plus in the text pulses, then the key answers.',[[0,'text'],[.5,'key']],t=>({m:1+.22*swell(t,0,.7),k:1-.1*press(t,.5),h:[wave(t,.7,1,.8,.36)]})]];
+let cur=0,t=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,last=0;
+const hs=[...document.querySelectorAll('#halos i')];
+function draw(){
+ let s=O[cur][3](t);if($('#calm').checked){const v=swell(t,0,1.6);s={h:[[1.8,.36*v]]}}
+ $('#key').style.transform=`scale(${s.k??1})`;$('#mini').style.transform=`scale(${s.m??1})`;
+ hs.forEach((e,i)=>{const [z,o]=s.h?.[i]??[1,0];e.style.transform=`scale(${z})`;e.style.opacity=o});
+ const d=s.d??[0,0,1,0];$('#dot').style.transform=`translate(${d[0]}px,${d[1]}px) scale(${d[2]})`;$('#dot').style.opacity=d[3];
+ $('#scrub').value=t;$('#time').textContent=t.toFixed(2)+' / '+LEN.toFixed(2)+' s';$('#pp').textContent=playing?'Pause':'Play'}
+function pick(i){cur=i;t=0;[...opts.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ marks.innerHTML=O[i][2].map(([a,n],j)=>`<i style="left:${a/LEN*100}%;top:${!j&&O[i][2][1][0]<.6?16:0}px;--u:${!j&&O[i][2][1][0]<.6?22:6}px">${n}</i>`).join('');draw()}
+const opts=$('#opts'),marks=$('#marks');
+opts.innerHTML=O.map(o=>`<button><b>${o[0]}</b><span>${o[1]}</span></button>`).join('');
+[...opts.children].forEach((b,i)=>b.onclick=()=>pick(i));
+$('#pp').onclick=()=>{playing=!playing;draw()};
+$('#scrub').oninput=e=>{playing=false;t=+e.target.value;draw()};
+$('#calm').onchange=draw;
+function tick(n){const dt=Math.min(.05,(n-last)/1000);last=n;if(playing){t=(t+dt*($('#slow').checked?.25:1))%LEN;draw()}requestAnimationFrame(tick)}
+pick(0);requestAnimationFrame(tick);
+</script></body></html>

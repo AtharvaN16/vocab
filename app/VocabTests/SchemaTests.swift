@@ -124,7 +124,9 @@ enum Legacy {
             a.mnemonic = "lamp"
             try context.save()
         }
+        #expect(VocabStore.isUnversioned(at: url))
         let context = ModelContext(try VocabStore.open(at: url))
+        #expect(!VocabStore.isUnversioned(at: url))
         let words = try context.fetch(FetchDescriptor<Word>(sortBy: [SortDescriptor(\.createdAt)]))
         #expect(words.map(\.text) == ["lambent", "tacit"])
         let a = try #require(words.first), b = try #require(words.last)
@@ -165,7 +167,9 @@ enum Legacy {
             a.reps = 2
             try context.save()
         }
+        #expect(!VocabStore.isUnversioned(at: url))
         let context = ModelContext(try VocabStore.open(at: url))
+        #expect(!VocabStore.isUnversioned(at: url))
         let words = try context.fetch(FetchDescriptor<Word>())
         #expect(words.map(\.text) == ["lambent"])
         #expect(words.first?.reps == 2)

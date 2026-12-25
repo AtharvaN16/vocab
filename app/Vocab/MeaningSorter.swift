@@ -14,8 +14,7 @@ enum MeaningSorter {
         set { UserDefaults.standard.set(newValue, forKey: pendingKey) }
     }
 
-    static func enqueue(_ text: String) {
-        let key = text.lowercased()
+    static func enqueue(_ key: String) {
         if !pending.contains(key) { pending.append(key) }
     }
 
@@ -24,7 +23,7 @@ enum MeaningSorter {
         running = true
         defer { running = false }
         if !UserDefaults.standard.bool(forKey: scannedKey) {
-            for w in words(context) where !(w.curated?.guessedExamples.isEmpty ?? true) { enqueue(w.text) }
+            for w in words(context) where !(w.curated?.guessedExamples.isEmpty ?? true) { enqueue(w.key) }
             UserDefaults.standard.set(true, forKey: scannedKey)
         }
         let choice = Engine(rawValue: UserDefaults.standard.string(forKey: "engine") ?? "") ?? .automatic
@@ -33,7 +32,7 @@ enum MeaningSorter {
         var spent = 0
         for key in pending {
             guard spent < budget else { return }
-            if key == skip?.lowercased() || open.contains(key) { continue }
+            if key == skip || open.contains(key) { continue }
             guard let word = find(key, context), let c = word.curated else { drop(key); continue }
             var answers: [UUID: UUID] = [:]
             for ex in c.guessedExamples where !tried.contains(ex.id) && spent < budget {
@@ -75,6 +74,6 @@ enum MeaningSorter {
     }
 
     private static func find(_ key: String, _ context: ModelContext) -> Word? {
-        words(context).first { $0.text.lowercased() == key && !$0.isDeleted }
+        words(context).first { $0.key == key && !$0.isDeleted }
     }
 }

@@ -20,6 +20,7 @@ final class OffsetProbe {
 final class CardDrag {
     private(set) var moving = false
     private(set) var raised = false
+    @ObservationIgnored private(set) var movingNow = false
     private var stored: CGSize = .zero
 
     var offset: CGSize {
@@ -28,6 +29,7 @@ final class CardDrag {
             guard newValue != stored else { return }
             stored = newValue
             let move = newValue != .zero
+            movingNow = move
             if move != moving { moving = move }
             let raise = newValue.height != 0
             if raise != raised { raised = raise }
@@ -90,7 +92,6 @@ struct ProbedOffset: ViewModifier, Animatable {
 struct SwipeCard<Content: View>: View {
     let drag: CardDrag
     var allowed: Set<SwipeDirection>
-    var flyOff: Set<SwipeDirection>
     var handOff: Set<SwipeDirection> = []
     var tilt = false
     var park: [SwipeDirection: CGFloat] = [:]
@@ -122,6 +123,9 @@ struct SwipeCard<Content: View>: View {
     @State private var holds = 0
     @State private var holding = false
     @State private var armed = false
+    @State private var turnArmed = false
+    @State private var caught = false
+    @State private var slop: CGFloat = 0
     @State private var arms = 0
     @State private var dragging = false
     @State private var sidelined = false
@@ -159,6 +163,7 @@ struct SwipeCard<Content: View>: View {
                     dragging = false
                     sidelined = false
                     resetTracking()
+                    if drag.offset.width != 0 { springHome(velocity: 0) }
                 }
         }
     }
@@ -175,7 +180,61 @@ struct SwipeCard<Content: View>: View {
         axis = nil
         grabBase = nil
         parkedBase = nil
+        turnArmed = false
+        caught = false
         setArmed(false)
+    }
+
+    private var shown: CGSize { (probe ?? ownProbe).value }
+
+    private func place(_ offset: CGSize) {
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) { drag.offset = offset }
+    }
+
+    private func catchReturning() {
+        guard !parked, abs(shown.width) > SwipeTurn.catchable else { return }
+        caught = true
+        place(CGSize(width: shown.width, height: 0))
+    }
+
+    private func turns(_ dir: SwipeDirection) -> Bool {
+        allowed.contains(dir) && handOff.contains(dir)
+    }
+
+    private func turnDrag(_ x: CGFloat, width: CGFloat) {
+        let base = grabBase?.width ?? 0
+        let pull = base + x - slop
+        let free = turns(direction(.horizontal, pull))
+        let on = free && SwipeTurn.past(base + x, width: width, armed: turnArmed)
+        if on != turnArmed {
+            turnArmed = on
+            if on { commits += 1 }
+        }
+        place(CGSize(width: free ? pull : rubberBand(pull, limit: width * 0.6), height: 0))
+    }
+
+    private func endTurn(_ x: CGFloat, velocity: CGFloat, width: CGFloat) {
+        let reach = (grabBase?.width ?? 0) + x
+        let dir = direction(.horizontal, reach)
+        let felt = turnArmed
+        turnArmed = false
+        grabBase = nil
+        guard turns(dir), let onHandOff,
+              SwipeTurn.commits(reach, velocity: velocity, width: width, armed: felt) else {
+            springHome(velocity: velocity)
+            return
+        }
+        if !felt { commits += 1 }
+        onHandOff(dir, velocity)
+    }
+
+    private func springHome(velocity: CGFloat) {
+        withAnimation(.interpolatingSpring(duration: 0.3, bounce: reduceMotion ? 0 : 0.2,
+                                           initialVelocity: relative(velocity, from: drag.offset.width, to: 0))) {
+            drag.offset = .zero
+        }
     }
 
     private func direction(_ axis: Axis, _ value: CGFloat) -> SwipeDirection {
@@ -186,7 +245,8 @@ struct SwipeCard<Content: View>: View {
         DragGesture(minimumDistance: onTap == nil ? 8 : 0, coordinateSpace: onLift == nil ? .local : .global)
             .updating($touching) { _, state, _ in state = true }
             .onChanged { value in
-                if !dragging {
+                let began = !dragging
+                if began {
                     dragging = true
                     onTouch?()
                 }
@@ -196,20 +256,20 @@ struct SwipeCard<Content: View>: View {
                 }
                 let t = value.translation
                 if held { return }
+                if began { catchReturning() }
                 if parked {
                     if parkedBase == nil {
                         guard hypot(t.width, t.height) >= 8 else { return }
-                        parkedBase = (probe ?? ownProbe).value
+                        parkedBase = shown
                     }
                     guard let base = parkedBase else { return }
                     let dy = t.height
                     let y = dy < 0 ? base.height + rubberBand(dy, limit: size.height * 0.3) : min(0, base.height + dy)
-                    var tx = Transaction()
-                    tx.disablesAnimations = true
-                    withTransaction(tx) { drag.offset = CGSize(width: 0, height: y) }
+                    place(CGSize(width: 0, height: y))
                     return
                 }
                 if axis == nil && hypot(t.width, t.height) < 8 {
+                    if caught { return }
                     if onTap != nil { pressed = true }
                     if let onLongPress, holdTask == nil {
                         withAnimation(.linear(duration: holdDuration)) { holding = true }
@@ -228,17 +288,23 @@ struct SwipeCard<Content: View>: View {
                 cancelHold()
                 if pressed { pressed = false }
                 if axis == nil {
-                    axis = abs(t.height) > abs(t.width) * 1.5 ? .vertical : .horizontal
-                    grabBase = (probe ?? ownProbe).value
+                    let from = shown
+                    let sideways = abs(from.width) > SwipeTurn.sideways
+                    axis = !sideways && abs(t.height) > abs(t.width) * 1.5 ? .vertical : .horizontal
+                    slop = max(-SwipeTurn.slop, min(SwipeTurn.slop, t.width))
+                    let free = turns(direction(.horizontal, from.width))
+                    grabBase = CGSize(width: free ? from.width : unbanded(from.width, limit: size.width * 0.6),
+                                      height: from.height)
                 }
-                guard let axis else { return }
-                let raw = axis == .horizontal ? t.width : t.height
-                let limit = axis == .horizontal ? size.width : size.height
-                let dir = direction(axis, raw)
+                if axis == .horizontal {
+                    turnDrag(t.width, width: size.width)
+                    return
+                }
+                let raw = t.height
+                let limit = size.height
+                let dir = direction(.vertical, raw)
                 let tracked: CGFloat
-                if allowed.contains(dir), flyOff.contains(dir) || handOff.contains(dir) {
-                    tracked = raw
-                } else if allowed.contains(dir), let stop = park[dir] {
+                if allowed.contains(dir), let stop = park[dir] {
                     tracked = resisted(raw, stop: stop)
                 } else if liftAt != nil, dir == .down {
                     tracked = CardSlide.pull(raw, limit: limit * 0.6)
@@ -250,9 +316,8 @@ struct SwipeCard<Content: View>: View {
                     return
                 }
                 if armHaptic.contains(dir), allowed.contains(dir) {
-                    let threshold = axis == .horizontal ? size.width * 0.35 : dir == .down ? downArm : 110
-                    let straight = axis == .horizontal || abs(t.height) > abs(t.width)
-                    setArmed(straight && abs(raw) > (armed ? threshold - 15 : threshold))
+                    let threshold = dir == .down ? downArm : 110
+                    setArmed(abs(t.height) > abs(t.width) && abs(raw) > (armed ? threshold - 15 : threshold))
                 } else {
                     setArmed(false)
                 }
@@ -262,13 +327,7 @@ struct SwipeCard<Content: View>: View {
                 } else if dwellTask != nil || charging {
                     cancelDwell()
                 }
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                let base = grabBase ?? .zero
-                withTransaction(tx) {
-                    drag.offset = axis == .horizontal ? CGSize(width: base.width + tracked, height: 0)
-                                                 : CGSize(width: 0, height: base.height + tracked)
-                }
+                place(CGSize(width: 0, height: (grabBase?.height ?? 0) + tracked))
             }
             .onEnded { value in
                 dragging = false
@@ -281,6 +340,8 @@ struct SwipeCard<Content: View>: View {
                 pressed = false
                 cancelHold()
                 let wasArmed = armed
+                let wasCaught = caught
+                caught = false
                 defer { setArmed(false) }
                 if held { held = false; axis = nil; return }
                 if lifted {
@@ -288,9 +349,7 @@ struct SwipeCard<Content: View>: View {
                     axis = nil
                     grabBase = nil
                     onLift?(.ended(value.location, velocity: value.velocity))
-                    var still = Transaction()
-                    still.disablesAnimations = true
-                    withTransaction(still) { drag.offset = .zero }
+                    place(.zero)
                     return
                 }
                 if parked {
@@ -313,52 +372,40 @@ struct SwipeCard<Content: View>: View {
                 }
                 guard let axis else {
                     let t = value.translation
-                    if hypot(t.width, t.height) < 8 { onTap?() }
+                    if wasCaught { springHome(velocity: 0) } else if hypot(t.width, t.height) < 8 { onTap?() }
                     return
                 }
                 self.axis = nil
+                if axis == .horizontal {
+                    endTurn(value.translation.width, velocity: value.velocity.width, width: size.width)
+                    return
+                }
                 grabBase = nil
-                let raw = axis == .horizontal ? value.translation.width : value.translation.height
-                let velocity = axis == .horizontal ? value.velocity.width : value.velocity.height
-                let current = axis == .horizontal ? drag.offset.width : drag.offset.height
-                let dir = direction(axis, raw)
-                let parks = allowed.contains(dir) && !flyOff.contains(dir) && park[dir] != nil
-                let threshold = axis == .horizontal ? size.width * 0.35 : parks ? parkThreshold : dir == .down ? downArm : 110
+                let raw = value.translation.height
+                let velocity = value.velocity.height
+                let current = drag.offset.height
+                let dir = direction(.vertical, raw)
+                let parks = allowed.contains(dir) && park[dir] != nil
+                let threshold = parks ? parkThreshold : dir == .down ? downArm : 110
                 var cardVelocity = velocity
-                if allowed.contains(dir), !flyOff.contains(dir), let stop = park[dir] {
+                if allowed.contains(dir), let stop = park[dir] {
                     cardVelocity *= resistedSlope(raw, stop: stop)
                 } else if liftAt != nil, dir == .down {
                     cardVelocity *= CardSlide.pullSlope(raw, limit: size.height * 0.6)
                 }
                 let flicked = abs(velocity) > (parks ? parkFlick : 700) && velocity.sign == raw.sign
-                let straight = axis == .horizontal
-                    || abs(value.translation.height) > abs(value.translation.width)
+                let straight = abs(value.translation.height) > abs(value.translation.width)
                 let flickedBack = abs(velocity) > 700 && velocity.sign != raw.sign
                 let committed = allowed.contains(dir) && straight
                     && (abs(raw) > threshold || flicked || (wasArmed && !flickedBack))
 
-                if committed, handOff.contains(dir), let onHandOff {
-                    commits += 1
-                    onHandOff(dir, velocity)
-                } else if committed && flyOff.contains(dir) {
-                    let distance = axis == .horizontal ? size.width * 1.4 : size.height * 1.2
-                    let target = raw < 0 ? -distance : distance
-                    let target2D = axis == .horizontal ? CGSize(width: target, height: 0) : CGSize(width: 0, height: target)
-                    commits += 1
-                    withAnimation(.interpolatingSpring(duration: 0.35, bounce: 0,
-                                                       initialVelocity: relative(velocity, from: current, to: target)),
-                                  completionCriteria: .logicallyComplete) {
-                        drag.offset = target2D
-                    } completion: {
-                        onSwipe(dir)
-                    }
-                } else if committed, let stop = park[dir] {
+                if committed, let stop = park[dir] {
                     let target = raw < 0 ? -stop : stop
                     if !(quietPark.contains(dir) && abs(raw) > threshold) { commits += 1 }
                     onSwipe(dir)
                     withAnimation(.interpolatingSpring(duration: 0.45, bounce: 0,
                                                        initialVelocity: relative(cardVelocity, from: current, to: target))) {
-                        drag.offset = axis == .horizontal ? CGSize(width: target, height: 0) : CGSize(width: 0, height: target)
+                        drag.offset = CGSize(width: 0, height: target)
                     }
                 } else {
                     if committed {
@@ -436,16 +483,11 @@ struct SwipeCard<Content: View>: View {
         let sign: CGFloat = x < 0 ? -1 : 1
         return sign * (1 - 1 / (abs(x) * 0.55 / limit + 1)) * limit
     }
-}
 
-extension View {
-    func underCard(_ revealed: CGFloat, simple: Bool = false) -> some View {
-        let p = min(1, max(0, revealed))
-        let radius = simple ? 0 : 4 * (1 - p)
-        return blur(radius: radius < 0.1 ? 0 : radius)
-            .modifier(Veil(amount: Veil.amount(revealed: p)))
-            .opacity(p <= 0 ? 0 : 1)
-            .scaleEffect(0.94 + 0.06 * p)
+    private func unbanded(_ x: CGFloat, limit: CGFloat) -> CGFloat {
+        let sign: CGFloat = x < 0 ? -1 : 1
+        let near = min(abs(x) / limit, 0.95)
+        return sign * (1 / (1 - near) - 1) * limit / 0.55
     }
 }
 
@@ -453,11 +495,6 @@ struct Veil: ViewModifier, Animatable {
     var amount: CGFloat
 
     static let receded: CGFloat = 0.4
-
-    static func amount(revealed: CGFloat) -> CGFloat {
-        let covered = 1 - min(1, max(0, revealed))
-        return receded * covered * covered
-    }
 
     var animatableData: CGFloat {
         get { amount }

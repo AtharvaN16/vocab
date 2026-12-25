@@ -6,9 +6,9 @@ Rules marked **(checked)** are enforced by `python3 scripts/design_check.py` in 
 
 ## Surfaces
 
-- **Surfaces separate by a grey fill step from `Theme`, never by a drop shadow or a stroke.** Raised keys keep only a faint shadow. The only strokes are `Theme.outline` on unsaved-word and AI-suggestion pills, and the faint hairline on the island search box.
+- **Surfaces separate by a grey fill step from `Theme`, never by a drop shadow or a stroke.** Raised keys keep only a faint shadow. Exception: word cards (deck, word page, search sheet) also cast a soft dark shadow, on top of the grey step. The only strokes are `Theme.outline` on unsaved-word and AI-suggestion pills, the faint hairline on the island search box, and the white ring on every flag.
   Why: the user doesn't like drop shadows, and outlines read as UI-kit chrome.
-  <!-- 2026-11-20: "I don't like drop shadows particularly"; 2026-11-24: "reduce the drop shadow intensity from the raised buttons"; 2026-12-03: "Remove the stroked frame you have put around the motifs"; 2026-12-07/08: "remove stroke"; island surface "Black with a full hairline: 👎" -->
+  <!-- 2026-12-24, search sheet card: "give it a drop shadow because we are using drop shadow in a lot of places"; 2026-11-20: "I don't like drop shadows particularly"; 2026-11-24: "reduce the drop shadow intensity from the raised buttons"; 2026-12-03: "Remove the stroked frame you have put around the motifs"; 2026-12-07/08: "remove stroke"; island surface "Black with a full hairline: 👎"; 2026-12-25, flags: "give these flags like a white stroke" -->
 
 - **Buttons and pills are opaque, solid fills: nothing behind them shows through, and no gradients.** Tints go through `Theme.solidTint(_:opacity:darkOpacity:)`, never a raw `.opacity()` fill.
   Why: a translucent fill shifts with whatever moves behind it (a card, the fog), and a gradient on a control reads as a defect.
@@ -26,7 +26,7 @@ Rules marked **(checked)** are enforced by `python3 scripts/design_check.py` in 
   Why: keys attached to a card echo the card's shape; everywhere else a capsule is the button shape.
   <!-- 2026-11-20: "make all the rectangualr buttons rounded pill in the app"; "use rounded rectangle to mirror the corners of the card"; 2026-11-21: "keep the bookmark and delete in card button roundd rectangle" -->
 
-- **Icons are filled: the `.fill` SF Symbol wherever one exists, and the app's own glyphs (bookmark, pencil, trash) drawn solid through `FilledIcon`. Line-only symbols (X, chevrons, plus, pencil, search) use `Theme.glyphWeight` (heavy) so they sit at the same visual weight.** The outline circle of an unselected check stays an outline, because it shows state.
+- **Icons are filled: the `.fill` SF Symbol wherever one exists, and the app's own glyphs (bookmark, pencil) drawn solid through `FilledIcon`. Line-only symbols (X, chevrons, plus, pencil, search) use `Theme.glyphWeight` (heavy) so they sit at the same visual weight.** The outline circle of an unselected check stays an outline, because it shows state.
   Why: mixing filled and stroked icons looks inconsistent; the chunky filled set reads friendlier (Sudoku language study, docs/explorations/sudoku-parts.html).
   <!-- 2026-11-23: "the words icon is just stroke whereas the hearts icon is filled. So we will just use stroke icons instead of filled"; "Use a filled icon for the pronunciation speaker"; 2026-12-20 reversed: "I think we need fill icons" -->
 

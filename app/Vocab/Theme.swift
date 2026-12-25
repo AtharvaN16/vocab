@@ -5,17 +5,28 @@ enum Theme {
     nonisolated private static let pageGrey: CGFloat = 0.06
     nonisolated static let cardGrey: CGFloat = 0.13
     nonisolated static let controlGrey: CGFloat = 0.18
+    nonisolated static let sheetCardGrey: CGFloat = 0.22
     static let page = grey(pageGrey)
-    static let wordPage = grey(0.08)
+    nonisolated static let wordPageGrey: CGFloat = 0.08
+    nonisolated static let tabPageGrey: CGFloat = 0.098
+    nonisolated static let tabCardGrey: CGFloat = 0.149
+    nonisolated static let tileGrey: CGFloat = 0.20
+    static let tabCard = grey(tabCardGrey)
+    nonisolated static let tile = grey(tileGrey)
+    static let tileFill = grey(0.36)
     static let card = grey(cardGrey)
     static let control = grey(controlGrey)
+    static let keyWell = grey(0.80)
+    static let keyInk2 = grey(0.305)
+    static let toastInk2 = grey(0.36)
     static let outline = grey(0.18)
     static let quietControl = grey(0.15)
     static let sheet = grey(0.13)
     static let row = grey(0.18)
     static let highlight = grey(0.23)
-    static let stackNear = grey(0.105)
-    static let stackFar = grey(0.085)
+    static let stackNear = grey(0.13)
+    static let stackFar = grey(0.11)
+    static let stackTray = grey(0.105)
     static let cardControl = grey(0.24)
     static let cardOutline = grey(0.271)
     static let islandInk = grey(0.9)
@@ -48,6 +59,7 @@ enum Theme {
     static let quizRightInk = Color(uiColor: .systemGreen)
     static let quizWrong = Color(uiColor: hex(0x3C2220))
     static let quizWrongInk = Color(uiColor: .systemRed)
+    static let quizMeaning = Color(uiColor: hex(0xC4EBCF))
 
     nonisolated static let aiGlowHex: (hi: UInt32, mid: UInt32, low: UInt32) = (0xE0DBF0, 0xA89ACC, 0x8677B4)
 
@@ -71,16 +83,21 @@ enum Theme {
     static let wordTracking: CGFloat = -1.1
     static let cardWordMinScale: CGFloat = 32.0 / 44.0
     static let cardDefinitionSize: CGFloat = 30
-    static let definitionTracking: CGFloat = -0.3
+    nonisolated static let definitionTracking: CGFloat = -0.3
     static let cardDefinitionMinScale: CGFloat = 22.0 / 30.0
     static let detailWordSize: CGFloat = 40
     static let detailWordFont = Font.system(size: detailWordSize, weight: titleWeight)
     static let detailLabelFont = Font.system(size: 26, weight: .semibold)
     static let detailDefinitionFont = Font.system(size: 22, weight: .medium)
+    static let exampleLatinFont = Font.system(size: 17)
+    static let sheetMeaningFont = Font.system(size: 28, weight: .semibold)
+    static let sheetMeaningSize: CGFloat = 28
+    static let sheetMeaningSpacing: CGFloat = 2.6
+    static let sheetOriginSpacing: CGFloat = 6.6
     static let labelFont = Font.system(size: 13, weight: .medium)
     static let pillFont = Font.system(size: 18, weight: .semibold)
 
-    static let cardShape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+    nonisolated static let cardShape = RoundedRectangle(cornerRadius: 28, style: .continuous)
     static let actionShape = Capsule()
     static let cardActionShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
 
@@ -253,19 +270,19 @@ enum Speaker {
         return d
     }()
 
-    private static func voice(for accent: SpeechAccent) -> AVSpeechSynthesisVoice? {
+    private static func voice(for region: String) -> AVSpeechSynthesisVoice? {
         let better = AVSpeechSynthesisVoice.speechVoices()
             .filter {
-                $0.language == accent.language && !$0.voiceTraits.contains(.isNoveltyVoice)
+                $0.language == region && !$0.voiceTraits.contains(.isNoveltyVoice)
                     && $0.quality.rawValue > AVSpeechSynthesisVoiceQuality.default.rawValue
             }
             .max { $0.quality.rawValue < $1.quality.rawValue }
-        return better ?? AVSpeechSynthesisVoice(language: accent.language)
+        return better ?? AVSpeechSynthesisVoice(language: region)
     }
 
-    static func say(_ text: String, onStart: (() -> Void)? = nil, onFinish: (() -> Void)? = nil) {
+    static func say(_ text: String, in language: Language = .english, onStart: (() -> Void)? = nil, onFinish: (() -> Void)? = nil) {
         let u = AVSpeechUtterance(string: text)
-        u.voice = voice(for: SpeechAccent.current)
+        u.voice = voice(for: language.isForeign ? language.region : SpeechAccent.current.language)
         synth.stopSpeaking(at: .immediate)
         if delegate.current != nil {
             delegate.current = nil
@@ -296,7 +313,7 @@ private struct CardShadeRim: View {
     var body: some View { Theme.cardShape.strokeBorder(.white.opacity(0.07 * shade), lineWidth: 1) }
 }
 
-struct CardFace: View {
+struct CardFace: View, Equatable {
     private let word: Word?
     private let title: String
     private let definition: String?
@@ -311,17 +328,38 @@ struct CardFace: View {
     private let alsoMeans: [String]
     private let moreCount: Int
     private let searched: String?
+    private let definitions: [String]
+    private let definitionInk: Color
+    private let page: Double
+    private let track: PageTrack?
+    private let linksRoot: Bool
+    private let language: Language
     @State private var titleWidth: CGFloat = 0
     @State private var heartTop: CGFloat = .infinity
     @State private var letteredFit: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cardShaded) private var shaded
     @Environment(\.cardInkLight) private var inkLight
+    @Environment(\.cardFacePart) private var part
+    @Environment(\.cardTitleHint) private var titleHint
+
+    private var titleSpan: CGFloat { titleWidth > 0 ? titleWidth : titleHint }
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.word === b.word && a.title == b.title && a.definition == b.definition && a.definitionIn == b.definitionIn
+            && a.heartHeld == b.heartHeld && a.heartArriving == b.heartArriving && a.favorited == b.favorited
+            && a.light == b.light && a.surface == b.surface && a.loading == b.loading && a.alsoMeans == b.alsoMeans
+            && a.moreCount == b.moreCount && a.searched == b.searched && a.definitions == b.definitions
+            && a.definitionInk == b.definitionInk && a.page == b.page && a.track === b.track
+            && a.linksRoot == b.linksRoot && a.language == b.language
+    }
 
     private static let space = "cardFace"
     private static let heartSize: CGFloat = 44
     private static let heartInset: CGFloat = 28
     private static var heartFromFoot: CGFloat { heartInset + heartSize }
+    private static let flagSize: CGFloat = 37.4
+    private static let flagInset: CGFloat = 30.7
 
     init(word: Word, heartHeld: Bool = false, heartArriving: Bool = false, lit: Bool = true, surface: Bool = true) {
         self.word = word
@@ -337,13 +375,23 @@ struct CardFace: View {
         alsoMeans = []
         moreCount = 0
         searched = nil
+        definitions = []
+        definitionInk = .ink3
+        page = 0
+        track = nil
+        linksRoot = false
+        language = word.language
     }
 
     init(title: String, definition: String?, definitionIn: Double = 1,
          loading: Double = 0, alsoMeans: [String] = [], moreCount: Int = 0, searched: String? = nil,
-         restingLight: Bool = false, surface: Bool = true,
-         favorited: Bool = false, heartHeld: Bool = false, heartArriving: Bool = false) {
+         restingLight: Bool = false, surface: Bool = true, linksRoot: Bool = false,
+         favorited: Bool = false, heartHeld: Bool = false, heartArriving: Bool = false,
+         definitions: [String] = [], definitionInk: Color = .ink3, page: Double = 0, track: PageTrack? = nil,
+         language: Language = .english) {
         word = nil
+        self.linksRoot = linksRoot
+        self.language = language
         self.surface = surface
         self.title = title
         self.definition = definition
@@ -356,13 +404,17 @@ struct CardFace: View {
         self.alsoMeans = alsoMeans
         self.moreCount = moreCount
         self.searched = searched
+        self.definitions = definitions
+        self.definitionInk = definitionInk
+        self.page = page
+        self.track = track
     }
 
     var body: some View {
-        let text = word?.text ?? title
+        let text = word?.title ?? title
         let meaning = word.map { $0.primaryDefinition } ?? definition
         let favorite = word?.collections.contains { $0.isFavorites } ?? favorited
-        let wordScale = CardTitle.scale(for: text, width: titleWidth)
+        let wordScale = CardTitle.scale(for: text, width: titleSpan)
         let definitionSize = max(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale, Theme.cardDefinitionSize * wordScale)
         let letteredMode = meaning != nil && !alsoMeans.isEmpty
         let fit = letteredMode ? letteredFit : nil
@@ -370,6 +422,7 @@ struct CardFace: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 14) {
                 wordTitle(text, scale: wordScale, factor: fitScale / wordScale)
+                    .opacity(part.title)
                 if let meaning, letteredMode {
                     Group {
                         if let fit, fit > 0 {
@@ -388,13 +441,22 @@ struct CardFace: View {
                                 .opacity(loading)
                                 .transition(.opacity)
                         }
-                        if let meaning {
+                        if definitions.count > 1 {
+                            ZStack(alignment: .topLeading) {
+                                ForEach(definitions.indices, id: \.self) { i in
+                                    single(definitions[i], size: definitionSize)
+                                        .modifier(SlidingPage(page: page, index: i, count: definitions.count, track: track))
+                                }
+                            }
+                            .modifier(Arriving(on: definitionIn))
+                        } else if let meaning {
                             single(meaning, size: definitionSize)
                                 .modifier(Arriving(on: definitionIn))
                                 .transition(.opacity)
                         }
                     }
-                    .modifier(HeartRoom(heartTop: word != nil || favorite ? heartTop : nil))
+                    .modifier(HeartRoom(heartTop: word != nil || favorite || language.isForeign ? heartTop : nil))
+                    .opacity(part.meaning)
                     .onGeometryChange(for: CGFloat.self) { g in
                         (g.bounds(of: .named(Self.space))?.maxY ?? 0) - Self.heartFromFoot
                     } action: { y in
@@ -405,6 +467,7 @@ struct CardFace: View {
                         .font(.system(size: definitionSize, weight: .semibold))
                         .tracking(Theme.definitionTracking)
                         .foregroundStyle(.ink4)
+                        .opacity(part.meaning)
                 }
             }
             .frame(maxHeight: letteredMode ? .infinity : nil, alignment: .topLeading)
@@ -456,8 +519,19 @@ struct CardFace: View {
                         $0.opacity(shaded || inkLight ? 0 : 1)
                     }
                     .padding(Self.heartInset)
+                    .opacity(part.marks)
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))
                     .accessibilityLabel("Favorited")
+            }
+        }
+        .overlay(alignment: .bottomLeading) {
+            if language.isForeign {
+                FlagMark(language: language, size: Self.flagSize)
+                    .animation(shaded || inkLight ? .easeInOut(duration: 0.3) : .strongEaseOut(0.2)) {
+                        $0.opacity(shaded || inkLight ? 0 : 1)
+                    }
+                    .padding(Self.flagInset)
+                    .opacity(part.marks)
             }
         }
     }
@@ -469,7 +543,7 @@ struct CardFace: View {
             .id(text)
             .transition(.opacity)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w in
-                if abs(w - titleWidth) > 0.5 { titleWidth = w }
+                if abs(w - titleSpan) > 0.5 { titleWidth = w }
             }
             .padding(.bottom, 6)
     }
@@ -495,11 +569,22 @@ struct CardFace: View {
     }
 
     private func single(_ meaning: String, size: CGFloat) -> some View {
-        Text(meaning.capitalizedFirst)
+        Text(linked(meaning.capitalizedFirst))
+            .tint(.ink)
             .font(.system(size: size, weight: .semibold))
             .tracking(Theme.definitionTracking)
-            .foregroundStyle(.ink3)
+            .foregroundStyle(definitionInk)
             .minimumScaleFactor(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale / size)
+    }
+
+    private func linked(_ meaning: String) -> AttributedString {
+        var text = AttributedString(meaning)
+        guard linksRoot, let found = RootWord.find(in: meaning, headword: title),
+              let range = Range(found, in: text), let url = RootWord.url(for: String(meaning[found]).lowercased())
+        else { return text }
+        text[range].link = url
+        text[range].underlineStyle = Text.LineStyle(pattern: .solid, color: .ink4)
+        return text
     }
 
     private static func listSizes(wordScale: CGFloat) -> [CGFloat] {
@@ -610,6 +695,43 @@ private struct Arriving: ViewModifier {
     }
 }
 
+final class PageTrack {
+    var page = 0.0
+}
+
+private struct SlidingPage: ViewModifier, Animatable {
+    var page: Double
+    let index: Int
+    let count: Int
+    let track: PageTrack?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var animatableData: Double {
+        get { page }
+        set { page = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        track?.page = page
+        let half = Double(count) / 2
+        let away = (Double(index) - page + half).wrapped(in: Double(count)) - half
+        let u = min(1, max(0, (abs(away) - 0.05) / 0.73))
+        let shown = 1 - u * u * (3 - 2 * u)
+        return content
+            .opacity(shown)
+            .blur(radius: reduceMotion || shown == 0 ? 0 : 6 * (1 - shown))
+            .offset(x: reduceMotion ? 0 : 60 * away)
+            .allowsHitTesting(abs(away) < 0.5)
+    }
+}
+
+extension Double {
+    func wrapped(in n: Double) -> Double {
+        let r = truncatingRemainder(dividingBy: n)
+        return r < 0 ? r + n : r
+    }
+}
+
 private struct EasedCardTitle: View, Animatable {
     let text: String
     let scale: CGFloat
@@ -640,6 +762,15 @@ struct CardTitle: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w in
                 if scale == nil, abs(w - width) > 0.5 { width = w }
             }
+    }
+
+    static func oneLineSize(for text: String, width: CGFloat) -> CGFloat? {
+        guard width > 0 else { return nil }
+        let s = scale(for: text, width: width)
+        let font = UIFont.systemFont(ofSize: Theme.cardWordSize, weight: Theme.titleUIWeight)
+        let attrs: [NSAttributedString.Key: Any] = [.font: font, .kern: Theme.wordTracking]
+        let whole = (text.capitalizedFirst as NSString).size(withAttributes: attrs).width
+        return whole * s <= width - 2 ? Theme.cardWordSize * s : nil
     }
 
     static func scale(for text: String, width: CGFloat) -> CGFloat {

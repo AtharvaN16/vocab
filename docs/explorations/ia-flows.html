@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flows: today and proposed</title>
+<style>
+:root{color-scheme:dark;--ink:#fff;--i2:rgba(255,255,255,.8);--i3:rgba(255,255,255,.56);--i4:rgba(255,255,255,.36);--i5:rgba(255,255,255,.22);--page:#0f0f0f;--card:#212121;--ctl:#2e2e2e}
+*{box-sizing:border-box}
+body{margin:0;background:#1b1b1d;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,[data-hot]:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#app{display:grid;grid-template-columns:196px 1fr;gap:28px;padding:20px 24px;max-width:1240px;margin:auto}
+nav{display:flex;flex-direction:column;gap:4px;align-items:stretch}
+nav button{text-align:left;padding:11px 14px;border-radius:12px;font-size:15px;font-weight:600;color:var(--i3)}
+nav button[aria-pressed=true]{background:#333336;color:#fff}
+#pair{display:grid;grid-template-columns:1fr 1fr;gap:28px;max-width:860px;width:100%;margin:auto}
+.side{min-width:0;display:flex;flex-direction:column;align-items:center}
+.side h2{margin:0 0 10px;font-size:17px;font-weight:700}
+.wrap{position:relative;overflow:hidden;background:#000;flex:none}
+.ph{position:absolute;left:0;top:0;width:393px;height:852px;transform-origin:0 0;background:var(--page);overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif}
+.cap{margin:12px 0 8px;font-size:15px;line-height:1.4;text-align:center;min-height:63px;max-width:340px;color:var(--i2)}
+.ctl{display:flex;align-items:center;gap:14px;font-size:14px;color:var(--i3);font-variant-numeric:tabular-nums}
+.ctl button{height:44px;padding:0 18px;border-radius:22px;background:#333336;font-weight:600;color:#fff}
+.ctl button:disabled{color:var(--i5);cursor:default}
+@media(max-width:860px){#app{grid-template-columns:1fr;gap:16px;padding:8px}nav{flex-direction:row;flex-wrap:wrap}#pair{gap:12px}.cap{font-size:14px;min-height:80px}.ctl{gap:8px}.ctl button{padding:0 14px}}
+/* shown inside the chat */
+.in body{background:none;color:var(--foreground)}.in #app{padding:0}.in .cap,.in .ctl,.in nav button{color:var(--muted-foreground)}
+.in nav button[aria-pressed=true],.in .ctl button{background:var(--secondary);color:var(--foreground)}.in .ctl button:disabled{opacity:.4}
+/* phone parts */
+.ph *{position:absolute}.ph span,.ph b,.ph i,.ph svg,.ph svg *{position:static}
+.isl{left:134px;top:11px;width:125px;height:37px;border-radius:19px;background:#000;z-index:5}
+.t{left:72px;right:72px;top:62px;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:24px;font-weight:700;white-space:nowrap}
+.k{width:48px;height:48px;border-radius:50%;background:var(--ctl);display:grid;place-items:center}
+.k.w,.k.w svg{background:#fff;color:#000}.k.big{width:56px;height:56px}
+svg{fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.c{border-radius:28px;background:var(--card);left:24px;width:345px;height:483px;top:152px}
+.c .w{left:32px;right:24px;top:32px;font-size:44px;font-weight:800;letter-spacing:-.8px;line-height:1.05}
+.c .d{left:32px;right:28px;top:92px;font-size:30px;font-weight:600;letter-spacing:-.4px;line-height:1.18;color:rgba(255,255,255,.65)}
+.c .d.two{top:138px}
+.fl{border-radius:50%;overflow:hidden;display:block}
+.ph .fl{position:absolute}.ph span.in{position:static;display:inline-block;flex:none}
+.pile1{left:40px;top:160px;width:313px;height:487px;border-radius:28px;background:#1a1a1a}
+.sh{left:132px;top:742px;width:128px;height:64px;border-radius:32px;background:var(--ctl);display:grid;place-items:center}
+.row{left:24px;right:24px;height:44px;display:flex;align-items:center;gap:10px;font-size:22px;font-weight:600;color:var(--i4)}
+.row.on{color:#fff}
+.toast{left:16px;right:16px;margin:auto;width:max-content;top:58px;height:46px;border-radius:16px;background:#fff;color:#0f0f0f;padding:0 18px;display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600;z-index:9}
+.toast b{font-weight:600;color:#575757;padding-left:8px}
+.pan{left:8px;right:8px;top:8px;height:452px;border-radius:44px 44px 32px 32px;background:#000}
+.tab{height:48px;top:52px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:19px;font-weight:600;color:var(--i5);width:140px}
+.tab.on{background:var(--ctl);color:#fff}
+.box{left:8px;right:8px;background:var(--card);border-radius:24px}
+.q{left:26px;top:28px;font-size:30px;font-weight:700;white-space:nowrap}
+.lab{left:26px;top:18px;font-size:15px;font-weight:600;color:var(--i3);display:flex;gap:8px;align-items:center;height:26px}
+.kb{left:0;right:0;bottom:0;height:300px;background:#262628;display:grid;place-items:center;color:var(--i5);font-size:15px}
+.fog{inset:0;background:rgba(15,15,15,.9)}
+.sheet{left:8px;right:8px;bottom:8px;height:634px;border-radius:32px;background:var(--card)}
+.cap2{height:52px;border-radius:26px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;font-weight:600;background:var(--ctl)}
+.cap2.w{background:#fff;color:#000}.cap2.off{color:var(--i3)}
+.tile{left:24px;right:24px;border-radius:24px;background:#1b1b1b;height:98px}
+.tile .n{left:20px;top:0;bottom:0;display:flex;align-items:center;gap:10px;font-size:20px;font-weight:600}.tile .n i{font-style:normal;color:var(--i4);font-size:17px;font-weight:400}
+.m{width:52px;height:70px;top:14px;border-radius:7px;background:#2c2c2c;box-shadow:0 0 0 1px #1b1b1b}
+.m:after{content:"";position:absolute;left:8px;top:11px;width:26px;height:6px;border-radius:3px;background:var(--i3)}
+.dot{width:24px;height:24px;border-radius:50%}
+.mr{left:16px;right:16px;height:60px;border-radius:16px;background:var(--ctl);display:flex;align-items:center;padding:0 18px;font-size:17px;font-weight:600}
+.mr i{margin-left:auto;font-style:normal;color:var(--i4)}
+.ans{left:24px;right:24px;height:58px;border-radius:18px;background:var(--card);display:flex;flex-direction:column;justify-content:center;padding:0 20px;font-size:20px;font-weight:600}
+.pr{left:168px;top:98px;width:56px;height:6px;border-radius:3px;background:#2a2a2a;overflow:hidden}.pr div{left:0;top:0;bottom:0;background:#fff}
+.g{height:64px;top:742px;width:107px;border-radius:32px;display:grid;place-items:center;font-size:17px;font-weight:600}
+/* what to tap: one ring, same everywhere */
+[data-hot]{cursor:pointer}
+.ph [data-hot]:after{content:"";position:absolute;inset:-5px;border:2.5px dashed #ffb340;border-radius:inherit;pointer-events:none;width:auto;height:auto;left:-5px;top:-5px;background:none}
+.ph .t[data-hot]:after{inset:-2px 24px;left:24px;right:24px;border-radius:24px}
+.ph .row[data-hot]:after{border-radius:14px;inset:0 -10px;left:-10px;top:0}
+.ph .t.free[data-hot]:after{inset:5px 0;left:0;right:0;top:5px}
+</style></head><body>
+<div id="app"><nav aria-label="Flow"></nav><main id="pair">
+<section class="side" data-s="0"><h2>Today</h2><div class="wrap"><div class="ph"></div></div><p class="cap" aria-live="polite"></p><div class="ctl"><button data-b>Back</button><span></span><button data-n>Next</button></div></section>
+<section class="side" data-s="1"><h2>Proposed</h2><div class="wrap"><div class="ph"></div></div><p class="cap" aria-live="polite"></p><div class="ctl"><button data-b>Back</button><span></span><button data-n>Next</button></div></section>
+</main></div>
+<script>
+const I=(p,s=20,w)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"${w?` style="stroke-width:${w}"`:''}>${p}</svg>`;
+const plus=I('<path d="M12 4v16M4 12h16"/>'),x=I('<path d="M5 5l14 14M19 5L5 19"/>'),back=I('<path d="M15 4l-8 8 8 8"/>'),
+dots=I('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',22),
+cards=I('<rect x="8" y="3" width="12" height="16" rx="3" fill="currentColor"/><path d="M4 8v10a3 3 0 0 0 3 3h7"/>',24),
+bell=I('<path d="M7 6v12M17 6v12M3.500 9v6M20.500 9v6M7 12h10"/>',26),
+shuf=I('<path d="M3 7h4l9 10h5M3 17h4l9-10h5M18 4l3 3-3 3M18 14l3 3-3 3"/>',34),
+mag=I('<circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/>',18),spark=I('<path d="M12 3c1 6 3 8 9 9-6 1-8 3-9 9-1-6-3-8-9-9 6-1 8-3 9-9z" fill="currentColor" stroke="none"/>',18),
+mic=I('<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),tick=I('<path d="M5 13l5 5 9-11"/>',16),pen=I('<path d="M5 19l1-4L16 5l3 3L9 18z" fill="currentColor"/>');
+const H=h=>h?' data-hot tabindex="0" role="button"':'';
+const at=(s)=>`style="${s}"`;
+const flag=(l,s,css='',cls='')=>`<span class="fl ${cls}" style="width:${s}px;height:${s}px;${css}">${l=='es'?`<svg width="${s}" height="${s}" viewBox="0 0 26 26" style="stroke:none"><path fill="#F0BD45" d="M0 0h26v26H0z"/><path fill="#D23C46" d="M0 0h26v7H0zM0 19h26v7H0z"/></svg>`:`<svg width="${s}" height="${s}" viewBox="0 0 26 26" style="stroke:none"><path fill="#fff" d="M0 0h26v26H0z"/><path fill="#D23C46" d="M0 0h26v3.700H0zM0 7.400h26v3.700H0zM0 14.900h26v3.700H0zM0 22.300h26V26H0z"/><path fill="#2F58B8" d="M0 0h13v14.900H0z"/></svg>`}</span>`;
+const isl='<div class="isl"></div>';
+const key=(ic,css,hot,c='')=>`<div class="k ${c}" style="${css}"${H(hot)}>${ic}</div>`;
+const L='left:20px;top:62px',R='right:20px;top:62px';
+const card=(w,d,o={})=>`${o.solo?'':'<div class="pile1"></div>'}<div class="c"${H(o.hot)}><div class="w">${w}</div><div class="d">${d}</div>${o.es?flag('es',37,'left:28px;bottom:26px'):''}</div>`;
+// deck: h = which part to tap
+const deck=(title,w,d,o={})=>isl+`<div class="t ${o.h=='t'?'':''}"${H(o.h=='t')}>${title}</div>`
+ +(o.noleft?'':key(title=='All words'?dots:back,L,o.h=='l'))+key(plus,R,o.h=='r','w')+card(w,d,o)
+ +(o.nokeys?'':key(cards,'left:24px;top:746px',o.h=='c','big')+`<div class="sh">${shuf}</div>`+key(bell,'right:24px;top:746px',o.h=='s','big'))+(o.toast||'');
+const toast=(t,u)=>`<div class="toast">${tick}<span>${t}</span>${u?'<b>Undo</b>':''}</div>`;
+const list=(title,rows,on,hot)=>isl+`<div class="t">${title}</div>`+key(pen,L)+key(I('<path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/>'),R)
+ +rows.map((r,i)=>`<div class="row ${i==on?'on':''}" style="top:${732-44*(rows.length-i)}px"><span>${r}</span></div>`).join('')
+ +key(x,'left:24px;top:746px',hot,'big')+`<div class="cap2" style="left:88px;right:24px;top:748px;justify-content:flex-start;padding-left:20px;color:var(--i4)">${mag}Search ${rows.length} words</div>`;
+const tabs=(ask)=>`<div class="tab on" style="left:12px">${mag}Search</div>${ask?`<div class="tab" style="left:156px"${H(ask=='h')}>${spark}Ask AI</div>`:''}`;
+const kb='<div class="kb">Keyboard</div>';
+const one=(q,rows,o={})=>isl+`<div class="pan"></div>`+`<div style="left:8px;right:8px;top:8px">${tabs(1)}</div>`+key(x,R,o.x,'w')
+ +`<div class="box" style="left:16px;right:16px;top:118px;height:334px"><div class="q" ${q?'':'style="color:var(--i4)"'}>${q||'Search a word'}</div>${(rows||[]).map((r,i)=>`<div class="row" style="top:${86+i*40}px;left:26px;right:26px;height:38px;font-size:17px;font-weight:400;color:var(--i2)"${H(i==0&&!o.x&&!o.no)}><span>${r}</span></div>`).join('')}`
+ +key('<span style="font-size:22px;font-weight:600">あ</span>','left:20px;bottom:20px;width:44px;height:44px')+key(mic,'right:20px;bottom:20px;width:44px;height:44px')+`</div>`+kb+(o.toast||'');
+const split=(a,b,label,o={})=>isl+`<div class="pan" style="height:392px"></div><div style="left:8px;right:8px;top:8px">${tabs(0)}</div>`+key(x,R,0,'w')
+ +`<div class="box" style="left:16px;right:16px;top:118px;height:133px"><div class="lab">English</div><div class="q" style="top:54px">${a}</div></div>`
+ +`<div class="box" style="left:16px;right:16px;top:259px;height:133px"${H(o.ans)}><div class="lab">${flag('es',26,'','in')}<span>Spanish</span></div><div class="q" style="top:54px">${b}</div></div>`
+ +key('<span style="font-size:22px;font-weight:600">あ</span>','left:36px;top:412px;width:44px;height:44px',0,'w')+key(mic,'right:36px;top:412px;width:44px;height:44px')
+ +`<div class="cap2 ${label=='Saved'?'off':'w'}" style="left:138px;width:117px;top:412px;height:44px"${H(o.add)}><span>${label}</span></div>`+kb;
+const sheet=(w,d,o={})=>one('',[])+`<div class="fog"></div><div class="sheet"><div style="left:171px;top:9px;width:36px;height:5px;border-radius:3px;background:var(--i4)"></div>`
+ +`<div class="c" style="left:16px;top:-3px;background:#383838;transform:scale(.72)"><div class="w">${w}</div><div class="d ${o.two?'two':''}">${d}</div>${o.es?flag('es',37,'left:28px;bottom:26px'):''}</div>`
+ +`<div class="cap2" style="left:16px;bottom:26px;width:167px">${spark}Ask AI</div><div class="cap2 ${o.saved?'off':'w'}" style="right:16px;bottom:26px;width:168px"${H(!o.saved)}>${o.saved?tick+'<span>Saved</span>':'<span>+ Add</span>'}</div></div>`;
+const coll=(ts,o={})=>isl+`<div class="t">Collections</div>`+key(x,L)+key(pen,R)+ts.map((t,i)=>{const n=Math.min(3,t[1]);
+ return `<div class="tile" style="top:${138+i*108}px"${H(o.h==i)}><div class="n">${t[2]||''}<span>${t[0]}</span><i>${t[1]}</i></div>${[...Array(n)].map((_,j)=>`<div class="m" style="right:${20+(n-1-j)*26}px;transform:rotate(${(j-1)*5}deg)"></div>`).join('')}</div>`}).join('');
+const mk=c=>`<span class="dot" style="background:${c}"></span>`;
+const heart=I('<path fill="currentColor" stroke="none" d="M12 21C5 16 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 8-10 13z"/>',24);
+const lit=['Literary',3,mk('#e08a3c')],fav=['Favorites',2,heart];
+const menu=(h,rows)=>deck('All words','Lucid','Easy to understand.')+`<div class="fog"></div><div class="sheet" style="height:700px"><div class="k" style="left:16px;top:16px">${x}</div>${rows.map((r,i)=>`<div class="mr" style="top:${84+i*68}px"${H(h==i)}><span>${r}</span><i>›</i></div>`).join('')}<div style="left:32px;top:${100+rows.length*68}px;color:var(--i3);font-size:15px;font-weight:600">Pronunciation</div><div class="mr" style="top:${128+rows.length*68}px;color:var(--i4)">American&nbsp;&nbsp;·&nbsp;&nbsp;British</div></div>`;
+const fan=(a,b,ta)=>deck('All words','Lucid','Easy to understand.')+`<div class="fog"></div>`+[['Flashcards',a,0],['Quiz',b,1]].map(([n,c,i])=>`<div class="row on" style="left:auto;right:24px;top:${634+i*52}px;height:52px;${ta==i?'':'color:var(--i4)'}"${H(ta==i)}>${c?`<span style="font-size:17px;font-weight:400;color:var(--i3)">${c}</span>`:''}<span>${n}</span></div>`).join('')+key(bell,'right:24px;top:746px',0,'big');
+const stud=(n,of,p,body)=>isl+key(x,L)+`<div class="t free" style="font-size:22px;font-weight:800;height:36px;top:58px"><span>${n}<span style="color:var(--i3)">/${of}</span></span></div><div class="pr"><div style="width:${p}%"></div></div>`+body;
+const grades=[['Forgot','#4a1c1a','#ff7b72'],['Almost','#4a3214','#ffb04d'],['Knew it','#17401f','#5ee08a']].map((g,i)=>`<div class="g" style="left:${24+i*119}px;background:${g[1]};color:${g[2]}">${g[0]}</div>`).join('');
+const quiz=done=>stud(1,12,done?8:0,`<div class="c" style="height:300px;top:140px"><div class="d" style="top:32px;color:#fff">Lasting for a very short time.</div></div>`+['Lucid','Ephemeral','Candor','Loam'].map((w,i)=>`<div class="ans" style="top:${462+i*68}px;${done?(i==1?'background:#1F3524;color:#5ee08a':'color:var(--i5)'):''}"${H(!done&&i==1)}>${w}</div>`).join('')+(done?key(I('<path d="M5 12h14M13 6l6 6-6 6"/>'),'right:24px;top:746px',0,'big w'):''));
+const guide=(o={})=>deck('Gesture guide','Swipe','Left or right for the next word.',{...o,nokeys:1})+`<div class="pr" style="top:112px"><div style="width:0"></div></div>`;
+
+const F=[
+['Languages',[
+ [deck('All words','La luz','Light',{es:1,h:'c'}),'Spanish and English share one deck, so shuffle and study mix them.'],
+ [list('All words',['Loam','El mar','Candor','La casa','Lucid','La luz'],5,1),'The word list mixes them too, with no flag.'],
+ [deck('All words','La luz','Light',{es:1,h:'r'}),'Now search for an English word.'],
+ [split('candid','cándido','+ Add',{add:1}),'Search is still split from last time, and Ask AI is gone.'],
+ [coll([['All words',6],fav,lit]),'Collections has no Spanish deck. You have to make it by hand.']],
+ [[deck('All words','Lucid','Easy to understand.',{h:'t'}),'All words has English words only. Tap the title.'],
+ [coll([['All words',3],['Spanish',3,flag('es',24,'','in')],fav,lit],{h:1}),'Spanish has its own collection. It appears with your first Spanish word.'],
+ [deck('Spanish','La luz','Light',{es:1,h:'c'}),'Cards, shuffle and study are Spanish only.'],
+ [list('Spanish',['El mar','La casa','La luz'],2,1),'So is the word list.'],
+ [deck('Spanish','La luz','Light',{es:1,h:'r'}),'Now add a word from here.'],
+ [split('dawn','el alba','+ Add',{add:1}),'Search opens in the language of the collection.'],
+ [deck('Spanish','El alba','Dawn',{es:1,h:'l',toast:toast('Added to Spanish',1)}),'The new word is on top. It is not in All words. Go back.'],
+ [coll([['All words',3],['Spanish',4,flag('es',24,'','in')],fav,lit],{h:0}),'You are in Collections again. Open All words.'],
+ [deck('All words','Lucid','Easy to understand.',{h:'r'}),'Add a word from here.'],
+ [one('',[]),'Here search is one box, with Ask AI. あ still opens Spanish, and that word goes to Spanish.']]],
+['Saving',[
+ [deck('All words','Lucid','Easy to understand.',{h:'r'}),'You are on the third card. Search for a new word.'],
+ [one('ephem',['ephemeral','ephemera','ephemeris']),'Pick the word.'],
+ [sheet('Ephemeral','Lasting for a very short time.'),'Add it.'],
+ [one('',[],{x:1,toast:toast('Added to All words')}),'There is no Undo here. The split box has one, with other words.'],
+ [deck('All words','Loam','Soft, rich soil.',{}),'The deck moved by one card. It shows Loam, not your new word.'],
+ [split('light','la luz','Saved',{ans:1}),'Look up a Spanish word you already saved, and tap it.'],
+ [sheet('La luz','Light',{saved:1,es:1}),'You get a card that says Saved. You cannot open the word from here.']],
+ [[deck('All words','Lucid','Easy to understand.',{h:'r'}),'You are on the third card. Search for a new word.'],
+ [one('ephem',['ephemeral','ephemera','ephemeris']),'Pick the word.'],
+ [sheet('Ephemeral','Lasting for a very short time.'),'Add it.'],
+ [one('',[],{x:1,toast:toast('Added to All words',1)}),'The same message and Undo, wherever you save a word. It names the place.'],
+ [deck('All words','Ephemeral','Lasting for a very short time.'),'The deck shows your new word.'],
+ [split('light','la luz','Saved',{ans:1}),'Look up a word you already saved, and tap it.'],
+ [isl+key(x,L)+key(pen,R)+`<div style="left:32px;top:134px;font-size:44px;font-weight:800">La luz</div><div class="c" style="top:226px;height:440px"><div class="d" style="top:28px;font-size:26px;font-weight:700;color:#fff">Translation</div><div class="d" style="top:78px;font-size:22px">Light</div></div>`,'Its own page opens.']]],
+['Study',[
+ [deck('All words','Lucid','Easy to understand.',{h:'s'}),'Open Study.'],
+ [fan('','',1),'Nothing says how many words are due. Try Quiz.'],
+ [deck('All words','Lucid','Easy to understand.',{h:'s',toast:toast('Quiz needs an AI key')}),'Without an AI key, Quiz stops here. Open Study again.'],
+ [fan('','',0),'Take Flashcards.'],
+ [stud(1,84,0,`<div class="c"><div class="w" style="top:215px;left:20px;right:20px;text-align:center">Lucid</div></div>`+grades),'If you saved 84 new words, all 84 come at once.']],
+ [[deck('All words','Lucid','Easy to understand.',{h:'s'}),'Open Study. The deck looks the same as today.'],
+ [fan('12','12',1),'You see how many words are due. Try Quiz.'],
+ [quiz(0),'Quiz works without AI: read the meaning, then pick the word.'],
+ [quiz(1),'The wrong answers come from your own words.'],
+ [stud(2,12,8,`<div class="c"><div class="w" style="top:215px;left:20px;right:20px;text-align:center">Lucid</div></div>`+grades),'Flashcards stay short too: 10 new words a day, plus words to review. The 10 is my guess.']]],
+['Collections',[
+ [deck('All words','Lucid','Easy to understand.',{h:'t'}),'Tap the title.'],
+ [deck('All words','Lucid','Easy to understand.',{h:'l'}),'Nothing happens. You must hold the title, pinch, or use the menu.'],
+ [menu(0,['Collections','Gestures']),'Collections is in the menu, above the settings.'],
+ [coll([['All words',6],fav,lit,['Gesture guide',6]],{h:2}),'Open Literary.'],
+ [deck('Literary','Candor','Open, honest speech.',{h:'l'}),'Go back.'],
+ [deck('All words','Lucid','Easy to understand.'),'You are in All words, not in Collections. The app always starts here too.']],
+ [[deck('All words','Lucid','Easy to understand.',{h:'t'}),'Tap the title.'],
+ [coll([['All words',6],fav,lit],{h:2}),'Collections opens. Pinch and hold still work. Open Literary.'],
+ [deck('Literary','Candor','Open, honest speech.',{h:'l'}),'Go back.'],
+ [coll([['All words',6],fav,lit],{h:2}),'You are in Collections again. Open Literary, then close the app.'],
+ [deck('All words','Lucid','Easy to understand.'),'Next time, the app opens on All words, as it does today.']]],
+['First start',[
+ [guide({noleft:1,h:'r'}),'A new user starts with six gesture lessons, no words, and no way back.'],
+ [one('luc',['lucid','lucent','lucky']),'They find a word.'],
+ [sheet('Lucid','Easy to understand.'),'They add it.'],
+ [guide({h:'l'}),'They are still in the lessons. Their first word is not here.'],
+ [coll([['All words',1],['Favorites',0,heart],['Gesture guide',6]]),'The guide stays in Collections, and the menu has a second one.']],
+ [[deck('All words','No words yet','<span style="color:var(--i4)">Tap add to find a word.</span>',{solo:1,h:'r',nokeys:1}).replace('class="w"','class="w" style="color:var(--i5)"').replace('class="d"','class="d two" style="top:92px"'),'A new user starts with one thing to do: find a word.'],
+ [one('luc',['lucid','lucent','lucky']),'They find a word.'],
+ [sheet('Lucid','Easy to understand.'),'They add it.'],
+ [deck('All words','Lucid','Easy to understand.',{solo:1,hot:1,toast:toast('Added to All words',1)}),'Their first word is on the deck. A tap continues here; the app moves on by itself.'],
+ [guide({h:'l'}),'Then the lessons start, and they can leave at any time.'],
+ [menu(-1,['Gesture guide']),'Later, there is one guide, in the menu. Collections is gone from the menu.']]]
+];
+if(window!==window.parent)document.documentElement.classList.add('in');
+let f=0,s=[0,0];const nav=document.querySelector('nav'),sides=[...document.querySelectorAll('.side')];
+nav.innerHTML=F.map((a,i)=>`<button data-f="${i}">${i+1}. ${a[0]}</button>`).join('');
+function draw(){nav.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i==f));
+ sides.forEach((el,k)=>{const fr=F[f][k+1],i=s[k],ph=el.querySelector('.ph');ph.innerHTML=fr[i][0];
+  if(i==fr.length-1)ph.querySelectorAll('[data-hot]').forEach(h=>{h.removeAttribute('data-hot');h.removeAttribute('tabindex');h.removeAttribute('role')});
+  el.querySelector('.cap').textContent=fr[i][1];el.querySelector('.ctl span').textContent=`${i+1} of ${fr.length}`;
+  el.querySelector('[data-b]').disabled=!i;el.querySelector('[data-n]').textContent=i==fr.length-1?'Restart':'Next'})}
+function size(){const wide=innerWidth>860,top=window===window.parent;const w=Math.min(((Math.min(innerWidth-(wide?272:16),860))-(wide?28:12))/2,393);
+ const sc=Math.min(w/393,top?Math.max(.4,(innerHeight-(wide?215:300))/852):1);
+ document.querySelectorAll('.wrap').forEach(e=>{e.style.width=393*sc+'px';e.style.height=852*sc+'px';e.style.borderRadius=52*sc+'px';e.firstChild.style.transform=`scale(${sc})`})}
+function go(k,d){const n=F[f][k+1].length;s[k]=d>0?(s[k]+1)%n:Math.max(0,s[k]-1);draw()}
+nav.onclick=e=>{const b=e.target.closest('button');if(b){f=+b.dataset.f;s=[0,0];draw()}};
+sides.forEach((el,k)=>{el.onclick=e=>{if(e.target.closest('[data-hot],[data-n]'))go(k,1);else if(e.target.closest('[data-b]'))go(k,-1)}});
+addEventListener('keydown',e=>{if((e.key=='Enter'||e.key==' ')&&e.target.matches('[data-hot]')){e.preventDefault();go(+e.target.closest('.side').dataset.s,1)}});
+addEventListener('resize',size);
+const m=location.hash.match(/(\d)-(\d)-(\d)/);if(m){f=+m[1];s=[+m[2],+m[3]]}
+size();draw();
+</script></body></html>

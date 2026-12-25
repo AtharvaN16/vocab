@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rules for app/Vocab/DailyWords.json (ADR 0036).
+"""Rules for app/Vocab/DailyWords.json (ADR 0044).
 
 The list only grows. Users' history is kept by the word itself, so an entry
 is never deleted, renamed or moved: a bad word gets "removed": true instead.

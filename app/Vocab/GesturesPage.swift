@@ -12,7 +12,7 @@ struct GesturesPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetHeader(leading: .back, title: "Gestures", onLeading: onBack)
+            SheetHeader(leading: .back, title: DeckScope.lessons.title, onLeading: onBack)
 
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {

@@ -4,13 +4,13 @@ import FoundationModels
 protocol Explainer {
     var label: String { get }
     func respond(instructions: String, prompt: String) -> AsyncThrowingStream<String, Error>
-    func answer(word: String, facts: String, question: String) -> AsyncThrowingStream<String, Error>
+    func answer(word: String, facts: String, question: String, language: Language) -> AsyncThrowingStream<String, Error>
 }
 
 extension Explainer {
-    func answer(word: String, facts: String, question: String) -> AsyncThrowingStream<String, Error> {
-        respond(instructions: TutorPrompt.instructions,
-                prompt: TutorPrompt.user(word: word, facts: facts, question: question))
+    func answer(word: String, facts: String, question: String, language: Language) -> AsyncThrowingStream<String, Error> {
+        respond(instructions: TutorPrompt.instructions(for: language),
+                prompt: TutorPrompt.user(word: language.naming(word), facts: facts, question: question))
     }
 }
 
@@ -47,7 +47,13 @@ enum Engine: String, CaseIterable, Identifiable {
 }
 
 enum TutorPrompt {
-    static let instructions = """
+    static func instructions(for language: Language) -> String {
+        guard language.isForeign else { return english }
+        return english.replacingOccurrences(of: "bring precise, literary words into their active vocabulary",
+                                            with: language.revising) + " " + language.voice
+    }
+
+    private static let english = """
     You help a fluent, native English speaker bring precise, literary words into their \
     active vocabulary. Base every claim about the word's meaning on the DICTIONARY FACTS \
     provided. If the facts do not settle something, say you are unsure rather than guess. \
@@ -162,7 +168,7 @@ struct AppleExplainer: Explainer {
 struct TemplateExplainer: Explainer {
     let label = "Templates · no AI"
 
-    func answer(word: String, facts: String, question: String) -> AsyncThrowingStream<String, Error> {
+    func answer(word: String, facts: String, question: String, language: Language) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             continuation.yield("No AI engine is available, so here is what the dictionary says about “\(word)”:\n\n\(facts)")
             continuation.finish()
@@ -177,7 +183,24 @@ struct TemplateExplainer: Explainer {
     }
 }
 
+nonisolated extension Language {
+    var revising: String { "revise \(name) words they are learning" }
+
+    var voice: String {
+        """
+        The word is \(name). Write every explanation, meaning and heading in English. Write every example \
+        sentence, synonym, opposite and similar word in \(name), never in English, and put the English \
+        meaning of each \(name) sentence after it in round brackets.
+        """
+    }
+}
+
 nonisolated enum DefinitionPrompt {
+    static func instructions(for language: Language) -> String {
+        guard language.isForeign else { return instructions }
+        return instructions + " The word is \(language.name); write its definitions in English."
+    }
+
     static let instructions = """
     You write dictionary definitions for a fluent, native English speaker who wants short, \
     plain meanings they can remember. Each definition is one line of under 14 words, in \
@@ -215,6 +238,19 @@ nonisolated enum DefinitionPrompt {
 }
 
 nonisolated enum RelatedPrompt {
+    static func instructions(for language: Language) -> String {
+        guard language.isForeign else { return instructions }
+        let casing = language.capitalsMatter ? "nouns with a capital letter and all other words lowercase"
+            : "lowercase unless a proper noun"
+        return """
+        You suggest \(language.name) words for an English speaker who is learning \(language.name). \
+        The word you are given is \(language.name). Reply with \(language.name) words only, never English ones, \
+        in their dictionary form and without an article. \
+        Give single words or very short set phrases only, one per line, \(casing), \
+        with no definitions, translations, numbering, punctuation or preamble.
+        """
+    }
+
     static let instructions = """
     You suggest English words for a fluent, native speaker building an expressive vocabulary. \
     Give single words or very short set phrases only, one per line, lowercase unless a proper \

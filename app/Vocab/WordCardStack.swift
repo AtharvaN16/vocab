@@ -1,19 +1,15 @@
 import SwiftUI
 
 enum WordPageStyle: String {
-    case row
-    case stackEdge
+    case row, stack, tabs
 
-    static let key = "wordPageStyle"
-    static let standard = WordPageStyle.stackEdge.rawValue
-}
+    static let key = "wordPage"
+    static let standard = WordPageStyle.tabs.rawValue
+    static var now: WordPageStyle { UserDefaults.standard.string(forKey: key).flatMap(WordPageStyle.init) ?? .tabs }
 
-@Observable final class StackPeek {
-    var value: CGFloat = 0
-}
-
-@Observable final class EdgeScrub {
-    var value: CGFloat?
+    var pageGrey: CGFloat { self == .tabs ? Theme.tabPageGrey : Theme.wordPageGrey }
+    var cardGrey: CGFloat { self == .tabs ? Theme.tabCardGrey : Theme.cardGrey }
+    var keyGrey: CGFloat { self == .tabs ? Theme.tileGrey : Theme.controlGrey }
 }
 
 @Observable final class StackMotion {
@@ -100,11 +96,12 @@ struct CardStack<Card: View>: View {
     let current: Int
     var onPick: (Int) -> Void
     var paged = false
-    var scrub: EdgeScrub? = nil
-    var peek: StackPeek? = nil
     var onSwipeX: (CGFloat) -> Void = { _ in }
     var onSwipeXEnd: (CGFloat, CGFloat) -> Void = { _, _ in }
     var onTap: () -> Void = {}
+    var opening: PageOpening? = nil
+    var onPull: ((CGFloat) -> Void)? = nil
+    var onPullEnd: (CGFloat) -> Void = { _ in }
     @ViewBuilder let card: (Int, StackShift) -> Card
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -118,6 +115,8 @@ struct CardStack<Card: View>: View {
     @State private var coast = CardCoast()
     @State private var coasting = false
     @State private var caught = false
+    @State private var pulling = false
+    @GestureState private var touching = false
 
     private struct Scroll {
         var start: CGFloat
@@ -162,7 +161,32 @@ struct CardStack<Card: View>: View {
         .simultaneousGesture(catcher, including: coasting || caught ? .all : .none)
         .sensoryFeedback(.impact(weight: .light), trigger: commits)
         .onChange(of: current) { halt() }
-        .modifier(ScrubStart(scrub: scrub) { halt() })
+        .onChange(of: touching) { _, now in
+            guard !now else { return }
+            Task { @MainActor in
+                guard pulling, !touching else { return }
+                pulling = false
+                axis = nil
+                onPullEnd(0)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityScrollAction { edge in
+            switch edge {
+            case .top, .leading: step(-1)
+            case .bottom, .trailing: step(1)
+            }
+        }
+        .accessibilityActions {
+            if current < count - 1 { Button("Next section") { step(1) } }
+            if current > 0 { Button("Previous section") { step(-1) } }
+        }
+    }
+
+    private func step(_ by: Int) {
+        let next = current + by
+        guard next >= 0, next < count else { return }
+        onPick(next)
     }
 
     private func layer(_ i: Int) -> some View {
@@ -170,6 +194,7 @@ struct CardStack<Card: View>: View {
         return ZStack {
             Theme.cardShape.fill(Theme.card)
                 .shadow(color: .black.opacity(Self.shadowOpacity), radius: Self.shadowRadius, y: Self.shadowDrop)
+                .modifier(OpeningLanded(opening: opening, on: k == 0))
             if k >= -1 && k <= 1 {
                 card(i, StackShift(motion: motion, index: i, current: k == 0))
                     .onPreferenceChange(CardScrollLimit.self) { value in
@@ -180,7 +205,7 @@ struct CardStack<Card: View>: View {
         }
         .frame(height: height > 0 ? height : nil)
         .modifier(StackPose(index: i, current: current, count: count, below: below,
-                            reduceMotion: reduceMotion, motion: motion, scrub: scrub))
+                            reduceMotion: reduceMotion, motion: motion))
         .zIndex(Double(i))
         .allowsHitTesting(k == 0)
         .accessibilityHidden(k != 0)
@@ -230,7 +255,6 @@ struct CardStack<Card: View>: View {
         withTransaction(still) {
             setOffset(current, min(max(raw, 0), top))
             rubber = reduceMotion ? 0 : -CGFloat(direction) * stretch(over)
-            peek?.value = CGFloat(direction) * progress
         }
         let armed = progress >= 1
         if armed != s.armed {
@@ -249,19 +273,14 @@ struct CardStack<Card: View>: View {
             if !s.armed { commits += 1 }
             withAnimation(settle(from: 0, velocity: vy, to: next)) {
                 rubber = 0
-                peek?.value = 0
                 onPick(next)
             }
             return
         }
         if s.over > 0 {
-            withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
-                rubber = 0
-                peek?.value = 0
-            }
+            withAnimation(.spring(response: 0.3, dampingFraction: 1)) { rubber = 0 }
             return
         }
-        peek?.value = 0
         guard abs(vy) > 40 else { return }
         let i = current
         let top = limit(i)
@@ -308,17 +327,23 @@ struct CardStack<Card: View>: View {
     }
 
     private var swipe: some Gesture {
-        DragGesture(minimumDistance: 12)
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .updating($touching) { _, on, _ in on = true }
             .onChanged { v in
                 if axis == nil {
                     axis = abs(v.translation.width) > abs(v.translation.height) ? .horizontal : .vertical
-                    if axis == .vertical, limit(current) > 0 {
+                    let atTop = v.translation.height > 0 && current == 0 && offset(0) < 0.5
+                    pulling = axis == .vertical && onPull != nil && (atTop || opening?.leaving == true)
+                    if !pulling { opening?.finish() }
+                    if axis == .vertical, !pulling, limit(current) > 0 {
                         let r = rubber
                         let start = offset(current) + (r > 0 ? -overFor(r) : (r < 0 ? overFor(r) : 0))
                         scroll = Scroll(start: start)
                     }
                 }
-                if axis == .horizontal {
+                if pulling {
+                    onPull?(v.translation.height)
+                } else if axis == .horizontal {
                     if paged { onSwipeX(v.translation.width) }
                 } else if var s = scroll {
                     pull(&s, dy: v.translation.height)
@@ -331,6 +356,11 @@ struct CardStack<Card: View>: View {
             .onEnded { v in
                 let was = axis
                 axis = nil
+                if pulling {
+                    pulling = false
+                    onPullEnd(v.velocity.height)
+                    return
+                }
                 if was == .horizontal {
                     if paged { onSwipeXEnd(v.translation.width, v.velocity.width) }
                     return
@@ -353,16 +383,6 @@ struct CardStack<Card: View>: View {
     }
 }
 
-private struct ScrubStart: ViewModifier {
-    let scrub: EdgeScrub?
-    let onStart: () -> Void
-
-    func body(content: Content) -> some View {
-        let on = scrub?.value != nil
-        content.onChange(of: on) { if on { onStart() } }
-    }
-}
-
 private struct StackPose: ViewModifier {
     let index: Int
     let current: Int
@@ -370,7 +390,6 @@ private struct StackPose: ViewModifier {
     let below: CGFloat
     let reduceMotion: Bool
     let motion: StackMotion
-    let scrub: EdgeScrub?
 
     static var follow: Animation { .interactiveSpring(response: 0.1, dampingFraction: 1) }
 
@@ -386,17 +405,16 @@ private struct StackPose: ViewModifier {
         }
     }
 
-    private func position(_ scrub: CGFloat?, _ drag: CGFloat) -> CGFloat {
-        if let scrub { return min(CGFloat(count - 1), max(0, scrub)) }
+    private func position(_ drag: CGFloat) -> CGFloat {
         if drag < 0 && current < count - 1 { return CGFloat(current) + min(1, -drag / below) }
         if drag > 0 && current > 0 { return CGFloat(current) - min(1, drag / below) }
         return CGFloat(current)
     }
 
-    private func pose(_ scrub: CGFloat?, _ drag: CGFloat) -> Pose {
+    private func pose(_ drag: CGFloat) -> Pose {
         if reduceMotion { return Pose(opacity: index == current ? 1 : 0) }
-        let p = position(scrub, drag)
-        if scrub == nil, p == CGFloat(current), index == current { return Pose(offset: drag * 0.2) }
+        let p = position(drag)
+        if p == CGFloat(current), index == current { return Pose(offset: drag * 0.2) }
         let d = CGFloat(index) - p
         if d >= 2 { return Pose(offset: below, opacity: 0) }
         if d >= 1 { return Pose(offset: below) }
@@ -406,19 +424,17 @@ private struct StackPose: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let scrub = scrub?.value
-        let p = pose(scrub, motion.drag)
+        let p = pose(motion.drag)
         let reduce = reduceMotion
-        let following = scrub != nil
         content
             .modifier(MotifGate(opacity: p.opacity))
             .scaleEffect(p.scale)
-            .blur(radius: scrub == nil ? p.blur : 0)
+            .blur(radius: p.blur)
             .offset(y: p.offset)
             .opacity(p.opacity)
             .transaction(value: current) { t in
                 guard t.animation == nil else { return }
-                t.animation = reduce ? .strongEaseOut(0.2) : (following ? Self.follow : .drawer(0.32))
+                t.animation = reduce ? .strongEaseOut(0.2) : .drawer(0.32)
             }
     }
 }
