@@ -20,6 +20,7 @@ final class PageOpening {
     private(set) var calm = false
     private(set) var flies = false
     private(set) var origin = Origin()
+    private(set) var style = WordPageStyle.tabs
     private(set) var card: CGRect = .zero
     private(set) var word: CGRect = .zero
 
@@ -58,9 +59,10 @@ final class PageOpening {
     var away: CGFloat { stage == .flying && !calm ? pull + rise * grip * (1 - open) : 0 }
     var chrome: CGFloat { calm || stage == .deck ? 0 : open }
 
-    func prepare(from origin: Origin, calm: Bool) {
+    func prepare(from origin: Origin, calm: Bool, style: WordPageStyle) {
         run += 1
         self.origin = origin
+        self.style = style
         self.calm = calm
         card = .zero
         word = .zero
@@ -371,7 +373,7 @@ struct DeckTint: View {
     let opening: PageOpening
 
     var body: some View {
-        Theme.wordPage.opacity(opening.chrome)
+        Theme.grey(opening.style.pageGrey).opacity(opening.chrome)
     }
 }
 
@@ -530,11 +532,12 @@ struct OpeningGlyph<Page: View, Deck: View>: View {
     let opening: PageOpening?
     var ink: CGFloat = 0.88
     var inked = false
+    var fill = Theme.controlGrey
     @ViewBuilder let page: Page
     @ViewBuilder let deck: Deck
 
     var body: some View {
-        Swap(open: opening.map { $0.calm ? 1 : $0.open } ?? 1, ink: ink, inked: inked,
+        Swap(open: opening.map { $0.calm ? 1 : $0.open } ?? 1, ink: ink, inked: inked, fill: fill,
              swaps: opening != nil, page: page, deck: deck)
             .frame(width: Theme.headerButton, height: Theme.headerButton)
     }
@@ -543,6 +546,7 @@ struct OpeningGlyph<Page: View, Deck: View>: View {
         var open: CGFloat
         let ink: CGFloat
         let inked: Bool
+        let fill: CGFloat
         let swaps: Bool
         let page: Page
         let deck: Deck
@@ -554,7 +558,7 @@ struct OpeningGlyph<Page: View, Deck: View>: View {
 
         var body: some View {
             ZStack {
-                Circle().fill(Theme.control)
+                Circle().fill(Theme.grey(OpeningCurve.mix(Theme.controlGrey, fill, swaps ? open : 1)))
                 if inked, swaps {
                     Circle().fill(Color.ink).opacity(1 - OpeningCurve.smooth(open, 0, 0.6))
                 }
@@ -579,9 +583,23 @@ struct OpeningPlate: View {
     var body: some View {
         if opening.inFlight {
             Plate(open: opening.open, grip: opening.grip, opening: opening, word: word,
-                  deck: opening.origin.card, rise: opening.rise, growth: opening.growth, flies: opening.flies)
+                  deck: opening.origin.card, rise: opening.rise, growth: opening.growth, flies: opening.flies,
+                  cardGrey: opening.style.cardGrey, lands: Lands(style: opening.style, title: opening.origin.titleSize))
                 .modifier(PulledBy(pull: opening.pull, opening: opening))
                 .modifier(OpeningLayer())
+        }
+    }
+
+    private struct Lands {
+        var scale: CGFloat = 22.0 / 30.0
+        var shift = CGSize(width: 0, height: -23.5)
+
+        init(style: WordPageStyle, title: CGFloat?) {
+            guard style == .tabs else { return }
+            let size = max(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale,
+                           Theme.cardDefinitionSize * (title ?? Theme.cardWordSize) / Theme.cardWordSize)
+            scale = Theme.sheetMeaningSize / size
+            shift = CGSize(width: WordCards.sideLead - 32, height: WordCards.meaningPad - 104.5)
         }
     }
 
@@ -594,6 +612,8 @@ struct OpeningPlate: View {
         let rise: CGFloat
         let growth: CGFloat
         let flies: Bool
+        let cardGrey: CGFloat
+        let lands: Lands
 
         nonisolated var animatableData: AnimatablePair<CGFloat, CGFloat> {
             get { AnimatablePair(open, grip) }
@@ -607,9 +627,9 @@ struct OpeningPlate: View {
                 surface
                 CardFace(word: word, surface: false)
                     .environment(\.cardFacePart, flies ? .meaning : .text)
-                    .scaleEffect(OpeningCurve.mix(1, 22.0 / 30.0, flies ? open : 0),
+                    .scaleEffect(OpeningCurve.mix(1, lands.scale, flies ? open : 0),
                                  anchor: UnitPoint(x: 32 / max(1, deck.width), y: 104.5 / max(1, deck.height)))
-                    .offset(y: flies ? -23.5 * open : 0)
+                    .offset(x: flies ? lands.shift.width * open : 0, y: flies ? lands.shift.height * open : 0)
                     .blur(radius: out < 0.99 && out > 0 ? 3 * (1 - out) : 0)
                     .opacity(out)
                 CardFace(word: word, surface: false)
@@ -623,7 +643,7 @@ struct OpeningPlate: View {
 
         private var surface: some View {
             ZStack {
-                Theme.cardShape.fill(Theme.card)
+                Theme.cardShape.fill(Theme.grey(OpeningCurve.mix(Theme.cardGrey, cardGrey, open)))
                     .shadow(color: .black.opacity(0.35 * open), radius: 20, y: 10)
                 Theme.cardShape.fill(Theme.card).modifier(PileCast()).opacity(1 - open)
                 ZStack {

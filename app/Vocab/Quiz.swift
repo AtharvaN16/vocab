@@ -105,7 +105,7 @@ enum QuizPrompt {
             guard let colon = line.firstIndex(of: ":") else { continue }
             let word = line[..<colon].trimmingCharacters(in: .whitespaces)
             let verdict = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-            if options.contains(word) { out[word] = verdict.hasPrefix("yes") }
+            if let option = options.first(where: { $0.lowercased() == word }) { out[option] = verdict.hasPrefix("yes") }
         }
         return out.count == options.count ? out : nil
     }
@@ -115,7 +115,7 @@ enum QuizPrompt {
         let words = sentence.split(whereSeparator: \.isWhitespace).count
         guard (language == .korean ? 4...24 : 8...35).contains(words) else { return false }
         let lower = sentence.lowercased()
-        return !options.contains { o in
+        return !options.map({ $0.lowercased() }).contains { o in
             lower.contains(o) || (o.count > 6 && lower.contains(o.dropLast(2)))
         }
     }
@@ -169,18 +169,18 @@ enum QuizMaker {
             if !mine.isDisjoint(with: theirs) { continue }
             if !gist.isDisjoint(with: tokens(theirSense.definition)) { continue }
             if !mine.isDisjoint(with: tokens(theirSense.definition)) || !theirs.isDisjoint(with: myTokens) { continue }
-            others.append(QuizOption(word: other.text.lowercased(), gloss: theirSense.definition))
+            others.append(QuizOption(word: language.plain(other.text), gloss: theirSense.definition))
             if others.count == 3 { break }
         }
         if others.count < 3 {
             for opposite in word.details?.antonyms ?? [] where usable(opposite) && others.count < 3 {
-                let w = opposite.lowercased()
-                guard !others.contains(where: { $0.word == w }), w != word.text.lowercased() else { continue }
+                let w = language.plain(opposite)
+                guard !others.contains(where: { $0.word == w }), w != language.plain(word.text) else { continue }
                 others.append(QuizOption(word: w, gloss: "opposite in meaning to \(word.text)"))
             }
         }
         guard others.count == 3 else { return nil }
-        return Target(word: word.text.lowercased(), partOfSpeech: pos, meaning: sense.definition, others: others,
+        return Target(word: language.plain(word.text), partOfSpeech: pos, meaning: sense.definition, others: others,
                       language: language)
     }
 

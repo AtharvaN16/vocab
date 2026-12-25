@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page, meaning stays: six layouts</title>
+<style>
+:root { color-scheme: dark; --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46); --quiet: rgb(38,38,38); --hl: rgb(59,59,59);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --body: rgb(166,166,166); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66); }
+* { box-sizing: border-box; }
+/*alone*/html { background: #0a0a0a; } @media (min-width: 1001px) { main { min-height: 100vh; padding: 16px 24px; } .panel { max-height: calc(100vh - 32px); overflow-y: auto; scrollbar-width: none; } }/*end*/
+body { margin: 0; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 296px auto; gap: 44px; justify-content: center; align-items: start; }
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; position: sticky; top: 16px; padding: 3px; }
+.list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.list button:first-child { grid-column: 1 / -1; }
+.list button { font: inherit; font-size: 14px; font-weight: 600; height: 44px; border: 0; border-radius: 16px; padding: 0 14px; background: rgb(28,28,28); color: var(--ink2); cursor: pointer; text-align: left; white-space: nowrap; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { font: inherit; font-size: 14px; font-weight: 600; flex: 1 1 auto; height: 40px; border: 0; border-radius: 20px; padding: 0 12px; background: rgb(28,28,28); color: var(--ink2); cursor: pointer; white-space: nowrap; }
+.list button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+.panel button:focus-visible, .panel input:focus-visible { outline: 2px solid var(--ink3); outline-offset: 3px; }
+#why { min-height: 124px; font-size: 14px; line-height: 20px; color: var(--ink2); } #why p { margin: 0 0 8px; } #why p + p { color: var(--ink3); margin: 0; }
+.scrub { display: grid; gap: 10px; }
+.scrub .row { display: flex; align-items: center; gap: 12px; }
+#play { width: 44px; height: 44px; flex: none; border: 0; padding: 0; border-radius: 50%; background: rgb(28,28,28); color: var(--ink); cursor: pointer; }
+.rail { position: relative; flex: 1; height: 44px; }
+#range { width: 100%; margin: 0; height: 44px; accent-color: var(--ink); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; }
+#marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--ink4); }
+#now { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.plain { font: inherit; font-size: 14px; color: var(--ink3); background: none; border: 0; padding: 8px 0; cursor: pointer; text-align: left; }
+#more { display: grid; gap: 10px; margin-top: 8px; } #more[hidden] { display: none; }
+#phones { display: grid; grid-template-columns: repeat(var(--n, 3), auto); gap: 20px 20px; justify-content: center; }
+figure { margin: 0; } figcaption { font-size: 15px; font-weight: 600; color: var(--ink3); text-align: center; height: 30px; }
+.pw { position: relative; width: calc(375px * var(--k, 1)); height: calc(812px * var(--k, 1)); }
+.pw .scr { transform: scale(var(--k, 1)); }
+@media (max-width: 1000px) { main { grid-template-columns: minmax(0, 1fr); gap: 20px; } .panel { position: static; gap: 14px; } .list { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .list button:first-child { grid-column: auto; } #why { min-height: 60px; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; transform-origin: 0 0; background: var(--page); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; touch-action: none; cursor: default; }
+@media (max-width: 620px) { main[data-view="all"] .scr { touch-action: pan-y; } }
+.scr button { font: inherit; border: 0; padding: 0; color: inherit; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: left; }
+.a { position: absolute; left: 0; top: 0; }
+.all { position: absolute; inset: 0; }
+.none { pointer-events: none; }
+.status { position: absolute; left: 0; top: 0; width: 375px; height: 44px; background: center / 100% no-repeat; z-index: 60; opacity: .92; pointer-events: none; }
+.g { display: block; width: 36px; height: 36px; background: currentColor; -webkit-mask: var(--m) center / 100% no-repeat; mask: var(--m) center / 100% no-repeat; flex: none; }
+.scr .key { position: absolute; display: grid; place-items: center; border-radius: 50%; background: var(--control); color: var(--ink); }
+.ttl { left: 0; right: 0; top: 52px; text-align: center; font-size: 24px; font-weight: 700; line-height: 48px; }
+.surf { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 28px; background: var(--card); transform-origin: 0 0; }
+.mat { position: absolute; inset: 0; background: var(--grain) 0 0 / 128px 128px; }
+.light { position: absolute; inset: 0; }
+.w { color: #fff; font-size: 44px; font-weight: 800; letter-spacing: -1.1px; line-height: 52px; white-space: nowrap; transform-origin: 0 0; z-index: 30; pointer-events: none; }
+.w2 { font-size: 40px; font-weight: 800; letter-spacing: -1.1px; line-height: 48px; white-space: nowrap; }
+.dA { font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 35.8px; color: var(--ink3); width: 268px; transform-origin: 0 0; pointer-events: none; }
+.dB { font-size: 22px; font-weight: 500; letter-spacing: -.3px; line-height: 26.4px; color: var(--body); }
+.dB + .dB { margin-top: 22px; }
+.dB em { font-style: normal; font-weight: 600; color: var(--ink); }
+.dB mark { background: var(--hl); color: var(--ink); border-radius: 7px; padding: 0 4px; margin: 0 -4px; }
+.dB.let + .dB.let { margin-top: 14px; } .dB.let { padding-left: 34px; position: relative; } .dB.let i { font-style: normal; font-size: 17px; color: var(--ink4); position: absolute; left: 0; top: 0; }
+.note { color: var(--ink4); } .note u { color: var(--ink2); text-decoration: underline dashed 1.5px var(--ink5); text-underline-offset: 5px; }
+.lbl { font-size: 26px; font-weight: 600; line-height: 31px; color: var(--ink2); white-space: nowrap; }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { height: 44px; border-radius: 22px; background: var(--quiet); font-size: 15px; font-weight: 600; line-height: 44px; padding: 0 18px; color: var(--ink); white-space: nowrap; }
+.pill.new { color: var(--ink3); padding-left: 44px; position: relative; } .pill.new::before { content: ""; position: absolute; left: 2px; top: 2px; width: 40px; height: 40px; background: var(--add) center / 100% no-repeat; }
+.root { font-size: 15px; line-height: 18px; color: var(--ink4); margin: 30px 0 14px; }
+.tile { position: absolute; left: 0; top: 0; background: var(--control); border-radius: 28px; overflow: hidden; --quiet: rgb(59,59,59); --hl: rgb(74,74,74); --ink4: rgb(115,115,115); --ink5: rgb(84,84,84); }
+.tile .lbl { position: absolute; left: 20px; top: 22px; } .tile .bd { position: absolute; left: 20px; right: 20px; top: 77px; }
+.row { cursor: pointer; }
+.tile.rw { border-radius: 24px; } .tile.rw .lbl { font-size: 20px; line-height: 24px; top: 14px; } .tile.rw .bd { top: 56px; } .tile.rw .root { margin: 20px 0 12px; } .tile.rw .ct { position: absolute; right: 20px; top: 14px; font-size: 17px; line-height: 24px; font-weight: 500; color: var(--ink4); font-variant-numeric: tabular-nums; }
+.dots { height: 22px; } .dots i { position: absolute; top: 7.5px; height: 7px; border-radius: 3.5px; }
+.heart { width: 44px; height: 44px; background: center / 100% no-repeat; pointer-events: none; }
+.ww { display: inline-block; white-space: nowrap; } .ww b { display: inline-block; font-weight: inherit; transform-origin: 0 85%; }
+.finger { width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.26); z-index: 70; pointer-events: none; }
+</style>
+</head>
+<body>
+<main id="main">
+  <div class="panel">
+    <div class="list" data-k="view"></div>
+    <div id="why" aria-live="polite"></div>
+    <div class="seg" id="places"></div>
+    <div class="seg" data-k="word"></div>
+    <div class="scrub">
+      <div class="seg" data-k="act"></div>
+      <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div id="now"><span id="at"></span><output id="time"></output></div>
+    </div>
+    <div><button class="plain" id="moreBtn" aria-expanded="false">More</button><div id="more" hidden><div class="seg" data-k="speed"></div><div class="seg" data-k="calm"></div></div></div>
+  </div>
+  <div id="phones"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const css = document.documentElement.style; css.setProperty('--grain', `url(${IMG.grain})`); css.setProperty('--add', `url(${IMG.add})`);
+const q = new URLSearchParams(window.__Q ?? location.search);
+const opt = { view: q.get('view') || 'all', act: q.get('act') || 'walk', word: q.get('word') || 'many', speed: q.get('speed') || '1', calm: q.get('calm') || 'off' };
+
+const VIEWS = {
+  all: ['All six', 'The same word in six layouts. Pick a section and all six go there.', 'Every phone also works by hand.'],
+  row: ['1 Card row', 'The meaning stays on top. Examples, synonyms, antonyms and origin are cards in one row, and the next card shows at the edge.', 'Two rows to swipe: meanings above, cards below.'],
+  mean: ['2 Meaning cards', 'Each meaning is a card that holds its own examples. Swipe for the next meaning, scroll for the rest.', 'The meaning scrolls away when you read the rest.'],
+  cover: ['3 Cards on top', 'The page is only the meaning. Swipe up and a card covers it, as in today’s stack. The next card waits at the bottom.', 'The meaning is covered while you read a card.'],
+  rows: ['4 Open rows', 'Every section is a row with its count, and one is open at a time. This is Sudoku’s difficulty list.', 'More things on the screen at once, with smaller titles.'],
+  pages: ['5 Pages', 'No cards. Meanings turn sideways, sections turn up and down. The next title waits at the bottom.', 'Nothing holds the sections together but space.'],
+  long: ['6 Long page', 'No cards and nothing hidden. Every meaning with its examples, then the rest. You only scroll.', 'The origin is far away when a word has a lot.'],
+};
+const KINDS = Object.keys(VIEWS).slice(1);
+/* The texts are written for this page. They fill it as far as the app allows: three definitions, and own words added to the four from the dictionary. */
+const WORDS = {
+  one: { w: 'Petulance', heart: 1, defs: [['Childish impatience or sulkiness; testiness.', ['He slammed the door in a fit of *petulance*.']]], syn: [['Sulkiness', 1], ['Irritability'], ['Pique'], ['Peevishness']], ant: [['Patience'], ['Forbearance', 1]], ori: 'From Latin *petulans*, bold, forward, always pushing.', rel: [['Petition'], ['Impetus', 1], ['Compete']] },
+  many: { w: 'Sanguine', heart: 0, defs: [['Cheerfully hopeful, even when things look bad.', ['She was *sanguine* about the trial. Her lawyer was not.', 'He took a *sanguine* view of his debts.']], ['Of a deep blood red.', ['A *sanguine* light filled the hall at dusk.']], ['Flushed with health; ruddy.', ['A stout man with a *sanguine* face opened the door.']]],
+    syn: [['Hopeful', 1], ['Buoyant'], ['Optimistic'], ['Assured'], ['Ruddy', 1], ['Florid'], ['Rosy'], ['Confident', 1]], ant: [['Despondent'], ['Gloomy', 1], ['Pallid'], ['Wan'], ['Pessimistic']], ori: 'From Latin *sanguis*, blood, which was once thought to make people cheerful.', rel: [['Sangfroid', 1], ['Sangria'], ['Consanguinity']] },
+  none: { w: 'Gossamer', heart: 0, defs: [['A film of cobwebs that floats in calm autumn air.', []]], syn: [['Cobweb'], ['Gauze', 1]], ant: [], ori: 'From Middle English *gossomer*, “goose summer”, a warm spell in autumn.', rel: [] },
+};
+
+/* ---- maths ---- */
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, win = (x, a, b) => cl((x - a) / (b - a)), sm = x => x * x * (3 - 2 * x), out3 = x => 1 - Math.pow(1 - cl(x), 3);
+const grey = v => `rgb(${[v, v, v].map(Math.round).join()})`;
+/* One value over time. A spring, a straight ramp or a finger can move it, and any moment can be rebuilt. */
+class Track {
+  constructor(x) { this.x0 = x; this.ev = []; }
+  at(t) { let x = this.x0, v = 0, on = null; for (const e of this.ev) { if (e.t > t) break; [x, v] = step(on, x, v, e.t); on = e; if (e.k === 'x') { x = e.x; v = 0; } else if (e.b) v += e.b * (e.to - x); } return step(on, x, v, t)[0]; }
+  add(e) { this.ev = this.ev.filter(o => o.t < e.t); this.ev.push(e); }
+  go(t, to, r, b = 0) { this.add({ t, k: 's', to, r, b }); }
+  ramp(t, to, r) { this.add({ t, k: 'r', to, r }); }
+  set(t, x) { this.add({ t, k: 'x', x }); }
+}
+function step(e, x, v, t) {
+  if (!e || e.k === 'x') return [x, 0]; const d = t - e.t;
+  if (e.k === 'r') return [x + Math.sign(e.to - x) * Math.min(Math.abs(e.to - x), d / e.r), 0];
+  const w = 2 * Math.PI / e.r, a = x - e.to, b = v + w * a, f = Math.exp(-w * d); return [e.to + (a + b * d) * f, (b - w * (a + b * d)) * f];
+}
+
+/* ---- parts ---- */
+const el = (cls, style = '', html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.style.cssText = style; e.innerHTML = html; return e; };
+const sym = (n, s = 36) => `<i class="g" style="width:${s}px;height:${s}px;--m:url(${IMG[n]})"></i>`;
+const CARDS = '<svg width="42" height="42" viewBox="0 0 36 36" fill="currentColor"><rect x="9.15" y="6.95" width="14.2" height="17.6" rx="3.3" transform="rotate(-9.5 16.25 15.75)"/><rect x="13.6" y="11.05" width="14.2" height="17.6" rx="3.3" stroke="rgb(46,46,46)" stroke-width="2.9"/><rect x="13.6" y="11.05" width="14.2" height="17.6" rx="3.3"/></svg>';
+const SHUF = '<svg width="48" height="48" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.1 12.75H9.6C12.6 12.75 13.7 15.35 15.65 17.95S18.7 23.15 21.7 23.15H25M7.1 23.15H9.6C12.6 23.15 13.7 20.55 15.65 17.95S18.7 12.75 21.7 12.75H25"/><path fill="currentColor" stroke-width="1.6" d="M24.8 9.15V16.35L29.4 12.75ZM24.8 19.55V26.75L29.4 23.15Z"/></svg>';
+const PLUS = '<svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M18 10.96v14.08M10.96 18h14.08"/></svg>';
+const LIGHT = Array.from({ length: 9 }, (_, i) => { const t = i / 8, s = 1 - t; return `rgba(255,255,255,${(.05 * s * s * (3 - 2 * s)).toFixed(4)}) ${t * 100}%`; }).join(',');
+const MAT = `<div class="mat"><div class="light" style="background:radial-gradient(circle ${.95 * Math.hypot(327, 458)}px at 20% 20%, ${LIGHT})"></div></div>`;
+/* soft edges for a page that scrolls, only on a side where something is hidden */
+const edges = (a, b) => { const s = []; for (let i = 0; i <= 6; i++) s.push(`rgba(0,0,0,${(1 - a * sm(1 - i / 6)).toFixed(3)}) ${(172 + 30 * i / 6).toFixed(1)}px`); for (let i = 0; i <= 6; i++) s.push(`rgba(0,0,0,${(1 - b * sm(i / 6)).toFixed(3)}) ${(744 + 68 * i / 6).toFixed(1)}px`); return `linear-gradient(${s.join(',')})`; };
+const fade = (e, p) => { p = cl(p); e.style.opacity = p; e.style.visibility = p < .004 ? 'hidden' : 'visible'; };
+const soft = (e, p, r) => { e.style.filter = p < .99 && p > .004 ? `blur(${(r * (1 - p)).toFixed(2)}px)` : 'none'; };
+const D = { x: 24, y: 174, w: 327, h: 458 }, PILE = [[60, 255, 22, 22], [42, 291, 11, 27]];
+const X = 32, TOP = 208, FOOT = 778, IN = 220;
+const NAMES = { ex: 'Examples', syn: 'Synonyms', ant: 'Antonyms', ori: 'Origin' }, SECS = Object.keys(NAMES);
+const rich = (s, t) => s.replace(/\*(.+?)\*/g, `<${t}>$1</${t}>`);
+const pills = r => `<div class="pills">${r.map(([w, on]) => `<div class="pill${on ? '' : ' new'}">${w}</div>`).join('')}</div>`;
+const NOTE = { ex: 'No examples yet. <u>Generate</u> an example or <u>add</u> your own', syn: 'No synonyms yet. <u>Find</u> synonyms or <u>add</u> your own', ant: 'No antonyms yet. <u>Find</u> antonyms or <u>add</u> your own' };
+const note = k => `<div class="dB note">${NOTE[k]}</div>`;
+const lines = (ex, mark = '') => ex.map((s, i) => `<div class="dB${mark ? ' let' : ''}">${mark && !i ? `<i>${mark}</i>` : ''}“${rich(s, 'mark')}”</div>`).join('');
+const inside = (W, k) => k === 'ori' ? `<div class="dB">${rich(W.ori, 'em')}</div>${W.rel.length ? `<div class="root">Same root</div>${pills(W.rel)}` : ''}` : W[k].length ? pills(W[k]) : note(k);
+const split = s => s.split(' ').map(w => `<span class="ww">${[...w].map(c => `<b>${c}</b>`).join('')}</span>`).join(' ');
+
+/* Letters fill in from the left, as in the open motion of p10 */
+const WRITE = .42, LETTER = .2;
+class Writing {
+  constructor(e) { let top = null, line = -1, col = 0; const n = []; this.b = [...e.querySelectorAll('b')].map(x => { const y = x.parentNode.offsetTop; if (y !== top) { top = y; line++; col = 0; } n[line] = ++col; return { x, line, col: col - 1 }; }); this.b.forEach(o => { o.d = o.line * .02 + o.col * Math.min(.024, (WRITE - LETTER - .06) / n[o.line]); }); this.was = null; }
+  show(p) { if (p === this.was) return; this.was = p; for (const o of this.b) { const v = p >= 1 ? 1 : out3((p * WRITE - o.d) / LETTER), s = o.x.style; if (v >= 1) { s.opacity = 1; s.transform = s.filter = 'none'; } else { s.opacity = v; s.transform = `translateY(${(.3 * (1 - v)).toFixed(3)}em) scale(${(.55 + .45 * v).toFixed(3)})`; s.filter = `blur(${(5 * (1 - v)).toFixed(2)}px)`; } } }
+}
+const PAGEKEYS = [['s-x', 20, 'Close'], ['s-ask', 207, 'Ask AI'], ['s-save', 259, 'Save'], ['s-edit', 311, 'Edit']];
+const DECKTOP = '<div class="key" style="left:20px;top:52px;width:48px;height:48px">' + sym('ellipsis') + '</div><div class="a ttl">All words</div><div class="key" style="left:307px;top:52px;width:48px;height:48px;background:var(--ink);color:var(--page)">' + PLUS + '</div>';
+const OPEN = .26, CLOSE = .25, PUSH = 12, LINE = 110, TURN = .34;
+
+/* ---- one phone: the deck, the way in and out (as in p10), and one of the six layouts below the word ---- */
+class Phone {
+  constructor(host, kind) {
+    const W = this.W = WORDS[opt.word], S = this.S = el('scr'); this.kind = kind; this.n = W.defs.length; host.append(S); this.view = el('all'); S.append(this.view);
+    S.append(el('status', `background-image:url(${IMG.status})`)); this.finger = el('a finger'); S.append(this.finger);
+    this.top = this.add('a', 'width:375px;height:110px', DECKTOP); this.pile = PILE.map(([, w, , g]) => this.add('surf', `background:${grey(g)};width:${w}px;height:458px`));
+    this.bottom = this.add('a', '', `<div class="key" style="left:20px;top:710px;width:56px;height:56px">${CARDS}</div><div class="key" style="left:123.5px;top:706px;width:128px;height:64px;border-radius:32px">${SHUF}</div><div class="key" style="left:299px;top:710px;width:56px;height:56px">${sym('dumbbell', 42)}</div>`);
+    this.surf = this.add('surf', '', MAT); this.mat = this.surf.firstChild;
+    this.tools = this.add('all none', 'transform-origin:187.5px 390px;z-index:20');
+    PAGEKEYS.forEach(([g, x, n], i) => { const k = el('key', `left:${x}px;top:52px;width:44px;height:44px;pointer-events:auto`, sym(g), 'button'); k.setAttribute('aria-label', n); if (!i) k.dataset.close = 1; this.tools.append(k); });
+    this.stage = this.add('all none'); this.low = el('all none', 'transform-origin:187.5px 468px'); this.stage.append(this.low);
+    this.defs = W.defs.map(([t]) => { const e = el('a dA', '', t); this.stage.append(e); return e; }); this.hs = this.defs.map(e => e.offsetHeight); this.tall = Math.max(...this.hs);
+    this.max = 0; this.build(); this.wr = [...this.low.querySelectorAll('.lbl')].map(e => { e.innerHTML = split(e.textContent); return new Writing(e); });
+    if (W.heart) this.heart = this.add('a heart', `background-image:url(${IMG.heart})`);
+    this.word = this.add('a w', '', W.w); this.spk = this.add('a', 'z-index:30;color:var(--ink3);transform-origin:0 0;pointer-events:none', sym('s-speaker', 40));
+    const probe = this.add('a w2', 'visibility:hidden', W.w); this.wB = probe.offsetWidth; this.wA = this.word.offsetWidth; probe.remove(); this.fresh(1); hands(this);
+  }
+  add(...a) { const e = el(...a); this.view.append(e); return e; }
+  put(...a) { const e = el(...a); this.low.append(e); return e; }
+  limit() { return this.max; }
+  edge(c) { const a = cl(c.q / 20), b = cl((this.limit(c) - c.q) / 20), k = a.toFixed(2) + b.toFixed(2); if (k === this.edged) return; this.edged = k; this.stage.style.webkitMaskImage = this.stage.style.maskImage = a + b ? edges(a, b) : 'none'; }
+  /* the examples of every meaning at one place: they turn with the meaning */
+  follow(host) { const W = this.W, box = el('', 'position:relative'); host.append(box); this.exs = W.defs.map(([, ex]) => { const e = el('a', 'width:100%', ex.length ? lines(ex) : note('ex')); box.append(e); return e; }); const h = Math.max(...this.exs.map(e => e.offsetHeight)); box.style.height = h + 'px'; return h; }
+  fresh(open) { const t = x => new Track(x); this.T = { c: t(open), e: t(open), y: t(0), lb: t(open), calm: t(open), d: t(0), j: t(0), s: t(0), q: t(0), r0: t(1), r1: t(0), r2: t(0), r3: t(0), fx: t(187), fy: t(400), fo: t(0) }; this.is = [[0, open]]; this.held = null; }
+  now(k, t = clock) { return this.T[k].at(t); }
+  isOpen(t = clock) { let o = 0; for (const [a, b] of this.is) if (a <= t + 1e-6) o = b; return o > .5; }
+  flag(t, to) { this.is = this.is.filter(a => a[0] < t - 1e-6); this.is.push([t, to]); }
+
+  open(t) {
+    const T = this.T; if (T.c.at(t) < .02) { ['s', 'q', 'd', 'j', 'r1', 'r2', 'r3'].forEach(k => T[k].set(t, 0)); T.r0.set(t, 1); } this.flag(t, 1);
+    T.c.go(t, 1, OPEN, PUSH); T.e.go(t, 1, OPEN, PUSH); T.y.go(t, 0, OPEN); T.calm.ramp(t, 1, .16); if (T.c.at(t) < .3) T.lb.set(t, 0); T.lb.ramp(t + .03, 1, WRITE);
+  }
+  /* the card always shows the first meaning, so a later one turns back on the way */
+  home(t, r, b) { const T = this.T; this.flag(t, 0); T.c.go(t, 0, r, b); T.e.go(t, 0, r, b); T.y.go(t, 0, r); T.calm.ramp(t, 0, .16); const d = Math.round(T.d.at(t)); if (d) { if (!T.j.at(t)) { T.j.set(t, d); T.d.set(t, 1); } T.d.go(t, 0, .2); } }
+  close(t) { this.home(t, CLOSE, PUSH); }
+  grab(t) { this.held = { armed: false, c0: this.now('c', t), d: 0 }; }
+  drag(t, d) { const h = this.held; h.armed = d > LINE - (h.armed ? 15 : 0); h.d = d; this.T.c.set(t, h.c0 * Math.exp(-Math.max(0, d) / 72)); this.T.y.set(t, .12 * give(d)); }
+  letGo(t, v = 0) { const h = this.held, goes = h.armed ? v > -300 : v > 700 && h.d > 24; this.held = null; if (goes) this.home(t, .28, 6); else { this.T.c.go(t, 1, .25); this.T.y.go(t, 0, .25); } return goes; }
+
+  /* hold(): what a finger does. One of these per direction. */
+  pages(k, size, last, axis, t) { const from = Math.round(this.now(k, t)), T = this.T[k], d = (dx, dy) => axis === 'x' ? dx : dy; return { move: (t, dx, dy) => { const p = -d(dx, dy) / size, edge = (from === 0 && p < 0) || (from === last && p > 0); T.set(t, from + (edge ? p * .14 : cl(p, -1, 1))); }, end: (t, dx, dy, v) => { const p = d(dx, dy) + v * .18; T.go(t, cl(from + (p < -70 ? 1 : p > 70 ? -1 : 0), 0, last), TURN, 4); } }; }
+  scroll(t) { const from = this.now('q', t), T = this.T.q, max = this.limit(); return { move: (t, dx, dy) => { const y = from - dy; T.set(t, y < 0 ? y * .3 : y > max ? max + (y - max) * .3 : y); }, end: (t, dx, dy, v) => T.go(t, cl(from - dy - v * .3, 0, max), .6, 3.3) }; }
+  to(t, k, x) { if (Math.abs(this.now(k, t) - x) > .001) this.T[k].go(t, x, k === 'q' ? .5 : TURN, 4); }
+
+  draw() {
+    const c = {}; for (const k in this.T) c[k] = this.T[k].at(clock); const calm = opt.calm === 'on', e = calm ? Math.round(c.e) : c.e, m = calm ? Math.round(c.e) : c.c, y = calm ? 0 : c.y, tool = calm ? m : sm(win(m, .28, .85));
+    const r = { x: mix(D.x, 0, e), y: mix(D.y, 0, e), w: mix(D.w, 375, e), h: mix(D.h, 812, e) }, up = r.y - D.y, down = r.y + r.h - D.y - D.h, chrome = 1 - sm(win(e, .04, .6));
+    Object.assign(this.surf.style, { transform: `translate(${r.x}px,${r.y}px)`, width: r.w + 'px', height: r.h + 'px', borderRadius: mix(28, 46, e) + 'px' }); fade(this.mat, 1 - e);
+    this.top.style.transform = `translateY(${up}px)`; fade(this.top, chrome); this.bottom.style.transform = `translateY(${down}px)`; fade(this.bottom, chrome);
+    this.pile.forEach((p, i) => { const [x, , d] = PILE[i]; p.style.transform = `translate(${x}px,${174 + d + down}px)`; fade(p, 1 - win(e, .7, .9)); });
+    this.tools.style.transform = `translateY(${y}px) scale(${mix(.7, 1, m)})`; fade(this.tools, tool);
+    const s = mix(1, this.wB / this.wA, m), wx = mix(56, X, m), wy = mix(206, 124, m) + y; this.word.style.transform = `translate(${wx}px,${wy}px) scale(${s})`; this.word.style.color = grey(mix(255, 224, m)); this.spk.style.transform = `translate(${wx + this.wA * s + 14 * s}px,${wy + 5 * s}px) scale(${mix(1.08, 1, m)})`; fade(this.spk, sm(win(m, .55, 1)));
+    this.low.style.transform = `translateY(${y + 72 * (1 - m)}px) scale(${mix(.7, 1, m)})`; fade(this.low, tool); this.wr.forEach(w => w.show(calm ? 1 : c.lb));
+    this.pose({ ...c, m, y, tool });
+    if (this.heart) { const v = calm ? 1 - e : sm(win(1 - e, .35, 1)); this.heart.style.transform = `translate(279px,560px) scale(${mix(.5, 1, v)})`; fade(this.heart, v); }
+    this.finger.style.transform = `translate(${c.fx}px,${c.fy}px) scale(${mix(1.25, 1, c.fo)})`; fade(this.finger, c.fo); this.view.style.opacity = calm ? Math.abs(2 * c.calm - 1) : 1;
+  }
+  k(i, c) { const j = Math.round(c.j); return j ? (i === 0 ? -c.d : i === j ? 1 - c.d : 9) : i - c.d; }
+  /* the meanings, one at a time under the word */
+  meanings(c, u = 0, up = 0) {
+    this.defs.forEach((e, i) => { const k = this.k(i, c), p = sm(1 - win(Math.abs(k), .06, .6)), on = p * (1 - u), v = i ? on * c.tool : on + (1 - on) * back(c.m); e.style.transform = `translate(${mix(56, X, c.m) + 90 * cl(k, -1, 1) * still(c.m)}px,${mix(278.5, TOP, c.m) - (16 * u + up) * still(c.m) + c.y}px)`; fade(e, v); soft(e, v, 5); });
+    if (this.dots) this.dots.draw(c, X, TOP + this.tall + 14 - 16 * u - up, 1 - u);
+  }
+  turnExamples(c) { this.exs.forEach((e, i) => { const k = this.k(i, c), p = sm(1 - win(Math.abs(k), .06, .6)); e.style.transform = `translateX(${60 * cl(k, -1, 1)}px)`; fade(e, p); soft(e, p, 4); }); }
+  addDots(n = this.n) { if (n < 2) return 0; const box = el('a dots', '', '<i></i>'.repeat(n)); this.stage.append(box); this.dots = { draw: (c, x, y, v) => { const at = Math.round(c.j) ? c.d * Math.round(c.j) : c.d; let px = 0; [...box.children].forEach((d, i) => { const p = 1 - Math.min(1, Math.abs(i - at)), w = mix(7, 22, p); d.style.left = px + 'px'; d.style.width = w + 'px'; d.style.background = grey(mix(66, 224, p)); px += w + 14; }); box.style.transform = `translate(${x}px,${y + c.y + 40 * (1 - c.m)}px)`; fade(box, c.tool * v); } }; return 1; }
+}
+const still = m => sm(win(m, .45, 1));
+/* the first meaning, when the page shows something else: gone early in the pull, then back in its own place on the card */
+const back = m => sm(1 - win(m, .12, .45)), early = m => sm(win(m, .8, 1));
+const give = d => d < 0 ? 0 : d <= 160 ? d : 160 + (1 - 1 / ((d - 160) / 180 + 1)) * 180;
+const tile = (k, W) => `<div class="lbl">${NAMES[k]}</div><div class="bd">${k ? W : ''}</div>`;
+/* cards in a row: the first one sits left, the last one right, the ones between show a bit of both sides */
+const CW = 323, CGAP = 8, place = (i, s, n) => { const a = 12, b = (375 - CW) / 2, z = 375 - 12 - CW, base = n < 2 ? a : s <= 1 ? mix(a, n > 2 ? b : z, cl(s)) : s >= n - 2 ? mix(b, z, cl(s - n + 2)) : b; return base + (i - s) * (CW + CGAP); };
+
+/* 1. The meaning on top, the sections as cards in one row */
+class Row extends Phone {
+  build() {
+    this.y0 = TOP + this.tall + (this.addDots() ? 58 : 34); this.cds = SECS.map(k => { const e = this.put('tile', `width:${CW}px;height:${FOOT - this.y0}px`, tile(k, k === 'ex' ? '' : inside(this.W, k))); if (k === 'ex') this.follow(e.lastChild); return e; });
+  }
+  pose(c) { this.meanings(c); this.turnExamples(c); this.cds.forEach((e, i) => { e.style.transform = `translate(${place(i, c.s, 4)}px,${this.y0}px)`; }); }
+  go(t, p, i) { if (p === 'def') { this.to(t, 'd', i); } else { if (p === 'ex') this.to(t, 'd', 0); this.to(t, 's', SECS.indexOf(p)); } }
+  hold(ax, x, y, dy, t) { if (ax === 'y') return dy > 0 ? 'pull' : null; return y < this.y0 ? this.n > 1 ? this.pages('d', 200, this.n - 1, 'x', t) : null : this.pages('s', CW + CGAP, 3, 'x', t); }
+  how(p) { return p === 'def' ? [300, 262, -120, 0] : p === 'ex' ? null : [310, 640, -150, 0]; }
+  tap(x, y, t) { if (y > TOP && y < this.y0 && this.n > 1) return this.to(t, 'd', (Math.round(this.now('d', t)) + 1) % this.n); const s = Math.round(this.now('s', t)); if (y > this.y0 && x > place(s, s, 4) + CW && s < 3) this.to(t, 's', s + 1); else if (y > this.y0 && x < place(s, s, 4) && s) this.to(t, 's', s - 1); }
+}
+/* 2. Every meaning is a card with its own examples. The deck's card stays behind as the first one. */
+class Meaning extends Phone {
+  build() {
+    const n = this.n, w = this.cw = n > 1 ? CW : 351; this.bodies = this.W.defs.map(([, ex], i) => { const e = el('tile', `width:${w}px`, `<div class="bd" style="top:0">${ex.length ? lines(ex) : note('ex')}</div>`); this.stage.insertBefore(e, this.defs[0]); return e; });
+    const need = this.bodies.map((e, i) => 22 + this.hs[i] + 24 + e.firstChild.offsetHeight + 26); this.ch = Math.max(...need); this.bodies.forEach((e, i) => { e.style.height = this.ch + 'px'; e.firstChild.style.top = 22 + this.hs[i] + 24 + 'px'; });
+    let y = IN - 22 + this.ch + 44; this.at = {}; SECS.slice(1).forEach(k => { this.at[k] = y; const e = this.put('a', `width:311px;transform:translate(${X}px,${y}px)`, `<div class="lbl">${NAMES[k]}</div><div style="margin-top:24px">${inside(this.W, k)}</div>`); y += e.offsetHeight + 64; }); this.max = Math.max(0, y - 64 + 60 - 812);
+  }
+  pose(c) {
+    this.edge(c); this.low.style.transform += ` translateY(${-c.q}px)`; const j = Math.round(c.j);
+    this.bodies.forEach((e, i) => { const k = this.k(i, c), at = j ? c.d * j : c.d, x = j ? place(0, 0, this.n) + k * (CW + CGAP) : place(i, c.d, this.n), y = IN - 22 - c.q; const px = Math.abs(k) > 3 ? 900 : x;
+      const d = this.defs[i], z = still(c.m), sx = (px - 12) * z, sy = -Math.min(c.q, IN + this.ch) * z, below = 60 * (1 - c.m);
+      if (i) { e.style.transform = `translate(${px}px,${y + c.y + below}px)`; d.style.transform = `translate(${px + 20}px,${IN - c.q + c.y + below}px)`; fade(e, c.tool); fade(d, c.tool); return; }
+      const cx = mix(D.x, 12, c.m) + sx, cy = mix(D.y, IN - 22, c.m) + sy, tx = mix(56, X, c.m) + sx, ty = mix(278.5, IN, c.m) + sy;
+      Object.assign(e.style, { transform: `translate(${cx}px,${cy + c.y}px)`, width: mix(D.w, this.cw, c.m) + 'px', height: mix(D.h, this.ch, c.m) + 'px' }); const on = (1 - cl(Math.abs(k))) * (1 - win(c.q, 0, 60)), away = (1 - on) * early(c.m); fade(e, c.tool * (on + away)); e.firstChild.style.transform = `translate(${tx - cx - 20}px,${ty - cy - 22}px)`; d.style.transform = `translate(${tx}px,${ty + c.y}px)`; fade(d, on + away + (1 - on) * back(c.m) * (1 - early(c.m))); });
+  }
+  go(t, p, i) { if (p === 'def') { this.to(t, 'd', i); this.to(t, 'q', 0); } else if (p === 'ex') { this.to(t, 'd', 0); this.to(t, 'q', 0); } else this.to(t, 'q', cl(this.at[p] - TOP, 0, this.max)); }
+  hold(ax, x, y, dy, t) { const q = this.now('q', t); if (ax === 'x') return this.n > 1 && y < IN + this.ch - q ? this.pages('d', CW + CGAP, this.n - 1, 'x', t) : null; return dy > 0 && (q < 1 || y < 176) ? 'pull' : this.scroll(t); }
+  how(p) { return p === 'def' ? [310, 330, -150, 0] : p === 'ex' ? null : [187, 640, 0, -190]; }
+}
+/* 3. The meaning alone. Cards come up over it, and the next one waits at the bottom. */
+class Cover extends Phone {
+  build() {
+    this.addDots(); const L = this.n > 1 ? 'abc' : ''; this.cds = SECS.map(k => { const all = this.W.defs.flatMap(([, ex], i) => lines(ex, L && `(${L[i]})`)).join('<div style="height:26px"></div>'); const e = el('tile', 'width:351px;height:516px;transform-origin:50% 0', tile(k, k === 'ex' ? all || note('ex') : inside(this.W, k))); this.stage.append(e); return e; });
+    this.wrc = this.cds.map(e => { const l = e.firstChild; l.innerHTML = split(l.textContent); return new Writing(l); });
+  }
+  pose(c) {
+    this.meanings(c, cl(c.s)); this.cds.forEach((e, i) => { const k = i + 1 - c.s, u = cl(-k); let y = k <= 1 ? mix(196, 736, Math.max(0, k)) : mix(736, 846, cl(k - 1)); if (k < 0) y -= 16 * u; e.style.transform = `translate(12px,${y + c.y + 110 * (1 - c.m)}px) scale(${1 - .08 * u})`; fade(e, k > 1.98 ? 0 : (1 - u) * c.tool); e.style.filter = u > .02 && u < .99 ? `blur(${4 * u}px)` : 'none'; this.wrc[i].show(opt.calm === 'on' ? 1 : c.lb); });
+  }
+  go(t, p, i) { if (p === 'def') { this.to(t, 's', 0); this.to(t, 'd', i); } else this.to(t, 's', SECS.indexOf(p) + 1); }
+  hold(ax, x, y, dy, t) { const s = Math.round(this.now('s', t)); if (ax === 'x') return !s && this.n > 1 ? this.pages('d', 200, this.n - 1, 'x', t) : null; return dy > 0 && (!s || y < 190) ? 'pull' : this.pages('s', 420, 4, 'y', t); }
+  how(p) { return p === 'def' ? [300, 262, -120, 0] : [187, 690, 0, -190]; }
+  tap(x, y, t) { const s = Math.round(this.now('s', t)); if (y > 730 && s < 4) this.to(t, 's', s + 1); else if (!s && y > TOP && y < TOP + this.tall + 40 && this.n > 1) this.to(t, 'd', (Math.round(this.now('d', t)) + 1) % this.n); }
+}
+/* 4. Sudoku's difficulty list: a row for every section, one is open */
+class Rows extends Phone {
+  build() {
+    this.y0 = TOP + this.tall + (this.addDots() ? 48 : 30); this.rs = SECS.map((k, i) => { const n = k === 'ori' ? [''] : k === 'ex' ? this.W.defs.map(d => d[1].length) : [this.W[k].length]; const e = this.put('tile rw', 'width:351px;height:52px', tile(k, k === 'ex' ? '' : inside(this.W, k)) + n.map(x => `<div class="ct">${x || ''}</div>`).join('')); if (k === 'ex') this.cts = [...e.querySelectorAll('.ct')]; const b = e.children[1], h = k === 'ex' ? this.follow(b) : b.offsetHeight; return { e, b, h: h + 24 }; });
+  }
+  tops(c) { let y = this.y0; return this.rs.map((r, i) => { const t = y, h = 52 + r.h * c['r' + i]; y += h + 6; return [t, h]; }); }
+  pose(c) { this.edge(c); this.meanings(c, 0, c.q); this.turnExamples(c); this.cts.forEach((e, i) => fade(e, sm(1 - win(Math.abs(this.k(i, c)), .06, .6)))); this.low.style.transform += ` translateY(${-c.q}px)`; this.tops(c).forEach(([t, h], i) => { const o = c['r' + i], r = this.rs[i]; r.e.style.transform = `translate(12px,${t}px)`; r.e.style.height = h + 'px'; r.e.style.background = grey(mix(41, 46, cl(o))); fade(r.b, sm(win(o, .3, .95))); soft(r.b, win(o, .3, .95), 4); }); }
+  open1(t, i) { for (let a = 0; a < 4; a++) this.to(t, 'r' + a, a === i ? 1 : 0); let y = this.y0; for (let a = 0; a < 4; a++) y += 52 + 6 + (a === i ? this.rs[a].h : 0); this.to(t, 'q', Math.max(0, y - 6 - 800)); }
+  limit(c = { r0: this.now('r0'), r1: this.now('r1'), r2: this.now('r2'), r3: this.now('r3') }) { const [y, h] = this.tops(c)[3]; return Math.max(0, y + h - 800); }
+  go(t, p, i) { if (p === 'def') { this.to(t, 'd', i); this.to(t, 'q', 0); } else { if (p === 'ex') this.to(t, 'd', 0); this.open1(t, SECS.indexOf(p)); } }
+  hold(ax, x, y, dy, t) { const q = this.now('q', t); if (ax === 'x') return this.n > 1 && y < this.y0 + 52 + this.rs[0].h ? this.pages('d', 200, this.n - 1, 'x', t) : null; return dy > 0 && (q < 1 || y < 176) ? 'pull' : this.limit() > 1 ? this.scroll(t) : null; }
+  how(p, t) { if (p === 'def') return [300, 262, -120, 0]; if (p === 'ex') return null; const c = {}; for (let a = 0; a < 4; a++) c['r' + a] = this.now('r' + a, t); return [187, this.tops(c)[SECS.indexOf(p)][0] - this.now('q', t) + 26, 0, 0]; }
+  tap(x, y, t) { if (y < this.y0 - this.now('q', t)) return this.n > 1 && y > TOP && this.to(t, 'd', (Math.round(this.now('d', t)) + 1) % this.n); const c = {}; for (let a = 0; a < 4; a++) c['r' + a] = this.now('r' + a, t); y += this.now('q', t); const i = this.tops(c).findIndex(([a, h]) => y >= a && y < a + h); if (i >= 0) this.open1(t, i); }
+}
+/* 5. No cards: meanings turn sideways, sections up and down, and the next title waits at the bottom */
+class Pages extends Phone {
+  build() {
+    this.y0 = TOP + this.tall + (this.addDots() ? 90 : 72); this.ps = SECS.map(k => { const l = this.put('a lbl', '', NAMES[k]), b = this.put('a', 'width:311px', k === 'ex' ? '' : inside(this.W, k)); if (k === 'ex') this.follow(b); return { l, b }; });
+  }
+  pose(c) {
+    this.meanings(c); this.turnExamples(c); this.ps.forEach(({ l, b }, i) => { const k = i - c.s, a = Math.abs(k), p = sm(1 - win(a, .04, .5)), y = k <= 0 ? this.y0 + 60 * Math.max(-1, k) : k <= 1 ? mix(this.y0, 756, k) : 756 + 70 * cl(k - 1); l.style.transform = `translate(${X}px,${y}px)`; l.style.color = grey(mix(189, 102, cl(k))); fade(l, k > 1 ? 1 - win(k, 1, 1.5) : k < 0 ? p : 1); soft(l, k < 0 ? p : 1, 5); b.style.transform = `translate(${X}px,${y + 55}px)`; fade(b, p); soft(b, p, 5); });
+  }
+  go(t, p, i) { if (p === 'def') this.to(t, 'd', i); else { if (p === 'ex') this.to(t, 'd', 0); this.to(t, 's', SECS.indexOf(p)); } }
+  hold(ax, x, y, dy, t) { const s = Math.round(this.now('s', t)); if (ax === 'x') return this.n > 1 && (y < this.y0 || !s) ? this.pages('d', 200, this.n - 1, 'x', t) : null; return dy > 0 && (!s || y < this.y0 - 20) ? 'pull' : this.pages('s', 280, 3, 'y', t); }
+  how(p) { return p === 'def' ? [300, 262, -120, 0] : p === 'ex' ? null : [187, 690, 0, -150]; }
+  tap(x, y, t) { const s = Math.round(this.now('s', t)); if (y > 730 && s < 3) this.to(t, 's', s + 1); else if (y > TOP && y < this.y0 - 20 && this.n > 1) this.to(t, 'd', (Math.round(this.now('d', t)) + 1) % this.n); }
+}
+/* 6. No cards, nothing hidden: one page to scroll */
+class Long extends Phone {
+  build() {
+    let y = TOP; this.ds = []; this.W.defs.forEach(([, ex], i) => { this.ds.push(y); if (i) this.low.append(this.defs[i]); y += this.hs[i] + 22; const e = this.put('a', `width:311px;transform:translate(${X}px,${y}px)`, ex.length ? lines(ex) : note('ex')); y += e.offsetHeight + 58; });
+    y += 14; this.at = {}; SECS.slice(1).forEach(k => { this.at[k] = y; const e = this.put('a', `width:311px;transform:translate(${X}px,${y}px)`, `<div class="lbl">${NAMES[k]}</div><div style="margin-top:24px">${inside(this.W, k)}</div>`); y += e.offsetHeight + 64; }); this.max = Math.max(0, y - 64 + 60 - 812);
+  }
+  pose(c) { this.edge(c); this.low.style.transform += ` translateY(${-c.q}px)`; this.defs.forEach((d, i) => { d.style.transform = i ? `translate(${X}px,${this.ds[i]}px)` : `translate(${mix(56, X, c.m)}px,${mix(278.5, TOP, c.m) - Math.min(c.q, TOP + this.hs[0]) * still(c.m) + c.y}px)`; }); const on = 1 - win(c.q, 0, 60); fade(this.defs[0], on + (1 - on) * Math.max(early(c.m), back(c.m))); }
+  go(t, p, i) { this.to(t, 'q', cl((p === 'def' ? this.ds[i] : p === 'ex' ? TOP : this.at[p]) - TOP, 0, this.max)); }
+  hold(ax, x, y, dy, t) { return ax === 'x' ? null : dy > 0 && (this.now('q', t) < 1 || y < 176) ? 'pull' : this.scroll(t); }
+  how(p, t) { return p === 'ex' ? [187, 420, 0, 190] : [187, 640, 0, -190]; }
+}
+const MAKE = { row: Row, mean: Meaning, cover: Cover, rows: Rows, pages: Pages, long: Long };
+
+/* ---- one clock for every phone ---- */
+let marks = [], end = 1, clock = 0, playing = false, own = false, phones = [], last = 0;
+const mark = (t, name) => { marks = marks.filter(m => m.t < t - 1e-6); marks.push({ t, name }); };
+const lastMark = () => [...marks].reverse().find(m => m.t <= clock + 1e-6);
+const PLACES = [['Meanings', 'def', 0], ['Examples', 'ex'], ['Synonyms', 'syn'], ['Antonyms', 'ant'], ['Origin', 'ori']];
+function touch(p, t, x, y) { p.T.fx.set(t, x); p.T.fy.set(t, y); p.T.fo.ramp(t, 1, .1); }
+/* a played gesture: the same code as a real finger, then it settles at the place */
+function play(p, t, name, i) {
+  const h = p.how(name, t); if (!h) return p.go(t, name, i); const [x, y, dx, dy] = h; touch(p, t - .12, x, y); if (!dx && !dy) { p.T.fo.ramp(t + .04, 0, .16); return p.go(t, name, i); }
+  const g = p.hold(dx ? 'x' : 'y', x, y, dy, t), n = 20, d = .16; if (g?.move) for (let a = 1; a <= n; a++) { const u = t + d * a / n, k = sm(a / n); p.T.fx.set(u, x + dx * k); p.T.fy.set(u, y + dy * k); g.move(u, dx * k, dy * k); } p.go(t + d, name, i); p.T.fo.ramp(t + d, 0, .14);
+}
+const SCENES = {
+  open() { phones.forEach(p => { p.fresh(0); touch(p, .54, 187, 400); p.T.fo.ramp(.74, 0, .16); p.open(.7); touch(p, 2.34, 42, 74); p.T.fo.ramp(2.54, 0, .16); p.close(2.5); }); marks = []; mark(.7, 'Open'); mark(2.5, 'Close'); end = 4; },
+  walk() { phones.forEach(p => p.fresh(1)); marks = [{ t: 0, name: 'Meanings' }]; let t = .8; const n = WORDS[opt.word].defs.length, go = (label, name, i) => { mark(t, label); phones.forEach(p => play(p, t, name, i)); t += 1.15; }; for (let i = 1; i < n; i++) go(`Meaning ${i + 1}`, 'def', i); if (n > 1) go('Examples', 'ex'); go('Synonyms', 'syn'); go('Antonyms', 'ant'); go('Origin', 'ori'); end = t + .5; },
+};
+function scene() { own = false; SCENES[opt.act](); }
+function mine() { phones.forEach(p => { for (const k in p.T) p.T[k].ev = p.T[k].ev.filter(e => e.t <= clock); p.is = p.is.filter(a => a[0] <= clock + 1e-6); if (!own) p.T.fo.set(clock, 0); }); marks = marks.filter(m => m.t <= clock); own = true; playing = true; last = 0; end = clock + 1.5; }
+function visit([label, name, i]) { mine(); mark(clock, label); phones.forEach(p => { if (!p.isOpen()) p.open(clock); p.go(clock, name, i); }); ui(); }
+
+function hands(ph) {
+  const S = ph.S; let g = null, skip = false; const loc = ev => { const r = S.getBoundingClientRect(), k = r.width / 375; return [(ev.clientX - r.left) / k, (ev.clientY - r.top) / k]; };
+  S.addEventListener('pointerdown', ev => { const [x, y] = loc(ev); g = { x, y, lt: performance.now(), lx: x, ly: y, vx: 0, vy: 0, id: ev.pointerId }; skip = false; });
+  S.addEventListener('pointermove', ev => {
+    if (!g) return; const [x, y] = loc(ev), dx = x - g.x, dy = y - g.y, n = performance.now(); if (n > g.lt) { const f = 1000 / (n - g.lt); g.vx = mix(g.vx, (x - g.lx) * f, .6); g.vy = mix(g.vy, (y - g.ly) * f, .6); g.lt = n; g.lx = x; g.ly = y; }
+    if (!g.m) { if (g.dead || Math.hypot(dx, dy) < 10 || !ph.isOpen()) return; const ax = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; S.setPointerCapture(g.id); skip = true; mine(); g.ax = ax; g.ox = dx; g.oy = dy; g.m = ph.hold(ax, g.x, g.y, dy, clock); if (!g.m) { g.dead = true; return; } if (g.m === 'pull') { ph.grab(clock); mark(clock, 'Pull'); } }
+    end = clock + 1.5; if (g.m === 'pull') ph.drag(clock, dy - g.oy); else g.m.move(clock, dx - g.ox, dy - g.oy); ui();
+  });
+  const up = () => { if (!g) return; const o = g; g = null; if (!o.m) return; mine(); const still = performance.now() - o.lt > 100, vx = still ? 0 : o.vx, vy = still ? 0 : o.vy; if (o.m === 'pull') { if (ph.letGo(clock, vy)) mark(clock, 'Close'); } else o.m.end(clock, o.lx - o.x - o.ox, o.ly - o.y - o.oy, o.ax === 'x' ? vx : vy); ui(); };
+  S.addEventListener('pointerup', up); S.addEventListener('pointercancel', up);
+  S.addEventListener('click', ev => { if (skip) { skip = false; return; } const [x, y] = loc(ev); if (ph.isOpen()) { mine(); if (ev.target.closest('[data-close]') || (x < 74 && y > 44 && y < 108)) { ph.close(clock); mark(clock, 'Close'); } else ph.tap?.(x, y, clock); } else { if (y < D.y || y > D.y + D.h || x < D.x || x > D.x + D.w) return; mine(); ph.open(clock); mark(clock, 'Open'); } ui(); });
+}
+
+const $ = i => document.getElementById(i);
+function draw() { phones.forEach(p => p.draw()); $('range').value = clock; $('time').textContent = clock.toFixed(2); const n = lastMark()?.name || 'Deck'; $('at').textContent = n; const on = n.startsWith('Meaning') ? 'Meanings' : n; if (on !== draw.was) { draw.was = on; [...$('places').children].forEach(b => b.setAttribute('aria-pressed', b.textContent === on)); } }
+function tick(now) { if (playing) { if (last) clock += Math.min(.05, (now - last) / 1000) * +opt.speed; last = now; if (clock >= end) { clock = end; playing = false; ui(); } draw(); } else last = 0; requestAnimationFrame(tick); }
+function ui() { $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('range').max = end; $('range').value = clock; $('marks').innerHTML = marks.map(x => `<i style="left:${x.t / end * 100}%"></i>`).join(''); }
+const SEG = { view: Object.entries(VIEWS).map(([k, v]) => [k, v[0]]), word: [['many', 'A lot'], ['one', 'A little'], ['none', 'Missing']], act: [['walk', 'Look through'], ['open', 'Open']], speed: [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']], calm: [['off', 'Full motion'], ['on', 'Reduced']] };
+document.querySelectorAll('[data-k]').forEach(s => { const k = s.dataset.k; SEG[k].forEach(([v, n]) => { const b = document.createElement('button'); b.textContent = n; b.dataset.v = v; b.onclick = () => pick(k, v); s.append(b); }); });
+PLACES.forEach(p => { const b = document.createElement('button'); b.textContent = p[0]; b.onclick = () => visit(p); $('places').append(b); });
+function pick(k, v) { opt[k] = v; if (k === 'view' || k === 'word') { const at = $('at').textContent, pl = PLACES.find(p => p[0] === at); build(); scene(); clock = 0; playing = false; if (pl && pl[1] !== 'def') { visit(pl); clock = end; playing = false; } } if (k === 'act') { scene(); clock = 0; playing = true; last = 0; } press(); draw(); ui(); }
+function press() { document.querySelectorAll('[data-k] button').forEach(b => b.setAttribute('aria-pressed', opt[b.parentNode.dataset.k] === b.dataset.v)); $('main').dataset.view = opt.view; const v = VIEWS[opt.view]; $('why').innerHTML = `<p>${v[1]}</p><p>${v[2]}</p>`; }
+function build() { const host = $('phones'); host.innerHTML = ''; phones = []; fit(); (opt.view === 'all' ? KINDS : [opt.view]).forEach(k => { const f = el('', '', `<figcaption>${VIEWS[k][0]}</figcaption><div class="pw"></div>`, 'figure'); host.append(f); phones.push(new MAKE[k](f.lastElementChild, k)); }); }
+function fit() { const all = opt.view === 'all', w = innerWidth, h = innerHeight, side = w > 1000, room = side ? w - 296 - 44 - 48 : w - 16, n = all ? (room > 560 ? 3 : 2) : 1; css.setProperty('--n', n); const wide = (room - 20 * (n - 1)) / n / 375, high = (h - 64) / 812; css.setProperty('--k', Math.max(.3, Math.min(1, wide, side ? high : 1))); }
+$('play').onclick = () => { if (!playing && clock >= end - .01) { scene(); clock = 0; } playing = !playing; last = 0; ui(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; draw(); ui(); };
+$('moreBtn').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); };
+addEventListener('resize', fit);
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+window.__P = { seek(t) { playing = false; clock = t; draw(); ui(); }, jump(i) { visit(PLACES[i]); clock = end; playing = false; draw(); ui(); }, opt, pick, press, build, scene, visit, get clock() { return clock; }, get end() { return end; }, get marks() { return marks; }, get phones() { return phones; } };
+fit(); document.fonts.ready.then(() => { build(); scene(); press(); clock = +(q.get('t') || 0); draw(); ui(); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

@@ -7,7 +7,13 @@ enum Theme {
     nonisolated static let controlGrey: CGFloat = 0.18
     nonisolated static let sheetCardGrey: CGFloat = 0.22
     static let page = grey(pageGrey)
-    static let wordPage = grey(0.08)
+    nonisolated static let wordPageGrey: CGFloat = 0.08
+    nonisolated static let tabPageGrey: CGFloat = 0.098
+    nonisolated static let tabCardGrey: CGFloat = 0.149
+    nonisolated static let tileGrey: CGFloat = 0.20
+    static let tabCard = grey(tabCardGrey)
+    nonisolated static let tile = grey(tileGrey)
+    static let tileFill = grey(0.36)
     static let card = grey(cardGrey)
     static let control = grey(controlGrey)
     static let keyWell = grey(0.80)
@@ -53,10 +59,6 @@ enum Theme {
     static let quizRightInk = Color(uiColor: .systemGreen)
     static let quizWrong = Color(uiColor: hex(0x3C2220))
     static let quizWrongInk = Color(uiColor: .systemRed)
-    static let flagRed = Color(uiColor: hex(0xD23C46))
-    static let flagBlue = Color(uiColor: hex(0x2F58B8))
-    static let flagYellow = Color(uiColor: hex(0xF0BD45))
-    static let flagBar = grey(0.165)
     static let quizMeaning = Color(uiColor: hex(0xC4EBCF))
 
     nonisolated static let aiGlowHex: (hi: UInt32, mid: UInt32, low: UInt32) = (0xE0DBF0, 0xA89ACC, 0x8677B4)
@@ -81,13 +83,17 @@ enum Theme {
     static let wordTracking: CGFloat = -1.1
     static let cardWordMinScale: CGFloat = 32.0 / 44.0
     static let cardDefinitionSize: CGFloat = 30
-    static let definitionTracking: CGFloat = -0.3
+    nonisolated static let definitionTracking: CGFloat = -0.3
     static let cardDefinitionMinScale: CGFloat = 22.0 / 30.0
     static let detailWordSize: CGFloat = 40
     static let detailWordFont = Font.system(size: detailWordSize, weight: titleWeight)
     static let detailLabelFont = Font.system(size: 26, weight: .semibold)
     static let detailDefinitionFont = Font.system(size: 22, weight: .medium)
     static let exampleLatinFont = Font.system(size: 17)
+    static let sheetMeaningFont = Font.system(size: 28, weight: .semibold)
+    static let sheetMeaningSize: CGFloat = 28
+    static let sheetMeaningSpacing: CGFloat = 2.6
+    static let sheetOriginSpacing: CGFloat = 6.6
     static let labelFont = Font.system(size: 13, weight: .medium)
     static let pillFont = Font.system(size: 18, weight: .semibold)
 

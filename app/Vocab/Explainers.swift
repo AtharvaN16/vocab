@@ -240,12 +240,14 @@ nonisolated enum DefinitionPrompt {
 nonisolated enum RelatedPrompt {
     static func instructions(for language: Language) -> String {
         guard language.isForeign else { return instructions }
+        let casing = language.capitalsMatter ? "nouns with a capital letter and all other words lowercase"
+            : "lowercase unless a proper noun"
         return """
         You suggest \(language.name) words for an English speaker who is learning \(language.name). \
         The word you are given is \(language.name). Reply with \(language.name) words only, never English ones, \
         in their dictionary form and without an article. \
-        Give single words or very short set phrases only, one per line, lowercase unless a proper \
-        noun, with no definitions, translations, numbering, punctuation or preamble.
+        Give single words or very short set phrases only, one per line, \(casing), \
+        with no definitions, translations, numbering, punctuation or preamble.
         """
     }
 

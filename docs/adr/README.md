@@ -41,10 +41,11 @@ Add or extend a record in the same commit as the code it explains.
 | 0033 | [Lessons: a collection that teaches the deck's gestures](0033-gesture-lessons.md) | 9 |
 | 0034 | [Tappable root word on the search card](0034-tappable-root-word.md) | 7 |
 | 0035 | [Deck keys: cards, shuffle, practice](0035-deck-keys.md) | 24 |
-| 0036 | [Words in other languages](0036-words-in-other-languages.md) | 41 |
+| 0036 | [Words in other languages](0036-words-in-other-languages.md) | 48 |
 | 0037 | [Add key and definitions on the search card](0037-add-key.md) | 14 |
 | 0038 | [Opening the word page from the deck](0038-word-page-opening.md) | 13 |
 | 0039 | [Language collections, and Back to Collections](0039-language-collections.md) | 11 |
 | 0040 | [Saving a word](0040-saving-a-word.md) | 8 |
 | 0041 | [Study: due words, ten new a day, quiz without AI](0041-study.md) | 13 |
 | 0042 | [First start: a word first, then the lessons](0042-first-start.md) | 10 |
+| 0043 | [Word page: one card, tabs below](0043-word-page-cards-and-tabs.md) | 20 |
