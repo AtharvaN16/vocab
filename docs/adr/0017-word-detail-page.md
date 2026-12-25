@@ -6,6 +6,8 @@
 
 ## Context
 
+The reading page changed on 2026-12-25: see [0043](0043-word-page-cards-and-tabs.md). What this record says about the row, its loop and its dots now holds only for edit mode and for the DEBUG "Row" page.
+
 The word page shows a word's definitions, examples, pronunciation, origin and related words in card-scale type with per-section motifs, and lets related words be added with a hold. See also docs/superpowers/specs/2026-12-02-word-page-revisions-design.md.
 
 Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-source.md).
