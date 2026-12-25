@@ -24,6 +24,7 @@ extension Language {
         switch self {
         case .english: .unitedStates
         case .french: .france
+        case .german: .germany
         case .korean: .korea
         case .spanish: .spain
         }

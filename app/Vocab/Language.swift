@@ -3,10 +3,11 @@ import Foundation
 nonisolated enum Language: String, Codable, CaseIterable, Identifiable, Sendable {
     case english = "en"
     case french = "fr"
+    case german = "de"
     case korean = "ko"
     case spanish = "es"
 
-    static let foreign: [Language] = [.french, .korean, .spanish]
+    static let foreign: [Language] = [.french, .german, .korean, .spanish]
 
     var id: String { rawValue }
 
@@ -14,6 +15,7 @@ nonisolated enum Language: String, Codable, CaseIterable, Identifiable, Sendable
         switch self {
         case .english: "English"
         case .french: "French"
+        case .german: "German"
         case .korean: "Korean"
         case .spanish: "Spanish"
         }
@@ -23,6 +25,7 @@ nonisolated enum Language: String, Codable, CaseIterable, Identifiable, Sendable
         switch self {
         case .english: "en-US"
         case .french: "fr-FR"
+        case .german: "de-DE"
         case .korean: "ko-KR"
         case .spanish: "es-ES"
         }
@@ -34,6 +37,10 @@ nonisolated enum Language: String, Codable, CaseIterable, Identifiable, Sendable
 
     var usesLatin: Bool { self != .korean }
 
+    var capitalsMatter: Bool { self == .german }
+
+    func plain(_ word: String) -> String { capitalsMatter ? word : word.lowercased() }
+
     func naming(_ word: String) -> String { isForeign ? "\(word) (\(name))" : word }
 }
 
@@ -42,7 +49,9 @@ nonisolated enum WordKey {
         language.isForeign ? "\(language.rawValue):\(text)" : text
     }
 
-    static func key(_ text: String, _ language: Language) -> String { token(text, language).lowercased() }
+    static func key(_ text: String, _ language: Language) -> String { language.plain(token(text, language)) }
+
+    static func key(ofToken token: String) -> String { language(ofToken: token).plain(token) }
 
     static func title(ofToken token: String) -> String {
         for l in Language.foreign where token.hasPrefix(l.rawValue + ":") { return String(token.dropFirst(3)) }
@@ -64,6 +73,7 @@ nonisolated enum WordKey {
 
 nonisolated enum Article {
     static func of(_ noun: String, gender: String, in language: Language) -> String? {
+        if language == .german { return german(noun, gender) }
         let g = gender.lowercased()
         let plural = g.hasSuffix("-p") || g == "p"
         let male = g.hasPrefix("m"), female = g.hasPrefix("f")
@@ -76,9 +86,24 @@ nonisolated enum Article {
         case .french:
             if plural { return "les" }
             return elides(word) ? "l’" : male ? "le" : "la"
-        case .english, .korean:
+        case .english, .german, .korean:
             return nil
         }
+    }
+
+    static let fromAdjective: Set<String> = [
+        "Abgeordneter", "Angeklagter", "Angestellter", "Arbeitsloser", "Auszubildender", "Beamter", "Behinderter", "Bekannter",
+        "Betrunkener", "Blinder", "Deutscher", "Erwachsener", "Freiwilliger", "Fremder", "Gefangener", "Geliebter", "Heiliger",
+        "Jugendlicher", "Kranker", "Obdachloser", "Reisender", "Selbständiger", "Studierender", "Süchtiger", "Toter",
+        "Überlebender", "Unbekannter", "Verdächtiger", "Verletzter", "Verlobter", "Verwandter", "Vorgesetzter", "Vorsitzender",
+        "Wahnsinniger", "Weiser",
+    ]
+
+    private static func german(_ noun: String, _ gender: String) -> String? {
+        guard !fromAdjective.contains(noun) else { return nil }
+        let first = gender.prefix { $0.isLetter || $0 == "-" }
+        if first == "p" || first.hasSuffix("-p") { return "die" }
+        return ["m": "der", "f": "die", "n": "das"][String(first)]
     }
 
     static func join(_ article: String?, _ word: String) -> String {
@@ -92,6 +117,7 @@ nonisolated enum Article {
         case .spanish: ["el ", "la ", "los ", "las ", "un ", "una "]
         case .french: ["le ", "la ", "les ", "l’", "un ", "une "]
         case .english: ["the ", "a ", "an ", "to "]
+        case .german: ["der ", "die ", "das ", "den ", "dem ", "des ", "ein ", "eine ", "einen ", "einem ", "einer ", "eines ", "sich "]
         case .korean: []
         }
         for a in articles where t.count > a.count && t.lowercased().hasPrefix(a) {

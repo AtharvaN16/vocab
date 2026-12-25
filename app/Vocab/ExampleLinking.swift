@@ -35,9 +35,16 @@ nonisolated enum WordForms {
     }
 
     private static func compile(_ word: String, _ language: Language) -> NSRegularExpression? {
-        let tokens = word.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+        var tokens = language.plain(word).split(whereSeparator: \.isWhitespace).map(String.init)
+        if language == .german, tokens.count > 1 { tokens.removeAll { $0 == "sich" } }
         guard !tokens.isEmpty else { return nil }
-        let body = tokens.map { language == .korean ? hangul($0) : romance($0, language) }.joined(separator: "\\s+")
+        let body = tokens.map { token in
+            switch language {
+            case .korean: hangul(token)
+            case .german: GermanForms.pattern(NSRegularExpression.escapedPattern(for: token))
+            default: romance(token, language)
+            }
+        }.joined(separator: "\\s+")
         let edge = language == .korean ? "(?<![가-힣])" : "(?<![\\p{L}\\p{M}])"
         let end = language == .korean ? "" : "(?![\\p{L}\\p{M}])"
         return try? NSRegularExpression(pattern: edge + body + end, options: .caseInsensitive)

@@ -8,6 +8,7 @@ struct PageActions {
     let addExample: (String) -> Void
     let openWord: (String) -> Void
     let openExample: (String) -> Void
+    var language: Language = .english
 
     static func wordKey(_ w: String) -> String { "w:" + w.lowercased() }
     static func exampleKey(_ e: String) -> String { "e:" + e }
@@ -23,7 +24,7 @@ struct PageAnswerView: View {
 
     var body: some View {
         if !page.quiz.isEmpty {
-            AskQuiz(items: page.quiz)
+            AskQuiz(items: page.quiz, language: actions.language)
                 .modifier(ArriveOnce(delay: 0, reduceMotion: reduceMotion))
         } else if let origin = page.origin {
             originView(origin)
@@ -353,6 +354,7 @@ struct WrittenText: View {
 
 struct AskQuiz: View {
     let items: [QuizItem]
+    var language: Language = .english
 
     @State private var index = 0
     @State private var picked: Int?
@@ -422,7 +424,7 @@ struct AskQuiz: View {
     private var prompt: some View {
         if let parts {
             let width = item.options.map { option in
-                ceil(((option.lowercased() + parts.tail) as NSString).size(withAttributes: [.font: Self.answerFont]).width)
+                ceil(((language.plain(option) + parts.tail) as NSString).size(withAttributes: [.font: Self.answerFont]).width)
             }.max() ?? 80
             let f = Self.promptFont
             let slot = Text(Image(size: CGSize(width: width, height: f.ascender - f.descender),
@@ -473,7 +475,7 @@ struct AskQuiz: View {
                 .position(x: r.minX + width / 2, y: r.maxY - 5.5)
                 .transition(.opacity.animation(.strongEaseOut(0.2)))
         } else {
-            let answer = item.options[item.answer].lowercased() + tail
+            let answer = language.plain(item.options[item.answer]) + tail
             let f = Self.promptFont
             WrittenText(text: Text(answer).fontWeight(.semibold).foregroundStyle(Theme.quizRightInk), plain: answer)
                 .font(Theme.detailDefinitionFont)

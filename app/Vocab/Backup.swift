@@ -170,7 +170,7 @@ enum BackupImporter {
         for b in backup.words {
             guard let w = index[b.key] else { continue }
             for target in b.links {
-                if let other = index[target.lowercased()], WordMerge.link(w, other) { changed.insert(w.key) }
+                if let other = index[WordKey.key(ofToken: target)], WordMerge.link(w, other) { changed.insert(w.key) }
             }
         }
         var collections = try context.fetch(FetchDescriptor<WordCollection>())
@@ -183,9 +183,10 @@ enum BackupImporter {
                 collections.append(c)
             }
             for text in cb.words {
-                guard let w = index[text.lowercased()], !w.collections.contains(where: { $0 === c }) else { continue }
+                let key = WordKey.key(ofToken: text)
+                guard let w = index[key], !w.collections.contains(where: { $0 === c }) else { continue }
                 w.collections.append(c)
-                changed.insert(text.lowercased())
+                changed.insert(key)
             }
         }
         do {

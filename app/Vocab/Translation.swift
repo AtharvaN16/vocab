@@ -181,7 +181,7 @@ struct ForeignEntry {
         let asked = english.flatMap { $0.isEmpty ? nil : $0 }
         var match = Gloss.pick(senses, meaning: asked ?? hint ?? "", noun: (article ?? found?.article) != nil, tags: tags)
         if match == nil, asked == nil { match = Gloss.pick(senses, meaning: "", tags: tags) }
-        let article = article ?? (match?.partOfSpeech.lowercased() == "noun" ? found?.article : nil)
+        let article = found?.details?.gender?.hasPrefix("+") == true ? nil : article ?? (match?.partOfSpeech.lowercased() == "noun" ? found?.article : nil)
         guard let shown = asked ?? match.map({ Gloss.label($0.definition, hint: hint) }) else { return nil }
         lead = Sense(partOfSpeech: match?.partOfSpeech ?? (article == nil ? "" : "Noun"), definition: shown,
                      examples: match?.examples ?? [], lines: match?.lines).marked(language, article: article)

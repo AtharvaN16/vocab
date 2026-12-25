@@ -845,7 +845,8 @@ struct AskView: View {
                 saveExample(text)
             },
             openWord: { tapPill(PillTag(kind: .word, payload: $0)) },
-            openExample: { tapPill(PillTag(kind: .example, payload: $0)) })
+            openExample: { tapPill(PillTag(kind: .example, payload: $0)) },
+            language: language)
     }
 
     private func addWord(_ text: String) {
@@ -1590,7 +1591,7 @@ private final class DeckTexts {
     func texts(for deck: [Word]) -> Set<String> {
         if !built || deck.count != words.count || zip(deck, words).contains(where: { $0 !== $1 }) {
             words = deck
-            texts = Set(deck.map(\.key))
+            texts = Set(deck.flatMap { [$0.key, $0.key.lowercased()] })
             built = true
         }
         return texts
