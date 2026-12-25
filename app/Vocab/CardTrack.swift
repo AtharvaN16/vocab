@@ -54,10 +54,12 @@ final class CardTrack {
         if section > count - 1 { jump(to: 0) }
     }
 
-    func jump(to target: Int) {
+    func jump(to target: Int, page: Int = 0) {
+        hold = nil
+        busy = false
         across.jump(to: 0)
         places = [0: target]
-        down.jump(to: 0)
+        down.jump(to: CGFloat(min(max(page, 0), pages - 1)))
         rolls.values.forEach { $0.jump(to: 0) }
         note()
     }
@@ -175,10 +177,14 @@ final class CardTrack {
     }
 
     func catchRoll() {
-        roll(current).set(roll(current).value)
+        let glide = roll(current), x = glide.value, rest = min(max(x, 0), reaches[current] ?? 0)
+        if x == rest { glide.set(x) } else { glide.go(to: rest, response: 0.4) }
         busy = true
-        Task { @MainActor in if hold == nil { busy = false } }
         noteTop()
+    }
+
+    func endCatch() {
+        Task { @MainActor in if hold == nil { busy = false } }
     }
 
     static func landing(x: CGFloat, home: Int, from: CGFloat, speed: CGFloat, far: Bool, low: CGFloat, high: CGFloat) -> CGFloat {
@@ -221,7 +227,7 @@ final class CardTrack {
         noteTop()
     }
 
-    private func noteTop() {
+    func noteTop() {
         let top = (section > 0 || page == 0) && roll(current).value < 0.5
         if atTop != top { atTop = top }
     }
