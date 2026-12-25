@@ -59,6 +59,7 @@ final class Dictation {
         } catch {
             self.error = error.localizedDescription
             stop()
+            Self.releaseAudio()
         }
     }
 
@@ -72,7 +73,13 @@ final class Dictation {
         recognition = nil
         isRecording = false
         level = 0
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        Self.releaseAudio()
+    }
+
+    private static func releaseAudio() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        try? session.setCategory(.soloAmbient, mode: .default)
     }
 
     nonisolated private static func installTap(on input: AVAudioInputNode,
