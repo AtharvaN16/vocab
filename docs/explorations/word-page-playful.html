@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page: Sudoku parts</title>
+<style>
+:root { --fg: #ededed; --bg: #111; --muted: #9a9a9a; --faint: #5e5e5e; --line: rgba(127,127,127,.28); color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 18px 40px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1040px; margin: 0 auto; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 34px; align-items: start; }
+@media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+h1 { margin: 0 0 18px; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+.lab { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; margin: 18px 0 8px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer; transition: color .15s, background-color .15s; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.parts { display: grid; gap: 8px; }
+.part { display: grid; grid-template-columns: 22px 1fr; gap: 0 10px; align-items: start; padding: 9px 12px; border: 1px solid var(--line);
+  border-radius: 14px; cursor: pointer; background: none; color: inherit; font: inherit; text-align: left; transition: background-color .15s, opacity .15s; }
+.part[aria-pressed="true"] { background: rgba(127,127,127,.14); }
+.part .box { width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid var(--faint); margin-top: 1px; display: grid; place-items: center; }
+.part[aria-pressed="true"] .box { background: var(--fg); border-color: var(--fg); }
+.part[aria-pressed="true"] .box::after { content: ""; width: 8px; height: 4px; border-left: 2px solid #111; border-bottom: 2px solid #111; transform: translateY(-1px) rotate(-45deg); }
+.part .name { font-size: 14px; font-weight: 600; }
+.part .ref { grid-column: 2; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.part .ref a { color: inherit; text-decoration-color: var(--faint); text-underline-offset: 2px; }
+.part.off { opacity: .4; }
+details { margin-top: 18px; }
+summary { font-size: 13px; font-weight: 600; cursor: pointer; color: var(--muted); }
+.phones { display: flex; gap: 22px; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; gap: 8px; }
+.cap { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.ph { width: 330px; aspect-ratio: 375 / 812; border-radius: 44px; overflow: hidden; box-shadow: 0 0 0 1px #2a2a2a; background: #141414; }
+.ph img { width: 100%; height: 100%; display: block; }
+@media (max-width: 760px) { .ph { width: calc(50vw - 30px); border-radius: 26px; } .phones { gap: 12px; flex-wrap: nowrap; } }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Word page in the Sudoku parts</h1>
+    <div class="lab">Card</div>
+    <div class="seg" id="secs"></div>
+    <div class="lab">Parts in the proposal</div>
+    <div class="parts" id="parts"></div>
+    <details>
+      <summary>More</summary>
+      <div class="lab">Today column</div>
+      <div class="seg" id="src">
+        <button class="tg" data-v="render" aria-pressed="true">Rendered</button>
+        <button class="tg" data-v="phone" aria-pressed="false">Phone capture</button>
+      </div>
+    </details>
+  </div>
+  <div class="phones">
+    <div class="col"><div class="cap">Today</div><div class="ph"><img id="today" alt="Today"></div></div>
+    <div class="col"><div class="cap">Proposal</div><div class="ph"><img id="prop" alt="Proposal"></div></div>
+  </div>
+</main>
+<script>
+const FIG = id => `https://www.figma.com/design/2GFEVb2DtpT0sshxGOqvNY/?node-id=${id}`;
+const SECS = ["definition", "examples", "synonyms", "antonyms", "origin"];
+const NAMES = { definition: "Definition", examples: "Examples", synonyms: "Synonyms", antonyms: "Antonyms", origin: "Origin" };
+const PARTS = [
+  { k: "b", name: "Bold section titles", ref: [["Settings", "1-30"], ["Streak", "1-31"]], on: SECS },
+  { k: "c", name: "Two-tone count by the title", ref: [["Streak 0/31", "1-31"], ["Achievements 0/86", "1-32"]], on: ["examples", "synonyms"] },
+  { k: "d", name: "Dotted empty slots", ref: [["Streak days", "1-31"], ["Home grid", "1-33"]], on: ["antonyms"] },
+  { k: "s", name: "Saved word is the light pill", ref: [["Sign in with Apple", "1-20"], ["Play", "1-33"]], on: ["synonyms"] },
+  { k: "v", name: "Close is a chevron down", ref: [["Game", "1-34"]], on: SECS },
+];
+const state = { sec: "definition", src: "render", parts: new Set(PARTS.map(p => p.k)) };
+
+const secs = document.getElementById("secs");
+SECS.forEach(s => {
+  const b = document.createElement("button");
+  b.className = "tg"; b.textContent = NAMES[s]; b.dataset.v = s;
+  b.onclick = () => { state.sec = s; draw(); };
+  secs.append(b);
+});
+const parts = document.getElementById("parts");
+PARTS.forEach(p => {
+  const b = document.createElement("button");
+  b.className = "part"; b.dataset.k = p.k;
+  b.innerHTML = `<span class="box"></span><span class="name">${p.name}</span><span class="ref">From ${p.ref.map(([t, id]) => `<a href="${FIG(id)}" target="_blank" rel="noopener">${t}</a>`).join(", ")}</span>`;
+  b.onclick = e => { if (e.target.closest("a")) return; state.parts.has(p.k) ? state.parts.delete(p.k) : state.parts.add(p.k); draw(); };
+  parts.append(b);
+});
+document.querySelectorAll("#src .tg").forEach(b => b.onclick = () => { state.src = b.dataset.v; draw(); });
+
+function key(sec) {
+  const k = PARTS.filter(p => state.parts.has(p.k) && p.on.includes(sec)).map(p => p.k).join("");
+  return k || "today";
+}
+function draw() {
+  secs.querySelectorAll(".tg").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === state.sec));
+  parts.querySelectorAll(".part").forEach(b => {
+    const p = PARTS.find(x => x.k === b.dataset.k);
+    b.setAttribute("aria-pressed", state.parts.has(p.k));
+    b.classList.toggle("off", !p.on.includes(state.sec));
+  });
+  document.querySelectorAll("#src .tg").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === state.src));
+  const phone = state.src === "phone" && state.sec === "definition";
+  document.getElementById("today").src = phone ? "word-page-playful/img/phone-definition.jpg" : `word-page-playful/img/${state.sec}-today.jpg`;
+  document.getElementById("prop").src = `word-page-playful/img/${state.sec}-${key(state.sec)}.jpg`;
+  history.replaceState(null, "", `?s=${state.sec}&p=${[...state.parts].join("")}`);
+}
+const q = new URLSearchParams(location.search);
+if (SECS.includes(q.get("s"))) state.sec = q.get("s");
+if (q.has("p")) state.parts = new Set(q.get("p").split(""));
+SECS.forEach(s => { const i = new Image(); i.src = `word-page-playful/img/${s}-today.jpg`; });
+draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "long" : {
+    "cardSize" : 27.073170731707318,
+    "deckSize" : 27.073170731707318,
+    "hDeck" : 46,
+    "hFace" : 38,
+    "multi" : 0,
+    "sDeck" : 0.90243902439024393,
+    "sFace" : 0.71850499043481275
+  },
+  "short" : {
+    "cardSize" : 28,
+    "deckSize" : 30,
+    "hDeck" : 52,
+    "hFace" : 52,
+    "multi" : 1,
+    "sDeck" : 1,
+    "sFace" : 1
+  }
+}

@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page: five ways to open</title>
+<style>
+:root {
+  color-scheme: dark;
+  --fg: #ededed; --bg: #0c0c0c; --muted: #9a9a9a; --line: rgba(127,127,127,.28);
+  --page: rgb(15,15,15); --wordPage: rgb(20,20,20); --card: rgb(33,33,33); --control: rgb(46,46,46);
+  --quiet: rgb(38,38,38); --cardControl: rgb(61,61,61);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66); --inkBody: rgb(166,166,166);
+  --out: cubic-bezier(0.23, 1, 0.32, 1); --drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --s: .56;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 26px 22px 110px; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1 { margin: 0 0 14px; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+.bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 20px; }
+.btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: rgba(127,127,127,.18); border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.btn:active { transform: scale(.97); }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px; cursor: pointer; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.seg { display: flex; gap: 6px; }
+.scrub { position: relative; flex: 1; min-width: 320px; padding-top: 38px; }
+.scrub input { width: 100%; margin: 0; accent-color: #d9d9d9; }
+.marks { position: absolute; left: 8px; right: 8px; top: 0; height: 36px; pointer-events: none; }
+.mark { position: absolute; top: 0; transform: translateX(-50%); font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.mark::after { content: ""; position: absolute; left: 50%; top: 14px; width: 1px; height: var(--tick, 9px); background: var(--muted); }
+.mark.tap { color: var(--fg); }
+.mark.tap::after { background: var(--fg); }
+.time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; width: 64px; text-align: right; }
+details { font-size: 13px; }
+summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+details[open] { display: flex; gap: 14px; align-items: center; }
+details[open] summary { margin-right: 4px; }
+
+.row { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 10px; }
+.cell { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.cell .name { font-size: 14px; font-weight: 700; }
+.cell .axis { font-size: 12px; color: var(--muted); max-width: calc(375px * var(--s)); }
+.cell[data-sel] .phone { box-shadow: 0 0 0 2px #d9d9d9; }
+.phone { width: calc(375px * var(--s)); height: calc(812px * var(--s)); position: relative; border-radius: calc(46px * var(--s)); overflow: hidden; box-shadow: 0 0 0 1px #2a2a2a; flex: none; }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; background: var(--page); overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
+.abs { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.settled-no { pointer-events: none; }
+.notes { margin-top: 18px; display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: 26px; }
+@media (max-width: 900px) { .notes { grid-template-columns: 1fr; } }
+.notes h2 { margin: 0 0 6px; font-size: 18px; letter-spacing: -.2px; }
+.notes dl { margin: 0; display: grid; grid-template-columns: 88px 1fr; gap: 6px 10px; font-size: 13px; }
+.notes dt { color: var(--muted); }
+.notes dd { margin: 0; }
+.notes table { border-collapse: collapse; font-size: 12px; width: 100%; }
+.notes th, .notes td { text-align: left; padding: 5px 8px 5px 0; border-bottom: 1px solid rgba(127,127,127,.16); vertical-align: top; }
+.notes th { color: var(--muted); font-weight: 600; }
+.notes .tradeoff { font-size: 13px; margin-top: 12px; line-height: 1.45; }
+.notes .tradeoff b { font-weight: 600; }
+
+/* phone parts */
+.st { position: absolute; left: 32px; top: 14px; font-size: 16px; font-weight: 600; color: var(--ink); }
+.key { position: absolute; width: 44px; height: 44px; border-radius: 50%; background: var(--control); color: var(--ink); display: grid; place-items: center; cursor: pointer; transition: transform 140ms var(--out); }
+.key:active { transform: scale(.94); }
+.key svg { width: 19px; height: 19px; }
+.k48 { width: 48px; height: 48px; }
+.inkkey { background: var(--ink); color: rgb(20,20,20); }
+.counter { position: absolute; font-size: 20px; font-weight: 700; color: var(--ink2); display: flex; align-items: center; gap: 6px; }
+.counter svg { width: 14px; height: 18px; color: var(--ink4); }
+.study { position: absolute; height: 44px; padding: 0 22px; border-radius: 999px; background: var(--control); color: var(--ink); font-size: 17px; font-weight: 600; display: grid; place-items: center; }
+.w44 { font-size: 44px; font-weight: 800; letter-spacing: -1.1px; line-height: 1.15; color: var(--ink); white-space: nowrap; }
+.def30 { font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 1.2; color: var(--ink3); width: 263px; }
+.resp { font-size: 20px; font-weight: 500; color: var(--ink4); }
+.ex { margin: 0; font-size: 20px; font-weight: 500; letter-spacing: -.2px; line-height: 1.3; color: var(--inkBody); }
+.ex b { color: var(--ink); font-weight: 500; background: rgb(59,59,59); border-radius: 7px; padding: 0 4px; margin: 0 -4px; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { height: 36px; padding: 0 14px; border-radius: 999px; background: var(--quiet); color: var(--ink3); font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; }
+.pill i { width: 20px; height: 20px; margin-left: -6px; border-radius: 50%; background: linear-gradient(rgb(64,64,64), rgb(48,48,48)); box-shadow: 0 1px 1px rgba(0,0,0,.35); display: grid; place-items: center; font-style: normal; color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1; }
+.lab15 { font-size: 15px; font-weight: 500; color: var(--ink4); }
+.two { font-size: 20px; font-weight: 700; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.two span { color: var(--ink4); }
+.touch { position: absolute; left: 165px; top: 377px; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.35); pointer-events: none; opacity: 0; }
+
+/* Grow */
+.flow { width: 311px; }
+.m + .m { margin-top: 18px; }
+.mh { display: grid; grid-template-columns: 18px 1fr; cursor: pointer; }
+.lt { font-size: 15px; color: var(--ink4); padding-top: 9px; }
+.m.open .lt { padding-top: 10px; }
+.md { font-size: 20px; font-weight: 500; color: var(--ink4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+.m.open .md { font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 1.2; color: var(--ink2); white-space: normal; width: 263px; animation: soft 220ms var(--out); }
+@keyframes soft { from { opacity: .35; } }
+.mx { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 260ms var(--out); margin-left: 18px; }
+.m.open .mx { grid-template-rows: 1fr; }
+.mxi { overflow: hidden; min-height: 0; }
+.mxi .ex { margin-top: 14px; }
+.mxi .pills { margin: 14px 0 2px; }
+.orig { margin-top: 30px; }
+.orig .ex { margin-top: 6px; }
+
+/* Turn */
+.c3 { position: absolute; left: 24px; top: 170px; width: 327px; height: 458px; transform-origin: 50% 50%; transform-style: preserve-3d; }
+.face { position: absolute; inset: 0; border-radius: 28px; background: var(--card); backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
+.back { transform: rotateY(180deg); text-align: center; }
+.back .tw { position: absolute; left: 0; right: 0; top: 34px; font-size: 34px; font-weight: 800; letter-spacing: -.8px; color: var(--ink); }
+.back .tr { position: absolute; left: 0; right: 0; top: 80px; font-size: 17px; font-weight: 500; color: var(--ink4); }
+.tile { position: absolute; left: 20px; width: 287px; padding: 14px 18px; border-radius: 16px; background: var(--control); font-size: 19px; font-weight: 500; line-height: 1.25; color: var(--inkBody); cursor: pointer;
+  transition: transform 280ms var(--out), opacity 200ms var(--out); }
+.tdetail { position: absolute; left: 24px; width: 279px; opacity: 0; transform: translateY(8px); transition: transform 280ms var(--out), opacity 220ms var(--out); pointer-events: none; }
+.tdetail .pills { justify-content: center; margin-top: 16px; }
+.tdetail.on { opacity: 1; transform: none; pointer-events: auto; }
+.tfoot { position: absolute; left: 0; right: 0; bottom: 22px; display: grid; place-items: center; }
+.tfoot > * { grid-area: 1 / 1; transition: opacity 200ms var(--out); }
+.allbtn { height: 36px; padding: 0 16px; border-radius: 999px; background: var(--cardControl); color: var(--ink); font-size: 15px; font-weight: 600; display: grid; place-items: center; cursor: pointer; }
+
+/* Deal */
+.track { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transition: transform 300ms var(--drawer); }
+.mc { position: absolute; top: 236px; width: 300px; height: 480px; border-radius: 28px; background: var(--card); padding: 22px 24px; cursor: pointer; }
+.mc .cnt { line-height: 28px; }
+.mc .d26 { font-size: 26px; font-weight: 600; letter-spacing: -.26px; line-height: 1.2; color: var(--ink2); width: 228px; margin-top: 12px; }
+.mc .ex { margin-top: 16px; font-size: 19px; }
+.mc .pills { margin-top: 16px; }
+
+/* Sheet */
+.dc { position: absolute; left: 24px; top: 170px; width: 327px; height: 458px; border-radius: 28px; background: var(--card); transform-origin: 50% 0; }
+.swap { position: absolute; transition: opacity 200ms var(--out), filter 200ms var(--out); }
+.swap.off { opacity: 0; filter: blur(4px); pointer-events: none; }
+.sh { position: absolute; left: 0; top: 470px; width: 375px; height: 900px; border-radius: 28px 28px 0 0; background: rgb(33,33,33); box-shadow: 0 -1px 0 rgba(255,255,255,.04); transition: top 420ms var(--drawer); }
+.grab { position: absolute; left: 50%; top: 0; width: 80px; height: 22px; margin-left: -40px; display: grid; place-items: center; cursor: pointer; }
+.grab::after { content: ""; width: 36px; height: 5px; border-radius: 3px; background: var(--ink5); }
+.chips { position: absolute; left: 20px; top: 26px; display: flex; gap: 6px; }
+.chip { width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; font-size: 17px; font-weight: 700; color: var(--ink4); cursor: pointer; font-variant-numeric: tabular-nums; }
+.chip[data-on] { background: var(--cardControl); color: var(--ink); }
+.shkeys { position: absolute; right: 20px; top: 26px; display: flex; gap: 8px; }
+.shkeys .key { position: static; background: var(--cardControl); }
+.shbody { position: absolute; left: 24px; top: 92px; width: 327px; }
+
+/* Specimen */
+.lay { position: absolute; left: 32px; top: 360px; width: 311px; text-align: center; }
+.lay .d24 { font-size: 24px; font-weight: 600; letter-spacing: -.24px; line-height: 1.22; color: var(--ink2); }
+.layer { transition: opacity 240ms var(--out), transform 240ms var(--out); }
+.layer.hid { opacity: 0; transform: translateY(8px); }
+.lay .ex { margin-top: 22px; }
+.lay .pills { justify-content: center; margin-top: 22px; }
+.ldots { position: absolute; left: 0; right: 0; top: 690px; display: flex; justify-content: center; gap: 6px; }
+.ldots span { width: 7px; height: 7px; border-radius: 4px; background: var(--ink5); transition: background-color 150ms; }
+.ldots span[data-on] { background: var(--ink2); }
+
+/* Picker: verbatim from the prototype skill */
+.proto-picker { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
+.proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1), width 250ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } }
+.proto-picker-item { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer;
+  transition: color 150ms ease-out, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) { .proto-picker-item:hover { color: rgba(255, 255, 255, 0.85); } }
+.proto-picker-item:active { transform: scale(0.97); }
+.proto-picker-item:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 2px; }
+.proto-picker-item[data-active] { color: #fff; }
+.proto-picker-divider { width: 1px; height: 16px; margin: 0 4px; background: rgba(255, 255, 255, 0.12); }
+.proto-picker-replay { padding: 0 10px; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>Word page: five ways to open</h1>
+<div class="bar">
+  <button class="btn" id="play">Play</button>
+  <div class="scrub"><div class="marks" id="marks"></div><input type="range" id="t" min="-350" max="1000" step="1" value="-350" aria-label="Time"></div>
+  <div class="time" id="tv"></div>
+  <div class="seg" id="speed">
+    <button class="tg" data-v="1" aria-pressed="false">1×</button>
+    <button class="tg" data-v="0.5" aria-pressed="true">½×</button>
+    <button class="tg" data-v="0.2" aria-pressed="false">⅕×</button>
+  </div>
+  <details>
+    <summary>More</summary>
+    <div class="seg" id="size">
+      <button class="tg" data-v="0.5" aria-pressed="false">Small</button>
+      <button class="tg" data-v="0.56" aria-pressed="true">Medium</button>
+      <button class="tg" data-v="0.7" aria-pressed="false">Large</button>
+    </div>
+    <button class="tg" id="rm" aria-pressed="false">Reduced motion</button>
+  </details>
+</div>
+<div class="row" id="row"></div>
+<div class="notes" id="notes"></div>
+
+<nav class="proto-picker" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Grow</button>
+  <button class="proto-picker-item">Turn</button>
+  <button class="proto-picker-item">Deal</button>
+  <button class="proto-picker-item">Sheet</button>
+  <button class="proto-picker-item">Specimen</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+
+<script>
+// ---------- easing ----------
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const sx = t => ((ax * t + bx) * t + cx) * t, sy = t => ((ay * t + by) * t + cy) * t, dx = t => (3 * ax * t + 2 * bx) * t + cx;
+  return x => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 8; i++) { const e = sx(t) - x; if (Math.abs(e) < 1e-5) break; const d = dx(t); if (Math.abs(d) < 1e-6) break; t -= e / d; }
+    return sy(t);
+  };
+}
+const E = { out: bezier(0.23, 1, 0.32, 1), io: bezier(0.77, 0, 0.175, 1), drawer: bezier(0.32, 0.72, 0, 1) };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const seg = (t, s, d, e = E.out) => e(clamp((t - s) / d, 0, 1));
+const mix = (a, b, p) => a + (b - a) * p;
+const grey = w => { const v = Math.round(w * 255); return `rgb(${v},${v},${v})`; };
+const tr = (x, y, s = 1) => `translate(${x}px, ${y}px) scale(${s})`;
+
+// ---------- content ----------
+const WORD = "Lambent", RESP = "LAM·buhnt";
+const M = [
+  { def: "Glowing or flickering softly over a surface.", ex: "The <b>lambent</b> candlelight softened every face at the table.", syn: ["Flickering", "Glowing", "Shimmering"] },
+  { def: "Lightly brilliant, as of wit or style.", ex: "Her <b>lambent</b> humour kept the long dinner alive.", syn: ["Sparkling", "Witty", "Deft"] },
+  { def: "Softly radiant, as of eyes or sky.", ex: "His <b>lambent</b> eyes caught the last of the sun.", syn: ["Luminous", "Radiant"] },
+];
+const ORIGIN = "From Latin <span style='color:var(--ink);font-weight:600'>lambere</span>, ‘to lick’: the light seems to lick what it touches.";
+const LET = ["a", "b", "c"];
+
+const I = {
+  x: `<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" fill="none"/></svg>`,
+  spark: `<svg viewBox="0 0 24 24"><path d="M12 1.5c.7 5.6 3.9 8.8 10.5 10.5-6.6 1.7-9.8 4.9-10.5 10.5C11.3 16.9 8.1 13.7 1.5 12 8.1 10.3 11.3 7.1 12 1.5z" fill="currentColor"/></svg>`,
+  mark: `<svg viewBox="0 0 24 24"><path d="M7 2.5h10a2 2 0 0 1 2 2v17l-7-4.6-7 4.6v-17a2 2 0 0 1 2-2z" fill="currentColor"/></svg>`,
+  pen: `<svg viewBox="0 0 24 24"><path d="M16.2 3.3a2 2 0 0 1 2.8 0l1.7 1.7a2 2 0 0 1 0 2.8L9.4 19.1l-5.6 1.3 1.3-5.6z" fill="currentColor"/></svg>`,
+  plus: `<svg viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>`,
+  dots: `<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.3" fill="currentColor"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/><circle cx="19" cy="12" r="2.3" fill="currentColor"/></svg>`,
+  updown: `<svg viewBox="0 0 14 18"><path d="M3 6.5l4-4 4 4M3 11.5l4 4 4-4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`,
+};
+const pills = list => `<div class="pills">${list.map(w => `<span class="pill"><i>+</i>${w}</span>`).join("")}</div>`;
+const chrome = () => `<div class="abs dch">
+  <div class="key k48" style="left:20px;top:52px">${I.dots}</div>
+  <div class="key k48 inkkey" style="left:307px;top:52px">${I.plus}</div>
+  <div class="counter" style="left:34px;top:744px">12 ${I.updown}</div>
+  <div class="study" style="left:258px;top:734px">Study</div></div>`;
+const topKeys = (extra = "") => `<div class="abs keys" ${extra}>
+  <div class="key close" style="left:20px;top:52px">${I.x}</div>
+  <div class="key" style="left:207px;top:52px">${I.spark}</div>
+  <div class="key" style="left:259px;top:52px">${I.mark}</div>
+  <div class="key" style="left:311px;top:52px">${I.pen}</div></div>`;
+const status = `<div class="st">9:41</div>`;
+const touchDot = t => { const p = clamp((t + 160) / 320, 0, 1); return { o: Math.sin(Math.PI * p) * 0.9, s: mix(0.6, 1, E.out(p)) }; };
+
+// ---------- concepts ----------
+// Each concept: name, axis, notes, events [[ms, label]], settle (ms), build(scr) -> { render(t), reset() }.
+const concepts = [];
+
+concepts.push({
+  name: "Grow", axis: "The card becomes the page · left · keys top · every meaning in one scroll",
+  notes: { open: "The tapped card fills the screen. What you read on the card stays put and becomes meaning a.", card: "No: the card is the page.", align: "Left", keys: "Top row, as today", meanings: "Accordion: one meaning open with its example and synonyms; tap b. or c. to open it, the open one folds" },
+  wins: "Reading continuity: the definition you just read never leaves your eye.", cost: "A 30 pt first meaning plus the accordion gets long; Origin and Antonyms fall below the fold.",
+  events: [[0, "Tap"], [260, "Keys"], [300, "Rest"], [450, "Page full"], [540, "Settled"]], settle: 540,
+  timeline: [["Card surface", "Lead", 0, 450, "clip from card to full screen, 28 → 46 corners, grey .13 → .08"], ["Word", "Lead (carried)", 0, 450, "rides the card corner to the header, 44 → 40"], ["Definition a.", "Carried", 0, 450, "rides the card, ink3 → ink2"], ["Keys", "Support", 260, 220, "fade + 6 pt rise"], ["Example, pills, b., c., Origin", "Support", 300, 240, "one block, fade + 10 pt rise"]],
+  build(scr) {
+    scr.innerHTML = chrome() + `
+      <div class="abs surf" style="width:375px;height:812px"></div>
+      ${topKeys()}
+      <div class="abs w44 word"></div>
+      <div class="abs resp rsp" style="left:32px;top:178px">${RESP}</div>
+      <div class="abs flow">
+        ${M.map((m, i) => `<div class="m${i === 0 ? " open" : ""}" data-i="${i}"><div class="mh"><span class="lt">${LET[i]}.</span><div class="md">${m.def}</div></div>
+          <div class="mx"><div class="mxi"><p class="ex">“${m.ex}”</p>${pills(m.syn)}</div></div></div>`).join("")}
+        <div class="orig"><div class="lab15">Origin</div><p class="ex">${ORIGIN}</p></div>
+      </div>
+      <div class="abs def30 gdef">${M[0].def}</div>
+      <div class="touch"></div>`;
+    const q = s => scr.querySelector(s);
+    const surf = q(".surf"), word = q(".word"), gdef = q(".gdef"), keys = q(".keys"), flow = q(".flow"), rsp = q(".rsp"), dch = q(".dch"), touch = q(".touch");
+    word.textContent = WORD;
+    const firstMd = () => flow.querySelector('.m[data-i="0"] .md');
+    flow.addEventListener("click", e => {
+      const m = e.target.closest(".m"); if (!m || m.classList.contains("open")) return;
+      flow.querySelectorAll(".m").forEach(x => x.classList.toggle("open", x === m));
+    });
+    return {
+      render(t) {
+        const pc = seg(t, 0, 450, E.drawer);
+        surf.style.clipPath = `inset(${mix(170, 0, pc)}px ${mix(24, 0, pc)}px ${mix(184, 0, pc)}px ${mix(24, 0, pc)}px round ${mix(28, 46, pc)}px)`;
+        surf.style.background = grey(mix(0.13, 0.08, pc));
+        word.style.transform = tr(mix(56, 32, pc), mix(202, 124, pc), mix(1, 40 / 44, pc));
+        gdef.style.transform = tr(mix(56, 50, pc), mix(268, 236, pc));
+        gdef.style.color = grey(mix(0.56, 0.74, pc));
+        dch.style.opacity = 1 - seg(t, 0, 150);
+        const pk = seg(t, 260, 220); keys.style.opacity = pk; keys.style.transform = `translateY(${(1 - pk) * 6}px)`;
+        const pr = seg(t, 300, 240); flow.style.opacity = pr; flow.style.transform = tr(32, 236 + (1 - pr) * 10); rsp.style.opacity = pr;
+        const settled = t >= this.settle;
+        gdef.style.visibility = settled ? "hidden" : "visible";
+        firstMd().style.visibility = settled ? "visible" : "hidden";
+        flow.style.opacity = settled ? 1 : pr;
+        const d = touchDot(t); touch.style.opacity = d.o; touch.style.transform = `scale(${d.s})`;
+      },
+      reset() { flow.querySelectorAll(".m").forEach(x => x.classList.toggle("open", x.dataset.i === "0")); },
+      settle: 540,
+    };
+  },
+});
+
+concepts.push({
+  name: "Turn", axis: "The card flips and stays a card · centred · keys under the card · meanings as tiles",
+  notes: { open: "The card lifts and turns over in place; its back is the word page.", card: "Yes, one card. Nothing opens inside it.", align: "Centred", keys: "A row under the card, in thumb reach", meanings: "All meanings as tiles on the back. Tap one: the others leave, it moves up, its example and synonyms come in under it" },
+  wins: "The deck metaphor holds: the word page is just the other side of the card.", cost: "Card height caps the content; long definitions or many meanings need a scroll inside the card.",
+  events: [[0, "Tap"], [280, "Edge on"], [400, "Keys"], [560, "Card down"], [620, "Settled"]], settle: 620,
+  timeline: [["Card", "Lead", 0, 560, "lifts 52 pt and turns 180° on Y, strong ease-in-out, 4% swell mid-turn"], ["Front / back faces", "Carried", 0, 560, "back face takes over at 90°, no fades"], ["Page grey", "Decoration", 0, 300, ".06 → .08"], ["Key row", "Support", 400, 220, "fade + 8 pt rise as the turn lands"]],
+  build(scr) {
+    scr.innerHTML = chrome() + `
+      <div class="c3">
+        <div class="face front" style="pointer-events:none"><div class="abs w44" style="left:32px;top:32px">${WORD}</div><div class="abs def30" style="left:32px;top:98px">${M[0].def}</div></div>
+        <div class="face back">
+          <div class="tw">${WORD}</div><div class="tr">${RESP}</div>
+          ${M.map((m, i) => `<div class="tile" data-i="${i}">${m.def}</div>`).join("")}
+          ${M.map((m, i) => `<div class="tdetail" data-i="${i}"><p class="ex">“${m.ex}”</p>${pills(m.syn)}</div>`).join("")}
+          <div class="tfoot"><div class="lab15 cnt">3 meanings</div><div class="allbtn" style="opacity:0;pointer-events:none">All meanings</div></div>
+        </div>
+      </div>
+      <div class="abs keys">
+        <div class="key close" style="left:81px;top:604px">${I.x}</div>
+        <div class="key" style="left:137px;top:604px">${I.spark}</div>
+        <div class="key" style="left:193px;top:604px">${I.mark}</div>
+        <div class="key" style="left:249px;top:604px">${I.pen}</div>
+      </div>
+      <div class="touch"></div>`;
+    const q = s => scr.querySelector(s);
+    const c3 = q(".c3"), keys = q(".keys"), dch = q(".dch"), touch = q(".touch"), back = q(".back");
+    const tiles = [...back.querySelectorAll(".tile")], dets = [...back.querySelectorAll(".tdetail")], cnt = q(".cnt"), all = q(".allbtn");
+    let tops = [];
+    const layout = () => { let y = 126; tops = tiles.map(el => { const top = y; y += el.offsetHeight + 8; return top; }); tiles.forEach((el, i) => { el.style.top = tops[i] + "px"; }); };
+    let open = -1;
+    const show = i => {
+      open = i;
+      tiles.forEach((el, k) => {
+        if (i < 0) { el.style.opacity = 1; el.style.transform = "none"; el.style.pointerEvents = "auto"; }
+        else if (k === i) { el.style.opacity = 1; el.style.transform = `translateY(${126 - tops[k]}px)`; }
+        else { el.style.opacity = 0; el.style.transform = "scale(.97)"; el.style.pointerEvents = "none"; }
+      });
+      dets.forEach((el, k) => { el.classList.toggle("on", k === i); if (k === i) el.style.top = 126 + tiles[k].offsetHeight + 18 + "px"; });
+      cnt.style.opacity = i < 0 ? 1 : 0; all.style.opacity = i < 0 ? 0 : 1; all.style.pointerEvents = i < 0 ? "none" : "auto";
+    };
+    tiles.forEach((el, i) => el.addEventListener("click", () => show(open === i ? -1 : i)));
+    all.addEventListener("click", () => show(-1));
+    requestAnimationFrame(layout);
+    return {
+      render(t) {
+        if (!tops.length) layout();
+        const p = seg(t, 0, 560, E.io);
+        c3.style.transform = `translateY(${mix(0, -52, p)}px) perspective(1100px) rotateY(${180 * p}deg) scale(${1 + 0.04 * Math.sin(Math.PI * p)})`;
+        scr.style.background = grey(mix(0.06, 0.08, seg(t, 0, 300)));
+        dch.style.opacity = 1 - seg(t, 0, 150);
+        const pk = seg(t, 400, 220); keys.style.opacity = pk; keys.style.transform = `translateY(${(1 - pk) * 8}px)`;
+        const d = touchDot(t); touch.style.opacity = d.o; touch.style.transform = `scale(${d.s})`;
+      },
+      reset() { show(-1); },
+      settle: 620,
+    };
+  },
+});
+
+concepts.push({
+  name: "Deal", axis: "The word leaves the card · left · keys top · one card per meaning in a row",
+  notes: { open: "The word lifts out of the card into the header; the card becomes meaning 1 and the next meaning card slides in beside it.", card: "Yes, several: each meaning is its own card with its example and synonyms.", align: "Left", keys: "Top row, as today", meanings: "Swipe or tap the peeking card; 1/3 by the card's top; Origin is the last card" },
+  wins: "Meanings, examples and synonyms stay grouped, so synonyms always relate to the meaning they belong to.", cost: "Antonyms and Origin hide at the end of the row; the peek is the only hint they exist.",
+  events: [[0, "Tap"], [120, "Next card"], [260, "Keys"], [300, "Card text"], [460, "Card lands"], [580, "Settled"]], settle: 580,
+  timeline: [["Card 1", "Lead", 0, 460, "clip from deck card to the 300 × 480 row slot"], ["Word", "Lead (same move)", 0, 460, "leaves the card to the header, 44 → 40, same curve"], ["Definition", "Carried", 0, 460, "rides card 1, 30 → 26, ink3 → ink2"], ["Card 2", "Support", 120, 400, "slides in 120 pt from the right to its peek, fades in"], ["Keys", "Support", 260, 220, "fade + 6 pt rise"], ["1/3, example, pills", "Support", 300, 240, "one block inside card 1, fade + 8 pt rise"]],
+  build(scr) {
+    const cards = [...M.map((m, i) => `<div class="mc" data-i="${i}" style="left:${24 + 310 * i}px"><div class="two cnt">${i + 1}<span>/3</span></div><div class="d26">${m.def}</div><div class="inner"><p class="ex">“${m.ex}”</p>${pills(m.syn)}</div></div>`),
+      `<div class="mc" data-i="3" style="left:${24 + 310 * 3}px"><div class="two" style="color:var(--ink2)">Origin</div><p class="ex" style="margin-top:12px;font-size:22px">${ORIGIN}</p></div>`];
+    scr.innerHTML = chrome() + `
+      <div class="abs surf" style="width:375px;height:812px;background:var(--card)"></div>
+      <div class="track">${cards.join("")}</div>
+      ${topKeys()}
+      <div class="abs w44 word">${WORD}</div>
+      <div class="abs resp rsp" style="left:32px;top:178px">${RESP}</div>
+      <div class="abs def30 gdef">${M[0].def}</div>
+      <div class="touch"></div>`;
+    const q = s => scr.querySelector(s);
+    const surf = q(".surf"), word = q(".word"), gdef = q(".gdef"), keys = q(".keys"), rsp = q(".rsp"), dch = q(".dch"), touch = q(".touch"), track = q(".track");
+    const mcs = [...track.querySelectorAll(".mc")], c1 = mcs[0];
+    const c1in = [c1.querySelector(".cnt"), c1.querySelector(".inner")], c1d = c1.querySelector(".d26");
+    let idx = 0, drag = null;
+    const go = (i, animate = true) => { idx = clamp(i, 0, mcs.length - 1); track.style.transition = animate ? "" : "none"; track.style.transform = `translateX(${-310 * idx}px)`; };
+    track.addEventListener("pointerdown", e => { if (!scr.dataset.live) return; drag = { x: e.clientX, t: performance.now(), moved: 0 }; track.setPointerCapture(e.pointerId); track.style.transition = "none"; });
+    track.addEventListener("pointermove", e => {
+      if (!drag) return; const s = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--s"));
+      let dx = (e.clientX - drag.x) / s; drag.moved = dx;
+      if ((idx === 0 && dx > 0) || (idx === mcs.length - 1 && dx < 0)) dx *= 0.2;
+      track.style.transform = `translateX(${-310 * idx + dx}px)`;
+    });
+    track.addEventListener("pointerup", e => {
+      if (!drag) return; const dx = drag.moved, v = dx / Math.max(1, performance.now() - drag.t);
+      const target = e.target.closest(".mc");
+      if (Math.abs(dx) < 6 && target) go(+target.dataset.i);
+      else go(idx + (dx < -60 || v < -0.5 ? 1 : dx > 60 || v > 0.5 ? -1 : 0));
+      drag = null;
+    });
+    return {
+      render(t) {
+        const pc = seg(t, 0, 460, E.drawer);
+        surf.style.clipPath = `inset(${mix(170, 236, pc)}px ${mix(24, 51, pc)}px ${mix(184, 96, pc)}px 24px round 28px)`;
+        word.style.transform = tr(mix(56, 32, pc), mix(202, 124, pc), mix(1, 40 / 44, pc));
+        gdef.style.transform = tr(mix(56, 48, pc), mix(268, 298, pc), mix(1, 26 / 30, pc));
+        gdef.style.color = grey(mix(0.56, 0.74, pc));
+        const p2 = seg(t, 120, 400, E.drawer); mcs[1].style.transform = `translateX(${(1 - p2) * 120}px)`; mcs[1].style.opacity = p2;
+        const pi = seg(t, 300, 240); c1in.forEach(el => { el.style.opacity = pi; el.style.transform = `translateY(${(1 - pi) * 8}px)`; });
+        const pk = seg(t, 260, 220); keys.style.opacity = pk; keys.style.transform = `translateY(${(1 - pk) * 6}px)`; rsp.style.opacity = pk;
+        dch.style.opacity = 1 - seg(t, 0, 150);
+        const settled = t >= this.settle;
+        surf.style.visibility = settled ? "hidden" : "visible"; gdef.style.visibility = settled ? "hidden" : "visible";
+        c1.style.background = settled ? "" : "transparent"; c1d.style.visibility = settled ? "visible" : "hidden";
+        const d = touchDot(t); touch.style.opacity = d.o; touch.style.transform = `scale(${d.s})`;
+      },
+      reset() { go(0, false); },
+      settle: 580,
+    };
+  },
+});
+
+concepts.push({
+  name: "Sheet", axis: "The card stays in view · left · keys in the sheet header · pick a meaning by number",
+  notes: { open: "The card moves up and shrinks a little; a sheet rises under it with that meaning's details.", card: "Yes: the deck card itself stays as the header and shows the chosen meaning.", align: "Left", keys: "In the sheet header, beside the meaning numbers; tap the grabber for more, tap the card to close", meanings: "1 2 3 keys swap the card's definition and the sheet's example and synonyms together" },
+  wins: "You never leave the deck; the card you tapped is still the card.", cost: "Two surfaces compete for the lead; the shrunk card text is smaller than on the deck.",
+  events: [[0, "Tap"], [60, "Sheet starts"], [420, "Card up"], [520, "Settled"]], settle: 520,
+  timeline: [["Sheet", "Lead", 60, 460, "rises from below on the drawer curve"], ["Card", "Support", 0, 420, "moves up 110 pt, scales to 0.86 from its top edge, makes room just before the sheet"], ["Sheet keys, numbers, content", "Carried", 60, 460, "ride the sheet, no stagger"], ["Deck keys and counter", "Static", 0, 150, "fade out under the sheet"]],
+  build(scr) {
+    scr.innerHTML = chrome() + `
+      <div class="dc"><div class="abs w44" style="left:32px;top:32px">${WORD}</div>
+        ${M.map((m, i) => `<div class="swap def30 cd${i ? " off" : ""}" style="left:32px;top:98px">${m.def}</div>`).join("")}</div>
+      <div class="sh">
+        <div class="grab"></div>
+        <div class="chips">${M.map((m, i) => `<div class="chip" data-i="${i}" ${i ? "" : "data-on"}>${i + 1}</div>`).join("")}</div>
+        <div class="shkeys"><div class="key">${I.spark}</div><div class="key">${I.mark}</div><div class="key">${I.pen}</div></div>
+        <div class="shbody">
+          ${M.map((m, i) => `<div class="swap sb${i ? " off" : ""}" style="left:0;top:0;width:327px"><div class="lab15">Example</div><p class="ex" style="margin-top:6px">“${m.ex}”</p><div class="lab15" style="margin-top:20px">Synonyms</div><div style="margin-top:8px">${pills(m.syn)}</div></div>`).join("")}
+          <div style="position:absolute;top:300px;width:327px"><div class="lab15">Antonyms</div><div style="margin-top:8px">${pills(["Dull", "Leaden"])}</div><div class="lab15" style="margin-top:22px">Origin</div><p class="ex" style="margin-top:6px">${ORIGIN}</p></div>
+        </div>
+      </div>
+      <div class="touch"></div>`;
+    const q = s => scr.querySelector(s);
+    const dc = q(".dc"), sh = q(".sh"), dch = q(".dch"), touch = q(".touch");
+    const chips = [...sh.querySelectorAll(".chip")], cds = [...dc.querySelectorAll(".cd")], sbs = [...sh.querySelectorAll(".sb")];
+    let expanded = false;
+    const pick = i => { chips.forEach((c, k) => c.toggleAttribute("data-on", k === i)); cds.forEach((c, k) => c.classList.toggle("off", k !== i)); sbs.forEach((c, k) => c.classList.toggle("off", k !== i)); };
+    chips.forEach((c, i) => c.addEventListener("click", () => pick(i)));
+    q(".grab").addEventListener("click", () => { expanded = !expanded; sh.style.top = expanded ? "130px" : "470px"; });
+    dc.addEventListener("click", () => { if (!scr.dataset.live) return; if (expanded) { expanded = false; sh.style.top = "470px"; } else startClose(); });
+    return {
+      render(t) {
+        const pc = seg(t, 0, 420, E.drawer);
+        dc.style.transform = `translateY(${-110 * pc}px) scale(${1 - 0.14 * pc})`;
+        const ps = seg(t, 60, 460, E.drawer); sh.style.transform = `translateY(${(1 - ps) * 380}px)`;
+        dch.style.opacity = 1 - seg(t, 0, 150);
+        const d = touchDot(t); touch.style.opacity = d.o; touch.style.transform = `scale(${d.s})`;
+      },
+      reset() { pick(0); expanded = false; sh.style.transition = "none"; sh.style.top = "470px"; sh.offsetHeight; sh.style.transition = ""; },
+      settle: 520,
+    };
+  },
+});
+
+concepts.push({
+  name: "Specimen", axis: "No card · centred · keys in a bottom thumb row · one layer per tap",
+  notes: { open: "The card dissolves into the page; the word moves to the centre and grows.", card: "No: just type on the page.", align: "Centred", keys: "Bottom row in thumb reach, close on the left", meanings: "Tap to add a layer: definition, then example, then synonyms. Swipe sideways or tap 1/3 for the next meaning" },
+  wins: "The calmest screen: one thing at a time, nothing to parse on arrival.", cost: "Everything past the definition is hidden; you must learn that a tap adds more.",
+  events: [[0, "Tap"], [260, "Definition"], [320, "Keys"], [480, "Word lands"], [620, "Settled"]], settle: 620,
+  timeline: [["Word", "Lead", 0, 480, "moves to the centre, 44 → 52, strong ease-in-out"], ["Card surface", "Decoration", 0, 300, "fades with 4% growth and 6 pt blur, no slide"], ["Card definition", "Exit", 0, 150, "fades out (alignment changes, so no carry)"], ["Centred definition", "Support", 260, 260, "fade + 8 pt rise + blur 4 → 0 as the word lands"], ["Respelling", "Support", 300, 220, "fade"], ["1/3", "Decoration", 300, 200, "fade only"], ["Key row", "Support", 320, 220, "fade + 8 pt rise"], ["Layer dots", "Decoration", 380, 200, "fade only"]],
+  build(scr) {
+    scr.innerHTML = chrome() + `
+      <div class="abs surf" style="left:24px;top:170px;width:327px;height:458px;border-radius:28px;background:var(--card);transform-origin:50% 50%"></div>
+      <div class="abs def30 odef" style="left:56px;top:268px">${M[0].def}</div>
+      <div class="abs w44 word">${WORD}</div>
+      <div class="abs resp rsp" style="left:0;width:375px;top:322px;text-align:center;font-size:17px">${RESP}</div>
+      <div class="abs two cnt" style="left:0;width:375px;top:62px;text-align:center;cursor:pointer"><b class="cn">1</b><span>/3</span></div>
+      <div class="lay">${M.map((m, i) => `<div class="swap mset${i ? " off" : ""}" style="left:0;top:0;width:311px"><div class="d24 layer">${m.def}</div><div class="layer l2 hid"><p class="ex">“${m.ex}”</p></div><div class="layer l3 hid">${pills(m.syn)}</div></div>`).join("")}</div>
+      <div class="ldots"><span data-on></span><span></span><span></span></div>
+      <div class="abs keys">
+        <div class="key close" style="left:20px;top:730px">${I.x}</div>
+        <div class="key" style="left:207px;top:730px">${I.spark}</div>
+        <div class="key" style="left:259px;top:730px">${I.mark}</div>
+        <div class="key" style="left:311px;top:730px">${I.pen}</div>
+      </div>
+      <div class="touch"></div>`;
+    const q = s => scr.querySelector(s);
+    const surf = q(".surf"), odef = q(".odef"), word = q(".word"), rsp = q(".rsp"), cnt = q(".cnt"), lay = q(".lay"), dots = q(".ldots"), keys = q(".keys"), dch = q(".dch"), touch = q(".touch");
+    const sets = [...lay.querySelectorAll(".mset")], dotEls = [...dots.children];
+    let level = 1, mean = 0, ww = 0, down = null;
+    const setLevel = l => { level = l; sets.forEach(s => { s.querySelector(".l2").classList.toggle("hid", l < 2); s.querySelector(".l3").classList.toggle("hid", l < 3); }); dotEls.forEach((d, k) => d.toggleAttribute("data-on", k < l)); };
+    const setMean = i => { mean = (i + M.length) % M.length; sets.forEach((s, k) => s.classList.toggle("off", k !== mean)); q(".cn").textContent = mean + 1; };
+    scr.addEventListener("pointerdown", e => { down = { x: e.clientX }; });
+    scr.addEventListener("pointerup", e => {
+      if (!scr.dataset.live || !down) return;
+      const s = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--s"));
+      const dx = (e.clientX - down.x) / s; down = null;
+      if (e.target.closest(".keys")) return;
+      if (e.target.closest(".cnt")) { setMean(mean + 1); return; }
+      if (dx < -40) setMean(mean + 1); else if (dx > 40) setMean(mean - 1); else setLevel(level % 3 + 1);
+    });
+    return {
+      render(t) {
+        if (!ww) ww = word.offsetWidth;
+        const pw = seg(t, 0, 480, E.io), sc = mix(1, 52 / 44, pw);
+        word.style.transform = tr(mix(56, (375 - ww * (52 / 44)) / 2, pw), mix(202, 252, pw), sc);
+        const ps = seg(t, 0, 300); surf.style.opacity = 1 - ps; surf.style.transform = `scale(${1 + 0.04 * ps})`; surf.style.filter = `blur(${6 * ps}px)`;
+        odef.style.opacity = 1 - seg(t, 0, 150);
+        const pd = seg(t, 260, 260); lay.style.opacity = pd; lay.style.transform = `translateY(${(1 - pd) * 8}px)`; lay.style.filter = pd < 1 ? `blur(${4 * (1 - pd)}px)` : "none";
+        rsp.style.opacity = seg(t, 300, 220); cnt.style.opacity = seg(t, 300, 200); dots.style.opacity = seg(t, 380, 200);
+        const pk = seg(t, 320, 220); keys.style.opacity = pk; keys.style.transform = `translateY(${(1 - pk) * 8}px)`;
+        dch.style.opacity = 1 - seg(t, 0, 150);
+        const d = touchDot(t); touch.style.opacity = d.o; touch.style.transform = `scale(${d.s})`;
+      },
+      reset() { setLevel(1); setMean(0); },
+      settle: 620,
+    };
+  },
+});
+
+// ---------- harness ----------
+const T0 = -350, T1 = 1000;
+const row = document.getElementById("row"), input = document.getElementById("t"), tv = document.getElementById("tv"), marks = document.getElementById("marks");
+let t = T0, playing = false, speed = 0.5, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, sel = 0, closing = null;
+const apis = concepts.map((c, i) => {
+  const cell = document.createElement("div"); cell.className = "cell";
+  cell.innerHTML = `<div class="phone"><div class="scr"></div><div class="scr deckcopy" style="pointer-events:none;opacity:0"></div></div><div class="name">${i + 1}. ${c.name}</div><div class="axis">${c.axis}</div>`;
+  row.append(cell);
+  const scr = cell.querySelector(".scr"), copy = cell.querySelector(".deckcopy");
+  const api = c.build(scr);
+  scr.insertAdjacentHTML("beforeend", status);
+  copy.innerHTML = status + chrome() + `<div class="abs" style="left:24px;top:170px;width:327px;height:458px;border-radius:28px;background:var(--card)"></div><div class="abs w44" style="left:56px;top:202px">${WORD}</div><div class="abs def30" style="left:56px;top:268px">${M[0].def}</div>`;
+  scr.querySelectorAll(".close").forEach(k => k.addEventListener("click", e => { e.stopPropagation(); if (scr.dataset.live) startClose(); }));
+  return { ...api, scr, copy, cell, live: false };
+});
+
+function renderAll() {
+  apis.forEach((a, i) => {
+    const c = concepts[i];
+    const rt = reduce ? (t >= 0 ? a.settle : T0) : t;
+    a.render(rt);
+    a.copy.style.opacity = reduce ? 1 - seg(t, 0, 200) : 0;
+    const live = t >= a.settle;
+    if (live) { a.scr.dataset.live = "1"; a.dirty = true; } else delete a.scr.dataset.live;
+    if (t < 0 && a.dirty) { a.dirty = false; a.reset(); }
+    a.live = live;
+    a.scr.style.pointerEvents = live ? "auto" : "none";
+  });
+  input.value = Math.round(t);
+  tv.textContent = `${Math.round(t)} ms`;
+}
+
+function drawMarks() {
+  const c = concepts[sel];
+  const pct = ms => ((ms - T0) / (T1 - T0)) * 100;
+  marks.innerHTML = c.events.map(([ms, label], k) => `<div class="mark${ms === 0 ? " tap" : ""}" style="left:${pct(ms)}%;top:${k % 2 ? 13 : 0}px;--tick:${k % 2 ? 9 : 22}px">${label}</div>`).join("");
+}
+
+function drawNotes() {
+  const c = concepts[sel];
+  document.getElementById("notes").innerHTML = `
+    <div><h2>${sel + 1}. ${c.name}</h2>
+      <dl><dt>Open</dt><dd>${c.notes.open}</dd><dt>Card</dt><dd>${c.notes.card}</dd><dt>Align</dt><dd>${c.notes.align}</dd><dt>Keys</dt><dd>${c.notes.keys}</dd><dt>Meanings</dt><dd>${c.notes.meanings}</dd></dl>
+      <div class="tradeoff"><b>Wins when</b> ${c.wins}<br><b>Costs</b> ${c.cost}</div></div>
+    <div><table><tr><th>Element</th><th>Role</th><th>Starts</th><th>Lasts</th><th>Motion</th></tr>
+      ${c.timeline.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]} ms</td><td>${r[3]} ms</td><td>${r[4]}</td></tr>`).join("")}</table></div>`;
+  apis.forEach((a, i) => a.cell.toggleAttribute("data-sel", i === sel));
+}
+
+let last = 0;
+function tick(now) {
+  const dt = now - last; last = now;
+  if (closing) {
+    const q = clamp((now - closing.start) / closing.dur, 0, 1);
+    t = mix(closing.from, -60, E.out(q));
+    if (q >= 1) { closing = null; playing = false; document.getElementById("play").textContent = "Play"; }
+  } else if (playing) {
+    t = Math.min(T1, t + dt * speed);
+    if (t >= T1) { playing = false; document.getElementById("play").textContent = "Play"; }
+  }
+  renderAll();
+  if (playing || closing) requestAnimationFrame(tick);
+}
+function play(from) {
+  closing = null;
+  if (from !== undefined) t = from; else if (t >= T1) t = T0;
+  playing = true; document.getElementById("play").textContent = "Pause";
+  last = performance.now(); requestAnimationFrame(tick);
+}
+function startClose() {
+  playing = false;
+  closing = { from: Math.min(t, 650), start: performance.now(), dur: 420 / speed };
+  last = performance.now(); requestAnimationFrame(tick);
+}
+document.getElementById("play").onclick = () => { if (playing) { playing = false; document.getElementById("play").textContent = "Play"; } else play(); };
+input.addEventListener("input", () => { playing = false; closing = null; document.getElementById("play").textContent = "Play"; t = +input.value; renderAll(); });
+document.querySelectorAll("#speed .tg").forEach(b => b.onclick = () => { speed = +b.dataset.v; document.querySelectorAll("#speed .tg").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+document.querySelectorAll("#size .tg").forEach(b => b.onclick = () => { document.documentElement.style.setProperty("--s", b.dataset.v); document.querySelectorAll("#size .tg").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+const rm = document.getElementById("rm"); rm.setAttribute("aria-pressed", reduce);
+rm.onclick = () => { reduce = !reduce; rm.setAttribute("aria-pressed", reduce); renderAll(); };
+
+// Picker wiring (prototype skill). Selecting a variant outlines its phone and shows its notes and event marks; the phones stay side by side, as asked.
+const picker = document.querySelector(".proto-picker");
+const highlight = picker.querySelector(".proto-picker-highlight");
+const items = [...picker.querySelectorAll(".proto-picker-item:not(.proto-picker-replay)")];
+const replay = picker.querySelector(".proto-picker-replay");
+function moveHighlight() { const el = items[sel]; highlight.style.width = el.offsetWidth + "px"; highlight.style.transform = `translateX(${el.offsetLeft}px)`; }
+function setActive(i) {
+  if (i < 0 || i >= concepts.length) return;
+  sel = i;
+  items.forEach((el, j) => { el.toggleAttribute("data-active", j === i); if (j === i) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current"); });
+  moveHighlight();
+  const url = new URL(location); url.searchParams.set("v", i + 1); history.replaceState(null, "", url);
+  drawMarks(); drawNotes();
+}
+items.forEach((el, i) => el.addEventListener("click", () => setActive(i)));
+replay.addEventListener("click", () => play(T0));
+window.addEventListener("resize", moveHighlight);
+document.addEventListener("keydown", e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== "range" || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= concepts.length) setActive(num - 1);
+  else if (e.key === "ArrowRight" && e.target.type !== "range") setActive((sel + 1) % concepts.length);
+  else if (e.key === "ArrowLeft" && e.target.type !== "range") setActive((sel - 1 + concepts.length) % concepts.length);
+  else if (e.key === "r" || e.key === "R") play(T0);
+  else if (e.key === " ") { e.preventDefault(); document.getElementById("play").click(); }
+});
+const requested = parseInt(new URLSearchParams(location.search).get("v"), 10);
+setActive(requested >= 1 && requested <= concepts.length ? requested - 1 : 0);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute("data-ready", "")));
+const qt = new URLSearchParams(location.search).get("t");
+if (qt !== null) t = clamp(+qt, T0, T1);
+requestAnimationFrame(renderAll);
+renderAll();
+</script>
+</body>
+</html>

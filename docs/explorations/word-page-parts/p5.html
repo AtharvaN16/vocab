@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page · Part 5 · Twenty directions</title>
+<style>
+  :root { --bg: #0f0f0f; --ink: #e0e0e0; --ink3: #8f8f8f; --ink4: #666; --control: #2e2e2e; --quiet: #262626; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 500 15px/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; padding: 36px 32px 56px; }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 8px; }
+  h1 { font: 700 26px/1.1 -apple-system, system-ui; letter-spacing: -0.4px; }
+  h1 span { color: var(--ink4); font-weight: 600; }
+  h2 { font: 700 15px/1 -apple-system, system-ui; color: var(--ink3); margin: 26px 0 14px; letter-spacing: 0.2px; }
+  .seg { display: inline-flex; background: var(--quiet); border-radius: 999px; padding: 3px; }
+  .seg button { all: unset; cursor: pointer; padding: 6px 14px; border-radius: 999px; color: var(--ink3); font-weight: 600; transition: background-color .2s cubic-bezier(.23,1,.32,1), color .2s cubic-bezier(.23,1,.32,1); }
+  .seg button[aria-pressed="true"] { background: var(--control); color: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px 12px; }
+  figure { display: flex; flex-direction: column; gap: 10px; }
+  .phone { position: relative; width: 100%; aspect-ratio: 375 / 812; border-radius: 20px; overflow: hidden; background: #0f0f0f; box-shadow: 0 0 0 1px #1f1f1f; cursor: pointer; }
+  .stage { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform-origin: 0 0; overflow: hidden; }
+  .stage > * { position: absolute; left: 0; top: 0; }
+  .stage > img { width: 375px; height: 812px; pointer-events: none; transform-origin: 0 0; }
+  figcaption b { display: block; font: 700 14px/1.2 -apple-system, system-ui; }
+  figcaption b i { font-style: normal; color: var(--ink4); margin-right: 6px; }
+  figcaption b em { font-style: normal; color: var(--ink4); font-weight: 600; margin-left: 6px; font-size: 13px; }
+  figcaption span { color: var(--ink3); font-size: 12.5px; line-height: 1.35; }
+  .t { transform-origin: 0 0; font-family: -apple-system, "SF Pro Display", system-ui, sans-serif; }
+  .t b { color: #e0e0e0; font-weight: inherit; }
+  .w { font-size: 44px; font-weight: 800; line-height: 52px; letter-spacing: -1.1px; color: #e0e0e0; white-space: nowrap; }
+  .spk { width: 35px; height: 25.5px; margin-left: 12px; vertical-align: 3px; opacity: 0; }
+  .d30 { font-size: 30px; font-weight: 600; line-height: 36px; letter-spacing: -0.3px; color: #8f8f8f; }
+  .d28 { font-size: 28px; font-weight: 600; line-height: 34px; letter-spacing: -0.3px; color: #8f8f8f; }
+  .b22 { font-size: 22px; font-weight: 500; line-height: 28px; letter-spacing: -0.3px; color: #a6a6a6; }
+  .lab { font-size: 26px; font-weight: 600; line-height: 31px; color: #bdbdbd; white-space: nowrap; }
+  .li { display: flex; align-items: baseline; }
+  .mk { flex: none; color: #666; font-weight: 400; }
+  .d28 .mk { font-size: 17px; width: 26px; }
+  .b22 .mk { font-size: 15px; width: 26px; }
+  .d28 .li + .li { margin-top: 24px; }
+  .b22 .li + .li { margin-top: 32px; }
+  .bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 16px; margin: 14px 0 4px; padding: 10px 0 14px; background: var(--bg); }
+  .play { all: unset; cursor: pointer; width: 44px; height: 44px; border-radius: 50%; background: var(--control); display: grid; place-items: center; flex: none; transition: transform .12s cubic-bezier(.23,1,.32,1); }
+  .play:active { transform: scale(0.94); }
+  .play svg { width: 16px; height: 16px; fill: var(--ink); }
+  .track { position: relative; flex: 1; height: 44px; }
+  .track input { position: absolute; inset: 0; width: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .rail { position: absolute; left: 0; right: 0; top: 14px; height: 4px; border-radius: 2px; background: var(--quiet); pointer-events: none; }
+  .head { position: absolute; top: 9px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--ink); pointer-events: none; }
+  .mark { position: absolute; top: 26px; transform: translateX(-50%); color: var(--ink4); font: 600 12px/1 -apple-system, system-ui; white-space: nowrap; pointer-events: none; }
+  .mark::before { content: ""; position: absolute; left: 50%; top: -12px; width: 1px; height: 8px; background: #444; }
+  .time { width: 64px; text-align: right; color: var(--ink3); font: 600 14px/1 ui-monospace, SFMono-Regular, monospace; flex: none; }
+  details { margin-top: 18px; color: var(--ink3); }
+  summary { cursor: pointer; color: var(--ink4); font-weight: 600; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  .more { margin-top: 12px; display: grid; gap: 8px; max-width: 760px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>What the open gives you <span>· 20 directions, lo-fi</span></h1>
+  </header>
+  <div class="bar">
+    <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9.5-5.5z"/></svg></button>
+    <div class="track" id="track">
+      <div class="rail"></div>
+      <input type="range" id="t" min="-150" max="800" step="1" value="-150" aria-label="Time">
+    </div>
+    <div class="time" id="clock">−150 ms</div>
+    <div class="seg" role="group" aria-label="Speed" id="speed">
+      <button type="button" data-v="1" aria-pressed="true">1×</button>
+      <button type="button" data-v="0.5" aria-pressed="false">½×</button>
+      <button type="button" data-v="0.25" aria-pressed="false">¼×</button>
+    </div>
+  </div>
+
+  <div id="groups"></div>
+
+  <details>
+    <summary>More</summary>
+    <div class="more">
+      <span>Lo-fi: the text is HTML in SF at the app's sizes and greys (word 44 heavy, meanings 30/28 semibold ink3, body 22 medium, labels 26 semibold ink2). Keys, deck bars, speaker and Today are real SwiftUI renders.</span>
+      <span>All use one word, Lambent, with 2 meanings. Moves use the drawer curve (0.32, 0.72, 0, 1); fades and blur use ease-out (0.23, 1, 0.32, 1). Deck parts blur out 0–200 ms, keys blur in 120–380 ms, new text blurs in 200–480 ms.</span>
+      <span>Tap any phone to replay all of them.</span>
+    </div>
+  </details>
+</div>
+
+<script>
+const IMG = 'p5/img/', U = window.__U || (x => x);
+const C = { x: 24, y: 178, w: 327, h: 458 }, FLIP = { x: 187.5, y: 407 };
+const W = 'Lambent', D1 = 'Glowing or flickering softly over a surface.', D2 = 'Lightly brilliant, especially of wit.';
+const EX = '\u201CA <b>lambent</b> flame played over the logs.\u201D', EX2 = '\u201CHer <b>lambent</b> wit lit up the dinner.\u201D';
+const SYN = 'Glowing, flickering, radiant.', ORG = 'From Latin lambere, \u201Cto lick.\u201D';
+const SPK = `<img class="spk" src="${U(IMG + 'speaker.png')}">`;
+const lettered = (items, from = 0) => items.map((t, i) => `<div class="li"><span class="mk">(${'abcdef'[i + from]})</span><span>${t}</span></div>`).join('');
+const T0 = -150, T1 = 800;
+
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = t => ((ax * t + bx) * t + cx) * t, Y = t => ((ay * t + by) * t + cy) * t;
+  const dX = t => (3 * ax * t + 2 * bx) * t + cx;
+  return x => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 8; i++) { const d = dX(t); if (Math.abs(d) < 1e-6) break; t -= (X(t) - x) / d; }
+    return Y(Math.min(1, Math.max(0, t)));
+  };
+}
+const EASE = { drawer: bezier(0.32, 0.72, 0, 1), out: bezier(0.23, 1, 0.32, 1), turn: bezier(0.4, 0, 0.2, 1) };
+const win = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+const mix = (a, b, p) => a + (b - a) * p;
+const grey = v => { const c = Math.round(v * 255); return `rgb(${c},${c},${c})`; };
+const PROPS = ['x', 'y', 'w', 'h', 'r', 'bg', 'o', 's', 'sh', 'ry', 'sp', 'bl'];
+
+function Scene(stage) {
+  const nodes = {}, order = [];
+  const S = {
+    add(id, kind, opt) {
+      const n = { id, kind, a: {}, b: {}, at: [0, 480], ease: 'drawer', pt: {}, ...opt };
+      n.el = kind === 'img' ? document.createElement('img') : document.createElement('div');
+      if (kind === 'img') n.el.src = U(IMG + n.src + '.png');
+      if (kind === 'text') { n.el.className = 't ' + (n.cls || ''); n.el.innerHTML = n.html; }
+      if (n.before && nodes[n.before]) { stage.insertBefore(n.el, nodes[n.before].el); order.splice(order.indexOf(nodes[n.before]), 0, n); }
+      else { stage.appendChild(n.el); order.push(n); }
+      nodes[id] = n; return S;
+    },
+    set(id, opt) {
+      const n = nodes[id];
+      for (const k in opt) {
+        if (k === 'a' || k === 'b' || k === 'pt') n[k] = { ...n[k], ...opt[k] };
+        else n[k] = opt[k];
+      }
+      return S;
+    },
+    has: id => !!nodes[id], nodes, order,
+  };
+  return S;
+}
+
+function resolve(S) {
+  const done = new Set(), R = {};
+  const H = id => { res(S.nodes[id]); return R[id]; };
+  function val(v, n, B) { return typeof v === 'function' ? v(H, B) : v; }
+  function res(n) {
+    if (done.has(n.id)) return; done.add(n.id);
+    const B = {}; for (const k in n.b) B[k] = val(n.b[k], n);
+    const A = {}; for (const k in n.a) A[k] = val(n.a[k], n);
+    const full = k => B[k] ?? A[k];
+    n.A = A; n.B = B;
+    if (n.kind === 'text') {
+      n.el.style.width = (n.w ? n.w + 'px' : 'auto');
+      const s = full('s') ?? 1;
+      R[n.id] = { x: full('x') ?? 0, y: full('y') ?? 0, w: n.el.offsetWidth * s, h: n.el.offsetHeight * s };
+    } else R[n.id] = { x: full('x') ?? 0, y: full('y') ?? 0, w: full('w') ?? 375, h: full('h') ?? 812 };
+  }
+  S.order.forEach(res);
+}
+
+function paint(S, t) {
+  for (const n of S.order) {
+    const v = {};
+    for (const k of PROPS) {
+      const a = n.A[k], b = n.B[k];
+      if (a === undefined && b === undefined) continue;
+      const [s0, s1, e] = n.pt[k] || [n.at[0], n.at[1], n.ease];
+      const p = EASE[e](win(t, s0, s1));
+      const a0 = a ?? (k === 'o' || k === 's' ? 1 : b);
+      v[k] = mix(a0, b ?? a0, p);
+    }
+    const st = n.el.style, o = v.o ?? 1;
+    let bl = v.bl;
+    if (bl === undefined && (n.A.o ?? 1) !== (n.B.o ?? 1)) bl = (n.kb ?? 6) * (1 - o);
+    st.filter = bl > 0.05 ? `blur(${bl}px)` : '';
+    let op = o;
+    if (n.side) { const back = Math.abs(v.ry || 0) > 90; if ((n.side === 'back') !== back) op = 0; }
+    st.opacity = op;
+    st.left = (v.x ?? 0) + 'px'; st.top = (v.y ?? 0) + 'px';
+    let tf = '';
+    if (v.ry !== undefined) {
+      st.transformOrigin = `${FLIP.x - (v.x ?? 0)}px ${FLIP.y - (v.y ?? 0)}px`;
+      tf = `perspective(1400px) rotateY(${v.ry + (n.side === 'back' ? 180 : 0)}deg)`;
+    } else if (v.s !== undefined && v.s !== 1) tf = `scale(${v.s})`;
+    st.transform = tf;
+    if (n.kind === 'box') {
+      st.width = v.w + 'px'; st.height = v.h + 'px'; st.borderRadius = (v.r ?? 0) + 'px';
+      st.background = grey(v.bg ?? 0.13);
+      st.boxShadow = v.sh ? `0 10px 40px rgba(0,0,0,${0.35 * v.sh})` : '';
+    }
+    if (n.kind === 'text' && v.sp !== undefined) { const sp = n.el.querySelector('.spk'); if (sp) sp.style.opacity = v.sp; }
+  }
+}
+
+const below = (id, gap) => H => H(id).y + H(id).h + gap;
+const fit = (id, top, pad = 32) => H => H(id).y + H(id).h + pad - (typeof top === 'function' ? top(H) : top);
+const IN = [220, 480, 'out'];
+
+function base(S) {
+  S.add('bg', 'box', { a: { x: 0, y: 0, w: 375, h: 812, bg: 0.06 }, b: { bg: 0.08 }, ease: 'out' });
+  S.add('far', 'box', { a: { x: 60, y: 200, w: 255, h: 458, r: 28, bg: 0.085 }, b: { o: 0 }, at: [0, 200], ease: 'out', kb: 8 });
+  S.add('near', 'box', { a: { x: 42, y: 189, w: 291, h: 458, r: 28, bg: 0.105 }, b: { o: 0 }, at: [0, 200], ease: 'out', kb: 8 });
+  S.add('top', 'img', { src: 'deck-top', a: { o: 1 }, b: { o: 0 }, at: [0, 200], ease: 'out', kb: 8 });
+  S.add('bot', 'img', { src: 'deck-bottom', a: { o: 1 }, b: { o: 0 }, at: [0, 200], ease: 'out', kb: 8 });
+  S.add('card', 'box', { a: { ...C, r: 28, bg: 0.13, sh: 0 }, b: { sh: 1 } });
+  S.add('word', 'text', { cls: 'w', html: W + SPK, a: { x: 56, y: 210, sp: 0 }, b: { sp: 1 }, pt: { sp: [200, 460, 'out'] } });
+  S.add('def', 'text', { cls: 'd30', html: D1, w: 263, a: { x: 56, y: 282 }, b: {} });
+}
+
+function swapDefs(S, { x = 56, y = 282, w = 263, dx = 0, dy = 0, cls = 'd28', html = lettered([D1, D2]) } = {}) {
+  S.set('def', { b: { x: 56 + dx, y: 282 + dy, o: 0 }, pt: { o: [40, 220, 'out'] }, kb: 3 });
+  S.add('defs', 'text', { cls, html, w, a: { x: x - dx, y: y - dy, o: 0 }, b: { x, y, o: 1 }, pt: { o: [100, 360, 'out'] }, kb: 3 });
+}
+const text = (S, id, cls, html, x, y, w = 263, extra = {}) =>
+  S.add(id, 'text', { cls, html, w, a: { x, y: typeof y === 'function' ? (H, B) => y(H) : y, o: 0 }, b: { x, y, o: 1 }, at: [IN[0], IN[1]], ease: 'out', ...extra });
+const rise = (S, y) => { S.set('card', { b: { y } }); S.set('word', { b: { y: y + 32 } }); };
+const fog = S => {
+  S.add('fog', 'box', { before: 'card', a: { x: 0, y: 0, w: 375, h: 812, bg: 0.06, o: 0 }, b: { o: 0.7 }, at: [0, 320], ease: 'out', kb: 0 });
+  for (const k of ['far', 'near', 'top', 'bot']) S.set(k, { a: { o: 1, bl: 0 }, b: { o: 1, bl: 8 }, at: [0, 320] });
+  S.set('bg', { b: { bg: 0.06 } });
+};
+const exBlock = (S, x, y, w = 263, label = 'Examples', body = EX, id = 'ex') => {
+  text(S, id + 'l', 'lab', label, x, y, w);
+  text(S, id + 'b', 'b22', body, x, below(id + 'l', 14), w);
+};
+
+const V = [
+  { g: 'One card holds it', n: 0, name: 'Today', cap: 'The page zooms out of the card.', f(S) {
+    for (const k of ['card', 'word', 'def']) S.set(k, { b: { o: 0 }, pt: { o: [0, 150, 'out'] }, kb: 0 });
+    for (const k of ['far', 'near', 'top', 'bot']) S.set(k, { at: [0, 300], kb: 0 });
+    const s0 = 327 / 375;
+    S.add('dest', 'img', { src: 'today-short', a: { x: 24, y: 178 + 229 - 406 * s0, s: s0, o: 0 }, b: { x: 0, y: 0, s: 1, o: 1 }, at: [0, 500], pt: { o: [0, 150, 'out'] }, kb: 0 });
+    S.noKeys = true;
+  } },
+
+  { g: 'One card holds it', name: 'Still', cap: 'Nothing moves. The meanings re-letter in place; Examples wait under the card.', f(S) {
+    swapDefs(S); exBlock(S, 56, 664);
+  } },
+  { g: 'One card holds it', name: 'Extend', cap: 'The card rises and grows down to the bottom. Everything is inside.', f(S) {
+    rise(S, 112); S.set('card', { b: { h: 676 } }); swapDefs(S, { y: 216, dy: -66 }); exBlock(S, 56, below('defs', 44));
+  } },
+  { g: 'One card holds it', name: 'Flip', cap: 'The card turns over, like in Study. The back has it all, smaller.', f(S) {
+    const flip = { at: [0, 460], ease: 'turn' };
+    S.set('card', { a: { ry: 0 }, b: { ry: -180, sh: 1 }, ...flip });
+    for (const k of ['word', 'def']) S.set(k, { a: { ry: 0 }, b: { ry: -180 }, side: 'front', ...flip, pt: {} });
+    S.set('word', { a: { sp: 0 }, b: { sp: 0 } });
+    S.add('bw', 'text', { cls: 'w', html: W + SPK, a: { x: 56, y: 210, ry: 0, sp: 1 }, b: { ry: -180 }, side: 'back', ...flip });
+    S.add('bd', 'text', { cls: 'b22', html: lettered([D1, D2]), w: 263, a: { x: 56, y: 282, ry: 0 }, b: { ry: -180 }, side: 'back', ...flip });
+    S.add('bl', 'text', { cls: 'lab', html: 'Examples', w: 263, a: { x: 56, y: below('bd', 40), ry: 0 }, b: { ry: -180 }, side: 'back', ...flip });
+    S.add('bb', 'text', { cls: 'b22', html: EX, w: 263, a: { x: 56, y: below('bl', 14), ry: 0 }, b: { ry: -180 }, side: 'back', ...flip });
+  } },
+  { g: 'One card holds it', name: 'Over the fog', cap: 'The deck stays behind the fog. The card rises over it and fits its meanings.', f(S) {
+    fog(S); rise(S, 112); swapDefs(S, { y: 216, dy: -66 }); S.set('card', { b: { h: fit('defs', 112) } });
+  } },
+  { g: 'One card holds it', name: 'Meaning row', cap: 'The card stays. Meaning (b) waits as the next card on the right; dots count meanings.', f(S) {
+    S.set('card', { b: { w: 303 } });
+    swapDefs(S, { w: 239, cls: 'd30', html: D1 });
+    S.set('near', { a: { o: 1 }, b: { x: 339, y: 178, w: 303, h: 458, bg: 0.13, o: 1, sh: 1 }, at: [40, 520], ease: 'drawer', pt: {} });
+    S.add('dot1', 'box', { a: { x: 178, y: 664, w: 7, h: 7, r: 4, bg: 0.88, o: 0 }, b: { o: 1 }, at: IN, ease: 'out' });
+    S.add('dot2', 'box', { a: { x: 191, y: 664, w: 7, h: 7, r: 4, bg: 0.40, o: 0 }, b: { o: 1 }, at: IN, ease: 'out' });
+  } },
+
+  { g: 'A queue of cards', name: 'Reveal', cap: 'The card rises. The card behind slides out as Examples.', f(S) {
+    rise(S, 112); swapDefs(S, { y: 216, dy: -66 });
+    S.set('near', { a: { o: 1, sh: 0 }, b: { x: 24, y: 584, w: 327, h: 458, bg: 0.13, o: 1, sh: 1 }, at: [40, 520], pt: {} });
+    exBlock(S, 56, 616);
+  } },
+  { g: 'A queue of cards', name: 'Fitted queue', cap: 'Every card shrinks to its text. Examples and Synonyms follow in a column.', f(S) {
+    rise(S, 112); swapDefs(S, { y: 216, dy: -66 }); S.set('card', { b: { h: fit('defs', 112) } });
+    const nearY = below('card', 14);
+    S.set('near', { a: { o: 1, sh: 0 }, b: { x: 24, y: nearY, w: 327, h: fit('exb', nearY), bg: 0.13, o: 1, sh: 1 }, at: [40, 520], pt: {} });
+    exBlock(S, 56, H => nearY(H) + 30);
+    const farY = below('near', 14);
+    S.set('far', { a: { o: 1, sh: 0 }, b: { x: 24, y: farY, w: 327, h: 300, bg: 0.13, o: 1, sh: 1 }, at: [80, 560], pt: {} });
+    exBlock(S, 56, H => farY(H) + 30, 263, 'Synonyms', SYN, 'sy');
+  } },
+  { g: 'A queue of cards', name: 'Meaning cards', cap: 'The word steps onto the page. One card per meaning, each with its own example.', f(S) {
+    S.set('word', { b: { x: 32, y: 124, s: 40 / 44 } });
+    S.set('card', { b: { y: 196, h: fit('ea', 196) } });
+    swapDefs(S, { y: 228, dy: -54, html: lettered([D1]) });
+    text(S, 'ea', 'b22', EX, 82, below('defs', 16), 237);
+    const nY = below('card', 14);
+    S.set('near', { a: { o: 1, sh: 0 }, b: { x: 24, y: nY, w: 327, h: fit('eb', nY), bg: 0.13, o: 1, sh: 1 }, at: [40, 520], pt: {} });
+    text(S, 'db', 'd28', lettered([D2], 1), 56, H => nY(H) + 32);
+    text(S, 'eb', 'b22', EX2, 82, below('db', 16), 237);
+  } },
+  { g: 'A queue of cards', name: 'Split', cap: 'The card parts in two: a word card and a meanings card.', f(S) {
+    S.set('card', { b: { y: 112, h: 116 } }); S.set('word', { b: { y: 144 } });
+    S.add('card2', 'box', { before: 'word', a: { x: 24, y: 250, w: 327, h: 386, r: 28, bg: 0.13, sh: 0 }, b: { y: 244, h: fit('defs', 244), sh: 1 } });
+    swapDefs(S, { y: 276, dy: -6 });
+  } },
+  { g: 'A queue of cards', name: 'Tabs', cap: 'The cards behind deal out under the top card as labelled tabs.', f(S) {
+    rise(S, 112); swapDefs(S, { y: 216, dy: -66 }); S.set('card', { b: { h: fit('defs', 112) } });
+    S.set('near', { at: [0, 1] }); S.set('far', { at: [0, 1] });
+    const t1 = below('card', 14);
+    const tabs = [['t1', 'Examples', { x: 42, y: 189, w: 291, bg: 0.105 }, H => t1(H)], ['t2', 'Synonyms', { x: 60, y: 200, w: 255, bg: 0.085 }, H => t1(H) + 64], ['t3', 'Origin', { x: 60, y: 200, w: 255, bg: 0.085, o: 0 }, H => t1(H) + 128]];
+    tabs.forEach(([id, label, from, y], i) => {
+      S.add(id, 'box', { before: 'card', a: { ...from, h: 458, r: 28, sh: 0 }, b: { x: 24, y, w: 327, h: 458, bg: 0.13, o: 1, sh: 1 }, at: [40 + 40 * i, 520 + 40 * i], pt: { o: [0, 120, 'out'] }, kb: 0 });
+      text(S, id + 'l', 'lab', label, 56, H => y(H) + 18);
+    });
+  } },
+  { g: 'A queue of cards', name: 'Keys below', cap: 'The bottom bar turns into the keys, so the card can rise to the top.', f(S) {
+    rise(S, 64); swapDefs(S, { y: 168, dy: -114 });
+    S.set('near', { a: { o: 1, sh: 0 }, b: { x: 24, y: 536, w: 327, h: 160, bg: 0.13, o: 1, sh: 1 }, at: [40, 520], pt: {} });
+    exBlock(S, 56, 566);
+    S.keysY = 662;
+  } },
+
+  { g: 'Card and page', name: 'Word out', cap: 'The word steps out of the card onto the page. The card keeps the meanings.', f(S) {
+    S.set('word', { b: { x: 32, y: 124, s: 40 / 44 } });
+    S.set('card', { b: { y: 196, h: fit('defs', 196) } }); swapDefs(S, { y: 228, dy: -54 });
+  } },
+  { g: 'Card and page', name: 'Name card', cap: 'The card shrinks around the word. The meanings spill onto the page.', f(S) {
+    S.set('card', { b: { y: 112, h: 116 } }); S.set('word', { b: { y: 144 } });
+    swapDefs(S, { x: 32, y: 256, w: 311, dx: -24, dy: -26 }); exBlock(S, 32, below('defs', 44), 311);
+  } },
+  { g: 'Card and page', name: 'Card, then page', cap: 'The card keeps the meanings. Examples and Synonyms go on as plain text.', f(S) {
+    rise(S, 112); swapDefs(S, { y: 216, dy: -66 }); S.set('card', { b: { h: fit('defs', 112) } });
+    exBlock(S, 32, below('card', 36), 311); exBlock(S, 32, below('exb', 36), 311, 'Synonyms', SYN, 'sy');
+  } },
+  { g: 'Card and page', name: 'Index', cap: 'The card keeps the meanings. The other parts wait as a list of names.', f(S) {
+    rise(S, 112); swapDefs(S, { y: 216, dy: -66 }); S.set('card', { b: { h: fit('defs', 112) } });
+    text(S, 'i1', 'lab', 'Examples', 32, below('card', 36)); text(S, 'i2', 'lab', 'Synonyms', 32, below('i1', 20)); text(S, 'i3', 'lab', 'Origin', 32, below('i2', 20));
+  } },
+  { g: 'Card and page', name: 'Sheet', cap: 'The card rises and fits. Examples arrive in a sheet from the bottom.', f(S) {
+    rise(S, 112); swapDefs(S, { y: 216, dy: -66 }); S.set('card', { b: { h: fit('defs', 112) } });
+    S.add('sheet', 'box', { a: { x: 0, y: 812, w: 375, h: 460, r: 28, bg: 0.13, sh: 1 }, b: { y: 560 }, at: [60, 540] });
+    S.add('shl', 'text', { cls: 'lab', html: 'Examples', w: 311, a: { x: 32, y: 840 }, b: { y: 588 }, at: [60, 540] });
+    S.add('shb', 'text', { cls: 'b22', html: EX, w: 311, a: { x: 32, y: 885 }, b: { y: 633 }, at: [60, 540] });
+  } },
+  { g: 'Card and page', name: 'Card to sheet', cap: 'The card widens into a sheet over the fogged deck.', f(S) {
+    fog(S); S.set('card', { b: { x: 0, y: 112, w: 375, h: 760 } }); S.set('word', { b: { x: 32, y: 144 } });
+    swapDefs(S, { x: 32, y: 216, w: 311, dx: -24, dy: -66 }); exBlock(S, 32, below('defs', 44), 311);
+  } },
+
+  { g: 'No card', name: 'Page', cap: 'The card edge grows to the screen. The text slides to the page margin.', f(S) {
+    S.set('card', { b: { x: 0, y: 0, w: 375, h: 812, r: 0, bg: 0.08, sh: 0 } }); S.set('word', { b: { x: 32, y: 150 } });
+    swapDefs(S, { x: 32, y: 222, w: 311, dx: -24, dy: -60 }); exBlock(S, 32, below('defs', 44), 311);
+  } },
+  { g: 'No card', name: 'Unboxed', cap: 'The card dissolves. The text stays exactly where it was.', f(S) {
+    S.set('card', { b: { o: 0, sh: 0 }, at: [0, 320], ease: 'out', kb: 0 }); swapDefs(S); exBlock(S, 56, below('defs', 44));
+  } },
+  { g: 'No card', name: 'Push', cap: 'The deck slides left. The page slides in from the right.', f(S) {
+    for (const k of ['card', 'word', 'def']) { const n = S.nodes[k]; S.set(k, { b: { x: n.a.x - 112, o: 0.3 }, kb: 0 }); }
+    S.set('word', { pt: {}, b: { sp: 0 } });
+    for (const k of ['far', 'near', 'top', 'bot']) S.set(k, { a: { x: 0 }, b: { x: -112 }, at: [0, 480], ease: 'drawer', pt: { o: [0, 300, 'out'] }, kb: 0 });
+    S.set('far', { a: { x: 60 }, b: { x: -52 } }); S.set('near', { a: { x: 42 }, b: { x: -70 } });
+    S.add('pg', 'box', { a: { x: 375, y: 0, w: 375, h: 812, r: 0, bg: 0.08, sh: 1 }, b: { x: 0 } });
+    S.add('pw', 'text', { cls: 'w', html: W + SPK, a: { x: 407, y: 124, sp: 1 }, b: { x: 32 } });
+    S.add('pd', 'text', { cls: 'd28', html: lettered([D1, D2]), w: 311, a: { x: 407, y: 196 }, b: { x: 32 } });
+    S.add('pl', 'text', { cls: 'lab', html: 'Examples', w: 311, a: { x: 407, y: below('pd', 44) }, b: { x: 32 } });
+    S.add('pb', 'text', { cls: 'b22', html: EX, w: 311, a: { x: 407, y: below('pl', 14) }, b: { x: 32 } });
+  } },
+];
+
+const groups = document.getElementById('groups'), scenes = [];
+let n = 0;
+for (const v of V) {
+  let g = [...groups.children].find(x => x.dataset.g === v.g);
+  if (!g) {
+    g = document.createElement('section'); g.dataset.g = v.g;
+    g.innerHTML = `<h2>${v.g}</h2><div class="grid"></div>`; groups.appendChild(g);
+  }
+  const fig = document.createElement('figure');
+  const num = v.n === 0 ? '' : `<i>${++n}</i>`, tag = v.n === 0 ? '<em>for reference</em>' : '';
+  fig.innerHTML = `<div class="phone"></div><figcaption><b>${num}${v.name}${tag}</b><span>${v.cap}</span></figcaption>`;
+  g.querySelector('.grid').appendChild(fig);
+  const ph = fig.querySelector('.phone'), stage = document.createElement('div');
+  stage.className = 'stage'; ph.appendChild(stage);
+  const S = Scene(stage);
+  base(S); v.f(S);
+  if (!S.noKeys) S.add('keys', 'img', { src: 'keys', a: { y: S.keysY || 0, o: 0 }, b: { o: 1 }, at: [120, 380], ease: 'out', kb: 8 });
+  S.add('status', 'img', { src: 'status', a: {}, b: {} });
+  scenes.push({ S, ph, stage });
+}
+
+const slider = document.getElementById('t'), track = document.getElementById('track'), clock = document.getElementById('clock');
+function fitAll() { for (const { ph, stage } of scenes) stage.style.transform = `scale(${ph.clientWidth / 375})`; }
+new ResizeObserver(fitAll).observe(groups);
+function render(t) {
+  for (const { S } of scenes) paint(S, t);
+  head.style.left = (t - T0) / (T1 - T0) * 100 + '%';
+  clock.textContent = (t < 0 ? '−' : '') + Math.abs(Math.round(t)) + ' ms';
+}
+const el = (tag, cls) => { const e = document.createElement(tag); e.className = cls; return e; };
+const head = el('div', 'head'); track.appendChild(head);
+const at = ms => (ms - T0) / (T1 - T0) * 100 + '%';
+for (const [ms, name] of [[0, 'Tap'], [200, 'Deck gone'], [500, 'Settled']]) {
+  const mk = el('div', 'mark'); mk.textContent = name; mk.style.left = at(ms); track.appendChild(mk);
+}
+let speed = 1, playing = false, last = 0;
+const playBtn = document.getElementById('play');
+const icon = { play: '<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9.5-5.5z"/></svg>', pause: '<svg viewBox="0 0 16 16"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>' };
+function tick(now) {
+  if (!playing) return;
+  let t = +slider.value + (now - last) * speed; last = now;
+  if (t >= T1) { t = T1; playing = false; playBtn.innerHTML = icon.play; }
+  slider.value = t; render(t);
+  if (playing) requestAnimationFrame(tick);
+}
+function play() {
+  if (+slider.value >= T1 - 1) { slider.value = T0; render(T0); }
+  playing = true; playBtn.innerHTML = icon.pause; last = performance.now(); requestAnimationFrame(tick);
+}
+playBtn.addEventListener('click', () => { if (playing) { playing = false; playBtn.innerHTML = icon.play; } else play(); });
+document.querySelectorAll('.phone').forEach(p => p.addEventListener('click', () => { slider.value = T0; render(T0); play(); }));
+slider.addEventListener('input', () => { playing = false; playBtn.innerHTML = icon.play; render(+slider.value); });
+const sb = [...document.querySelectorAll('#speed button')];
+sb.forEach(b => b.addEventListener('click', () => { sb.forEach(x => x.setAttribute('aria-pressed', x === b)); speed = +b.dataset.v; }));
+
+function start() {
+  for (const { S } of scenes) resolve(S);
+  fitAll();
+  const q = new URLSearchParams(location.search);
+  if (q.has('t')) { slider.value = +q.get('t'); render(+q.get('t')); }
+  else { render(T0); setTimeout(play, 600); }
+}
+document.fonts.ready.then(start);
+</script>
+</body>
+</html>

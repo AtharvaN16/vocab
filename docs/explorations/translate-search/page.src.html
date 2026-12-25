@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Type English, add Spanish</title>
+<style>
+:root { color-scheme: dark; --s: .9; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #0a0a0a; color: #e0e0e0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: flex; gap: 72px; justify-content: center; align-items: center; padding: 72px 24px 20px; }
+aside { width: 300px; flex: none; }
+h1 { font-size: 30px; font-weight: 700; letter-spacing: -.5px; line-height: 1.15; margin: 0 0 10px; }
+#idea { font-size: 17px; line-height: 1.4; color: #bdbdbd; margin: 0; min-height: 72px; }
+dl { margin: 14px 0 20px; min-height: 172px; }
+dt { font-size: 15px; font-weight: 600; color: #e0e0e0; }
+dd { margin: 2px 0 12px; font-size: 15px; line-height: 1.4; color: #8f8f8f; }
+.line { display: flex; gap: 6px; margin-top: 8px; }
+.line button { flex: 1; }
+aside button { font: inherit; font-size: 15px; font-weight: 600; color: #bdbdbd; background: #1c1c1c; border: 0; border-radius: 999px; min-height: 44px; padding: 0 12px; cursor: pointer; transition: transform 160ms cubic-bezier(.23,1,.32,1); }
+aside button:active { transform: scale(.97); }
+aside button[aria-pressed="true"] { background: #e0e0e0; color: #0f0f0f; }
+aside button:focus-visible, summary:focus-visible, .open:focus-visible { outline: 2px solid #8f8f8f; outline-offset: 2px; }
+.scrub { display: flex; align-items: center; gap: 10px; margin: 14px 0 14px; }
+.scrub #play { width: 44px; padding: 0; flex: none; }
+.scrub svg { display: block; }
+.rail { position: relative; flex: 1; min-width: 0; }
+.rail input { display: block; width: 100%; height: 44px; margin: 0; accent-color: #e0e0e0; cursor: pointer; }
+.rail input:focus-visible { outline: 2px solid #8f8f8f; outline-offset: 2px; border-radius: 8px; }
+#marks { position: absolute; left: 8px; right: 8px; top: 33px; height: 0; pointer-events: none; }
+#marks span { position: absolute; transform: translateX(-50%); font-size: 12px; line-height: 16px; color: #8f8f8f; white-space: nowrap; }
+#time { width: 38px; flex: none; text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; color: #8f8f8f; }
+details { margin-top: 6px; }
+summary { cursor: pointer; color: #8f8f8f; font-size: 15px; min-height: 44px; display: flex; align-items: center; }
+#type { position: fixed; left: 50%; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; }
+
+.pw { width: calc(375px * var(--s)); height: calc(812px * var(--s)); position: relative; flex: none; }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; border-radius: 44px; overflow: hidden; user-select: none; -webkit-user-select: none; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; touch-action: none; cursor: default; }
+.scr div, .scr img, .scr svg, .scr span.abs { position: absolute; }
+.scr img { display: block; pointer-events: none; -webkit-user-drag: none; left: 0; top: 0; }
+.full { inset: 0; }
+.melt { left: 8px; top: 136px; width: 343px; height: 190px; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, rgba(0,0,0,.16) 4px, rgba(0,0,0,.5) 9px, rgba(0,0,0,.84) 14px, #000 18px, #000 325px, rgba(0,0,0,.84) 329px, rgba(0,0,0,.5) 334px, rgba(0,0,0,.16) 339px, transparent); mask-image: linear-gradient(90deg, transparent, rgba(0,0,0,.16) 4px, rgba(0,0,0,.5) 9px, rgba(0,0,0,.84) 14px, #000 18px, #000 325px, rgba(0,0,0,.84) 329px, rgba(0,0,0,.5) 334px, rgba(0,0,0,.16) 339px, transparent); }
+.scr * { pointer-events: none; } .btn.lead { background: #2e2e2e; border-radius: 26px; } .scr [data-a], .scr [data-swipe], .scr [data-hold] { pointer-events: auto; cursor: pointer; }
+#grid { display: none; }
+.all .pw.one, .all .single { display: none; }
+.all main { align-items: flex-start; gap: 40px; }
+.all aside { position: sticky; top: 84px; width: 240px; }
+.all #grid { --s: .52; display: grid; grid-template-columns: repeat(auto-fill, 195px); gap: 26px 22px; flex: 1; min-width: 0; max-width: 1280px; }
+#words { flex-wrap: wrap; } .all #words button { flex: 1 0 40%; }
+.cell { position: relative; }
+.cell p { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: #8f8f8f; }
+.cell .scr { pointer-events: none; }
+.open { position: absolute; inset: 0; background: none; border: 0; border-radius: 24px; cursor: pointer; }
+
+/* iOS continuous corners: a 32pt corner is a 48.9px superellipse */
+.r32 { border-radius: 32px; } .r24 { border-radius: 24px; } .r20 { border-radius: 20px; }
+@supports (corner-shape: superellipse(1.7)) { .r32, .r24, .r20 { corner-shape: superellipse(1.7); } .r32 { border-radius: 48.9px; } .r24 { border-radius: 36.7px; } .r20 { border-radius: 30.6px; } }
+
+.deckcard { left: 24px; top: 173px; width: 327px; height: 457.8px; } .deckcard img { width: 327px; height: 457.8px; }
+.far { left: 60px !important; top: 195px !important; width: 255px; height: 457.8px; } .near { left: 42px !important; top: 184px !important; width: 291px; height: 457.8px; }
+.counter { left: 27px !important; top: 722px !important; width: 190px; height: 48px; }
+.deep { background: #0f0f0f; }
+.panel { left: 8px; top: 0; width: 359px; height: 396.36px; overflow: hidden; }
+.pin { inset: 0; transform-origin: 50% 0; }
+.blk { left: 0; top: 0; width: 359px; background: #000; }
+.in { left: 8px; width: 343px; background: #212121; }
+.tab { top: 12px; height: 44px; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 19px; font-weight: 600; letter-spacing: -.2px; color: #424242; }
+.tab.on { color: #e0e0e0; }
+.tab img { position: static; width: 20px; height: 20px; }
+.tabbg { top: 12px; left: 0; height: 44px; background: #2e2e2e; }
+.q, .ph { left: 26px; height: 36px; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -.2px; white-space: pre; }
+.ph { color: #666; }
+.caret { width: 2px; height: 36px; border-radius: 1px; background: #0a84ff; }
+.none { left: 26px; top: 144px; font-size: 15px; font-weight: 500; line-height: 38px; color: #666; }
+.layer { inset: 0; }
+.key44 { width: 44px; height: 44px; } .key44 img, .key44 svg { width: 44px; height: 44px; left: 0; top: 0; }
+.key { left: 307px; top: 52px; width: 48px; height: 48px; border-radius: 50%; background: #e0e0e0; } .key svg { inset: 0; }
+.kb { left: 0; top: 477px; width: 375px; height: 335px; } .kb img { width: 375px; height: 335px; }
+.cap { border-radius: 8px; background: rgba(255,255,255,.22); }
+.slot { top: 2px; width: 125px; height: 44px; line-height: 44px; text-align: center; font-size: 17px; color: #fff; letter-spacing: -.2px; }
+
+.row { left: 26px; width: 307px; height: 38px; display: flex; justify-content: space-between; align-items: center; font-size: 17px; line-height: 38px; color: #bdbdbd; }
+.row.has { font-size: 18px; font-weight: 600; } .row i { font-style: normal; font-size: 14px; font-weight: 400; color: #666; }
+.big { white-space: nowrap; font-weight: 800; font-size: 44px; line-height: 52px; letter-spacing: -1.1px; color: #e0e0e0; }
+.mean22 { font-size: 22px; font-weight: 500; line-height: 28px; color: #8f8f8f; }
+.mean30 { font-size: 30px; font-weight: 600; line-height: 36px; letter-spacing: -.3px; color: #8f8f8f; }
+.more { font-size: 15px; font-weight: 500; line-height: 22px; color: #666; white-space: nowrap; }
+.dots { left: 26px; top: 343px; height: 22px; } .dots div { top: 7.5px; height: 7px; border-radius: 4px; }
+.mrow { left: 26px; font-size: 22px; font-weight: 500; line-height: 42px; color: #bdbdbd; white-space: nowrap; }
+.srow { left: 26px; font-size: 22px; font-weight: 600; line-height: 42px; color: #666; white-space: pre; letter-spacing: -.2px; }
+.srow b { display: inline-block; position: relative; height: 42px; vertical-align: top; font-weight: 600; } .srow b span { position: absolute; left: 0; top: 0; color: #e0e0e0; white-space: pre; }
+.pill { height: 44px; border-radius: 22px; background: #2e2e2e; font-size: 15px; font-weight: 600; line-height: 44px; color: #8f8f8f; transform-origin: 0 50%; }
+.pill img { width: 40px; height: 40px; left: 2px; top: 2px; } .pill svg { left: 8px; top: 8px; width: 28px; height: 28px; } .pill span { white-space: nowrap; }
+
+.cardc { left: 0; top: 0; width: 327px; height: 457.8px; } .cardc > img { width: 327px; height: 457.8px; }
+.cardc .big { left: 32px; top: 32px; } .cardc .mean30 { left: 32px; top: 104px; width: 263px; }
+.mini { left: 24px; top: 214px; width: 327px; height: 457.8px; transform-origin: 50% 0; }
+.mini .pn { left: 18px; top: 11px; width: 291px; height: 457.8px; } .mini .pf { left: 36px; top: 22px; width: 255px; height: 457.8px; }
+.mini .cardc { transform-origin: 50% 100%; }
+.cnt { left: 27px; top: 726px; font-size: 34px; font-weight: 800; line-height: 40px; font-variant-numeric: tabular-nums; color: #bdbdbd; }
+.addkey { left: 192.5px; top: 720px; width: 158.5px; height: 52px; } .addkey img { width: 158.5px; height: 52px; }
+
+.fog { inset: 0; background: #0f0f0f; }
+.bgt, .bgb { left: 8px !important; width: 359px; height: 300px; } .bgb { top: 504px !important; }
+.bloom { left: -84.5px; width: 544px; height: 544px; background: radial-gradient(circle closest-side, #fff 0%, rgba(255,255,255,.42) 30%, rgba(255,255,255,0) 66%); }
+.label { left: 0; width: 375px; text-align: center; font-size: 17px; font-weight: 600; line-height: 22px; }
+.grab { left: 169.5px; width: 36px; height: 5px; border-radius: 3px; background: rgba(235,235,245,.3); }
+.shc { left: 24px; top: 173px; }
+.btn { width: 158.5px; height: 52px; top: 726px; } .btn img { width: 158.5px; height: 52px; }
+.scr img.toast { top: 19px; width: 375px; height: 110px; }
+.notch { left: 83px; top: -1px; width: 209px; height: 31px; background: #000; border-radius: 0 0 20px 20px; }
+.scr img.status { width: 375px; height: 44px; }
+.dot { left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.24); box-shadow: 0 0 0 1px rgba(255,255,255,.4); }
+@media (prefers-reduced-motion: reduce) { aside button { transition: none; } }
+@media (max-width: 860px) { main { gap: 32px; } aside { width: 270px; } }
+@media (max-width: 690px) { main, .all main { flex-direction: column; align-items: center; gap: 24px; padding: 72px 16px 40px; } aside, .all aside { width: min(420px, 100%); order: 2; position: static; } .all #grid { width: 100%; justify-content: center; } }
+@media (max-width: 860px) { .proto-picker { max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none; } }
+
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+.proto-picker-item {
+  position: relative; /* sits above the highlight */
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+</style>
+</head>
+<body>
+<nav class="proto-picker" data-position="top" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">List</button>
+  <button class="proto-picker-item">Answer</button>
+  <button class="proto-picker-item">Halves</button>
+  <button class="proto-picker-item">Return</button>
+  <button class="proto-picker-item">Cards</button>
+  <button class="proto-picker-item">Meanings</button>
+  <button class="proto-picker-item">Size</button>
+  <button class="proto-picker-item">Sentence</button>
+  <button class="proto-picker-item">Pills</button>
+  <button class="proto-picker-item">Keyboard</button>
+  <button class="proto-picker-item">Languages</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+<main>
+  <aside>
+    <div class="single"><h1 id="name"></h1><p id="idea"></p><dl><dt>Good for</dt><dd id="good"></dd><dt>Cost</dt><dd id="cost"></dd></dl></div>
+    <div class="line" role="group" aria-label="Word to type" id="words"></div>
+    <div class="scrub"><button id="play" aria-label="Pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" value="0" step="any" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div><output id="time">0.00</output></div>
+    <div class="line" role="group" aria-label="Speed"><button data-sp="1" aria-pressed="true">1×</button><button data-sp=".5" aria-pressed="false">½×</button><button data-sp=".2" aria-pressed="false">⅕×</button></div>
+    <div class="line"><button id="all" aria-pressed="false">See all side by side</button></div>
+    <details><summary>More</summary><div class="line" style="margin-top:0"><button id="fr" aria-pressed="false">French</button><button id="rm" aria-pressed="false">Reduce Motion</button></div></details>
+  </aside>
+  <div class="pw one"><div class="scr" id="stage"></div></div>
+  <div id="grid"></div>
+</main>
+<input id="type" aria-label="Type a word" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+<script>
+const IMG = __IMG__;
+const $ = id => document.getElementById(id), url = new URLSearchParams(location.search);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, mod = (a, n) => ((a % n) + n) % n;
+const smooth = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+function bezier(x1, y1, x2, y2) {
+  const f = (a, b, t) => 3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t * t * b + t ** 3;
+  return x => { if (x <= 0) return 0; if (x >= 1) return 1; let lo = 0, hi = 1; for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; f(x1, x2, m) < x ? lo = m : hi = m; } return f(y1, y2, (lo + hi) / 2); };
+}
+/* the app's curves, from Motion.swift */
+const OUT = bezier(.23, 1, .32, 1), DRAWER = bezier(.32, .72, 0, 1), INOUT = bezier(.42, 0, .58, 1), LIN = x => clamp(x);
+const im = (n, c = '') => `<img decoding="sync" alt="" class="${c}" src="${IMG[n]}">`;
+const cap = s => s[0].toUpperCase() + s.slice(1), grey = (a, b, t) => { const c = Math.round(lerp(a, b, t)); return `rgb(${c},${c},${c})`; };
+const INK = 224, INK2 = 189, INK3 = 143, INK4 = 102;
+
+/* ---------- words. Translations are from Wiktionary; the short English meanings are written for this mock ---------- */
+const W = (a, w, s, m, pre, post) => ({ a, w, s, m, pre, post });
+const DICT = {
+  es: {
+    light: [W('la', 'luz', 'Brightness', 'Brightness from the sun or a lamp.', 'Turn off the ', '.'), W('', 'ligero', 'Not heavy', 'Not heavy; easy to lift.', 'This bag is ', '.'), W('', 'claro', 'Pale in colour', 'Pale in colour, not dark.', 'The blue is too ', '.'), W('', 'encender', 'To set fire to', 'To make something start burning.', 'Help me ', ' the candles.')],
+    dawn: [W('el', 'amanecer', 'Sunrise', 'The time when the sun comes up.', 'We left at ', '.'), W('el', 'alba', 'First light', 'The first light in the sky.', 'The birds sing at ', '.'), W('la', 'madrugada', 'Before sunrise', 'The hours between midnight and sunrise.', 'He called me at ', '.')],
+    longing: [W('el', 'anhelo', 'Strong wish', 'A deep wish for something.', 'A ', ' for peace.'), W('la', 'añoranza', 'Missing something', 'The sadness of missing someone or something.', 'A ', ' for home.')],
+    pain: [W('el', 'dolor', 'Ache', 'A hurting feeling in the body.', 'The ', ' in my back.'), W('la', 'pena', 'Sorrow', 'Sadness or suffering.', 'A life without ', '.')],
+    beautiful: [W('', 'hermoso', 'Lovely', 'Very pleasing to look at.', 'What a ', ' day.'), W('', 'bello', 'More formal', 'Beautiful, in a more formal way.', 'A ', ' poem.')],
+  },
+  fr: {
+    light: [W('la', 'lumière', 'Brightness', 'Brightness from the sun or a lamp.', 'Turn off the ', '.'), W('', 'léger', 'Not heavy', 'Not heavy; easy to lift.', 'This bag is ', '.'), W('', 'clair', 'Pale in colour', 'Pale in colour, not dark.', 'The blue is too ', '.'), W('', 'allumer', 'To set fire to', 'To make something start burning.', 'Help me ', ' the candles.')],
+    dawn: [W("l'", 'aube', 'First light', 'The first light in the sky.', 'We left at ', '.'), W("l'", 'aurore', 'Sunrise glow', 'The coloured light just before sunrise.', 'The birds sing at ', '.')],
+    longing: [W('la', 'nostalgie', 'Missing something', 'The sadness of missing a place or a time.', 'A ', ' for home.')],
+    pain: [W('la', 'douleur', 'Ache', 'A hurting feeling in the body.', 'The ', ' in my back.'), W('la', 'peine', 'Sorrow', 'Sadness or suffering.', 'A life without ', '.')],
+    beautiful: [W('', 'beau', 'Lovely', 'Very pleasing to look at.', 'What a ', ' day.')],
+  },
+};
+const LANG = { es: 'Spanish', fr: 'French' };
+const full = h => h.a ? h.a + (h.a.endsWith("'") ? '' : ' ') + h.w : h.w, plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+let lang = url.get('lang') === 'fr' ? 'fr' : 'es', word = 'light', rm = url.has('rm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const native = () => DICT[lang].light[0].w;
+function lookup(q) {
+  const k = plain(q), D = DICT[lang]; if (!k) return null;
+  if (Object.hasOwn(D, k)) return { dir: 'en', en: k, hits: D[k] };
+  for (const en in D) for (const h of D[en]) if (plain(h.w) === k || plain(full(h)) === k) return { dir: 'es', en, hits: [{ ...h, s: cap(en) }] };
+  return null;
+}
+const pen = document.createElement('canvas').getContext('2d');
+function wide(text, size, weight, track = 0) { pen.font = `${weight} ${size}px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui`; return pen.measureText(text).width + track * text.length; }
+const fitSize = (text, size, max, min = 20) => Math.max(min, Math.min(size, size * max / wide(text, size, 800, -1.1 * size / 44)));
+const big = (text, size, max, style = '') => { const f = fitSize(text, size, max); return `<div class="big" style="font-size:${f.toFixed(1)}px;letter-spacing:${(-1.1 * f / 44).toFixed(2)}px;${style}">${text}</div>`; };
+
+/* ---------- one animated number on a phone's own clock; it retargets from where it is, and springs keep their speed ---------- */
+const STEP = 1 / 120;
+class V {
+  constructor(p, x) { this.p = p; this.x = x; this.v = 0; this.a = null; this.q = null; p.vals.push(this); }
+  set(x) { this.x = x; this.v = 0; this.a = this.q = null; return this; }
+  go(a, delay) { if (delay > 0) this.q = { at: this.p.clock + delay, a }; else { this.q = null; this.a = a; a.t = 0; a.from = this.x; } return this; }
+  ease(to, d, c = OUT, delay = 0) { return this.go({ to, d, c }, delay); }
+  spring(to, d, b = 0, delay = 0) { return this.go({ to, k: (2 * Math.PI / d) ** 2, z: 4 * Math.PI * (1 - b) / d }, delay); }
+  step(h) {
+    if (this.q && this.p.clock >= this.q.at) this.go(this.q.a, 0);
+    const a = this.a; if (!a) return;
+    if (a.c) { a.t += h; this.x = lerp(a.from, a.to, a.c(a.t / a.d)); this.v = 0; if (a.t >= a.d) this.set(a.to); }
+    else { for (let i = 0; i < 2; i++) { this.v += (-a.k * (this.x - a.to) - a.z * this.v) * h / 2; this.x += this.v * h / 2; } if (Math.abs(this.x - a.to) < 2e-4 && Math.abs(this.v) < 2e-3) this.set(a.to); }
+  }
+}
+
+/* ---------- a phone: the search box as it is in the app, plus one concept ---------- */
+const PH = 396.36, IN = 320.36, HALF = 164.36, H = 457.8, REST = 401.9, FULL = 555.6, WAIT = 506.06, TRAVEL = 603.6;
+const ROWS = [['qwertyuiop', 6.5, 52], ['asdfghjkl', 24.9, 106], ['zxcvbnm', 61.7, 160]];
+function capAt(ch) {
+  if (ch === '⏎') return [282.5, 214, 86]; if (ch === '⌫') return [326.5, 160, 42]; if (ch === ' ') return [98.5, 214, 178];
+  for (const [s, x, y] of ROWS) { const i = s.indexOf(ch); if (i >= 0) return [x + i * 36.8, y, 30.8]; } return null;
+}
+const keyAt = (x, y) => [...'qwertyuiopasdfghjklzxcvbnm⏎⌫ '].find(c => { const [a, b, w] = capAt(c); return x > a - 3 && x < a + w + 3 && y > b - 6 && y < b + 48; });
+
+class Phone {
+  constructor(host, mode) { this.el = host; this.build(); this.load(mode); }
+  load(mode) {
+    this.mode = mode; this.C = CONCEPTS[mode]; this.keys = {}; this.track = []; this.marks = []; this.D.layer.innerHTML = this.D.free.innerHTML = this.D.slots.innerHTML = '';
+    const d = new Demo(this); this.C.demo(d); this.end = d.t; this.reset(); this.draw();
+  }
+  build() {
+    this.el.innerHTML = `<div class="full page">
+      <div class="full">${im('chrome-all')}${im('c-12-34', 'counter')}${im('plate-far', 'far')}${im('plate-near', 'near')}<div class="deckcard">${im('deck-paper')}${im('title-laconic')}${im('mean-laconic')}</div></div>
+      <div class="full deep"></div>
+      <div class="panel"><div class="pin"><div class="blk r32"></div><div class="in r24 i1" data-a="field"></div><div class="in r24 i2" data-a="side"></div><div class="tabbg r20"></div><div class="tabs"></div>
+        <div class="ph p1"></div><div class="ph p2"></div><div class="q"></div><div class="caret"></div><div class="none">No dictionary match</div><div class="layer"></div>
+        <div class="key44 mic">${im('mic')}</div><div class="key44 plus" data-a="here" data-k="plus"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="22" fill="#e0e0e0"/><path fill="none" stroke="#0f0f0f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div></div>
+      <div class="full free"></div>
+      <div class="key" data-a="close" data-k="key"><svg viewBox="0 0 48 48"><g stroke="#0f0f0f" stroke-width="2.8" stroke-linecap="round"><path d="M16.96 24H31.04M24 16.96V31.04"/></g></svg></div></div>
+      <div class="fog"></div><div class="kb" data-a="kb">${im('keyboard')}<div class="cap"></div><div class="slots"></div></div>
+      <div class="full scrim" data-a="cancel"></div>
+      <div class="full sheet">${im('sheet-top', 'bgt')}${im('sheet-bottom', 'bgb')}<div class="full clip"><div class="bloom"></div><div class="cardc shc">${im('wait-paper', 'w')}${im('sheet-paper', 's')}<div class="t"></div><div class="mean30 m"></div></div><div class="label">Searching</div></div><div class="grab"></div>
+        <div class="btn lead" style="left:24px" data-k="lead" data-a="cancel2">${im('key-cancel', 'kc')}${im('key-ask', 'ka')}</div><div class="btn add" style="left:192.5px" data-k="add" data-a="add">${im('key-off')}${im('key-add', 'kn')}${im('key-added', 'kd')}</div></div>
+      ${im('toast-saved', 'toast')}<div class="notch"></div>${im('status', 'status')}<div class="dot"></div>`;
+    const D = this.D = {}; for (const k of ['page', 'counter', 'deep', 'panel', 'pin', 'blk', 'i1', 'i2', 'tabbg', 'tabs', 'p1', 'p2', 'q', 'caret', 'none', 'layer', 'mic', 'plus', 'free', 'key', 'fog', 'kb', 'cap', 'slots', 'scrim', 'sheet', 'bgt', 'clip', 'bloom', 'shc', 'label', 'grab', 'lead', 'add', 'kc', 'ka', 'kn', 'kd', 'toast', 'dot']) D[k] = this.el.querySelector('.' + k);
+    D.cross = D.key.querySelector('g'); D.mark = D.plus.querySelector('path'); D.t = D.shc.querySelector('.t'); D.m = D.shc.querySelector('.m'); D.w = D.shc.querySelector('.w'); D.s = D.shc.querySelector('.s');
+  }
+  reset() {
+    this.vals = []; this.jobs = []; this.clock = 0; this.cursor = 0; const v = x => new V(this, x);
+    this.S = { v, open: true, closing: false, p: v(1), kb: v(1), focus: true, query: '', res: null, hits: null, show: v(0), none: v(0), dim: v(0), left: v(0), pop: v(0), tick: false, cap: null, capA: v(0),
+      sheet: null, born: 0, tilt: 7, cover: v(0), drop: v(TRAVEL), land: v(0), rise: v(0), paper: v(0), mean: v(0), split: v(0), label: v(0), glow: v(0), glowS: v(.5), toast: v(0), toasts: 0, saved: [],
+      down: null, downS: v(1), tx: 0, ty: 0, dot: v(0), sw: { cur: 0, nxt: 0, dir: -1, x: v(0), base: 0, to: null }, face: { a: -1, b: -1, k: v(1) }, side: 'en', deck: false, slim: v(0), lift: v(0), tab: 0, tabX: v(0), run: 0 };
+    this.C.init?.(this, this.S);
+  }
+  after(s, fn) { this.jobs.push({ at: this.clock + s, fn }); }
+  step() {
+    this.clock += STEP; while (this.cursor < this.track.length && this.track[this.cursor].t < this.clock) { const e = this.track[this.cursor++]; this.do(e.name, e.arg); }
+    for (const v of this.vals) v.step(STEP);
+    if (this.jobs.length) { const due = this.jobs.filter(j => j.at <= this.clock); if (due.length) { this.jobs = this.jobs.filter(j => j.at > this.clock); due.forEach(j => j.fn()); } }
+    const s = this.S.sw; if (s.to !== null && Math.abs(s.x.x - s.to) < 1) this.turned();
+  }
+  seek(t) { if (t < this.clock) this.reset(); while (this.clock < Math.min(t, this.end)) this.step(); this.draw(); }
+  /* your own taps go on the same track, so they can be scrubbed too */
+  act(name, arg) { this.track.length = this.cursor; this.marks = this.marks.filter(m => m.t < this.clock); this.track.push({ t: this.clock, name, arg }); const m = { ret: 'Return', pick: 'Pick', here: 'Add', add: 'Add' }[name]; if (m) this.marks.push({ t: this.clock, label: m }); this.end = this.clock + 2.8; setPlay(true); this.step(); }
+
+  do(name, arg) {
+    const S = this.S, C = this.C;
+    if (C.on?.[name]) return C.on[name](this, S, arg);
+    switch (name) {
+      case 'touch': S.tx = arg[0]; S.ty = arg[1]; S.dot.ease(1, .1); break;
+      case 'move': S.tx = arg[0]; S.ty = arg[1]; break;
+      case 'lift': S.dot.ease(0, .2); break;
+      case 'down': S.down = arg; S.downS.spring(.97, .12); break;
+      case 'up': S.downS.spring(1, .2); break;
+      case 'key': this.press(arg); break;
+      case 'ret': this.flash('⏎'); if (S.hits && !S.sheet) this.ret(); break;
+      case 'pick': if (S.hits?.[arg]) this.openSheet(S.hits[arg]); break;
+      case 'here': this.addHere(this.now()); break;
+      case 'add': this.add(); break;
+      case 'cancel': case 'cancel2': this.closeSheet(); break;
+      case 'close': S.open && !S.closing ? this.close() : this.reopen(); break;
+      case 'field': if (S.open && !S.sheet) this.focus(); break;
+      case 'grab': S.sw.to = null; S.sw.base = S.sw.x.x; S.sw.x.set(S.sw.x.x); break;
+      case 'drag': this.drag(arg); break;
+      case 'drop': this.drop(arg); break;
+      case 'go': this.go(arg); break;
+    }
+  }
+  now() { const S = this.S, s = S.sw; if (!S.hits) return null; return S.hits[this.C.at ? this.C.at(this, S) : s.to ? s.nxt : s.cur]; }
+  ret() { this.C.ret ? this.C.ret(this, this.S) : this.openSheet(this.S.hits[0]); }
+  flash(ch) { this.S.cap = ch; this.S.capA.set(1).ease(0, .22, INOUT, .05); }
+  press(ch) {
+    const S = this.S; if (!S.open || S.closing || S.sheet || S.deck) return; this.flash(ch);
+    if (S.face.b >= 0 && this.C.fresh) { this.wipe(); }
+    this.setQuery(ch === '⌫' ? S.query.slice(0, -1) : S.query + ch);
+  }
+  wipe() { const S = this.S; S.face.a = S.face.b = -1; S.face.k.set(1); S.query = ''; S.hits = S.res = null; S.focus = true; }
+  setQuery(q) {
+    const S = this.S; S.query = q; S.none.set(0); this.unhit(); const run = ++S.run;
+    after: { if (!q.trim()) break after; this.after(.2, () => { if (S === this.S && run === S.run) this.find(); }); this.after(.75, () => { if (S === this.S && run === S.run && !S.hits && q.trim().length > 2) S.none.ease(1, .15); }); }
+  }
+  unhit() { const S = this.S; if (!S.hits) return; S.hits = S.res = null; S.show.set(0); S.dim.ease(0, .15); S.pop.ease(0, .12); S.left.spring(0, .28); S.sw.cur = 0; S.sw.x.set(0); S.sw.to = null; this.C.clear?.(this, S); }
+  find() {
+    const S = this.S, r = lookup(S.query); if (!r || (this.C.allow && !this.C.allow(S, r))) return;
+    S.res = r; S.hits = r.hits; S.none.set(0); S.show.set(0).ease(1, .15); S.sw.cur = 0; S.sw.x.set(0); S.tick = false; this.C.hit?.(this, S);
+  }
+  corner(shift = true) { const S = this.S; if (shift) S.left.spring(1, .28, .15); S.pop.set(0).spring(1, .3, .15, shift ? .06 : 0); }
+  focus() { const S = this.S; S.focus = true; S.kb.ease(1, .4, DRAWER); if (S.deck) this.C.leave(this, S); }
+
+  /* sideways swipes: both directions are mirror images */
+  drag(dx) { const s = this.S.sw, n = this.S.hits?.length ?? 0; let x = s.base + dx; if (n < 2) x *= .2; if (x) s.dir = Math.sign(x); s.nxt = n ? mod(s.cur - s.dir, n) : 0; s.x.set(x); }
+  drop(v) { const s = this.S.sw, n = this.S.hits?.length ?? 0, back = Math.abs(v) > 250 && Math.sign(v) !== s.dir, ok = n > 1 && !back && (Math.abs(s.x.x) > 70 || Math.abs(v) > 350); if (ok) { s.to = s.dir * this.C.span; s.x.spring(s.to, .34); s.x.v = v; } else s.x.spring(0, .3); }
+  go(dir) { const s = this.S.sw, n = this.S.hits?.length ?? 0; if (n < 2) return; if (s.to !== null) this.turned(); s.dir = dir; s.nxt = mod(s.cur - dir, n); s.to = dir * this.C.span; s.x.set(0).spring(s.to, .38); }
+  turned() { const s = this.S.sw; s.cur = s.nxt; s.to = null; s.x.set(0); }
+
+  /* the app's own word sheet, from WordSheet.swift */
+  openSheet(h) {
+    const S = this.S; if (S.sheet || !h) return; const me = S.sheet = { h, landed: false, added: false, closing: false, settled: false };
+    S.focus = false; S.born = this.clock; S.tilt = S.saved.length % 2 ? 7 : -7; S.kb.ease(0, .3, DRAWER);
+    for (const k of ['land', 'rise', 'paper', 'mean', 'split']) S[k].set(0);
+    S.label.set(1); S.drop.set(TRAVEL).ease(0, rm ? .3 : .5, rm ? OUT : DRAWER); S.cover.ease(1, .5, DRAWER); rm ? S.rise.ease(1, .3, OUT, .1) : S.rise.spring(1, .75, .12, .14);
+    this.after(.35, () => { if (S.sheet === me) { S.query = ''; this.unhit(); } });
+    this.after(1.6, () => {
+      if (S.sheet !== me || me.closing) return; me.landed = true; S.land.spring(1, .5, .1); S.paper.ease(1, .45); S.label.ease(0, .25);
+      if (!rm) { S.glow.set(0).ease(.14, .14).q = { at: this.clock + .15, a: { to: 0, d: .7, c: OUT } }; S.glowS.set(.5).ease(1.2, .8); }
+      S.mean.ease(1, .4, OUT, .2); S.split.ease(1, .35, OUT, .2); this.after(.6, () => { me.settled = true; });
+    });
+  }
+  closeSheet() {
+    const S = this.S, me = S.sheet; if (!me || me.closing) return; me.closing = true; S.drop.ease(TRAVEL, rm ? .25 : .4, rm ? OUT : DRAWER); S.cover.ease(0, .7, INOUT);
+    this.after(.4, () => { if (S.sheet === me) S.sheet = null; if (S.open && !S.closing) this.focus(); });
+  }
+  add() { const S = this.S, me = S.sheet; if (!me || !me.landed || me.added || me.closing) return; me.added = true; this.save(me.h); this.after(.5, () => this.closeSheet()); }
+  save(h, toast = true) { const S = this.S; if (!S.saved.includes(h.w)) S.saved.push(h.w); if (!toast) return; const n = ++S.toasts; S.toast.spring(1, .35, .12, .2); this.after(2.2, () => n === S.toasts && S.toast.spring(0, .3)); }
+  addHere(h) {
+    const S = this.S; if (!h || S.tick) return; S.tick = true; this.save(h);
+    this.after(.8, () => { if (!S.tick) return; if (S.deck) return this.C.leave(this, S, true); S.query = ''; if (S.face.b >= 0) { S.face.a = S.face.b; S.face.b = -1; S.face.k.set(0).ease(1, .3, LIN); } S.dim.ease(0, .2); S.pop.ease(0, .12); S.left.spring(0, .28, 0, .06); S.show.ease(0, .15); S.focus = true; S.side = 'en'; this.after(.3, () => { if (!S.query) { S.hits = S.res = null; S.tick = false; S.sw.cur = 0; } }); });
+  }
+  close() { const S = this.S; if (S.sheet) return; S.closing = true; S.focus = false; S.kb.ease(0, .3, DRAWER); S.p.spring(0, .3); S.lift.ease(0, .3); this.after(.45, () => { if (S.closing) { S.open = S.closing = false; S.deck = false; S.slim.set(0); S.tick = false; this.wipe(); S.show.set(0); S.dim.set(0); S.pop.set(0); S.left.set(0); } }); }
+  reopen() { const S = this.S; S.open = true; S.closing = false; S.p.spring(1, .4); this.focus(); }
+
+  /* ---------- drawing ---------- */
+  html(box, key, make) { if (this.keys[box] !== key) { this.keys[box] = key; this.D[box].innerHTML = make(); } }
+  draw() {
+    const S = this.S, D = this.D, C = this.C, st = (e, o) => { for (const k in o) e.style[k] = o[k]; }, mv = x => rm ? 0 : x, bl = (x, r = 6) => x < .99 && !rm ? `blur(${(r * (1 - clamp(x))).toFixed(2)}px)` : 'none';
+    const p = S.p.x, cv = clamp(S.cover.x);
+    st(D.page, { filter: cv > .004 ? `blur(${8 * cv}px)` : 'none' }); D.fog.style.opacity = .7 * cv; D.deep.style.opacity = S.open ? clamp(p) : 0;
+    const n = 34 + Math.min(4, S.saved.length); if (D.counter.dataset.n != n) { D.counter.dataset.n = n; D.counter.src = IMG['c-12-' + n]; }
+    /* the box, from IslandMorph */
+    D.panel.style.display = S.open ? 'block' : 'none'; const slim = clamp(S.slim.x, 0, 1.2), bh = lerp(PH, 148, slim);
+    if (S.open) {
+      const P = rm ? 1 : p, w = 120 + 239 * P, h = Math.max(0, 24 + (PH - 24) * P), cs = clamp(Math.min(w / 359, h / PH)), rev = clamp((cs - .6) / .3), still = Math.abs(P - 1) < .002, r = Math.min(lerp(12, 32, P), h / 2), x = (359 - w) / 2;
+      st(D.panel, { opacity: rm ? clamp(p) : S.closing ? clamp((p - .275) / .4) : 1, transform: `translateY(${3 + 39 * P}px)`, clipPath: still ? 'none' : `inset(0 ${x}px ${PH - h}px ${x}px round ${r}px)` });
+      st(D.pin, { opacity: rev, filter: rev < .99 ? `blur(${6 * (1 - rev)}px)` : 'none', transform: still ? 'none' : `scale(${cs})` });
+    }
+    const u = clamp((clamp(p) - .498) / .402), mor = S.open ? u * u * (3 - 2 * u) : 0; D.cross.setAttribute('transform', `rotate(${45 * mor} 24 24)`);
+    D.blk.style.height = bh + 'px'; st(D.i1, { top: '68px', height: (C.halves ? 156 : lerp(IN, 72, slim)) + 'px' }); st(D.i2, { display: C.halves ? 'block' : 'none', top: 68 + HALF + 'px', height: '156px' });
+    /* tabs */
+    const T = C.tabs ? C.tabs(S) : [['lens', 'Search', 118], ['spark', 'Ask AI', 118]]; let tx = 12; const X = T.map(t => { const a = tx; tx += t[2] + 4; return a; });
+    this.html('tabs', T.map(t => t[1]).join() + S.tab, () => T.map((t, i) => `<div class="tab${i === S.tab ? ' on' : ''}" ${C.tabs && i < 2 ? `data-a="tab" data-v="${i}"` : ''} style="left:${X[i]}px;width:${t[2]}px">${t[0] ? im(`${t[0]}-${i === S.tab ? 'on' : 'off'}`) : ''}${t[1] ? `<span>${t[1]}</span>` : ''}</div>`).join(''));
+    st(D.tabbg, { transform: `translateX(${lerp(X[0], X[1], S.tabX.x)}px)`, width: lerp(T[0][2], T[1][2], S.tabX.x) + 'px' });
+    /* what you typed */
+    const es = C.halves && S.side === 'es', qt = es ? 86 + HALF : 86; if (D.q.textContent !== S.query) D.q.textContent = S.query;
+    const f = S.face, fk = f.k.x, typed = f.b < 0 ? (f.a < 0 ? 1 : smooth(.35, 1, fk)) : f.a < 0 ? 1 - smooth(0, .45, fk) : 0;
+    st(D.q, { top: qt + 'px', color: grey(INK, INK4, S.dim.x), opacity: typed, filter: bl(typed, 8) });
+    const ph = C.ph ? C.ph(S) : ['Search a word']; for (const [e, i] of [[D.p1, 0], [D.p2, 1]]) { const t = ph[i] ?? ''; if (e.textContent !== t) e.textContent = t; }
+    D.p1.style.top = '86px'; D.p2.style.top = 86 + HALF + 'px'; D.p1.style.opacity = !S.query && !es ? typed : es && !S.hits ? 1 : 0; D.p2.style.opacity = C.halves && (es ? !S.query : !S.hits) ? 1 : 0;
+    st(D.caret, { opacity: S.focus && (playing || performance.now() % 1000 < 550) ? 1 : 0, top: qt + 'px', left: 26 + (S.query ? wide(S.query, 30, 700, -.2) + 1 : 0) + 'px' });
+    D.none.style.opacity = S.none.x;
+    /* corner keys */
+    st(D.mic, { left: 295 - 56 * S.left.x + 'px', top: (C.halves ? 332 - HALF : 332) + 'px', opacity: 1 - clamp(slim * 2.5) });
+    const pop = S.pop.x; st(D.plus, { left: '295px', top: '332px', opacity: clamp(pop), transform: `scale(${mv(1) ? .95 + .05 * pop : 1})`, filter: bl(pop, 4), pointerEvents: pop > .5 && !S.tick ? 'auto' : 'none' });
+    D.mark.setAttribute('d', S.tick ? 'M15.5 22.8L20 27.2L29 17' : 'M22 15.2V28.8M15.2 22H28.8');
+    /* keyboard */
+    D.kb.style.transform = `translateY(${335 * (1 - S.kb.x)}px)`; const c = S.cap && capAt(S.cap); if (c) st(D.cap, { left: c[0] + 'px', top: c[1] + 'px', width: c[2] + 'px', height: '42px', opacity: S.capA.x }); else D.cap.style.opacity = 0;
+    /* the concept */
+    if (C.html) this.html(C.box ?? 'layer', S.hits ? S.res.dir + S.hits.map(h => h.w).join() + (C.marks ? S.saved.join() : '') : '', () => S.hits ? C.html(S.hits, S, this) : '');
+    D.layer.style.opacity = S.show.x; C.draw?.(this, S, D, { st, mv, bl });
+    this.drawSheet(st, mv, bl);
+    const t = S.toast.x; st(D.toast, { opacity: clamp(t), transform: `translateY(${mv(-110 * (1 - t))}px)`, filter: bl(t, 4) });
+    const held = S.downS.x === 1 ? null : S.down; if (this.held && this.held !== held) this.el.querySelectorAll(`[data-k="${this.held}"]`).forEach(e => { e.style.scale = 'none'; }); this.held = held;
+    if (held) this.el.querySelectorAll(`[data-k="${held}"]`).forEach(e => { e.style.scale = S.downS.x; });
+    st(D.dot, { opacity: S.dot.x, transform: `translate(${S.tx}px,${S.ty}px) scale(${1.3 - .3 * S.dot.x})` });
+  }
+  drawSheet(st, mv, bl) {
+    const S = this.S, D = this.D, me = S.sheet; D.sheet.style.display = me ? 'block' : 'none'; D.scrim.style.pointerEvents = me && !me.closing ? 'auto' : 'none'; if (!me) return;
+    if (this.keys.sheet !== me.h) { this.keys.sheet = me.h; D.t.innerHTML = big(cap(full(me.h)), 44, 263); D.m.textContent = me.h.m; }
+    const g = S.land.x, height = rm ? FULL : lerp(WAIT, FULL, g), y0 = 804 - height, tp = rm ? 100 : lerp(100, 84, g), sc = rm ? .72 : lerp(.52, .72, g), cy = y0 + tp + H * sc / 2, lo = S.label.x, sp = S.split.x, m = S.mean.x, pp = S.paper.x;
+    st(D.sheet, { transform: `translateY(${mv(S.drop.x)}px)`, opacity: rm ? 1 - S.drop.x / TRAVEL : 1 }); D.bgt.style.transform = `translateY(${y0}px)`; D.grab.style.top = y0 + 9.5 + 'px'; D.clip.style.clipPath = `inset(${y0}px 8px 8px 8px round 32px)`;
+    const sw = ((this.clock - S.born) % 1.6) / 1.6 * 200 - 50; st(D.label, { top: y0 + 42 + 'px', opacity: lo, filter: bl(lo, 4), transform: `translateY(${mv(-6 * (1 - lo))}px)`, color: 'transparent', background: `linear-gradient(90deg,#8a8a8a ${sw - 26}%,#f0f0f0 ${sw}%,#8a8a8a ${sw + 26}%) 140px 0/95px 100% no-repeat`, webkitBackgroundClip: 'text' });
+    st(D.bloom, { top: 804 - FULL + 84 + H * .36 - 272 + 'px', opacity: S.glow.x, transform: `scale(${S.glowS.x})` });
+    D.kc.style.opacity = 1 - smooth(0, .45, sp); D.ka.style.opacity = smooth(.4, 1, sp); D.kn.style.opacity = me.added ? 0 : sp; D.kd.style.opacity = me.added ? 1 : 0; D.add.style.pointerEvents = me.landed && !me.added && !me.closing ? 'auto' : 'none'; D.lead.style.pointerEvents = me.landed ? 'none' : 'auto';
+    D.w.style.opacity = 1 - pp; D.s.style.opacity = pp; st(D.m, { opacity: m, filter: bl(m), transform: `translateY(${mv(8 * (1 - m))}px)` });
+    const e = this.clock - S.born, sway = rm || me.settled ? 0 : 1.1 * smooth(.55, 1.2, e) * (me.landed ? 1 - OUT((e - 1.6) / .5) : 1) * Math.sin(2 * Math.PI * (e - .55) / 2.6), r = S.rise.x;
+    st(D.shc, { opacity: rm ? r : 1, transform: `translateY(${cy - REST + mv((height + 12 - tp) * (1 - r))}px) rotate(${mv(S.tilt * (1 - r)) + sway}deg) scale(${sc})` });
+  }
+}
+
+/* ---------- the demo: a finger that types, taps and swipes on the same track as you ---------- */
+class Demo {
+  constructor(p) { this.p = p; this.t = .5; this.word = word; this.n = lookup(word)?.hits.length ?? 0; this.dir = lookup(word)?.dir; }
+  at(name, arg) { this.p.track.push({ t: this.t, name, arg }); return this; }
+  wait(s) { this.t += s; return this; }
+  mark(label) { this.p.marks.push({ t: this.t, label }); return this; }
+  type() { for (const c of plain(this.word)) { this.at('key', c); this.t += .12; } this.mark('Typed'); return this.wait(.2); }
+  tap(x, y, name, arg, k) { this.at('touch', [x, y]); if (k) this.at('down', k); this.t += .13; if (k) this.at('up'); this.at('lift'); return this.at(name, arg); }
+  ret() { this.at('touch', [325.5, 712]); this.t += .1; this.at('lift'); this.mark('Return'); return this.at('ret'); }
+  swipe(x, y, to = -150) { this.at('touch', [x, y]); this.at('grab'); this.mark('Swipe'); const N = 14; for (let i = 1; i <= N; i++) { this.t += .2 / N; const u = i / N, dx = to * u * u * (3 - 2 * u); this.at('move', [x + dx, y]); this.at('drag', dx); } this.at('lift'); return this.at('drop', Math.sign(to) * 500); }
+  hold(x, y, i) { this.at('touch', [x, y]); this.at('hold', i); this.mark('Hold'); this.t += 1.05; this.at('lift'); return this.at('unhold', i); }
+  sheet() { this.wait(3.1); this.tap(272, 752, 'add', null, 'add').mark('Add'); return this.wait(2.7); }
+  i(k) { return Math.min(k, this.n - 1); }
+}
+const fade = (show, k) => [1 - smooth(0, .45, k), smooth(.35, 1, k)];
+const pickAt = (d, i, x, y, k) => d.tap(x, y, 'pick', i, k).mark('Pick').sheet();
+
+/* ---------- the concepts ---------- */
+const CONCEPTS = [
+  { name: 'List', idea: 'Spanish words in the list you have today, with a short meaning on the right.', good: 'Nothing new to learn. You see every option at once.', cost: 'The smallest type of the eleven, with room for only two or three words of meaning.',
+    marks: true,
+    html: (hits, S) => hits.map((h, i) => { const has = S.saved.includes(h.w); return `<div class="row${has ? ' has' : ''}" data-a="pick" data-v="${i}" data-k="r${i}" style="top:${144 + 38 * i}px"><span>${full(h)}</span><i>${has ? 'In deck' : h.s}</i></div>`; }).join(''),
+    demo(d) { const i = d.i(1); pickAt(d.type().wait(1.1), i, 80, 205 + 38 * i, 'r' + i); } },
+
+  { name: 'Answer', idea: 'One big answer under your word. Swipe for the next one.', good: 'Most lookups. You read one word, and one tap adds it.', cost: 'The first answer can be the wrong meaning, and the others hide behind a swipe.',
+    span: 300,
+    hit(p, S) { S.dim.ease(1, .25); p.corner(); },
+    ret(p) { p.addHere(p.now()); },
+    html: hits => `<div data-swipe style="left:8px;top:140px;width:343px;height:248px"></div><div class="melt">` + hits.map(h => `<div class="ans" style="left:18px;top:14px;width:307px">${big(cap(full(h)), 44, 307)}<div class="mean22" style="top:58px;width:290px">${h.m}</div></div>`).join('') + '</div>' + (hits.length > 1 ? `<div class="dots">${hits.map(() => '<div></div>').join('')}</div>` : ''),
+    draw(p, S, D, { st, mv, bl }) {
+      const s = S.sw, k = clamp(Math.abs(s.x.x) / 300), n = S.hits?.length ?? 0;
+      D.layer.querySelectorAll('.ans').forEach((e, i) => { const out = i === s.cur, inn = i === s.nxt && k > 0 && n > 1, o = out ? 1 - smooth(.04, .4, k) : inn ? smooth(.35, .95, k) : 0; st(e, { opacity: o, transform: `translateX(${mv(out ? s.x.x : -s.dir * 90 * (1 - k))}px)`, filter: bl(o, 8) }); });
+      let x = 0; D.layer.querySelectorAll('.dots div').forEach((e, i) => { const on = i === s.cur ? 1 - k : i === s.nxt ? k : 0, w = 7 + 15 * on; st(e, { left: x + 'px', width: w + 'px', background: grey(66, INK, on) }); x += w + 14; });
+    },
+    demo(d) { d.type().wait(1.2); if (d.n > 1) d.swipe(270, 300).wait(1.3); d.tap(325, 396, 'here', null, 'plus').mark('Add').wait(2.6); } },
+
+  { name: 'Halves', idea: 'Two halves, the closest to your screenshots. Type in either one and the other fills in.', good: 'You always know which side is which, and it works both ways.', cost: 'There is no list any more, so saved words need another place to show.',
+    halves: true, ph: () => ['English', LANG[lang]],
+    at: (p, S) => S.face.b < 0 ? 0 : S.face.b,
+    allow: (S, r) => r.dir === S.side,
+    hit(p, S) { S.face.a = S.face.b = 0; S.face.k.set(1); S.show.set(0).ease(1, .35, LIN); p.corner(false); },
+    clear(p, S) { S.face.a = S.face.b = -1; S.face.k.set(1); },
+    ret(p) { p.addHere(p.now()); },
+    on: {
+      side(p, S) { if (S.side !== 'es') { S.query = ''; p.unhit(); S.side = 'es'; } p.focus(); },
+      field(p, S) { if (S.side !== 'en') { S.query = ''; p.unhit(); S.side = 'en'; } p.focus(); },
+      more(p, S) { const f = S.face; f.a = f.b; f.b = mod(f.b + 1, S.hits.length); f.k.set(0).ease(1, .4, LIN); },
+    },
+    html: (hits, S) => { const es = S.res.dir === 'es', top = es ? 86 : 86 + HALF; return hits.map(h => `<div class="hf" style="left:26px;top:${top}px"><div class="q" style="left:0;color:#e0e0e0">${es ? h.s.toLowerCase() : full(h)}</div>${es ? '' : `<div class="more" style="top:42px;font-size:17px">${h.s}</div>`}</div>`).join('') + (hits.length > 1 ? `<div class="more" data-a="more" data-k="more" style="left:26px;top:343px">+${hits.length - 1} more</div>` : ''); },
+    draw(p, S, D, { st, bl }) {
+      const f = S.face, [o, i] = f.a === f.b ? [0, 1] : fade(0, f.k.x); D.q.style.opacity = 1; D.q.style.filter = 'none';
+      D.layer.querySelectorAll('.hf').forEach((e, j) => { const a = j === f.b ? i : j === f.a ? o : 0; st(e, { opacity: a, filter: bl(Math.min(a, S.show.x), 8) }); });
+    },
+    demo(d) { if (d.dir === 'es') { d.tap(120, 330, 'side').wait(.4); } d.type().wait(1.3); if (d.n > 1) d.tap(58, 396, 'more', null, 'more').mark('Next').wait(1.3); d.tap(325, 396, 'here', null, 'plus').mark('Add').wait(2.6); } },
+
+  { name: 'Return', idea: 'Press return and the box becomes the Spanish card. Press it again for the next answer.', good: 'Very fast. Your thumbs never leave the keyboard.', cost: 'Nothing tells you that return does this until you try it.',
+    fresh: true, at: (p, S) => Math.max(0, S.face.b),
+    clear(p, S) { S.face.a = S.face.b = -1; S.face.k.set(1); },
+    ret(p, S) { const f = S.face, first = f.b < 0; if (!first && S.hits.length < 2) return; f.a = f.b; f.b = mod(f.b + 1, S.hits.length); f.k.set(0).ease(1, .5, LIN); S.focus = false; if (first) p.corner(); },
+    on: { field(p, S) { const f = S.face; if (f.b >= 0 && !S.tick) { f.a = f.b; f.b = -1; f.k.set(0).ease(1, .4, LIN); S.pop.ease(0, .12); S.left.spring(0, .28); } p.focus(); } },
+    html: hits => hits.map(h => `<div class="fc" style="left:26px;top:80px;width:307px">${big(cap(full(h)), 44, 307)}<div class="mean30" style="top:66px;width:300px">${h.m}</div></div>`).join('') + (hits.length > 1 ? `<div class="more" style="left:26px;top:343px">+${hits.length - 1} more</div>` : ''),
+    draw(p, S, D, { st, mv, bl }) {
+      const f = S.face, k = f.k.x, [o, i] = fade(0, k); D.layer.style.opacity = 1;
+      D.layer.querySelectorAll('.fc').forEach((e, j) => { const a = j === f.b ? i : j === f.a ? o : 0; st(e, { opacity: a, filter: bl(a, 8) }); });
+      const m = D.layer.querySelector('.more'); if (m) m.style.opacity = f.b >= 0 ? (f.a < 0 ? i : 1) : f.a >= 0 ? o : 0;
+    },
+    demo(d) { d.type().wait(.5).ret().wait(1.5); if (d.n > 1) d.ret().wait(1.5); d.tap(325, 396, 'here', null, 'plus').mark('Add').wait(2.6); } },
+
+  { name: 'Cards', idea: 'Press return and the answers become a small deck. Swipe through it and add the one you want.', good: 'Every answer gets a full card, with a gesture people already know.', cost: 'The keyboard leaves, so trying another word takes one more tap.',
+    span: 430, box: 'free',
+    ret(p, S) { if (S.deck) return; S.deck = true; S.focus = false; S.kb.ease(0, .3, DRAWER); S.slim.spring(1, .42); rm ? S.lift.ease(1, .3) : S.lift.spring(1, .55, .1, .04); },
+    leave(p, S, done) { S.deck = false; S.slim.spring(0, .42); S.lift.ease(0, .32, DRAWER); S.kb.ease(1, .4, DRAWER, .05); S.focus = true; if (done) { S.query = ''; p.after(.35, () => { if (!S.query) { S.hits = S.res = null; S.tick = false; S.sw.cur = 0; } }); } },
+    clear(p, S) { S.tick = false; },
+    html: hits => `<div class="mini" data-swipe>${hits.length > 2 ? im('plate-far', 'pf') : ''}${hits.length > 1 ? im('plate-near', 'pn') : ''}${hits.map(h => `<div class="cardc">${im('deck-paper')}<div class="tx full">${big(cap(full(h)), 44, 263)}<div class="mean30">${h.m}</div></div></div>`).join('')}</div>${hits.length > 1 ? '<div class="cnt"></div>' : ''}<div class="addkey" data-a="here" data-k="ak">${im('key-add')}${im('key-added', 'kd2')}</div>`,
+    draw(p, S, D, { st, mv }) {
+      const F = D.free, m = F.querySelector('.mini'); if (!m) return; const l = S.lift.x, s = S.sw, k = clamp(Math.abs(s.x.x) / 430), n = S.hits.length, end = smooth(.45, 1, l);
+      st(m, { transform: `translateY(${mv(620 * (1 - l))}px) scale(.9)`, opacity: rm ? l : 1, pointerEvents: S.deck ? 'auto' : 'none' });
+      m.querySelectorAll('.cardc').forEach((e, i) => { const out = i === s.cur, inn = i === s.nxt && k > 0 && n > 1; st(e, { display: out || inn ? 'block' : 'none', zIndex: out ? 2 : 1 });
+        if (out) { st(e, { transform: `translateX(${s.x.x}px) rotate(${mv(s.x.x * .012)}deg)`, filter: 'none' }); e.lastChild.style.opacity = 1; } else if (inn) { st(e, { transform: `translateY(${11 * (1 - k)}px) scale(${lerp(291 / 327, 1, k)})`, filter: `brightness(${lerp(.81, 1, k)})` }); e.lastChild.style.opacity = smooth(.1, .7, k); } });
+      const c = F.querySelector('.cnt'), a = F.querySelector('.addkey'); if (c) { const t = `${(s.to !== null && k > .5 ? s.nxt : s.cur) + 1}/${n}`; if (c.textContent !== t) c.textContent = t; c.style.opacity = end; } st(a, { opacity: end, pointerEvents: S.deck && !S.tick ? 'auto' : 'none' }); a.lastChild.style.opacity = S.tick ? 1 : 0;
+    },
+    demo(d) { d.type().wait(.5).ret().wait(1.5); if (d.n > 1) d.swipe(280, 440, -190).wait(1.3); d.tap(272, 746, 'here', null, 'ak').mark('Add').wait(2.6); } },
+
+  { name: 'Meanings', idea: 'You pick what you mean in English. The Spanish word is the reveal.', good: 'Words like light, where the wrong pick teaches you the wrong word.', cost: 'You do not see any Spanish until you choose. Slower for words with one meaning.',
+    html: hits => hits.map((h, i) => `<div class="mrow" data-a="pick" data-v="${i}" data-k="r${i}" style="top:${140 + 42 * i}px;width:307px;transform-origin:0 50%">${h.s}</div>`).join(''),
+    demo(d) { const i = d.i(1); pickAt(d.type().wait(1.2), i, 80, 203 + 42 * i, 'r' + i); } },
+
+  { name: 'Size', idea: 'The most useful word is the biggest.', good: 'You see the usual choice at a glance, and the rare ones step back.', cost: 'Needs good data. By plain word counts claro would win, because it also means “of course”.',
+    hit(p, S) { S.dim.ease(1, .25); },
+    html: hits => { let y = 134; return hits.map((h, i) => { const z = [60, 40, 28, 20][i], lh = [70, 50, 38, 30][i], t = y; y += lh; return big(full(h), z, 307, `left:26px;top:${t}px;line-height:${lh}px;transform-origin:0 50%;color:${grey([INK, INK2, INK3, INK4][i], 0, 0)}`).replace('<div ', `<div data-a="pick" data-v="${i}" data-k="r${i}" `); }).join(''); },
+    demo(d) { pickAt(d.type().wait(1.3), 0, 110, 212, 'r0'); } },
+
+  { name: 'Sentence', idea: 'Your word turns Spanish inside an English sentence.', good: 'The sentence shows you which meaning each word has.', cost: 'Mixed sentences are not real Spanish. The dictionary has none, so AI would have to write them.',
+    init(p, S) { S.sk = [0, 1, 2, 3].map(() => S.v(0)); },
+    hit(p, S) { S.sk.forEach((v, i) => S.res.dir === 'es' ? v.set(1) : v.set(0).ease(1, .55, LIN, .7 + [0, .1, .18, .24][i])); },
+    html: (hits, S) => hits.map((h, i) => `<div class="srow" data-a="pick" data-v="${i}" data-k="r${i}" data-w="${wide(S.res.en, 22, 600, -.2)},${wide(h.w, 22, 600, -.2)}" style="top:${140 + 42 * i}px;transform-origin:0 50%">${h.pre}<b><span>${S.res.en}</span><span>${h.w}</span></b>${h.post}</div>`).join(''),
+    draw(p, S, D, { st, bl }) { D.layer.querySelectorAll('.srow').forEach((e, i) => { const k = S.sk[i].x, [o, n] = fade(0, k), b = e.querySelector('b'), [a, z] = e.dataset.w.split(','), g = smooth(.1, .8, k); b.style.width = lerp(+a, +z, rm ? Math.round(k) : g) + 'px'; st(b.children[0], { opacity: o, filter: bl(o) }); st(b.children[1], { opacity: n, filter: bl(n) }); }); },
+    demo(d) { const i = d.i(1); d.type(); pickAt(d.wait(2.5), i, 150, 203 + 42 * i, 'r' + i); } },
+
+  { name: 'Pills', idea: 'Hold a word to add it, the same as on the word page.', good: 'Adding several words at once, without leaving the box.', cost: 'You see no meanings until you tap a word.',
+    init(p, S) { const v = S.v; S.pl = [0, 1, 2, 3].map(() => ({ s: 'new', prog: v(0), ring: v(0), tick: v(0), fold: v(0), at: 0 })); },
+    hit(p, S) { S.hits.forEach((h, i) => { const l = S.pl[i], has = S.saved.includes(h.w); l.s = has ? 'added' : 'new'; l.prog.set(0); l.ring.set(0); l.tick.set(0); l.fold.set(has ? 1 : 0); }); },
+    on: {
+      hold(p, S, i) { const l = S.pl[i]; if (!S.hits || l.s !== 'new') return; l.s = 'hold'; l.at = p.clock; S.down = 'p' + i; S.downS.spring(.97, .12); l.ring.ease(1, .2, OUT, .15); l.prog.set(0).ease(1, .85, LIN, .15);
+        p.after(1, () => { if (l.s !== 'hold' || p.clock - l.at < .98) return; l.s = 'tick'; S.downS.spring(1, .2); l.tick.spring(1, .35, .2); p.save(S.hits[i], false); p.after(.6, () => { l.s = 'added'; l.fold.spring(1, .3); }); }); },
+      unhold(p, S, i) { const l = S.pl[i]; if (l.s !== 'hold') return; l.s = 'new'; S.downS.spring(1, .2); l.prog.q = l.ring.q = null; l.ring.ease(0, .2); l.prog.ease(0, .2); if (p.clock - l.at < .25) p.openSheet(S.hits[i]); },
+    },
+    html: hits => { let x = 26, y = 146; return hits.map((h, i) => { const t = full(h), tw = wide(t, 15, 600), w = Math.ceil(62 + tw); if (x + w > 333) { x = 26; y += 52; } const s = `<div class="pill" data-hold="${i}" data-k="p${i}" data-c="${(w - tw) / 2}" data-x="${x}" data-y="${y}" data-w="${w}" style="left:${x}px;top:${y}px;width:${w}px">${im('add-plus')}${im('add-ring')}<svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="none" stroke="#ff9f0a" stroke-width="4" stroke-linecap="round" transform="rotate(-90 14 14)" pathLength="1"/></svg>${im('add-tick')}<span class="abs">${t}</span></div>`; x += w + 8; return s; }).join(''); },
+    draw(p, S, D, { st, mv, bl }) {
+      D.layer.querySelectorAll('.pill').forEach((e, i) => { const l = S.pl[i], [a, r, v, t, s] = e.children, f = l.fold.x, k = 1 - f, g = clamp(l.ring.x), done = l.tick.x, c = +e.dataset.c;
+        a.style.opacity = (1 - g) * k; r.style.opacity = g * (done > 0 ? 0 : 1); v.style.opacity = done > 0 || l.prog.x < .004 ? 0 : g; v.firstChild.style.strokeDasharray = `${l.prog.x} 2`; st(t, { opacity: done > 0 ? k : 0, transform: `scale(${mv(1) ? lerp(.6, 1, done) * lerp(1, .4, f) : 1})`, filter: bl(k, 2) });
+        st(s, { left: lerp(44, c, f) + 'px', color: grey(INK3, INK, f) }); });
+    },
+    demo(d) { d.type().wait(1); const at = i => { const h = lookup(d.word).hits; let x = 26, y = 146; for (let j = 0; j <= i; j++) { const w = Math.ceil(62 + wide(full(h[j]), 15, 600)); if (x + w > 333) { x = 26; y += 52; } if (j === i) return [x + 8 + w / 2, y + 42 + 22]; x += w + 8; } }; d.hold(...at(0), 0).wait(.7); if (d.n > 1) d.hold(...at(d.i(2)), d.i(2)); d.wait(1.8); } },
+
+  { name: 'Keyboard', idea: 'The answers sit just above the keys. The box itself does not change.', good: 'The shortest reach for your thumb, and almost nothing to build.', cost: 'Only three fit, with no meanings. Apple’s own word suggestions would have to be off.',
+    box: 'slots',
+    html: hits => hits.slice(0, 3).map((h, i) => `<div class="slot" data-a="pick" data-v="${i}" data-k="r${i}" style="left:${125 * i}px">${full(h)}</div>`).join(''),
+    draw(p, S, D) { D.slots.style.opacity = S.show.x; },
+    demo(d) { const i = d.i(1); pickAt(d.type().wait(1.1), i, 62 + 125 * i, 502, 'r' + i); } },
+
+  { name: 'Languages', idea: 'You pick the language first. This is your idea of a mode in the box.', good: 'No guessing for words that exist in both languages, such as once.', cost: 'One more choice every time, and the wrong tab finds nothing.',
+    tabs: () => [['', LANG[lang], 100], ['', 'English', 100], ['spark', '', 52]], ph: S => [S.tab ? 'An English word' : `A ${LANG[lang]} word`], marks: true,
+    allow: (S, r) => (r.dir === 'en') === (S.tab === 1),
+    on: { tab(p, S, i) { if (i === S.tab) return; S.tab = i; rm ? S.tabX.set(i) : S.tabX.spring(i, .2, .15); p.setQuery(S.query); p.focus(); } },
+    html: (hits, S) => CONCEPTS[0].html(hits, S),
+    demo(d) { const i = d.i(1); d.wait(.4); if (d.dir === 'en') d.tap(174, 76, 'tab', 1).mark('English').wait(.7); pickAt(d.type().wait(1.1), i, 80, 205 + 38 * i, 'r' + i); } },
+];
+
+/* ---------- page ---------- */
+let playing = true, speed = 1, all = false, one = null, cells = [], current = 0;
+const live = () => all ? cells : [one], end = () => Math.max(...live().map(p => p.end)), now = () => Math.max(...live().map(p => p.clock));
+function describe() { const c = CONCEPTS[current]; const say = s => lang === 'fr' ? s.replaceAll('Spanish', 'French').replaceAll('claro', 'clair').replace('such as once', 'such as pain').replace('By plain word counts clair would win, because it also means “of course”.', 'By plain word counts the wrong word can win.') : s; $('name').textContent = c.name; $('idea').textContent = say(c.idea); $('good').textContent = say(c.good); $('cost').textContent = say(c.cost); }
+function mount(i) { one ? one.load(i) : one = new Phone($('stage'), i); describe(); if (all) cells.forEach(p => p.load(p.mode)); setPlay(true); }
+function setAll(on) {
+  all = on; document.documentElement.classList.toggle('all', on); press('#all', () => on); $('all').textContent = on ? 'See one at full size' : 'See all side by side';
+  if (on && !cells.length) cells = CONCEPTS.map((c, i) => { const el = document.createElement('div'); el.className = 'cell'; el.innerHTML = `<p>${c.name}</p><div class="pw"><div class="scr"></div></div><button class="open" aria-label="Open ${c.name}"></button>`; $('grid').append(el); el.querySelector('.open').onclick = () => { setAll(false); setActive(i); scrollTo(0, 0); }; return new Phone(el.querySelector('.scr'), i); });
+  mount(current);
+}
+function seekAll(t) { live().forEach(p => p.seek(t)); }
+const range = $('range');
+function setPlay(on) { playing = on; $('glyph').setAttribute('d', on ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17L31 22z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); }
+function toggle() { if (!playing && now() >= end() - .02) seekAll(0); setPlay(!playing); }
+const nudge = d => { setPlay(false); seekAll(clamp(now() + d, 0, end())); };
+$('play').onclick = toggle;
+range.oninput = () => { const t = +range.value; setPlay(false); seekAll(t); };
+range.onkeydown = e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); nudge(d / 60); } };
+let marked = '';
+function drawScrubber() {
+  const e = end(), t = now(); range.max = e; range.value = t; $('time').textContent = t.toFixed(2); range.setAttribute('aria-valuetext', t.toFixed(2) + ' seconds');
+  const m = all ? [] : one.marks, key = e + m.map(x => x.t + x.label).join(); if (key === marked) return; marked = key; let last = -99;
+  $('marks').innerHTML = m.map(x => { const a = 100 * x.t / e; if (a - last < 20) return ''; last = a; return `<span style="left:${a}%">${x.label}</span>`; }).join('');
+}
+
+/* your own fingers and keyboard */
+const stage = $('stage'), typer = $('type'); let hand = null;
+const at = e => { const r = stage.getBoundingClientRect(), k = r.width / 375; return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; };
+stage.addEventListener('pointerdown', e => {
+  if (e.button) return; const [x, y] = at(e), t = e.target.closest('[data-a],[data-swipe],[data-hold]'); typer.focus({ preventScroll: true }); e.preventDefault(); if (!t) return;
+  hand = { id: e.pointerId, x, t, a: t.dataset.a, k: t.dataset.k, v: t.dataset.v, swipe: 'swipe' in t.dataset, hold: t.dataset.hold, vx: 0, lx: x, lt: performance.now() }; try { stage.setPointerCapture(e.pointerId); } catch {}
+  if (hand.a === 'kb') { const c = keyAt(x, y - 477); hand = null; if (c) c === '⏎' ? one.act('ret') : one.act('key', c); return; }
+  if (hand.swipe) one.act('grab'); else if (hand.hold) one.act('hold', +hand.hold); else if (hand.k) one.act('down', hand.k);
+});
+stage.addEventListener('pointermove', e => { if (!hand?.swipe || e.pointerId !== hand.id) return; const [x] = at(e), t = performance.now(); if (t - hand.lt > 4) { hand.vx = lerp(hand.vx, (x - hand.lx) / (t - hand.lt) * 1000, .6); hand.lx = x; hand.lt = t; } one.act('drag', x - hand.x); });
+function letGo(e, ok) {
+  if (!hand || e.pointerId !== hand.id) return; const h = hand; hand = null; if (h.swipe) return one.act('drop', performance.now() - h.lt > 80 ? 0 : h.vx); if (h.hold) return one.act('unhold', +h.hold); if (h.k) one.act('up');
+  const [x, y] = at(e), r = document.elementFromPoint(e.clientX, e.clientY); if (ok && h.t.isConnected && h.t.contains(r)) one.act(h.a, h.v === undefined ? undefined : +h.v);
+}
+stage.addEventListener('pointerup', e => letGo(e, true)); stage.addEventListener('pointercancel', e => letGo(e, false));
+typer.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') return typer.blur(); const c = e.key === 'Enter' ? '⏎' : e.key === 'Backspace' ? '⌫' : e.key.length === 1 ? e.key.toLowerCase() : null;
+  if (!c || all) return; e.preventDefault(); c === '⏎' ? one.act('ret') : one.act('key', c);
+});
+
+/* ---------- picker, wired as in PICKER.md ---------- */
+const picker = document.querySelector('.proto-picker'), highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')], replay = picker.querySelector('.proto-picker-replay');
+function moveHighlight() { const e = items[current]; highlight.style.width = e.offsetWidth + 'px'; highlight.style.transform = `translateX(${e.offsetLeft}px)`; }
+function setActive(i) {
+  if (i < 0 || i >= items.length) return;
+  current = i; if (all) setAll(false);
+  items.forEach((e, j) => { e.toggleAttribute('data-active', j === i); if (j === i) e.setAttribute('aria-current', 'true'); else e.removeAttribute('aria-current'); });
+  moveHighlight(); picker.scrollLeft = items[i].offsetLeft - (picker.clientWidth - items[i].offsetWidth) / 2;
+  try { const u = new URL(location); u.searchParams.set('v', i + 1); history.replaceState(null, '', u); } catch {}
+  mount(i);
+}
+items.forEach((e, i) => e.addEventListener('click', () => setActive(i)));
+replay.addEventListener('click', () => mount(current));
+addEventListener('resize', moveHighlight);
+document.addEventListener('keydown', e => {
+  if ((e.target !== range && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= items.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % items.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + items.length) % items.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+  else if (e.key === ' ' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SUMMARY') { e.preventDefault(); toggle(); }
+  else if (e.key === ',') nudge(-1 / 60);
+  else if (e.key === '.') nudge(1 / 60);
+});
+
+function press(sel, on) { document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', on(b))); }
+function wordKeys() { $('words').innerHTML = ['light', 'dawn', 'longing', native()].map(w => `<button data-w="${w}" aria-pressed="${w === word}">${w}</button>`).join(''); $('words').querySelectorAll('button').forEach(b => b.onclick = () => { word = b.dataset.w; press('#words [data-w]', o => o === b); mount(current); }); }
+document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { speed = +b.dataset.sp; press('[data-sp]', o => o === b); });
+$('all').onclick = () => setAll(!all);
+$('fr').onclick = () => { lang = lang === 'fr' ? 'es' : 'fr'; if (!lookup(word)) word = native(); press('#fr', () => lang === 'fr'); wordKeys(); mount(current); }; press('#fr', () => lang === 'fr');
+$('rm').onclick = () => { rm = !rm; press('#rm', () => rm); mount(current); }; press('#rm', () => rm);
+const fit = () => { const w = innerWidth, side = w > 860 ? 420 : w > 690 ? 350 : 32; document.documentElement.style.setProperty('--s', Math.min(1, (w - side) / 375, w <= 690 ? 1 : (innerHeight - 96) / 812).toFixed(3)); };
+addEventListener('resize', fit); fit(); wordKeys();
+let last = 0, acc = 0;
+function frame(t) {
+  const dt = Math.min(.05, (t - last) / 1000) * speed; last = t;
+  if (playing) { acc += dt; while (acc > STEP) { live().forEach(p => { if (p.clock < p.end) p.step(); }); acc -= STEP; } if (now() >= end()) setPlay(false); }
+  live().forEach(p => p.draw()); drawScrubber(); requestAnimationFrame(frame);
+}
+/* steps the clock by hand, for checking frames */
+window.__to = t => { setPlay(false); seekAll(t); drawScrubber(); }; window.__phone = () => one;
+const req = parseInt(url.get('v'), 10); setActive(req >= 1 && req <= items.length ? req - 1 : 0);
+if (url.has('all')) setAll(true);
+requestAnimationFrame(() => requestAnimationFrame(t => { picker.setAttribute('data-ready', ''); last = t; frame(t); }));
+</script>
+</body>
+</html>

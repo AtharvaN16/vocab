@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Where your new word goes</title>
+<style>
+:root { color-scheme: dark; --s: .9; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #0a0a0a; color: #e0e0e0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: flex; gap: 72px; justify-content: center; align-items: center; padding: 72px 24px 20px; }
+aside { width: 300px; flex: none; }
+h1 { font-size: 30px; font-weight: 700; letter-spacing: -.5px; line-height: 1.15; margin: 0 0 10px; }
+#idea { font-size: 17px; line-height: 1.4; color: #bdbdbd; margin: 0; min-height: 72px; }
+dl { margin: 14px 0 26px; min-height: 128px; }
+dt { font-size: 15px; font-weight: 600; color: #e0e0e0; }
+dd { margin: 2px 0 12px; font-size: 15px; line-height: 1.4; color: #8f8f8f; }
+.line { display: flex; gap: 6px; margin-top: 8px; }
+.line button { flex: 1; }
+aside button { font: inherit; font-size: 15px; font-weight: 600; color: #bdbdbd; background: #1c1c1c; border: 0; border-radius: 999px; min-height: 44px; padding: 0 14px; cursor: pointer; transition: transform 160ms cubic-bezier(.23,1,.32,1); }
+aside button:active { transform: scale(.97); }
+aside button[aria-pressed="true"] { background: #e0e0e0; color: #0f0f0f; }
+aside button:focus-visible, summary:focus-visible, .hit:focus-visible { outline: 2px solid #8f8f8f; outline-offset: 2px; }
+.scrub { display: flex; align-items: center; gap: 10px; margin: 14px 0 12px; }
+.scrub #play { width: 44px; padding: 0; flex: none; }
+.scrub svg { display: block; }
+.rail { position: relative; flex: 1; min-width: 0; }
+.rail input { display: block; width: 100%; height: 44px; margin: 0; accent-color: #e0e0e0; cursor: pointer; }
+.rail input:focus-visible { outline: 2px solid #8f8f8f; outline-offset: 2px; border-radius: 8px; }
+#marks { position: absolute; left: 8px; right: 8px; top: 33px; height: 0; pointer-events: none; }
+#marks span { position: absolute; transform: translateX(-50%); font-size: 12px; line-height: 16px; color: #8f8f8f; }
+#time { width: 38px; flex: none; text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; color: #8f8f8f; }
+details { margin-top: 10px; }
+summary { cursor: pointer; color: #8f8f8f; font-size: 15px; min-height: 44px; display: flex; align-items: center; }
+@media (prefers-reduced-motion: reduce) { aside button { transition: none; } }
+
+.pw { width: calc(375px * var(--s)); height: calc(812px * var(--s)); position: relative; flex: none; }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--s)); transform-origin: 0 0; border-radius: 44px; overflow: hidden; user-select: none; -webkit-user-select: none; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; touch-action: manipulation; }
+.scr img { display: block; pointer-events: none; -webkit-user-drag: none; position: absolute; left: 0; top: 0; }
+.scr div, .scr button { position: absolute; }
+.full { inset: 0; }
+.none { pointer-events: none; }
+.hit { background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.deep, .fog { inset: 0; background: #0f0f0f; pointer-events: none; }
+.counter { left: 27px !important; top: 722px !important; width: 190px; height: 48px; }
+.near { left: 42px !important; top: 173px !important; width: 291px; height: 457.8px; transform-origin: 50% 100%; }
+.far { left: 60px !important; top: 173px !important; width: 255px; height: 457.8px; transform-origin: 50% 100%; }
+.card { left: 24px; top: 173px; width: 327px; height: 457.8px; pointer-events: none; }
+.card img { width: 327px; height: 457.8px; }
+.panel { left: 8px; top: 0; width: 359px; height: 396.36px; overflow: hidden; }
+.pin { inset: 0; transform-origin: 50% 0; }
+.pin > img { width: 359px; height: 396.36px; }
+.q { left: 26px; top: 86px; height: 36px; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -.2px; white-space: pre; color: #e0e0e0; }
+.q.empty { color: #666; }
+.caret { width: 2px; height: 36px; top: 86px; border-radius: 1px; background: #0a84ff; }
+.fieldhit { left: 8px; top: 68px; width: 343px; height: 66px; cursor: text; }
+.row { left: 26px; width: 307px; height: 38px; display: flex; justify-content: space-between; align-items: center; text-align: left; color: #bdbdbd; font: 600 18px/38px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+.row span { font-size: 14px; font-weight: 400; color: #666; }
+.row.dict { font-weight: 400; font-size: 17px; }
+.key { left: 307px; top: 52px; width: 48px; height: 48px; border-radius: 50%; background: #e0e0e0; }
+.key svg { position: absolute; inset: 0; }
+.kb { width: 375px; height: 335px; top: 477px !important; }
+.sheet .bgt, .sheet .bgb { left: 8px; width: 359px; height: 300px; }
+.sheet .bgb { top: 504px; }
+.body { left: 8px; bottom: 8px; width: 359px; pointer-events: auto; }
+.bloom { left: -84.5px; width: 544px; height: 544px; background: radial-gradient(circle closest-side, #fff 0%, rgba(255,255,255,.42) 30%, rgba(255,255,255,0) 66%); pointer-events: none; }
+.label { left: 0; width: 375px; text-align: center; font-size: 17px; font-weight: 600; line-height: 22px; pointer-events: none; }
+.grab { left: 169.5px; width: 36px; height: 5px; border-radius: 3px; background: rgba(235,235,245,.3); pointer-events: none; }
+.btn { width: 158.5px; height: 52px; top: 726px; border-radius: 26px; }
+.btn img { width: 158.5px; height: 52px; }
+.toast { left: 0 !important; top: 19px !important; width: 375px; height: 110px; }
+.notch { left: 83px; top: -1px; width: 209px; height: 31px; background: #000; border-radius: 0 0 20px 20px; pointer-events: none; }
+.status { width: 375px; height: 44px; }
+@media (max-width: 860px) { main { gap: 32px; } aside { width: 270px; } }
+@media (max-width: 690px) { main { flex-direction: column; gap: 24px; padding: 72px 16px 40px; } aside { width: min(420px, 100%); order: 2; } }
+
+html.embed, .embed body { background: none; color: var(--foreground); }
+.embed dt { color: var(--foreground); }
+.embed .rail input { accent-color: var(--foreground); }
+.embed #idea, .embed dd, .embed summary, .embed #time, .embed #marks span { color: var(--muted-foreground); }
+.embed aside button { background: var(--secondary); color: var(--secondary-foreground); }
+.embed aside button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+.proto-picker-item {
+  position: relative; /* sits above the highlight */
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+</style>
+</head>
+<body>
+<nav class="proto-picker" data-position="top" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Today</button>
+  <button class="proto-picker-item">Listed</button>
+  <button class="proto-picker-item">Settle</button>
+  <button class="proto-picker-item">Handoff</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+<main>
+  <aside>
+    <h1 id="name"></h1>
+    <p id="idea"></p>
+    <dl><dt>Good for</dt><dd id="good"></dd><dt>Cost</dt><dd id="cost"></dd></dl>
+    <div class="line" role="group" aria-label="How many words">
+      <button data-n="1" aria-pressed="true">One word</button><button data-n="3" aria-pressed="false">Three words</button>
+    </div>
+    <div class="scrub"><button id="play" aria-label="Pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" value="0" step="any" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div><output id="time">0.00</output></div>
+    <div class="line" role="group" aria-label="Speed">
+      <button data-sp="1" aria-pressed="true">1×</button><button data-sp=".5" aria-pressed="false">½×</button><button data-sp=".2" aria-pressed="false">⅕×</button>
+    </div>
+    <details><summary>More</summary>
+      <div class="line" style="margin-top:0"><button id="lit" aria-pressed="false">In a collection</button><button id="rm" aria-pressed="false">Reduce Motion</button></div>
+    </details>
+  </aside>
+  <div class="pw"><div class="scr" id="stage"></div></div>
+</main>
+<script>
+const IMG = __IMG__;
+const $ = id => document.getElementById(id), url = new URLSearchParams(location.search);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+function bezier(x1, y1, x2, y2) {
+  const f = (a, b, t) => 3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t * t * b + t ** 3;
+  return x => { if (x <= 0) return 0; if (x >= 1) return 1; let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; f(x1, x2, m) < x ? lo = m : hi = m; } return f(y1, y2, (lo + hi) / 2); };
+}
+/* the app's curves, from Motion.swift */
+const OUT = bezier(.23, 1, .32, 1), DRAWER = bezier(.32, .72, 0, 1), INOUT = bezier(.42, 0, .58, 1);
+
+/* one animated number on the page's own clock; retargets from where it is, springs keep their speed */
+let clock = 0, values = [], jobs = [];
+class V {
+  constructor(x = 0) { this.x = x; this.v = 0; this.a = null; this.q = null; values.push(this); }
+  set(x) { this.x = x; this.v = 0; this.a = this.q = null; return this; }
+  go(a, delay) { if (delay > 0) this.q = { at: clock + delay, a }; else { this.q = null; this.a = a; a.t = 0; a.from = this.x; } return this; }
+  ease(to, d, c = OUT, delay = 0) { return this.go({ to, d, c }, delay); }
+  spring(to, d, b = 0, delay = 0) { return this.go({ to, k: (2 * Math.PI / d) ** 2, z: 4 * Math.PI * (1 - b) / d }, delay); }
+  step(h) {
+    if (this.q && clock >= this.q.at) { const a = this.q.a; this.go(a, 0); }
+    const a = this.a; if (!a) return;
+    if (a.c) { a.t += h; this.x = lerp(a.from, a.to, a.c(a.t / a.d)); this.v = 0; if (a.t >= a.d) { this.x = a.to; this.a = null; } }
+    else { this.v += (-a.k * (this.x - a.to) - a.z * this.v) * h; this.x += this.v * h; if (Math.abs(this.x - a.to) < 2e-4 && Math.abs(this.v) < 2e-3) { this.x = a.to; this.v = 0; this.a = null; } }
+  }
+}
+const after = (s, fn) => jobs.push({ at: clock + s, fn });
+const STEP = 1 / 240;
+/* everything that happens is an event with a time; the scrubber replays them up to any moment, your own taps too */
+let track = [], cursor = 0, end = 0, playing = true;
+const ACTS = { add: () => addWord(), close: () => closeSearch(), open: () => openSearch(), type: () => typeWord(), cancel: () => closeSheet(), word: id => openSheet(id), next: () => openSheet(nextWord()),
+  press: k => S[k].spring(k === 'pKey' ? .94 : .97, .12), lift: k => S[k].spring(1, .2) };
+function act(name, arg) { track = track.slice(0, cursor); track.push({ t: clock, name, arg }); end = clock + 2.8; setPlay(true); step(); }
+function seek(t) { if (t < clock) reset(); while (clock < t) step(); draw(); }
+function step() {
+  clock += STEP; while (cursor < track.length && track[cursor].t < clock) { const e = track[cursor++]; ACTS[e.name](e.arg); }
+  values.forEach(v => v.step(STEP));
+  const due = jobs.filter(j => j.at <= clock); if (due.length) { jobs = jobs.filter(j => j.at > clock); due.forEach(j => j.fn()); }
+}
+
+const QUEUE = ['lambent', 'susurrus', 'pellucid', 'petrichor', 'halcyon'], TYPED = { susurrus: 'susurr', pellucid: 'pelluc', petrichor: 'petrich', halcyon: 'halcyo' };
+const OLD = ['laconic', 'ineffable', 'aplomb', 'limpid', 'elegiac', 'wistful'];
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const NAMES = ['Today', 'Listed', 'Settle', 'Handoff'];
+const TEXT = [
+  ['The sheet drops, and a toast says it worked. Then you are back at an empty search box.', 'Nothing new to build.', 'The word drops out of sight, and the deck opens on an old card.'],
+  ['Your new word waits in the search box, right where you will type the next one.', 'Adding several words in a row. You see your list grow.', 'It is a line of text, not your card. The card is on top when you close.'],
+  ['Adding works as it does today. When you leave search, your new words settle onto the deck.', 'One payoff for the whole trip, and nothing slows you down while you add.', 'The payoff comes late, not when you tap Add.'],
+  ['The card stays. Everything else leaves, and the card grows into its place on the deck.', 'One word at a time. You see it become your card.', 'Search closes, so each extra word needs one more tap on plus.'],
+];
+const TODAY = 0, LISTED = 1, CLOSE = 2, STRAIGHT = 3;
+let mode = 0, count = 1, speed = 1, lit = url.has('lit'), rm = url.has('rm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const stage = $('stage'), H = 457.8, REST = 401.9, FULL = 555.6, WAIT = 506.06, TRAVEL = 603.6;
+const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+const cards = {}, makeCard = (id, papers) => cards[id + papers] ??= el(`<div class="card">${papers.map(p => `<img decoding="sync" class="${p}" src="${IMG[p]}">`).join('')}<img decoding="sync" class="t" src="${IMG['title-' + id]}"><img decoding="sync" class="m" src="${IMG['mean-' + id]}"></div>`);
+let S;
+
+let D;
+function build() {
+  stage.innerHTML = `
+  <div class="full page"><div class="full deck"><img decoding="sync" class="chrome" style="width:375px;height:812px"><img decoding="sync" class="counter"><img decoding="sync" class="far" src="${IMG['plate-far']}"><img decoding="sync" class="near" src="${IMG['plate-near']}"><div class="full pile none"></div></div>
+    <div class="deep"></div>
+    <div class="panel"><div class="pin"><img decoding="sync" src="${IMG.panel}"><div class="q none"></div><div class="caret none"></div><button class="hit fieldhit" aria-label="Search a word"></button><div class="rows"></div></div></div>
+    <button class="hit key" aria-label="Add or close"><svg viewBox="0 0 48 48"><g stroke="#0f0f0f" stroke-width="2.8" stroke-linecap="round"><path d="M16.96 24H31.04M24 16.96V31.04"/></g></svg></button></div>
+  <div class="fog"></div><img decoding="sync" class="kb" src="${IMG.keyboard}">
+  <div class="full scrim"></div>
+  <div class="full sheet none"><div class="body"></div><img decoding="sync" class="bgt" src="${IMG['sheet-top']}"><img decoding="sync" class="bgb" src="${IMG['sheet-bottom']}"><div class="full clip"><div class="bloom"></div><div class="full slot"></div><div class="label">Searching</div></div><div class="grab"></div>
+    <button class="hit btn lead" style="left:24px" aria-label="Ask AI"><img decoding="sync" class="kc" src="${IMG['key-cancel']}"><img decoding="sync" class="ka" src="${IMG['key-ask']}"></button>
+    <button class="hit btn add" style="left:192.5px" aria-label="Add"><img decoding="sync" class="ko" src="${IMG['key-off']}"><img decoding="sync" class="kn" src="${IMG['key-add']}"><img decoding="sync" class="kd" src="${IMG['key-added']}"></button></div>
+  <div class="full free none"></div>
+  <img decoding="sync" class="toast">
+  <div class="notch"></div><img decoding="sync" class="status" src="${IMG.status}">`;
+  const q = s => stage.querySelector(s); D = {};
+  for (const k of ['chrome', 'page', 'counter', 'far', 'near', 'pile', 'deep', 'panel', 'pin', 'q', 'caret', 'fieldhit', 'rows', 'key', 'fog', 'kb', 'scrim', 'sheet', 'bgt', 'body', 'clip', 'bloom', 'slot', 'label', 'grab', 'lead', 'add', 'kc', 'ka', 'ko', 'kn', 'kd', 'free', 'toast']) D[k] = q('.' + k);
+  D.cross = q('.key g');
+  D.scrim.onclick = () => S.sheet && !S.sheet.added && act('cancel');
+  D.add.onclick = () => act('add');
+  D.key.onclick = () => act(S.open && !S.closing ? 'close' : 'open');
+  D.fieldhit.onclick = () => S.open && !S.query && act('type');
+}
+const src = (img, name) => { if (img.dataset.n !== name) { img.dataset.n = name; img.src = IMG[name]; } };
+function reset() {
+  values = []; jobs = []; clock = 0; cursor = 0;
+  src(D.chrome, lit ? 'chrome-lit' : 'chrome-all'); src(D.toast, lit && mode ? 'toast-lit' : 'toast-saved');
+  D.free.replaceChildren(); D.slot.replaceChildren();
+  S = { p: new V(1), kb: new V(0), cover: new V(1), drop: new V(0), land: new V(1), rise: new V(1), paper: new V(1), mean: new V(1), foot: new V(1), split: new V(1), label: new V(0), glow: new V(0), glowS: new V(.5),
+    toast: new V(0), pAdd: new V(1), pLead: new V(1), pKey: new V(1), fly: new V(0), swap: new V(0), push: new V(1),
+    open: true, closing: false, sheet: null, focus: false, query: '', hits: null, rows: [], fresh: [], added: [], n: lit ? 8 : 34, at: lit ? 4 : 12, tilt: 7, born: -9, landing: [], free: null, toasts: 0, run: 0 };
+  putCard('lambent'); S.sheet.landed = S.sheet.settled = true;
+  showDeck([OLD[0]]);
+}
+
+const topCard = id => { const c = makeCard(id, ['deck-paper']); c.style.transform = c.style.filter = c.style.transformOrigin = ''; return c; };
+function showDeck(ids) { D.pile.innerHTML = ''; S.landing = []; D.pile.append(topCard(ids[0])); }
+function putCard(id) {
+  const c = makeCard(id, ['wait-paper', 'sheet-paper', 'deck-paper']); if (!c.querySelector('.f')) c.append(el(`<img decoding="sync" class="f" src="${IMG.foot}">`));
+  D.slot.innerHTML = ''; D.slot.append(c); S.sheet = { id, card: c, landed: false, settled: false, added: false };
+}
+
+/* the app's own sheet, from WordSheet.swift */
+function openSheet(id) {
+  if (S.sheet || S.added.includes(id)) return;
+  putCard(id); const me = S.sheet; S.focus = false; S.query = ''; S.hits = null; S.born = clock; S.tilt = S.added.length % 2 ? 7 : -7;
+  S.kb.ease(0, .3, DRAWER);
+  for (const k of ['land', 'rise', 'paper', 'mean', 'foot', 'split', 'swap', 'fly']) S[k].set(0);
+  S.label.set(1); S.drop.set(TRAVEL).ease(0, rm ? .3 : .5, rm ? OUT : DRAWER); S.cover.ease(1, .5, DRAWER);
+  rm ? S.rise.ease(1, .3, OUT, .1) : S.rise.spring(1, .75, .12, .14);
+  after(1.6, () => {
+    if (S.sheet !== me || me.closing) return; me.landed = true;
+    S.land.spring(1, .5, .1); S.paper.ease(1, .45); S.label.ease(0, .25);
+    if (!rm) { S.glow.set(0).ease(.14, .14); S.glowS.set(.5).ease(1.2, .8); after(.14, () => S.glow.ease(0, .7)); }
+    S.mean.ease(1, .4, OUT, .2); S.foot.ease(1, .4, OUT, .36); S.split.ease(1, .35, OUT, .2); after(.6, () => { me.settled = true; });
+  });
+}
+function closeSheet() {
+  const me = S.sheet; if (!me || me.closing) return; me.closing = true;
+  S.drop.ease(TRAVEL, rm ? .25 : .4, rm ? OUT : DRAWER); S.cover.ease(0, .7, INOUT);
+  after(.4, () => { if (S.sheet === me) { S.sheet = null; D.slot.innerHTML = ''; } if (S.open && !S.closing) focus(); });
+}
+const focus = () => { S.focus = true; S.kb.ease(1, .4, DRAWER); };
+
+function addWord() {
+  const me = S.sheet; if (!me || !me.landed || me.added || me.closing) return;
+  me.added = true; S.added.push(me.id); S.fresh.push(me.id);
+  if (!(lit && mode === TODAY)) S.n++;
+  if (mode !== TODAY) S.at = 1;
+  if (mode === TODAY || mode === CLOSE) { const n = ++S.toasts; S.toast.spring(1, .35, .12, .2); after(2.35, () => n === S.toasts && S.toast.spring(0, .3)); }
+  if (mode === STRAIGHT) return after(.3, letGo);
+  after(.5, closeSheet);
+  if (mode === LISTED) after(.62, () => listWord(me.id));
+}
+
+/* Listed: the word joins a list where saved words already live */
+function listWord(id) {
+  S.rows.forEach((r, i) => rm ? r.y.set((i + 1) * 38) : r.y.ease((i + 1) * 38, .45));
+  const r = { id, y: new V(0), show: new V(0), tag: new V(0), ink: new V(0) };
+  const wait = S.rows.length ? .16 : 0; r.show.ease(1, .5, OUT, wait); r.tag.ease(1, .5, OUT, wait + .12); r.ink.ease(1, .9, INOUT, 1.1); S.rows.unshift(r);
+}
+
+/* Handoff: the sheet lets go, the card keeps its place and grows into the deck's */
+function letGo() {
+  const me = S.sheet; if (!me || me.closing) return; me.closing = true;
+  S.closing = true; S.focus = false; S.p.spring(0, .3); S.cover.ease(0, .7, INOUT);
+  S.drop.ease(TRAVEL, rm ? .25 : .4, rm ? OUT : DRAWER); S.fresh = [];
+  if (rm) showDeck([me.id]);
+  else {
+    D.pile.innerHTML = ''; S.push.set(0); D.free.append(me.card); S.free = me; S.fly.set(0).spring(1, .6, .12); S.swap.ease(1, .4); S.foot.ease(0, .15);
+    after(.8, adopt);
+  }
+  after(.4, () => { if (S.sheet === me) S.sheet = null; if (rm) D.slot.innerHTML = ''; });
+  const run = ++S.run; after(.45, () => { if (run === S.run) S.open = S.closing = false; });
+}
+function adopt() { const f = S.free; if (!f) return; S.free = null; S.push.set(1); showDeck([f.id]); f.card.remove(); }
+
+function closeSearch() {
+  if (!S.open || S.closing || S.sheet) return;
+  S.closing = true; S.focus = false; S.kb.ease(0, .3, DRAWER); S.p.spring(0, .3);
+  const fresh = S.fresh; S.fresh = [];
+  if (fresh.length) {
+    if (mode === TODAY) showDeck([lit ? OLD[0] : OLD[Math.min(S.added.length, OLD.length - 1)]]);
+    else if (mode === CLOSE && !rm) settle(fresh);
+    else showDeck([fresh[fresh.length - 1]]);
+  }
+  const run = ++S.run; after(.45, () => { if (run === S.run) { S.open = S.closing = false; S.rows = []; S.query = ''; S.hits = null; } });
+}
+
+/* Settle: the new words are held just above the deck as search lifts away, then square up onto it */
+function settle(ids) {
+  const last = ids.length - 1, shown = ids.slice(-3);
+  S.landing = shown.map((id, i) => { const c = topCard(id); D.pile.append(c); return { id, c, back: shown.length - 1 - i, k: new V(0).spring(1, .65, .14, .15 + i * .07) }; });
+  const mine = S.landing; S.push.set(0).spring(1, .65, .14, .15);
+  after(1.5, () => { if (S.landing === mine) { S.push.set(1); showDeck([ids[last]]); } });
+}
+
+function openSearch() {
+  if (S.sheet && !S.sheet.closing) return;
+  if (S.cover.x > .15) return;
+  if (S.free) adopt();
+  if (!S.closing) { S.rows = []; S.query = ''; S.hits = null; }
+  S.run++; S.open = true; S.closing = false; S.p.spring(1, .4); focus();
+}
+const nextWord = () => QUEUE.find(w => !S.added.includes(w));
+function typeWord() {
+  const w = nextWord(); if (!w) return; const s = TYPED[w];
+  [...s].forEach((_, i) => after(i * .075, () => { if (S.open && !S.sheet) S.query = s.slice(0, i + 1); }));
+  after(s.length * .075 + .2, () => { if (S.open && !S.sheet && S.query) { S.hits = { id: w, show: new V(0).ease(1, .15) }; } });
+}
+
+/* ---------- drawing ---------- */
+const SHADE = (a, b, t) => { const c = Math.round(lerp(a, b, t)); return `rgb(${c},${c},${c})`; };
+let rowKeys = '', rowsOf = null;
+function draw() {
+  const p = S.p.x, cv = clamp(S.cover.x);
+  D.page.style.filter = cv > .004 ? `blur(${8 * cv}px)` : 'none'; D.fog.style.opacity = .7 * cv;
+  D.deep.style.opacity = S.open ? clamp(p) : 0;
+  /* panel, from IslandMorph */
+  const vis = S.open, P = rm ? 1 : p, w = 120 + 239 * P, h = Math.max(0, 24 + 372.36 * P), top = 3 + 39 * P, cs = clamp(Math.min(w / 359, h / 396.36)), rev = clamp((cs - .6) / .3);
+  D.panel.style.display = vis ? 'block' : 'none';
+  if (vis) {
+    D.panel.style.opacity = rm ? clamp(p) : S.closing ? clamp((p - .275) / .4) : 1;
+    D.panel.style.transform = `translateY(${top}px)`;
+    const r = Math.min(lerp(12, 32, P), h / 2), x = (359 - w) / 2; D.panel.style.clipPath = Math.abs(P - 1) < .002 ? 'none' : `inset(0 ${x}px ${396.36 - h}px ${x}px round ${r}px)`;
+    D.panel.style.background = Math.abs(P - 1) < .002 ? 'none' : '#000';
+    D.pin.style.opacity = rev; D.pin.style.filter = rev < .99 ? `blur(${6 * (1 - rev)}px)` : 'none'; D.pin.style.transform = `scale(${cs})`;
+  }
+  const u = clamp((clamp(p) - .498) / .402), mor = S.open ? u * u * (3 - 2 * u) : 0; D.cross.setAttribute('transform', `rotate(${45 * mor} 24 24)`); D.key.style.transform = `scale(${S.pKey.x})`;
+  D.kb.style.transform = `translateY(${335 * (1 - S.kb.x)}px)`;
+  /* text in the panel */
+  const text = S.query ? S.query : 'Search a word'; if (D.q.textContent !== text) D.q.textContent = text; D.q.classList.toggle('empty', !S.query);
+  D.caret.style.opacity = S.focus && (S.query || performance.now() % 1000 < 550) ? 1 : 0; D.caret.style.left = 26 + (S.query ? D.q.offsetWidth + 1 : 0) + 'px';
+  drawRows();
+  /* deck */
+  const c = `c-${S.at}-${S.n}`; if (D.counter.dataset.c !== c) { D.counter.dataset.c = c; D.counter.src = IMG[c]; }
+  const k = S.push.x, free = S.free;
+  D.near.style.filter = 'none';
+  if (free) { const on = smooth(.7, 1, S.fly.x); D.near.style.opacity = D.far.style.opacity = on; D.near.style.transform = `translateY(${11 * clamp(S.fly.x, 0, 1.2)}px)`; D.far.style.transform = `translateY(${22 * clamp(S.fly.x, 0, 1.2)}px)`; }
+  else if (S.landing.length) {
+    const old = D.pile.firstChild, s = lerp(1, 291 / 327, k); old.style.transformOrigin = '50% 100%'; old.style.transform = `translateY(${11 * k}px) scale(${s})`; old.style.filter = `brightness(${lerp(1, .81, clamp(k))})`;
+    D.near.style.opacity = 1; D.near.style.transform = `translateY(${11 + 11 * k}px) scaleX(${lerp(1, 255 / 291, k)})`; D.near.style.filter = `brightness(${lerp(1, .81, clamp(k))})`;
+    D.far.style.opacity = 1 - clamp(k); D.far.style.transform = `translateY(${22 + 8 * k}px) scaleX(${lerp(1, .88, k)})`;
+    for (const l of S.landing) { const q = 1 - l.k.x; l.c.style.transformOrigin = '50% 0'; l.c.style.transform = `translateY(${(-38 - 17 * l.back) * q + (l.back ? 3 : 0)}px) scale(${1 + (.03 - .04 * l.back) * q - (l.back ? .014 : 0)})`; l.c.style.filter = l.back ? `brightness(${1 - .12 * l.back})` : 'none'; }
+  } else { D.near.style.opacity = D.far.style.opacity = 1; D.near.style.filter = 'none'; D.near.style.transform = 'translateY(11px)'; D.far.style.transform = 'translateY(22px)'; }
+  /* sheet */
+  const sh = S.sheet || free; D.sheet.style.display = S.sheet ? 'block' : 'none'; D.scrim.style.pointerEvents = S.sheet && !S.sheet.closing ? 'auto' : 'none';
+  const g = S.land.x, height = rm ? FULL : lerp(WAIT, FULL, g), y0 = 804 - height, tp = rm ? 100 : lerp(100, 84, g), sc = rm ? .72 : lerp(.52, .72, g), cy = y0 + tp + H * sc / 2;
+  if (S.sheet) {
+    const off = rm ? 0 : S.drop.x; D.sheet.style.transform = `translateY(${off}px)`; D.sheet.style.opacity = rm ? 1 - S.drop.x / TRAVEL : 1;
+    D.bgt.style.transform = `translateY(${y0}px)`; D.body.style.height = height + 'px'; D.grab.style.top = y0 + 9.5 + 'px'; D.clip.style.clipPath = `inset(${y0}px 8px 8px 8px round 32px)`;
+    D.label.style.top = y0 + 42 + 'px'; const lo = S.label.x; D.label.style.opacity = lo; D.label.style.filter = lo > 0 && lo < 1 && !rm ? `blur(${4 * (1 - lo)}px)` : 'none'; D.label.style.transform = `translateY(${rm ? 0 : -6 * (1 - lo)}px)`;
+    const sw = ((clock - S.born) % 1.6) / 1.6 * 200 - 50; D.label.style.color = 'transparent'; D.label.style.background = `linear-gradient(90deg,#8a8a8a ${sw - 26 + 0}%,#f0f0f0 ${sw}%,#8a8a8a ${sw + 26}%) 140px 0/95px 100% no-repeat`; D.label.style.webkitBackgroundClip = 'text';
+    D.bloom.style.top = 804 - FULL + 84 + H * .36 - 272 + 'px'; D.bloom.style.opacity = S.glow.x; D.bloom.style.transform = `scale(${S.glowS.x})`;
+    const sp = S.split.x, me = S.sheet; D.ka.style.opacity = sp; D.kc.style.opacity = 1; D.ko.style.opacity = 1; D.kn.style.opacity = me.added ? 0 : sp; D.kd.style.opacity = me.added ? 1 : 0;
+    D.add.style.transform = `scale(${S.pAdd.x})`; D.lead.style.transform = `scale(${S.pLead.x})`; D.add.style.pointerEvents = me.landed && !me.added && !me.closing ? 'auto' : 'none'; D.lead.style.pointerEvents = 'none';
+  }
+  if (sh) {
+    const im = n => sh.card.querySelector('.' + n), pp = S.paper.x, m = S.mean.x, sw = free ? S.swap.x : 0;
+    im('wait-paper').style.opacity = 1 - pp; im('sheet-paper').style.opacity = pp; im('deck-paper').style.opacity = sw; im('f').style.opacity = S.foot.x;
+    const mi = im('m'); mi.style.opacity = m; mi.style.filter = m < .99 && !rm ? `blur(${6 * (1 - m)}px)` : 'none'; mi.style.transform = `translateY(${rm ? 0 : 8 * (1 - m)}px)`;
+    if (free) { const f = S.fly.x; sh.card.style.transform = `translateY(${lerp(804 - FULL + 84 + H * .36 - REST, 0, f)}px) scale(${lerp(.72, 1, f)})`; }
+    else {
+      const e = clock - S.born, sway = rm || sh.settled || S.born < 0 ? 0 : 1.1 * smooth(.55, 1.2, e) * (sh.landed ? 1 - OUT((e - 1.6) / .5) : 1) * Math.sin(2 * Math.PI * (e - .55) / 2.6);
+      const r = S.rise.x; sh.card.style.opacity = rm ? r : 1; sh.card.style.transform = `translateY(${cy - REST + (rm ? 0 : (height + 12 - tp) * (1 - r))}px) rotate(${(rm ? 0 : S.tilt * (1 - r)) + sway}deg) scale(${sc})`;
+    }
+  }
+  const t = S.toast.x; D.toast.style.opacity = clamp(t); D.toast.style.transform = `translateY(${rm ? 0 : -110 * (1 - t)}px)`; D.toast.style.filter = t < .99 && !rm ? `blur(${4 * clamp(1 - t)}px)` : 'none';
+}
+function drawRows() {
+  const typed = !!S.query, key = typed ? (S.hits ? 'h:' + S.hits.id : 'typed') : S.rows.map(r => r.id).join();
+  if (key !== rowKeys || rowsOf !== S) {
+    rowKeys = key; rowsOf = S; D.rows.innerHTML = '';
+    if (typed && S.hits) { const id = S.hits.id, b = el(`<button class="hit row dict" style="top:144px">${id}</button>`); b.onclick = () => act('word', id); D.rows.append(b); S.hits.el = b; }
+    if (!typed) for (const r of S.rows) { r.el = el(`<div class="row" style="top:144px"><b style="font-weight:600">${cap(r.id)}</b><span>${lit ? 'Literary' : 'In deck'}</span></div>`); D.rows.append(r.el); }
+  }
+  if (typed && S.hits) S.hits.el.style.opacity = S.hits.show.x;
+  if (!typed) for (const r of S.rows) { const s = r.show.x; r.el.style.transform = `translateY(${r.y.x + (rm ? 0 : 12 * (1 - s))}px)`; r.el.style.opacity = s; r.el.style.filter = s < .99 && !rm ? `blur(${6 * (1 - s)}px)` : 'none'; r.el.firstChild.style.color = SHADE(240, 189, r.ink.x); r.el.lastChild.style.opacity = r.tag.x; }
+}
+
+/* ---------- the demo plays itself until you use the phone ---------- */
+function demo() {
+  let t = .9; track = [];
+  const at = (name, arg) => track.push({ t, name, arg }), tap = (k, name) => { at('press', k); t += .12; at(name); at('lift', k); };
+  tap('pAdd', 'add');
+  for (let i = 1; i < count; i++) {
+    t += 1.9; if (mode === STRAIGHT) { tap('pKey', 'open'); t += .6; }
+    at('type'); t += 1.15; at('next'); t += 2.7; tap('pAdd', 'add');
+  }
+  if (mode !== STRAIGHT) { t += 2.7; tap('pKey', 'close'); }
+  end = t + 1.6;
+}
+stage.addEventListener('pointerdown', e => {
+  const t = e.target.closest('.btn.add,.key'); if (!t) return; const k = t.classList.contains('key') ? 'pKey' : 'pAdd';
+  act('press', k); const up = () => { act('lift', k); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+
+function start(i) {
+  mode = i; [$('name').textContent, $('idea').textContent, $('good').textContent, $('cost').textContent] = [NAMES[i], ...TEXT[i]];
+  if (!D) build(); demo(); reset(); draw(); setPlay(true);
+}
+
+/* ---------- scrubber ---------- */
+const range = $('range');
+function setPlay(on) { playing = on; $('glyph').setAttribute('d', on ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17L31 22z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); }
+function toggle() { if (!playing && clock >= end - .01) seek(0); setPlay(!playing); }
+const nudge = d => { setPlay(false); seek(clamp(clock + d, 0, end)); };
+$('play').onclick = toggle;
+range.oninput = () => { const t = +range.value; setPlay(false); seek(t); };
+range.onkeydown = e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); nudge(d / 60); } };
+let marked = '';
+function drawScrubber() {
+  range.max = end; range.value = clock; $('time').textContent = clock.toFixed(2); range.setAttribute('aria-valuetext', clock.toFixed(2) + ' seconds');
+  const m = track.filter(e => e.name === 'add' || e.name === 'close'), key = end + m.map(e => e.t).join(); if (key === marked) return; marked = key;
+  $('marks').innerHTML = m.map(e => `<span style="left:${100 * e.t / end}%">${e.name === 'add' ? 'Add' : 'Close'}</span>`).join('');
+}
+
+/* ---------- picker, wired as in PICKER.md ---------- */
+const picker = document.querySelector('.proto-picker'), highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')], replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+function moveHighlight() { const e = items[current]; highlight.style.width = e.offsetWidth + 'px'; highlight.style.transform = `translateX(${e.offsetLeft}px)`; }
+function mount(i) { start(i); }
+function setActive(i) {
+  if (i < 0 || i >= items.length) return;
+  current = i;
+  items.forEach((e, j) => { e.toggleAttribute('data-active', j === i); if (j === i) e.setAttribute('aria-current', 'true'); else e.removeAttribute('aria-current'); });
+  moveHighlight();
+  try { const u = new URL(location); u.searchParams.set('v', i + 1); history.replaceState(null, '', u); } catch {}
+  mount(i);
+}
+items.forEach((e, i) => e.addEventListener('click', () => setActive(i)));
+replay.addEventListener('click', () => mount(current));
+addEventListener('resize', moveHighlight);
+document.addEventListener('keydown', e => {
+  if ((e.target !== range && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= items.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % items.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + items.length) % items.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+  else if (e.key === ' ' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SUMMARY') { e.preventDefault(); toggle(); }
+  else if (e.key === ',') nudge(-1 / 60);
+  else if (e.key === '.') nudge(1 / 60);
+});
+
+const press = (sel, on) => document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', on(b)));
+document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { count = +b.dataset.n; press('[data-n]', o => o === b); mount(current); });
+document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { speed = +b.dataset.sp; press('[data-sp]', o => o === b); });
+$('rm').onclick = () => { rm = !rm; press('#rm', () => rm); mount(current); }; press('#rm', () => rm);
+$('lit').onclick = () => { lit = !lit; press('#lit', () => lit); mount(current); }; press('#lit', () => lit);
+
+const embed = window.self !== window.top; document.documentElement.classList.toggle('embed', embed);
+const fit = () => { const w = innerWidth, side = w > 860 ? 420 : w > 690 ? 350 : 32; document.documentElement.style.setProperty('--s', Math.min(1, (w - side) / 375, embed || w <= 690 ? 1 : (innerHeight - 96) / 812).toFixed(3)); };
+addEventListener('resize', fit); fit();
+let last = 0, acc = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000) * speed; last = now;
+  if (playing) { acc += dt; while (acc > STEP) { if (clock < end) step(); acc -= STEP; } if (clock >= end) setPlay(false); }
+  draw(); drawScrubber();
+  requestAnimationFrame(frame);
+}
+/* steps the clock by hand, for checking frames */
+window.__reset = (v, o = {}) => { count = o.n ?? 1; rm = !!o.rm; lit = !!o.lit; start(v - 1); setPlay(false); };
+window.__to = seek;
+const req = parseInt(url.get('v'), 10); setActive(req >= 1 && req <= items.length ? req - 1 : 0);
+draw(); drawScrubber();
+requestAnimationFrame(() => requestAnimationFrame(t => { picker.setAttribute('data-ready', ''); last = t; frame(t); }));
+</script>
+</body>
+</html>

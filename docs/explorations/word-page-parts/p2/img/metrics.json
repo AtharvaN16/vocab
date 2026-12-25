@@ -1,0 +1,20 @@
+{
+  "long" : {
+    "defSize" : 27.073170731707318,
+    "hDeck" : 46,
+    "hFace" : 38,
+    "hPage" : 46,
+    "sDeck" : 0.90243902439024393,
+    "sFace" : 0.71850499043481275,
+    "sPage" : 0.88575237719439459
+  },
+  "short" : {
+    "defSize" : 30,
+    "hDeck" : 52,
+    "hFace" : 52,
+    "hPage" : 52,
+    "sDeck" : 1,
+    "sFace" : 1,
+    "sPage" : 1
+  }
+}

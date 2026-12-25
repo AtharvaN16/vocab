@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opening a card</title>
+<style>
+:root { color-scheme: dark; --page: rgb(15,15,15); --wpage: rgb(20,20,20); --card: rgb(33,33,33); --control: rgb(46,46,46);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --body: rgb(166,166,166); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); }
+* { box-sizing: border-box; }
+html { background: #0a0a0a; }
+body { margin: 0; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 240px auto auto; gap: 44px; justify-content: center; align-items: center; min-height: var(--h, 100vh); padding: 16px 24px; }
+.panel { display: grid; gap: 26px; }
+.panel h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.3px; }
+.seg { display: flex; gap: 6px; }
+.seg button { font: inherit; font-size: 14px; font-weight: 600; flex: 1; height: 40px; border: 0; border-radius: 20px; padding: 0 12px; background: rgb(28,28,28); color: var(--ink2); cursor: pointer; white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--ink3); outline-offset: 3px; }
+.scrub { display: grid; gap: 12px; }
+.scrub .row { display: flex; align-items: center; gap: 12px; }
+#play { width: 44px; height: 44px; flex: none; border: 0; padding: 0; border-radius: 50%; background: rgb(28,28,28); color: var(--ink); cursor: pointer; }
+.rail { position: relative; flex: 1; height: 44px; }
+#range { width: 100%; margin: 0; height: 44px; accent-color: var(--ink); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; }
+#marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--ink4); }
+#now { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.plain { font: inherit; font-size: 14px; color: var(--ink3); background: none; border: 0; padding: 8px 0; cursor: pointer; text-align: left; }
+#more { display: grid; gap: 10px; margin-top: 8px; }
+#more[hidden] { display: none; }
+figure { margin: 0; } figcaption { font-size: 15px; font-weight: 600; color: var(--ink3); text-align: center; height: 32px; }
+.pw { position: relative; width: calc(375px * var(--k, 1)); height: calc(812px * var(--k, 1)); }
+.pw .scr { transform: scale(var(--k, 1)); }
+#which { display: none; }
+@media (min-width: 621px) and (max-width: 1000px) { main { grid-template-columns: auto auto; gap: 20px 24px; align-content: center; } .panel { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) 190px; gap: 12px 24px; align-items: start; } .panel h1 { grid-column: 1 / -1; } .scrub { grid-row: 2 / 4; grid-column: 1; } }
+@media (max-width: 620px) { main { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 24px; } .panel { width: 100%; max-width: 375px; } #which { display: flex; } main[data-only="today"] #fNew, main[data-only="new"] #fToday { display: none; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; transform-origin: 0 0; background: var(--page); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; touch-action: none; }
+.scr button { font: inherit; border: 0; padding: 0; color: inherit; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: left; }
+.a { position: absolute; }
+.status { position: absolute; left: 0; top: 0; width: 375px; height: 44px; background: center / 100% no-repeat; z-index: 60; opacity: .92; }
+.g { display: block; width: 36px; height: 36px; background: currentColor; -webkit-mask: var(--m) center / 100% no-repeat; mask: var(--m) center / 100% no-repeat; flex: none; }
+.scr .key { position: absolute; display: grid; place-items: center; border-radius: 50%; background: var(--control); color: var(--ink); }
+.scr .key > * { grid-area: 1 / 1; }
+.ttl { left: 0; right: 0; top: 52px; text-align: center; font-size: 24px; font-weight: 700; line-height: 48px; }
+.surf { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 28px; background: var(--card); transform-origin: 0 0; }
+.mat { position: absolute; inset: 0; border-radius: inherit; background: var(--grain) 0 0 / 128px 128px; }
+.mat::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: linear-gradient(135deg, rgba(255,255,255,.08), rgba(255,255,255,0) 40%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.light { position: absolute; inset: 0; }
+.w { position: absolute; left: 0; top: 0; color: #fff; font-size: 44px; font-weight: 800; letter-spacing: -1.1px; line-height: 52px; white-space: nowrap; transform-origin: 0 0; }
+.w2 { position: absolute; left: 32px; top: 124px; color: var(--ink); font-size: 40px; font-weight: 800; letter-spacing: -1.1px; line-height: 48px; white-space: nowrap; }
+.dA { font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 35.8px; color: var(--ink3); width: 266px; }
+.dB { font-size: 22px; font-weight: 500; letter-spacing: -.3px; line-height: 26.4px; color: var(--body); width: 263px; }
+.lbl { font-size: 26px; font-weight: 600; line-height: 31px; color: var(--ink2); white-space: nowrap; }
+.dB em { font-style: normal; color: var(--ink); }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pills span { height: 44px; border-radius: 22px; padding: 0 18px; font-size: 15px; font-weight: 600; line-height: 44px; background: rgb(38,38,38); color: var(--ink); }
+.heart { position: absolute; width: 44px; height: 44px; background: center / 100% no-repeat; }
+.pg { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform-origin: 0 0; }
+</style>
+</head>
+<body>
+<main id="main" data-only="new">
+  <div class="panel">
+    <h1>Opening a card</h1>
+    <div class="seg" id="which" data-k="only"></div>
+    <div class="scrub">
+      <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div id="now"><span id="at"></span><output id="time"></output></div>
+      <div class="seg" data-k="speed"></div>
+    </div>
+    <div class="seg" data-k="word"></div>
+    <div><button class="plain" id="moreBtn" aria-expanded="false">More</button><div id="more" hidden><div class="seg" data-k="from"></div><div class="seg" data-k="calm"></div></div></div>
+  </div>
+  <figure id="fToday"><figcaption>Today</figcaption><div class="pw"></div></figure>
+  <figure id="fNew"><figcaption>New</figcaption><div class="pw"></div></figure>
+</main>
+<script>
+const IMG = __IMG__;
+const css = document.documentElement.style; css.setProperty('--grain', `url(${IMG.grain})`);
+const q = new URLSearchParams(window.__Q ?? location.search);
+const opt = { word: q.get('word') || 'short', speed: q.get('speed') || '1', calm: q.get('calm') || 'off', from: q.get('from') || '0', only: 'new' };
+
+/* Petulance is a real card from the app; the other texts are written for this page */
+const WORDS = {
+  short: { w: 'Petulance', heart: 1, def: 'Childish impatience or sulkiness; testiness.', ex: 'He slammed the door in a fit of *petulance*.', syn: ['Sulkiness', 'Irritability', 'Pique', 'Peevishness'], ant: ['Patience', 'Forbearance'], ori: 'From Latin *petulans*: bold, forward, always pushing.' },
+  long: { w: 'Sycophant', heart: 0, def: 'A person who flatters someone important in the hope of gaining something from them.', ex: 'The king trusted no one but his *sycophants*.', syn: ['Flatterer', 'Toady', 'Yes-man', 'Lackey'], ant: ['Critic', 'Skeptic'], ori: 'From Greek *sykophantes*: an informer, later a flatterer.' },
+};
+
+/* ---- maths ---- */
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, win = (x, a, b) => cl((x - a) / (b - a)), sm = x => x * x * (3 - 2 * x);
+const rich = s => s.replace(/\*(.+?)\*/g, '<em>$1</em>'), eo = t => 1 - Math.pow(1 - cl(t), 3.2);
+const grey = v => `rgb(${[v, v, v].map(Math.round).join()})`;
+/* a value that springs to a target without overshoot, keeps its speed when interrupted, and can be read at any time */
+class Track {
+  constructor(x) { this.x0 = x; this.ev = []; }
+  at(t) { let x = this.x0, v = 0, to = x, from = -1e3, w = 12; for (const e of this.ev) { if (e.t > t) break; [x, v] = run(x, v, to, w, e.t - from); to = e.to; w = 2 * Math.PI / e.r; from = e.t; } return run(x, v, to, w, t - from)[0]; }
+  go(t, to, r) { this.ev = this.ev.filter(e => e.t < t); this.ev.push({ t, to, r }); }
+}
+function run(x, v, to, w, t) { const a = x - to, b = v + w * a, e = Math.exp(-w * t); return [to + (a + b * t) * e, (b - w * (a + b * t)) * e]; }
+
+/* ---- parts ---- */
+const el = (cls, style = '', html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.style.cssText = style; e.innerHTML = html; return e; };
+const sym = (n, s = 36) => `<i class="g" style="width:${s}px;height:${s}px;--m:url(${IMG[n]})"></i>`;
+const CARDS = '<svg width="42" height="42" viewBox="0 0 36 36" fill="currentColor"><rect x="9.15" y="6.95" width="14.2" height="17.6" rx="3.3" transform="rotate(-9.5 16.25 15.75)"/><rect x="13.6" y="11.05" width="14.2" height="17.6" rx="3.3" stroke="rgb(46,46,46)" stroke-width="2.9"/><rect x="13.6" y="11.05" width="14.2" height="17.6" rx="3.3"/></svg>';
+const SHUF = '<svg width="48" height="48" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.1 12.75H9.6C12.6 12.75 13.7 15.35 15.65 17.95S18.7 23.15 21.7 23.15H25M7.1 23.15H9.6C12.6 23.15 13.7 20.55 15.65 17.95S18.7 12.75 21.7 12.75H25"/><path fill="currentColor" stroke-width="1.6" d="M24.8 9.15V16.35L29.4 12.75ZM24.8 19.55V26.75L29.4 23.15Z"/></svg>';
+const PLUS = '<svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M18 10.96v14.08M10.96 18h14.08"/></svg>';
+const LIGHT = Array.from({ length: 9 }, (_, i) => { const t = i / 8, s = 1 - t; return `rgba(255,255,255,${(.05 * s * s * (3 - 2 * s)).toFixed(4)}) ${t * 100}%`; }).join(',');
+const lightOf = (w, h) => `radial-gradient(circle ${.95 * Math.hypot(w, h)}px at 20% 20%, ${LIGHT})`;
+const fade = (e, p) => { p = cl(p); e.style.opacity = p; e.style.visibility = p < .004 ? 'hidden' : 'visible'; };
+const D = { x: 24, y: 174, w: 327, h: 458 }, P = { x: 24, y: 230, w: 327, h: 502 };
+const PILE = [[60, 255, 22, 22], [42, 291, 11, 27]];
+const SHADOW = '0 10px 20px rgba(0,0,0,.35)';
+const SECS = W => [['Definition', W.def, 0], ['Example', rich(W.ex), 0], ['Synonyms', W.syn, 1], ['Antonyms', W.ant, 1], ['Origin', rich(W.ori), 0]];
+const secBody = ([n, c, p]) => `<div class="lbl">${n}</div><div style="margin-top:28px">${p ? `<div class="pills">${c.map(x => `<span>${x}</span>`).join('')}</div>` : `<div class="dB">${c}</div>`}</div>`;
+
+/* the whole deck screen, as it is today */
+function deckParts(S, W) {
+  const o = {}, add = e => (S.append(e), e);
+  o.pile = PILE.map(([x, w, d, g]) => add(el('surf', `background:${grey(g)};width:${w}px;height:458px;transform:translate(${x}px,${174 + d}px)`)));
+  o.bottom = add(el('a', 'left:0;top:0', `<div class="key" style="left:20px;top:710px;width:56px;height:56px">${CARDS}</div><div class="key" style="left:123.5px;top:706px;width:128px;height:64px;border-radius:32px">${SHUF}</div><div class="key" style="left:299px;top:710px;width:56px;height:56px">${sym('dumbbell', 42)}</div>`));
+  return o;
+}
+const face = W => `<div class="w" style="transform:translate(32px,32px)">${W.w}</div><div class="a dA" style="left:32px;top:104.5px">${W.def}</div>${W.heart ? `<div class="heart" style="right:28px;bottom:28px;background-image:url(${IMG.heart})"></div>` : ''}`;
+const mat = (w, h) => `<div class="mat"><div class="light" style="background:${lightOf(w, h)}"></div></div>`;
+const deckTop = '<div class="key" style="left:20px;top:52px;width:48px;height:48px">' + sym('ellipsis') + '</div><div class="a ttl">All words</div><div class="key" style="left:307px;top:52px;width:48px;height:48px;background:var(--ink);color:var(--page)">' + PLUS + '</div>';
+const pageKeys = [['s-x', 20, 'Close'], ['s-ask', 207, 'Ask AI'], ['s-save', 259, 'Save'], ['s-edit', 311, 'Edit']];
+
+/* ---- Today: iOS grows the card into the full screen and fades one layout into the other; closing is the app's own shrink ---- */
+class Today {
+  constructor(host, act) {
+    const W = WORDS[opt.word], S = this.S = el('scr'); host.append(S);
+    deckParts(S, W); const top = el('a', 'inset:0 0 auto 0;height:110px', deckTop); S.append(top);
+    this.card = el('surf', `width:327px;height:458px;transform:translate(24px,174px)`, mat(327, 458) + face(W)); S.append(this.card);
+    this.dim = el('a', 'inset:0;background:#000;pointer-events:none'); S.append(this.dim);
+    this.box = el('surf', 'z-index:20', mat(375, 812)); S.append(this.box); this.mat = this.box.firstChild;
+    this.pg = el('pg', 'background:var(--wpage)'); this.box.append(this.pg);
+    pageKeys.forEach(([g, x, n]) => { const b = el('key', `left:${x}px;top:52px;width:44px;height:44px`, sym(g), 'button'); b.setAttribute('aria-label', n); if (g === 's-x') b.onclick = e => { e.stopPropagation(); act.close(); }; this.pg.append(b); });
+    this.pg.append(el('w2', '', `${W.w}<span class="a" style="left:calc(100% + 14px);top:4px;color:var(--ink3)">${sym('s-speaker', 40)}</span>`));
+    this.pc = el('surf', `width:327px;height:502px;transform:translate(24px,230px);box-shadow:${SHADOW}`, `<div class="a" style="left:32px;top:22px;width:263px">${secBody(SECS(W)[+opt.from])}</div>`); this.pg.append(this.pc);
+    this.fc = el('a', 'left:0;top:0;width:327px;height:458px;transform-origin:0 0', face(W)); this.box.append(this.fc);
+    S.append(el('status', `background-image:url(${IMG.status})`)); this.card.onclick = () => act.open(); this.box.onclick = () => act.toggle();
+  }
+  draw(c) {
+    if (c.calm) { const o = c.o; Object.assign(this.box.style, { transform: 'none', width: '375px', height: '812px', borderRadius: '46px' }); this.pg.style.transform = 'none'; fade(this.pg, 1); fade(this.fc, 0); fade(this.box, sm(o)); fade(this.dim, 0); fade(this.card, 1); return; }
+    const o = c.today, closing = c.closing, w = mix(D.w, 375, o), h = mix(D.h, 812, o);
+    Object.assign(this.box.style, { transform: `translate(${mix(D.x, 0, o)}px,${mix(D.y, 0, o)}px)`, width: w + 'px', height: h + 'px', borderRadius: mix(28, closing ? 40 : 46, o) + 'px' });
+    this.pg.style.transform = `translateY(${closing ? -88 * (1 - o) * w / 375 : 0}px) scale(${w / 375})`; this.fc.style.transform = `scale(${w / 327})`; this.mat.style.opacity = 1;
+    const t = c.since; let pageIn, faceIn, blur = 0, shell = 1;
+    if (closing) { pageIn = 1 - eo(t / .12); faceIn = eo((t - .1) / .3); blur = 10 * (1 - faceIn); shell = 1 - eo((t - .6) / .12); } else if (c.opened) { pageIn = sm(win(o, .08, .62)); faceIn = 1 - sm(win(o, .2, .75)); } else { pageIn = 0; faceIn = 1; shell = 0; }
+    fade(this.pg, pageIn); fade(this.fc, faceIn); this.fc.style.filter = blur > .1 ? `blur(${blur}px)` : 'none'; fade(this.box, shell);
+    fade(this.card, shell > .01 && !closing ? 0 : 1); this.card.style.pointerEvents = shell > .01 ? 'none' : ''; this.box.style.pointerEvents = c.to > .5 ? '' : 'none';
+    fade(this.dim, c.opened && !closing ? .3 * o : 0);
+  }
+}
+
+/* ---- New: nothing is swapped. The word steps up out of the card, the card settles down to make room, the definition stays in it ---- */
+class New {
+  constructor(host, act) {
+    const W = this.W = WORDS[opt.word], S = this.S = el('scr'); host.append(S); this.sec = +opt.from;
+    this.bg = el('a', 'inset:0;background:var(--wpage)'); S.append(this.bg); this.parts = deckParts(S, W);
+    this.title = el('a ttl', '', 'All words'); S.append(this.title);
+    this.keys = pageKeys.map(([g, x, n], i) => { const both = i === 0 || i === 3, k = el('key', `left:${x}px;top:52px;width:44px;height:44px`, sym(g) + (both ? `<span style="display:block;width:36px;height:36px;transform:scale(.917)">${i ? PLUS : sym('ellipsis')}</span>` : ''), 'button'); k.setAttribute('aria-label', n); if (!i) k.onclick = e => { e.stopPropagation(); if (act.isOpen()) act.close(); }; S.append(k); return k; });
+    this.card = el('surf', '', mat(327, 458)); S.append(this.card); this.mat = this.card.firstChild; this.mat.style.cssText += ';inset:auto;left:0;top:0;width:327px;height:502px';
+    if (W.heart) { this.heart = el('heart', `right:28px;bottom:28px;background-image:url(${IMG.heart})`); this.card.append(this.heart); }
+    this.big = el('a dA', 'left:32px;top:0;transform-origin:0 0', W.def); this.card.append(this.big);
+    this.body = el('a', 'left:32px;top:22px;width:263px', secBody(SECS(W)[this.sec])); this.card.append(this.body);
+    this.word = el('w', 'z-index:30;pointer-events:none', W.w); S.append(this.word); this.spk = el('a', 'left:0;top:0;z-index:30;color:var(--ink3);transform-origin:0 0;pointer-events:none', sym('s-speaker', 40)); S.append(this.spk);
+    const probe = el('w2', 'visibility:hidden', W.w); S.append(probe); this.wB = probe.offsetWidth; this.wA = this.word.offsetWidth; probe.remove();
+    S.append(el('status', `background-image:url(${IMG.status})`)); this.card.onclick = () => act.toggle();
+  }
+  draw(c) {
+    const calm = c.calm, m = calm ? Math.round(c.o) : c.o, wm = calm ? m : c.word, f = c.o;
+    const y = mix(D.y, P.y, m), h = mix(D.h, P.h, m);
+    fade(this.bg, f); Object.assign(this.card.style, { transform: `translate(24px,${y}px)`, width: '327px', height: h + 'px', boxShadow: `0 10px 20px rgba(0,0,0,${.35 * f})` });
+    fade(this.mat, 1 - f); this.parts.pile.forEach((p, i) => { const [x, , d] = PILE[i]; p.style.transform = `translate(${x}px,${174 + d + (P.y - D.y) * m}px)`; fade(p, calm ? 1 - f : 1 - win(m, .85, 1)); });
+    fade(this.parts.bottom, 1 - sm(win(f, 0, .45))); fade(this.title, 1 - sm(win(f, 0, .4)));
+    this.keys.forEach((k, i) => { const both = i === 0 || i === 3, s = both ? mix(48 / 44, 1, m) : 1, dx = i === 0 ? 2 * (1 - m) : i === 3 ? -2 * (1 - m) : 0; k.style.transform = `translate(${dx}px,${both ? 2 * (1 - m) : 0}px) scale(${s})`; if (both) { fade(k.children[0], sm(win(f, .34, .85))); fade(k.children[1], 1 - sm(win(f, 0, .5))); if (i) { const g = sm(win(f, 0, .6)); k.style.background = grey(mix(224, 46, g)); k.style.color = grey(mix(15, 224, sm(win(f, .35, .7)))); } } else fade(k, sm(win(f, .4, .95))); k.style.pointerEvents = f > .6 ? '' : 'none'; });
+    /* the word: out of the card, up to its place */
+    const s = mix(1, this.wB / this.wA, wm), wx = mix(56, 32, wm), wy = mix(206, 124, wm); this.word.style.transform = `translate(${wx}px,${wy}px) scale(${s})`; this.word.style.color = grey(mix(255, 224, wm));
+    this.spk.style.transform = `translate(${wx + this.wA * s + 14 * s}px,${wy + 5 * s}px) scale(${mix(1.08, 1, wm)})`; fade(this.spk, sm(win(calm ? f : wm, .55, 1)));
+    /* the meaning clears at the card's size, then comes back at the page's size with its label */
+    const out = 1 - sm(win(f, 0, .42)), back = sm(win(f, .42, .92)); this.big.style.transform = `translateY(${mix(104.5, 81, m)}px) scale(${mix(1, 22 / 30, m)})`;
+    fade(this.big, out); fade(this.body, back); if (!calm) { this.big.style.filter = out < .99 ? `blur(${3 * (1 - out)}px)` : 'none'; this.body.style.filter = back < .99 ? `blur(${3 * (1 - back)}px)` : 'none'; } else this.big.style.filter = this.body.style.filter = 'none';
+    if (this.heart) fade(this.heart, 1 - sm(win(f, 0, .4)));
+    const veil = calm ? 1 - Math.sin(Math.PI * f) : 1; [this.card, this.word, this.spk].forEach(e => { if (calm) e.style.filter = `opacity(${veil})`; else e.style.filter = 'none'; });
+  }
+}
+
+/* ---- one clock for both phones ---- */
+const OPEN = .5, LEAD = .42, CLOSE = .42;
+let T, marks, end, clock = 0, playing = false, own = false, phones = [], last = 0;
+const reset = () => { T = { o: new Track(0), word: new Track(0), today: new Track(0) }; marks = []; end = 0; };
+function put(name, to, t) { marks = marks.filter(x => x.t < t); T.o.go(t, to, to ? OPEN : CLOSE); T.word.go(t, to, to ? LEAD : CLOSE); T.today.go(to ? t : t + .05, to, to ? .5 : .4); marks.push({ t, name, to }); end = t + 1.4; }
+const lastMark = (t = clock) => [...marks].reverse().find(x => x.t <= t);
+function state() { const m = lastMark(); return { o: T.o.at(clock), word: T.word.at(clock), today: T.today.at(clock), to: m ? m.to : 0, since: m ? clock - m.t - .05 : 9, opened: !!m, closing: !!m && !m.to, calm: opt.calm === 'on' }; }
+function tour() { reset(); own = false; put('Open', 1, .7); put('Close', 0, 2.7); end = 4.3; }
+function mine(to) { own = true; put(to ? 'Open' : 'Close', to, clock); playing = true; last = 0; ui(); }
+const act = { isOpen: () => (lastMark()?.to ?? 0) > .5, open: () => act.isOpen() || mine(1), close: () => mine(0), toggle: () => act.isOpen() || mine(1) };
+
+const $ = i => document.getElementById(i);
+function draw() { const c = state(); phones.forEach(p => p.draw(c)); $('range').value = clock; $('time').textContent = clock.toFixed(2); $('at').textContent = lastMark()?.name || 'Deck'; }
+function tick(now) { if (playing) { if (last) clock += (now - last) / 1000 * +opt.speed; last = now; if (clock >= end) { if (own) { clock = end; playing = false; } else clock = 0; ui(); } draw(); } else last = 0; requestAnimationFrame(tick); }
+function ui() { $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('range').max = end; $('marks').innerHTML = marks.map(x => `<i style="left:${x.t / end * 100}%"></i>`).join(''); }
+const SEG = { only: [['today', 'Today'], ['new', 'New']], speed: [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']], word: [['short', 'Short'], ['long', 'Long']], from: [['0', 'Definition'], ['2', 'Synonyms']], calm: [['off', 'Full motion'], ['on', 'Reduced']] };
+document.querySelectorAll('.seg').forEach(s => { const k = s.dataset.k; SEG[k].forEach(([v, n]) => { const b = document.createElement('button'); b.textContent = n; b.dataset.v = v; b.onclick = () => { opt[k] = v; if (k === 'word' || k === 'from') build(); press(); }; s.append(b); }); });
+function press() { document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', opt[b.parentNode.dataset.k] === b.dataset.v)); $('main').dataset.only = opt.only; if (phones.length) draw(); }
+function build() { phones = [['fToday', Today], ['fNew', New]].map(([id, K]) => { const h = $(id).lastElementChild; h.innerHTML = ''; return new K(h, act); }); draw(); }
+function fit() { const h = window.__H || innerHeight; css.setProperty('--h', h + 'px'); const w = innerWidth, one = w <= 620, mid = !one && w <= 1000; css.setProperty('--k', Math.min(1, (h - (mid ? 270 : 72)) / 812, (one ? w - 48 : mid ? w - 72 : (w - 384)) / (one ? 375 : 750))); }
+$('play').onclick = () => { if (own && !playing && clock >= end - .01) { tour(); clock = 0; } playing = !playing; last = 0; ui(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; draw(); ui(); };
+$('moreBtn').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); };
+addEventListener('resize', fit);
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } if (e.key === 'Escape' && act.isOpen()) act.close(); });
+window.__P = { seek(t) { playing = false; clock = t; draw(); ui(); }, act, state, get clock() { return clock; }, get playing() { return playing; } };
+fit(); tour(); document.fonts.ready.then(() => { build(); press(); clock = +(q.get('t') || 0); playing = !q.has('t'); ui(); draw(); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

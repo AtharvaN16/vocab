@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page · Part 6 · The word in use</title>
+<style>
+  :root { --ink: #e0e0e0; --ink3: #8f8f8f; --ink4: #666; --ink5: #424242; --control: #2e2e2e; --quiet: #262626; --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+  * { box-sizing: border-box; margin: 0; }
+  html { background: #0f0f0f; }
+  body { color: var(--ink); font: 500 15px/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; padding: 80px 16px 24px; }
+  #stage { display: flex; justify-content: center; }
+  .all #stage { display: grid; grid-template-columns: repeat(4, minmax(0, 300px)); gap: 24px; }
+  .slot p { display: none; margin-top: 12px; text-align: center; font-weight: 600; color: var(--ink3); }
+  .all .slot p { display: block; }
+  .phone { position: relative; overflow: hidden; background: #0f0f0f; box-shadow: 0 0 0 1px #242424; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+  .screen { position: absolute; left: 0; top: 0; width: 375px; height: 812px; overflow: hidden; transform-origin: 0 0; }
+  .screen img, .screen div, .screen button { position: absolute; }
+  .screen img { pointer-events: none; -webkit-user-drag: none; }
+  .screen .full { left: 0; top: 0; width: 375px; height: 812px; pointer-events: none; }
+  .hit { all: unset; cursor: pointer; transition: transform 160ms var(--ease-out); }
+  .hit:active { transform: scale(0.96); }
+  .hit:focus-visible, .dots button:focus-visible { outline: 2px solid rgba(255,255,255,.4); outline-offset: 2px; border-radius: 999px; }
+  .screen .dots { display: flex; height: 22px; }
+  .screen .dots button { all: unset; position: relative; cursor: pointer; height: 22px; padding: 0 7px; display: flex; align-items: center; }
+  .screen .dots button::before { content: ""; position: absolute; inset: -11px 0; }
+  .screen .dots button.gap { margin-left: 10px; }
+  .dots i { display: block; width: 7px; height: 7px; border-radius: 4px; background: var(--ink5); transition: width .32s cubic-bezier(0.22, 1.2, 0.36, 1), background-color .32s var(--ease-out); }
+  .dots [aria-current] i { width: 22px; background: var(--ink); }
+  .more { position: fixed; right: 20px; bottom: 20px; z-index: 9; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  .more > div { display: none; flex-direction: column; gap: 8px; align-items: flex-end; }
+  .more[data-open] > div { display: flex; }
+  .more button { all: unset; cursor: pointer; padding: 6px 14px; border-radius: 999px; color: var(--ink3); font: 600 13px/18px -apple-system, system-ui; }
+  .more button:focus-visible { outline: 2px solid rgba(255,255,255,.4); }
+  .more > button, .seg { background: var(--quiet); }
+  .seg { display: inline-flex; border-radius: 999px; padding: 3px; }
+  .seg button[aria-pressed="true"] { background: #3a3a3a; color: var(--ink); }
+  @media (max-width: 900px) { .all #stage { grid-template-columns: repeat(2, minmax(0, 300px)); justify-content: center; } }
+  @media (prefers-reduced-motion: reduce) { .dots i, .hit { transition: none; } }
+
+/* The picker, copied from PICKER.md */
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+
+.proto-picker-item {
+  position: relative; /* sits above the highlight */
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+
+</style>
+</head>
+<body>
+<main id="stage"></main>
+
+<nav class="proto-picker" data-position="top" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Today</button>
+  <button class="proto-picker-item">Lift</button>
+  <button class="proto-picker-item">Stay</button>
+  <button class="proto-picker-item">Fill</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+
+<aside class="more" id="more">
+  <div>
+    <span class="seg" data-k="word"><button data-v="short">Lambent</button><button data-v="long">Perspicacious</button></span>
+    <span class="seg" data-k="speed"><button data-v="1">1×</button><button data-v="0.5">½×</button><button data-v="0.2">⅕×</button></span>
+    <span class="seg" data-k="view"><button data-v="one">One phone</button><button data-v="all">Side by side</button></span>
+    <span class="seg" data-k="motion"><button data-v="full">Full motion</button><button data-v="less">Reduced</button></span>
+  </div>
+  <button id="moreBtn" aria-expanded="false">More</button>
+</aside>
+
+<script src="p6/img/m.js"></script>
+<script>
+const IMG = 'p6/img/', U = window.__U || (x => x);
+const F = window.P6.frames, W = window.P6.words;
+const Q = new URLSearchParams(window.__Q || location.search);
+const opt = { word: Q.get('w') === 'long' ? 'long' : 'short', speed: +(Q.get('speed') || 1), view: Q.get('view') === 'all' ? 'all' : 'one',
+              motion: Q.get('motion') || (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'less' : 'full') };
+
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  return x => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let lo = 0, hi = 1, t = x;
+    for (let i = 0; i < 24; i++) { const v = ((ax * t + bx) * t + cx) * t; if (Math.abs(v - x) < 1e-5) break; if (v < x) lo = t; else hi = t; t = (lo + hi) / 2; }
+    return ((ay * t + by) * t + cy) * t;
+  };
+}
+const drawer = bezier(0.32, 0.72, 0, 1), out = bezier(0.23, 1, 0.32, 1);
+const mix = (a, b, p) => a + (b - a) * p, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const grey = v => { const c = Math.round(v * 255); return `rgb(${c},${c},${c})`; };
+
+const CARD = { x: 24, y: 178, w: 327, h: 458, r: 28 };
+const NEAR = { x: 42, y: 189, w: 291, h: 458, r: 28 }, FAR = { x: 60, y: 200, w: 255, h: 458, r: 28 };
+
+/* rect: what the card becomes. word: where the headword ends up. body and old: how page text and deck text ride on the card. */
+const PLAN = {
+  lift: { rect: { x: 24, y: 231, w: 327, h: 501, r: 28 }, bg: 0.08, word: [32, 124], ink: 1, dots: [49, 687], spk: k => 'lift-spk-' + k, label: 'lift-label',
+          body: m => [0, -53 * (1 - m)], old: m => [0, 53 * m], oldScale: () => 1 },
+  stay: { rect: { x: 24, y: 178, w: 327, h: 554, r: 28 }, bg: 0.08, word: [56, 210], ink: 1, dots: [49, 687], spk: () => 'stay-spk', spkFoot: true,
+          body: () => [0, 0], old: () => [0, 0], oldScale: (m, w) => mix(1, 20 / w.deckDef, m), defScale: (m, w) => mix(w.deckDef / 20, 1, m) },
+  fill: { rect: { x: 0, y: 0, w: 375, h: 812, r: 44 }, bg: 0.06, word: [32, 132], ink: 0.8, dots: [25, 753], spk: k => 'fill-spk-' + k,
+          body: m => [24 * (1 - m), 78 * (1 - m)], old: m => [-24 * m, -78 * m], oldScale: () => 1 }
+};
+
+const live = new Set();
+class Tween {
+  constructor(v) { this.set(v); }
+  to(b, dur, wait = 0, ease = out) { Object.assign(this, { a: this.v, b, dur, wait, ease, t: 0, done: this.v === b }); }
+  set(v) { Object.assign(this, { v, a: v, b: v, done: true }); }
+  step(dt) {
+    if (this.done) return false;
+    this.t += dt;
+    const p = clamp((this.t - this.wait) / this.dur);
+    this.v = mix(this.a, this.b, this.ease(p));
+    if (p >= 1) { this.v = this.b; this.done = true; }
+    return true;
+  }
+}
+
+class Phone {
+  constructor(kind, host) {
+    this.kind = kind; this.k = opt.word; this.w = W[this.k]; this.open = false; this.page = 0;
+    this.c = { m: new Tween(0), old: new Tween(1), deck: new Tween(1), body: new Tween(0), keys: new Tween(0), dip: new Tween(1), pull: new Tween(0), swipe: new Tween(0) };
+    this.el = document.createElement('div'); this.el.className = 'phone';
+    this.s = document.createElement('div'); this.s.className = 'screen'; this.el.appendChild(this.s);
+    host.appendChild(this.el);
+    this.bg = this.div('full');
+    this.deck = this.div('full'); this.img('deck-top', this.deck); this.img('deck-bottom', this.deck);
+    for (const [r, v] of [[FAR, 0.085], [NEAR, 0.105]]) { const e = this.div('', this.deck); this.rect(e, r); e.style.background = grey(v); }
+    kind === 'today' ? this.buildToday() : this.build();
+    this.img('status');
+    this.gesture(); this.enable(); this.paint();
+  }
+  place(e, [x, y, w, h]) { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); }
+  img(name, parent = this.s, alt = '', at = F[name]) {
+    const e = new Image(); e.src = U(IMG + name + '.png'); e.alt = alt; e.draggable = false; e.f = F[name];
+    this.place(e, at); parent.appendChild(e); return e;
+  }
+  div(cls, parent = this.s) { const e = document.createElement('div'); e.className = cls; parent.appendChild(e); return e; }
+  rect(e, r) { this.place(e, [r.x, r.y, r.w, r.h]); e.style.borderRadius = r.r + 'px'; }
+  button(name, label, parent, fn) {
+    const [x, y, w, h] = F[name], W = Math.max(44, w), H = Math.max(44, h), b = document.createElement('button');
+    b.className = 'hit'; b.setAttribute('aria-label', label); this.place(b, [x - (W - w) / 2, y - (H - h) / 2, W, H]);
+    this.img(name, b, '', [(W - w) / 2, (H - h) / 2, w, h]);
+    b.addEventListener('click', e => { e.stopPropagation(); touched(); fn && fn(); }); parent.appendChild(b); return b;
+  }
+  build() {
+    const P = this.p = PLAN[this.kind], k = this.k, w = this.w;
+    this.group = this.div('full');
+    this.card = this.div('full', this.group); this.card.style.background = grey(0.13);
+    this.old = this.img('def-' + k, this.group, w.defs[0]);
+    this.body = this.div('full', this.group);
+    if (P.label) this.img(P.label, this.body, 'Example');
+    this.foot = this.div('full', this.body);
+    this.uses = w.uses.map((u, i) => this.img(`${this.kind}-use-${k}-${i}`, this.body, u));
+    this.use = w.uses.map((_, i) => ({ x: new Tween(i ? 40 : 0), o: new Tween(+(i === 0)) }));
+    this.defs = w.defs.map((d, i) => { const e = this.img(`${this.kind}-def-${k}-${i}`, P.defScale ? this.body : this.foot, d); e.o = new Tween(+(i === 0)); return e; });
+    this.dots = this.div('dots', this.foot); this.dots.style.left = P.dots[0] + 'px'; this.dots.style.top = P.dots[1] + 'px';
+    this.dot = w.uses.map((_, i) => {
+      const b = document.createElement('button'); b.setAttribute('aria-label', 'Example ' + (i + 1)); b.appendChild(document.createElement('i'));
+      if (i && w.of[i] !== w.of[i - 1]) b.className = 'gap';
+      b.addEventListener('click', e => { e.stopPropagation(); touched(); this.go(i, Math.sign(i - this.page)); }); this.dots.appendChild(b); return b;
+    });
+    this.dot[0].setAttribute('aria-current', 'true');
+    this.head = this.div('full', this.group);
+    this.speaker = this.button(P.spk(k), 'Say ' + w.word, P.spkFoot ? this.foot : this.head, () => this.say());
+    this.word = this.img('word-' + k, this.group, w.word);
+    this.keys = this.div('full');
+    this.button('key-close', 'Close', this.keys, () => this.toggle(false));
+    this.button('key-ask', 'Ask AI', this.keys); this.button('key-save', 'Save to', this.keys); this.button('key-edit', 'Edit', this.keys);
+  }
+  buildToday() {
+    this.dest = this.img('today-' + this.k); this.dest.style.transformOrigin = '0 0';
+    this.src = this.div('full'); this.src.style.transformOrigin = '0 0';
+    const c = this.div('', this.src); this.rect(c, CARD); c.style.background = grey(0.13);
+    this.img('def-' + this.k, this.src); this.img('word-' + this.k, this.src);
+    this.keys = this.div('full'); this.button('key-close', 'Close', this.keys, () => this.toggle(false)).firstChild.style.opacity = 0;
+  }
+  enable() { this.s.querySelectorAll('button').forEach(b => { b.style.pointerEvents = this.open ? 'auto' : 'none'; b.tabIndex = this.open ? 0 : -1; }); }
+  say() { if (!window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(this.w.word); u.lang = 'en-US'; u.rate = 0.9; speechSynthesis.speak(u); }
+
+  toggle(open) {
+    if (this.open === open) return;
+    this.open = open; this.enable(); const c = this.c, o = +open;
+    if (opt.motion === 'less') {
+      c.dip.to(0, 120); clearTimeout(this.swap);
+      this.swap = setTimeout(() => { for (const n of ['m', 'body', 'keys']) c[n].set(o); c.old.set(1 - o); c.deck.set(1 - o); c.pull.set(0); if (!open) this.first(); c.dip.to(1, 200); this.run(); }, 130 / opt.speed);
+      return this.run();
+    }
+    if (this.kind === 'today') { c.m.to(o, 500, 0, drawer); c.old.to(1 - o, open ? 150 : 200, open ? 0 : 180); }
+    else if (open) { c.m.to(1, 460, 0, drawer); c.old.to(0, 170); c.deck.to(0, 200); c.body.to(1, 300, 80); c.keys.to(1, 260, 120); }
+    else { c.m.to(0, 420, 0, drawer); c.body.to(0, 150); c.keys.to(0, 150); c.old.to(1, 260, 90); c.deck.to(1, 260, 120); }
+    c.pull.to(0, 420, 0, drawer);
+    this.run();
+  }
+  first() {
+    if (!this.uses) return;
+    this.page = 0; this.c.swipe.set(0);
+    this.use.forEach((u, i) => { u.x.set(i ? 40 : 0); u.o.set(+(i === 0)); });
+    this.defs.forEach((d, i) => d.o.set(+(i === 0)));
+    this.mark();
+  }
+  mark() { this.dot.forEach((d, i) => i === this.page ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current')); }
+  go(to, dir) {
+    const n = this.uses.length; to = (to + n) % n;
+    if (!dir || to === this.page) { this.c.swipe.to(0, 260, 0, drawer); return this.run(); }
+    const from = this.page, less = opt.motion === 'less', a = this.use[from], b = this.use[to];
+    this.page = to;
+    a.x.set(a.x.v + this.c.swipe.v); this.c.swipe.set(0);
+    if (b.o.v < 0.05) b.x.set(less ? 0 : 40 * dir);
+    a.x.to(less ? 0 : a.x.v - 40 * dir, 260, 0, drawer); a.o.to(0, 160);
+    b.x.to(0, 260, 0, drawer); b.o.to(1, 240, 40);
+    this.use.forEach((u, i) => { if (i !== from && i !== to) u.o.to(0, 120); });
+    const d1 = this.w.of[to];
+    if (this.w.of[from] !== d1) this.defs.forEach((d, i) => i === d1 ? d.o.to(1, 240, 80) : d.o.to(0, 120));
+    this.mark(); this.run();
+  }
+  run() { live.add(this); wake(); }
+  step(dt) {
+    let busy = false;
+    for (const t of [...Object.values(this.c), ...(this.use || []).flatMap(u => [u.x, u.o]), ...(this.defs || []).map(d => d.o)]) busy = t.step(dt) || busy;
+    if (!busy && !this.open && this.page && this.c.m.v === 0) this.first();
+    this.paint(); return busy;
+  }
+  show(e, o, blur = 0) { e.style.opacity = o; e.style.filter = blur > 0.05 && o > 0.001 ? `blur(${blur.toFixed(2)}px)` : ''; e.style.visibility = o <= 0.001 ? 'hidden' : ''; }
+  paint() {
+    const c = this.c, B = opt.motion === 'less' ? 0 : 1, drag = c.pull.v;
+    if (this.kind === 'today') return this.paintToday(clamp(c.m.v - drag / 900));
+    const P = this.p, w = this.w, fill = this.kind === 'fill', gone = clamp(drag / (fill ? 90 : 160));
+    const m = clamp(c.m.v - (fill ? drag / 420 : 0));
+    this.bg.style.background = grey(mix(0.06, P.bg, c.keys.v));
+    this.show(this.deck, c.deck.v * c.dip.v, 8 * (1 - c.deck.v) * B);
+    this.group.style.transform = `translateY(${drag * (fill ? 0.25 : 1)}px)`; this.group.style.opacity = c.dip.v;
+    const R = P.rect, r = { x: mix(CARD.x, R.x, m), y: mix(CARD.y, R.y, m), w: mix(CARD.w, R.w, m), h: mix(CARD.h, R.h, m), r: mix(CARD.r, R.r, m) };
+    this.card.style.clipPath = `inset(${r.y}px ${375 - r.x - r.w}px ${812 - r.y - r.h}px ${r.x}px round ${r.r}px)`;
+    const wx = mix(56, P.word[0], m), wy = mix(210, P.word[1], m), we = P.word[0] === 56 ? 1 : w[this.kind], ws = mix(1, we, m), f = this.word.f;
+    this.word.style.transformOrigin = `${56 - f[0]}px ${210 - f[1]}px`;
+    this.word.style.transform = `translate(${wx - 56}px, ${wy - 210}px) scale(${ws})`;
+    this.word.style.opacity = mix(1, P.ink, m);
+    this.head.style.transformOrigin = `${P.word[0]}px ${P.word[1]}px`;
+    this.head.style.transform = `translate(${wx - P.word[0]}px, ${wy - P.word[1]}px) scale(${ws / we})`;
+    const text = c.body.v * (fill ? 1 - 0.5 * gone : 1), soft = 6 * (1 - c.body.v) * B;
+    this.show(this.head, text, soft);
+    const [ox, oy] = P.old(m), of = this.old.f, [bx, by] = P.body(m);
+    this.old.style.transformOrigin = `${56 - of[0]}px ${w.defY - of[1]}px`;
+    this.old.style.transform = `translate(${ox}px, ${oy}px) scale(${P.oldScale(m, w)})`;
+    this.show(this.old, c.old.v, 6 * (1 - c.old.v) * B);
+    this.body.style.transform = `translate(${bx}px, ${by}px)`;
+    this.body.style.clipPath = `inset(${r.y - by}px ${375 - r.x - r.w + bx}px ${812 - r.y - r.h + by}px ${r.x - bx}px round ${r.r}px)`;
+    this.foot.style.transform = `translate(0px, ${r.y + r.h - R.y - R.h - by}px)`;
+    this.show(this.body, text, soft);
+    this.show(this.keys, c.keys.v * c.dip.v * (1 - gone), 8 * (1 - c.keys.v) * B);
+    const s = c.swipe.v, sp = clamp(Math.abs(s) / 200);
+    this.uses.forEach((e, i) => {
+      const u = this.use[i], on = i === this.page;
+      e.style.transform = `translateX(${u.x.v + (on ? s : 0)}px)`;
+      this.show(e, u.o.v * (on ? 1 - 0.6 * sp : 1), 6 * Math.max(on ? sp : 0, 1 - u.o.v) * B);
+    });
+    this.defs.forEach(e => {
+      if (P.defScale) { e.style.transformOrigin = `${56 - e.f[0]}px ${w.defY - e.f[1]}px`; e.style.transform = `scale(${P.defScale(m, w)})`; }
+      this.show(e, e.o.v, 6 * (1 - e.o.v) * B);
+    });
+  }
+  paintToday(m) {
+    const s0 = CARD.w / 375, tx0 = CARD.x, ty0 = CARD.y + CARD.h / 2 - 406 * s0;
+    const s = mix(s0, 1, m), tx = mix(tx0, 0, m), ty = mix(ty0, 0, m), ch = mix(CARD.h / s0, 812, m), top = 406 - ch / 2;
+    this.bg.style.background = grey(0.06); this.s.style.opacity = this.c.dip.v;
+    Object.assign(this.dest.style, { transform: `translate(${tx}px, ${ty}px) scale(${s})`, clipPath: `inset(${top}px 0 ${top}px 0 round ${mix(28 / s0, 0, m)}px)`,
+      visibility: this.c.m.v === 0 && !this.open ? 'hidden' : '' });
+    this.src.style.transform = `translate(${tx - tx0 * s / s0}px, ${ty - ty0 * s / s0}px) scale(${s / s0})`;
+    this.show(this.src, this.c.old.v);
+  }
+
+  gesture() {
+    let p = null;
+    const at = e => { const r = this.s.getBoundingClientRect(), k = 375 / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; };
+    this.el.addEventListener('pointerdown', e => {
+      if (e.target.closest('button')) return;
+      touched(); const [x, y] = at(e); p = { x, y, x0: x, y0: y, t: performance.now(), vx: 0, vy: 0, axis: null };
+      try { this.el.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    this.el.addEventListener('pointermove', e => {
+      if (!p) return;
+      const [x, y] = at(e), now = performance.now(), dt = Math.max(1, now - p.t);
+      p.vx = mix(p.vx, (x - p.x) / dt, 0.6); p.vy = mix(p.vy, (y - p.y) / dt, 0.6); Object.assign(p, { x, y, t: now });
+      const dx = x - p.x0, dy = y - p.y0;
+      if (!p.axis && Math.hypot(dx, dy) > 8) p.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      if (!this.open || !p.axis) return;
+      if (p.axis === 'x' && this.uses) this.c.swipe.set(dx * 0.6);
+      if (p.axis === 'y') this.c.pull.set(dy > 0 ? 240 * (1 - Math.exp(-dy / 240)) : 0);
+      this.paint();
+    });
+    const up = () => {
+      if (!p) return; const g = p; p = null;
+      const dx = g.x - g.x0, dy = g.y - g.y0;
+      if (!g.axis) {
+        if (!this.open) { if (g.x0 > CARD.x && g.x0 < 351 && g.y0 > CARD.y && g.y0 < 636) this.toggle(true); }
+        else if (this.uses && g.y0 > 110) this.go(this.page + 1, 1);
+        return;
+      }
+      if (!this.open) return;
+      if (g.axis === 'y') { if (dy > 100 || (dy > 24 && g.vy > 0.5)) this.toggle(false); else { this.c.pull.to(0, 300, 0, drawer); this.run(); } }
+      else if (this.uses) { const d = -Math.sign(dx); (Math.abs(dx) > 60 || (Math.abs(g.vx) > 0.4 && Math.abs(dx) > 16)) ? this.go(this.page + d, d) : this.go(this.page, 0); }
+    };
+    this.el.addEventListener('pointerup', up); this.el.addEventListener('pointercancel', up);
+  }
+}
+
+let raf = 0, last = 0;
+function wake() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } }
+function loop(now) {
+  const dt = clamp(now - last, 0, 34) * opt.speed; last = now; raf = 0;
+  for (const p of [...live]) if (!p.step(dt)) live.delete(p);
+  if (live.size) raf = requestAnimationFrame(loop);
+}
+
+const KINDS = ['today', 'lift', 'stay', 'fill'], NAMES = ['Today', 'Lift', 'Stay', 'Fill'];
+let phones = [], auto = 0;
+const touched = () => clearTimeout(auto);
+function fit() {
+  for (const p of phones) {
+    const s = opt.view === 'all' ? Math.min(1, p.el.parentNode.clientWidth / 375) : clamp(Math.min((innerHeight - 104) / 812, (document.body.clientWidth - 32) / 375), 0.55, 1);
+    Object.assign(p.el.style, { width: 375 * s + 'px', height: 812 * s + 'px', borderRadius: 44 * s + 'px' }); p.s.style.transform = `scale(${s})`;
+  }
+}
+function build(i) {
+  clearTimeout(auto); live.clear(); phones.forEach(p => clearTimeout(p.swap));
+  document.body.classList.toggle('all', opt.view === 'all'); phones = [];
+  for (const n of opt.view === 'all' ? [0, 1, 2, 3] : [i]) {
+    const slot = document.createElement('div'); slot.className = 'slot'; stage.appendChild(slot);
+    phones.push(new Phone(KINDS[n], slot)); const p = document.createElement('p'); p.textContent = NAMES[n]; slot.appendChild(p);
+  }
+  fit();
+  const mine = phones;
+  Promise.all([...stage.querySelectorAll('img')].map(i => i.decode().catch(() => {}))).then(() => {
+    if (mine !== phones) return;
+    if (Q.has('hold')) return hold();
+    auto = setTimeout(() => phones.forEach(p => p.toggle(true)), 700);
+  });
+}
+function hold() {
+  const h = Q.get('hold'), run = (p, ms) => { for (let t = 0; t < ms; t += 5) p.step(5); };
+  for (const p of phones) {
+    if (h === 'deck') continue;
+    p.toggle(true); run(p, h === 'open' ? 2000 : +h);
+    if (Q.has('page') && p.uses) { p.go(+Q.get('page'), 1); run(p, +(Q.get('at') || 1000)); }
+    if (Q.has('close')) { p.toggle(false); run(p, +Q.get('close')); }
+    if (Q.has('pull')) { p.c.pull.set(+Q.get('pull')); p.paint(); }
+  }
+  cancelAnimationFrame(raf); raf = 0; live.clear();
+}
+
+const more = document.getElementById('more'), moreBtn = document.getElementById('moreBtn');
+moreBtn.addEventListener('click', () => { const o = more.toggleAttribute('data-open'); moreBtn.setAttribute('aria-expanded', o); moreBtn.textContent = o ? 'Less' : 'More'; });
+function pressed() { more.querySelectorAll('.seg').forEach(s => s.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(opt[s.dataset.k]) === b.dataset.v))); }
+more.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+  const k = b.parentNode.dataset.k; opt[k] = k === 'speed' ? +b.dataset.v : b.dataset.v; pressed(); mount(current);
+}));
+
+const stage = document.getElementById('stage');
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+function mount(i) { stage.innerHTML = ''; requestAnimationFrame(() => { stage.innerHTML = ''; build(i); }); }
+function setActive(i, keep) {
+  if (i < 0 || i >= KINDS.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  try { const url = new URL(location); url.searchParams.set('v', i + 1); history.replaceState(null, '', url); } catch (_) {}
+  if (!keep) opt.view = 'one';
+  pressed(); mount(i);
+}
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', () => { moveHighlight(); fit(); });
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= KINDS.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % KINDS.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + KINDS.length) % KINDS.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+  else if (e.key === 'Escape') { touched(); phones.forEach(p => p.toggle(false)); }
+});
+
+const requested = parseInt(Q.get('v'), 10);
+setActive(requested >= 1 && requested <= KINDS.length ? requested - 1 : 0, true);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+</script>
+</body>
+</html>

@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page: tab looks</title>
+<style>
+:root { color-scheme: dark; --page: rgb(20,20,20); --card: rgb(33,33,33); --control: rgb(46,46,46); --quiet: rgb(38,38,38);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66); --body: rgb(166,166,166); }
+* { box-sizing: border-box; }
+html { background: #0a0a0a; }
+body { margin: 0; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 272px auto; gap: 56px; justify-content: center; align-items: center; min-height: var(--h, 100vh); padding: 20px; }
+main.all { grid-template-columns: 272px minmax(0, 1fr); align-items: start; }
+.panel { display: grid; gap: 20px; align-self: start; margin-top: clamp(0px, calc(var(--h, 100vh) / 2 - 340px), 90px); }
+.all .panel { margin-top: 0; } .all .nav .round { visibility: hidden; } .all .nav output { text-align: left; margin-left: -54px; }
+.all .panel { position: sticky; top: 20px; }
+.nav { display: flex; align-items: center; gap: 10px; }
+.nav output { flex: 1; text-align: center; font-size: 15px; font-weight: 600; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.round { width: 44px; height: 44px; flex: none; border: 0; padding: 0; border-radius: 50%; background: rgb(28,28,28); color: var(--ink); cursor: pointer; font: 600 18px -apple-system, system-ui, sans-serif; }
+.panel h1 { margin: 0; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -.3px; }
+.panel p { margin: 4px 0 0; font-size: 15px; line-height: 20px; color: var(--ink3); min-height: 40px; }
+.all .panel p { min-height: 0; }
+#pic { height: 132px; margin-top: 14px; } #pic[hidden] { display: none; }
+#ref { display: block; max-width: 100%; max-height: 132px; border-radius: 14px; } #ref[hidden] { display: none; }
+.rates { display: flex; justify-content: space-between; }
+.rates button { width: 48px; height: 48px; border: 0; padding: 0; border-radius: 16px; background: rgb(28,28,28); font-size: 24px; line-height: 48px; cursor: pointer; transition: transform 140ms cubic-bezier(.23,1,.32,1), background-color 140ms ease; }
+.rates button:active { transform: scale(.95); } .rates.has button { opacity: .45; } .rates.has button[aria-pressed="true"] { background: var(--ink); opacity: 1; }
+#note { font: inherit; font-size: 15px; width: 100%; height: 44px; border: 0; border-radius: 14px; padding: 0 14px; background: rgb(28,28,28); color: var(--ink); } #note::placeholder { color: var(--ink4); }
+.seg { display: flex; gap: 6px; }
+.seg button, .wide { font: inherit; font-size: 14px; font-weight: 600; flex: 1; height: 40px; border: 0; border-radius: 20px; padding: 0 12px; background: rgb(28,28,28); color: var(--ink2); cursor: pointer; white-space: nowrap; }
+.seg button[aria-pressed="true"], .wide[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--ink3); outline-offset: 3px; }
+.scrub .row { display: flex; align-items: center; gap: 12px; }
+.rail { position: relative; flex: 1; height: 44px; }
+#range { width: 100%; margin: 0; height: 44px; accent-color: var(--ink); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; }
+#marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--ink4); }
+#now { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.plain { font: inherit; font-size: 14px; color: var(--ink3); background: none; border: 0; padding: 6px 0; cursor: pointer; text-align: left; }
+#more { display: grid; gap: 10px; margin-top: 6px; } #more[hidden] { display: none; }
+#out { width: 100%; height: 90px; font: 12px/1.5 ui-monospace, Menlo, monospace; color: var(--ink); background: rgb(28,28,28); border: 0; border-radius: 14px; padding: 10px; } #out[hidden] { display: none; }
+@media (max-height: 760px) { .panel { gap: 14px; } #pic { height: 84px; } #ref { max-height: 84px; } }
+
+.pw { position: relative; width: calc(375px * var(--k, 1)); height: calc(812px * var(--k, 1)); }
+.pw .scr { transform: scale(var(--k, 1)); }
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 28px 16px; --k: .5; }
+.wall figure { margin: 0; cursor: pointer; width: 188px; } .wall figcaption { font-size: 14px; font-weight: 600; color: var(--ink2); margin: 0 0 10px 10px; } .wall figcaption span { color: var(--ink4); margin-right: 6px; } .wall figcaption em { font-style: normal; float: right; margin-right: 10px; }
+.wall .scr * { pointer-events: none !important; }
+@media (max-width: 960px) { main { gap: 40px; } main.all { grid-template-columns: minmax(0, 1fr); gap: 28px; } .all .panel { position: static; max-width: 360px; } }
+@media (max-width: 660px) { main, main.all { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 28px; } .panel, .all .panel { position: static; width: 100%; max-width: 375px; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; transform-origin: 0 0; background: var(--page); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; touch-action: none; }
+.scr > *, .a { position: absolute; }
+.scr button { font: inherit; border: 0; padding: 0; color: inherit; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: left; display: block; }
+.status { left: 0; top: 0; width: 375px; height: 44px; background: center / 100% no-repeat; opacity: .92; pointer-events: none; }
+.g { display: block; background: currentColor; -webkit-mask: var(--m) center / 100% no-repeat; mask: var(--m) center / 100% no-repeat; flex: none; }
+.c { display: block; background: var(--m) center / 100% no-repeat; flex: none; }
+.scr .key { border-radius: 50%; background: var(--control); color: var(--ink); display: grid; place-items: center; }
+.word { left: 32px; top: 124px; font-size: 40px; font-weight: 800; letter-spacing: -1.1px; line-height: 48px; white-space: nowrap; transform-origin: 0 50%; }
+.surf { overflow: hidden; border-radius: 28px; background: var(--card); box-shadow: 0 8px 26px rgba(0,0,0,.26); }
+/* the card's own contents, as on today's page */
+.pane { left: 32px; width: 263px; top: 0; }
+.lab { font-size: 26px; font-weight: 600; letter-spacing: -.1px; line-height: 31px; color: var(--ink2); position: absolute; top: 22px; left: 0; white-space: nowrap; }
+.def { font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 36px; color: var(--ink3); } .def + .def { margin-top: 28px; }
+.txt { font-size: 22px; font-weight: 500; letter-spacing: -.3px; line-height: 26.5px; color: var(--body); }
+.row { display: flex; gap: 6px; } .row + .row { margin-top: 32px; } .row > span { font-size: 15px; line-height: 26.5px; color: var(--ink4); flex: none; width: 21px; }
+.txt mark { background: rgb(59,59,59); color: var(--ink); border-radius: 7px; padding: 0 4px; margin: 0 -4px; }
+.txt em { font-style: normal; font-weight: 600; color: var(--ink); }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { height: 44px; border-radius: 22px; background: var(--quiet); font-size: 15px; font-weight: 600; line-height: 44px; padding: 0 18px; color: var(--ink); white-space: nowrap; }
+.pill.new { color: var(--ink3); padding-left: 44px; position: relative; } .pill.new::before { content: ""; position: absolute; left: 2px; top: 2px; width: 40px; height: 40px; background: var(--add) center / 100% no-repeat; }
+.root { font-size: 15px; line-height: 18px; color: var(--ink4); margin: 40px 0 16px; }
+/* tabs */
+.t, .scr button.t { white-space: nowrap; font-weight: 600; }
+.scr button.t.b7 { font-weight: 700; }
+</style>
+</head>
+<body>
+<main id="main">
+  <div class="panel">
+    <div class="nav"><button class="round" id="prev" aria-label="Previous look">←</button><output id="count"></output><button class="round" id="next" aria-label="Next look">→</button></div>
+    <div><h1 id="h"></h1><p id="from"></p><div id="pic" hidden><img id="ref" alt="The part of the Sudoku app this look comes from"></div></div>
+    <div class="rates" id="rates"></div>
+    <input id="note" placeholder="Note" aria-label="Note for this look" autocomplete="off">
+    <div class="scrub" id="scrub">
+      <div class="row"><button class="round" id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div id="now"><span id="at"></span><output id="time"></output></div>
+    </div>
+    <div class="seg"><button id="wallBtn"></button><button id="copy">Copy my response</button></div>
+    <textarea id="out" readonly hidden aria-label="Your response"></textarea>
+    <div><button class="plain" id="moreBtn" aria-expanded="false">More</button><div id="more" hidden><div class="seg" data-k="speed"></div><div class="seg" data-k="word"></div><div class="seg" data-k="calm"></div></div></div>
+  </div>
+  <div id="stage"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const REF = {};
+const css = document.documentElement.style; css.setProperty('--add', `url(${IMG.add})`);
+const q = new URLSearchParams(window.__Q ?? location.search);
+
+/* sample words: every text here is written for the mock */
+const WORDS = {
+  short: { w: 'Aplomb', k: 1, defs: ['Self-confidence; poise; composure.', 'The precision of an accomplished dancer.'],
+    uses: ['She answered every question with *aplomb*.', 'He held the last balance with perfect *aplomb*.'],
+    syn: [['Poise', 1], ['Composure'], ['Assurance'], ['Equanimity', 1], ['Confidence']], ant: [['Awkwardness'], ['Timidity', 1], ['Self-doubt'], ['Diffidence']],
+    from: 'From French *à plomb*, straight down, like a lead weight on a line.', rel: [['Plumb'], ['Plummet', 1], ['Plunge']] },
+  long: { w: 'Perspicacious', k: .86, defs: ['Of acute discernment; having keen insight; mentally perceptive.'],
+    uses: ['One *perspicacious* juror noticed the missing hour.'],
+    syn: [['Astute', 1], ['Discerning'], ['Perceptive'], ['Shrewd'], ['Insightful']], ant: [['Obtuse', 1], ['Dense'], ['Oblivious']],
+    from: 'From Latin *perspicere*, to look through something and see it clearly.', rel: [['Perspective'], ['Conspicuous', 1], ['Inspect']] },
+};
+const IDS = ['def', 'ex', 'syn', 'ant', 'ori'], NAMES = ['Definition', 'Examples', 'Synonyms', 'Antonyms', 'Origin'];
+const SOLID = ['rgb(66,88,214)', 'rgb(196,116,20)', 'rgb(38,138,100)', 'rgb(190,46,66)', 'rgb(176,90,50)'], SOFT = ['#8fa9f9', '#f4be6c', '#83d2ab', '#f27d87', '#e9a383'];
+const opt = { word: q.get('word') || 'short', calm: q.get('calm') || 'off', speed: q.get('speed') || '1' };
+let at = 0, all = q.get('view') === 'all';
+
+/* ---- maths ---- */
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, win = (x, a, b) => cl((x - a) / (b - a)), sm = x => x * x * (3 - 2 * x);
+const dot = (s, a) => s.reduce((t, v, i) => t + v * a[i], 0), grey = v => { const n = Math.round(v * 255); return `rgb(${n},${n},${n})`; }, one = i => IDS.map((_, k) => k === i ? 1 : 0);
+class Track { /* springs to a target, never overshoots, keeps its speed when interrupted, can be rebuilt at any time */
+  constructor(x) { this.x0 = x; this.ev = []; }
+  at(t) { let x = this.x0, v = 0, to = x, from = -1e3, w = 12; for (const e of this.ev) { if (e.t > t) break; [x, v] = run(x, v, to, w, e.t - from); if (e.x != null) { x = e.x; v = 0; } to = e.to; w = 2 * Math.PI / e.r; from = e.t; } return run(x, v, to, w, t - from)[0]; }
+  go(t, to, r, x) { this.ev = this.ev.filter(e => e.t < t); this.ev.push({ t, to, r, x }); }
+}
+function run(x, v, to, w, t) { const a = x - to, b = v + w * a, e = Math.exp(-w * t); return [to + (a + b * t) * e, (b - w * (a + b * t)) * e]; }
+
+/* ---- parts ---- */
+const el = (cls, css = '', html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.style.cssText = css; e.innerHTML = html; return e; };
+const mono = (i, s, css = '') => `<i class="g" style="width:${s}px;height:${s}px;--m:url(${IMG['g-' + IDS[i]]});${css}"></i>`;
+const tint = (i, s, css = '') => `<i class="c" style="width:${s}px;height:${s}px;--m:url(${IMG['m-' + IDS[i]]});${css}"></i>`;
+const both = (i, s) => `<span class="gl" style="position:relative;display:block;width:${s}px;height:${s}px;flex:none">${mono(i, s, 'position:absolute')}${tint(i, s, 'position:absolute')}</span>`;
+const sym = (n, s) => `<i class="g" style="width:${s}px;height:${s}px;--m:url(${IMG[n]})"></i>`;
+const chev = (d, s = 24, w = 3) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="${{ l: 'M14.5 5.5 8 12l6.5 6.5', r: 'M9.5 5.5 16 12l-6.5 6.5', ud: 'M7.5 9.5 12 5l4.5 4.5M7.5 14.5 12 19l4.5-4.5' }[d]}"/></svg>`;
+const wide = {}; const tw = (t, size, weight = 600) => wide[t + size + weight] ??= (() => { const e = el('t', `position:absolute;visibility:hidden;font-size:${size}px;font-weight:${weight}`, t); document.body.append(e); const w = e.getBoundingClientRect().width; e.remove(); return w; })();
+const surface = (x, y, w, h, r = 28) => el('surf', `left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${r}px`);
+let calm = false;
+/* fade, blur and move together: 0 is gone, 1 is there */
+function show(e, p, x = 0, y = 0, blur = 6) { p = cl(p); e.style.opacity = p; e.style.visibility = p < .004 ? 'hidden' : 'visible'; e.style.pointerEvents = p > .6 ? '' : 'none'; e.style.filter = p < .995 && !calm && blur ? `blur(${((1 - p) * blur).toFixed(2)}px)` : 'none'; e.style.transform = `translate(${x}px,${y}px)`; }
+const goneBy = (s, a = .45) => sm(win(s, a, .95));
+const lit = (e, s) => { e.children[0].style.opacity = 1 - s; e.children[1].style.opacity = s; };
+const rich = (s, t) => s.replace(/\*(.+?)\*/g, `<${t}>$1</${t}>`);
+const pills = r => `<div class="pills">${r.map(([w, on]) => `<div class="pill${on ? '' : ' new'}">${w}</div>`).join('')}</div>`;
+
+function contents(W, label) {
+  const uses = W.uses.map(u => rich('“' + u + '”', 'mark'));
+  return [[W.defs.map(d => `<div class="def">${d}</div>`).join(''), 25], [W.uses.length > 1 ? uses.map((u, i) => `<div class="row"><span>(${'ab'[i]})</span><div class="txt">${u}</div></div>`).join('') : `<div class="txt">${uses[0]}</div>`, 27],
+    [pills(W.syn), 32], [pills(W.ant), 32], [`<div class="txt">${rich(W.from, 'em')}</div><div class="root">Same root</div>${pills(W.rel)}`, 27]]
+    .map(([html, top], i) => el('a pane', '', `${label === 'card' ? `<div class="lab">${NAMES[i]}</div>` : ''}<div style="padding-top:${label ? 81 : top}px">${html}</div>`));
+}
+
+/* ---- shared tab layouts ---- */
+/* a row that runs off its edges; the open one is brought to the middle */
+function strip(host, hit, o) {
+  const on = NAMES.map(o.on), off = NAMES.map(o.off), flow = s => { let x = 0; const X = [], w = s.map((v, i) => mix(off[i], on[i], v)); w.forEach((v, i) => { X[i] = x; x += v + o.gap; }); return [X, w, x - o.gap]; };
+  const rest = IDS.map((_, i) => { const [X, w, total] = flow(one(i)); return cl(o.vw / 2 - X[i] - w[i] / 2, Math.min(o.inset, o.vw - o.inset - total), o.inset); });
+  const view = el('a', `left:${o.x}px;top:${o.y}px;width:${o.vw}px;height:${o.h}px;overflow:hidden;border-radius:${o.clip || 0}px`), tile = el('a', `left:0;top:0;height:${o.h}px;border-radius:${o.r}px;background:${o.fill}`);
+  view.append(tile); const it = NAMES.map((n, i) => { const b = hit(el('a', `left:0;top:0;height:${o.h}px`, o.html(i), 'button'), i); view.append(b); return b; }); host.append(view);
+  return s => { const [X, w] = flow(s), dx = dot(s, rest); tile.style.width = dot(s, w) + 'px'; tile.style.transform = `translateX(${dx + dot(s, X)}px)`; it.forEach((b, i) => { b.style.width = w[i] + 'px'; b.style.transform = `translateX(${dx + X[i]}px)`; o.draw(b, s[i], i, w[i]); }); };
+}
+/* a row of fixed width; the open one takes the room for its name */
+function grow(host, hit, o) {
+  const on = NAMES.map(n => o.pad * 2 + o.gs + 8 + tw(n, o.fs)), n = IDS.length;
+  const thumb = el('a', `left:0;top:${o.y}px;height:${o.h}px;border-radius:${o.r}px;background:${o.fill || 'none'}`, o.shape || ''); host.append(thumb);
+  const it = NAMES.map((name, i) => { const b = hit(el('a', `left:0;top:${o.y}px;height:${o.h}px;border-radius:${o.r}px;overflow:hidden;${o.cell ? `background:${o.cell}` : ''}`, `${o.solid ? `<span class="a" style="inset:0;background:${SOLID[i]}"></span>` : ''}<span class="a" style="top:${(o.h - o.gs) / 2}px;left:0">${mono(i, o.gs)}</span><span class="a t" style="left:${o.pad + o.gs + 8}px;top:0;font-size:${o.fs}px;line-height:${o.h}px;color:${o.solid ? '#fff' : 'var(--ink)'}">${name}</span>`, 'button'), i); b.setAttribute('aria-label', name); host.append(b); return b; });
+  return s => { const rest = (o.w - o.gap * (n - 1) - dot(s, on)) / (n - 1); let x = o.x; const X = [], w = s.map((v, i) => { const k = mix(rest, on[i], v); X[i] = x; x += k + o.gap; return k; });
+    thumb.style.width = dot(s, w) + 'px'; thumb.style.transform = `translateX(${dot(s, X)}px)`;
+    it.forEach((b, i) => { const v = s[i], [fill, g, t] = o.solid ? b.children : [null, ...b.children]; b.style.width = w[i] + 'px'; b.style.transform = `translateX(${X[i]}px)`; if (fill) fill.style.opacity = v; g.style.transform = `translateX(${mix((w[i] - o.gs) / 2, o.pad, v)}px)`; g.style.color = o.solid ? grey(mix(.40, 1, v)) : grey(mix(o.off || .40, .88, v)); t.style.opacity = goneBy(v, .55); }); };
+}
+/* equal places */
+const places = (host, hit, y, w, h, x0, pitch, html, draw, css = '') => { const it = NAMES.map((n, i) => { const b = hit(el('a', `left:${x0 + pitch * i}px;top:${y}px;width:${w}px;height:${h}px;${css}`, html(i), 'button'), i); b.setAttribute('aria-label', n); host.append(b); return b; }); return s => it.forEach((b, i) => draw(b, s[i], i)); };
+/* one name at a time in the same spot; the change moves the way you go */
+const swap = (list, s, by = 16) => { const pos = dot(s, IDS.map((_, i) => i)); list.forEach((e, i) => show(e, goneBy(s[i]), calm ? 0 : cl(i - pos, -1, 1) * by, 0)); };
+const count = W => [W.defs.length, W.uses.length, W.syn.length, W.ant.length, 1];
+const next = i => (i + 1) % 5, prev = i => (i + 4) % 5;
+
+/* ---- the looks. `card` is the card's top and height, `label` says who shows the section name when the tab does not ---- */
+const LOOKS = [
+  { id: 'sheet', name: 'Sheet tabs', from: 'Settings and Streak sheets: the tabs at the bottom.', card: [231, 557], make: ({ card, hit }) =>
+    strip(card, hit, { x: 0, y: 484, vw: 327, h: 49, inset: 24, gap: 22, r: 15, fill: 'var(--control)', clip: 0, on: n => 16 + 20 + 8 + tw(n, 18) + 18, off: n => (20 + 8 + tw(n, 18)) * .89,
+      html: i => `<span class="a t" style="left:0;top:0;height:49px;display:flex;align-items:center;gap:8px;font-size:18px;transform-origin:0 50%">${mono(i, 20)}${NAMES[i]}</span>`, draw: (b, v) => { b.style.color = grey(mix(.42, .88, v)); b.firstChild.style.transform = `translateX(${16 * v}px) scale(${mix(.89, 1, v)})`; } }) },
+
+  { id: 'deckrow', name: 'Deck keys', from: 'Our own deck keys, which came from the undo and hint keys.', card: [231, 452], make: ({ S, hit, act }) => {
+    const side = (x, f, n) => { const k = act(el('a key', `left:${x}px;top:710px;width:56px;height:56px`, IDS.map((_, i) => `<span class="a" style="left:16px;top:16px">${mono(f(i), 24)}</span>`).join(''), 'button'), n); S.append(k); k.style.color = 'var(--ink3)'; return k; };
+    const L = side(20, prev, -1), R = side(299, next, 1), mid = act(el('a', 'left:92px;top:706px;width:191px;height:64px;border-radius:32px;background:var(--control)', NAMES.map((n, i) => `<span class="a t" style="inset:0;display:flex;align-items:center;justify-content:center;gap:10px;font-size:20px">${tint(i, 24)}${n}</span>`).join(''), 'button'), 1); S.append(mid);
+    return s => { swap([...mid.children], s, 20); swap([...L.children], s, 8); swap([...R.children], s, 8); }; } },
+
+  { id: 'switch', name: 'Switch', from: 'Appearance: the light and dark switch.', card: [231, 452], make: ({ S, hit }) => { S.append(el('a', 'left:24px;top:710px;width:327px;height:56px;border-radius:28px;background:var(--control)'));
+    return grow(S, hit, { x: 28, w: 319, y: 714, h: 48, r: 24, gap: 0, pad: 17, gs: 19, fs: 17, fill: 'rgb(20,20,20)', off: .48 }); } },
+
+  { id: 'days', name: 'Day strip', from: 'Home: the days under the card.', card: [231, 420], make: ({ S, hit, W }) => { const n = count(W), tile = el('a', 'left:0;top:670px;width:68px;height:108px;border-radius:17px;background:var(--card)'); S.append(tile);
+    const d = places(S, hit, 670, 68, 108, 13, 70.25, i => `<span class="a t" style="left:-10px;right:-10px;top:17px;text-align:center;font-size:11.5px;line-height:14px">${NAMES[i]}</span><span class="a t" style="left:0;right:0;top:34px;text-align:center;font-size:25px;line-height:31px;font-weight:700">${n[i]}</span><span class="a" style="left:26px;top:74px">${both(i, 16)}</span>`, (b, v) => { b.style.color = grey(mix(.40, .88, v)); lit(b.lastChild.firstChild, v); });
+    return s => { d(s); tile.style.transform = `translateX(${13 + 70.25 * dot(s, [0, 1, 2, 3, 4])}px)`; }; } },
+
+  { id: 'colour', name: 'Colour tile', from: 'Difficulty: the picked level is a full colour tile.', card: [231, 452], make: ({ S, hit }) =>
+    grow(S, hit, { x: 24, w: 327, y: 709, h: 58, r: 16, gap: 6, pad: 13, gs: 19, fs: 17, cell: 'rgb(30,30,30)', solid: true }) },
+
+  { id: 'filter', name: 'Filter row', from: 'Achievements: the row above the badges, with counts.', card: [254, 534], make: ({ S, hit, W }) => { const n = count(W), cw = i => tw(String(n[i]), 15) + 7;
+    return strip(S, hit, { x: 0, y: 200, vw: 375, h: 38, inset: 24, gap: 6, r: 12, fill: 'var(--control)', on: (t, i) => 28 + tw(t, 16) + cw(i), off: (t, i) => 28 + tw(t, 16) + cw(i),
+      html: i => `<span class="a t" style="left:14px;top:0;line-height:38px;font-size:16px">${NAMES[i]}<span style="font-size:15px;margin-left:7px">${n[i]}</span></span>`, draw: (b, v) => { b.style.color = grey(mix(.42, .88, v)); b.firstChild.lastChild.style.color = grey(mix(.26, .50, v)); } }); } },
+
+  { id: 'pile', name: 'Named pile', from: 'Home: the cards that peek out under the first one.', card: [231, 344], make: ({ S, card, hit }) => { const strips = [1, 2, 3, 4].map(k => { const c = el('a', `left:${24 + k * 5}px;top:${500 + k * 50}px;width:${327 - k * 10}px;height:75px;border-radius:26px;background:${grey(.13 - k * .014)};box-shadow:0 6px 16px rgba(0,0,0,.34)`), names = IDS.map((_, j) => { const i = (j + k) % 5, b = hit(el('a', 'left:0;right:0;bottom:0;height:50px', `<span class="a t" style="left:${32 - k * 5}px;top:0;height:50px;display:flex;align-items:center;gap:11px;font-size:17px;color:${grey(.56 - k * .045)}">${mono(i, 19)}${NAMES[i]}</span>`, 'button'), i); c.append(b); return b; }); return [c, names]; });
+      strips.toReversed().forEach(([c]) => S.insertBefore(c, card));
+      return s => strips.forEach(([, names]) => names.forEach((b, j) => show(b, goneBy(s[j], .4), 0, calm ? 0 : (1 - s[j]) * 10, 4))); } },
+
+  { id: 'play', name: 'Play key', from: 'Home: the white Play key that sits on the board.', label: 'card', card: [231, 514], make: ({ S, act }) => { const w = i => 22 + 21 + 9 + tw(NAMES[next(i)], 19) + 24, ws = IDS.map((_, i) => w(i));
+    const k = act(el('a', 'top:716px;height:58px;border-radius:29px;background:var(--ink);color:rgb(24,24,24);overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.35)', IDS.map((_, i) => `<span class="a t" style="left:22px;top:0;height:58px;display:flex;align-items:center;gap:9px;font-size:19px">${mono(next(i), 21)}${NAMES[next(i)]}</span>`).join(''), 'button'), 1); S.append(k);
+    return s => { const v = dot(s, ws); k.style.width = v + 'px'; k.style.left = 187.5 - v / 2 + 'px'; swap([...k.children], s, 18); }; } },
+
+  { id: 'month', name: 'Month line', from: 'Streak: “December 2026”, one bright and one faint.', label: 'tab', card: [231, 557], make: ({ card, hit }) => {
+    const w = NAMES.map(n => tw(n, 26) + 12), X = w.map((_, i) => w.slice(0, i).reduce((a, b) => a + b, 0)), L = X[4] + w[4];
+    const v = el('a', 'left:0;top:22px;width:327px;height:34px;-webkit-mask:linear-gradient(90deg,transparent 12px,#000 32px,#000 232px,transparent 318px);mask:linear-gradient(90deg,transparent 12px,#000 32px,#000 232px,transparent 318px)'); card.append(v);
+    const it = [...IDS, 0, 0].map((_, k) => { const i = k % 5, b = hit(el('a t', `left:${32 + X[i] + (k > 4 ? L : 0)}px;top:0;font-size:26px;line-height:31px;letter-spacing:-.1px`, NAMES[i], 'button'), i); v.append(b); return b; });
+    return s => { const x = -dot(s, X); it.forEach((b, k) => { b.style.transform = `translateX(${x}px)`; b.style.color = grey(mix(.30, .84, k < 5 ? s[k] : 0)); b.style.opacity = k < 5 ? 1 - win(-(x + X[k]), 10, 60) : 1; }); }; } },
+
+  { id: 'discs', name: 'Colour discs', from: 'Home: the blue crown key next to the grey one.', label: 'card', card: [231, 452], make: ({ S, hit }) =>
+    places(S, hit, 711, 54, 54, 24, 68.25, i => `<span class="a" style="inset:0;border-radius:50%;background:var(--control)"></span><span class="a" style="inset:0;border-radius:50%;background:${SOLID[i]}"></span><span class="a" style="left:15px;top:15px">${mono(i, 24)}</span>`, (b, v) => { b.children[1].style.opacity = v; b.children[2].style.color = grey(mix(.50, 1, v)); }) },
+
+  { id: 'joined', name: 'Joined tab', from: 'Home: the open day belongs to the card above it.', card: [231, 464], make: ({ S, hit }) => { const f = d => `<i class="a" style="top:0;${d ? 'right' : 'left'}:-16px;width:16px;height:16px;background:radial-gradient(circle at ${d ? '100%' : '0'} 100%, transparent 15.5px, var(--card) 16px)"></i>`;
+    return grow(S, hit, { x: 58, w: 259, y: 694, h: 54, r: 20, gap: 0, pad: 16, gs: 19, fs: 17, off: .36, shape: `<i class="a" style="inset:0;background:var(--card);border-radius:0 0 20px 20px"></i>${f(0)}${f(1)}` }); } },
+
+  { id: 'tiles', name: 'Picture tiles', from: 'Appearance: the theme tiles, the picked one has a white frame.', label: 'card', card: [231, 445], make: ({ S, hit }) =>
+    places(S, hit, 699, 57, 66, 24, 67.5, i => `<span class="a" style="inset:0;border-radius:18px;background:var(--control)"></span><span class="a" style="inset:-6px;border-radius:23px;border:3px solid var(--ink)"></span><span class="a" style="left:13.5px;top:18px">${both(i, 30)}</span>`, (b, v) => { b.children[0].style.transform = `scale(${mix(1, .98, v)})`; const r = b.children[1]; r.style.opacity = win(v, .3, 1); r.style.transform = `scale(${calm ? 1 : mix(.9, 1, v)})`; lit(b.children[2].firstChild, v); b.style.color = grey(.50); }) },
+
+  { id: 'keypad', name: 'Keypad', from: 'Game: big bare numbers and one round key.', label: 'card', card: [231, 452], make: ({ S, hit }) => { const k = el('a', 'left:0;top:709px;width:58px;height:58px;border-radius:50%;background:var(--control)'); S.append(k);
+    const d = places(S, hit, 709, 58, 58, 22, 68.25, i => `<span class="a" style="left:13px;top:13px">${mono(i, 32)}</span>`, (b, v) => { b.style.color = grey(mix(.50, .88, v)); b.firstChild.style.transform = `scale(${mix(1, .82, v)})`; }); return s => { d(s); k.style.transform = `translateX(${22 + 68.25 * dot(s, [0, 1, 2, 3, 4])}px)`; }; } },
+
+  { id: 'shelf', name: 'Shelf', from: 'Difficulty: a mark, a name and a corner sign on each tile.', card: [231, 424], make: ({ S, hit, W }) => { const n = count(W);
+    return strip(S, hit, { x: 0, y: 675, vw: 375, h: 92, inset: 24, gap: 8, r: 20, fill: 'transparent', on: () => 124, off: () => 124, html: i => `<span class="a" style="inset:0;border-radius:20px;background:rgb(27,27,27)"></span><span class="a" style="inset:0;border-radius:20px;background:rgb(56,56,56)"></span><span class="a" style="left:16px;top:16px">${both(i, 24)}</span><span class="a t" style="right:16px;top:17px;font-size:16px;line-height:22px">${n[i]}</span><span class="a t" style="left:16px;bottom:14px;font-size:17px;line-height:21px">${NAMES[i]}</span>`,
+      draw: (b, v) => { const c = b.children; c[1].style.opacity = v; lit(c[2].firstChild, v); b.style.color = grey(mix(.40, .88, v)); c[3].style.color = grey(mix(.30, .56, v)); } }); } },
+
+  { id: 'marks', name: 'Chip and marks', from: 'Game header: the level between its two rows of marks.', card: [231, 452], make: ({ S, hit }) => { const w = NAMES.map(n => tw(n, 18) + 32), P = 34;
+    const chip = el('a', 'left:0;top:717px;height:42px;border-radius:13px;background:var(--control)'); S.append(chip); const names = NAMES.map(n => { const e = el('a t', 'left:0;top:717px;line-height:42px;font-size:18px', n); S.append(e); return e; });
+    const it = IDS.map((_, i) => { const b = hit(el('a', 'left:0;top:716px;width:34px;height:44px', `<span class="a" style="left:8px;top:13px">${mono(i, 18)}</span>`, 'button'), i); b.setAttribute('aria-label', NAMES[i]); S.append(b); return b; });
+    /* the whole group is centred, so the chip steps along as you go */
+    const left = i => (375 - w[i] - 4 * P - 16) / 2 + P * i + 8, X = IDS.map((_, i) => left(i));
+    return s => { const x = dot(s, X), v = dot(s, w); chip.style.width = v + 'px'; chip.style.transform = `translateX(${x}px)`; names.forEach((e, i) => show(e, goneBy(s[i]), X[i] + 16 + (calm ? 0 : (x - X[i]) * .5), 0));
+      it.forEach((b, i) => { let px = 0; s.forEach((v, j) => px += v * (i < j ? left(j) - 8 - P * (j - i) : i > j ? left(j) + w[j] + 8 + P * (i - j - 1) : left(j) + w[j] / 2 - 17)); const past = s.slice(i + 1).reduce((a, b) => a + b, 0); show(b, 1 - win(s[i], .05, .5), px, 0, 3); b.style.color = grey(mix(.62, .26, past)); }); }; } },
+
+  { id: 'keys', name: 'Name keys', from: 'Game: the two rows of keys, the open one as the picked square.', card: [231, 428], make: ({ S, hit }) => { const r = [[0, 1, 2], [3, 4]], place = [];
+    r.forEach((row, y) => { const g = 7, w = (327 - g * (row.length - 1)) / row.length; row.forEach((i, x) => place[i] = [24 + (w + g) * x, 676 + y * 53, w]); });
+    const it = NAMES.map((n, i) => { const [x, y, w] = place[i], b = hit(el('a t', `left:${x}px;top:${y}px;width:${w}px;height:46px;border-radius:15px;overflow:hidden;background:rgb(33,33,33);font-size:16px;line-height:46px;text-align:center`, `<span class="a" style="inset:0;background:rgb(92,92,92)"></span><span style="position:relative">${n}</span>`, 'button'), i); S.append(b); return b; });
+    return s => it.forEach((b, i) => { b.firstChild.style.opacity = s[i]; b.style.color = grey(mix(.56, 1, s[i])); }); } },
+
+  { id: 'corners', name: 'Corner keys', from: 'Game: undo in one corner, the hint in the other.', card: [231, 452], make: ({ S, act }) => { [[20, 'l', -1], [299, 'r', 1]].forEach(([x, d, n]) => S.append(act(el('a key', `left:${x}px;top:710px;width:56px;height:56px`, chev(d, 26, 3.2), 'button'), n)));
+    const names = NAMES.map(n => { const e = el('a t', 'left:80px;right:80px;top:710px;line-height:56px;text-align:center;font-size:24px;font-weight:700;letter-spacing:-.2px', n); S.append(e); return e; }); return s => swap(names, s, 24); } },
+
+  { id: 'dots', name: 'Colour dots', from: 'Appearance: the colour dots, the picked one has a ring.', label: 'card', card: [231, 452], make: ({ S, hit }) =>
+    places(S, hit, 715, 46, 46, 60.5, 52, i => `<span class="a" style="inset:3px;border-radius:50%;background:${SOFT[i]}"></span><span class="a" style="inset:0;border-radius:50%;border:3.5px solid ${SOFT[i]}"></span>`, (b, v) => { b.firstChild.style.transform = `scale(${mix(.94, .68, v)})`; b.lastChild.style.opacity = win(v, .25, 1); }) },
+
+  { id: 'board', name: 'Board row', from: 'Game: one row of the board with a square picked.', label: 'card', card: [231, 452], make: ({ S, hit }) => { S.append(el('a', 'left:24px;top:706px;width:327px;height:65px;border-radius:13px;background:rgb(33,33,33);box-shadow:inset 0 0 0 2px var(--ink)')); [1, 2, 3, 4].forEach(k => S.append(el('a', `left:${24 + 65.4 * k - .5}px;top:708px;width:1px;height:61px;background:rgb(58,58,58)`)));
+    const c = el('a', 'left:24px;top:706px;width:65.4px;height:65px;border-radius:9px;background:rgb(92,92,92);box-shadow:inset 0 0 0 3.5px var(--ink)'); S.append(c);
+    const d = places(S, hit, 706, 65.4, 65, 24, 65.4, i => `<span class="a" style="left:19.7px;top:19.5px">${mono(i, 26)}</span>`, (b, v) => { b.style.color = grey(mix(.50, 1, v)); }); return s => { d(s); c.style.transform = `translateX(${65.4 * dot(s, [0, 1, 2, 3, 4])}px)`; }; } },
+
+  { id: 'stats', name: 'Stats line', from: 'Streak: a small label over a big number.', card: [282, 506], make: ({ S, hit, W }) => { const n = count(W), ww = NAMES.map(t => tw(t, 12.5)), gap = (311 - ww.reduce((a, b) => a + b, 0)) / 4, X = ww.map((_, i) => 32 + ww.slice(0, i).reduce((a, b) => a + b + gap, 0));
+    const it = NAMES.map((t, i) => { const b = hit(el('a t', `left:${X[i] - 6}px;top:206px;width:${ww[i] + 12}px;height:58px;padding-left:6px`, `<span class="a" style="top:0;font-size:12.5px;line-height:16px">${t}</span><span class="a" style="top:18px;font-size:30px;line-height:36px;font-weight:700;letter-spacing:-.4px">${n[i]}</span>`, 'button'), i); S.append(b); return b; });
+    return s => it.forEach((b, i) => { b.firstChild.style.color = grey(mix(.36, .74, s[i])); b.lastChild.style.color = grey(mix(.26, .88, s[i])); }); } },
+
+  { id: 'twins', name: 'Twin keys', from: 'Profile: Review and Share, side by side.', label: 'card', card: [231, 452], make: ({ S, act }) => { const k = [[24, prev, -1], [191.5, next, 1]].map(([x, f, d]) => { const b = act(el('a', `left:${x}px;top:710px;width:159.5px;height:56px;border-radius:28px;background:var(--control);color:var(--ink2);overflow:hidden`, IDS.map((_, i) => `<span class="a t" style="inset:0;display:flex;align-items:center;justify-content:center;gap:9px;font-size:17px">${mono(f(i), 19)}${NAMES[f(i)]}</span>`).join(''), 'button'), d); S.append(b); return b; });
+    return s => k.forEach(b => swap([...b.children], s, 16)); } },
+
+  { id: 'medals', name: 'Badges', from: 'Achievements: six-sided badges with a number and a name.', card: [231, 430], make: ({ S, hit, W }) => { const n = count(W), hex = (c, css) => `<svg class="a" style="left:0;top:0;${css}" width="60" height="66" viewBox="0 0 60 66"><path d="M30 6 53 18.5v29L30 60 7 47.5v-29Z" fill="${c}" stroke="${c}" stroke-width="11" stroke-linejoin="round"/></svg>`;
+    return places(S, hit, 676, 60, 96, 22, 67.75, i => `${hex('rgb(38,38,38)', '')}${hex(SOLID[i], '')}<span class="a t" style="left:0;right:0;top:0;text-align:center;font-size:25px;line-height:66px;font-weight:800">${n[i]}</span><span class="a t" style="left:-8px;right:-8px;top:75px;text-align:center;font-size:12px;line-height:16px">${NAMES[i]}</span>`, (b, v) => { const c = b.children; c[1].style.opacity = v; c[2].style.color = grey(mix(.42, 1, v)); c[3].style.color = grey(mix(.36, .88, v)); }); } },
+
+  { id: 'wheel', name: 'Ghost lines', from: 'Home: “Sunday” faint above “December 20”.', card: [231, 424], make: ({ S, hit }) => { const v = el('a', 'left:0;top:666px;width:375px;height:118px;-webkit-mask:linear-gradient(transparent,#000 42%,#000 60%,transparent);mask:linear-gradient(transparent,#000 42%,#000 60%,transparent)'); S.append(v);
+    const it = NAMES.map((n, i) => { const b = hit(el('a t b7', 'left:32px;top:41px;font-size:30px;letter-spacing:-.4px;line-height:36px;transform-origin:0 50%', n, 'button'), i); v.append(b); return b; });
+    return s => { const D = IDS.map((_, i) => IDS.map((_, j) => { let d = i - j; if (d > 2) d -= 5; if (d < -2) d += 5; return d; })), rel = D.map(d => dot(s, d)), near = D.map(d => dot(s, d.map(v => Math.abs(v) < 2 ? 1 : 0))); it.forEach((b, i) => { b.style.transform = `translateY(${rel[i] * 37}px)`; b.style.color = grey(mix(.24, .88, goneBy(1 - Math.min(1, Math.abs(rel[i])), .2))); b.style.opacity = near[i] * (1 - win(Math.abs(rel[i]), 1.2, 1.8)); }); }; } },
+
+  { id: 'list', name: 'One key', from: 'Difficulty: the list of levels, folded into one key.', card: [231, 452], make: ({ S, hit, toggle }) => { const w = NAMES.map(n => 20 + 21 + 9 + tw(n, 19) + 10 + 20 + 16);
+    const k = toggle(el('a', 'top:710px;height:56px;border-radius:28px;background:var(--control);overflow:hidden', NAMES.map((n, i) => `<span class="a t" style="left:20px;top:0;height:56px;display:flex;align-items:center;gap:9px;font-size:19px">${mono(i, 21)}${n}</span>`).join('') + `<span class="a" style="right:14px;top:18px;color:var(--ink3)">${chev('ud', 20, 3)}</span>`, 'button')); S.append(k);
+    const fog = toggle(el('a', 'inset:0;background:rgba(15,15,15,.7);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);z-index:5')), box = el('a', 'left:24px;top:434px;width:327px;height:332px;z-index:6;transform-origin:50% 100%'); S.append(fog, box);
+    const it = NAMES.map((n, i) => { const b = hit(el('a t', `left:0;top:${i * 67}px;width:327px;height:61px;border-radius:17px;background:var(--control);overflow:hidden;font-size:20px`, `<span class="a" style="inset:0;background:${SOLID[i]}"></span><span class="a" style="left:22px;top:0;height:61px;display:flex;align-items:center;gap:13px">${mono(i, 21)}${n}</span><span class="a" style="right:20px;top:19.5px;width:22px;height:22px;border-radius:50%;background:#fff;color:${SOLID[i]};"><span class="a" style="left:-4px;top:-4px">${sym('s-check', 30)}</span></span>`, 'button'), i); box.append(b); return b; });
+    return (s, u) => { const v = dot(s, w); k.style.width = v + 'px'; k.style.left = 187.5 - v / 2 + 'px'; swap([...k.children].slice(0, 5), s, 14); fog.style.opacity = u; fog.style.pointerEvents = u > .5 ? 'auto' : 'none'; show(box, sm(win(u, .1, .9)), 0, 0, 4); box.style.transform = `scale(${calm ? 1 : mix(.93, 1, u)})`;
+      it.forEach((b, i) => { b.children[0].style.opacity = s[i]; b.children[2].style.opacity = s[i]; b.style.color = grey(mix(.56, 1, s[i])); }); }; } },
+
+  { id: 'count', name: 'Count line', from: 'Streak: the month on the left, “0/31” on the right.', card: [231, 452], make: ({ S, act }) => { const names = NAMES.map(n => el('a t', 'left:32px;top:718px;font-size:28px;line-height:40px;font-weight:700;letter-spacing:-.3px', n)), nums = NAMES.map((_, i) => el('a t', `right:${32 + tw('/5', 28, 700)}px;top:718px;font-size:28px;line-height:40px;font-weight:700`, i + 1)); S.append(...names, ...nums, el('a t', 'right:32px;top:718px;font-size:28px;line-height:40px;font-weight:700;color:var(--ink5)', '/5'), act(el('a', 'left:0;top:700px;width:187px;height:80px', '', 'button'), -1), act(el('a', 'left:188px;top:700px;width:187px;height:80px', '', 'button'), 1));
+    return s => { swap(names, s, 24); const pos = dot(s, [0, 1, 2, 3, 4]); nums.forEach((e, i) => show(e, goneBy(s[i]), 0, calm ? 0 : cl(i - pos, -1, 1) * 14)); }; } },
+];
+
+/* ---- the phone ---- */
+class Phone {
+  constructor(host, L, act) {
+    const W = WORDS[opt.word], S = this.S = el('scr'); this.L = L; host.append(S);
+    [['s-x', 22, 'Close'], ['s-ask', 207, 'Ask AI'], ['s-save', 259, 'Save'], ['s-edit', 311, 'Edit']].forEach(([g, x, n]) => { const b = el('key', `left:${x}px;top:54px;width:44px;height:44px`, sym(g, 36), 'button'); b.setAttribute('aria-label', n); S.append(b); });
+    const word = el('word', `transform:scale(${W.k})`, W.w); S.append(word); const spk = el('', `left:${32 + word.offsetWidth * W.k + 14}px;top:128px;width:40px;height:40px;color:var(--ink3)`, sym('s-speaker', 40), 'button'); spk.setAttribute('aria-label', 'Say the word'); spk.onclick = () => { try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(W.w)); } catch {} }; S.append(spk);
+    const card = this.card = surface(24, L.card[0], 327, L.card[1]); this.panes = contents(W, L.label); this.panes.forEach(p => card.append(p)); S.append(card);
+    const on = f => (e, v) => { e.addEventListener('click', ev => { ev.stopPropagation(); if (!this.dragged) f(v); }); return e; };
+    this.tabs = L.make({ S, card, W, hit: on(i => act.sec(i)), act: on(d => act.step(d)), toggle: on(() => act.list()) });
+    S.append(el('status', `background-image:url(${IMG.status})`));
+  }
+  draw({ s, u }) { const pos = dot(s, [0, 1, 2, 3, 4]); this.panes.forEach((p, i) => show(p, goneBy(s[i]), calm ? 0 : cl(i - pos, -1, 1) * 40)); this.tabs(s, u); }
+}
+
+/* ---- one clock; the tour and your own taps are both events on it ---- */
+const MOVE = .42, OPEN = .36;
+let T, marks, end, clock = 0, playing = false, own = false, phone, last = 0, start0 = 2;
+const reset = i => { T = { u: new Track(0), s: IDS.map((_, k) => new Track(k === i ? 1 : 0)) }; marks = []; };
+const cur = () => ({ u: T.u.at(clock), s: T.s.map(t => t.at(clock)) });
+const goal = (tr, t = clock) => { let to = tr.x0; for (const e of tr.ev) if (e.t <= t) to = e.to; return to; }, now = (t = clock) => T.s.findIndex(x => goal(x, t) > .5);
+const go = (t, i) => { marks = marks.filter(x => x.t < t); T.s.forEach((x, k) => x.go(t, k === i ? 1 : 0, MOVE)); T.u.go(t, 0, OPEN); marks.push({ t, name: NAMES[i] }); };
+function tour(i = 2) { own = false; reset(0); const list = LOOKS[at].id === 'list'; [1, 2, 3, 4, 0].forEach((k, n) => { const t = 1 + n * 1.4; if (list) T.u.go(t - .7, 1, OPEN); go(t, k); }); end = 8; const m = marks.find(x => x.name === NAMES[i]); clock = i ? m.t + (list ? 1.35 : .69) : 0; }
+function mine(f) { if (!own) { own = true; } f(clock); end = clock + 1; playing = true; last = 0; ui(); }
+const act = { sec: i => mine(t => go(t, i)), step: d => act.sec((now() + d + 5) % 5), list: () => { const to = goal(T.u) > .5 ? 0 : 1; mine(t => T.u.go(t, to, OPEN)); } };
+/* swipe on the card: the next section follows the finger */
+function drags(S) {
+  let d = null; S.onpointerdown = e => { phone.dragged = false; d = { x: e.clientX, y: e.clientY, id: e.pointerId, k: S.getBoundingClientRect().width / 375, axis: 0, log: [], from: now() }; };
+  S.onpointermove = e => { if (!d || e.pointerId !== d.id) return; const dx = (e.clientX - d.x) / d.k, dy = (e.clientY - d.y) / d.k; if (!d.axis && Math.hypot(dx, dy) > 8) { d.axis = Math.abs(dx) > Math.abs(dy) && goal(T.u) < .5 ? 'x' : 'no'; S.setPointerCapture(e.pointerId); phone.dragged = true; }
+    if (d.axis !== 'x') return; own = true; d.log.push([performance.now(), dx]); if (d.log.length > 5) d.log.shift(); let p = cl(-dx / 200, -1, 1), to = d.from + Math.sign(p); if (to < 0 || to > 4) { p *= .25; to = (to + 5) % 5; } p = Math.abs(p); marks = marks.filter(x => x.t < clock);
+    T.s.forEach((x, k) => { const v = k === d.from ? 1 - p : k === to ? p : 0; x.go(clock, v, .05, v); }); end = clock + 1; playing = true; last ||= performance.now(); };
+  S.onpointerup = S.onpointercancel = () => { if (d && d.axis === 'x') { const [a, b] = [d.log[0], d.log.at(-1)], v = b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) * 1000 : 0, far = b[1] + v * .15; mine(t => go(t, cl(d.from + (far < -70 ? 1 : far > 70 ? -1 : 0), 0, 4))); } d = null; };
+}
+
+/* ---- page ---- */
+const $ = i => document.getElementById(i), KEY = 'word-page-tabs-1', FACES = ['😡', '👎', '😐', '👍', '😍'];
+let votes = {}; try { votes = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
+const vote = id => votes[id] ??= {}, keep = () => { try { localStorage.setItem(KEY, JSON.stringify(votes)); } catch {} };
+/* reduced motion: nothing travels, the page fades from one section to the other */
+function still(c) { const i = now(); c.s = one(i); c.u = Math.round(c.u); return c; }
+function draw() { calm = opt.calm === 'on'; const c = cur(), i = now(); if (calm) { const t = [...T.s[i].ev].reverse().find(e => e.t <= clock)?.t ?? -9; phone.S.style.setProperty('--f', 0); phone.panes[i].getAnimations().forEach(a => a.cancel()); still(c); phone.draw(c); const p = win(clock - t, 0, .2); phone.panes[i].style.opacity = p; } else phone.draw(c);
+  $('range').value = clock; $('time').textContent = clock.toFixed(2); $('at').textContent = NAMES[i]; }
+function tick(n) { if (playing && phone) { if (last) clock += (n - last) / 1000 * +opt.speed; last = n; if (clock >= end) { if (own) { clock = end; playing = false; } else clock = 0; ui(); } draw(); } else last = 0; requestAnimationFrame(tick); }
+function ui() { $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('range').max = end; const k = marks.map(x => x.t).join() + end; if ($('marks').dataset.k !== k) { $('marks').dataset.k = k; $('marks').innerHTML = marks.map(x => `<i style="left:${x.t / end * 100}%"></i>`).join(''); } }
+function rated() { const v = votes[LOOKS[at].id] || {}, r = $('rates'); r.className = 'rates' + (v.r != null ? ' has' : ''); [...r.children].forEach((b, i) => b.setAttribute('aria-pressed', v.r === i)); $('note').value = v.n || ''; }
+function fit() { const h = window.__H || innerHeight; css.setProperty('--h', h + 'px'); css.setProperty('--k', Math.min(1, (h - 40) / 812, (innerWidth - 32) / 375)); }
+function start() {
+  fit(); const L = LOOKS[at], st = $('stage'); st.innerHTML = ''; $('main').className = all ? 'all' : ''; st.className = all ? 'wall' : 'pw'; $('wallBtn').textContent = all ? 'One look' : `All ${LOOKS.length}`; $('scrub').hidden = $('rates').hidden = $('note').hidden = all; $('scrub').style.display = $('rates').style.display = $('note').style.display = all ? 'none' : '';
+  $('count').textContent = all ? `${LOOKS.length} looks` : `${at + 1} / ${LOOKS.length}`; $('h').textContent = all ? 'All looks' : L.name; $('from').textContent = all ? 'Tap one to open it.' : L.from; $('pic').hidden = all || !REF[L.id]; if (REF[L.id]) $('ref').src = REF[L.id];
+  document.querySelectorAll('.seg[data-k] button').forEach(b => b.setAttribute('aria-pressed', opt[b.parentNode.dataset.k] === b.dataset.v)); phone = null; playing = false;
+  if (all) { const none = { sec() {}, step() {}, list() {} }; calm = false; LOOKS.forEach((L, i) => { const f = el('', '', `<figcaption><span>${i + 1}</span>${L.name}<em>${FACES[votes[L.id]?.r] || ''}</em></figcaption><div class="pw"></div>`, 'figure'); f.onclick = () => { at = i; all = false; start(); scrollTo(0, 0); }; st.append(f); new Phone(f.lastChild, L, none).draw({ s: one(start0), u: 1 }); }); return; }
+  tour(start0); if (q.has('t')) clock = +q.get('t'); phone = new Phone(st, L, act); drags(phone.S); last = 0; rated(); ui(); draw();
+}
+const move = d => { if (all) return; start0 = now(); at = (at + d + LOOKS.length) % LOOKS.length; start(); };
+const text = () => ['Word page, tab looks (p8.html)', ...LOOKS.map((L, i) => { const v = votes[L.id]; return v && (v.r != null || v.n) ? `${i + 1} ${L.name}: ${FACES[v.r] ?? ''}${v.n ? ' ' + v.n : ''}` : null; }).filter(Boolean)].join('\n');
+$('prev').onclick = () => move(-1); $('next').onclick = () => move(1); $('wallBtn').onclick = () => { all = !all; start(); };
+FACES.forEach((f, i) => { const b = el('', '', f, 'button'); b.setAttribute('aria-label', ['Hate', 'No', 'Not sure', 'Good', 'Love'][i]); b.onclick = () => { const v = vote(LOOKS[at].id); v.r = v.r === i ? undefined : i; keep(); rated(); }; $('rates').append(b); });
+$('note').oninput = e => { vote(LOOKS[at].id).n = e.target.value; keep(); };
+$('copy').onclick = async () => { const t = text(), o = $('out'), b = $('copy'); let ok = false; o.value = t; try { await navigator.clipboard.writeText(t); ok = true; } catch { o.hidden = false; o.select(); try { ok = document.execCommand('copy'); } catch {} } o.hidden = ok; b.textContent = ok ? 'Copied' : 'Copy the text below'; setTimeout(() => b.textContent = 'Copy my response', 1800); };
+const SEG = { speed: [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']], word: [['short', 'Aplomb'], ['long', 'Perspicacious']], calm: [['off', 'Full motion'], ['on', 'Reduced']] };
+document.querySelectorAll('.seg[data-k]').forEach(s => SEG[s.dataset.k].forEach(([v, n]) => { const b = el('', '', n, 'button'); b.dataset.v = v; b.onclick = () => { opt[s.dataset.k] = v; start0 = all ? start0 : now(); start(); }; s.append(b); }));
+$('play').onclick = () => { if (own && !playing) { tour(now()); } playing = !playing; last = 0; ui(); draw(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; draw(); ui(); };
+$('moreBtn').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); };
+addEventListener('resize', fit);
+addEventListener('keydown', e => { if (e.target.id === 'note' || e.target.id === 'out' || e.target.id === 'range') return; if (e.key === 'ArrowLeft') move(-1); if (e.key === 'ArrowRight') move(1); if ('12345'.includes(e.key) && !all) $('rates').children[+e.key - 1].click(); if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+window.__P = { cur, act, now, LOOKS, get clock() { return clock; }, get playing() { return playing; }, get end() { return end; }, show: i => { at = i; all = false; start(); }, text };
+at = cl(+(q.get('n') || 1) - 1, 0, LOOKS.length - 1); start0 = q.has('s') ? +q.get('s') : 2; start(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>

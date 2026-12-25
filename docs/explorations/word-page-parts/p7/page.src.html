@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page: the whole page</title>
+<style>
+:root { color-scheme: dark; --page: rgb(15,15,15); --card: rgb(33,33,33); --control: rgb(46,46,46); --cc: rgb(61,61,61);
+  --ink: rgb(224,224,224); --ink2: rgb(189,189,189); --ink3: rgb(143,143,143); --ink4: rgb(102,102,102); --ink5: rgb(66,66,66); }
+* { box-sizing: border-box; }
+html { background: #0a0a0a; }
+body { margin: 0; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 264px auto; gap: 56px; justify-content: center; align-items: center; min-height: var(--h, 100vh); padding: 24px; }
+main.all { grid-template-columns: 264px minmax(0, 1fr); align-items: start; }
+.panel { display: grid; gap: 28px; }
+.all .panel { position: sticky; top: 24px; }
+.panel h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.3px; }
+.panel p { margin: 10px 0 0; font-size: 15px; line-height: 21px; color: var(--ink3); min-height: 42px; }
+.seg { display: flex; gap: 6px; }
+.seg button { font: inherit; font-size: 14px; font-weight: 600; flex: 1; height: 40px; border: 0; border-radius: 20px; padding: 0 14px; background: rgb(28,28,28); color: var(--ink2); cursor: pointer; white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--ink3); outline-offset: 3px; }
+.scrub { display: grid; gap: 12px; }
+.scrub .row { display: flex; align-items: center; gap: 12px; }
+#play { width: 44px; height: 44px; flex: none; border: 0; padding: 0; border-radius: 50%; background: rgb(28,28,28); color: var(--ink); cursor: pointer; }
+.rail { position: relative; flex: 1; height: 44px; }
+#range { width: 100%; margin: 0; height: 44px; accent-color: var(--ink); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; }
+#marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--ink4); }
+#now { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.plain { font: inherit; font-size: 14px; color: var(--ink3); background: none; border: 0; padding: 8px 0; cursor: pointer; text-align: left; }
+#more { display: grid; gap: 10px; margin-top: 8px; }
+#more[hidden] { display: none; }
+.pw { position: relative; width: calc(375px * var(--k, 1)); height: calc(812px * var(--k, 1)); }
+.pw .scr { transform: scale(var(--k, 1)); }
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(262px, 1fr)); gap: 32px 20px; --k: .7; }
+.wall figure { margin: 0; } .wall figcaption { font-size: 13px; color: var(--ink3); margin: 0 0 10px 16px; }
+
+@media (max-width: 960px) { main.all { grid-template-columns: minmax(0, 1fr); gap: 32px; } .all .panel { position: static; max-width: 360px; } }
+@media (max-width: 660px) { main { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 28px; } .panel { width: 100%; max-width: 375px; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; transform-origin: 0 0; background: var(--page); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; touch-action: none; }
+.scr > *, .a { position: absolute; }
+.scr button { font: inherit; border: 0; padding: 0; color: inherit; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: left; }
+.status { left: 0; top: 0; width: 375px; height: 44px; background: center / 100% no-repeat; z-index: 60; opacity: .92; }
+.g { display: block; width: 36px; height: 36px; background: currentColor; -webkit-mask: var(--m) center / 100% no-repeat; mask: var(--m) center / 100% no-repeat; flex: none; }
+.key { display: grid; place-items: center; border-radius: 50%; background: var(--control); color: var(--ink); }
+.scr .key { position: absolute; background: var(--control); display: grid; }
+.scr .key.white { background: var(--ink); color: var(--page); }
+.ttl { left: 0; right: 0; top: 52px; text-align: center; font-size: 24px; font-weight: 700; line-height: 48px; }
+.surf { position: absolute; overflow: hidden; border-radius: 28px; background: var(--card); }
+.surf > .mat { position: absolute; inset: 0; border-radius: inherit; background: var(--grain) 0 0 / 128px 128px; }
+.surf > .mat::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: linear-gradient(135deg, rgba(255,255,255,.08), rgba(255,255,255,0) 40%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.light, .even { position: absolute; inset: 0; } .even { background: rgba(255,255,255,.032); opacity: 0; }
+.w { color: #fff; font-size: 44px; font-weight: 800; letter-spacing: -1.1px; line-height: 52px; white-space: nowrap; transform-origin: 0 0; }
+.d { font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 36px; color: var(--ink3); transform-origin: 0 0; }
+.d em, .e em, .o em { font-style: normal; color: var(--ink); }
+.e { font-size: 20px; font-weight: 600; letter-spacing: -.1px; line-height: 26px; color: var(--ink3); }
+.list { display: grid; }
+.list button { display: flex; align-items: center; justify-content: space-between; height: 46px; font-size: 30px; font-weight: 600; letter-spacing: -.3px; color: var(--ink3); width: 100%; }
+.list .on { color: var(--ink); }
+.tick { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: var(--ink4); flex: none; }
+.on .tick { background: var(--ink); color: var(--card); }
+.tick .g { width: 32px; height: 32px; margin: -4px; }
+.sr { font-size: 15px; font-weight: 600; color: var(--ink4); }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pills button { height: 40px; border-radius: 20px; padding: 0 16px; font-size: 18px; font-weight: 600; background: var(--cc); color: var(--ink2); }
+.dots { display: flex; }
+.dots button { padding: 0 7px; height: 22px; display: grid; place-items: center; position: relative; }
+.dots button::after { content: ""; position: absolute; inset: -11px 0; }
+.dots i { display: block; height: 7px; border-radius: 4px; background: var(--ink5); }
+.heart { width: 44px; height: 44px; background: center / 100% no-repeat; }
+.mo { display: block; position: relative; flex: none; }
+.mo i { position: absolute; inset: 0; background: center / 100% no-repeat; }
+.lb { font-size: 20px; font-weight: 700; letter-spacing: -.2px; color: var(--ink2); white-space: nowrap; }
+.ct { font-size: 18px; font-weight: 600; color: var(--ink4); font-variant-numeric: tabular-nums; }
+.tile { position: absolute; background: var(--control); border-radius: 34px; overflow: hidden; }
+</style>
+</head>
+<body>
+<main id="main">
+  <div class="panel">
+    <div><h1 id="h"></h1><p id="say"></p></div>
+    <div class="seg" data-k="dir"></div>
+    <div class="scrub" id="scrub">
+      <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div id="now"><span id="at"></span><output id="time"></output></div>
+      <div class="seg" data-k="speed"></div>
+    </div>
+    <div class="seg" data-k="view"></div>
+    <div><button class="plain" id="moreBtn" aria-expanded="false">More</button><div id="more" hidden><div class="seg" data-k="word"></div><div class="seg" data-k="calm"></div></div></div>
+  </div>
+  <div id="stage"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const css = document.documentElement.style; css.setProperty('--grain', `url(${IMG.grain})`);
+const q = new URLSearchParams(window.__Q ?? location.search);
+
+/* ---- sample words: every text here is written for the mock ---- */
+const WORDS = {
+  short: { w: 'Aplomb', k: 1, defs: ['Self-confidence; poise; composure.', 'The precision of an accomplished dancer.'],
+    uses: ['She answered every question with *aplomb*.', 'He held the last balance with perfect *aplomb*.'],
+    syn: [['Poise', 1], ['Composure'], ['Assurance'], ['Equanimity', 1], ['Confidence']], ant: [['Awkwardness'], ['Timidity', 1], ['Self-doubt'], ['Diffidence']],
+    from: 'French *à plomb*: straight down, like a lead weight on a line.', root: 'À plomb', rootText: 'French: straight down, like a lead weight on a line.', rel: ['Plumb', 'Plummet', 'Plunge'] },
+  long: { w: 'Perspicacious', k: .795, defs: ['Of acute discernment; having keen insight; mentally perceptive.'],
+    uses: ['One *perspicacious* juror noticed the missing hour.'],
+    syn: [['Astute', 1], ['Discerning'], ['Perceptive'], ['Shrewd'], ['Insightful']], ant: [['Obtuse', 1], ['Dense'], ['Oblivious']],
+    from: 'Latin *perspicere*: to look through something and see it clearly.', root: 'Perspicere', rootText: 'Latin: to look through something and see it clearly.', rel: ['Perspective', 'Conspicuous', 'Inspect'] },
+};
+const SECS = [['def', 'Definition'], ['syn', 'Synonyms'], ['ant', 'Antonyms'], ['ori', 'Origin']];
+const DIRS = {
+  rows: ['Rows', 'The card lifts. The pile behind it is the rest of the word.'],
+  tabs: ['Tabs', 'The card stays still. The bottom keys become the sections.'],
+  board: ['Board', 'The card grows into the page. Everything is on it at once.'],
+};
+const opt = { dir: q.get('dir') || 'rows', word: q.get('word') || 'short', calm: q.get('calm') || 'off', speed: q.get('speed') || '1', view: q.get('view') || 'live' };
+
+/* ---- maths ---- */
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, win = (x, a, b) => cl((x - a) / (b - a)), sm = x => x * x * (3 - 2 * x);
+const rich = s => s.replace(/\*(.+?)\*/g, '<em>$1</em>');
+/* a value that springs to a target, never overshoots, keeps its speed when interrupted, and can be rebuilt at any time */
+class Track {
+  constructor(x) { this.x0 = x; this.ev = []; }
+  at(t) { let x = this.x0, v = 0, to = x, from = -1e3, w = 12; for (const e of this.ev) { if (e.t > t) break; [x, v] = run(x, v, to, w, e.t - from); if (e.x != null) { x = e.x; v = e.v || 0; } to = e.to; w = 2 * Math.PI / e.r; from = e.t; } return run(x, v, to, w, t - from); }
+  go(t, to, r, x, v) { this.ev = this.ev.filter(e => e.t < t); this.ev.push({ t, to, r, x, v }); }
+}
+function run(x, v, to, w, t) { const a = x - to, b = v + w * a, e = Math.exp(-w * t); return [to + (a + b * t) * e, (b - w * (a + b * t)) * e]; }
+
+/* ---- the phone ---- */
+const el = (cls, css = '', html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.style.cssText = css; e.innerHTML = html; return e; };
+const sym = n => `<i class="g" style="--m:url(${IMG[n]})"></i>`;
+const motif = (n, s) => `<span class="mo" style="width:${s}px;height:${s}px"><i class="gh" style="background:currentColor;-webkit-mask:url(${IMG['g-' + n]}) center/100%;mask:url(${IMG['g-' + n]}) center/100%"></i><i class="co" style="background-image:url(${IMG['m-' + n]})"></i></span>`;
+const CARDS = '<svg width="42" height="42" viewBox="0 0 36 36" fill="currentColor"><rect x="9.15" y="6.95" width="14.2" height="17.6" rx="3.3" transform="rotate(-9.5 16.25 15.75)"/><rect x="13.6" y="11.05" width="14.2" height="17.6" rx="3.3" stroke="rgb(46,46,46)" stroke-width="2.9"/><rect x="13.6" y="11.05" width="14.2" height="17.6" rx="3.3"/></svg>';
+const SHUF = '<svg width="48" height="48" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.1 12.75H9.6C12.6 12.75 13.7 15.35 15.65 17.95S18.7 23.15 21.7 23.15H25M7.1 23.15H9.6C12.6 23.15 13.7 20.55 15.65 17.95S18.7 12.75 21.7 12.75H25"/><path fill="currentColor" stroke-width="1.6" d="M24.8 9.15V16.35L29.4 12.75ZM24.8 19.55V26.75L29.4 23.15Z"/></svg>';
+const PLUS = '<svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M18 10.6v14.8M10.6 18h14.8"/></svg>';
+const list = (rows, cls = '') => `<div class="list ${cls}">${rows.map(([w, on]) => `<button class="${on ? 'on' : ''}">${w}<span class="tick">${sym(on ? 's-check' : 's-plus')}</span></button>`).join('')}</div>`;
+const surface = () => { const s = el('surf'); s.innerHTML = '<div class="mat"><div class="light"></div><div class="even"></div></div>'; return s; };
+const LIGHT = Array.from({ length: 9 }, (_, i) => { const t = i / 8, s = 1 - t; return `rgba(255,255,255,${(.05 * s * s * (3 - 2 * s)).toFixed(4)}) ${t * 100}%`; }).join(',');
+function rect(s, x, y, w, h, r = 28, lit = 1) { s.querySelector('.light').style.opacity = lit; s.querySelector('.even').style.opacity = 1 - lit; Object.assign(s.style, { transform: `translate(${x}px,${y}px)`, width: w + 'px', height: h + 'px', borderRadius: r + 'px' }); s.querySelector('.light').style.background = `radial-gradient(circle ${.95 * Math.hypot(w, h)}px at 20% 20%, ${LIGHT})`; }
+/* fade, blur and move together: 0 is gone, 1 is there */
+let calm = false;
+function show(e, p, x = 0, y = 0, s = 1, blur = 6) { p = cl(p); e.style.opacity = p; e.style.visibility = p < .004 ? 'hidden' : 'visible'; e.style.pointerEvents = p > .6 ? '' : 'none'; e.style.filter = p < .995 && !calm && blur ? `blur(${((1 - p) * blur).toFixed(2)}px)` : 'none'; e.style.transform = `translate(${x}px,${y}px)${s !== 1 ? ` scale(${s})` : ''}`; }
+const goneBy = (s, a = .45) => sm(win(s, a, .95));
+
+class Phone {
+  constructor(host, act) {
+    this.act = act; const W = this.W = WORDS[opt.word], S = this.S = el('scr'); host.append(S);
+    const add = (e, to = S) => (to.append(e), e), hit = (e, f) => { e.onclick = ev => { ev.stopPropagation(); f(); }; return e; };
+    this.pile = [1, 0].map(() => add(el('surf')));
+    this.dt = add(el('a', 'inset:0 0 auto 0;height:110px', `<div class="key" style="left:20px;top:52px;width:48px;height:48px">${`<i class="g" style="--m:url(${IMG.ellipsis})"></i>`}</div><div class="a ttl">All words</div><div class="key white" style="left:307px;top:52px;width:48px;height:48px">${PLUS}</div>`));
+    this.db = add(el('a', 'left:0;top:0', `<div class="key" style="left:20px;top:710px;width:56px;height:56px">${CARDS}</div><div class="key" style="left:299px;top:710px;width:56px;height:56px"><i class="g" style="width:42px;height:42px;--m:url(${IMG.dumbbell})"></i></div>`));
+    this.shuf = add(el('key', 'left:0;top:706px;height:64px', `<span class="a">${SHUF}</span>`)); 
+    this.build(add, hit);
+    this.pt = add(el('a', 'inset:0 0 auto 0;height:110px;z-index:50;pointer-events:none'));
+    [['s-x', 22, 'Close'], ['s-ask', 227, 'Ask AI'], ['s-save', 279, 'Save'], ['s-edit', 331, 'Edit']].forEach(([g, x, n], i) => { const b = el('key', `left:${i ? x - 20 : 22}px;top:54px;width:44px;height:44px;pointer-events:auto`, sym(g), 'button'); b.setAttribute('aria-label', n); if (!i) hit(b, () => act.close()); this.pt.append(b); });
+    add(el('status', `background-image:url(${IMG.status})`));
+  }
+  meanings(host, w, both) { /* definition and its example, one meaning at a time */
+    return this.W.defs.map((d, k) => { const g = el('a', `left:0;top:0;width:${w}px`), D = el('d', `font-size:${Math.max(22, 30 * this.W.k)}px;line-height:${Math.max(22, 30 * this.W.k) * 1.2}px`, d), E = el('e', 'margin-top:22px', rich(this.W.uses[k])); g.append(D, E); host.append(g); return { g, D, E }; });
+  }
+  dots(host) { const d = el('a dots'); if (this.W.defs.length > 1) this.W.defs.forEach((_, k) => { const b = el('', '', '<i></i>', 'button'); b.setAttribute('aria-label', 'Meaning ' + (k + 1)); b.onclick = e => { e.stopPropagation(); this.act.mean(k); }; d.append(b); }); host.append(d); return d; }
+  drawMeanings(o, m, hide = 1) {
+    this.mean.forEach((g, k) => { const near = 1 - Math.min(1, Math.abs(k - m)), p = goneBy(near); show(g.g, p * hide, calm ? 0 : cl(k - m, -1, 1) * 40, 0); show(g.E, sm(win(o, .4, .95)), 0, calm ? 0 : (1 - win(o, .2, 1)) * 10); });
+    [...this.dot.children].forEach((b, k) => { const p = 1 - Math.min(1, Math.abs(k - m)); b.firstChild.style.width = mix(7, 22, p) + 'px'; b.firstChild.style.background = p > .5 ? 'var(--ink)' : 'var(--ink5)'; });
+  }
+  chrome(o, foot = true) {
+    show(this.dt, 1 - sm(win(o, 0, .4))); show(this.pt, sm(win(o, .4, .9))); this.pt.style.pointerEvents = 'none';
+    [...this.pt.children].forEach(b => b.style.pointerEvents = o > .6 ? 'auto' : 'none');
+    show(this.db, 1 - sm(win(o, 0, .4))); if (foot) { const s = this.shuf; s.style.width = '128px'; s.style.borderRadius = '32px'; show(s, 1 - sm(win(o, 0, .4)), 123.5, 0); }
+  }
+}
+
+/* one card open, the others wait as rows */
+class Rows extends Phone {
+  build(add, hit) {
+    const W = this.W; this.cards = SECS.map(([id, name], i) => {
+      const c = surface(); c.style.zIndex = 20 - i; add(c); c.dataset.sec = i;
+      if (i) { const n = i < 3 ? W[id].length : ''; c.head = el('a', 'left:32px;right:32px;top:0;height:60px;display:flex;align-items:center;gap:12px', `${motif(id, 26)}<span class="lb">${name}</span><span class="ct" style="margin-left:auto">${n}</span>`);
+        c.body = el('a', 'left:32px;width:263px;top:96px', i < 3 ? list(W[id]) : `<div class="d o">${rich(W.from)}</div><div class="pills" style="margin-top:32px">${W.rel.map(r => `<button>${r}</button>`).join('')}</div>`); c.append(c.body, c.head); }
+      hit(c, () => this.act.tapCard(i)); return c; });
+    const c = this.cards[0]; this.box = el('a', 'left:32px;top:104.5px;width:263px'); this.mean = this.meanings(this.box, 263); this.word = el('a w', '', W.w); this.word.style.left = '32px';
+    this.spk = el('a', 'width:36px;height:36px;color:var(--ink3)', sym('s-speaker'), 'button'); hit(this.spk, () => this.act.say()); this.heart = el('a heart', `background-image:url(${IMG.heart})`); this.dot = this.dots(c); this.dot.style.left = '25px'; c.append(this.box, this.word, this.spk, this.heart);
+  }
+  draw({ o, s, m }) {
+    const O = 458, C = 60, gap = 8, W = this.W, ps = [[42, 291, 583], [60, 255, 594], [78, 219, 572]]; let y = mix(174, 116, o);
+    this.cards.forEach((c, i) => { const k = s[i], h = mix(C, O, mix(i ? 0 : 1, k, o)); let x = 24, w = 327, yy = y;
+      if (i) { const p = ps[i - 1]; x = mix(p[0], 24, o); w = mix(p[1], 327, o); yy = mix(p[2], y, o); c.style.background = `rgb(${Array(3).fill(Math.round(mix([27, 22, 18][i - 1], 33, o))).join()})`; c.querySelector('.mat').style.opacity = o; }
+      rect(c, x, yy, w, h, 28, mix(i ? 0 : 1, k, o)); y += h + gap;
+      if (i) { const open = goneBy(k, .4); show(c.head, sm(win(o, .55, .98)), 0, mix(0, 18, k)); c.head.lastChild.style.opacity = 1 - win(k, 0, .4); show(c.body, open, 0, calm ? 0 : mix(18, 0, k)); } });
+    const k = mix(1, s[0], o), sc = mix(26 / 44, W.k, k), wy = mix(30 - 26 * sc, 32 + (1 - W.k) * 26, k);
+    this.word.style.transform = `translate(0,${wy}px) scale(${sc})`;
+    show(this.spk, sm(win(o, .4, .95)), mix(263, W.k < 1 ? 261 : 32 + this.ww() + 8, k), mix(12, W.k < 1 ? 390 : 41, k));
+    show(this.box, goneBy(k, .4), 0, 0); this.drawMeanings(o, m); show(this.heart, goneBy(k, .4) * (W.k < 1 ? 0 : 1), 255, 386); show(this.dot, goneBy(k, .4) * win(o, .4, .95), 0, 397);
+    this.pile.forEach(p => p.style.display = 'none'); this.chrome(o);
+  }
+  ww() { return this._w ??= this.word.offsetWidth * this.W.k; }
+}
+
+/* the deck card stays; only what is under the word changes */
+class Tabs extends Phone {
+  build(add, hit) {
+    const W = this.W, c = this.card = surface(); add(c); hit(c, () => this.act.tapCard(-1));
+    this.box = el('a', 'left:32px;top:104.5px;width:263px'); this.mean = this.meanings(this.box, 263); this.word = el('a w', '', W.w); this.word.style.left = '32px';
+    this.body = SECS.slice(1).map(([id], i) => { const b = el('a', 'left:32px;top:100px;width:263px', i < 2 ? list(W[id]) : `<div class="d o" style="margin-top:4.5px">${rich(W.from)}</div><div class="pills" style="margin-top:32px">${W.rel.map(r => `<button>${r}</button>`).join('')}</div>`); c.append(b); return b; });
+    this.spk = el('a', 'width:36px;height:36px;color:var(--ink3)', sym('s-speaker'), 'button'); hit(this.spk, () => this.act.say()); this.heart = el('a heart', `background-image:url(${IMG.heart})`); this.dot = this.dots(c); this.dot.style.left = '25px'; c.append(this.box, this.word, this.spk, this.heart);
+    this.shuf.style.overflow = 'hidden'; this.strip = el('a', 'left:0;top:0;height:100%;width:375px'); this.shuf.append(this.strip);
+    this.names = SECS.map(([id, name]) => { const t = el('a', 'top:0;left:0;height:56px;overflow:hidden', `<span class="mo" style="position:absolute;top:15px;left:0;width:26px;height:26px"><i style="background-image:url(${IMG['m-' + id]})"></i></span><span class="a lb" style="left:56px;top:0;line-height:56px;color:var(--ink);font-size:19px">${name}</span>`); this.strip.append(t); return t; });
+    this.tabs = SECS.map(([id, name], i) => { const t = el('a', `top:710px;left:0;height:56px;z-index:3;display:grid;place-items:center;color:var(--ink4)`, `<i class="gh" style="width:26px;height:26px;background:currentColor;-webkit-mask:url(${IMG['g-' + id]}) center/100%;mask:url(${IMG['g-' + id]}) center/100%"></i>`, 'button'); t.setAttribute('aria-label', name); add(t); hit(t, () => this.act.sec(i)); return t; });
+  }
+  draw({ o, s, m }) {
+    const W = this.W, y = 174; rect(this.card, 24, y, 327, 458); this.word.style.transform = `translate(0,${32 + (1 - W.k) * 26}px) scale(${W.k})`;
+    this.pile.forEach((p, i) => { const [x, w, d] = i ? [42, 291, 11] : [60, 255, 22]; p.style.background = i ? 'rgb(27,27,27)' : 'rgb(22,22,22)'; p.style.cssText += `;transform:translate(${x}px,${y + d * (1 - sm(cl(o)))}px);width:${w}px;height:458px`; });
+    const pos = s.reduce((a, k, i) => a + k * i, 0), k = mix(1, s[0], cl(o)), dx = i => calm ? 0 : cl(i - pos, -1, 1) * 40;
+    show(this.box, goneBy(k), dx(0)); this.drawMeanings(o, m); this.body.forEach((b, i) => show(b, goneBy(s[i + 1]) * win(o, .3, .9), dx(i + 1)));
+    show(this.spk, sm(win(o, .4, .95)), W.k < 1 ? 261 : 32 + this.ww() + 8, W.k < 1 ? 390 : 41);
+    show(this.heart, W.k < 1 ? 0 : goneBy(k), 255, 386); show(this.dot, goneBy(k) * win(o, .4, .95), 0, 397);
+    const ws = this.lw(), open = ws.map(w => 20 + 26 + 10 + w + 22); let x = 20; const xs = [], wd = [];
+    s.forEach((v, i) => { const rest = (335 - s.reduce((a, q, j) => a + q * open[j], 0)) / 3, w = mix(rest, open[i], v); xs.push(x); wd.push(w); x += w; });
+    const px = s.reduce((a, v, i) => a + v * xs[i], 0), pw = s.reduce((a, v, i) => a + v * wd[i], 0);
+    /* the shuffle key slides over and becomes the open tab */
+    const S = this.shuf; S.style.width = mix(128, pw, cl(o)) + 'px'; S.style.height = mix(64, 56, cl(o)) + 'px'; S.style.borderRadius = '32px'; S.style.transform = `translate(${mix(123.5, px, cl(o))}px,${mix(0, 4, cl(o))}px)`; S.firstChild.style.opacity = 1 - win(o, 0, .35); S.firstChild.style.filter = `blur(${win(o, 0, .35) * 5}px)`;
+    this.strip.style.opacity = sm(win(o, .35, .85)); this.strip.style.transform = `translateX(${-px}px)`; this.names.forEach((t, i) => { t.style.width = wd[i] + 'px'; t.style.transform = `translate(${xs[i]}px,${mix(4, 0, cl(o))}px)`; t.children[0].style.transform = `translateX(${mix((wd[i] - 26) / 2, 20, s[i])}px)`; t.children[1].style.opacity = goneBy(s[i], .62); });
+    this.tabs.forEach((t, i) => { t.style.width = wd[i] + 'px'; show(t, sm(win(o, .4, .95)), xs[i]); t.firstChild.style.opacity = 1 - win(s[i], .1, .6); t.firstChild.style.transform = `translateX(${mix(0, 20 - (wd[i] - 26) / 2, s[i])}px)`; });
+    this.chrome(o, false);
+  }
+  ww() { return this._w ??= this.word.offsetWidth * this.W.k; }
+  lw() { return this._l ??= this.names.map(t => t.children[1].offsetWidth); }
+}
+
+/* the card grows into the page and everything is on it */
+class Board extends Phone {
+  build(add, hit) {
+    const W = this.W, c = this.card = surface(); c.style.zIndex = 20; add(c); hit(c, () => this.act.tapCard(-1));
+    this.box = el('a', 'left:0;top:0;width:263px;transform-origin:0 0'); this.mean = this.meanings(this.box, 263); this.word = el('a w', '', W.w); this.word.style.left = '0';
+    this.spk = el('a', 'width:36px;height:36px;color:var(--ink3)', sym('s-speaker'), 'button'); hit(this.spk, () => this.act.say()); this.heart = el('a heart', `background-image:url(${IMG.heart})`); this.dot = this.dots(c); c.append(this.box, this.word, this.spk, this.heart);
+    this.sheet = el('a', 'left:0;top:0;width:375px;height:812px;transform-origin:0 0;pointer-events:none'); c.append(this.sheet);
+    const head = (id, n) => `<div style="display:flex;align-items:center;gap:9px;height:22px">${motif(id, 22)}<span class="lb" style="font-size:16px;color:var(--ink3)">${n}</span></div>`;
+    const words = rows => `<div style="display:grid;margin-top:14px">${rows.map(([w, on]) => `<button style="height:31px;font-size:19.5px;font-weight:700;letter-spacing:-.2px;color:var(--ink${on ? '' : '3'})">${w}</button>`).join('')}</div>`;
+    this.tiles = [[10, 394, 173.5, 232, head('syn', 'Synonyms') + words(W.syn)], [191.5, 394, 173.5, 232, head('ant', 'Antonyms') + words(W.ant)],
+      [10, 634, 355, 168, head('ori', 'Origin') + `<div style="margin-top:12px;font-size:28px;font-weight:800;letter-spacing:-.5px;line-height:34px;color:var(--ink)">${W.root}</div><div class="e" style="font-size:18px;line-height:23px;margin-top:4px;width:290px">${W.rootText}</div>`]].map(([x, y, w, h, html], i) => { const t = el('tile', `left:${x}px;top:${y}px;width:${w}px;height:${h}px;padding:22px`, html); this.sheet.append(t); return t; });
+  }
+  draw({ o, m }) {
+    const W = this.W, p = o, big = 26 / 30; rect(this.card, mix(24, 0, p), mix(174, 0, p), mix(327, 375, p), mix(458, 812, p), mix(28, 46, p));
+    this.word.style.transform = `translate(32px,${mix(32, 114, p) + (1 - W.k) * 26}px) scale(${mix(W.k, W.k * .92, p)})`; this.box.style.transform = `translate(32px,${mix(104.5, 176, p)}px) scale(${mix(1, big, p)})`; this.box.style.width = '263px';
+    this.drawMeanings(o, m); show(this.spk, sm(win(o, .4, .95)), 32 + this.ww() * mix(1, .92, p) + 6, mix(32, 114, p) + 6); show(this.heart, (W.k < 1 ? 0 : 1) * (1 - win(o, 0, .4)), mix(255, 255, p), mix(386, 386, p)); show(this.dot, win(o, .4, .95), 25, 352);
+    this.sheet.style.transform = `scale(${mix(327, 375, p) / 375})`;
+    this.tiles.forEach((t, i) => { const a = .3 + i * .08; show(t, sm(win(o, a, a + .5)), 0, calm ? 0 : (1 - win(o, a - .2, 1)) * 28); });
+    [...this.pt.children].forEach(b => b.style.background = `rgb(${Array(3).fill(Math.round(mix(46, 58, cl(o)))).join()})`); this.pile.forEach((e, i) => { const [x, w, d] = i ? [42, 291, 11] : [60, 255, 22]; e.style.background = i ? 'rgb(27,27,27)' : 'rgb(22,22,22)'; e.style.cssText += `;transform:translate(${x}px,${174 + d}px);width:${w}px;height:458px`; }); this.chrome(o);
+  }
+  ww() { return this._w ??= this.word.offsetWidth * this.W.k; }
+}
+const KIND = { rows: Rows, tabs: Tabs, board: Board };
+
+/* ---- one clock; the tour and your own taps are both events on it ---- */
+const OPEN = .5, CLOSE = .42, MOVE = .42, PAGE = .36;
+let T, marks, end, clock = 0, playing = false, own = false, phone, last = 0;
+const reset = () => { T = { o: new Track(0), m: new Track(0), s: SECS.map((_, i) => new Track(i ? 0 : 1)) }; marks = []; end = 0; };
+const cur = () => ({ o: T.o.at(clock)[0], m: T.m.at(clock)[0], s: T.s.map(t => t.at(clock)[0]) });
+const goal = (tr, t = clock) => { let to = tr.x0; for (const e of tr.ev) if (e.t <= t) to = e.to; return to; };
+const secAt = t => T.s.findIndex(x => goal(x, t) > .5);
+function put(name, t, f) { marks = marks.filter(x => x.t < t); f(t); marks.push({ t, name }); end = t + 1.1; }
+const DO = {
+  open: t => put('Open', t, () => T.o.go(t, 1, OPEN)),
+  close: t => put('Close', t, () => { T.o.go(t, 0, CLOSE); T.m.go(t, 0, PAGE); T.s.forEach((x, k) => x.go(t, k ? 0 : 1, CLOSE)); }),
+  sec: (t, i) => put(SECS[i][1], t, () => { if (!i && T.s[0].at(t)[0] < .3) T.m.go(t, 0, .005); T.s.forEach((x, k) => x.go(t, k === i ? 1 : 0, MOVE)); }),
+  mean: (t, k) => put('Meaning ' + (k + 1), t, () => T.m.go(t, k, PAGE)),
+};
+function tour() {
+  reset(); own = false; let t = .7; DO.open(t); t += 1.7; if (WORDS[opt.word].defs.length > 1) { DO.mean(t, 1); t += 1.5; }
+  if (opt.dir !== 'board') for (const i of [1, 2, 3, 0]) { DO.sec(t, i); t += 1.4; }
+  DO.close(t); end = t + 1.2;
+}
+function mine(f) { own = true; f(clock); playing = true; last = 0; ui(); }
+const isOpen = () => goal(T.o) > .5;
+const act = {
+  close: () => mine(DO.close), sec: i => mine(t => DO.sec(t, i)), mean: k => mine(t => DO.mean(t, k)),
+  tapCard(i) { if (phone.dragged) return; if (!isOpen()) { mine(t => { T.s.forEach((x, k) => x.go(t, k ? 0 : 1, .01)); T.m.go(t, 0, .01); DO.open(t); }); return; }
+    const now = secAt(clock); if (i >= 0 && i !== now) return act.sec(i); const n = WORDS[opt.word].defs.length; if (now === 0 && n > 1) act.mean((goal(T.m) + 1) % n); },
+  say() { try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(WORDS[opt.word].w)); } catch {} },
+};
+/* drag down to close, sideways for the next meaning; the page follows the finger */
+function drags(S) {
+  let d = null; S.onpointerdown = e => { phone.dragged = false; d = { x: e.clientX, y: e.clientY, id: e.pointerId, k: S.getBoundingClientRect().width / 375, axis: 0, log: [] }; };
+  S.onpointermove = e => { if (!d || e.pointerId !== d.id || !isOpen()) return; const dx = (e.clientX - d.x) / d.k, dy = (e.clientY - d.y) / d.k;
+    if (!d.axis && Math.hypot(dx, dy) > 8) { d.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; const n = WORDS[opt.word].defs.length; if (d.axis === 'x' && (secAt(clock) !== 0 || n < 2)) d.axis = 'none'; S.setPointerCapture(e.pointerId); phone.dragged = true; own = true; d.m = goal(T.m); }
+    d.log.push([performance.now(), dx, dy]); if (d.log.length > 5) d.log.shift();
+    if (d.axis === 'y') { const p = 1 - cl(dy / 300, 0, .6) ; T.o.go(clock, p, .05, p); end = clock + 1; playing = true; }
+    if (d.axis === 'x') { const n = WORDS[opt.word].defs.length; let p = d.m - dx / 200; p = p < 0 ? p * .3 : p > n - 1 ? n - 1 + (p - n + 1) * .3 : p; T.m.go(clock, p, .05, p); end = clock + 1; playing = true; } };
+  S.onpointerup = S.onpointercancel = e => { if (!d) return; const [a, b] = [d.log[0], d.log.at(-1)], dt = a && b && b[0] > a[0] ? (b[0] - a[0]) / 1000 : 1, vx = a ? (b[1] - a[1]) / dt : 0, vy = a ? (b[2] - a[2]) / dt : 0;
+    if (d.axis === 'y') { if (b[2] + vy * .15 > 110) mine(DO.close); else { T.o.go(clock, 1, .3); end = clock + 1; playing = true; } }
+    if (d.axis === 'x') { const n = WORDS[opt.word].defs.length, to = cl(Math.round(d.m - (b[1] + vx * .18) / 130), 0, n - 1); mine(t => DO.mean(t, to)); }
+    d = null; };
+}
+
+/* ---- page ---- */
+const $ = i => document.getElementById(i);
+function draw() { calm = opt.calm === 'on'; const c = cur(); if (calm) still(c); phone.draw(c); $('range').value = clock; $('time').textContent = clock.toFixed(2); const now = [...marks].reverse().find(x => x.t <= clock); $('at').textContent = now ? now.name : 'Deck'; }
+/* reduced motion: nothing travels, the screen fades between the two states */
+function still(c) { let dip = 1; const f = v => { const n = Math.round(v); dip = Math.min(dip, 1 - Math.sin(Math.PI * Math.abs(v - n)) ); return n; }; c.o = f(c.o); c.m = f(c.m); c.s = c.s.map(f); if (c.s.reduce((a, b) => a + b, 0) !== 1) c.s = c.s.map((_, i) => i === secAt(clock) ? 1 : 0); phone.S.style.setProperty('--dip', dip); }
+function tick(now) { if (playing) { if (last) clock += (now - last) / 1000 * +opt.speed; last = now; if (clock >= end) { if (own) { clock = Math.min(clock, end); playing = false; } else clock = 0; ui(); } draw(); } else last = 0; requestAnimationFrame(tick); }
+function ui() {
+  $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('range').max = end;
+  const key = marks.map(x => x.t + x.name).join() + end; if ($('marks').dataset.k !== key) { $('marks').dataset.k = key; $('marks').innerHTML = marks.map(x => `<i style="left:${x.t / end * 100}%"></i>`).join(''); }
+}
+const SEG = { dir: Object.entries(DIRS).map(([k, v]) => [k, v[0]]), speed: [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']], view: [['live', 'Live'], ['all', 'Every screen']], word: [['short', 'Aplomb'], ['long', 'Perspicacious']], calm: [['off', 'Full motion'], ['on', 'Reduced']] };
+document.querySelectorAll('.seg').forEach(s => { const k = s.dataset.k; SEG[k].forEach(([v, n]) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { opt[k] = v; k === 'speed' || k === 'calm' ? press() : start(); }; b.dataset.v = v; s.append(b); }); });
+const press = () => { document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', opt[b.parentNode.dataset.k] === b.dataset.v)); phone && draw(); };
+function wall() {
+  const st = $('stage'); st.className = 'wall'; const W = WORDS[opt.word], one = [1, 0, 0, 0], shots = [['Deck', { o: 0, m: 0, s: one }], ...W.defs.map((_, k) => [opt.dir === 'board' ? (k ? 'Second meaning' : 'Page') : k ? 'Second meaning' : 'Definition', { o: 1, m: k, s: one }])];
+  if (opt.dir !== 'board') SECS.slice(1).forEach(([, n], i) => shots.push([n, { o: 1, m: 0, s: one.map((_, k) => k === i + 1 ? 1 : 0) }]));
+  const none = { close() {}, sec() {}, mean() {}, tapCard() {}, say() {} };
+  shots.forEach(([n, c]) => { const f = document.createElement('figure'); f.innerHTML = `<figcaption>${n}</figcaption><div class="pw"></div>`; st.append(f); new KIND[opt.dir](f.lastChild, none).draw(c); });
+}
+function fit() { const h = window.__H || innerHeight; css.setProperty('--h', h + 'px'); css.setProperty('--k', opt.view === 'all' ? .7 : Math.min(1, (h - 40) / 812, (innerWidth - 32) / 375)); }
+function start() {
+  fit(); const st = $('stage'); st.innerHTML = ''; st.className = 'pw'; $('main').className = opt.view === 'all' ? 'all' : ''; $('h').textContent = DIRS[opt.dir][0]; $('say').textContent = DIRS[opt.dir][1]; $('scrub').style.display = opt.view === 'all' ? 'none' : ''; phone = null; press();
+  if (opt.view === 'all') { playing = false; wall(); return; }
+  tour(); phone = new KIND[opt.dir](st, act); drags(phone.S); clock = +(q.get('t') || 0); playing = !q.has('t'); last = 0; ui(); draw();
+}
+$('play').onclick = () => { if (!playing && clock >= end - .01) { clock = 0; } if (own && !playing && clock === 0) tour(); playing = !playing; last = 0; ui(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; draw(); ui(); };
+$('moreBtn').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); };
+addEventListener('resize', fit);
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const n = Object.keys(DIRS); if (['1', '2', '3'].includes(e.key)) { opt.dir = n[e.key - 1]; start(); } if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } if (e.key === 'Escape' && phone && isOpen()) act.close(); });
+window.__P = { cur, act, get marks() { return marks; }, get clock() { return clock; }, get playing() { return playing; }, get end() { return end; } };
+start(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>
