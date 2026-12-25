@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-24
-- Code: `Language`, `WordKey`, `Article`, `Translation`, `HalfAnswer`, `TranslationTable`, `Gloss`, `Wiktionary.answer(english:in:)`, `Wiktionary.answer(foreign:in:)`, `PageCache`, `Halves`, `HalfLayout`, `Halves.move`, `Halves.fillSeams`, `HealedModifier`, `SplitFade`, `UpperArrival`, `UpperPlace`, `LanguageList`, `AddPill`, `FlagMark`, `IslandMorph.keyBack`, `SearchView.toggleHalves`, `SearchView.translate`, `SearchView.lookUp`, `SearchView.add`, `ForeignEntry`, `Word.keep`, `Word.translations`, `Curated.translated`, `ExampleLines`, `WrittenExample`, `Gloss.label`, `Gloss.examples`, `WordDetails.narrowed`, `WordDetailView.translation`, `WordDetailView.loadTranslation`, `SearchWordStage.load`, `CardFace.language`, `Sense.marked`, `WordForms.regex(for:in:)`, `QuizMaker.target`
+- Code: `Language`, `WordKey`, `Article`, `Translation`, `HalfAnswer`, `TranslationTable`, `Gloss`, `Wiktionary.answer(english:in:)`, `Wiktionary.answer(foreign:in:)`, `PageCache`, `Halves`, `HalfLayout`, `Halves.move`, `Halves.fillSeams`, `HealedModifier`, `SplitFade`, `UpperArrival`, `UpperPlace`, `LanguageList`, `AddPill`, `FlagMark`, `IslandMorph.keyBack`, `SearchView.toggleHalves`, `SearchView.translate`, `SearchView.lookUp`, `SearchView.add`, `ForeignEntry`, `Word.keep`, `Word.translations`, `Curated.translated`, `ExampleLines`, `WrittenExample`, `Gloss.label`, `Gloss.examples`, `WordDetails.narrowed`, `WordDetailView.translation`, `WordDetailView.loadTranslation`, `SearchWordStage.load`, `CardFace.language`, `Sense.marked`, `WordForms.regex(for:in:)`, `QuizMaker.target`, `GermanForms`, `Language.plain`, `Wiktionary.page`
 
 ## Context
 
@@ -60,6 +60,18 @@ Approved by the user on 2026-12-24. It replaces the page with all meanings on it
 - **The language and article live in the senses JSON, not in a new model column.** `Sense.language` is nil for English, so English data is byte for byte what it was, no schema version changes and backups stay format 1. `WordKey.language(in:)` finds the marker without decoding, because it runs for every word when lists build (1.8 ms for 1000 words on a Mac). Move it to a column with the next schema version.
 - **A word is known by its token**: the plain text for English, "es:luz" for the rest. Merging, links, collection order, the saved order of All words and backups all use it, so English "pan" and Spanish "pan" stay two words.
 
+### German (2026-12-25)
+
+The user chose German after a count of 60 English words in 14 more languages: 40 of 40 common words had an entry with the right meaning, and 26 had an example with an English line (Spanish 26, French 18, Korean 28, Italian only 5).
+
+- **German words keep their capitals in the identity (`Language.plain`, `Language.capitalsMatter`).** "essen" (to eat) and "Essen" (food) are two words. All other languages still ignore case. Backups, links and collections look words up with `WordKey.key(ofToken:)`.
+- **A noun typed in small letters is found (`Wiktionary.page`).** The search box never sets capitals. The small spelling wins only when it has a meaning of its own (essen, weg, morgen). If its page has only grammar forms, the noun with a capital wins: "haus" is a form of "hausen", but opens "Haus".
+- **ss finds ß.** "strasse" and "gross" are Swiss spellings in the dictionary; the card shows "Straße" and "groß" (`Wiktionary.headword`).
+- **der, die, das come from the first gender in the entry;** a plural noun gets "die". Nouns made from adjectives (Angestellter, Fremder) get no article, because "der Angestellter" is wrong German. `Article.fromAdjective` covers the search box, and the "+" in the dictionary's noun template covers the card.
+- **Word forms have their own file (`GermanForms`)**: vowel changes in plurals (Häuser), strong verbs from a list (schrieb, gegangen), split verbs ("Ich stehe um sechs auf"), comparatives (größte). A noun must have its capital, so "weg" is not marked for "Weg". Checked against 652 dictionary sentences: 646 found; most of the 6 others have a different word in bold.
+- **The quiz and the AI prompts keep the capitals of nouns.**
+- **Flags come from the circle-flags library (MIT)** with a white ring, for all languages.
+
 ### Rest of the app
 
 - **The flag is on the card, bottom left, as big as the heart.** It is drawn (`FlagMark`), because emoji flags are not round and do not match the greys.
@@ -73,4 +85,6 @@ Approved by the user on 2026-12-24. It replaces the page with all meanings on it
 - An older build shows a foreign word as an English one and would merge two words with the same spelling.
 - If the dictionary has no translation, the box says "No dictionary match"; there is no AI answer yet.
 - Some words have no example for their meaning (lumière), and some examples have no translation. Of 26 checked words, 20 have at least one example with an English line, in any meaning. Without AI the user has to write one.
+- On the word page, related words are still compared without case, so with both "essen" and "Essen" saved, a related pill can open the other one.
+- An English word with a capital ("German") finds no translation when a small word with the same spelling exists. This is so for all languages.
 - Not done: Latin letters for a Korean sentence that the user types, editing the English line, choosing the phone's Korean keyboard by itself.

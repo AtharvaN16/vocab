@@ -18,7 +18,7 @@ extension Wiktionary {
         for _ in 0..<3 {
             guard let next = target(of: entry), visited.insert(next.word.lowercased()).inserted,
                   let found = try? await page(next.word, in: language), !found.senses.isEmpty else { break }
-            if next.kind == .inflection { headword = found.title }
+            headword = Self.headword(of: found.title, from: headword, kind: next.kind, in: language)
             entry = found
         }
         let changed = headword.lowercased() != typed.lowercased()
@@ -28,26 +28,46 @@ extension Wiktionary {
                           searched: changed ? typed : nil, article: article)
     }
 
+    static func headword(of base: String, from shown: String, kind: FormOf.Kind, in language: Language) -> String {
+        let swiss = language == .german && base != shown && base.replacingOccurrences(of: "ß", with: "ss") == shown
+        return kind == .inflection || swiss ? base : shown
+    }
+
     private static func article(for word: String, senses: [Sense], details: WordDetails?, in language: Language) -> String? {
         guard let gender = details?.gender,
               senses.first(where: { $0.formOf == nil })?.partOfSpeech.lowercased() == "noun" else { return nil }
         return Article.of(word, gender: gender, in: language)
     }
 
-    private struct Page {
+    struct Page {
         var title: String
         var senses: [Sense]
         var details: WordDetails?
+
+        var hasOwnMeaning: Bool {
+            senses.contains { s in s.formOf == nil && !senses.contains { $0.formOf != nil && $0.definition.contains(s.definition) } }
+        }
     }
 
-    private static func page(_ word: String, in language: Language) async throws -> Page {
+    static func page(_ word: String, in language: Language) async throws -> Page {
+        try await page(word, in: language) { try await load($0, in: language) }
+    }
+
+    static func page(_ word: String, in language: Language, load: (String) async throws -> Page?) async throws -> Page {
         let lower = word.lowercased()
+        if language.capitalsMatter, word == lower {
+            let small = try await load(lower)
+            if let small, small.hasOwnMeaning || small.senses.first?.formOf?.kind == .variant { return small }
+            if let noun = try await load(word.capitalizedFirst), small == nil || noun.hasOwnMeaning { return noun }
+            if let small { return small }
+            throw LookupError.notFound
+        }
         var exact: Page?
         if word != lower {
-            exact = try await load(word, in: language)
-            if let exact, exact.senses.contains(where: { $0.formOf == nil }) { return exact }
+            exact = try await load(word)
+            if let exact, exact.hasOwnMeaning { return exact }
         }
-        if let page = try await load(lower, in: language) { return page }
+        if let page = try await load(lower) { return page }
         if let exact { return exact }
         throw LookupError.notFound
     }

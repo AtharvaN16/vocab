@@ -83,7 +83,7 @@ struct MenuView: View {
                 aboutLink("Support", systemImage: "questionmark.circle.fill", url: SupportLinks.support)
             }
 
-            Text("Definitions from Wiktionary, available under CC BY-SA 4.0.")
+            Text("Definitions from Wiktionary, available under CC BY-SA 4.0. Flags from circle-flags by HatScripts, MIT License.")
                 .font(.footnote).foregroundStyle(.ink4)
                 .padding(.horizontal, 16)
         } header: {
