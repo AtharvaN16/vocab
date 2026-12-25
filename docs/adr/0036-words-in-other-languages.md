@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-24
-- Code: `Language`, `WordKey`, `Article`, `Translation`, `HalfAnswer`, `TranslationTable`, `Gloss`, `Wiktionary.answer(english:in:)`, `Wiktionary.answer(foreign:in:)`, `PageCache`, `Halves`, `HalfLayout`, `Halves.move`, `Halves.fillSeams`, `HealedModifier`, `SplitFade`, `UpperArrival`, `UpperPlace`, `LanguageList`, `AddPill`, `FlagMark`, `IslandMorph.keyBack`, `SearchView.toggleHalves`, `SearchView.translate`, `SearchView.lookUp`, `SearchView.add`, `ForeignEntry`, `Word.keep`, `Word.translations`, `Curated.translated`, `ExampleLines`, `WrittenExample`, `Gloss.label`, `Gloss.examples`, `WordDetails.narrowed`, `WordDetailView.translation`, `WordDetailView.loadTranslation`, `SearchWordStage.load`, `CardFace.language`, `Sense.marked`, `WordForms.regex(for:in:)`, `QuizMaker.target`, `GermanForms`, `Language.plain`, `Wiktionary.page`
+- Code: `Language`, `WordKey`, `Article`, `Translation`, `HalfAnswer`, `TranslationTable`, `Gloss`, `Wiktionary.answer(english:in:)`, `Wiktionary.answer(foreign:in:)`, `PageCache`, `Halves`, `HalfLayout`, `Halves.move`, `Halves.fillSeams`, `HealedModifier`, `SplitFade`, `UpperArrival`, `UpperPlace`, `LanguageList`, `AddPill`, `FlagMark`, `IslandMorph.keyBack`, `SearchView.toggleHalves`, `SearchView.translate`, `SearchView.lookUp`, `SearchView.add`, `ForeignEntry`, `Word.keep`, `Word.translations`, `Curated.translated`, `ExampleLines`, `WrittenExample`, `Gloss.label`, `Gloss.examples`, `WordDetails.narrowed`, `WordDetailView.translation`, `WordDetailView.loadTranslation`, `SearchWordStage.load`, `CardFace.language`, `Sense.marked`, `WordForms.regex(for:in:)`, `QuizMaker.target`, `GermanForms`, `Language.plain`, `Wiktionary.page`, `ClosestWord`, `ClosestWordPrompt`, `Engine.forClosestWord`, `SearchView.askClosest`, `SearchWordStage.loadClosest`
 
 ## Context
 
@@ -52,8 +52,22 @@ Approved by the user on 2026-12-24. It replaces the page with all meanings on it
 - **The AI writes the same lines**, separated by "|" (`ExamplePrompt.pattern`, `WrittenExample`). A missing line is left out, the sentence is kept. An example from Ask AI brings the English that stands in brackets after it.
 - **Looking up a second meaning of a saved word adds it.** 눈 saved for "eye" and later found for "snow" shows "Eye, snow" on the card and two lines on the page. Undo takes only the new meaning away (`Word.keep`).
 - **When the user changes a sentence by hand, its two extra lines go,** because they may no longer be true.
-- **No AI for the translation itself:** no Generate, no Rewrite. The user can type another one.
+- **No AI for the translation on the word page:** no Generate, no Rewrite. The user can type another one. The search box asks the AI only when the dictionary has no match (see below).
 - **Words saved before this change are changed when their page opens** (`Curated.translated`). They show one meaning at once and get their example lines when there is a connection. What the user typed is kept.
+
+### Ask AI for the closest word (2026-12-25)
+
+The user's idea: when the dictionary has no match, "+ Add" turns into "Ask AI". The gap is in literary words: of 20, Korean had no translation for 15, Spanish and German for 3, French for 2. All 20 common words had one.
+
+- **"+ Add" turns into a lilac "Ask AI" together with "No dictionary match"** (`Keep.ask`, the colours of the send key), in both halves. It never asks by itself, and the keyboard's search key does not ask. Without a working AI, or without a connection, the box stays as it was (`Engine.forClosestWord`).
+- **The AI only suggests; the dictionary makes the card** (the user picked this over a card written by AI). Up to three words are looked up in order. A card made from the dictionary's own synonyms, without AI, was tried: 14 of 47 misses, several wrong ("ineffable" gave "taboo").
+- **The first suggestion whose meaning the dictionary confirms wins** (`ClosestWord.find`). Then a word with its own page, then a word form. Taking simply the first one gave "éclater, to burst" for "ebullient"; now it is "enthousiaste".
+- **The card shows the real meaning of the word, never the text of the AI** (the user's pick over the typed word), because the match is only close. If the dictionary lists the typed word as a meaning, that one is shown.
+- **"closest to insouciant" stands beside the flag** at 20 pt. In the place of "from running" it ran under the flag and was about 11 pt on the smaller card.
+- **While the AI thinks, the card carries the typed word, without a flag.** It fades out in 0.15 s, then the found word, its flag and its meaning arrive together with the landing (`titleIn`). The two words are never on the card at the same time.
+- **The box keeps the typed word until a card is added,** so a cancelled or failed question can be repeated. "Ask AI" on the card clears it first; otherwise the box would send it as a question.
+- **Only Apple's model gets an example line in the prompt.** Without it, it often wrote English words in the place of the foreign one. Each engine runs the prompt it was tested with.
+- **Test, 25 questions each:** with the prompts used here Groq gpt-oss-20b gave 15 good, 6 loose, 1 wrong, 3 nothing; Apple on-device 6 good, 8 loose, 4 wrong, 7 nothing. Graded by Claude, before the rule about confirmed meanings.
 
 ### Identity and storage
 
@@ -83,7 +97,9 @@ The user chose German after a count of 60 English words in 14 more languages: 40
 ## Consequences
 
 - An older build shows a foreign word as an English one and would merge two words with the same spelling.
-- If the dictionary has no translation, the box says "No dictionary match"; there is no AI answer yet.
+- Without an AI, a word that the dictionary cannot translate stays a dead end ("No dictionary match").
+- Phrases often find nothing, because the dictionary has few of them ("deep breath", "old friend" in Korean).
+- With Apple's on-device model about one answer in five is a wrong word. The card shows its real meaning before it is added.
 - Some words have no example for their meaning (lumière), and some examples have no translation. Of 26 checked words, 20 have at least one example with an English line, in any meaning. Without AI the user has to write one.
 - On the word page, related words are still compared without case, so with both "essen" and "Essen" saved, a related pill can open the other one.
 - An English word with a capital ("German") finds no translation when a small word with the same spelling exists. This is so for all languages.

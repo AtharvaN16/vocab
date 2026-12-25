@@ -300,7 +300,7 @@ extension Wiktionary {
         return nil
     }
 
-    private static func known(_ word: String, in language: Language) async throws -> WordLookup? {
+    static func known(_ word: String, in language: Language) async throws -> WordLookup? {
         do { return try await resolve(word, in: language) } catch LookupError.notFound { return nil }
     }
 

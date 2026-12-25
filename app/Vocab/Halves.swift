@@ -2,7 +2,7 @@ import SwiftUI
 
 enum Half: Hashable { case upper, lower }
 
-enum Keep: Hashable { case empty, ready, added, saved }
+enum Keep: Hashable { case empty, ready, added, saved, ask }
 
 @Observable @MainActor
 final class Halves {
@@ -376,9 +376,10 @@ struct AddPill: View {
         let keep = halves.keep, lit = keep == .ready || keep == .added
         Button { halves.add() } label: {
             ZStack {
-                face("Add", symbol: "plus", ink: keep == .empty ? .ink4 : Theme.page, on: keep == .empty || keep == .ready)
-                face("Added", symbol: "checkmark", ink: Theme.page, on: keep == .added)
-                face("Saved", symbol: "checkmark", ink: .ink3, on: keep == .saved)
+                face("Add", ink: keep == .empty ? .ink4 : Theme.page, on: keep == .empty || keep == .ready) { Image(systemName: "plus") }
+                face("Added", ink: Theme.page, on: keep == .added) { Image(systemName: "checkmark") }
+                face("Saved", ink: .ink3, on: keep == .saved) { Image(systemName: "checkmark") }
+                face("Ask AI", ink: Theme.aiKeyInk, on: keep == .ask) { AISparkle(size: 18, tint: Theme.aiKeyInk) }
             }
             .animation(.easeOut(duration: 0.15), value: keep)
             .opacity(Double(layout.addShown))
@@ -387,9 +388,8 @@ struct AddPill: View {
                 ZStack {
                     shape.fill(paper.mix(with: keep == .saved ? .ink.opacity(0.16) : Theme.control,
                                          by: Double(layout.gather), in: .device))
-                    shape.fill(.ink)
-                        .animation(.easeOut(duration: 0.15)) { $0.opacity(lit ? 1 : 0) }
-                        .opacity(Double(layout.addShown))
+                    light(.ink, on: lit)
+                    light(Theme.aiKey, on: keep == .ask)
                 }
                 .frame(width: layout.rowWidth, height: layout.rowHeight)
             }
@@ -397,8 +397,23 @@ struct AddPill: View {
         }
         .buttonStyle(PressStyle(pressedScale: 0.97))
         .allowsHitTesting(keep != .added)
-        .accessibilityLabel(keep == .added ? "Added" : keep == .saved ? "Saved" : "Add")
-        .accessibilityHint(keep == .saved ? "Opens the word" : "")
+        .accessibilityLabel(label)
+        .accessibilityHint(keep == .saved ? "Opens the word" : keep == .ask ? "Finds the closest word" : "")
+    }
+
+    private var label: String {
+        switch halves.keep {
+        case .empty, .ready: "Add"
+        case .added: "Added"
+        case .saved: "Saved"
+        case .ask: "Ask AI"
+        }
+    }
+
+    private func light(_ color: Color, on: Bool) -> some View {
+        shape.fill(color)
+            .animation(.easeOut(duration: 0.15)) { $0.opacity(on ? 1 : 0) }
+            .opacity(Double(layout.addShown))
     }
 
     private var shape: UnevenRoundedRectangle {
@@ -407,9 +422,9 @@ struct AddPill: View {
                                style: .continuous)
     }
 
-    private func face(_ title: String, symbol: String, ink: Color, on: Bool) -> some View {
+    private func face(_ title: String, ink: Color, on: Bool, @ViewBuilder icon: () -> some View) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol)
+            icon()
             Text(title)
         }
         .font(.headline)

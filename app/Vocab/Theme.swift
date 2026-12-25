@@ -316,6 +316,7 @@ private struct CardShadeRim: View {
 struct CardFace: View, Equatable {
     private let word: Word?
     private let title: String
+    private let nameIn: Double
     private let definition: String?
     private let definitionIn: Double
     private let heartHeld: Bool
@@ -346,7 +347,7 @@ struct CardFace: View, Equatable {
     private var titleSpan: CGFloat { titleWidth > 0 ? titleWidth : titleHint }
 
     static func == (a: Self, b: Self) -> Bool {
-        a.word === b.word && a.title == b.title && a.definition == b.definition && a.definitionIn == b.definitionIn
+        a.word === b.word && a.title == b.title && a.nameIn == b.nameIn && a.definition == b.definition && a.definitionIn == b.definitionIn
             && a.heartHeld == b.heartHeld && a.heartArriving == b.heartArriving && a.favorited == b.favorited
             && a.light == b.light && a.surface == b.surface && a.loading == b.loading && a.alsoMeans == b.alsoMeans
             && a.moreCount == b.moreCount && a.searched == b.searched && a.definitions == b.definitions
@@ -358,13 +359,14 @@ struct CardFace: View, Equatable {
     private static let heartSize: CGFloat = 44
     private static let heartInset: CGFloat = 28
     private static var heartFromFoot: CGFloat { heartInset + heartSize }
-    private static let flagSize: CGFloat = 37.4
-    private static let flagInset: CGFloat = 30.7
+    static let flagSize: CGFloat = 37.4
+    static let flagInset: CGFloat = 30.7
 
     init(word: Word, heartHeld: Bool = false, heartArriving: Bool = false, lit: Bool = true, surface: Bool = true) {
         self.word = word
         self.surface = surface
         title = ""
+        nameIn = 1
         definition = nil
         definitionIn = 1
         self.heartHeld = heartHeld
@@ -383,7 +385,7 @@ struct CardFace: View, Equatable {
         language = word.language
     }
 
-    init(title: String, definition: String?, definitionIn: Double = 1,
+    init(title: String, nameIn: Double = 1, definition: String?, definitionIn: Double = 1,
          loading: Double = 0, alsoMeans: [String] = [], moreCount: Int = 0, searched: String? = nil,
          restingLight: Bool = false, surface: Bool = true, linksRoot: Bool = false,
          favorited: Bool = false, heartHeld: Bool = false, heartArriving: Bool = false,
@@ -394,6 +396,7 @@ struct CardFace: View, Equatable {
         self.language = language
         self.surface = surface
         self.title = title
+        self.nameIn = nameIn
         self.definition = definition
         self.definitionIn = definitionIn
         self.heartHeld = heartHeld
@@ -422,7 +425,7 @@ struct CardFace: View, Equatable {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 14) {
                 wordTitle(text, scale: wordScale, factor: fitScale / wordScale)
-                    .opacity(part.title)
+                    .opacity(part.title * nameIn)
                 if let meaning, letteredMode {
                     Group {
                         if let fit, fit > 0 {
@@ -531,7 +534,7 @@ struct CardFace: View, Equatable {
                         $0.opacity(shaded || inkLight ? 0 : 1)
                     }
                     .padding(Self.flagInset)
-                    .opacity(part.marks)
+                    .opacity(part.marks * nameIn)
             }
         }
     }

@@ -191,6 +191,8 @@ struct SearchWordStage: View {
     @State private var rootPick: SearchPick?
     @State private var article: String?
     @State private var entry: ForeignEntry?
+    @State private var faceLanguage: Language
+    @State private var titleIn = 1.0
 
     @State private var start = Date.now
     @State private var landedAt: Date?
@@ -212,6 +214,7 @@ struct SearchWordStage: View {
 
     private static let minimumWait = 1.6
     private static let noticeDelay = 0.5
+    private static let titleOut = 0.15
     private static let fogLift = Animation.easeInOut(duration: 0.7)
     private static let labelTop: CGFloat = 42
     private static let mostChoices = 3
@@ -236,7 +239,12 @@ struct SearchWordStage: View {
         self.onUndone = onUndone
         _headword = State(initialValue: pick.text)
         _article = State(initialValue: pick.article)
+        _faceLanguage = State(initialValue: pick.asked == .upper ? .english : pick.language)
     }
+
+    private var asks: Bool { onAsk != nil && (pick.asked == nil || entry != nil) }
+
+    private var spokenFoot: String? { pick.asked != nil && entry != nil && landed ? "Closest to \(pick.text)" : nil }
 
     private var named: String { Article.join(article, headword) }
 
@@ -358,10 +366,10 @@ struct SearchWordStage: View {
             }
             .opacity(paper ? 1 : 0)
             Theme.cardShape.strokeBorder(.white.opacity(0.1), lineWidth: 1.5 / scale)
-            CardFace(title: named, definition: meaning, definitionIn: meaningIn, surface: false,
+            CardFace(title: named, nameIn: titleIn, definition: meaning, definitionIn: meaningIn, surface: false,
                      linksRoot: !closing && !added && !pick.language.isForeign,
                      definitions: landed ? choices.map(\.definition) : [], definitionInk: .inkBody, page: page, track: track,
-                     language: pick.language)
+                     language: faceLanguage)
                 .accessibilityHidden(true)
                 .environment(\.openURL, OpenURLAction { url in
                     guard let word = RootWord.word(from: url) else { return .systemAction }
@@ -374,7 +382,7 @@ struct SearchWordStage: View {
         .contentShape(Theme.cardShape)
         .onTapGesture(perform: next)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([named, meaning].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityLabel([named, meaning, spokenFoot].compactMap { $0 }.joined(separator: ". "))
         .accessibilityHint(cycles ? "Shows definition \((index + 1) % choices.count + 1) of \(choices.count)" : "")
         .accessibilityAddTraits(cycles ? .isButton : [])
         .accessibilityActions {
@@ -412,7 +420,26 @@ struct SearchWordStage: View {
         return 1.1 * live * sin(2 * .pi * (t - 0.55) / 2.6)
     }
 
-    private var foot: some View {
+    @ViewBuilder private var foot: some View {
+        if pick.asked != nil { closestLine } else { formLine }
+    }
+
+    private var closestLine: some View {
+        Text(entry == nil ? "" : "closest to \(pick.text)")
+            .font(.system(size: 20, weight: .medium))
+            .foregroundStyle(.ink3)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: CardFace.flagSize)
+            .padding(.leading, CardFace.flagInset + CardFace.flagSize + 12)
+            .padding(.trailing, 28)
+            .padding(.bottom, CardFace.flagInset)
+            .opacity(footIn)
+            .allowsHitTesting(false)
+    }
+
+    private var formLine: some View {
         HStack(spacing: 12) {
             if pages {
                 SectionDots(titles: choices.indices.map { "Definition \($0 + 1)" }, current: index, quiet: .ink4) { _ in }
@@ -492,8 +519,8 @@ struct SearchWordStage: View {
             Button(action: leading) {
                 ZStack {
                     Text("Cancel")
-                        .opacity(split && onAsk != nil ? 0 : 1)
-                    if onAsk != nil {
+                        .opacity(split && asks ? 0 : 1)
+                    if asks {
                         Label { Text("Ask AI") } icon: { AISparkle(size: 20) }
                             .opacity(split ? 1 : 0)
                     }
@@ -507,14 +534,14 @@ struct SearchWordStage: View {
                 .contentShape(Capsule())
             }
             .buttonStyle(PressStyle(pressedScale: 0.97))
-            .accessibilityLabel(split && onAsk != nil ? "Ask AI" : "Cancel")
+            .accessibilityLabel(split && asks ? "Ask AI" : "Cancel")
             .overlay {
                 Capsule().fill(Theme.sheet)
                     .opacity(listOpen ? 0.6 : 0)
                     .allowsHitTesting(false)
             }
             .frame(width: listOpen && !reduceMotion ? row - 10 - wide : half)
-            .allowsHitTesting(chosen == nil && !listOpen && (!split || settled || onAsk == nil))
+            .allowsHitTesting(chosen == nil && !listOpen && (!split || settled || !asks))
             Group {
                 if owned != nil, onOpen != nil {
                     Button(action: openOwned) {
@@ -668,7 +695,9 @@ struct SearchWordStage: View {
     }
 
     private func load() async {
-        if pick.language.isForeign {
+        if let side = pick.asked {
+            await loadClosest(foreign: side == .lower)
+        } else if pick.language.isForeign {
             await loadForeign()
         } else {
             await loadEnglish()
@@ -683,6 +712,34 @@ struct SearchWordStage: View {
             message = found == nil ? Self.missing : "No definition found."
             return
         }
+        show(entry)
+    }
+
+    private func loadClosest(foreign: Bool) async {
+        do {
+            guard let explainer = Engine.forClosestWord() else { throw ExplainerError.unavailable("No AI") }
+            let found = try await ClosestWord.find(pick.text, foreign: foreign, in: pick.language, ask: explainer) {
+                try await Wiktionary.known($0, in: pick.language)
+            }
+            await rest()
+            guard !Task.isCancelled, !closing else { return }
+            guard let found else {
+                message = ClosestWord.none
+                return
+            }
+            withAnimation(.strongEaseOut(Self.titleOut)) { titleIn = 0 }
+            try? await Task.sleep(for: .seconds(Self.titleOut))
+            guard !Task.isCancelled, !closing else { return }
+            faceLanguage = pick.language
+            show(found)
+            try? await Task.sleep(for: .milliseconds(20))
+            withAnimation(.strongEaseOut(0.45)) { titleIn = 1 }
+        } catch {
+            message = ClosestWord.message(for: error)
+        }
+    }
+
+    private func show(_ entry: ForeignEntry) {
         self.entry = entry
         headword = entry.headword
         article = entry.article
@@ -711,9 +768,13 @@ struct SearchWordStage: View {
 
     private static let missing = "Not in Wiktionary, so it can’t be added yet."
 
+    private func rest() async {
+        let left = Self.minimumWait - Date.now.timeIntervalSince(start)
+        if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+    }
+
     private func land() async {
-        let rest = Self.minimumWait - Date.now.timeIntervalSince(start)
-        if rest > 0 { try? await Task.sleep(for: .seconds(rest)) }
+        await rest()
         guard !Task.isCancelled, !closing else { return }
         landedAt = .now
         withAnimation(.spring(duration: 0.5, bounce: 0.1)) { landed = true }
@@ -727,7 +788,7 @@ struct SearchWordStage: View {
     }
 
     private func leading() {
-        if split, let onAsk {
+        if split, asks, let onAsk {
             chosen = .ask
             onAsk(SearchPick(text: headword, language: pick.language, article: article))
         }

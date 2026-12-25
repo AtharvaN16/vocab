@@ -13,7 +13,14 @@ final class FakeQuizAI: Explainer, @unchecked Sendable {
 
     func respond(instructions: String, prompt: String) -> AsyncThrowingStream<String, Error> {
         let reply: String
-        if let line = prompt.components(separatedBy: .newlines).first(where: { $0.hasPrefix("Target word: ") }) {
+        if let language = Language.foreign.first(where: { instructions.contains("real \($0.name) words") }) {
+            reply = switch language {
+            case .french: "insouciant | carefree"
+            case .german: "unbekümmert | carefree"
+            case .korean: "무심 | indifference"
+            case .english, .spanish: "despreocupado | carefree"
+            }
+        } else if let line = prompt.components(separatedBy: .newlines).first(where: { $0.hasPrefix("Target word: ") }) {
             target = String(line.dropFirst("Target word: ".count).prefix { $0.isLetter || $0 == "-" })
             reply = "SENTENCE: After the long meeting, everyone agreed the new plan was \(QuizQuestion.blank) and worth trying again next week."
         } else {

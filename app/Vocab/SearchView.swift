@@ -8,6 +8,7 @@ struct SearchPick: Identifiable, Equatable {
     var article: String?
     var english: String?
     var hint: String?
+    var asked: Half?
     var id: String { WordKey.token(text, language) }
     var title: String { Article.join(article, text) }
 }
@@ -52,6 +53,7 @@ struct SearchView: View {
     @State private var wanted: Wanted?
     @State private var entry: ForeignEntry?
     @State private var adds = 0
+    @State private var ownedBefore = 0
     @State private var clearing: Task<Void, Never>?
     @Environment(\.modelContext) private var context
     @State private var lowerReady = false
@@ -193,7 +195,11 @@ struct SearchView: View {
             stopDictation()
             halves.keep = .empty
         }
-        .onChange(of: pick) { _, p in
+        .onChange(of: pick) { old, p in
+            if p == nil, old?.asked != nil, words.count > ownedBefore {
+                query = ""
+                lower = ""
+            }
             if p == nil, !parked { focus = side }
         }
         .onChange(of: parked) { _, isParked in
@@ -214,6 +220,10 @@ struct SearchView: View {
         .onChange(of: askRequest) { _, request in
             guard let request else { return }
             askRequest = nil
+            if request.isEmpty {
+                query = ""
+                lower = ""
+            }
             select(.ask)
             ask(request)
         }
@@ -552,7 +562,9 @@ struct SearchView: View {
             guard !Task.isCancelled, key == typing else { return }
             guard let found else {
                 try? await Task.sleep(for: .milliseconds(300))
-                if !Task.isCancelled, key == typing { miss = "No dictionary match" }
+                guard !Task.isCancelled, key == typing else { return }
+                miss = "No dictionary match"
+                if Engine.forClosestWord() != nil { halves.keep = .ask }
                 return
             }
             answer = found
@@ -603,6 +615,7 @@ struct SearchView: View {
         stopDictation()
         halves.list(false, reduceMotion: reduceMotion)
         if halves.keep == .saved { return lookUp() }
+        if halves.keep == .ask { return askClosest() }
         guard halves.apart, pick == nil, halves.keep == .empty || halves.keep == .ready else { return }
         guard let entry, let answer else {
             wanted = typing.text.isEmpty || miss != nil ? nil : .add
@@ -625,6 +638,13 @@ struct SearchView: View {
             lower = ""
         }
         announce(word, undo: undo)
+    }
+
+    private func askClosest() {
+        guard halves.apart, pick == nil, !typing.text.isEmpty else { return }
+        ownedBefore = words.count
+        focus = nil
+        pick = SearchPick(text: typing.text, language: halves.language, asked: side)
     }
 
     private func announce(_ word: Word, undo: @escaping () -> Void) {
