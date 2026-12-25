@@ -10,7 +10,7 @@ A new user started inside six gesture lessons, with no words and no way back. Th
 
 ## Decisions
 
-- **The app opens on All words, also the first time.** The empty card says "No words yet" and "Tap add ⊕ to find a word." The sign is a small copy of the white plus key.
+- **The app opens on All words, also the first time.** The empty card says "No words yet" and "Tap add ⊕ to search for a word." The sign is a small copy of the white plus key.
 - **The plus key invites a tap while the app has no words.** It presses itself (0.2 s) and a white disc spreads from it to 1.8 times its size and fades (1 s), every 3.4 s after a 0.8 s lead, the rhythm of the lesson fingers. The finger dot itself does not show on a white key. It stops while anything else is open and ends with the first saved word. With Reduce Motion nothing moves; a still halo fades in and out. (`TapInvite`)
 - **The lessons start by themselves after the first word.** They wait until the save message is gone and the deck has been still for 1.5 s, so the reader sees the word and can use Undo. Search, a word page, a drag or any open sheet starts the 1.5 s again. (`FirstStart.passed(_:idle:)`)
 - **They start once.** `lessonsSeen` is set when they start, as before. If the app closes before that, they start at the next launch.
