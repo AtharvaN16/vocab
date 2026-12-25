@@ -1260,7 +1260,7 @@ struct StreamingAnswer: View {
     let tokens: [RevealToken]
     var highlight: String = ""
     var pills: PillContext? = nil
-    static let duration: TimeInterval = 0.5
+    nonisolated static let duration: TimeInterval = 0.5
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var settledAt = Date.distantPast

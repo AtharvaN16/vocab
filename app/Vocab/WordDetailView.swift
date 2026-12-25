@@ -2626,7 +2626,7 @@ private struct StreamIn: ViewModifier {
     }
 }
 
-struct WordHighlight: TextRenderer {
+nonisolated struct WordHighlight: TextRenderer {
     let fill: Color
     var elapsed: Double = all
     var words: [Int] = []
