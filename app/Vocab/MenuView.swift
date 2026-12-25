@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct MenuView: View {
-    var notify: (String) -> Void = { _ in }
+    var notify: (Toast) -> Void = { _ in }
 
     @Environment(\.modelContext) private var context
     @Environment(\.sheetDismiss) private var dismiss
@@ -565,7 +565,7 @@ private extension Engine {
 
 private struct BackupRows: View {
     var rowShape: RoundedRectangle
-    var notify: (String) -> Void
+    var notify: (Toast) -> Void
 
     @Environment(\.modelContext) private var context
     @State private var document: BackupDocument?
@@ -582,8 +582,8 @@ private struct BackupRows: View {
         .fileExporter(isPresented: $exporting, document: document, contentType: .json,
                       defaultFilename: BackupCodec.fileName(for: .now)) { result in
             switch result {
-            case .success: notify(exportCount == 1 ? "Backed up 1 word" : "Backed up \(exportCount) words")
-            case .failure: notify("Couldn't save the backup.")
+            case .success: notify(.done("Backed up", exportCount == 1 ? "1 word" : "\(exportCount) words"))
+            case .failure: notify(.failed("Couldn't save the backup."))
             }
         }
 
@@ -595,7 +595,7 @@ private struct BackupRows: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             switch result {
             case .success(let url): restore(from: url)
-            case .failure: notify("Couldn't open that file.")
+            case .failure: notify(.failed("Couldn't open that file."))
             }
         }
     }
@@ -608,7 +608,7 @@ private struct BackupRows: View {
             exportCount = backup.words.count
             exporting = true
         } catch {
-            notify("Couldn't back up your words.")
+            notify(.failed("Couldn't back up your words."))
         }
     }
 
@@ -622,12 +622,12 @@ private struct BackupRows: View {
             for language in Language.foreign {
                 if let order = result.languages?[language.rawValue] { AllWordsOrder.of(language).backup = order }
             }
-            notify(result.added == 0 && result.updated == 0 ? "Nothing new in this backup"
-                   : "Restored \(result.added) new, \(result.updated) updated")
+            notify(result.added == 0 && result.updated == 0 ? .note("Nothing new in this backup")
+                   : .done("Restored", "\(result.added) new, \(result.updated) updated"))
         } catch let error as BackupError {
-            notify(error.errorDescription ?? "Couldn't read that file.")
+            notify(.failed(error.errorDescription ?? "Couldn't read that file."))
         } catch {
-            notify("Couldn't read that file.")
+            notify(.failed("Couldn't read that file."))
         }
     }
 }

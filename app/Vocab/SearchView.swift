@@ -182,7 +182,7 @@ struct SearchView: View {
             if halves.apart, side == .lower { lower = said } else { query = said }
         }
         .onChange(of: dictation.error) { _, error in
-            if let error, halves.apart { Toaster.shared.show(error) }
+            if let error, halves.apart { Toaster.shared.show(.failed(error)) }
         }
         .onChange(of: mode) { stopDictation() }
         .onChange(of: islandClosing) { _, closing in

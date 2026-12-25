@@ -842,7 +842,7 @@ struct AskView: View {
                 }
             } catch {
                 pillStates[key] = nil
-                toaster.show("Couldn’t add “\(text)”")
+                toaster.show(.failed("Couldn’t add", text))
             }
         }
     }
@@ -856,10 +856,10 @@ struct AskView: View {
         word.curated = c
         do {
             try context.save()
-            toaster.show("Example added")
+            toaster.show(.done("Example added"))
         } catch {
             pillStates[PageActions.exampleKey(text)] = nil
-            toaster.show("Couldn’t add the example")
+            toaster.show(.failed("Couldn’t add the example"))
         }
     }
 

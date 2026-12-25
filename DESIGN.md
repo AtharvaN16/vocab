@@ -26,7 +26,7 @@ Rules marked **(checked)** are enforced by `python3 scripts/design_check.py` in 
   Why: keys attached to a card echo the card's shape; everywhere else a capsule is the button shape.
   <!-- 2026-11-20: "make all the rectangualr buttons rounded pill in the app"; "use rounded rectangle to mirror the corners of the card"; 2026-11-21: "keep the bookmark and delete in card button roundd rectangle" -->
 
-- **Icons are filled: the `.fill` SF Symbol wherever one exists, and the app's own glyphs (bookmark, pencil, trash) drawn solid through `FilledIcon`. Line-only symbols (X, chevrons, plus, pencil, search) use `Theme.glyphWeight` (heavy) so they sit at the same visual weight.** The outline circle of an unselected check stays an outline, because it shows state.
+- **Icons are filled: the `.fill` SF Symbol wherever one exists, and the app's own glyphs (bookmark, pencil) drawn solid through `FilledIcon`. Line-only symbols (X, chevrons, plus, pencil, search) use `Theme.glyphWeight` (heavy) so they sit at the same visual weight.** The outline circle of an unselected check stays an outline, because it shows state.
   Why: mixing filled and stroked icons looks inconsistent; the chunky filled set reads friendlier (Sudoku language study, docs/explorations/sudoku-parts.html).
   <!-- 2026-11-23: "the words icon is just stroke whereas the hearts icon is filled. So we will just use stroke icons instead of filled"; "Use a filled icon for the pronunciation speaker"; 2026-12-20 reversed: "I think we need fill icons" -->
 

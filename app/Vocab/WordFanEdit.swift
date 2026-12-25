@@ -336,8 +336,8 @@ struct FanEditor: View {
     }
 
     private var trash: some View {
-        FilledIcon(glyph: TrashIcon())
-            .frame(width: 18, height: 18)
+        Image(systemName: "trash.fill")
+            .font(.headline)
             .foregroundStyle(.white)
     }
 

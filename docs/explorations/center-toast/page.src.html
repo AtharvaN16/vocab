@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Center toast</title>
+<style>
+:root { color-scheme: dark; --fg: #ededed; --dim: #9a9a9a; --line: rgba(127,127,127,.28); --page: rgb(15,15,15); --control: rgb(46,46,46); --ink: rgb(224,224,224); --ink3: rgb(143,143,143); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 24px; background: #111; color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { --phone: min(330px, calc((100svh - 82px) * 375 / 812), calc((100vw - 380px) / 3)); display: flex; gap: clamp(20px, 3vw, 44px); justify-content: center; align-items: flex-start; }
+main.motion { --phone: min(400px, calc((100svh - 82px) * 375 / 812)); }
+.panel { position: sticky; top: 24px; display: grid; gap: 24px; width: 260px; flex: none; }
+.lab { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--dim); font-weight: 600; margin-bottom: 7px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg.list { flex-direction: column; align-items: flex-start; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--dim); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.tg:focus-visible, #play:focus-visible, #range:focus-visible { outline: 2px solid var(--ink3); outline-offset: 3px; }
+#phones { display: flex; gap: clamp(14px, 2vw, 28px); }
+.col { width: var(--phone); display: grid; gap: 10px; justify-items: center; }
+.cap { font-size: 13px; font-weight: 600; }
+.pw { width: 100%; aspect-ratio: 375 / 812; position: relative; }
+.scrub { display: grid; gap: 14px; }
+.scrub .lab { display: flex; justify-content: space-between; margin: 0; }
+.row { display: flex; align-items: center; gap: 12px; }
+#play { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; padding: 0; background: var(--control); color: var(--ink); cursor: pointer; }
+#play svg { display: block; }
+.rail { position: relative; flex: 1; min-width: 0; padding-bottom: 8px; }
+.rail input { display: block; width: 100%; height: 44px; margin: 0; accent-color: #e0e0e0; cursor: pointer; }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 16px; pointer-events: none; }
+#marks span { position: absolute; transform: translateX(-50%); font-size: 12px; color: var(--dim); }
+#time { text-transform: none; font-size: 13px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { main, main.motion { --phone: min(330px, calc(100vw - 48px)); flex-direction: column; align-items: center; } #phones { flex-direction: column; } .panel { position: static; width: 100%; max-width: 330px; } #tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; transform-origin: 0 0; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; }
+.under { position: absolute; inset: 0; }
+.word { background-size: 375px 812px; }
+.strip { position: absolute; left: 0; top: 0; width: 375px; height: 47px; background-size: 375px 812px; }
+.key { position: absolute; background: var(--control); display: grid; place-items: center; border-radius: 50%; }
+.top { width: 48px; height: 48px; top: 52px; }
+.side { width: 56px; height: 56px; top: 710px; }
+.shuf { left: 123.5px; top: 706px; width: 128px; height: 64px; border-radius: 32px; }
+.sym { display: block; width: 36px; height: 36px; background: currentColor; -webkit-mask: var(--m) center / 100% no-repeat; mask: var(--m) center / 100% no-repeat; }
+.side .sym, .side svg { width: 42px; height: 42px; }
+.ttl { position: absolute; left: 0; right: 0; top: 52px; text-align: center; font-size: 24px; font-weight: 700; line-height: 48px; }
+.back { position: absolute; border-radius: 28px; }
+.card { position: absolute; left: 24px; top: 174px; width: 327px; height: 458px; border-radius: 28px; background-size: 327px 458px; }
+.card b { position: absolute; left: 32px; top: 32px; font-weight: 800; letter-spacing: -1.1px; color: #fff; line-height: 52px; font-size: 44px; }
+.card p { position: absolute; left: 32px; right: 32px; top: 104.5px; margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 36px; color: var(--ink3); }
+.card img { position: absolute; right: 28px; bottom: 28px; width: 44px; }
+#tiles { display: grid; grid-template-columns: repeat(3, var(--phone)); gap: 34px clamp(14px, 2vw, 28px); }
+.tile { font: inherit; text-align: left; color: var(--dim); background: none; border: 0; padding: 0; cursor: pointer; display: grid; gap: 10px; justify-items: center; }
+.tile[aria-pressed="true"] { color: var(--fg); }
+.tile[aria-pressed="true"] .scr { box-shadow: 0 0 0 4px var(--ink3); }
+.tile:focus-visible { outline: 2px solid var(--ink); outline-offset: 5px; border-radius: 14px; }
+.toast { position: absolute; left: 0; top: 226px; width: 375px; height: 360px; }
+.motion .scr { cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="seg" data-k="step"><button class="tg" data-v="look">1 · Colour</button><button class="tg" data-v="motion">2 · Motion</button></div>
+    <div class="scrub" id="scrub">
+      <div class="lab"><span>Timeline</span><output id="time">0.00</output></div>
+      <div class="row"><button id="play"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" value="0" step="any" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div class="seg" data-k="speed" role="group" aria-label="Speed"><button class="tg" data-v="1">1×</button><button class="tg" data-v="0.25">¼×</button><button class="tg" data-v="0.1">⅒×</button></div>
+    </div>
+    <div id="pick"><div class="lab">Colour</div><div class="seg" data-k="tone"><button class="tg" data-v="grey">Grey</button><button class="tg" data-v="white">White</button><button class="tg" data-v="black">Black</button><button class="tg" data-v="ash">Ash</button><button class="tg" data-v="graphite">Graphite</button><button class="tg" data-v="slate">Slate</button><button class="tg" data-v="taupe">Taupe</button><button class="tg" data-v="stone">Stone</button><button class="tg" data-v="bone">Bone</button></div></div>
+    <div><div class="lab">Message</div><div class="seg list" data-k="msg"><button class="tg" data-v="added">Added Aplomb · Undo</button><button class="tg" data-v="collection">Added to Literary</button><button class="tg" data-v="removed">Removed Aplomb · Undo</button><button class="tg" data-v="failed">Couldn’t add Aplomb</button><button class="tg" data-v="long">Skipped 3 long words</button></div></div>
+    <div><button class="tg" id="moreBtn" aria-expanded="false">More</button><div id="more" hidden style="margin-top:18px"><div class="lab">Page behind</div><div class="seg" data-k="page"><button class="tg" data-v="deck">Deck</button><button class="tg" data-v="word">Word page</button></div><div class="lab" style="margin-top:18px">Reduce Motion</div><div class="seg" data-k="calm"><button class="tg" data-v="off">Off</button><button class="tg" data-v="on">On</button></div></div></div>
+  </div>
+  <div id="tiles"></div><div id="phones"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const $ = id => document.getElementById(id);
+const url = new URLSearchParams(location.search), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const state = { step: 'motion', tone: 'white', msg: 'collection', page: 'deck', speed: '1', calm: reduce ? 'on' : 'off' };
+for (const k in state) if (url.has(k)) state[k] = url.get(k);
+
+const CARDS = '<svg viewBox="0 0 36 36" fill="currentColor"><rect x="9.15" y="6.95" width="14.2" height="17.6" rx="3.3" transform="rotate(-9.5 16.25 15.75)"/><rect x="13.6" y="11.05" width="14.2" height="17.6" rx="3.3" stroke="rgb(46,46,46)" stroke-width="2.9"/><rect x="13.6" y="11.05" width="14.2" height="17.6" rx="3.3"/></svg>';
+const SHUFFLE = '<svg width="48" height="48" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.1 12.75H9.6C12.6 12.75 13.7 15.35 15.65 17.95S18.7 23.15 21.7 23.15H25M7.1 23.15H9.6C12.6 23.15 13.7 20.55 15.65 17.95S18.7 12.75 21.7 12.75H25"/><path fill="currentColor" stroke-width="1.6" d="M24.8 9.15V16.35L29.4 12.75ZM24.8 19.55V26.75L29.4 23.15Z"/></svg>';
+const DECK = `<div class="strip" style="background-image:url(${IMG.today})"></div>
+  <div class="key top" style="left:20px"><i class="sym" style="--m:url(${IMG['s-ellipsis']})"></i></div>
+  <div class="key top" style="left:307px;background:var(--ink);color:var(--page)"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M18 10.96v14.08M10.96 18h14.08"/></svg></div>
+  <div class="ttl">All words</div>
+  <div class="back" style="left:60px;width:255px;top:296px;height:358px;background:rgb(22,22,22)"></div><div class="back" style="left:42px;width:291px;top:236px;height:407px;background:rgb(27,27,27)"></div>
+  <div class="card" style="background-image:url(${IMG.card})"><b>Aplomb</b><p>Self-confidence; poise; composure.</p><img src="${IMG.heart}" alt=""></div>
+  <div class="key side" style="left:20px">${CARDS}</div><div class="key shuf">${SHUFFLE}</div><div class="key side" style="right:20px"><i class="sym" style="--m:url(${IMG['s-study-dumbbell']})"></i></div>`;
+const TONES = ['white', 'graphite', 'bone', 'grey', 'ash', 'stone', 'black', 'slate', 'taupe'], title = t => t[0].toUpperCase() + t.slice(1);
+const SCREEN = `<div class="scr"><div class="under deck">${DECK}</div><div class="under word" style="background-image:url(${IMG['today-long']})"></div><img class="toast" alt="" draggable="false"></div>`;
+const parts = (el, tone) => ({ el, tone, scr: el.querySelector('.scr'), toast: el.querySelector('.toast') });
+const tiles = TONES.map(tone => {
+  const el = document.createElement('button'); el.className = 'tile'; el.innerHTML = `<span class="cap">${title(tone)}</span><div class="pw">${SCREEN}</div>`;
+  el.onclick = () => { state.tone = tone; apply(); }; $('tiles').append(el); return parts(el, tone);
+});
+$('phones').innerHTML = `<div class="col"><div class="cap"></div><div class="pw">${SCREEN}</div></div>`;
+const phone = parts($('phones').firstElementChild);
+
+/* SwiftUI .spring(duration:bounce:), the two springs the toast uses today */
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const enter = e => { if (e <= 0) return 0; const w = 2 * Math.PI / .35, z = .88, d = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * e) * (Math.cos(d * e) + z * w / d * Math.sin(d * e)); };
+const leave = e => { if (e <= 0) return 0; const w = 2 * Math.PI / .2; return 1 - (1 + w * e) * Math.exp(-w * e); };
+/* strongEaseOut, cubic-bezier(.23, 1, .32, 1): the box turns solid before it settles, so nothing shows through its text */
+const ease = t => { t = clamp(t); let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2, x = 3 * (1 - m) ** 2 * m * .23 + 3 * (1 - m) * m * m * .32 + m ** 3; if (x < t) a = m; else b = m; } const m = (a + b) / 2; return 3 * (1 - m) ** 2 * m + 3 * (1 - m) * m * m + m ** 3; };
+const IN = .5, FROM = .92;
+let clock = 0, out = 0, end = 1, playing = false;
+const undo = () => state.msg === 'added' || state.msg === 'removed';
+function draw() {
+  const p = enter(clock - IN) * (1 - leave(clock - out)), calm = state.calm === 'on';
+  const s = phone.toast.style; s.opacity = ease((clock - IN) / .18) * (1 - ease((clock - out) / .2)); s.transform = calm ? 'none' : `scale(${FROM + (1 - FROM) * p})`;
+  const blur = 8 * clamp(1 - p); s.filter = calm || blur < .05 ? 'none' : `blur(${blur}px)`;
+  $('range').max = end; $('range').value = clock; $('time').textContent = clock.toFixed(2) + ' s';
+}
+function plan(at) {
+  out = at ?? IN + (undo() ? 4 : 1.8); end = out + .8;
+  $('marks').innerHTML = [['In', IN], ['Out', out]].map(([n, t]) => `<span style="left:${100 * t / end}%">${n}</span>`).join('');
+}
+function setPlay(on) { playing = on; $('glyph').setAttribute('d', on ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17L31 22z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); }
+function restart() { plan(); clock = 0; setPlay(state.step === 'motion'); }
+function fit() { for (const f of [...tiles, phone]) { const w = f.el.querySelector('.pw').clientWidth; if (w) f.scr.style.transform = `scale(${w / 375})`; } }
+function apply() {
+  const motion = state.step === 'motion';
+  document.querySelector('main').className = state.step; $('pick').hidden = $('scrub').hidden = $('phones').hidden = !motion; $('tiles').hidden = motion; phone.el.querySelector('.cap').textContent = title(state.tone);
+  document.querySelectorAll('[data-k]').forEach(g => g.querySelectorAll('.tg').forEach(b => b.setAttribute('aria-pressed', state[g.dataset.k] === b.dataset.v)));
+  for (const f of [...tiles, phone]) {
+    f.toast.src = IMG[`square-${state.msg}-${f.tone || state.tone}`]; if (f.tone) f.el.setAttribute('aria-pressed', f.tone === state.tone);
+    f.scr.querySelector('.deck').hidden = state.page !== 'deck'; f.scr.querySelector('.word').hidden = state.page !== 'word';
+  }
+  fit(); draw();
+}
+document.querySelectorAll('[data-k]').forEach(g => g.addEventListener('click', e => {
+  const b = e.target.closest('.tg'); if (!b) return; const k = g.dataset.k; state[k] = b.dataset.v;
+  if (['step', 'msg', 'calm'].includes(k)) restart(); apply();
+}));
+/* tap: closes the box when it is up, plays it again when it is gone */
+phone.scr.onclick = () => {
+  if (clock > IN + .1 && clock < out) { plan(clock); setPlay(true); } else if (clock >= out + .3 || clock <= IN) { plan(); clock = IN; setPlay(true); }
+  draw();
+};
+$('play').onclick = () => { if (!playing && clock >= end - .01) clock = 0; setPlay(!playing); };
+$('range').oninput = e => { setPlay(false); clock = +e.target.value; draw(); };
+$('range').onkeydown = e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); setPlay(false); clock = clamp(clock + d / 60, 0, end); draw(); } };
+$('moreBtn').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); $('moreBtn').textContent = m.hidden ? 'More' : 'Less'; };
+new ResizeObserver(fit).observe(document.body);
+restart(); if (url.has('t')) { clock = +url.get('t'); setPlay(false); } apply();
+let last = 0;
+requestAnimationFrame(function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000) * state.speed; last = now;
+  if (playing) { clock = Math.min(end, clock + dt); if (clock >= end - 1e-6) setPlay(false); draw(); }
+  requestAnimationFrame(frame);
+});
+</script>
+</body>
+</html>

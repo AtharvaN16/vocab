@@ -3,7 +3,7 @@ import SwiftData
 extension Toaster {
     func added(_ word: Word, to place: String? = nil, after delay: Double = 0, in context: ModelContext,
                undo: @escaping () -> Void) {
-        show("Added to \(place ?? word.language.deckName)", after: delay, undo: {
+        show(.done("Added to", place ?? word.language.deckName), after: delay, undo: {
             guard !word.isDeleted, word.modelContext != nil else { return }
             undo()
             try? context.save()
@@ -11,6 +11,6 @@ extension Toaster {
     }
 
     func alreadyAdded(_ word: Word) {
-        show("Already in \(word.language.deckName)")
+        show(.done("Already in", word.language.deckName))
     }
 }
