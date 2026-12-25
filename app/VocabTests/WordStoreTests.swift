@@ -126,4 +126,20 @@ import Testing
         #expect(Set(left.first?.words.map(\.text) ?? []) == ["a", "b"])
         #expect(WordMerge.mergeFavorites(in: context) == 0)
     }
+
+    @Test func undoTakesTheNewWordAway() throws {
+        let context = try makeTestContext()
+        let sense = Sense(partOfSpeech: "Adjective", definition: "Easy to understand", examples: [])
+        let (word, undo) = try #require(Word.save("lucid", senses: [sense], details: nil, leading: nil, in: context))
+        let literary = WordCollection(name: "Literary")
+        context.insert(literary)
+        word.collections.append(literary)
+        try context.save()
+        #expect(Word.save("Lucid", senses: [sense], details: nil, leading: nil, in: context) == nil)
+        undo()
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<Word>()) == 0)
+        #expect(literary.words.isEmpty)
+        #expect(try context.fetchCount(FetchDescriptor<WordCollection>()) == 1)
+    }
 }

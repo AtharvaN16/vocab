@@ -396,8 +396,9 @@ struct AddPill: View {
             .contentShape(Capsule())
         }
         .buttonStyle(PressStyle(pressedScale: 0.97))
-        .allowsHitTesting(keep == .empty || keep == .ready)
+        .allowsHitTesting(keep != .added)
         .accessibilityLabel(keep == .added ? "Added" : keep == .saved ? "Saved" : "Add")
+        .accessibilityHint(keep == .saved ? "Opens the word" : "")
     }
 
     private var shape: UnevenRoundedRectangle {

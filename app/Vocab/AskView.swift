@@ -372,7 +372,8 @@ struct AskView: View {
                                     if pillStates[job.tag.id] == .generating { pillStates[job.tag.id] = nil }
                                     self.job = nil
                                 },
-                                onAdded: { _ in pillStates[job.tag.id] = .added })
+                                onAdded: { _ in pillStates[job.tag.id] = .added },
+                                onUndone: { pillStates[job.tag.id] = nil })
             } else {
                 GenerateStage(job: job,
                               onLanded: {
@@ -834,7 +835,11 @@ struct AskView: View {
                 let (added, inserted) = Word.findOrInsert(entry.headword, senses: entry.senses, in: context)
                 if inserted { added.details = entry.details }
                 try context.save()
-                toaster.show(.done("Word added"))
+                guard inserted else { return toaster.alreadyAdded(added) }
+                toaster.added(added, in: context) { [context] in
+                    context.delete(added)
+                    pillStates[key] = nil
+                }
             } catch {
                 pillStates[key] = nil
                 toaster.show(.failed("Couldn’t add", text))

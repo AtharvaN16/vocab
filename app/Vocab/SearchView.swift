@@ -473,7 +473,8 @@ struct SearchView: View {
                 }
                 .buttonStyle(PressStyle(pressedScale: 0.97, anchor: .leading))
                 .accessibilityLabel("\(label): \(text)")
-                .accessibilityHint("Opens the card")
+                .zoomSource(kept.map { "search:" + $0.token }, in: zoom)
+                .accessibilityHint(halves.keep == .saved ? "Opens the word" : "Opens the card")
                 .id(text)
                 .transition(.asymmetric(insertion: HalfFade.soft(reduceMotion).animation(.strongEaseOut(0.25)),
                                         removal: .opacity.animation(.strongEaseOut(0.12))))
@@ -561,8 +562,7 @@ struct SearchView: View {
             entry = ForeignEntry(looked, word: found.foreign.word, language: found.language,
                                  article: found.foreign.article, english: found.english)
             guard let entry else { return }
-            let mine = WordKey.key(entry.headword, found.language)
-            halves.keep = words.first { $0.key == mine }?.means(entry.lead.definition) == true ? .saved : .ready
+            halves.keep = kept == nil ? .ready : .saved
             if wanted == .add { add() }
         } catch {
             guard !Task.isCancelled, key == typing else { return }
@@ -570,10 +570,17 @@ struct SearchView: View {
         }
     }
 
+    private var kept: Word? {
+        guard let entry else { return nil }
+        let mine = WordKey.key(entry.headword, entry.language)
+        return words.first { $0.key == mine && $0.means(entry.lead.definition) }
+    }
+
     private func lookUp() {
         stopDictation()
         halves.list(false, reduceMotion: reduceMotion)
         guard halves.apart, pick == nil else { return }
+        if halves.keep == .saved, let kept { return openWord(kept.token) }
         guard let answer else {
             wanted = typing.text.isEmpty || miss != nil ? nil : .card
             return
@@ -595,6 +602,7 @@ struct SearchView: View {
     private func add() {
         stopDictation()
         halves.list(false, reduceMotion: reduceMotion)
+        if halves.keep == .saved { return lookUp() }
         guard halves.apart, pick == nil, halves.keep == .empty || halves.keep == .ready else { return }
         guard let entry, let answer else {
             wanted = typing.text.isEmpty || miss != nil ? nil : .add
@@ -620,15 +628,7 @@ struct SearchView: View {
     }
 
     private func announce(_ word: Word, undo: @escaping () -> Void) {
-        let place = word.language.deckName
-        Task { [context] in
-            try? await Task.sleep(for: .seconds(Self.addedHold))
-            Toaster.shared.show(.done("Added to", place), undo: {
-                guard !word.isDeleted, word.modelContext != nil else { return }
-                undo()
-                try? context.save()
-            })
-        }
+        Toaster.shared.added(word, after: Self.addedHold, in: context, undo: undo)
     }
 
     private func startOver(_ old: TypingKey, _ new: TypingKey) {

@@ -34,6 +34,7 @@ final class Toaster {
 
     @ObservationIgnored private var arrived = ContinuousClock.now
     @ObservationIgnored private var runner: Task<Void, Never>?
+    @ObservationIgnored private var undoWaits = false
 
     private let hold: Duration = .seconds(1.8)
     private static let entrance: Duration = .seconds(0.35)
@@ -42,9 +43,11 @@ final class Toaster {
 
     func show(_ toast: Toast, after delay: Double = 0, undo: (() -> Void)? = nil) {
         runner?.cancel()
+        undoWaits = undo != nil
         runner = Task {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard !Task.isCancelled else { return }
+            undoWaits = false
             ToastWindow.shared.show(self)
             self.toast = toast
             self.undo = undo
@@ -61,6 +64,10 @@ final class Toaster {
     }
 
     func clearUndo() {
+        if undoWaits {
+            undoWaits = false
+            runner?.cancel()
+        }
         if shown, undo != nil { dismiss() }
     }
 

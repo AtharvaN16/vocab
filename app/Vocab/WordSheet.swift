@@ -152,6 +152,7 @@ struct WordSheet: View {
         if let collection { word.collections.append(collection) }
         try? context.save()
         adds += 1
+        Toaster.shared.added(word, to: collection?.name, in: context) { [context] in context.delete(word) }
     }
 }
 
@@ -159,8 +160,9 @@ struct SearchWordStage: View {
     let pick: SearchPick
     var onAsk: ((SearchPick) -> Void)?
     let onDone: () -> Void
-    var onSaved: (String) -> Void = { _ in }
+    var onOpen: ((Word) -> Void)?
     var onAdded: (Word) -> Void = { _ in }
+    var onUndone: () -> Void = {}
 
     @Environment(\.modelContext) private var context
     @Environment(\.pageCover) private var pageCover
@@ -182,7 +184,8 @@ struct SearchWordStage: View {
     @State private var slack: CGFloat = 0
     @GestureState private var held = false
     @State private var listOpen = false
-    @State private var wasSaved = false
+    @State private var owned: Word?
+    @State private var opens = false
     @State private var adds = 0
     @State private var flips = 0
     @State private var rootPick: SearchPick?
@@ -208,6 +211,7 @@ struct SearchWordStage: View {
     @State private var tilt = Bool.random() ? 7.0 : -7.0
 
     private static let minimumWait = 1.6
+    private static let noticeDelay = 0.5
     private static let fogLift = Animation.easeInOut(duration: 0.7)
     private static let labelTop: CGFloat = 42
     private static let mostChoices = 3
@@ -222,12 +226,14 @@ struct SearchWordStage: View {
     private static let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
 
     init(pick: SearchPick, onAsk: ((SearchPick) -> Void)?, onDone: @escaping () -> Void,
-         onSaved: @escaping (String) -> Void = { _ in }, onAdded: @escaping (Word) -> Void = { _ in }) {
+         onOpen: ((Word) -> Void)? = nil, onAdded: @escaping (Word) -> Void = { _ in },
+         onUndone: @escaping () -> Void = {}) {
         self.pick = pick
         self.onAsk = onAsk
         self.onDone = onDone
-        self.onSaved = onSaved
+        self.onOpen = onOpen
         self.onAdded = onAdded
+        self.onUndone = onUndone
         _headword = State(initialValue: pick.text)
         _article = State(initialValue: pick.article)
     }
@@ -274,7 +280,10 @@ struct SearchWordStage: View {
             if !now, pull != nil { letGo() }
         }
         .pageOverlay(item: rootPick) { pick in
-            SearchWordStage(pick: pick, onAsk: nil, onDone: { rootPick = nil }, onSaved: onSaved)
+            SearchWordStage(pick: pick, onAsk: nil, onDone: { rootPick = nil }, onOpen: onOpen.map { open in { word in
+                close()
+                open(word)
+            } })
         }
         .onAppear(perform: appear)
         .task { await load() }
@@ -507,7 +516,14 @@ struct SearchWordStage: View {
             .frame(width: listOpen && !reduceMotion ? row - 10 - wide : half)
             .allowsHitTesting(chosen == nil && !listOpen && (!split || settled || onAsk == nil))
             Group {
-                if wasSaved {
+                if owned != nil, onOpen != nil {
+                    Button(action: openOwned) {
+                        capsule("Open", ink: Theme.page, fill: .ink) { Image(systemName: "arrow.up.forward") }
+                    }
+                    .buttonStyle(PressStyle(pressedScale: 0.97))
+                    .accessibilityHint("Opens the word you saved")
+                    .frame(width: half)
+                } else if owned != nil {
                     capsule("Saved", ink: .ink3, fill: Color.ink.opacity(0.16)) { Image(systemName: "checkmark") }
                         .frame(width: half)
                 } else {
@@ -674,7 +690,7 @@ struct SearchWordStage: View {
         senses = entry.senses
         choices = [entry.lead]
         let mine = WordKey.key(entry.headword, pick.language)
-        wasSaved = saved.first { $0.key == mine }?.means(entry.lead.definition) == true
+        owned = saved.first { $0.key == mine && $0.means(entry.lead.definition) }
     }
 
     private func loadEnglish() async {
@@ -683,7 +699,7 @@ struct SearchWordStage: View {
             let tags = entry.details?.senseTags
             details = entry.details
             headword = entry.headword
-            wasSaved = saved.contains { $0.key == WordKey.key(entry.headword, pick.language) }
+            owned = saved.first { $0.key == WordKey.key(entry.headword, pick.language) }
             senses = entry.senses
             searched = entry.searched
             choices = SenseRanker.different(entry.senses, tags: tags, headword: entry.headword, limit: Self.mostChoices)
@@ -736,19 +752,31 @@ struct SearchWordStage: View {
         Task {
             try? await Task.sleep(for: .seconds(0.4))
             onDone()
+            if opens, let owned { onOpen?(owned) }
         }
+    }
+
+    private func openOwned() {
+        guard !closing else { return }
+        opens = true
+        close()
     }
 
     private func add(to collection: WordCollection?) {
         guard !senses.isEmpty, !closing, !added else { return }
         let leading = choices.indices.contains(index) && index > 0 ? choices[index] : nil
-        guard let word = entry.map({ Word.keep($0, in: context)?.word })
+        guard let (word, undo) = entry.map({ Word.keep($0, in: context) })
             ?? Word.save(headword, senses: senses, details: details, leading: leading, in: context) else { return }
-        if let collection { word.collections.append(collection) }
+        let before = word.collections
+        if let collection, !before.contains(where: { $0 === collection }) { word.collections.append(collection) }
         try? context.save()
         adds += 1
         onAdded(word)
-        onSaved(collection?.name ?? word.language.deckName)
+        Toaster.shared.added(word, to: collection?.name, after: Self.noticeDelay, in: context) { [onUndone] in
+            word.collections = before
+            undo()
+            onUndone()
+        }
         withAnimation(reduceMotion ? .strongEaseOut(0.2) : .spring(duration: 0.3, bounce: 0)) { added = true }
         withAnimation(AddKey.toggle(false, reduceMotion: reduceMotion).delay(0.1)) { listOpen = false }
         chosen = .add
