@@ -79,13 +79,11 @@ struct DeckView: View {
     @State private var askCrossed = false
     @State private var searchCardOut = false
     @State private var askCrossTaps = 0
-    @State private var flying: [FlyingCard] = []
+    @State private var turnState = DeckTurnState()
     @State private var quizFrom: CGRect = .zero
-    @State private var underSide: SwipeDirection?
     @State private var arrival = CardArrival.turn(from: 1, peeks: false)
     @State private var pile = PileSettle()
     @State private var riseDelay: Double = 0
-    @State private var panelHold: Word?
     @State private var deleteOpen = false
     @State private var deleteShown = false
     @State private var vanishing: VanishingCard?
@@ -123,6 +121,21 @@ struct DeckView: View {
         nonmutating set { drag.offset = newValue }
     }
 
+    private var flying: [FlyingCard] {
+        get { turnState.flying }
+        nonmutating set { turnState.flying = newValue }
+    }
+
+    private var underSide: SwipeDirection? {
+        get { turnState.underSide }
+        nonmutating set { turnState.underSide = newValue }
+    }
+
+    private var panelHold: Word? {
+        get { turnState.panelHold }
+        nonmutating set { turnState.panelHold = newValue }
+    }
+
     private var collectWord: Word? {
         get { collect.word }
         nonmutating set { collect.word = newValue }
@@ -153,7 +166,7 @@ struct DeckView: View {
     private var keyTarget: CGRect { IslandGeometry.current.closeFrame }
 
     private var words: [Word] {
-        let words = study?.queue ?? scopedWords.words(in: scope ?? .all, from: allWords, reuse: drag.moving)
+        let words = study?.queue ?? scopedWords.words(in: scope ?? .all, from: allWords, reuse: drag.movingNow)
         return deleting.isEmpty ? words : words.filter { !deleting.contains($0.persistentModelID) }
     }
 
@@ -164,17 +177,18 @@ struct DeckView: View {
                  opening: .pull(commit: askCommit, crossed: askCrossed),
                  card: AskCard(span: cardArea.minX...max(cardArea.minX, cardArea.maxX),
                                restBottom: askRestBottom, parkDistance: askParkDistance, peek: askPeek),
-                 source: words.isEmpty ? nil : askSource(panelWord(words: words, i: i)), landed: askLandTick) {
+                 source: { words.isEmpty ? nil : askSource(panelWord(words: words, i: i)) }, landed: askLandTick) {
             deck(words: words, i: i)
                 .background { QuizSurface(on: study?.mode == .quiz, from: quizFrom) }
                 .modifier(DeckCovered(opening: opening))
                 .ignoresSafeArea(.keyboard)
         }
-        .task(id: words.isEmpty ? nil : PanelSync(word: words[i].persistentModelID,
-                                                    still: deckStill)) {
-            guard !words.isEmpty else { return }
-            await syncPanelWhenIdle(words[i], still: deckStill)
-        }
+        .modifier(ObservedModifier {
+            PanelSyncTask(key: words.isEmpty ? nil : PanelSync(word: words[i].persistentModelID, still: deckStill)) {
+                guard !words.isEmpty else { return }
+                await syncPanelWhenIdle(words[i], still: deckStill)
+            }
+        })
         .sensoryFeedback(.impact(weight: .light), trigger: askPullCloses)
         .sensoryFeedback(.impact(weight: .light), trigger: askCrossTaps)
         .modifier(ObservedChange(value: { askProgress >= askCommit }) { _, over in
@@ -380,7 +394,7 @@ struct DeckView: View {
                                                 drag: { [drag] in drag.offset }, probe: swapProbe) {
                             swapFace($0, height: cardHeight(geo.size))
                         })
-                        ForEach(flying) { card in
+                        ObservedLeaf { ForEach(flying) { card in
                             face(card.word, flipped: card.flipped)
                                 .background { if piled { CardCast() } }
                                 .modifier(CardTilt(on: study == nil))
@@ -391,7 +405,7 @@ struct DeckView: View {
                                 .transition(.asymmetric(insertion: reduceMotion ? .fadeInPlace
                                                             : .thrown(from: card.from - card.to, fades: card.fades),
                                                         removal: .identity))
-                        }
+                        } }
                         vanishingCard(height: cardHeight(geo.size))
                         let travel = cardArea.maxY + 120
                         ZStack {
@@ -412,6 +426,7 @@ struct DeckView: View {
                 }
             }
             .modifier(StackFadeHost(zoom: stack, card: true))
+            .environment(\.cardTitleHint, max(0, cardArea.width - 64))
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardArea = $0 }
             .modifier(ObservedChange(value: { offset }) { _, new in
                 if new.width != 0 { pile.clear() }
@@ -647,7 +662,7 @@ struct DeckView: View {
     private func askSource(_ word: Word) -> AskSource {
         AskSource(word: word, opening: askQuestion, warm: pageGhost != nil || pageAsks, onPull: pullAsk,
                   onPullEnd: releaseAsk, onClose: closeAsk, onAddKey: { showCollections = true },
-                  lesson: LessonCards.contains(word))
+                  lesson: LessonCards.contains(word), reused: true)
     }
 
     struct VanishingCard: Identifiable {
@@ -1565,7 +1580,7 @@ struct DeckView: View {
     private func travel(_ width: CGFloat) -> CGFloat { width + 32 }
 
     private func swapFace(_ word: Word, height: CGFloat) -> some View {
-        CardFace(word: word).background { CardCast() }.modifier(CardTilt(on: true)).frame(height: height)
+        CardFace(word: word).equatable().background { CardCast() }.modifier(CardTilt(on: true)).frame(height: height)
     }
 
     private func pileLayers(_ words: [Word]) -> Int {
@@ -1634,9 +1649,18 @@ struct DeckView: View {
         } ?? words[i]
     }
 
-    private struct PanelSync: Hashable {
+    struct PanelSync: Hashable {
         let word: PersistentIdentifier
         let still: Bool
+    }
+
+    struct PanelSyncTask: ViewModifier {
+        let key: PanelSync?
+        let action: () async -> Void
+
+        func body(content: Content) -> some View {
+            content.task(id: key) { await action() }
+        }
     }
 
     private func syncPanelWhenIdle(_ word: Word, still: Bool) async {
@@ -1920,6 +1944,7 @@ struct DeckView: View {
         } else {
             CardFace(word: word, heartHeld: heartHeld == word.persistentModelID,
                      heartArriving: heartArriving == word.persistentModelID)
+                .equatable()
         }
     }
 
@@ -3780,4 +3805,11 @@ private struct FirstStartHost: ViewModifier {
             .task(id: due) { await wait() }
             .modifier(ObservedChange(value: { zoom.shown }) { _, shown in if !shown { landed() } })
     }
+}
+
+@MainActor @Observable
+final class DeckTurnState {
+    var flying: [DeckView.FlyingCard] = []
+    var underSide: SwipeDirection?
+    var panelHold: Word?
 }

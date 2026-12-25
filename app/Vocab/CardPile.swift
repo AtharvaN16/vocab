@@ -75,17 +75,12 @@ struct PileSink: ViewModifier {
     var tilts = true
 
     static let veil: CGFloat = 0.42
-    static let blur: CGFloat = 2
     static let tucked: CGFloat = 0.01
 
     func body(content: Content) -> some View {
         let out = min(1, (1 - depth) / Self.tucked)
-        let radius = Self.blur * depth * out
-        let soft = radius >= 0.1
         let veil = 1 - out * (1 - Self.veil * depth)
         content
-            .blur(radius: soft ? radius : 0)
-            .background { if soft { sheet(Theme.card) } }
             .overlay { if veil > 0 { sheet(Theme.stackNear.opacity(veil)) } }
             .scaleEffect(1 - 2 * DeckStack.near.inset / max(width, 1) * depth, anchor: .bottom)
             .offset(y: peeks ? DeckStack.near.drop * depth : 0)

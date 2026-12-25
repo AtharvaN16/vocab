@@ -762,4 +762,5 @@ enum CardFacePart {
 
 extension EnvironmentValues {
     @Entry var cardFacePart = CardFacePart.whole
+    @Entry var cardTitleHint: CGFloat = 0
 }

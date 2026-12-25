@@ -307,7 +307,7 @@ private struct CardShadeRim: View {
     var body: some View { Theme.cardShape.strokeBorder(.white.opacity(0.07 * shade), lineWidth: 1) }
 }
 
-struct CardFace: View {
+struct CardFace: View, Equatable {
     private let word: Word?
     private let title: String
     private let definition: String?
@@ -335,6 +335,18 @@ struct CardFace: View {
     @Environment(\.cardShaded) private var shaded
     @Environment(\.cardInkLight) private var inkLight
     @Environment(\.cardFacePart) private var part
+    @Environment(\.cardTitleHint) private var titleHint
+
+    private var titleSpan: CGFloat { titleWidth > 0 ? titleWidth : titleHint }
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.word === b.word && a.title == b.title && a.definition == b.definition && a.definitionIn == b.definitionIn
+            && a.heartHeld == b.heartHeld && a.heartArriving == b.heartArriving && a.favorited == b.favorited
+            && a.light == b.light && a.surface == b.surface && a.loading == b.loading && a.alsoMeans == b.alsoMeans
+            && a.moreCount == b.moreCount && a.searched == b.searched && a.definitions == b.definitions
+            && a.definitionInk == b.definitionInk && a.page == b.page && a.track === b.track
+            && a.linksRoot == b.linksRoot && a.language == b.language
+    }
 
     private static let space = "cardFace"
     private static let heartSize: CGFloat = 44
@@ -396,7 +408,7 @@ struct CardFace: View {
         let text = word?.title ?? title
         let meaning = word.map { $0.primaryDefinition } ?? definition
         let favorite = word?.collections.contains { $0.isFavorites } ?? favorited
-        let wordScale = CardTitle.scale(for: text, width: titleWidth)
+        let wordScale = CardTitle.scale(for: text, width: titleSpan)
         let definitionSize = max(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale, Theme.cardDefinitionSize * wordScale)
         let letteredMode = meaning != nil && !alsoMeans.isEmpty
         let fit = letteredMode ? letteredFit : nil
@@ -525,7 +537,7 @@ struct CardFace: View {
             .id(text)
             .transition(.opacity)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w in
-                if abs(w - titleWidth) > 0.5 { titleWidth = w }
+                if abs(w - titleSpan) > 0.5 { titleWidth = w }
             }
             .padding(.bottom, 6)
     }

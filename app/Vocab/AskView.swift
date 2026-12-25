@@ -21,6 +21,7 @@ struct AskView: View {
     var underlap: CGFloat = 0
     var underEdge: CGFloat = 0
     var lesson = false
+    var topic = ""
 
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
     @AppStorage(AIConfig.providerKey) private var aiProvider = Provider.openai.rawValue
@@ -423,6 +424,7 @@ struct AskView: View {
                 self.job = nil
             }
         }
+        .onChange(of: topic) { startOver() }
         .onChange(of: opening) { _, new in
             guard revealed, subject == nil, let new, new != askedOpening else { return }
             askedOpening = new
@@ -573,6 +575,28 @@ struct AskView: View {
                 if stale { resetConversation() }
             }
         }
+    }
+
+    private func startOver() {
+        task?.cancel()
+        choreo?.cancel()
+        arrival?.cancel()
+        dictation.stop()
+        var plain = Transaction()
+        plain.disablesAnimations = true
+        withTransaction(plain) {
+            job = nil
+            answering = false
+            revealing = false
+            presetsIn = 0
+            deckTexts = DeckTexts()
+            dictationBase = ""
+            focused = false
+            atTop = true
+            scrollSpot = ScrollPosition()
+        }
+        resetConversation()
+        if revealed { stagePresets(true) }
     }
 
     private func resetConversation() {
@@ -1593,10 +1617,14 @@ struct AskPanel: View, Equatable {
     var underlap: CGFloat = 0
     var underEdge: CGFloat = 0
     var lesson = false
+    var reused = false
+
+    private var topic: String { word?.token ?? subject.map { "about:" + $0 } ?? "" }
 
     static func == (a: Self, b: Self) -> Bool {
         a.word == b.word && a.subject == b.subject && a.opening == b.opening && a.lesson == b.lesson
             && a.revealed == b.revealed && a.warm == b.warm && a.clearBackground == b.clearBackground
+            && a.reused == b.reused
     }
 
     var body: some View {
@@ -1605,7 +1633,7 @@ struct AskPanel: View, Equatable {
                 clearBackground: clearBackground, onThinking: onThinking, onDictation: onDictation,
                 onSettled: onSettled, onAddKey: onAddKey,
                 onFocus: onFocus, minimumWait: minimumWait, underlap: underlap, underEdge: underEdge,
-                lesson: lesson)
-            .id(word?.token ?? subject.map { "about:" + $0 } ?? "")
+                lesson: lesson, topic: topic)
+            .id(reused ? "reused" : topic)
     }
 }
