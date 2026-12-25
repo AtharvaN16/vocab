@@ -2011,14 +2011,16 @@ struct DeckView: View {
 
     private func studyDoneText(_ s: StudySession) -> some View {
         let earned = s.reviewed > 0
+        let held = earned ? 0 : StudyPlan.held(from: s.scope.words(from: allWords))
         return VStack(alignment: .leading, spacing: 12) {
             Text(s.reviewed > 0 ? "Done for now" : s.dropped > 0 ? "No questions" : "Nothing due")
                 .font(.system(size: 40, weight: Theme.titleWeight))
                 .modifier(ArrivesOnAppear(delay: 0.08, enabled: earned))
             Text(s.reviewed == 0 && s.dropped > 0
-                 ? "Questions couldn't be written for these words. Try again later."
+                 ? "Save a few more words first. The quiz needs them as wrong answers."
                  : s.reviewed == 0
-                 ? (s.scope == .all ? "Every word is scheduled for later."
+                 ? held > 0 ? "You've had your \(StudyPlan.newPerDay) new words for today. More tomorrow."
+                 : (s.scope == .all ? "Every word is scheduled for later."
                     : "Every word in \(s.scope.title) is scheduled for later.")
                  : "\(s.reviewed == 1 ? "1 review" : "\(s.reviewed.formatted()) reviews"). Words come back when you're about to forget them.")
                 .font(.title3).foregroundStyle(.ink3)
@@ -2281,17 +2283,13 @@ struct DeckView: View {
         toaster.clearUndo()
         studyFanRemoval?.cancel()
         marks.studyRows = [:]
-        studyFan = StudyFan(scope: scope, anchor: marks.study, last: studyLastQuiz ? .quiz : .cards)
+        studyFan = StudyFan(scope: scope, anchor: marks.study, last: studyLastQuiz ? .quiz : .cards,
+                            due: StudyPlan.queue(from: scope.words(from: allWords), all: false).count)
     }
 
     private func pickStudy(_ mode: StudyMode) {
         guard let fan = studyFan, fan.shown, fan.picked == nil else { return }
         studyLastQuiz = mode == .quiz
-        if mode == .quiz, quizEngine() == nil {
-            closeStudyFan()
-            toaster.show(.note("Quiz needs an AI key"))
-            return
-        }
         studyFan?.picked = mode
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(0.16))
@@ -2323,27 +2321,17 @@ struct DeckView: View {
     }
 
     private func chooseQuiz(_ scope: DeckScope, all: Bool = false) {
-        guard let explainer = quizEngine() else {
-            closeStudyFan()
-            toaster.show(.note("Quiz needs an AI key"))
-            return
-        }
         guard quizLoading == nil else { return }
-        let due = StudySession.queue(from: scope.words(from: allWords), all: all)
-        let queue = due.filter { QuizMaker.usable($0.text) }
-        let skipped = due.count - queue.count
-        guard !queue.isEmpty else {
-            if skipped > 0 {
-                closeStudyFan()
-                toaster.show(.note("Phrases and long words can't be quizzed"))
+        let queue = StudyPlan.queue(from: scope.words(from: allWords), all: all)
+        guard !queue.isEmpty, let explainer = quizEngine() else {
+            closeStudyFan()
+            let meanings = MeaningQuiz(pool: allWords)
+            if !queue.isEmpty, !queue.contains(where: { $0.unseenQuestion != nil || meanings.question(for: $0) != nil }) {
+                toaster.show(.note("Quiz needs more words"))
                 return
             }
-            closeStudyFan()
             startStudy(scope, all: all, mode: .quiz)
             return
-        }
-        if skipped > 0 {
-            toaster.show(.note("Skipped", skipped == 1 ? "1 phrase or long word" : "\(skipped) phrases or long words"))
         }
         quizFeed.start(queue: queue, pool: allWords, explainer: explainer) { try? context.save() }
         quizPending = (scope, queue)
@@ -2406,12 +2394,12 @@ struct DeckView: View {
 
     private func startStudy(_ scope: DeckScope, all: Bool, mode: StudyMode = .cards, queue running: [Word]? = nil, animated: Bool = true) {
         guard !scope.isLessons else { return }
-        let queue = running ?? StudySession.queue(from: scope.words(from: allWords), all: all)
+        let queue = running ?? StudyPlan.queue(from: scope.words(from: allWords), all: all)
         let back = study?.returnIndex ?? index
         if running == nil {
             quizFeed.stop()
-            if mode == .quiz, let explainer = quizEngine() {
-                quizFeed.start(queue: queue, pool: allWords, explainer: explainer) { try? context.save() }
+            if mode == .quiz {
+                quizFeed.start(queue: queue, pool: allWords, explainer: quizEngine()) { try? context.save() }
             }
         }
         var still = Transaction()
@@ -2489,6 +2477,7 @@ struct DeckView: View {
         guard var s = study, !s.queue.isEmpty, !askOpen else { return }
         let i = min(index, s.queue.count - 1)
         let word = s.queue[i]
+        if word.reps == 0 { StudyPlan.started(word.language) }
         FSRS.review(word, grade: g)
         try? context.save()
         if s.mode == .quiz, let picked = quizPicked {

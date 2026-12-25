@@ -29,7 +29,9 @@ struct QuizCard: View {
         let (before, after) = q.parts
         let room = Self.room(for: q.options)
         let gap: Text
-        if answered {
+        if !q.sentence.contains(QuizQuestion.blank) {
+            gap = Text(verbatim: "")
+        } else if answered {
             let word = Text(q.answer).foregroundStyle(Color(uiColor: .systemGreen)).fontWeight(.bold)
             gap = Text("\(word)\(Text(Self.spacer(max(0, room - Self.width(of: q.answer)))))")
         } else {
@@ -67,6 +69,7 @@ struct QuizCard: View {
     private var label: String {
         guard let question else { return "Making a question" }
         let (before, after) = question.parts
+        guard question.sentence.contains(QuizQuestion.blank) else { return before }
         return before + (answered ? question.answer : "blank") + after
     }
 }
@@ -96,7 +99,7 @@ struct QuizRowPlan: Equatable {
     static let slots = 4
     let places: [Place]
 
-    init(options: [String], answer: String, picked: String?) {
+    init(options: [String], answer: String, picked: String?, grows: Bool = true) {
         let count = options.count
         guard let picked, let r = options.firstIndex(of: answer) else {
             places = (0..<count).map { Place(slot: $0) }
@@ -105,6 +108,12 @@ struct QuizRowPlan: Equatable {
         let w = picked == answer ? nil : options.firstIndex(of: picked)
         var out = (0..<count).map { Place(slot: $0, shown: false) }
         let open = max(2, Self.slots - 1)
+        guard grows else {
+            let rows = [r, w].compactMap(\.self).sorted()
+            for (n, row) in rows.enumerated() { out[row] = Place(slot: min(row, open - rows.count + n)) }
+            places = out
+            return
+        }
         if let w {
             let low = Self.cost(r: r, span: 0, w: w, wSlot: open - 1)
             let high = Self.cost(r: r, span: open - 2, w: w, wSlot: 0)
@@ -168,10 +177,11 @@ struct QuizTiles: View {
         ZStack(alignment: .topLeading) {
             if let question {
                 let size = sharedSize(question.options)
-                let plan = QuizRowPlan(options: question.options, answer: question.answer, picked: picked)
+                let plan = QuizRowPlan(options: question.options, answer: question.answer, picked: picked,
+                                       grows: note(question) != nil)
                 ForEach(Self.slots(question)) { slot in
                     let place = plan.places[slot.index]
-                    row(slot.word, answer: question.answer, place: place, size: size)
+                    row(slot.word, answer: question.answer, note: note(question), place: place, size: size)
                         .zIndex(place.shown ? 1 : 0)
                         .transition(rowTransition)
                 }
@@ -201,6 +211,10 @@ struct QuizTiles: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .padding(.bottom, 8)
+    }
+
+    private func note(_ q: QuizQuestion) -> String? {
+        q.asksMeaning == true ? q.example?.capitalizedFirst : meaning.map(Self.firstClause)
     }
 
     private static func firstClause(_ meaning: String) -> String {
@@ -243,7 +257,7 @@ struct QuizTiles: View {
         return max(Self.fontSize * 0.6, Self.fontSize * room / widest)
     }
 
-    private func row(_ word: String, answer: String, place: QuizRowPlan.Place, size: CGFloat) -> some View {
+    private func row(_ word: String, answer: String, note: String?, place: QuizRowPlan.Place, size: CGFloat) -> some View {
         let state = picked.map { p in word == answer ? 1 : word == p ? -1 : 0 }
         let fill: Color = state == 1 ? Theme.quizRight : state == -1 ? Theme.quizWrong : Theme.control
         let ink: Color = state == 1 ? Theme.quizRightInk : state == -1 ? Theme.quizWrongInk : .ink
@@ -263,8 +277,8 @@ struct QuizTiles: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .frame(height: 32)
-                if grown, let meaning {
-                    Text(Self.firstClause(meaning))
+                if grown, let note {
+                    Text(note)
                         .font(Self.meaningFont)
                         .foregroundStyle(Theme.quizMeaning)
                         .lineLimit(3)
@@ -289,7 +303,7 @@ struct QuizTiles: View {
         .offset(y: Self.top(place.slot))
         .accessibilityHidden(!place.shown)
         .accessibilityLabel(word)
-        .accessibilityValue(state == 1 ? "Right answer" + (grown ? ", " + (meaning ?? "") : "") : state == -1 ? "Your answer, wrong" : "")
+        .accessibilityValue(state == 1 ? "Right answer" + (grown ? ", " + (note ?? "") : "") : state == -1 ? "Your answer, wrong" : "")
     }
 }
 
@@ -396,6 +410,7 @@ struct StudyFan: Identifiable, Equatable {
     let scope: DeckScope
     let anchor: CGRect
     let last: StudyMode
+    let due: Int
     var shown = true
     var hazy = false
     var hovered: StudyMode?
@@ -416,6 +431,7 @@ struct StudyFanOverlay: View {
     private var choosing: Bool { visible && !fan.hazy }
     private static let rows: [(mode: StudyMode, title: String)] = [(.cards, "Flashcards"), (.quiz, "Quiz")]
     private static let font = Font.system(size: 22, weight: .semibold)
+    private static let countFont = Font.system(size: 17).monospacedDigit()
     private static let rowHeight: CGFloat = 52
     private static let trailing: CGFloat = 20
 
@@ -474,15 +490,20 @@ struct StudyFanOverlay: View {
         let bright = lit || fan.picked == mode || (fan.hovered == nil && fan.picked == nil && fan.last == mode)
         let shown = on || reduceMotion
         return Button { pick(mode) } label: {
-            Text(title)
-                .font(Self.font)
-                .foregroundStyle(bright ? Color.ink : Color.ink4)
-                .animation(.linear(duration: 0.12), value: bright)
-                .lineLimit(1)
-                .padding(.trailing, Self.trailing)
-                .padding(.leading, 40)
-                .frame(height: Self.rowHeight)
-                .contentShape(Rectangle())
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(fan.due.formatted())
+                    .font(Self.countFont)
+                    .foregroundStyle(bright ? Color.ink3 : Color.ink5)
+                Text(title)
+                    .font(Self.font)
+                    .foregroundStyle(bright ? Color.ink : Color.ink4)
+            }
+            .animation(.linear(duration: 0.12), value: bright)
+            .lineLimit(1)
+            .padding(.trailing, Self.trailing)
+            .padding(.leading, 40)
+            .frame(height: Self.rowHeight)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .offset(x: lit ? -6 : 0)
@@ -496,6 +517,7 @@ struct StudyFanOverlay: View {
             rowFrames[mode] = r
             frames(rowFrames)
         }
+        .accessibilityLabel("\(title), \(fan.due) due")
         .accessibilityAddTraits(fan.last == mode ? .isSelected : [])
     }
 }

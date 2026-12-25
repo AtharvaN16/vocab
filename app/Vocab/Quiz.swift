@@ -8,6 +8,8 @@ nonisolated struct QuizQuestion: Codable, Hashable, Identifiable, Sendable {
     var options: [String]
     var createdAt = Date.now
     var shownAt: Date?
+    var asksMeaning: Bool? = nil
+    var example: String? = nil
 
     static let blank = "____"
 
@@ -219,7 +221,7 @@ final class QuizFeed {
 
     func question(for word: Word) -> QuizQuestion? { questions[word.token] }
 
-    func start(queue: [Word], pool: [Word], explainer: any Explainer, save: @escaping () -> Void) {
+    func start(queue: [Word], pool: [Word], explainer: (any Explainer)?, save: @escaping () -> Void) {
         stop()
         questions = [:]
         failed = []
@@ -232,12 +234,31 @@ final class QuizFeed {
                 missing.append(word)
             }
         }
+        let meanings = MeaningQuiz(pool: pool)
+        guard let explainer else {
+            if let first = missing.first {
+                ask(first, meanings)
+                missing.removeFirst()
+            }
+            task = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(0.4))
+                for word in missing {
+                    try? await Task.sleep(for: .milliseconds(5))
+                    guard !Task.isCancelled else { return }
+                    self?.ask(word, meanings)
+                }
+            }
+            return
+        }
         task = Task { [weak self] in
             for word in missing {
                 guard !Task.isCancelled else { return }
                 let text = word.token
                 await Task.yield()
-                guard let target = QuizMaker.target(for: word, pool: pool) else { self?.failed.append(text); continue }
+                guard self?.problem == nil, let target = QuizMaker.target(for: word, pool: pool) else {
+                    self?.ask(word, meanings)
+                    continue
+                }
                 var made: QuizQuestion?
                 for wait in [0, 15, 30] {
                     if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
@@ -260,9 +281,17 @@ final class QuizFeed {
                     save()
                     questions[text] = made
                 } else {
-                    failed.append(text)
+                    ask(word, meanings)
                 }
             }
+        }
+    }
+
+    private func ask(_ word: Word, _ meanings: MeaningQuiz) {
+        if let question = meanings.question(for: word) {
+            questions[word.token] = question
+        } else {
+            failed.append(word.token)
         }
     }
 
