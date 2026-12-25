@@ -130,44 +130,35 @@ struct TapInvite: ViewModifier {
     @State private var start = Date.now
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let press = 0.0...0.2
-    private static let release = 0.2...0.5
-    private static let ripple = 0.2...1.2
-    private static let depth = 0.1
-    private static let reach = 0.8
-    private static let strength = 0.36
+    private static let length = 2.0
+    private static let reach = 0.6
+    private static let strength = 0.3
+    private static let stillLength = 1.6
+    private static let stillReach = 0.8
+    private static let stillStrength = 0.36
 
     func body(content: Content) -> some View {
-        TimelineView(.animation(paused: !playing)) { context in
-            let t = playing ? time(context.date) : -1
-            let down = Self.eased(t, Self.press) - Self.eased(t, Self.release)
-            let spread = Self.eased(t, Self.ripple)
-            content
-                .scaleEffect(reduceMotion ? 1 : 1 - Self.depth * down)
-                .background {
+        content
+            .background {
+                TimelineView(.animation(paused: !playing)) { context in
+                    let swell = playing ? swell(context.date) : 0
                     Circle()
                         .fill(.white)
                         .frame(width: Theme.headerKey, height: Theme.headerKey)
-                        .scaleEffect(1 + Self.reach * (reduceMotion ? 1 : spread))
-                        .opacity(reduceMotion ? Self.strength * Self.swell(t) : t < Self.ripple.lowerBound ? 0 : Self.strength * (1 - spread))
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                        .scaleEffect(1 + (reduceMotion ? Self.stillReach : Self.reach * swell))
+                        .opacity((reduceMotion ? Self.stillStrength : Self.strength) * swell)
                 }
-        }
-        .animation(.strongEaseOut(0.15), value: playing)
-        .onChange(of: playing) { _, on in if on { start = .now } }
+                .animation(.strongEaseOut(0.15), value: playing)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .onChange(of: playing) { _, on in if on { start = .now } }
     }
 
-    private func time(_ now: Date) -> Double {
-        let t = now.timeIntervalSince(start) - LessonFingerScript.lead
-        return t < 0 ? -1 : t.truncatingRemainder(dividingBy: LessonFingerScript.length)
-    }
-
-    private static func eased(_ t: Double, _ range: ClosedRange<Double>) -> Double {
-        UnitCurve.strongEaseOut.value(at: min(1, max(0, (t - range.lowerBound) / (range.upperBound - range.lowerBound))))
-    }
-
-    private static func swell(_ t: Double) -> Double {
-        t < 0 ? 0 : max(0, sin(min(t / 1.6, 1) * .pi))
+    private func swell(_ now: Date) -> Double {
+        let elapsed = now.timeIntervalSince(start) - LessonFingerScript.lead
+        guard elapsed > 0 else { return 0 }
+        let t = elapsed.truncatingRemainder(dividingBy: LessonFingerScript.length) / (reduceMotion ? Self.stillLength : Self.length)
+        return t < 1 ? (1 - cos(t * 2 * .pi)) / 2 : 0
     }
 }
