@@ -48,3 +48,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0040 | [Saving a word](0040-saving-a-word.md) | 8 |
 | 0041 | [Study: due words, ten new a day, quiz without AI](0041-study.md) | 13 |
 | 0042 | [First start: a word first, then the lessons](0042-first-start.md) | 10 |
+| 0043 | [Word page: one card, tabs below](0043-word-page-cards-and-tabs.md) | 23 |

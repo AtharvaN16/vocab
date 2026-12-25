@@ -299,6 +299,17 @@ struct SectionMotif: View {
     }
 }
 
+nonisolated struct SectionMark: Shape {
+    let kind: SectionMotif.Kind
+
+    func path(in r: CGRect) -> Path {
+        let scale = min(r.width, r.height) / 42
+        return Ghost(kind: kind).path(in: .zero)
+            .applying(CGAffineTransform(translationX: -3, y: -3).concatenating(CGAffineTransform(scaleX: scale, y: scale)))
+            .offsetBy(dx: r.minX, dy: r.minY)
+    }
+}
+
 nonisolated private struct Ghost: Shape {
     let kind: SectionMotif.Kind
     func path(in r: CGRect) -> Path {

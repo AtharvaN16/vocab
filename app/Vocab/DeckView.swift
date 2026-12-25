@@ -967,14 +967,14 @@ struct DeckView: View {
         let card = deckRestFrame
         let key = keyTarget
         let window = KeyWindow.metrics
-        let rows = UserDefaults.standard.string(forKey: WordPageStyle.key) == WordPageStyle.row.rawValue
+        let style = WordPageStyle.now
         opening.prepare(from: PageOpening.Origin(
             card: card,
             leadKey: key == .zero ? .zero : CGPoint(x: window.size.width - key.midX, y: key.midY),
             trailKey: key == .zero ? .zero : CGPoint(x: key.midX, y: key.midY),
             leadsBack: scope != nil,
             titleSize: CardTitle.oneLineSize(for: word.title, width: card.width - 64)
-        ), calm: reduceMotion || rows || card.isEmpty)
+        ), calm: reduceMotion || style == .row || card.isEmpty, style: style)
         #if DEBUG
         HitchMonitor.shared.trace(1.0)
         #endif

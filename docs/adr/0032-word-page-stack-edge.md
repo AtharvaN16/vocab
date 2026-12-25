@@ -1,12 +1,12 @@
 # 0032. Word page stack (was Stack + Edge)
 
-- Status: Proposed
+- Status: Superseded by [0043](0043-word-page-cards-and-tabs.md); the stack stays in the DEBUG menu
 - Date: 2026-12-20
 - Code: `WordCardStack.swift` (`CardStack`, `CardScrollLimit`, `WordPageStyle`), `WordDetailView.cardStack`, `WordDetailView.pickStacked`, `WordDetailView.pagedPage`, `MeaningPages`, `SectionCard` (`shift` mode), `CardFade`, `SectionDots`, `MenuView` (DEBUG "Word page" switch)
 
 ## Context
 
-The user explored word page layouts in `docs/explorations/word-page-sudoku.html` and asked to try "Stack + Edge" on the phone (2026-12-20): section cards stacked under the top card (no longer visible since the Cover change), and a vertical edge pill on the right edge for picking a section. It sits beside today's row of cards; the DEBUG menu switches between them (`wordPageStyle`, the stack by default). The edge pill was removed on 2026-12-24.
+The user explored word page layouts in `docs/explorations/word-page-sudoku.html` and asked to try "Stack + Edge" on the phone (2026-12-20): section cards stacked under the top card (no longer visible since the Cover change), and a vertical edge pill on the right edge for picking a section. It sits beside today's row of cards; the DEBUG menu switches between them (the stack was the default until 2026-12-25). The edge pill was removed on 2026-12-24.
 
 ## Decisions
 
