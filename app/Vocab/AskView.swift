@@ -845,8 +845,9 @@ struct AskView: View {
     private func saveExample(_ text: String) {
         guard let word else { return }
         var c = word.curate(tags: word.details?.senseTags)
-        guard !c.examples.contains(where: { $0.text == text }) else { return }
-        c.addExample(text, to: c.senses.first?.id)
+        let new = WrittenExample(spoken: text, language: word.language)
+        guard !c.examples.contains(where: { $0.text == new.text }) else { return }
+        c.addExample(new.text, to: c.senses.first?.id, lines: new.lines)
         word.curated = c
         do {
             try context.save()

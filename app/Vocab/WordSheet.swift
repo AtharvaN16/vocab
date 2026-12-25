@@ -187,6 +187,7 @@ struct SearchWordStage: View {
     @State private var flips = 0
     @State private var rootPick: SearchPick?
     @State private var article: String?
+    @State private var entry: ForeignEntry?
 
     @State private var start = Date.now
     @State private var landedAt: Date?
@@ -662,16 +663,18 @@ struct SearchWordStage: View {
     private func loadForeign() async {
         let found = try? await Wiktionary.resolve(pick.text, in: pick.language)
         guard let entry = ForeignEntry(found, word: pick.text, language: pick.language,
-                                       article: pick.article, english: pick.english) else {
+                                       article: pick.article, english: pick.english, hint: pick.hint) else {
             message = found == nil ? Self.missing : "No definition found."
             return
         }
+        self.entry = entry
         headword = entry.headword
         article = entry.article
         details = entry.details
         senses = entry.senses
         choices = [entry.lead]
-        wasSaved = saved.contains { $0.key == WordKey.key(entry.headword, pick.language) }
+        let mine = WordKey.key(entry.headword, pick.language)
+        wasSaved = saved.first { $0.key == mine }?.means(entry.lead.definition) == true
     }
 
     private func loadEnglish() async {
@@ -738,8 +741,9 @@ struct SearchWordStage: View {
 
     private func add(to collection: WordCollection?) {
         guard !senses.isEmpty, !closing, !added else { return }
-        let leading = choices.indices.contains(index) && (index > 0 || pick.language.isForeign) ? choices[index] : nil
-        guard let word = Word.save(headword, senses: senses, details: details, leading: leading, in: context) else { return }
+        let leading = choices.indices.contains(index) && index > 0 ? choices[index] : nil
+        guard let word = entry.map({ Word.keep($0, in: context)?.word })
+            ?? Word.save(headword, senses: senses, details: details, leading: leading, in: context) else { return }
         if let collection { word.collections.append(collection) }
         try? context.save()
         adds += 1

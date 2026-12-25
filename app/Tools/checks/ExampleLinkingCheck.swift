@@ -8,6 +8,7 @@ import Foundation
         let b = CuratedSense(partOfSpeech: "", definition: "a look")
         let c = CuratedSense(partOfSpeech: "", definition: "a fool")
         func ex(_ t: String, _ s: CuratedSense?) -> CuratedExample { CuratedExample(text: t, senseID: s?.id) }
+        func written(_ texts: String...) -> [WrittenExample] { texts.map { WrittenExample($0, language: .english) } }
 
         check(ExampleSlots.pick(Curated(examples: [ex("x", nil)])) == [ExampleSlot(senseID: nil, count: 2)],
               "pickNoMeanings")
@@ -19,33 +20,33 @@ import Foundation
               "pickFewestFirst ties")
 
         let sa = ExampleSlot(senseID: a.id, count: 1), sb = ExampleSlot(senseID: b.id, count: 1)
-        let gone = ExampleSlots.assemble([(sa, ["The gander hissed."]), (sb, ["She took a gander at it."])],
+        let gone = ExampleSlots.assemble([(sa, written("The gander hissed.")), (sb, written("She took a gander at it."))],
                                          into: Curated(senses: [a, c]))
         check(gone.map(\.text) == ["The gander hissed."], "assembleDropsGoneMeaning text")
         check(gone.first?.senseID == a.id && gone.first?.guessed == nil, "assembleDropsGoneMeaning link")
 
         let had = Curated(senses: [a, b], examples: [ex("The gander hissed at us.", a)])
-        let dup = ExampleSlots.assemble([(sa, ["the gander hissed at us", "Every gander honked."]),
-                                         (sb, ["Every gander honked!", "Take a gander."])], into: had)
+        let dup = ExampleSlots.assemble([(sa, written("the gander hissed at us", "Every gander honked.")),
+                                         (sb, written("Every gander honked!", "Take a gander."))], into: had)
         check(dup.map(\.text) == ["Every gander honked.", "Take a gander."], "assembleDedupes \(dup.map(\.text))")
         check(dup.map(\.senseID) == [a.id, b.id], "assembleDedupes keeps first slot")
 
-        let none = ExampleSlots.assemble([(ExampleSlot(senseID: nil, count: 2), ["A gander."])], into: Curated())
+        let none = ExampleSlots.assemble([(ExampleSlot(senseID: nil, count: 2), written("A gander."))], into: Curated())
         check(none.count == 1 && none[0].senseID == nil, "assemble no meanings")
 
-        check(ExamplePrompt.parse("(b) The gander hissed at the dog.", word: "gander", existing: [], count: 1)
+        check(ExamplePrompt.parse("(b) The gander hissed at the dog.", word: "gander", existing: [], count: 1).map(\.text)
               == ["The gander hissed at the dog."], "parseStripsLetter")
-        check(ExamplePrompt.parse("I can't help with that request today.", word: "gander", existing: [], count: 2) == [],
+        check(ExamplePrompt.parse("I can't help with that request today.", word: "gander", existing: [], count: 2).map(\.text) == [],
               "parseRejectsRefusal")
-        check(ExamplePrompt.parse("Sure! Here are two sentences:", word: "gander", existing: [], count: 2) == [],
+        check(ExamplePrompt.parse("Sure! Here are two sentences:", word: "gander", existing: [], count: 2).map(\.text) == [],
               "parseRejectsRefusal preamble")
-        check(ExamplePrompt.parse("Both ganders hissed at the fox.", word: "gander", existing: [], count: 1)
+        check(ExamplePrompt.parse("Both ganders hissed at the fox.", word: "gander", existing: [], count: 1).map(\.text)
               == ["Both ganders hissed at the fox."], "parseKeepsInflection")
         let three = "The gander hissed.\nA gander honked loudly.\nOne gander waddled off."
-        check(ExamplePrompt.parse(three, word: "gander", existing: [], count: 1) == ["The gander hissed."], "parseCapsCount")
-        check(ExamplePrompt.parse("1. \"The gander hissed.\"\n- the gander hissed", word: "gander", existing: [], count: 2)
+        check(ExamplePrompt.parse(three, word: "gander", existing: [], count: 1).map(\.text) == ["The gander hissed."], "parseCapsCount")
+        check(ExamplePrompt.parse("1. \"The gander hissed.\"\n- the gander hissed", word: "gander", existing: [], count: 2).map(\.text)
               == ["The gander hissed."], "parse cleanup and dedupe")
-        check(ExamplePrompt.parse("The gander hissed.", word: "gander", existing: ["The gander hissed"], count: 2) == [],
+        check(ExamplePrompt.parse("The gander hissed.", word: "gander", existing: ["The gander hissed"], count: 2).map(\.text) == [],
               "parse dedupes existing")
 
         let u = ExamplePrompt.user(word: "gander", meaning: "a look", otherMeanings: ["a male goose"],

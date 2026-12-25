@@ -81,7 +81,7 @@ struct Tally {
                 n.asked += 1
                 guard let reply = await call(generator, ExamplePrompt.instructions, prompt, key) else { n.failedCalls += 1; continue }
                 countRaw(reply, word: word, into: &n)
-                let kept = ExamplePrompt.parse(reply, word: word, existing: [], count: 1)
+                let kept = ExamplePrompt.parse(reply, word: word, existing: [], count: 1).map(\.text)
                 if kept.isEmpty {
                     n.refusals += 1
                     n.misses.append("\(word) (\(MeaningPrompt.letter(i))): nothing kept — \(reply.prefix(60))")

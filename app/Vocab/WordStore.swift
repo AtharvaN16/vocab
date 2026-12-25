@@ -15,6 +15,22 @@ import SwiftData
         return (word, true)
     }
 
+    static func keep(_ entry: ForeignEntry, in context: ModelContext) -> (word: Word, undo: () -> Void)? {
+        let (word, inserted) = findOrInsert(entry.headword, senses: entry.senses, in: context)
+        guard !inserted else {
+            word.details = entry.details
+            word.curated = Curated(translating: entry.lead)
+            return (word, { context.delete(word) })
+        }
+        guard !word.means(entry.lead.definition) else { return nil }
+        let before = (word.curatedData, word.detailsData)
+        var both = word.translations
+        both.translate(entry.lead)
+        word.curated = both
+        word.details = word.details?.joined(with: entry.details) ?? entry.details
+        return (word, { (word.curatedData, word.detailsData) = before })
+    }
+
     static func save(_ text: String, senses: [Sense], details: WordDetails?, leading: Sense?,
                      in context: ModelContext) -> Word? {
         let (word, inserted) = findOrInsert(text, senses: senses, in: context)

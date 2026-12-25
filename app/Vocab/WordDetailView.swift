@@ -13,7 +13,7 @@ struct WordDetailView: View {
         let saved = word.details.flatMap { $0.senseTags == nil ? nil : $0 }
         _details = State(initialValue: saved)
         _pageTags = State(initialValue: saved?.senseTags)
-        _slot = State(initialValue: Self.loopBlocks / 2 * Chunk.sections)
+        _slot = State(initialValue: Self.loopBlocks / 2 * Chunk.sections(for: word.language))
     }
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -169,12 +169,13 @@ struct WordDetailView: View {
         .pageOverlay(item: stagePick) { pick in
             let kind = stageKind
             SearchWordStage(pick: pick,
-                            onAsk: { _ in stageAsk = "How is \(pick.text) different from \(word.text)?" },
+                            onAsk: kind == nil ? nil : { _ in stageAsk = "How is \(pick.text) different from \(word.text)?" },
                             onDone: {
                                 stagePick = nil
                                 if let q = stageAsk { stageAsk = nil; askAI(q) }
                             },
                             onAdded: { added in
+                                guard kind != nil else { return }
                                 withAnimation(Self.change) { link(added, kind: kind) }
                                 try? context.save()
                             })
@@ -588,15 +589,23 @@ struct WordDetailView: View {
 
     enum Relation { case synonyms, antonyms, roots }
 
+    struct Example {
+        var index: Int?
+        var text: String
+        var lines: ExampleLines? = nil
+
+        var spoken: String { [text, lines?.english].compactMap { $0 }.joined(separator: ". ") }
+    }
+
     struct Chunk: Identifiable {
         enum Kind {
             case definitions([String])
-            case usage([(index: Int?, text: String)], lettered: Bool)
+            case usage([Example], lettered: Bool)
             case related([String], Relation)
             case origin(WordOrigin?)
         }
         static let meaningID = "meaning"
-        static let sections = 5
+        static func sections(for language: Language) -> Int { language.isForeign ? 4 : 5 }
         let id: String
         let title: String
         let kind: Kind
@@ -605,13 +614,16 @@ struct WordDetailView: View {
     private var chunks: [Chunk] {
         let senses = word.shownSenses(tags: pageTags)
         var out: [Chunk] = []
-        out.append(Chunk(id: Chunk.meaningID, title: senses.count == 1 || (usesStack && !listsMeanings) ? "Definition" : "Definitions",
+        let meaning = translated ? "Translation" : "Definition"
+        out.append(Chunk(id: Chunk.meaningID, title: senses.count == 1 || (usesStack && !translated) ? meaning : meaning + "s",
                          kind: .definitions(senses.map(\.definition))))
-        let examples: [(index: Int?, text: String)]
-        if let c = word.curated {
-            examples = c.examplesInSenseOrder.map { ex in (index: c.senses.firstIndex { $0.id == ex.senseID }, text: ex.text) }
+        let examples: [Example]
+        if let c = translated ? word.translations : word.curated {
+            examples = c.examplesInSenseOrder.map { ex in
+                Example(index: c.senses.firstIndex { $0.id == ex.senseID }, text: ex.text, lines: ex.lines)
+            }
         } else {
-            examples = senses.enumerated().compactMap { i, s in s.examples.first.map { (index: i, text: $0) } }
+            examples = senses.enumerated().compactMap { i, s in s.examples.first.map { Example(index: i, text: $0) } }
         }
         out.append(Chunk(id: "usage", title: "Examples", kind: .usage(examples, lettered: senses.count > 1)))
         let byText = savedByText
@@ -620,7 +632,7 @@ struct WordDetailView: View {
         let antonyms = top(merge(details?.antonyms ?? [], backAnt), saved: byText, always: Set(backAnt.map { $0.lowercased() }))
         out.append(Chunk(id: "synonyms", title: "Synonyms", kind: .related(synonyms, .synonyms)))
         out.append(Chunk(id: "antonyms", title: "Antonyms", kind: .related(antonyms, .antonyms)))
-        out.append(Chunk(id: "origin", title: "Origin", kind: .origin(word.origin)))
+        if !translated { out.append(Chunk(id: "origin", title: "Origin", kind: .origin(word.origin))) }
         return out
     }
 
@@ -701,6 +713,10 @@ struct WordDetailView: View {
         case .origin: ("Look up", " its origin", "Looking up its origin…")
         }
         let canAdd = target != .origin
+        if translated, target == .definitions {
+            return InlineGenerate(note: note, state: .failed, failure: "No translation yet", canRetry: false,
+                                  onAdd: { addOwn(target) }) {}
+        }
         return InlineGenerate(note: note, state: aiState(target), failure: Self.failure(target),
                               canRetry: !aiSpent.contains(target),
                               verb: verb, object: object, working: working,
@@ -731,6 +747,12 @@ struct WordDetailView: View {
     private func definitions(_ defs: [String]) -> some View {
         if defs.isEmpty {
             emptyReadingSection("No definitions yet", target: .definitions)
+        } else if translated {
+            VStack(alignment: .leading, spacing: 32) {
+                ForEach(Array(defs.enumerated()), id: \.offset) { i, d in
+                    if defs.count > 1 { Self.lettered(i) { translation(d) } } else { translation(d) }
+                }
+            }
         } else if defs.count == 1 {
             big(defs[0].capitalizedFirst, ink: AnyShapeStyle(.inkBody))
                 .modifier(StreamIn(renderer: streamed(defs[0].capitalizedFirst)))
@@ -750,6 +772,38 @@ struct WordDetailView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private func translation(_ text: String) -> some View {
+        if let english = Self.lookedUp(text) {
+            let target = saved(in: .english)[english.lowercased()]
+            Button {
+                if let target { return openWord = target }
+                stageKind = nil
+                stagePick = SearchPick(text: english)
+            } label: {
+                Text(text.capitalizedFirst)
+                    .underline(pattern: .solid, color: .ink4)
+                    .font(Theme.detailDefinitionFont)
+                    .tracking(Theme.definitionTracking)
+                    .foregroundStyle(.ink)
+                    .multilineTextAlignment(.leading)
+                    .contentShape(Rectangle().inset(by: -9))
+            }
+            .buttonStyle(PressStyle(pressedScale: 0.97, anchor: .leading))
+            .matchedTransitionSource(id: target?.token ?? "", in: pillZoom)
+            .accessibilityHint("Opens the English word")
+        } else {
+            big(text.capitalizedFirst)
+        }
+    }
+
+    private static func lookedUp(_ text: String) -> String? {
+        let english = Article.strip(text, in: .english)
+        guard english.split(separator: " ").count <= 3,
+              english.allSatisfy({ $0.isLetter || " -’'".contains($0) }) else { return nil }
+        return english
     }
 
     private static func lettered<Content: View>(_ i: Int, @ViewBuilder _ content: () -> Content) -> some View {
@@ -784,11 +838,11 @@ struct WordDetailView: View {
             .minimumScaleFactor(0.6)
     }
 
-    private func usage(_ examples: [(index: Int?, text: String)], lettered: Bool) -> some View {
+    private func usage(_ examples: [Example], lettered: Bool) -> some View {
         VStack(alignment: .leading, spacing: 32) {
             if examples.isEmpty { emptyReadingSection("No examples yet", target: .usage) }
             ForEach(Array(examples.enumerated()), id: \.offset) { i, ex in
-                let line = exampleLine(ex.text)
+                let line = exampleLine(ex)
                 let first = i == 0 || examples[i - 1].index != ex.index
                 Group {
                     if lettered, let index = ex.index {
@@ -798,12 +852,35 @@ struct WordDetailView: View {
                     }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(ex.text)
+                .accessibilityLabel(ex.spoken)
             }
         }
     }
 
-    private func exampleLine(_ text: String) -> some View {
+    private func exampleLine(_ example: Example) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            sentence(example.text)
+            if let latin = example.lines?.latin?.capitalizedFirst {
+                Text(latin)
+                    .font(Theme.exampleLatinFont)
+                    .foregroundStyle(.ink4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
+                    .modifier(StreamIn(renderer: streamed(latin)))
+            }
+            if let english = example.lines?.english?.capitalizedFirst {
+                Text(english)
+                    .font(Theme.detailDefinitionFont)
+                    .tracking(Theme.definitionTracking)
+                    .foregroundStyle(.ink3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 14)
+                    .modifier(StreamIn(renderer: streamed(english)))
+            }
+        }
+    }
+
+    private func sentence(_ text: String) -> some View {
         let quoted = "“\(text.capitalizedFirst)”"
         return Self.highlighting(word.text, in: quoted, language: word.language)
             .font(Theme.detailDefinitionFont)
@@ -868,7 +945,7 @@ struct WordDetailView: View {
                             settle(w)
                         } onTap: {
                             stageKind = kind
-                            stagePick = SearchPick(text: w, language: language(of: kind))
+                            stagePick = SearchPick(text: w, language: language(of: kind), hint: hint(for: kind))
                         }
                         .transition(swap)
                     }
@@ -1098,8 +1175,8 @@ struct WordDetailView: View {
     }
 
     @ViewBuilder
-    private func editRow(_ id: UUID, _ text: Text, letter: Int? = nil, hangs: Bool = false, sub: Bool = false, grip: Bool = true,
-                         current: String, remove label: String, onRemove: @escaping () -> Void) -> some View {
+    private func editRow(_ id: UUID, _ text: Text, lines: ExampleLines? = nil, letter: Int? = nil, hangs: Bool = false,
+                         sub: Bool = false, grip: Bool = true, redoes: Bool = true, current: String, remove label: String, onRemove: @escaping () -> Void) -> some View {
         let hideTools = toolsWaiting.contains(id)
         if rewriting == id {
             Self.hung(hangs) {
@@ -1114,11 +1191,12 @@ struct WordDetailView: View {
                 .padding(.top, 9)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { trackRow(id, $0) }
+                if let lines { Self.hung(hangs) { editLines(lines) } }
                 Self.hung(hangs, alignment: .center) {
                     HStack(spacing: 0) {
                         rowIcon("Edit", EditIcon()) { startRewrite(id, current) }
                         rowIcon(label, systemImage: "trash.fill", action: onRemove)
-                        if id != Self.originRowID {
+                        if id != Self.originRowID, redoes {
                             rowIcon("Rewrite with AI", systemImage: "arrow.clockwise") { openRedo(id, letter: letter, hangs: hangs, sub: sub) }
                         }
                     }
@@ -1130,6 +1208,19 @@ struct WordDetailView: View {
             }
             .transition(soft)
         }
+    }
+
+    private func editLines(_ lines: ExampleLines) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let latin = lines.latin?.capitalizedFirst {
+                Text(latin).font(.system(size: 14)).foregroundStyle(.ink4).modifier(StreamIn(renderer: streamed(latin)))
+            }
+            if let english = lines.english?.capitalizedFirst {
+                Text(english).font(Self.subEditFont).foregroundStyle(.ink3).modifier(StreamIn(renderer: streamed(english)))
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, 6)
     }
 
     private func rowText(_ id: UUID, _ text: Text, letter: Int?, hangs: Bool, sub: Bool = false) -> some View {
@@ -1337,7 +1428,7 @@ struct WordDetailView: View {
             let wait = Self.redoMinimum - Date.now.timeIntervalSince(tapped)
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             guard redoJobs[id]?.token == token else { return }
-            switch RedoPrompt.outcome(text, original: target.text) {
+            switch RedoPrompt.outcome(text, original: target.text, language: target.example ? word.language : .english) {
             case .text(let new): landRedo(id, new, example: target.example)
             case .unchanged: failRedo(id, style.unchanged)
             case .failed: failRedo(id, "Couldn’t rewrite. Try again.")
@@ -1345,8 +1436,9 @@ struct WordDetailView: View {
         }
     }
 
-    private func landRedo(_ id: UUID, _ text: String, example: Bool) {
+    private func landRedo(_ id: UUID, _ new: WrittenExample, example: Bool) {
         redoJobs[id] = nil
+        let text = new.text
         guard redoTarget(id) != nil else { return }
         redoLanded = id
         let shown = example ? "“\(text.capitalizedFirst)”" : text.capitalizedFirst
@@ -1362,7 +1454,10 @@ struct WordDetailView: View {
         }
         mutate { c in
             if let i = c.senses.firstIndex(where: { $0.id == id }) { c.senses[i].definition = text }
-            else if let i = c.examples.firstIndex(where: { $0.id == id }) { c.examples[i].text = text }
+            else if let i = c.examples.firstIndex(where: { $0.id == id }) {
+                c.examples[i].text = text
+                c.examples[i].lines = new.lines
+            }
         }
         let total = Double(count - 1) * WordHighlight.step + WordHighlight.duration
         if !reduceMotion {
@@ -1408,7 +1503,10 @@ struct WordDetailView: View {
         } else if !text.isEmpty {
             mutate { c in
                 if let i = c.senses.firstIndex(where: { $0.id == id }) { c.senses[i].definition = text }
-                else if let i = c.examples.firstIndex(where: { $0.id == id }) { c.examples[i].text = text }
+                else if let i = c.examples.firstIndex(where: { $0.id == id }), c.examples[i].text != text {
+                    c.examples[i].text = text
+                    c.examples[i].lines = nil
+                }
             }
         }
         withAnimation(Self.change) { rewriting = nil }
@@ -1439,19 +1537,19 @@ struct WordDetailView: View {
         let c = editList
         return VStack(alignment: .leading, spacing: 18) {
             if c.senses.isEmpty && writingInto != .definitions {
-                emptyEditNote("No definitions added yet.")
+                emptyEditNote(translated ? "No translation yet." : "No definitions added yet.")
             }
             ReorderList(items: c.senses, quiet: focusing, focus: rewriting ?? redoing, dragging: $reordering, onMove: { from, to in
                 mutate(animated: false) { $0.senses.move(fromOffsets: [from], toOffset: to > from ? to + 1 : to) }
             }) { sense in
-                editRow(sense.id, Text(sense.definition.capitalizedFirst),
+                editRow(sense.id, Text(sense.definition.capitalizedFirst), redoes: !translated,
                         current: sense.definition,
-                        remove: "Remove definition",
+                        remove: translated ? "Remove translation" : "Remove definition",
                         onRemove: { removing(sense.definition) { mutate(keepUndo: true) { $0.removeSense(sense.id) } } })
             }
             .fixedSize(horizontal: false, vertical: true)
             .zIndex(redoing != nil ? 1 : 0)
-            entryField(for: .definitions, placeholder: "Your definition")
+            entryField(for: .definitions, placeholder: translated ? "Your translation" : "Your definition")
         }
     }
 
@@ -1488,7 +1586,7 @@ struct WordDetailView: View {
                             ReorderList(items: group.examples, quiet: focusing, focus: rewriting ?? redoing, grips: false,
                                         dragging: $reordering, onMove: { _, _ in }) { ex in
                                 let quote = Self.highlighting(word.text, in: "“\(ex.text.capitalizedFirst)”", language: word.language)
-                                editRow(ex.id, quote, hangs: hangs, sub: nested, grip: false,
+                                editRow(ex.id, quote, lines: ex.lines, hangs: hangs, sub: nested, grip: false,
                                         current: ex.text, remove: "Remove example",
                                         onRemove: {
                                             removing(ex.text) {
@@ -1612,7 +1710,7 @@ struct WordDetailView: View {
                         }
                         .buttonStyle(PressStyle(pressedScale: 0.97))
                     }
-                    aiButton(target, big: false)
+                    if !(translated && target == .definitions) { aiButton(target, big: false) }
                 }
                 .modifier(quiet(redoing != nil))
                 .transition(soft)
@@ -1816,7 +1914,11 @@ struct WordDetailView: View {
             }
             let new = ExampleSlots.assemble(results, into: editList)
             guard !new.isEmpty else { return fail() }
-            writeIn(new.map { ($0.id, "“\($0.text.capitalizedFirst)”") }) {
+            let rows = new.flatMap { ex in
+                [(ex.id, "“\(ex.text.capitalizedFirst)”")]
+                    + [ex.lines?.latin, ex.lines?.english].compactMap { $0.map { (UUID(), $0.capitalizedFirst) } }
+            }
+            writeIn(rows) {
                 mutate { c in c.examples += ExampleSlots.keeping(new, in: c) }
             }
             settle(.usage)
@@ -1979,11 +2081,11 @@ struct WordDetailView: View {
         .onChange(of: ai.values.contains(.working)) { _, working in trackGlow(working) }
     }
 
-    private var listsMeanings: Bool { word.language.isForeign }
+    private var translated: Bool { word.language.isForeign }
 
     private func meaningCount(_ chunk: Chunk) -> Int {
         switch chunk.kind {
-        case .definitions(let defs): listsMeanings ? min(1, defs.count) : defs.count
+        case .definitions(let defs): translated ? min(1, defs.count) : defs.count
         case .usage(let examples, _): examples.count
         case .related, .origin: 0
         }
@@ -1996,7 +2098,7 @@ struct WordDetailView: View {
                 AnyView(big(d.capitalizedFirst).modifier(StreamIn(renderer: streamed(d.capitalizedFirst))))
             }
         case .usage(let examples, _):
-            return examples.map { ex in AnyView(exampleLine(ex.text).accessibilityLabel(ex.text)) }
+            return examples.map { ex in AnyView(exampleLine(ex).accessibilityElement(children: .ignore).accessibilityLabel(ex.spoken)) }
         case .related, .origin:
             return []
         }
@@ -2230,6 +2332,10 @@ struct WordDetailView: View {
 
     private func language(of kind: Relation?) -> Language { kind == .roots ? .english : word.language }
 
+    private func hint(for kind: Relation?) -> String? {
+        translated && kind == .synonyms ? word.translations.senses.first?.definition : nil
+    }
+
     private func top(_ words: [String], saved: [String: Word], always: Set<String> = []) -> [String] {
         let me = word.text.lowercased()
         let mine = Set(details?.userAdded ?? [])
@@ -2361,7 +2467,10 @@ struct WordDetailView: View {
         Task {
             do {
                 let entry = try await Wiktionary.resolve(text, in: language(of: kind))
-                commit(text, as: entry.headword, kind: kind, senses: entry.senses, details: entry.details)
+                let foreign = translated ? ForeignEntry(entry, word: text, language: word.language, article: nil, english: nil,
+                                                        hint: hint(for: kind)) : nil
+                commit(text, as: entry.headword, kind: kind, senses: entry.senses, details: foreign?.details ?? entry.details,
+                       translation: foreign?.lead)
             } catch {
                 withAnimation(Self.change) {
                     _ = adding.remove(text)
@@ -2397,10 +2506,11 @@ struct WordDetailView: View {
     }
 
     private func commit(_ pill: String, as target: String, kind: Relation?, senses: [Sense],
-                        details new: WordDetails?) {
+                        details new: WordDetails?, translation: Sense? = nil) {
         let existing = Word.find(target, language: language(of: kind), in: context)
         let added = existing ?? Word(text: target, senses: senses)
         if existing == nil, let new { added.details = new }
+        if existing == nil, let translation { added.curated = Curated(translating: translation) }
         withAnimation(Self.change) {
             if existing == nil { context.insert(added) }
             link(added, kind: kind)
@@ -2436,7 +2546,36 @@ struct WordDetailView: View {
         settle(target)
     }
 
+    private func loadTranslation() async {
+        let old = word.curated, known = word.senses, kept = word.details
+        let current = old?.translated == true
+        guard !current || kept?.senseTags == nil else { return }
+        if old?.translated == nil {
+            word.curated = word.translations
+            try? context.save()
+        }
+        details = kept
+        detailsLoading = kept == nil
+        defer { detailsLoading = false }
+        let english = word.translations.senses.first?.definition
+        guard let found = try? await Wiktionary.resolve(word.text, in: word.language), !editing,
+              let entry = ForeignEntry(found, word: word.text, language: word.language, article: known.first?.article,
+                                       english: english),
+              let data = try? JSONEncoder().encode(entry.senses) else { return }
+        withAnimation(Self.change) {
+            if !current {
+                word.sensesData = data
+                word.curated = Curated(translating: entry.lead).keeping(old, besides: known)
+            }
+            word.details = entry.details?.keepingOwn(of: kept) ?? kept
+            details = word.details
+            pageTags = details?.senseTags
+        }
+        try? context.save()
+    }
+
     private func loadDetails() async {
+        if translated { return await loadTranslation() }
         if let saved = word.details, saved.senseTags != nil {
             if details == nil {
                 details = saved

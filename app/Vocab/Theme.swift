@@ -86,6 +86,7 @@ enum Theme {
     static let detailWordFont = Font.system(size: detailWordSize, weight: titleWeight)
     static let detailLabelFont = Font.system(size: 26, weight: .semibold)
     static let detailDefinitionFont = Font.system(size: 22, weight: .medium)
+    static let exampleLatinFont = Font.system(size: 17)
     static let labelFont = Font.system(size: 13, weight: .medium)
     static let pillFont = Font.system(size: 18, weight: .semibold)
 

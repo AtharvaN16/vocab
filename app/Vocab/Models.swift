@@ -1,6 +1,13 @@
 import Foundation
 import SwiftData
 
+nonisolated struct ExampleLines: Codable, Hashable, Sendable {
+    var latin: String? = nil
+    var english: String? = nil
+
+    var isEmpty: Bool { latin == nil && english == nil }
+}
+
 nonisolated struct Sense: Codable, Hashable {
     var partOfSpeech: String
     var definition: String
@@ -8,6 +15,7 @@ nonisolated struct Sense: Codable, Hashable {
     var formOf: FormOf? = nil
     var language: Language? = nil
     var article: String? = nil
+    var lines: [String: ExampleLines]? = nil
 
     func marked(_ language: Language, article: String?) -> Sense {
         var s = self
@@ -73,7 +81,7 @@ final class Word {
         let raw = (try? JSONDecoder().decode([Sense].self, from: sensesData)) ?? []
         return raw.map { Sense(partOfSpeech: $0.partOfSpeech, definition: Wiktionary.clean($0.definition),
                                examples: $0.examples.map(Wiktionary.clean), formOf: $0.formOf,
-                               language: $0.language, article: $0.article) }
+                               language: $0.language, article: $0.article, lines: $0.lines) }
     }
 
     var language: Language { WordKey.language(in: sensesData) }
@@ -108,24 +116,27 @@ final class Word {
 
     @MainActor
     func shownSenses(tags: [SenseTag]?) -> [Sense] {
-        if let c = curated {
+        if let c = language.isForeign ? translations : curated {
             return c.senses.map { s in
                 Sense(partOfSpeech: s.partOfSpeech, definition: s.definition,
                       examples: c.examples.filter { $0.senseID == s.id }.map(\.text))
             }
         }
         let all = senses
-        if language.isForeign { return Gloss.meanings(all, tags: tags) }
         guard let primary = SenseRanker.primary(all, tags: tags) else { return [] }
         let others = SenseRanker.rank(all, tags: tags).shown.filter { $0.definition != primary.definition }.prefix(2)
         return [primary] + others
     }
 
     @MainActor
-    var primaryDefinition: String? { shownSenses(tags: details?.senseTags).first?.definition }
+    var primaryDefinition: String? {
+        let shown = shownSenses(tags: details?.senseTags).map(\.definition)
+        return language.isForeign && !shown.isEmpty ? shown.joined(separator: ", ") : shown.first
+    }
 
     @MainActor
     func curate(tags: [SenseTag]?) -> Curated {
+        if language.isForeign { return translations }
         if let curated { return curated }
         var c = Curated()
         for s in shownSenses(tags: tags) {
@@ -139,13 +150,10 @@ final class Word {
     @MainActor
     func curate(leading sense: Sense, tags: [SenseTag]?) -> Curated {
         let base = curate(tags: tags)
-        let foreign = language.isForeign
         let definition = Wiktionary.clean(sense.definition)
         let lead = CuratedSense(partOfSpeech: sense.partOfSpeech, definition: definition)
         var c = Curated()
-        c.senses = [lead] + base.senses.filter {
-            $0.definition != definition && !(foreign && Gloss.same($0.definition, definition))
-        }.prefix(2)
+        c.senses = [lead] + base.senses.filter { $0.definition != definition }.prefix(2)
         if let ex = sense.examples.first {
             c.examples.append(CuratedExample(text: Wiktionary.clean(ex), senseID: lead.id))
         }
@@ -155,7 +163,8 @@ final class Word {
 
     @MainActor
     var facts: String {
-        var out = (curated == nil ? senses : shownSenses(tags: nil)).prefix(8).map { s in
+        let known = curated == nil || language.isForeign ? senses : shownSenses(tags: nil)
+        var out = ((language.isForeign ? shownSenses(tags: nil) : []) + known).prefix(8).map { s in
             let pos = s.partOfSpeech.isEmpty ? "" : "(\(s.partOfSpeech.lowercased())) "
             var line = "- \(pos)\(s.definition)"
             if let ex = s.examples.first { line += " Example: \"\(ex)\"" }

@@ -110,60 +110,24 @@ enum TranslationTable {
 }
 
 enum Gloss {
-    private struct Key: Hashable {
-        var senses: [Sense]
-        var tags: [SenseTag]?
+    private static let mostExamples = 3
+
+    static func examples(of sense: Sense) -> [String] {
+        let told = sense.examples.filter { sense.lines?[$0]?.english != nil }
+        return Array((told.isEmpty ? sense.examples : told).prefix(mostExamples))
     }
 
-    private static var cache: [Key: [Sense]] = [:]
-    private static let longestPiece = 4
-
-    static func meanings(_ senses: [Sense], tags: [SenseTag]?) -> [Sense] {
-        let key = Key(senses: senses, tags: tags)
-        if let hit = cache[key] { return hit }
-        var kept: [Sense] = []
-        for sense in SenseRanker.different(senses, tags: tags, headword: "").map({ tidy($0) })
-        where !kept.contains(where: { same($0.definition, sense.definition) }) { kept.append(sense) }
-        if cache.count > 500 { cache.removeAll() }
-        cache[key] = kept
-        return kept
+    static func label(_ definition: String, hint: String?) -> String {
+        if let hint, pieces(definition).contains(where: { bare($0) == bare(hint) }) { return hint }
+        let first = short(definition)
+        return first.isEmpty ? definition : first
     }
 
-    static func tidy(_ sense: Sense, keeping english: String? = nil) -> Sense {
-        var s = sense
-        s.definition = tidy(sense.definition, keeping: english)
-        return s
-    }
-
-    static func tidy(_ definition: String, keeping english: String? = nil) -> String {
-        let plain = definition.replacingOccurrences(of: #"\s*\[[^\]]*\]"#, with: "", options: .regularExpression)
-        let parts = pieces(plain)
-        guard parts.count > 1, isShort(parts[0]) else { return plain }
-        let wanted = bare(english ?? "")
-        let rest = parts.dropFirst().filter(isShort)
-        guard let second = rest.first(where: { !wanted.isEmpty && bare($0) == wanted }) ?? (isShort(parts[1]) ? parts[1] : nil)
-        else { return parts[0] }
-        return parts[0] + ", " + second
-    }
-
-    private static func isShort(_ piece: String) -> Bool {
-        piece.replacingOccurrences(of: #"\s*\([^()]*\)"#, with: "", options: .regularExpression)
-            .split(separator: " ").count <= longestPiece
-    }
-
-    static func same(_ a: String, _ b: String) -> Bool {
-        guard let x = pieces(a).first, let y = pieces(b).first else { return a == b }
-        return bare(x) == bare(y)
-    }
+    static func same(_ a: String, _ b: String) -> Bool { bare(short(a)) == bare(short(b)) }
 
     private static func pieces(_ text: String) -> [String] {
-        var out = [""], depth = 0
-        for c in text {
-            if c == "(" { depth += 1 } else if c == ")" { depth = max(0, depth - 1) }
-            if depth == 0, c == "," || c == ";" { out.append("") } else { out[out.count - 1].append(c) }
-        }
-        return out.map { $0.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "."))) }
-            .filter { !$0.isEmpty }
+        text.replacingOccurrences(of: #"\s*\([^()]*\)"#, with: "", options: .regularExpression)
+            .split(whereSeparator: { ",;".contains($0) }).map(String.init)
     }
 
     static func short(_ definition: String) -> String {
@@ -180,8 +144,7 @@ enum Gloss {
         let wanted = bare(english)
         guard !wanted.isEmpty else { return pool.first }
         func score(_ s: Sense) -> Int {
-            let pieces = s.definition.replacingOccurrences(of: #"\s*\([^()]*\)"#, with: "", options: .regularExpression)
-                .split(whereSeparator: { ",;".contains($0) }).map { bare(String($0)) }
+            let pieces = pieces(s.definition).map(bare)
             if pieces.first == wanted { return 4 }
             if pieces.contains(wanted) { return 3 }
             let words = Set(s.definition.lowercased().split { !$0.isLetter }.map(String.init))
@@ -207,27 +170,70 @@ enum Gloss {
 
 struct ForeignEntry {
     var headword: String
+    var language: Language
     var article: String?
     var senses: [Sense]
     var lead: Sense
     var details: WordDetails?
 
-    init?(_ found: WordLookup?, word: String, language: Language, article: String?, english: String?) {
-        let article = article ?? found?.article
-        var senses = (found?.senses ?? []).map { $0.marked(language, article: article) }
-        if let match = Gloss.pick(senses, meaning: english ?? "", noun: article != nil, tags: found?.details?.senseTags) {
-            lead = Gloss.tidy(match, keeping: english)
-        } else if let english, !english.isEmpty {
-            lead = Sense(partOfSpeech: article == nil ? "" : "Noun", definition: english, examples: [])
-                .marked(language, article: article)
-            senses.insert(lead, at: 0)
-        } else {
-            return nil
-        }
-        self.headword = found?.headword ?? word
+    init?(_ found: WordLookup?, word: String, language: Language, article: String?, english: String?, hint: String? = nil) {
+        let tags = found?.details?.senseTags, senses = found?.senses ?? []
+        let asked = english.flatMap { $0.isEmpty ? nil : $0 }
+        var match = Gloss.pick(senses, meaning: asked ?? hint ?? "", noun: (article ?? found?.article) != nil, tags: tags)
+        if match == nil, asked == nil { match = Gloss.pick(senses, meaning: "", tags: tags) }
+        let article = article ?? (match?.partOfSpeech.lowercased() == "noun" ? found?.article : nil)
+        guard let shown = asked ?? match.map({ Gloss.label($0.definition, hint: hint) }) else { return nil }
+        lead = Sense(partOfSpeech: match?.partOfSpeech ?? (article == nil ? "" : "Noun"), definition: shown,
+                     examples: match?.examples ?? [], lines: match?.lines).marked(language, article: article)
+        headword = found?.headword ?? word
+        self.language = language
         self.article = article
-        self.senses = senses
-        self.details = found?.details
+        self.senses = senses.isEmpty ? [lead] : senses.map { $0.marked(language, article: article) }
+        details = match.flatMap { found?.details?.narrowed(to: $0, among: senses) } ?? found?.details
+    }
+}
+
+extension Curated {
+    init(translating lead: Sense) {
+        self.init(translated: true)
+        translate(lead)
+    }
+
+    mutating func translate(_ lead: Sense) {
+        let sense = CuratedSense(partOfSpeech: lead.partOfSpeech, definition: lead.definition)
+        senses.append(sense)
+        for text in Gloss.examples(of: lead) where !examples.contains(where: { $0.text == text }) {
+            addExample(text, to: sense.id, lines: lead.lines?[text])
+        }
+    }
+}
+
+@MainActor extension Word {
+    var translations: Curated {
+        let kept = curated
+        if let kept, kept.translated != nil { return kept }
+        let known = senses, tags = details?.senseTags
+        guard let first = kept?.senses.first?.definition ?? Gloss.pick(known, meaning: "", tags: tags)?.definition,
+              let entry = ForeignEntry(WordLookup(headword: text, senses: known, details: details), word: text,
+                                       language: language, article: known.first?.article, english: Gloss.label(first, hint: nil))
+        else { return Curated(translated: false) }
+        var c = Curated(translating: entry.lead).keeping(kept, besides: known)
+        c.translated = false
+        return c
+    }
+
+    func means(_ english: String) -> Bool { translations.senses.contains { Gloss.same($0.definition, english) } }
+}
+
+extension Curated {
+    func keeping(_ old: Curated?, besides known: [Sense]) -> Curated {
+        guard let old else { return self }
+        var c = self
+        for s in old.senses where !(senses + c.senses).contains(where: { Gloss.same($0.definition, s.definition) })
+            && !known.contains(where: { Gloss.same($0.definition, s.definition) }) { c.senses.append(s) }
+        let given = Set(known.flatMap(\.examples) + c.examples.map(\.text))
+        c.examples += old.examples.filter { !given.contains($0.text) }
+        return c.normalized
     }
 }
 

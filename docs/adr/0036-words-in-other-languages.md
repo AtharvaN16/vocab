@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-24
-- Code: `Language`, `WordKey`, `Article`, `Translation`, `HalfAnswer`, `TranslationTable`, `Gloss`, `Wiktionary.answer(english:in:)`, `Wiktionary.answer(foreign:in:)`, `PageCache`, `Halves`, `HalfLayout`, `Halves.move`, `Halves.fillSeams`, `HealedModifier`, `SplitFade`, `UpperArrival`, `UpperPlace`, `LanguageList`, `AddPill`, `FlagMark`, `IslandMorph.keyBack`, `SearchView.toggleHalves`, `SearchView.translate`, `SearchView.lookUp`, `SearchView.add`, `ForeignEntry`, `Word.save`, `Gloss.meanings`, `Gloss.tidy`, `SearchWordStage.load`, `CardFace.language`, `Sense.marked`, `WordForms.regex(for:in:)`, `QuizMaker.target`
+- Code: `Language`, `WordKey`, `Article`, `Translation`, `HalfAnswer`, `TranslationTable`, `Gloss`, `Wiktionary.answer(english:in:)`, `Wiktionary.answer(foreign:in:)`, `PageCache`, `Halves`, `HalfLayout`, `Halves.move`, `Halves.fillSeams`, `HealedModifier`, `SplitFade`, `UpperArrival`, `UpperPlace`, `LanguageList`, `AddPill`, `FlagMark`, `IslandMorph.keyBack`, `SearchView.toggleHalves`, `SearchView.translate`, `SearchView.lookUp`, `SearchView.add`, `ForeignEntry`, `Word.keep`, `Word.translations`, `Curated.translated`, `ExampleLines`, `WrittenExample`, `Gloss.label`, `Gloss.examples`, `WordDetails.narrowed`, `WordDetailView.translation`, `WordDetailView.loadTranslation`, `SearchWordStage.load`, `CardFace.language`, `Sense.marked`, `WordForms.regex(for:in:)`, `QuizMaker.target`
 
 ## Context
 
@@ -38,13 +38,21 @@ The user wants to revise vocabulary in French, Korean and Spanish (2026-12-23/24
 - **The card shows the foreign word's own entry** (`Wiktionary.resolve(_:in:)`), with the meaning that matches the English word (`Gloss.pick`). If the entry is missing, the English word is the meaning (`offerEnglish`).
 - **Nouns carry their article in the title, never in the word.** `Word.text` is "luz", `Word.title` is "la luz". The article comes from the gender in the entry (`Article.of`), with el agua and l’homme / le héros handled. An unclear gender gives no article.
 
-### Definitions of a foreign word
+### The word page of a foreign word
 
-- **All meanings stand on one page, lettered, without dots.** An English entry gives sentences, one per page. An entry for a foreign word gives lists of English words, so 빛 filled three pages with "light, gleam, glow", "gloss, glaze, lustre, sheen" and "color, hue, tint" (reported 2026-12-24).
-- **A meaning shows at most two of its words** (`Gloss.tidy`): the first, and the one that was searched for or else the second. A long explanation after a short word is dropped ("water, a liquid that …"), a real sentence stays as it is.
-- **Meanings that say nearly the same are left out** with the rule of the search card (`SenseRanker.different`), at most three. The full lists stay in the saved senses, and the AI still gets them.
-- **Grammar notes are not meanings.** "third-person singular present indicative" under "casa" is skipped (`inflectionWording`).
-- The words are shortened when they are read, so words saved before this change get the new page too. A word whose meanings were edited or chosen on the card keeps its text.
+Approved by the user on 2026-12-24. It replaces the page with all meanings on it: that was the page of an English word, filled with lists of English words.
+
+- **A saved word means only the English word that was typed.** "light" gives 빛 with "Light", on the card and on the page. The dictionary's lists stay in the saved senses, for Ask AI (`Word.facts`). When the foreign word was typed, or a synonym was opened, the first word of its own first meaning is used (`Gloss.label`).
+- **The page has four sections: Translation, Examples, Synonyms, Antonyms.** No Origin (the user: few people care about it here).
+- **A tap on the translation opens the English word.** It opens the card of the search, or the word's own page when it is saved. It has the underline of the root-word link. This does not link the two words as synonyms.
+- **An example has the sentence, its Latin letters (Korean) and its English translation.** The sentence and the translation have the same size (22 pt), the Latin letters are small (17 pt). They come from `parsedExamples` in the dictionary's answer and are saved with the example (`ExampleLines`).
+- **Examples come only from the meaning that was asked for,** at most three, and those with a translation win. When that meaning has none, the section is empty and says so. An example of another meaning would teach the wrong thing.
+- **Synonyms and antonyms also belong to the meaning** (`SenseTag.synonyms`, `WordDetails.narrowed`). Before, 빛 listed 색, which is "color". A synonym that is opened from 빛 gets "light" as a hint, so 광 opens as "light" and not as "storeroom".
+- **The AI writes the same lines**, separated by "|" (`ExamplePrompt.pattern`, `WrittenExample`). A missing line is left out, the sentence is kept. An example from Ask AI brings the English that stands in brackets after it.
+- **Looking up a second meaning of a saved word adds it.** 눈 saved for "eye" and later found for "snow" shows "Eye, snow" on the card and two lines on the page. Undo takes only the new meaning away (`Word.keep`).
+- **When the user changes a sentence by hand, its two extra lines go,** because they may no longer be true.
+- **No AI for the translation itself:** no Generate, no Rewrite. The user can type another one.
+- **Words saved before this change are changed when their page opens** (`Curated.translated`). They show one meaning at once and get their example lines when there is a connection. What the user typed is kept.
 
 ### Identity and storage
 
@@ -54,7 +62,7 @@ The user wants to revise vocabulary in French, Korean and Spanish (2026-12-23/24
 ### Rest of the app
 
 - **The flag is on the card, bottom left, as big as the heart.** It is drawn (`FlagMark`), because emoji flags are not round and do not match the greys.
-- **The AI is told the word's language; the English instructions are unchanged.** Answers stay in English, with examples in the word's language.
+- **The AI is told the word's language; the English instructions are unchanged.** Answers stay in English, with examples in the word's language and their English meaning after them.
 - **The quiz mixes only words of one language**, and leaves out options with the same short meaning.
 - **Voice and dictation use the word's language** (`Language.region`).
 - **No respelling line for foreign words.** The respelling rules are English only.
@@ -63,4 +71,5 @@ The user wants to revise vocabulary in French, Korean and Spanish (2026-12-23/24
 
 - An older build shows a foreign word as an English one and would merge two words with the same spelling.
 - If the dictionary has no translation, the box says "No dictionary match"; there is no AI answer yet.
-- Not done: a line in Latin letters for Korean, an English line under each foreign example, choosing the phone's Korean keyboard by itself.
+- Some words have no example for their meaning (lumière), and some examples have no translation. Of 26 checked words, 20 have at least one example with an English line, in any meaning. Without AI the user has to write one.
+- Not done: Latin letters for a Korean sentence that the user types, editing the English line, choosing the phone's Korean keyboard by itself.

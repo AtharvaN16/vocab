@@ -162,37 +162,117 @@ import Testing
         #expect(Gloss.short("To run (move fast); to flow") == "to run")
     }
 
-    @Test(arguments: [
-        ("light, gleam, glow", nil, "light, gleam"),
-        ("to hurry; to rush", nil, "to hurry, to rush"),
-        ("home, dwelling, house", "house", "home, house"),
-        ("to run, to ride (a horse, etc.)", nil, "to run, to ride (a horse, etc.)"),
-        ("bank (financial institution)", "bank", "bank (financial institution)"),
-        ("glad [with de]", nil, "glad"),
-        ("water, a liquid that is transparent, colorless and tasteless in its pure form", nil, "water"),
-        ("a way, (on) the way; a route/course (e.g. an airway or sea route)", nil, "a way, (on) the way"),
-        ("a small bird with a long tail, found near rivers", nil, "a small bird with a long tail, found near rivers"),
-    ] as [(String, String?, String)])
-    func wordListsGetShort(definition: String, asked: String?, shown: String) {
-        #expect(Gloss.tidy(definition, keeping: asked) == shown)
-    }
-
-    @Test func meaningsLeaveGrammarNotesOut() {
-        let senses = [("Noun", "house"), ("Verb", "third-person singular present indicative"),
-                      ("Verb", "second-person singular imperative")]
-            .map { Sense(partOfSpeech: $0.0, definition: $0.1, examples: []).marked(.spanish, article: "la") }
-        #expect(Gloss.meanings(senses, tags: nil).map(\.definition) == ["house"])
-    }
-
-    @Test func savedMeaningLeadsAndIsNotRepeated() throws {
+    @Test func foreignWordKeepsOnlyTheWordThatWasTyped() throws {
         let context = try makeTestContext()
-        let senses = ["home, dwelling, house", "sheath, case"]
-            .map { Sense(partOfSpeech: "Noun", definition: $0, examples: []) }
+        let word = try #require(Word.keep(try entry("house"), in: context)).word
+        #expect(word.shownSenses(tags: nil).map(\.definition) == ["house"])
+        #expect(word.primaryDefinition == "house")
+        #expect(word.curated?.examples.map(\.text) == ["집에 가요.", "우리 집이에요."])
+        #expect(word.curated?.examples.first?.lines == ExampleLines(latin: "Jib-e gayo.", english: "I am going home."))
+        #expect(word.senses.count == 2)
+    }
+
+    @Test func aSecondLookUpAddsItsMeaning() throws {
+        let context = try makeTestContext()
+        let word = try #require(Word.keep(try entry("house"), in: context)).word
+        #expect(Word.keep(try entry("a house"), in: context) == nil)
+        let second = try #require(Word.keep(try entry("sheath"), in: context))
+        #expect(second.word === word)
+        #expect(word.primaryDefinition == "house, sheath")
+        #expect(word.means("case") == false)
+        second.undo()
+        #expect(word.primaryDefinition == "house")
+        #expect(try context.fetchCount(FetchDescriptor<Word>()) == 1)
+    }
+
+    private func entry(_ english: String) throws -> ForeignEntry {
+        let lines = ["집에 가요.": ExampleLines(latin: "Jib-e gayo.", english: "I am going home."),
+                     "우리 집이에요.": ExampleLines(latin: "Uri jib-ieyo.", english: "This is our house.")]
+        let senses = [Sense(partOfSpeech: "Noun", definition: "home, dwelling, house",
+                            examples: ["집", "집에 가요.", "우리 집이에요."], lines: lines),
+                      Sense(partOfSpeech: "Noun", definition: "sheath, case", examples: [])]
         let found = WordLookup(headword: "집", senses: senses, details: nil, searched: nil, article: nil)
-        let entry = try #require(ForeignEntry(found, word: "집", language: .korean, article: nil, english: "house"))
-        let word = try #require(Word.save(entry.headword, senses: entry.senses, details: nil, leading: entry.lead, in: context))
-        #expect(word.shownSenses(tags: nil).map(\.definition) == ["home, house", "sheath, case"])
-        #expect(Word.save(entry.headword, senses: entry.senses, details: nil, leading: entry.lead, in: context) == nil)
+        return try #require(ForeignEntry(found, word: "집", language: .korean, article: nil, english: english))
+    }
+
+    @Test func earlierForeignWordsShowOneMeaning() throws {
+        let context = try makeTestContext()
+        let word = make("빛", .korean, definition: "light, gleam, glow", in: context)
+        #expect(word.primaryDefinition == "light")
+        var old = Curated()
+        old.senses = [CuratedSense(partOfSpeech: "Noun", definition: "light, gleam"),
+                      CuratedSense(partOfSpeech: "", definition: "my own note")]
+        old.addExample("내 문장이에요.", to: old.senses[1].id)
+        word.curated = old
+        #expect(word.shownSenses(tags: nil).map(\.definition) == ["light", "my own note"])
+        #expect(word.translations.examples.map(\.text) == ["내 문장이에요."])
+        #expect(word.translations.translated == false)
+    }
+
+    @Test func exampleLinesComeFromTheDictionary() {
+        let parsed: [[String: Any]] = [
+            ["example": "<b>빛</b>이 있어라.", "transliteration": "<b>Bich</b>-i isseora.", "translation": "Let there be <b>light</b>."],
+            ["example": "빛과 그림자"],
+        ]
+        #expect(Wiktionary.lines(parsed) == ["빛이 있어라.": ExampleLines(latin: "Bich-i isseora.", english: "Let there be light.")])
+        #expect(Wiktionary.lines(nil) == nil)
+    }
+
+    @Test func relatedWordsBelongToTheirMeaning() throws {
+        let page = """
+        ===Noun===
+        # [[light]], [[gleam]]
+        #: {{syn|ko|광(光)}}
+        # [[color]], [[hue]]
+        #: {{syn|ko|색(色)|색깔}}
+        #: {{ant|ko|무색(無色)}}
+        """
+        let details = WikitextEntry(page, language: .korean).structured
+        #expect(details.synonyms == ["광", "색", "색깔"])
+        let senses = ["light, gleam", "color, hue"].map { Sense(partOfSpeech: "Noun", definition: $0, examples: []) }
+        let found = WordLookup(headword: "빛", senses: senses, details: details)
+        let light = try #require(ForeignEntry(found, word: "빛", language: .korean, article: nil, english: "light"))
+        #expect(light.details?.synonyms == ["광"])
+        #expect(light.details?.antonyms == [])
+        let color = try #require(ForeignEntry(found, word: "빛", language: .korean, article: nil, english: "color"))
+        #expect(color.details?.synonyms == ["색", "색깔"])
+        #expect(light.details?.joined(with: color.details).synonyms == ["광", "색", "색깔"])
+        #expect(WikitextEntry(page.replacingOccurrences(of: "ko|", with: "en|")).structured.senseTags?.contains { $0.synonyms != nil } == false)
+    }
+
+    @Test func aRelatedWordOpensInTheSameMeaning() throws {
+        let senses = ["storeroom", "light, ray", "a source of light"].map { Sense(partOfSpeech: "Noun", definition: $0, examples: []) }
+        func shown(_ senses: [Sense], _ hint: String?) -> String? {
+            ForeignEntry(WordLookup(headword: "광", senses: senses, details: nil), word: "광", language: .korean, article: nil,
+                         english: nil, hint: hint)?.lead.definition
+        }
+        #expect(shown(senses, "light") == "light")
+        #expect(shown(senses, nil) == "storeroom")
+        #expect(shown(senses, "gloss") == "storeroom")
+        #expect(shown([senses[2]], "light") == "a source of light")
+    }
+
+    @Test func writtenExamplesBringTheirLines() {
+        let korean = ExamplePrompt.parse("1. 빛이 밝아요. | Bichi balgayo. | “The light is bright.”\nHere you go:", word: "빛",
+                                         existing: [], count: 2, language: .korean)
+        #expect(korean.map(\.text) == ["빛이 밝아요."])
+        #expect(korean.first?.lines == ExampleLines(latin: "Bichi balgayo.", english: "The light is bright."))
+        let french = ExamplePrompt.parse("La lumière entre par la fenêtre. | Light comes in through the window.", word: "lumière",
+                                         existing: [], count: 1, language: .french)
+        #expect(french.first?.lines == ExampleLines(english: "Light comes in through the window."))
+        #expect(ExamplePrompt.parse("빛이 밝아요.", word: "빛", existing: [], count: 1, language: .korean).first?.lines == nil)
+        #expect(ExamplePrompt.parse("The light | dark contrast is strong.", word: "light", existing: [], count: 1).map(\.text)
+            == ["The light | dark contrast is strong."])
+        let spoken = WrittenExample(spoken: "빛이 밝아요. (The light is bright.)", language: .korean)
+        #expect(spoken.text == "빛이 밝아요." && spoken.lines?.english == "The light is bright.")
+        #expect(WrittenExample(spoken: "He left (early).", language: .english).text == "He left (early).")
+    }
+
+    @Test func englishExamplesAreWrittenAsBefore() throws {
+        var c = Curated()
+        c.addExample("A light rain fell.", to: nil)
+        let text = try #require(String(data: JSONEncoder().encode(c), encoding: .utf8))
+        #expect(!text.contains("lines") && !text.contains("translated"))
     }
 
     @Test func wordWithoutAnEntryKeepsTheEnglishWord() throws {

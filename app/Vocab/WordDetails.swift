@@ -40,6 +40,42 @@ nonisolated struct SenseTag: Codable, Hashable {
     var words: Set<String>
     var labels: [String]
     var isGroup: Bool?
+    var synonyms: [String]?
+    var antonyms: [String]?
+}
+
+extension WordDetails {
+    func narrowed(to sense: Sense, among senses: [Sense]) -> WordDetails {
+        guard let tags = senseTags else { return self }
+        let tag = tags.count == senses.count ? senses.firstIndex(of: sense).map { tags[$0] }
+            : SenseRanker.bestTag(for: sense, in: tags)
+        guard let tag else { return self }
+        func own(_ all: [String], _ list: (SenseTag) -> [String]?) -> [String] {
+            let mine = list(tag) ?? [], others = Set(tags.flatMap { list($0) ?? [] })
+            return mine + all.filter { !others.contains($0) }
+        }
+        var d = self
+        d.synonyms = own(synonyms) { $0.synonyms }
+        d.antonyms = own(antonyms) { $0.antonyms }
+        return d
+    }
+
+    func keepingOwn(of old: WordDetails?) -> WordDetails {
+        guard var old, let mine = old.userAdded else { return self }
+        old.synonyms.removeAll { !mine.contains($0.lowercased()) }
+        old.antonyms.removeAll { !mine.contains($0.lowercased()) }
+        var d = joined(with: old)
+        d.userAdded = mine
+        return d
+    }
+
+    func joined(with other: WordDetails?) -> WordDetails {
+        guard let other else { return self }
+        var d = self
+        d.synonyms += other.synonyms.filter { !synonyms.contains($0) }
+        d.antonyms += other.antonyms.filter { !antonyms.contains($0) }
+        return d
+    }
 }
 
 extension Wiktionary {
@@ -187,6 +223,7 @@ struct WikitextEntry {
             d.synonyms = d.synonyms.map(Self.withoutHanja)
             d.antonyms = d.antonyms.map(Self.withoutHanja)
             d.family = d.family.map(Self.withoutHanja)
+            d.senseTags = relatedPerSense
         }
         return d
     }
@@ -205,6 +242,22 @@ struct WikitextEntry {
         let defLines = String(full.split(separator: "\n").first { $0.hasPrefix("# ") } ?? "")
         let labels = Self.templates(in: defLines, named: ["lb", "lbl", "label"]).flatMap { $0.positional.dropFirst() }
         return Self.unique(labels.map { $0.lowercased() }.filter(Self.registers.contains))
+    }
+
+    private var relatedPerSense: [SenseTag] {
+        var tags = senseTags, at = -1
+        for line in full.split(separator: "\n") {
+            if line.hasPrefix("# ") || line.hasPrefix("## ") { at += 1 }
+            guard tags.indices.contains(at), line.hasPrefix("#:") || line.hasPrefix("##:") else { continue }
+            func words(_ names: Set<String>) -> [String] {
+                Self.unique(Self.templates(in: String(line), named: names).flatMap { $0.positional.dropFirst() }.map(Self.word))
+                    .map(Self.withoutHanja)
+            }
+            let same = words(["syn", "synonyms"]), opposite = words(["ant", "antonyms"])
+            if !same.isEmpty { tags[at].synonyms = (tags[at].synonyms ?? []) + same }
+            if !opposite.isEmpty { tags[at].antonyms = (tags[at].antonyms ?? []) + opposite }
+        }
+        return tags
     }
 
     private var senseTags: [SenseTag] {

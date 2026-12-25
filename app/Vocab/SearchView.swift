@@ -7,6 +7,7 @@ struct SearchPick: Identifiable, Equatable {
     var language: Language = .english
     var article: String?
     var english: String?
+    var hint: String?
     var id: String { WordKey.token(text, language) }
     var title: String { Article.join(article, text) }
 }
@@ -552,7 +553,7 @@ struct SearchView: View {
                                  article: found.foreign.article, english: found.english)
             guard let entry else { return }
             let mine = WordKey.key(entry.headword, found.language)
-            halves.keep = words.contains { $0.key == mine } ? .saved : .ready
+            halves.keep = words.first { $0.key == mine }?.means(entry.lead.definition) == true ? .saved : .ready
             if wanted == .add { add() }
         } catch {
             guard !Task.isCancelled, key == typing else { return }
@@ -591,8 +592,7 @@ struct SearchView: View {
             return
         }
         wanted = nil
-        guard let word = Word.save(entry.headword, senses: entry.senses, details: entry.details,
-                                   leading: entry.lead, in: context) else {
+        guard let (word, undo) = Word.keep(entry, in: context) else {
             halves.keep = .saved
             return
         }
@@ -607,16 +607,16 @@ struct SearchView: View {
             query = ""
             lower = ""
         }
-        announce(word)
+        announce(word, undo: undo)
     }
 
-    private func announce(_ word: Word) {
+    private func announce(_ word: Word, undo: @escaping () -> Void) {
         let title = word.title
         Task { [context] in
             try? await Task.sleep(for: .seconds(Self.addedHold))
             Toaster.shared.show("Added “\(title)”", undo: {
                 guard !word.isDeleted, word.modelContext != nil else { return }
-                context.delete(word)
+                undo()
                 try? context.save()
             })
         }

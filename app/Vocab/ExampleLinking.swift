@@ -133,6 +133,27 @@ nonisolated struct ExampleSlot: Equatable {
     let count: Int
 }
 
+nonisolated struct WrittenExample: Equatable {
+    var text: String
+    var lines: ExampleLines? = nil
+
+    init(_ reply: String, language: Language) {
+        let parts = reply.split(separator: "|").map { $0.trimmingCharacters(in: Self.wrapping) }.filter { !$0.isEmpty }
+        guard language.isForeign, let first = parts.first else { text = reply; return }
+        text = first
+        guard parts.count > 1 else { return }
+        lines = ExampleLines(latin: language.usesLatin || parts.count < 3 ? nil : parts[1], english: parts.last)
+    }
+
+    init(spoken reply: String, language: Language) {
+        guard language.isForeign, let hit = reply.wholeMatch(of: #/(.+?)\s*[(（]([^()（）]+)[)）]\.?/#) else { text = reply; return }
+        text = String(hit.1)
+        lines = ExampleLines(english: String(hit.2))
+    }
+
+    private static let wrapping = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\"“”"))
+}
+
 nonisolated enum ExampleSlots {
     static func pick(_ c: Curated, total: Int = 2) -> [ExampleSlot] {
         guard c.senses.count > 1 else { return [ExampleSlot(senseID: c.senses.first?.id, count: total)] }
@@ -141,14 +162,14 @@ nonisolated enum ExampleSlots {
         return chosen.map { ExampleSlot(senseID: c.senses[$0].id, count: 1) }
     }
 
-    static func assemble(_ results: [(slot: ExampleSlot, sentences: [String])], into c: Curated) -> [CuratedExample] {
+    static func assemble(_ results: [(slot: ExampleSlot, sentences: [WrittenExample])], into c: Curated) -> [CuratedExample] {
         let known = Set(c.senses.map(\.id))
         var seen = Set(c.examples.map { key($0.text) })
         var out: [CuratedExample] = []
         for (slot, sentences) in results {
             if let id = slot.senseID, !known.contains(id) { continue }
-            for s in sentences where seen.insert(key(s)).inserted {
-                out.append(CuratedExample(text: s, senseID: slot.senseID))
+            for s in sentences where seen.insert(key(s.text)).inserted {
+                out.append(CuratedExample(text: s.text, senseID: slot.senseID, lines: s.lines))
             }
         }
         return out
@@ -171,9 +192,13 @@ nonisolated enum ExamplePrompt {
         You write natural \(language.name) example sentences that show how a \(language.name) word is used, \
         for an English speaker who is learning \(language.name). Each sentence is under 16 words, in everyday \
         \(language.name), uses the word exactly once in the meaning you are given, and may change its form to \
-        fit the grammar. One sentence per line, with no translation, no quotation marks, no letters or \
-        numbering, no preamble.
+        fit the grammar. Output one sentence per line, exactly as: \(pattern(for: language)) \
+        No quotation marks, no letters or numbering, no preamble.
         """
+    }
+
+    static func pattern(for language: Language) -> String {
+        "sentence | " + (language.usesLatin ? "" : "the same sentence in Latin letters | ") + "its English translation"
     }
 
     static let instructions = """
@@ -196,17 +221,19 @@ nonisolated enum ExamplePrompt {
         return p
     }
 
-    static func parse(_ text: String, word: String, existing: [String], count: Int, language: Language = .english) -> [String] {
+    static func parse(_ text: String, word: String, existing: [String], count: Int, language: Language = .english) -> [WrittenExample] {
         var seen = Set(existing.map(ExampleSlots.key))
-        var out: [String] = []
+        var out: [WrittenExample] = []
         for raw in text.components(separatedBy: .newlines) {
             var line = raw.trimmingCharacters(in: .whitespaces)
             line = line.replacingOccurrences(of: #"^([-•*]|\d+[.)])\s*"#, with: "", options: .regularExpression)
             line = line.replacingOccurrences(of: #"^\([a-zA-Z]\)\s*"#, with: "", options: .regularExpression)
             line = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"“”'")).trimmingCharacters(in: .whitespaces)
-            guard line.count > (language == .korean ? 4 : 8), !line.hasSuffix(":"), WordForms.contains(word, in: line, language: language),
-                  seen.insert(ExampleSlots.key(line)).inserted else { continue }
-            out.append(line)
+            let new = WrittenExample(line, language: language)
+            guard new.text.count > (language.usesLatin ? 8 : 4), !line.hasSuffix(":"),
+                  WordForms.contains(word, in: new.text, language: language),
+                  seen.insert(ExampleSlots.key(new.text)).inserted else { continue }
+            out.append(new)
             if out.count == count { break }
         }
         return out

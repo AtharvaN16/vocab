@@ -65,10 +65,22 @@ enum Wiktionary {
                 let examples = (def["examples"] as? [String] ?? []).map(clean).filter { !$0.isEmpty }
                 senses.append(Sense(partOfSpeech: pos, definition: text, examples: examples,
                                     formOf: formOf(html: raw, text: text),
-                                    language: language.isForeign ? language : nil))
+                                    language: language.isForeign ? language : nil,
+                                    lines: language.isForeign ? lines(def["parsedExamples"]) : nil))
             }
         }
         return senses
+    }
+
+    static func lines(_ parsed: Any?) -> [String: ExampleLines]? {
+        var out: [String: ExampleLines] = [:]
+        for item in parsed as? [[String: Any]] ?? [] {
+            func text(_ key: String) -> String? { (item[key] as? String).map(clean).flatMap { $0.isEmpty ? nil : $0 } }
+            guard let example = text("example") else { continue }
+            let lines = ExampleLines(latin: text("transliteration"), english: text("translation"))
+            if !lines.isEmpty { out[example] = lines }
+        }
+        return out.isEmpty ? nil : out
     }
 
     static func get(_ url: URL) async throws -> Data {
