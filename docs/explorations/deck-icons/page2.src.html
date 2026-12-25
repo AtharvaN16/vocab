@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word list icon and shuffle tap</title>
+<style>
+:root { --fg: var(--foreground, #ededed); --dim: var(--muted-foreground, #9a9a9a); --line: rgba(127,127,127,.28);
+  --page: rgb(15,15,15); --control: rgb(46,46,46); --ink: rgb(224,224,224); --ink3: rgb(143,143,143); }
+:root.alone { color-scheme: dark; background: #111; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.alone body { padding: 24px; }
+main { display: grid; grid-template-columns: minmax(300px, 372px) repeat(2, minmax(0, 300px)); gap: 28px; justify-content: center; align-items: start; }
+.alone main { grid-template-columns: minmax(300px, 372px) repeat(2, minmax(0, min(323px, calc((100svh - 76px) * 375 / 812)))); column-gap: clamp(20px, 3vw, 44px); }
+.panel { display: grid; gap: 20px; min-width: 0; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.tg { font: inherit; font-size: 13px; font-weight: 500; color: var(--dim); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+button:focus-visible, #range:focus-visible { outline: 2px solid var(--ink3); outline-offset: 3px; }
+#say { font-size: 15px; line-height: 1.4; margin: 0; min-height: 42px; }
+#grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tile { font: inherit; font-size: 13px; font-weight: 500; color: var(--dim); background: none; border: 0; border-radius: 18px; padding: 12px 4px 10px; display: grid; justify-items: center; gap: 9px; cursor: pointer; }
+.tile[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.18); }
+.tile .key { position: relative; top: auto; left: auto; }
+.tile .shuf { width: 96px; height: 48px; position: relative; }
+.tile .shuf svg { width: 36px; height: 36px; }
+[hidden] { display: none !important; }
+.col { display: grid; gap: 9px; justify-items: center; min-width: 0; }
+.cap { font-size: 12px; font-weight: 600; color: var(--dim); }
+.pw { width: 100%; aspect-ratio: 375 / 812; position: relative; }
+.scrub { display: grid; gap: 12px; }
+.row { display: flex; align-items: center; gap: 12px; }
+#play { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; padding: 0; background: var(--control); color: var(--ink); cursor: pointer; }
+#play svg { display: block; }
+.rail { position: relative; flex: 1; min-width: 0; padding-bottom: 8px; }
+.rail input { display: block; width: 100%; height: 44px; margin: 0; accent-color: #e0e0e0; cursor: pointer; }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 16px; pointer-events: none; }
+#marks span { position: absolute; transform: translateX(-50%); font-size: 12px; line-height: 16px; color: var(--dim); white-space: nowrap; }
+#time { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--dim); width: 32px; text-align: right; }
+@media (max-width: 899px) { main, .alone main { grid-template-columns: minmax(300px, 372px) minmax(0, 300px); } .col.now { display: none; } }
+@media (max-width: 640px) { main, .alone main { grid-template-columns: minmax(0, 1fr); } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; transform-origin: 0 0;
+  background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; }
+.strip { position: absolute; left: 0; top: 0; width: 375px; height: 47px; background-size: 375px 812px; }
+.key { position: absolute; border: 0; padding: 0; color: var(--ink); background: var(--control); display: grid; place-items: center; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
+.top { width: 48px; height: 48px; top: 52px; }
+.side { width: 56px; height: 56px; top: 710px; }
+.key.white { background: var(--ink); color: var(--page); }
+.shuf { left: 123.5px; top: 706px; width: 128px; height: 64px; border-radius: 32px; background: none; }
+.face { position: absolute; inset: 0; border-radius: 32px; background: var(--control); display: grid; place-items: center; overflow: hidden; }
+.shuf svg { width: 48px; height: 48px; display: block; overflow: visible; }
+.scr .shuf { cursor: pointer; touch-action: manipulation; }
+.top .g { width: 36px; height: 36px; } .side .g { width: 42px; height: 42px; }
+.g { display: block; } i.g { background: currentColor; -webkit-mask: var(--m) center / 100% no-repeat; mask: var(--m) center / 100% no-repeat; }
+.ttl { position: absolute; left: 0; right: 0; top: 52px; text-align: center; font-size: 24px; font-weight: 700; line-height: 48px; }
+.box { position: absolute; left: 24px; top: 174px; width: 327px; height: 458px; isolation: isolate; }
+.back { position: absolute; border-radius: 28px; }
+.card { position: absolute; inset: 0; transform-origin: 50% 100%; background: var(--cardimg) 0 0 / 327px 458px no-repeat; border-radius: 28px; overflow: hidden; }
+.card b { position: absolute; left: 32px; top: 32px; font-weight: 800; letter-spacing: -1.1px; color: #fff; white-space: nowrap; line-height: 52px; font-size: 44px; }
+.card p { position: absolute; left: 32px; right: 32px; top: 104.5px; margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 36px; color: var(--ink3); }
+.card u { position: absolute; inset: 0; background: var(--page); opacity: 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="seg" id="steps" role="group" aria-label="Step"><button class="tg" data-v="list">1. Word list icon</button><button class="tg" data-v="shuffle">2. Shuffle tap</button></div>
+    <div class="seg" id="rounds" role="group" aria-label="Round"><button class="tg" data-v="2">New</button><button class="tg" data-v="1">First round</button></div>
+    <div id="grid"></div>
+    <p id="say" aria-live="polite"></p>
+    <div class="scrub" id="scrub">
+      <div class="row"><button id="play"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" value="0" step="any" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div><output id="time">0.00</output></div>
+      <div class="seg" id="speeds" role="group" aria-label="Speed"><button class="tg" data-v="1">1×</button><button class="tg" data-v="0.25">¼×</button><button class="tg" data-v="0.1">⅒×</button></div>
+    </div>
+  </div>
+  <div class="col now"><div class="cap">Today</div><div class="pw"><div class="scr"></div></div></div>
+  <div class="col"><div class="cap" id="cap"></div><div class="pw"><div class="scr"></div></div></div>
+</main>
+<script>
+const IMG = __IMG__;
+const $ = id => document.getElementById(id), root = document.documentElement;
+if (!getComputedStyle(root).getPropertyValue('--background').trim()) root.classList.add('alone');
+root.style.setProperty('--cardimg', `url(${IMG.card})`);
+const url = new URLSearchParams(location.search);
+
+const sym = (n, turn = 0) => `<i class="g" style="--m:url(${IMG[n]});transform:rotate(${turn}deg)"></i>`;
+const svg = s => `<svg class="g" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">${s}</svg>`;
+const BELL = '<rect x="7.2" y="9.6" width="7" height="16.8" rx="3"/><rect x="21.8" y="9.6" width="7" height="16.8" rx="3"/><rect x="13" y="15.7" width="10" height="4.6"/>';
+const cut = 'fill="none" stroke="rgb(46,46,46)" stroke-linecap="round" stroke-linejoin="round"';
+const CARD = '<rect x="10" y="7.6" width="16" height="20.8" rx="3.7"/>';
+const teeth = Array.from({ length: 6 }, (_, i) => `<rect x="14.4" y="7" width="7.2" height="8" rx="2.7" transform="rotate(${i * 60} 18 18)"/>`).join('');
+const NUT = (() => { const p = Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 3 * i; return `${(18 + 8.8 * Math.cos(a)).toFixed(2)} ${(18 + 8.8 * Math.sin(a)).toFixed(2)}`; }); return `<path fill-rule="evenodd" stroke="currentColor" stroke-width="3" stroke-linejoin="round" d="M${p.join('L')}Z"/><circle cx="18" cy="18" r="4" fill="rgb(46,46,46)"/>`; })();
+const ASK = svg(`<g transform="rotate(8 18 18)">${CARD}<path d="M15 14.9C15 13.1 16.3 12.1 18 12.1S21 13.2 21 14.8C21 17 18 17 18 19.3" ${cut} stroke-width="2.6"/><circle cx="18" cy="23.3" r="1.6" fill="rgb(46,46,46)"/></g>`);
+const GEAR = svg(`<g>${teeth}<circle cx="18" cy="18" r="8"/><circle cx="18" cy="18" r="3.5" fill="rgb(46,46,46)"/></g>`);
+const CARDS = svg('<rect x="9.15" y="6.95" width="14.2" height="17.6" rx="3.3" transform="rotate(-9.5 16.25 15.75)"/><rect x="13.6" y="11.05" width="14.2" height="17.6" rx="3.3" stroke="rgb(46,46,46)" stroke-width="2.9"/><rect x="13.6" y="11.05" width="14.2" height="17.6" rx="3.3"/>');
+const line = (w, d) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round"/>`;
+const held = a => `<rect x="12.7" y="7.4" width="10.6" height="16.4" rx="2.7" transform="rotate(${a} 18 31)" stroke="rgb(46,46,46)" stroke-width="2.2" paint-order="stroke"/>`;
+const LIST = {
+  today: ['Today', CARDS, 'Two cards. Beside the Question card, both ends of the row are now cards.'],
+  list: ['List', svg('<circle cx="9.9" cy="11" r="2"/><circle cx="9.9" cy="18" r="2"/><circle cx="9.9" cy="25" r="2"/>' + line(3.2, 'M15.6 11H26.6M15.6 18H26.6M15.6 25H26.6')), 'Three words in a list. It says what opens, and it cannot be mistaken for the Question card. My pick.'],
+  lines: ['Uneven lines', svg(line(3.4, 'M9.4 11.4H26.6M9.4 18H20.4M9.4 24.6H24')), 'Words of different lengths. Quieter, but close to a menu icon.'],
+  rows: ['Rows', svg('<rect x="8" y="8.4" width="20" height="5.6" rx="2.4"/><rect x="8" y="15.2" width="20" height="5.6" rx="2.4"/><rect x="8" y="22" width="20" height="5.6" rx="2.4"/>'), 'Three thick rows. The heaviest list here.'],
+  card: ['List card', svg(`<g transform="rotate(-8 18 18)">${CARD}<path d="M14.3 13.6H21.7M14.3 18H21.7M14.3 22.4H18.6" ${cut} stroke-width="2.3"/></g>`), 'A pair with the Question card: same card, leaning the other way. Easier to mix up.'],
+  fan: ['Hand of cards', svg(held(-24) + held(0) + held(24)), 'The deck held open, so you see every card.'],
+  aa: ['Aa', svg('<text x="18" y="24.2" text-anchor="middle" font-size="18" font-weight="800" letter-spacing="-.6" font-family="-apple-system, BlinkMacSystemFont, system-ui">Aa</text>'), 'Words, plainly. Many apps use it for text size.'],
+  dictionary: ['Dictionary', sym('dictionary'), 'A book with a letter on the cover.'],
+  book: ['Book', sym('book'), 'Your own book of words. A bit further from “list”.'],
+};
+const SHUFFLE = {
+  today: ['Today', 'The arrows fold flat and open again, crossed the other way.', 2],
+  twin: ['Twin pill', 'The pill does what the cards do: it goes left and behind, and a new one comes in from the right. My pick.', 2],
+  flip: ['Flip', 'The whole pill turns over, like a card.', 2],
+  split: ['Split', 'The pill opens in two and closes, like the language box. The arrows cross as today.', 2],
+  relay: ['Relay', 'The first arrow runs out and comes back, then the second one follows.', 2],
+  turn: ['Turn', 'The arrows make one full turn.', 2],
+  rope: ['Rope', 'A wave runs along both arrows, as if you shook them.', 2],
+  roll: ['Roll', 'The arrows roll up and a new pair comes from below.', 2],
+  weave: ['Weave', 'The heads change places, then the tails follow.', 1],
+  run: ['Run through', 'The arrows leave on the right and come back in on the left.', 1],
+  redraw: ['Redraw', 'A gap runs along each arrow and the line draws again behind it.', 1],
+  stretch: ['Stretch', 'The heads reach forward first, then the tails catch up.', 1],
+  squash: ['Squash', 'The pill goes wide and low, then springs back. The arrows cross as today.', 1],
+};
+const LONG = { turn: .55, rope: .55, relay: .5 };
+const SETS = { list: LIST, shuffle: SHUFFLE };
+const state = { step: url.get('step') || 'list', list: url.get('list') || 'list', shuffle: url.get('shuffle') || 'twin', round: url.get('round') || '2', speed: '1' };
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const WORDS = [['Lambent', 'Brushing or flickering gently over a surface.'], ['Aplomb', 'Self-confidence; poise; composure.'], ['Petrichor', 'The smell of earth after rain.'], ['Liminal', 'At a boundary or threshold.'],
+  ['Sonorous', 'Deep and full in sound.'], ['Halcyon', 'Calm and peaceful, often of a time past.'], ['Susurrus', 'A soft murmuring or rustling sound.'], ['Laconic', 'Using very few words.']];
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const smooth = v => { v = clamp(v); return v * v * (3 - 2 * v); };
+const spr = (e, d) => e <= 0 ? 0 : 1 - (1 + 2 * Math.PI / d * e) * Math.exp(-2 * Math.PI / d * e);
+
+const MID = 17.95, H = 5.2;
+const bez = (a, b, c, d, t) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d;
+function strand(from, to, tail, head) {
+  const m = (from + to) / 2, x = u => 7.1 + tail + (u - 7.1) * (25 + head - 7.1 - tail) / 17.9;
+  const pts = [[7.1, from], [9.6, from]];
+  for (let i = 1; i <= 12; i++) { const t = i / 12; pts.push([bez(9.6, 12.6, 13.7, 15.65, t), bez(from, from, m + (from - m) / 2, m, t)]); }
+  for (let i = 1; i <= 12; i++) { const t = i / 12; pts.push([bez(15.65, 17.6, 18.7, 21.7, t), bez(m, m + (to - m) / 2, to, to, t)]); }
+  pts.push([25, to]); return pts.map(([a, b]) => [x(a), b]);
+}
+function part(pts, a, b) {
+  if (b - a < .04) return '';
+  const sum = [0]; for (let i = 1; i < pts.length; i++) sum.push(sum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = sum[sum.length - 1], at = d => { let i = 1; while (i < pts.length - 1 && sum[i] < d) i++; const q = clamp((d - sum[i - 1]) / (sum[i] - sum[i - 1] || 1)); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * q, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * q]; };
+  const out = [at(a * L)]; pts.forEach((p, i) => { if (sum[i] > a * L && sum[i] < b * L) out.push(p); }); out.push(at(b * L));
+  return 'M' + out.map(p => p.map(v => v.toFixed(2)).join(' ')).join('L');
+}
+function look(mode, f, i) {
+  const s = i ? -1 : 1, o = { from: -H * s, to: H * s, tail: 0, head: 0, gap: null, tip: 1 };
+  if (['today', 'squash', 'split'].includes(mode)) { const c = Math.cos(Math.PI * f); o.from *= c; o.to *= c; }
+  if (mode === 'weave') { o.to = H * s * (1 - 2 * smooth(f / .66)); o.from = -H * s * (1 - 2 * smooth((f - .34) / .66)); }
+  if (mode === 'stretch') { const reach = (a, b) => { const q = clamp((f - a) / (b - a)); return Math.sin(Math.PI * smooth(q)); }; o.head = 6 * reach(0, .86); o.tail = 5 * reach(.22, 1); }
+  if (mode === 'redraw') { const q = clamp((f - i * .1) / .9), a = smooth((q - .34) / .66), b = smooth(q / .66); o.gap = [a, b]; o.tip = 1 - clamp((b - .86) / .14) + clamp((a - .86) / .14); }
+  if (mode === 'relay') { const q = clamp((f - i * .22) / .78); o.slide = (q < .5 ? q : q - 1) * 66; }
+  if (mode === 'rope') o.wave = u => 3.4 * Math.sin(Math.PI * f) * Math.sin(2 * Math.PI * (1.6 * f - (u - 7) / 24));
+  return o;
+}
+const STRANDS = '<span class="face">' + '<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path/><path/><path fill="currentColor" stroke-width="1.6"/><path fill="currentColor" stroke-width="1.6"/></svg></span>';
+const PILL = STRANDS + STRANDS;
+function drawKey(key, mode, turn) {
+  const near = Math.round(turn), f = Math.abs(turn - near) < .0015 ? 0 : turn - Math.floor(turn), s = press();
+  key.style.transform = `scale(${s})`;
+  const arc = Math.sin(Math.PI * f), far = (1 - Math.cos(Math.PI * f)) / 2, unit = key.clientWidth / 128;
+  [...key.children].forEach((face, n) => {
+    const two = f > 0 && (mode === 'twin' || mode === 'split'); face.style.visibility = n && !two ? 'hidden' : 'visible'; if (n && !two) return;
+    const p = face.querySelectorAll('path'), g = face.firstElementChild; let move = 'none', clip = 'none', dark = 1, z = 1;
+    [0, 1].forEach(i => {
+      const o = look(mode, f, i), wave = o.wave || (() => 0), slide = o.slide || 0, pts = strand(MID + o.from, MID + o.to, o.tail, o.head).map(([a, b]) => [a + slide, b + wave(a)]);
+      const x = 24.8 + o.head + slide, y = MID + o.to + wave(26), k = clamp(o.tip), seen = 1 - smooth((Math.abs(slide) - 10) / 20);
+      p[i].setAttribute('d', o.gap ? part(pts, 0, o.gap[0]) + part(pts, o.gap[1], 1) || 'M0 0' : part(pts, 0, 1)); p[i].style.opacity = seen;
+      p[i + 2].setAttribute('d', `M${x} ${y - 3.6 * k}V${y + 3.6 * k}L${x + 4.6 * k} ${y}Z`); p[i + 2].style.opacity = k < .05 ? 0 : seen;
+    });
+    const part2 = f < .5 ? f : f - 1, wide = mode === 'squash' ? arc : 0;
+    const dx = mode === 'run' ? part2 * 88 : 0, dy = mode === 'roll' ? -part2 * 72 : 0;
+    g.style.transform = dx || dy ? `translate(${dx * unit}px, ${dy * unit}px)` : mode === 'turn' && f ? `rotate(${360 * f}deg)` : 'none';
+    g.style.opacity = 1 - smooth((Math.abs(dx) - 14) / 28) * 1; if (dy) g.style.opacity = 1 - smooth((Math.abs(dy) - 8) / 24);
+    if (mode === 'twin' && f) { const d = n ? 1 - far : far; move = `translateX(${(n ? 1 : -1) * arc * 36 * unit}px) scale(${1 - .16 * d})`; dark = 1 - .4 * d; z = d < .5 ? 2 : 1; }
+    if (mode === 'flip' && f) { move = `perspective(${420 * unit}px) rotateX(${180 * part2}deg)`; dark = 1 - .35 * arc; }
+    if (mode === 'split' && f) { const c = 14 * arc * unit, e = 32 * unit; move = `translateX(${(n ? 1 : -1) * 8 * arc * unit}px)`; clip = n ? `inset(0 0 0 50% round ${c}px ${e}px ${e}px ${c}px)` : `inset(0 50% 0 0 round ${e}px ${c}px ${c}px ${e}px)`; }
+    if (wide) { move = `scale(${1 + .07 * wide}, ${1 - .13 * wide})`; g.style.transform = `scale(${1 / (1 + .07 * wide)}, ${1 / (1 - .13 * wide)})`; }
+    face.style.boxShadow = mode === 'twin' && f && z === 2 ? `0 0 0 ${2.5 * Math.min(1, arc * 3) * unit}px var(--page)` : 'none'; face.style.transform = move; face.style.clipPath = clip; face.style.filter = dark < 1 ? `brightness(${dark})` : 'none'; face.style.zIndex = z;
+  });
+}
+const press = () => { let s = 1; for (const t of taps) { const e = clock - t + .1; if (e > 0) s = Math.min(s, e < .1 ? 1 - .06 * spr(e, .12) : 1 - .06 * (1 - spr(e - .1, .2))); } return s; };
+
+class Phone {
+  constructor(scr, now) {
+    this.now = now; this.cards = new Map();
+    scr.innerHTML = `<div class="strip" style="background-image:url(${IMG.today})"></div><div class="key top menu" style="left:20px"></div>
+      <div class="key top white" style="left:307px"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M18 10.96v14.08M10.96 18h14.08"/></svg></div><div class="ttl">All words</div>
+      <div class="box"><div class="back" style="left:36px;width:255px;top:122px;height:358px;background:rgb(28,28,28)"></div><div class="back near" style="left:18px;width:291px;top:62px;height:407px;background:rgb(33,33,33)"></div></div>
+      <div class="key side words" style="left:20px"></div><button class="key shuf" aria-label="Shuffle">${PILL}</button><div class="key side study" style="right:20px"></div>`;
+    this.q = s => scr.querySelector(s); this.q('.shuf').onclick = tap;
+  }
+  icons() { this.q('.menu').innerHTML = this.now ? sym('ellipsis') : GEAR; this.q('.study').innerHTML = this.now ? sym('dumbbell') : ASK; this.q('.words').innerHTML = LIST[this.now ? 'today' : state.list][1]; }
+  draw(turn) {
+    const near = Math.round(turn), still = Math.abs(turn - near) < .0015; if (still) turn = near;
+    this.q('.near').style.visibility = still ? 'visible' : 'hidden'; const keep = new Set();
+    for (let k = Math.floor(turn); k <= Math.ceil(turn); k++) {
+      const a = Math.PI * (turn - k), x = -Math.sin(a), d = (1 - Math.cos(a)) / 2; let e = this.cards.get(k); keep.add(k);
+      if (!e) { const w = WORDS[k % WORDS.length]; e = document.createElement('div'); e.className = 'card'; e.innerHTML = `<b>${w[0]}</b><p>${w[1]}</p><u></u>`; this.q('.box').append(e); this.cards.set(k, e); }
+      e.style.zIndex = d < .5 ? 3 : 2; e.style.transform = `translate(${x * 170}px,${11 * d}px) rotate(${x * 2.5}deg) scale(${1 - .11 * d})`; e.lastElementChild.style.opacity = .2 * d;
+    }
+    for (const [k, e] of this.cards) if (!keep.has(k)) { e.remove(); this.cards.delete(k); }
+    const mode = this.now ? 'today' : state.shuffle; drawKey(this.q('.shuf'), mode, turned(mode));
+  }
+}
+let taps = [], clock = 0, end = 1, playing = false, own = false;
+const phones = [...document.querySelectorAll('.scr')].map((e, i) => new Phone(e, i === 0));
+const turned = mode => taps.reduce((n, t) => n + spr(clock - t, LONG[mode] || .4), 0);
+function draw() {
+  const turn = turned('today');
+  phones.forEach(p => p.draw(turn));
+  if (state.step === 'shuffle') document.querySelectorAll('.tile .shuf').forEach(k => drawKey(k, k.parentElement.dataset.v, turned(k.parentElement.dataset.v)));
+  $('range').max = end; $('range').value = clock; $('time').textContent = clock.toFixed(2); $('range').setAttribute('aria-valuetext', clock.toFixed(2) + ' seconds');
+}
+function marks() { let edge = -99; const w = $('marks').clientWidth || 200; $('marks').innerHTML = taps.map((t, k) => { const three = !own && k === 2, x = w * (three ? taps[3] : t) / end; if (x < edge + 44) return ''; edge = x; return `<span style="left:${100 * x / w}%">${three ? '3 fast' : 'Tap'}</span>`; }).join(''); }
+function setPlay(on) { playing = on; $('glyph').setAttribute('d', on ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17L31 22z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); }
+function demo() { own = false; taps = [.5, 1.7, 2.9, 3.08, 3.26]; end = 4.4; clock = 0; marks(); }
+function tap() { taps = taps.filter(t => t <= clock); own = true; taps.push(clock); end = clock + 1.2; marks(); setPlay(true); draw(); }
+function build() {
+  const shuf = state.step === 'shuffle';
+  $('grid').innerHTML = Object.entries(SETS[state.step]).filter(([v, o]) => !shuf || o[2] == state.round).map(([v, o]) => `<button class="tile" data-v="${v}"><span class="key ${shuf ? 'shuf' : 'side'}">${shuf ? PILL : o[1]}</span>${o[0]}</button>`).join('');
+  $('scrub').hidden = $('rounds').hidden = !shuf;
+}
+function apply() {
+  const v = state[state.step], o = SETS[state.step][v];
+  $('steps').querySelectorAll('.tg').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state.step)); $('speeds').querySelectorAll('.tg').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state.speed));
+  $('grid').querySelectorAll('.tile').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+  $('rounds').querySelectorAll('.tg').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state.round));
+  $('say').textContent = state.step === 'list' ? o[2] : o[1]; $('cap').textContent = o[0] === 'Today' ? 'Your pick: same as today' : 'Your pick: ' + o[0]; phones.forEach(p => p.icons()); draw();
+}
+function go(step) { state.step = step; build(); demo(); setPlay(step === 'shuffle' && !calm); apply(); marks(); }
+$('steps').onclick = e => { const b = e.target.closest('.tg'); if (b) go(b.dataset.v); };
+$('rounds').onclick = e => { const b = e.target.closest('.tg'); if (b) { state.round = b.dataset.v; state.shuffle = b.dataset.v === '2' ? 'twin' : 'weave'; go('shuffle'); } };
+$('speeds').onclick = e => { const b = e.target.closest('.tg'); if (b) { state.speed = b.dataset.v; apply(); } };
+$('grid').onclick = e => { const b = e.target.closest('.tile'); if (!b) return; state[state.step] = b.dataset.v; if (state.step === 'shuffle' && own) { demo(); setPlay(true); } apply(); };
+$('play').onclick = () => { if (!playing && clock >= end - .01) clock = 0; setPlay(!playing); };
+$('range').oninput = e => { setPlay(false); clock = +e.target.value; draw(); };
+$('range').onkeydown = e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); setPlay(false); clock = clamp(clock + d / 60, 0, end); draw(); } };
+function fit() { document.querySelectorAll('.pw').forEach(p => { p.firstElementChild.style.transform = `scale(${p.clientWidth / 375})`; }); marks(); }
+go(state.step); new ResizeObserver(fit).observe(document.querySelector('main')); fit();
+if (url.has('t')) { setPlay(false); clock = +url.get('t'); draw(); }
+let last = 0;
+requestAnimationFrame(function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000) * state.speed; last = now;
+  if (playing) { clock = Math.min(end, clock + dt); if (clock >= end - 1e-6) { if (own) setPlay(false); else clock = 0; } draw(); }
+  requestAnimationFrame(frame);
+});
+</script>
+</body>
+</html>
