@@ -8,7 +8,7 @@ final class PageOpening {
         var card: CGRect = .zero
         var leadKey: CGPoint = .zero
         var trailKey: CGPoint = .zero
-        var leadSymbol = "ellipsis"
+        var leadsBack = false
         var titleSize: CGFloat?
     }
 
