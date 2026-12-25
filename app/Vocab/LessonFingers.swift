@@ -123,3 +123,42 @@ struct LessonFingers: View {
         .accessibilityHidden(true)
     }
 }
+
+struct TapInvite: ViewModifier {
+    let playing: Bool
+
+    @State private var start = Date.now
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let length = 2.0
+    private static let reach = 0.6
+    private static let strength = 0.3
+    private static let stillLength = 1.6
+    private static let stillReach = 0.8
+    private static let stillStrength = 0.36
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                TimelineView(.animation(paused: !playing)) { context in
+                    let swell = playing ? swell(context.date) : 0
+                    Circle()
+                        .fill(.white)
+                        .frame(width: Theme.headerKey, height: Theme.headerKey)
+                        .scaleEffect(1 + (reduceMotion ? Self.stillReach : Self.reach * swell))
+                        .opacity((reduceMotion ? Self.stillStrength : Self.strength) * swell)
+                }
+                .animation(.strongEaseOut(0.15), value: playing)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .onChange(of: playing) { _, on in if on { start = .now } }
+    }
+
+    private func swell(_ now: Date) -> Double {
+        let elapsed = now.timeIntervalSince(start) - LessonFingerScript.lead
+        guard elapsed > 0 else { return 0 }
+        let t = elapsed.truncatingRemainder(dividingBy: LessonFingerScript.length) / (reduceMotion ? Self.stillLength : Self.length)
+        return t < 1 ? (1 - cos(t * 2 * .pi)) / 2 : 0
+    }
+}
