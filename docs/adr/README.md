@@ -46,4 +46,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0038 | [Opening the word page from the deck](0038-word-page-opening.md) | 13 |
 | 0039 | [Language collections, and Back to Collections](0039-language-collections.md) | 11 |
 | 0040 | [Saving a word](0040-saving-a-word.md) | 8 |
-| 0041 | [Study: due words, ten new a day, quiz without AI](0041-study.md) | 12 |
+| 0041 | [Study: due words, ten new a day, quiz without AI](0041-study.md) | 13 |

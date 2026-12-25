@@ -2316,6 +2316,7 @@ struct DeckView: View {
     private func quizEngine() -> (any Explainer)? {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-fakeAI") { return FakeQuizAI.shared }
+        if ProcessInfo.processInfo.arguments.contains("-noQuizAI") { return nil }
         #endif
         return Engine.cloud()
     }

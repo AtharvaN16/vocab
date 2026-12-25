@@ -20,6 +20,7 @@ Study put every new word in one session, so a big import gave a session nobody c
 - **The meaning never shows the answer.** The first use of the word becomes the blank and any other use becomes "…". (`MeaningQuiz.masked(_:word:)`)
 - **After an answer the tile shows an example, not the meaning again.** Without an example the tiles keep their height. (`QuizRowPlan`, `grows`)
 - **The quiz without AI starts at once.** There is nothing to wait for, so there is no glow. The first question is made at the tap and the rest just after the opening.
+- **`-noQuizAI` turns the quiz AI off in debug builds,** because they carry the bundled key and would otherwise never show the meaning quiz.
 - **With a key, a word that AI cannot do gets a meaning question.** It used to be skipped or dropped. After a provider error the rest of the session uses meaning questions and does not call the provider again. Phrases are asked this way too.
 - **Meaning questions are not stored on the word.** They cost nothing to make, and fresh ones follow the current word list.
 
