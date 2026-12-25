@@ -95,6 +95,9 @@ struct CardStack<Card: View>: View {
     var onSwipeX: (CGFloat) -> Void = { _ in }
     var onSwipeXEnd: (CGFloat, CGFloat) -> Void = { _, _ in }
     var onTap: () -> Void = {}
+    var opening: PageOpening? = nil
+    var onPull: ((CGFloat) -> Void)? = nil
+    var onPullEnd: (CGFloat) -> Void = { _ in }
     @ViewBuilder let card: (Int, StackShift) -> Card
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -108,6 +111,8 @@ struct CardStack<Card: View>: View {
     @State private var coast = CardCoast()
     @State private var coasting = false
     @State private var caught = false
+    @State private var pulling = false
+    @GestureState private var touching = false
 
     private struct Scroll {
         var start: CGFloat
@@ -152,6 +157,15 @@ struct CardStack<Card: View>: View {
         .simultaneousGesture(catcher, including: coasting || caught ? .all : .none)
         .sensoryFeedback(.impact(weight: .light), trigger: commits)
         .onChange(of: current) { halt() }
+        .onChange(of: touching) { _, now in
+            guard !now else { return }
+            Task { @MainActor in
+                guard pulling, !touching else { return }
+                pulling = false
+                axis = nil
+                onPullEnd(0)
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityScrollAction { edge in
             switch edge {
@@ -176,6 +190,7 @@ struct CardStack<Card: View>: View {
         return ZStack {
             Theme.cardShape.fill(Theme.card)
                 .shadow(color: .black.opacity(Self.shadowOpacity), radius: Self.shadowRadius, y: Self.shadowDrop)
+                .modifier(OpeningLanded(opening: opening, on: k == 0))
             if k >= -1 && k <= 1 {
                 card(i, StackShift(motion: motion, index: i, current: k == 0))
                     .onPreferenceChange(CardScrollLimit.self) { value in
@@ -308,17 +323,23 @@ struct CardStack<Card: View>: View {
     }
 
     private var swipe: some Gesture {
-        DragGesture(minimumDistance: 12)
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .updating($touching) { _, on, _ in on = true }
             .onChanged { v in
                 if axis == nil {
                     axis = abs(v.translation.width) > abs(v.translation.height) ? .horizontal : .vertical
-                    if axis == .vertical, limit(current) > 0 {
+                    let atTop = v.translation.height > 0 && current == 0 && offset(0) < 0.5
+                    pulling = axis == .vertical && onPull != nil && (atTop || opening?.leaving == true)
+                    if !pulling { opening?.finish() }
+                    if axis == .vertical, !pulling, limit(current) > 0 {
                         let r = rubber
                         let start = offset(current) + (r > 0 ? -overFor(r) : (r < 0 ? overFor(r) : 0))
                         scroll = Scroll(start: start)
                     }
                 }
-                if axis == .horizontal {
+                if pulling {
+                    onPull?(v.translation.height)
+                } else if axis == .horizontal {
                     if paged { onSwipeX(v.translation.width) }
                 } else if var s = scroll {
                     pull(&s, dy: v.translation.height)
@@ -331,6 +352,11 @@ struct CardStack<Card: View>: View {
             .onEnded { v in
                 let was = axis
                 axis = nil
+                if pulling {
+                    pulling = false
+                    onPullEnd(v.velocity.height)
+                    return
+                }
                 if was == .horizontal {
                     if paged { onSwipeXEnd(v.translation.width, v.velocity.width) }
                     return

@@ -55,6 +55,8 @@ struct DeckView: View {
     @State private var askWord: Word?
     @State private var askQuestion: String?
     @State private var pageGhost: PageGhost?
+    @State private var opening = PageOpening()
+    @State private var pageAsks = false
     @Namespace private var cardZoom
     @State private var safeTop: CGFloat = 0
     @State private var topBarFrame: CGRect = .zero
@@ -162,6 +164,7 @@ struct DeckView: View {
                  source: words.isEmpty ? nil : askSource(panelWord(words: words, i: i)), landed: askLandTick) {
             deck(words: words, i: i)
                 .background { QuizSurface(on: study?.mode == .quiz, from: quizFrom) }
+                .modifier(DeckCovered(opening: opening))
                 .ignoresSafeArea(.keyboard)
         }
         .task(id: words.isEmpty ? nil : PanelSync(word: words[i].persistentModelID,
@@ -176,11 +179,12 @@ struct DeckView: View {
             else if !askOpen && !askCrossed { askCrossed = true; askCrossTaps += 1 }
         })
         .onChange(of: askOpen) { _, open in askOpenChanged(open) }
-        .pageObscured(detailWord != nil || detailLanding || pageGhost != nil)
+        .modifier(DeckObscured(opening: opening,
+                               also: (detailWord != nil && detailSource != nil) || detailLanding || pageGhost != nil))
         .onChange(of: detailWord?.persistentModelID) { old, new in
-            if old != nil, new == nil { detailLanding = true }
+            if old != nil, new == nil, detailSource != nil { detailLanding = true }
         }
-        .background(Theme.page.ignoresSafeArea())
+        .background { Theme.page.overlay { DeckTint(opening: opening) }.ignoresSafeArea() }
         .overlay(alignment: .topLeading) { LaunchWarmup() }
         .overlay(alignment: .topLeading) { askFlightLayer }
         .overlay(alignment: .topLeading) { ObservedLeaf { lessonFingers(words: words, i: i) } }
@@ -240,9 +244,15 @@ struct DeckView: View {
             detailAsk = nil
             openAsk(about: ask.word, asking: ask.question)
         }) { word in
-            WordDetailView(word: word, onAsk: { w, q in askFromDetail(about: w, asking: q) },
-                           onClose: { closeDetail(word) })
-                .navigationTransition(.zoom(sourceID: detailSource ?? word.text, in: cardZoom))
+            if let source = detailSource {
+                WordDetailView(word: word, onAsk: { w, q in askFromDetail(about: w, asking: q) },
+                               onClose: { closeDetail(word) })
+                    .navigationTransition(.zoom(sourceID: source, in: cardZoom))
+            } else {
+                WordDetailView(word: word, onAsk: { w, q in askFromDetail(about: w, asking: q) },
+                               onClose: { closeDetail(word) }, opening: opening, onPulledShut: { pageLanded() })
+                    .presentationBackground(.clear)
+            }
         }
         .onChange(of: scope, scopeChanged)
         .modifier(ObservedChange(value: { collectWord == nil }) { _, gone in
@@ -299,6 +309,7 @@ struct DeckView: View {
                                       hidden: hidden, reveal: reveal)
                         }
                             .frame(height: cardHeight(geo.size))
+                            .modifier(DeckPileRides(opening: opening))
                         ObservedLeaf { behindCard(words: words, i: i, width: width) }
                             .frame(height: cardHeight(geo.size))
                         if deleteShown {
@@ -351,6 +362,7 @@ struct DeckView: View {
                         .accessibilityAction(named: "Collections") { if canStackPinch(words) { zoomOutToStack() } }
                         .frame(height: cardHeight(geo.size))
                         .opacity(dustHidden == words[i].persistentModelID || searchCardOut ? 0 : 1)
+                        .modifier(DeckCardLent(opening: opening))
                         .modifier(LiftHidden(tracker: liftTracker, word: words[i].persistentModelID, reduce: reduceMotion))
                         .id(cardID(words[i]))
                         .transition(.asymmetric(insertion: arrivalTransition(width: width), removal: .identity))
@@ -404,6 +416,7 @@ struct DeckView: View {
             })
 
             bottomChrome(count: words.count, i: i)
+                .modifier(DeckChromeLeaves(opening: opening, until: 0.45))
                 .modifier(ObservedModifier { ChromeFade(away: chromeAway, lift: liftProgress) })
                 .modifier(StackFadeHost(zoom: stack))
                 .allowsHitTesting(!askOpen && !deleteOpen)
@@ -579,7 +592,7 @@ struct DeckView: View {
     }
 
     private func askSource(_ word: Word) -> AskSource {
-        AskSource(word: word, opening: askQuestion, warm: pageGhost != nil, onPull: pullAsk,
+        AskSource(word: word, opening: askQuestion, warm: pageGhost != nil || pageAsks, onPull: pullAsk,
                   onPullEnd: releaseAsk, onClose: closeAsk, onAddKey: { showCollections = true },
                   lesson: LessonCards.contains(word))
     }
@@ -891,9 +904,56 @@ struct DeckView: View {
     }
 
     private func openDetail(_ word: Word) {
-        guard !LessonCards.contains(word) else { return }
+        guard !LessonCards.contains(word), detailWord == nil else { return }
         underSide = nil
-        detailWord = word
+        guard detailSource == nil else {
+            detailWord = word
+            return
+        }
+        let card = deckRestFrame
+        let key = keyTarget
+        let window = KeyWindow.metrics
+        let rows = UserDefaults.standard.string(forKey: WordPageStyle.key) == WordPageStyle.row.rawValue
+        opening.prepare(from: PageOpening.Origin(
+            card: card,
+            leadKey: key == .zero ? .zero : CGPoint(x: window.size.width - key.midX, y: key.midY),
+            trailKey: key == .zero ? .zero : CGPoint(x: key.midX, y: key.midY),
+            leadSymbol: scope == nil ? "ellipsis" : "chevron.left",
+            titleSize: CardTitle.oneLineSize(for: word.text, width: card.width - 64)
+        ), calm: reduceMotion || rows || card.isEmpty)
+        #if DEBUG
+        HitchMonitor.shared.trace(1.0)
+        #endif
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { detailWord = word }
+    }
+
+    private func showsOnDeck(_ word: Word) -> Bool {
+        let shown = words
+        return shown.indices.contains(index) && shown[index] == word
+    }
+
+    private func primeAsk(about word: Word, asking question: String?) {
+        if showsOnDeck(word) {
+            askWord = nil
+            panelHold = word
+        } else {
+            askWord = word
+        }
+        askQuestion = question
+    }
+
+    private func pageLanded(then ask: (word: Word, question: String?)? = nil) {
+        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        window?.rootViewController?.presentedViewController?.dismiss(animated: false)
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            detailWord = nil
+            pageAsks = false
+        }
+        if let ask { openAsk(about: ask.word, asking: ask.question) }
     }
 
     private var aiPick: Binding<SearchPick?> {
@@ -914,6 +974,11 @@ struct DeckView: View {
     private func closeDetail(_ word: Word) {
         if detailSource != nil {
             detailWord = nil
+        } else if showsOnDeck(word) {
+            #if DEBUG
+            HitchMonitor.shared.trace(1.0)
+            #endif
+            opening.close { pageLanded() }
         } else {
             closePageIntoCard(about: word, asking: nil, ask: false)
         }
@@ -923,6 +988,11 @@ struct DeckView: View {
         if detailSource != nil {
             searchClosesInstantly = true
             search.shown = false
+        } else if word === detailWord, showsOnDeck(word) {
+            primeAsk(about: word, asking: question)
+            pageAsks = true
+            opening.close(early: true) { pageLanded(then: (word, question)) }
+            return
         }
         closePageIntoCard(about: word, asking: question)
     }
@@ -961,16 +1031,8 @@ struct DeckView: View {
         #if DEBUG
         HitchMonitor.shared.trace(1.0)
         #endif
-        if ask {
-            let shown = words
-            if shown.indices.contains(index), shown[index] == word {
-                askWord = nil
-                panelHold = word
-            } else {
-                askWord = word
-            }
-            askQuestion = question
-        }
+        if ask { primeAsk(about: word, asking: question) }
+        opening.reset()
         window.rootViewController?.presentedViewController?.dismiss(animated: false)
         var instant = Transaction()
         instant.disablesAnimations = true
@@ -1665,6 +1727,7 @@ struct DeckView: View {
                 .sensoryFeedback(.impact(weight: .medium), trigger: titleHolds)
                 .accessibilityAction(named: "Collections") { if canStackPinch(words) { zoomOutToStack() } }
                 .padding(.horizontal, 60)
+                .modifier(DeckChromeLeaves(opening: opening, until: 0.4))
                 .id(scope?.title)
                 .transition(.blurReplace)
                 .accessibilityAddTraits(.isHeader)
@@ -1681,6 +1744,7 @@ struct DeckView: View {
                 .buttonStyle(PressStyle())
                 .accessibilityLabel(scope == nil ? "Menu" : "Back")
                 .modifier(FanKeyHidden(touch: wordTouch, early: true))
+                .modifier(DeckCardLent(opening: opening))
                 .opacity(lessonsTrapped ? 0 : 1)
                 .allowsHitTesting(!lessonsTrapped)
                 .accessibilityHidden(lessonsTrapped)
@@ -1693,6 +1757,7 @@ struct DeckView: View {
                 .accessibilityLabel("Add word")
                 .modifier(SearchKeyHidden(search: search))
                 .modifier(FanKeyHidden(touch: wordTouch, early: true))
+                .modifier(DeckCardLent(opening: opening))
                 .offset(x: nudgeX)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midX } action: { keySlotX = $0 }
             }
@@ -2866,19 +2931,19 @@ struct DeckView: View {
                 collectWord = nil
                 toaster.show("Added to Literary")
             case "askdetail":
-                detailWord = words.first
+                if let w = words.first { openDetail(w) }
                 try? await Task.sleep(for: .seconds(2))
-                if let w = words.first { closePageIntoCard(about: w, asking: nil) }
+                if let w = words.first { askFromDetail(about: w, asking: nil) }
             case "detailclose":
                 for _ in 0..<3 {
-                    detailWord = words.first
+                    if let w = words.first { openDetail(w) }
                     try? await Task.sleep(for: .seconds(2.5))
-                    if let w = words.first { closePageIntoCard(about: w, asking: nil, ask: false) }
+                    if let w = words.first { closeDetail(w) }
                     try? await Task.sleep(for: .seconds(2.5))
                 }
             case "detail":
                 let named = args.firstIndex(of: "-demoWord").flatMap { args[safe: $0 + 1] }
-                detailWord = words.first { $0.text == named } ?? words.first
+                if let w = words.first(where: { $0.text == named }) ?? words.first { openDetail(w) }
             case "dust":
                 for _ in 0..<3 {
                     openDelete()

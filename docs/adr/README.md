@@ -42,3 +42,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0034 | [Tappable root word on the search card](0034-tappable-root-word.md) | 7 |
 | 0035 | [Deck keys: cards, shuffle, practice](0035-deck-keys.md) | 24 |
 | 0037 | [Add key and definitions on the search card](0037-add-key.md) | 14 |
+| 0038 | [Opening the word page from the deck](0038-word-page-opening.md) | 13 |
