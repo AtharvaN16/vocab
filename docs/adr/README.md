@@ -49,3 +49,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0041 | [Study: due words, ten new a day, quiz without AI](0041-study.md) | 13 |
 | 0042 | [First start: a word first, then the lessons](0042-first-start.md) | 10 |
 | 0043 | [Word page: one card, tabs below](0043-word-page-cards-and-tabs.md) | 20 |
+| 0044 | [Lasting IDs: daily word list, collection IDs, forgotten places](0044-lasting-ids.md) | 13 |

@@ -15,6 +15,21 @@ import SwiftData
         return (word, true)
     }
 
+    static func delete(_ words: [Word], in context: ModelContext) {
+        let ids = Set(words.map(\.persistentModelID))
+        let kept = Set(((try? context.fetch(FetchDescriptor<Word>())) ?? []).filter { !ids.contains($0.persistentModelID) }.map(\.token))
+        let gone = Set(words.map(\.token)).subtracting(kept)
+        if !gone.isEmpty {
+            for c in (try? context.fetch(FetchDescriptor<WordCollection>())) ?? [] where c.wordOrder.contains(where: gone.contains) {
+                c.wordOrder.removeAll(where: gone.contains)
+            }
+            for order in Language.allCases.map(AllWordsOrder.of) where order.order.contains(where: gone.contains) {
+                order.order.removeAll(where: gone.contains)
+            }
+        }
+        for word in words { context.delete(word) }
+    }
+
     static func keep(_ entry: ForeignEntry, in context: ModelContext) -> (word: Word, undo: () -> Void)? {
         let (word, inserted) = findOrInsert(entry.headword, senses: entry.senses, in: context)
         guard !inserted else {
@@ -123,9 +138,7 @@ enum WordMerge {
     static func mergeFavorites(in context: ModelContext) -> Int {
         let all = (try? context.fetch(FetchDescriptor<WordCollection>(predicate: #Predicate { $0.isFavorites }))) ?? []
         guard all.count > 1 else { return 0 }
-        let sorted = all.sorted {
-            $0.createdAt != $1.createdAt ? $0.createdAt < $1.createdAt : $0.persistentModelID < $1.persistentModelID
-        }
+        let sorted = all.sorted(by: WordCollection.older)
         let survivor = sorted[0]
         for other in sorted.dropFirst() {
             for w in other.words where !w.collections.contains(where: { $0 === survivor }) {

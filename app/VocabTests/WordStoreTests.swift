@@ -127,6 +127,62 @@ import Testing
         #expect(WordMerge.mergeFavorites(in: context) == 0)
     }
 
+    @Test func favoritesSurvivorIsTheSameEverywhere() throws {
+        let context = try makeTestContext()
+        let f1 = WordCollection(name: "Favorites", createdAt: .distantPast, isFavorites: true)
+        let f2 = WordCollection(name: "Favorites", createdAt: .distantPast, isFavorites: true)
+        f1.uid = "B"; f2.uid = "A"
+        context.insert(f1); context.insert(f2)
+        try context.save()
+        #expect(WordMerge.mergeFavorites(in: context) == 1)
+        #expect(try context.fetch(FetchDescriptor<WordCollection>()).map(\.uid) == ["A"])
+    }
+
+    @Test func newCollectionsGetDistinctIDs() {
+        let a = WordCollection(name: "A"), b = WordCollection(name: "B")
+        #expect(!a.uid.isEmpty && a.uid != b.uid)
+    }
+
+    @Test func deletingAWordForgetsItsPlace() throws {
+        let context = try makeTestContext()
+        let order = AllWordsOrder.shared
+        let before = (order.sort, order.order)
+        defer { order.order = before.1; order.sort = before.0 }
+        let lit = WordCollection(name: "Literary", order: 1)
+        context.insert(lit)
+        let a = makeWord("a", in: context), b = makeWord("b", in: context)
+        a.collections.append(lit); b.collections.append(lit)
+        lit.wordOrder = ["b", "a"]
+        lit.sortKey = WordSort.custom.rawValue
+        order.order = ["a", "b", "x"]
+        try context.save()
+        Word.delete([a], in: context)
+        try context.save()
+        #expect(lit.wordOrder == ["b"])
+        #expect(order.order == ["b", "x"])
+        #expect(try context.fetch(FetchDescriptor<Word>()).map(\.text) == ["b"])
+        let again = makeWord("a", in: context, createdAt: Self.day(9))
+        again.collections.append(lit)
+        #expect(DeckScope.collection(lit).words(from: [b, again]).map(\.text) == ["a", "b"])
+    }
+
+    @Test func deletingAForeignWordForgetsOnlyItsOwnPlace() throws {
+        let context = try makeTestContext()
+        let french = AllWordsOrder.of(.french), all = AllWordsOrder.shared
+        let before = (french.backup, all.backup)
+        defer { french.backup = before.0; all.backup = before.1 }
+        let sense = Sense(partOfSpeech: "Noun", definition: "coin", examples: []).marked(.french, article: nil)
+        let coin = Word.findOrInsert("coin", senses: [sense], in: context).word
+        makeWord("coin", in: context)
+        french.order = ["fr:coin", "fr:pain"]
+        all.order = ["coin", "limn"]
+        try context.save()
+        Word.delete([coin], in: context)
+        try context.save()
+        #expect(french.order == ["fr:pain"])
+        #expect(all.order == ["coin", "limn"])
+    }
+
     @Test func undoTakesTheNewWordAway() throws {
         let context = try makeTestContext()
         let sense = Sense(partOfSpeech: "Adjective", definition: "Easy to understand", examples: [])

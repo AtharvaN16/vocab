@@ -9,8 +9,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python3 scripts/comment_ratchet.py
       - run: python3 scripts/design_check.py
+      - run: python3 scripts/daily_words_check.py --base origin/main
