@@ -182,7 +182,7 @@ struct SearchView: View {
             if halves.apart, side == .lower { lower = said } else { query = said }
         }
         .onChange(of: dictation.error) { _, error in
-            if let error, halves.apart { Toaster.shared.show(error) }
+            if let error, halves.apart { Toaster.shared.show(.failed(error)) }
         }
         .onChange(of: mode) { stopDictation() }
         .onChange(of: islandClosing) { _, closing in
@@ -623,7 +623,7 @@ struct SearchView: View {
         let title = word.title
         Task { [context] in
             try? await Task.sleep(for: .seconds(Self.addedHold))
-            Toaster.shared.show("Added “\(title)”", undo: {
+            Toaster.shared.show(.done("Added", title), undo: {
                 guard !word.isDeleted, word.modelContext != nil else { return }
                 undo()
                 try? context.save()

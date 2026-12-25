@@ -834,10 +834,10 @@ struct AskView: View {
                 let (added, inserted) = Word.findOrInsert(entry.headword, senses: entry.senses, in: context)
                 if inserted { added.details = entry.details }
                 try context.save()
-                toaster.show("Word added")
+                toaster.show(.done("Word added"))
             } catch {
                 pillStates[key] = nil
-                toaster.show("Couldn’t add “\(text)”")
+                toaster.show(.failed("Couldn’t add", text))
             }
         }
     }
@@ -851,10 +851,10 @@ struct AskView: View {
         word.curated = c
         do {
             try context.save()
-            toaster.show("Example added")
+            toaster.show(.done("Example added"))
         } catch {
             pillStates[PageActions.exampleKey(text)] = nil
-            toaster.show("Couldn’t add the example")
+            toaster.show(.failed("Couldn’t add the example"))
         }
     }
 

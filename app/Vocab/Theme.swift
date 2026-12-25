@@ -12,6 +12,7 @@ enum Theme {
     static let control = grey(controlGrey)
     static let keyWell = grey(0.80)
     static let keyInk2 = grey(0.305)
+    static let toastInk2 = grey(0.36)
     static let outline = grey(0.18)
     static let quietControl = grey(0.15)
     static let sheet = grey(0.13)

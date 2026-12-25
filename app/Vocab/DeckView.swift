@@ -213,7 +213,7 @@ struct DeckView: View {
                                 searchSubject = WordKey.token(pick.title, pick.language)
                                 searchAsk = ""
                             }, onDone: { searchPick = nil },
-                            onSaved: { toaster.show("Added to \($0)", after: 0.5) })
+                            onSaved: { toaster.show(.done("Added to", $0), after: 0.5) })
         }
         .modifier(ObservedChange(value: { search.shown }) { _, shown in
             if !shown { searchQuestion = nil; searchSubject = nil; searchParked = false }
@@ -232,7 +232,7 @@ struct DeckView: View {
         .modifier(StudyFanHost(fan: studyFan, feed: quizFeed, close: closeStudyFan,
                                pick: pickStudy, frames: { [marks] in marks.studyRows = $0 },
                                dropFailed: dropFailedQuizWords,
-                               problem: { if study?.mode == .quiz { toaster.show($0) } }))
+                               problem: { if study?.mode == .quiz { toaster.show(.failed($0)) } }))
         .modifier(WordFanHost(touch: wordTouch, scope: scope, close: closeWordFan, pick: pickWord,
                                refresh: refreshWordFan, deleted: wordFanDeleted))
         .modifier(QuizLoadingHost(loading: quizLoading, ready: quizLoadingReady, failures: quizFeed.failed.count,
@@ -1387,7 +1387,7 @@ struct DeckView: View {
                 tracker.hidden = nil
             }
             if let collection {
-                toaster.show(already ? "Already in \(collection.name)" : "Added to \(collection.name)")
+                toaster.show(.done(already ? "Already in" : "Added to", collection.name))
             }
         }
     }
@@ -2237,7 +2237,7 @@ struct DeckView: View {
         studyLastQuiz = mode == .quiz
         if mode == .quiz, quizEngine() == nil {
             closeStudyFan()
-            toaster.show("Quiz needs an AI key")
+            toaster.show(.note("Quiz needs an AI key"))
             return
         }
         studyFan?.picked = mode
@@ -2273,7 +2273,7 @@ struct DeckView: View {
     private func chooseQuiz(_ scope: DeckScope, all: Bool = false) {
         guard let explainer = quizEngine() else {
             closeStudyFan()
-            toaster.show("Quiz needs an AI key")
+            toaster.show(.note("Quiz needs an AI key"))
             return
         }
         guard quizLoading == nil else { return }
@@ -2283,7 +2283,7 @@ struct DeckView: View {
         guard !queue.isEmpty else {
             if skipped > 0 {
                 closeStudyFan()
-                toaster.show("Phrases and long words can't be quizzed")
+                toaster.show(.note("Phrases and long words can't be quizzed"))
                 return
             }
             closeStudyFan()
@@ -2291,7 +2291,7 @@ struct DeckView: View {
             return
         }
         if skipped > 0 {
-            toaster.show(skipped == 1 ? "Skipped 1 phrase or long word" : "Skipped \(skipped) phrases or long words")
+            toaster.show(.note("Skipped", skipped == 1 ? "1 phrase or long word" : "\(skipped) phrases or long words"))
         }
         quizFeed.start(queue: queue, pool: allWords, explainer: explainer) { try? context.save() }
         quizPending = (scope, queue)
@@ -2349,7 +2349,7 @@ struct DeckView: View {
         guard pending.queue.allSatisfy({ failed.contains($0.token) }) else { return }
         let message = quizFeed.problem
         cancelQuizLoading()
-        toaster.show(message ?? "Couldn't make a quiz")
+        toaster.show(.failed(message ?? "Couldn't make a quiz"))
     }
 
     private func startStudy(_ scope: DeckScope, all: Bool, mode: StudyMode = .cards, queue running: [Word]? = nil, animated: Bool = true) {
@@ -2931,7 +2931,7 @@ struct DeckView: View {
                 collectWord = words.first
                 try? await Task.sleep(for: .seconds(1.5))
                 collectWord = nil
-                toaster.show("Added to Literary")
+                toaster.show(.done("Added to", "Literary"))
             case "askdetail":
                 if let w = words.first { openDetail(w) }
                 try? await Task.sleep(for: .seconds(2))

@@ -1146,7 +1146,7 @@ struct WordDetailView: View {
         removeCount += 1
         let name = label.replacingOccurrences(of: "*", with: "")
         let short = name.count > 24 ? name.prefix(22).trimmingCharacters(in: .whitespaces) + "…" : name
-        toaster.show("Removed “\(short)”", undo: {
+        toaster.show(.removed(short), undo: {
             withAnimation(Self.change) {
                 word.detailsData = detailsData
                 word.curatedData = curatedData
@@ -1437,7 +1437,7 @@ struct WordDetailView: View {
         if let job = redoJobs[id], job.style == style, style != .custom { return }
         let explainer = Engine.resolve(Engine(rawValue: engineRaw) ?? .automatic)
         guard !(explainer is TemplateExplainer) else {
-            toaster.show("Needs AI. Pick one in Settings.")
+            toaster.show(.note("Needs AI. Pick one in Settings."))
             return
         }
         redoToken += 1
@@ -1507,7 +1507,7 @@ struct WordDetailView: View {
 
     private func failRedo(_ id: UUID, _ message: String) {
         redoJobs[id] = nil
-        toaster.show(message)
+        toaster.show(.failed(message))
     }
 
 
@@ -1818,12 +1818,12 @@ struct WordDetailView: View {
         }
     }
 
-    private static func failToast(_ target: AITarget) -> String {
+    private static func failToast(_ target: AITarget) -> Toast {
         switch target {
-        case .definitions, .usage: "Couldn’t generate. Try again."
-        case .synonyms: "No synonyms found"
-        case .antonyms: "No antonyms found"
-        case .origin: "No origin found"
+        case .definitions, .usage: .failed("Couldn’t generate. Try again.")
+        case .synonyms: .note("No synonyms found")
+        case .antonyms: .note("No antonyms found")
+        case .origin: .note("No origin found")
         }
     }
 
@@ -2497,7 +2497,7 @@ struct WordDetailView: View {
         guard !adding.contains(text) else { return }
         adding.insert(text)
         savedCount += 1
-        toaster.show("Word added")
+        toaster.show(.done("Word added"))
         Task {
             do {
                 let entry = try await Wiktionary.resolve(text, in: language(of: kind))
@@ -2511,7 +2511,7 @@ struct WordDetailView: View {
                     _ = folded.remove(text)
                 }
                 failCount += 1
-                toaster.show("Couldn't add “\(text)”")
+                toaster.show(.failed("Couldn't add", text))
             }
         }
     }
@@ -2575,7 +2575,7 @@ struct WordDetailView: View {
                 folded.remove(pill)
             }
             failCount += 1
-            toaster.show("Couldn't add “\(pill)”")
+            toaster.show(.failed("Couldn't add", pill))
         }
         settle(target)
     }
