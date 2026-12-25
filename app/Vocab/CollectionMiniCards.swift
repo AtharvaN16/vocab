@@ -108,6 +108,7 @@ struct StackTileIcon: View {
         Group {
             switch icon {
             case .motif(let kind): SectionMotif(kind: kind, size: size, still: true, drawn: true)
+            case .flag(let language): FlagMark(language: language, size: size)
             case .mark(let color): CollectionMark(color: color, size: size)
             case .guide:
                 Image(systemName: "questionmark.circle.fill")

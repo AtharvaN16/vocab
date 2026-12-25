@@ -2,12 +2,10 @@ import SwiftUI
 import SwiftData
 
 struct MenuView: View {
-    var openCollections: () -> Void = {}
     var notify: (Toast) -> Void = { _ in }
 
     @Environment(\.modelContext) private var context
     @Environment(\.sheetDismiss) private var dismiss
-    @Query(sort: WordCollection.userOrder) private var collections: [WordCollection]
     @Query private var allWords: [Word]
 
     @AppStorage("engine") private var engineRaw = Engine.automatic.rawValue
@@ -41,21 +39,11 @@ struct MenuView: View {
 
     private var menu: some View {
         sheetPage {
-            VStack(spacing: 8) {
-                Button(action: openCollections) {
-                    MenuRow(title: "Collections", count: collections.count) {
-                        SectionMotif(kind: .collections, size: 36).frame(width: 24, height: 24)
-                    } trailing: { chevron }
+            Button { page = .gestures } label: {
+                MenuRow(systemImage: "hand.draw", title: "Gestures") { chevron }
                     .background(Theme.row, in: Self.rowShape)
-                }
-                .buttonStyle(PressStyle(pressedScale: 0.97))
-
-                Button { page = .gestures } label: {
-                    MenuRow(systemImage: "hand.draw", title: "Gestures") { chevron }
-                        .background(Theme.row, in: Self.rowShape)
-                }
-                .buttonStyle(PressStyle(pressedScale: 0.97))
             }
+            .buttonStyle(PressStyle(pressedScale: 0.97))
 
             section("Pronunciation") { speechAccentPicker }
 
@@ -613,10 +601,9 @@ private struct BackupRows: View {
     }
 
     private func export() {
-        let order = AllWordsOrder.shared
+        let languages = Dictionary(uniqueKeysWithValues: Language.foreign.map { ($0.rawValue, AllWordsOrder.of($0).backup) })
         do {
-            let backup = try BackupCodec.snapshot(context, allWords: AllWordsBackup(sort: order.sort.rawValue,
-                                                                                   order: order.order))
+            let backup = try BackupCodec.snapshot(context, allWords: AllWordsOrder.shared.backup, languages: languages)
             document = BackupDocument(data: try BackupCodec.encode(backup))
             exportCount = backup.words.count
             exporting = true
@@ -631,9 +618,9 @@ private struct BackupRows: View {
         do {
             let backup = try BackupCodec.decode(try Data(contentsOf: url))
             let result = try BackupImporter.apply(backup, to: context)
-            if let all = result.allWords {
-                AllWordsOrder.shared.order = all.order
-                AllWordsOrder.shared.sort = WordSort(rawValue: all.sort) ?? .newest
+            if let all = result.allWords { AllWordsOrder.shared.backup = all }
+            for language in Language.foreign {
+                if let order = result.languages?[language.rawValue] { AllWordsOrder.of(language).backup = order }
             }
             notify(result.added == 0 && result.updated == 0 ? .note("Nothing new in this backup")
                    : .done("Restored", "\(result.added) new, \(result.updated) updated"))

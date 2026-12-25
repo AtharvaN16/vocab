@@ -84,7 +84,14 @@ final class Word {
                                language: $0.language, article: $0.article, lines: $0.lines) }
     }
 
-    var language: Language { WordKey.language(in: sensesData) }
+    @Transient private var knownLanguage: Language?
+
+    var language: Language {
+        if let knownLanguage { return knownLanguage }
+        let found = WordKey.language(in: sensesData)
+        if !sensesData.isEmpty { knownLanguage = found }
+        return found
+    }
 
     var title: String {
         guard language.isForeign else { return text }
@@ -240,12 +247,14 @@ final class WordCollection {
 
 enum DeckScope: Hashable {
     case all
+    case language(Language)
     case collection(WordCollection)
     case lessons
 
     var title: String {
         switch self {
-        case .all: return "All words"
+        case .all: return Language.english.deckName
+        case .language(let l): return l.deckName
         case .collection(let c): return c.name
         case .lessons: return "Gesture guide"
         }
@@ -259,7 +268,9 @@ enum DeckScope: Hashable {
         case .lessons:
             return LessonCards.words
         case .all:
-            mine = allWords
+            mine = allWords.filter { !$0.language.isForeign }
+        case .language(let l):
+            mine = allWords.filter { $0.language == l }
         case .collection(let c):
             let id = c.persistentModelID
             mine = allWords.filter { $0.collections.contains { $0.persistentModelID == id } }
@@ -270,6 +281,7 @@ enum DeckScope: Hashable {
     var sort: WordSort {
         switch self {
         case .all: return AllWordsOrder.shared.sort
+        case .language(let l): return AllWordsOrder.of(l).sort
         case .collection(let c): return WordSort(rawValue: c.sortKey) ?? .newest
         case .lessons: return .custom
         }
@@ -278,6 +290,7 @@ enum DeckScope: Hashable {
     var customOrder: [String] {
         switch self {
         case .all: return AllWordsOrder.shared.order
+        case .language(let l): return AllWordsOrder.of(l).order
         case .collection(let c): return c.wordOrder
         case .lessons: return []
         }
@@ -286,6 +299,7 @@ enum DeckScope: Hashable {
     func setSort(_ sort: WordSort) {
         switch self {
         case .all: AllWordsOrder.shared.sort = sort
+        case .language(let l): AllWordsOrder.of(l).sort = sort
         case .collection(let c): c.sortKey = sort.rawValue
         case .lessons: break
         }
@@ -296,6 +310,9 @@ enum DeckScope: Hashable {
         case .all:
             AllWordsOrder.shared.order = texts
             AllWordsOrder.shared.sort = .custom
+        case .language(let l):
+            AllWordsOrder.of(l).order = texts
+            AllWordsOrder.of(l).sort = .custom
         case .collection(let c):
             c.wordOrder = texts
             c.sortKey = WordSort.custom.rawValue
@@ -338,20 +355,34 @@ enum WordSort: String, CaseIterable, Identifiable {
 
 @Observable
 final class AllWordsOrder {
-    static let shared = AllWordsOrder()
-    private static let sortKey = "allWordsSort", orderKey = "allWordsOrder"
+    static let shared = AllWordsOrder(.english)
+    private static let foreign = Dictionary(uniqueKeysWithValues: Language.foreign.map { ($0, AllWordsOrder($0)) })
+
+    static func of(_ language: Language) -> AllWordsOrder { foreign[language] ?? shared }
+
+    private let sortKey: String, orderKey: String
 
     var sort: WordSort {
-        didSet { UserDefaults.standard.set(sort.rawValue, forKey: Self.sortKey) }
+        didSet { UserDefaults.standard.set(sort.rawValue, forKey: sortKey) }
     }
     var order: [String] {
-        didSet { UserDefaults.standard.set(order, forKey: Self.orderKey) }
+        didSet { UserDefaults.standard.set(order, forKey: orderKey) }
     }
 
-    private init() {
-        let d = UserDefaults.standard
-        sort = d.string(forKey: Self.sortKey).flatMap(WordSort.init) ?? .newest
-        order = d.stringArray(forKey: Self.orderKey) ?? []
+    var backup: AllWordsBackup {
+        get { AllWordsBackup(sort: sort.rawValue, order: order) }
+        set {
+            order = newValue.order
+            sort = WordSort(rawValue: newValue.sort) ?? .newest
+        }
+    }
+
+    private init(_ language: Language) {
+        let d = UserDefaults.standard, end = language.isForeign ? "." + language.rawValue : ""
+        sortKey = "allWordsSort" + end
+        orderKey = "allWordsOrder" + end
+        sort = d.string(forKey: sortKey).flatMap(WordSort.init) ?? .newest
+        order = d.stringArray(forKey: orderKey) ?? []
     }
 }
 

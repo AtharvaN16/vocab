@@ -127,14 +127,14 @@ extension EnvironmentValues {
 }
 
 extension View {
-    func islandSearch<Panel: View, Card: View>(presence: SearchPresence, parked: Binding<Bool>,
+    func islandSearch<Panel: View, Card: View>(presence: SearchPresence, parked: Binding<Bool>, home: Language? = nil,
                                                closesInstantly: Bool = false,
                                                deckCard: CGRect = .zero,
                                                deckCardHidden: Binding<Bool> = .constant(false),
                                                @ViewBuilder content: @escaping () -> Panel,
                                                ask: @escaping (SheetPark) -> AskSource,
                                                @ViewBuilder parkedCard: @escaping () -> Card) -> some View {
-        modifier(IslandSearchHost(presence: presence, parked: parked, panel: content,
+        modifier(IslandSearchHost(presence: presence, parked: parked, home: home, panel: content,
                                   closesInstantly: closesInstantly, ask: ask, deckCardHidden: deckCardHidden,
                                   deckCard: deckCard, parkedCard: parkedCard))
     }
@@ -159,6 +159,7 @@ extension Animation {
 private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
     let presence: SearchPresence
     @Binding var parked: Bool
+    let home: Language?
     let panel: () -> Panel
     let closesInstantly: Bool
     let ask: (SheetPark) -> AskSource
@@ -432,7 +433,10 @@ private struct IslandSearchHost<Panel: View, Card: View>: ViewModifier {
         still.disablesAnimations = true
         let reopening = mounted
         withTransaction(still) {
-            if !reopening { progress = 0 }
+            if !reopening {
+                progress = 0
+                halves.open(in: home)
+            }
             park = parked ? 1 : 0
             askMounted = parked
             homing = false

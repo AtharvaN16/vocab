@@ -30,6 +30,8 @@ nonisolated enum Language: String, Codable, CaseIterable, Identifiable, Sendable
 
     var isForeign: Bool { self != .english }
 
+    var deckName: String { isForeign ? name : "All words" }
+
     var usesLatin: Bool { self != .korean }
 
     func naming(_ word: String) -> String { isForeign ? "\(word) (\(name))" : word }
