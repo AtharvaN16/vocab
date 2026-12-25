@@ -15,12 +15,6 @@ struct StudySession {
     var results: [QuizResult] = []
 
     var progress: Double { total == 0 ? 1 : 1 - Double(queue.count) / Double(total) }
-
-    static func queue(from words: [Word], all: Bool, now: Date = .now) -> [Word] {
-        words
-            .filter { all || $0.due <= now }
-            .sorted { $0.due < $1.due }
-    }
 }
 
 struct StudyCard: View {
