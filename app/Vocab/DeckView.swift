@@ -13,6 +13,7 @@ struct DeckView: View {
     @State private var lessonsDone: Set<DeckGesture> = []
     @State private var lessonReturns = 0
     @State private var index = 0
+    @State private var freshCard: (word: Word, from: Word?)?
     @State private var drag = CardDrag()
     @State private var search = SearchPresence()
     @State private var searchClosesInstantly = false
@@ -213,7 +214,7 @@ struct DeckView: View {
                                 searchSubject = WordKey.token(pick.title, pick.language)
                                 searchAsk = ""
                             }, onDone: { searchPick = nil },
-                            onSaved: { toaster.show("Added to \($0)", after: 0.5) })
+                            onOpen: { openSavedFromSearch($0.token) })
         }
         .modifier(ObservedChange(value: { search.shown }) { _, shown in
             if !shown { searchQuestion = nil; searchSubject = nil; searchParked = false }
@@ -255,8 +256,10 @@ struct DeckView: View {
             }
         }
         .onChange(of: scope, scopeChanged)
+        .onChange(of: DeckPlace(total: allWords.count, shown: study == nil && words.indices.contains(i) ? words[i] : nil), keepPlace)
         .onChange(of: emptiedLanguage) { _, emptied in if emptied { leaveEmptiedLanguage() } }
         .modifier(ObservedChange(value: { collectWord == nil }) { _, gone in
+            if !gone { toaster.clearUndo() }
             if gone, collectHeld != nil { withAnimation(.drawerClose) { collectHeld = nil } }
         })
         .onChange(of: index) {
@@ -503,6 +506,24 @@ struct DeckView: View {
         let end = stack.end()
         if end.target >= 1 { lessonDid(.collections) }
         stack.settle(to: end.target, velocity: end.velocity)
+    }
+
+    private func keepPlace(_ old: DeckPlace, _ new: DeckPlace) {
+        guard old.total != new.total, study == nil else { return }
+        let words = self.words
+        var goal = old.shown
+        if new.total == old.total + 1, search.shown, !searchParked, detailWord == nil,
+           let fresh = allWords.first, words.contains(where: { $0 === fresh }) {
+            freshCard = (fresh, old.shown)
+            goal = fresh
+        } else if new.total < old.total, let fresh = freshCard, fresh.word === old.shown {
+            goal = fresh.from
+            freshCard = nil
+        }
+        guard let goal, let i = words.firstIndex(where: { $0 === goal }), i != index else { return }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { index = i }
     }
 
     private var emptiedLanguage: Bool {
@@ -924,6 +945,7 @@ struct DeckView: View {
 
     private func openDetail(_ word: Word) {
         guard !LessonCards.contains(word), detailWord == nil else { return }
+        toaster.clearUndo()
         underSide = nil
         guard detailSource == nil else {
             detailWord = word
@@ -1028,6 +1050,7 @@ struct DeckView: View {
 
     private func openAsk(about word: Word, asking question: String?) {
         guard !askOpen, !deleteOpen else { return }
+        toaster.clearUndo()
         underSide = nil
         askWord = word
         askQuestion = question
@@ -2257,6 +2280,7 @@ struct DeckView: View {
 
     private func openStudyFan(_ scope: DeckScope) {
         guard !scope.isLessons else { return }
+        toaster.clearUndo()
         studyFanRemoval?.cancel()
         marks.studyRows = [:]
         studyFan = StudyFan(scope: scope, anchor: marks.study, last: studyLastQuiz ? .quiz : .cards)
@@ -3467,6 +3491,11 @@ private struct StackHaptics: ViewModifier {
     func body(content: Content) -> some View {
         content.sensoryFeedback(.impact(weight: .medium), trigger: zoom.arms)
     }
+}
+
+private struct DeckPlace: Equatable {
+    let total: Int
+    let shown: Word?
 }
 
 @MainActor

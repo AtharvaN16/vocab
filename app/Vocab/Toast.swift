@@ -24,8 +24,8 @@ final class Toaster {
         present(text, undo: nil, delay: delay)
     }
 
-    func show(_ text: String, undo: (() -> Void)?) {
-        present(text, undo: undo, delay: 0)
+    func show(_ text: String, after delay: Double = 0, undo: (() -> Void)?) {
+        present(text, undo: undo, delay: delay)
     }
 
     func clearUndo() {

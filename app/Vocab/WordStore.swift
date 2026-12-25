@@ -32,14 +32,14 @@ import SwiftData
     }
 
     static func save(_ text: String, senses: [Sense], details: WordDetails?, leading: Sense?,
-                     in context: ModelContext) -> Word? {
+                     in context: ModelContext) -> (word: Word, undo: () -> Void)? {
         let (word, inserted) = findOrInsert(text, senses: senses, in: context)
         guard inserted else { return nil }
         word.details = details
         if let leading, word.primaryDefinition != Wiktionary.clean(leading.definition) {
             word.curated = word.curate(leading: leading, tags: details?.senseTags)
         }
-        return word
+        return (word, { context.delete(word) })
     }
 }
 

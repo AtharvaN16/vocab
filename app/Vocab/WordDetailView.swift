@@ -170,6 +170,7 @@ struct WordDetailView: View {
         }
         .sensoryFeedback(.success, trigger: savedCount)
         .sensoryFeedback(.error, trigger: failCount)
+        .onChange(of: openWord == nil) { _, closed in if !closed { toaster.clearUndo() } }
         .fullScreenCover(item: $openWord) { w in
             WordDetailView(word: w, onAsk: onAsk)
                 .navigationTransition(.zoom(sourceID: w.token, in: pillZoom))
@@ -2497,7 +2498,6 @@ struct WordDetailView: View {
         guard !adding.contains(text) else { return }
         adding.insert(text)
         savedCount += 1
-        toaster.show("Word added")
         Task {
             do {
                 let entry = try await Wiktionary.resolve(text, in: language(of: kind))
@@ -2543,6 +2543,7 @@ struct WordDetailView: View {
                         details new: WordDetails?, translation: Sense? = nil) {
         let existing = Word.find(target, language: language(of: kind), in: context)
         let added = existing ?? Word(text: target, senses: senses)
+        let before = (shown: details, saved: word.detailsData)
         if existing == nil, let new { added.details = new }
         if existing == nil, let translation { added.curated = Curated(translating: translation) }
         withAnimation(Self.change) {
@@ -2576,8 +2577,21 @@ struct WordDetailView: View {
             }
             failCount += 1
             toaster.show("Couldn't add “\(pill)”")
+            return
         }
         settle(target)
+        guard existing == nil else { return toaster.alreadyAdded(added) }
+        toaster.added(added, in: context) { [context] in
+            withAnimation(Self.change) {
+                for w in [pill, target] {
+                    adding.remove(w)
+                    folded.remove(w)
+                }
+                context.delete(added)
+                details = before.shown
+                word.detailsData = before.saved
+            }
+        }
     }
 
     private func loadTranslation() async {
