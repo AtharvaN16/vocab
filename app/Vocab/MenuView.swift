@@ -40,7 +40,7 @@ struct MenuView: View {
     private var menu: some View {
         sheetPage {
             Button { page = .gestures } label: {
-                MenuRow(systemImage: "hand.draw", title: "Gestures") { chevron }
+                MenuRow(systemImage: "hand.draw", title: DeckScope.lessons.title) { chevron }
                     .background(Theme.row, in: Self.rowShape)
             }
             .buttonStyle(PressStyle(pressedScale: 0.97))

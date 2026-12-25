@@ -498,6 +498,7 @@ struct StackPage<Face: View>: View {
     let index: Int
     let cardWidth: CGFloat
     let layers: Int
+    let guide: Bool
     let open: (StackLead) -> Void
     let close: () -> Void
     let deleted: (Set<PersistentIdentifier>) -> Void
@@ -535,7 +536,7 @@ struct StackPage<Face: View>: View {
                                   icon: .mark(c.color), minis: editing ? [] : StackMini.first(of: .collection(c), in: c.words), collection: c,
                                   fan: MiniFan.fan(for: c.createdAt)))
         }
-        if !editing {
+        if !editing, guide {
             list.append(StackTile(lead: .lessons, name: DeckScope.lessons.title, count: LessonCards.words.count,
                                   icon: .guide, minis: LessonCards.words.prefix(MiniFan.most).map(StackMini.init), fan: 2))
         }

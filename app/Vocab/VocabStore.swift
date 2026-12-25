@@ -7,7 +7,7 @@ enum VocabStore {
     static let container: ModelContainer = {
         let args = ProcessInfo.processInfo.arguments
         #if DEBUG
-        if args.contains("-uiTestStore") {
+        if args.contains("-uiTestStore") || args.contains("-firstStart") {
             do { return try inMemory() } catch { fatalError("In-memory store failed: \(error)") }
         }
         if args.contains("-seedShowcase") {
