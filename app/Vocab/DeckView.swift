@@ -7,8 +7,10 @@ struct DeckView: View {
     @Query(sort: \Word.createdAt, order: .reverse) private var allWords: [Word]
     @Query(filter: #Predicate<WordCollection> { $0.isFavorites }) private var favorites: [WordCollection]
 
-    @State private var scope: DeckScope? = DeckView.opensOnLessons ? .lessons : nil
-    @AppStorage("lessonsSeen") private var lessonsSeen = false
+    @State private var scope: DeckScope?
+    @State private var firstStart = FirstStart.load()
+    @State private var lessonsFrom: DeckScope?
+    @State private var guideShelved = false
     @State private var lessonHearts: Set<String> = []
     @State private var lessonsDone: Set<DeckGesture> = []
     @State private var lessonReturns = 0
@@ -268,10 +270,14 @@ struct DeckView: View {
             if let currentWord { shuffleBag.saw(currentWord) }
         }
         .task {
-            openLessonsOnFirstLaunch()
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-lessons") { startLessons() }
+            #endif
             WordCollection.ensureDefaults(in: context)
             await debugHooks()
         }
+        .modifier(FirstStartHost(due: firstStart.lessonsWait && !allWords.isEmpty, zoom: stack,
+                                 wait: startLessonsWhenQuiet, landed: { guideShelved = scope?.isLessons == true }))
         .task { await backfillDetails(); await backfillPronunciations() }
         .task { await MeaningSorter.sweep(context) }
         .onChange(of: scenePhase) { _, phase in
@@ -457,7 +463,7 @@ struct DeckView: View {
     private func stackLayer(words: [Word], i: Int) -> some View {
         StackPage(zoom: stack, current: StackLead(scope), allWords: allWords, deck: words, index: i,
                   cardWidth: cardArea.width,
-                  layers: stackHidden ? 0 : pileLayers(words),
+                  layers: stackHidden ? 0 : pileLayers(words), guide: guideShelved,
                   open: zoomIntoDeck,
                   close: { if stack.settledOnStack || stack.settlingToStack { zoomIntoDeck(StackLead(scope)) } },
                   deleted: collectionsDeleted,
@@ -475,6 +481,7 @@ struct DeckView: View {
             lessonHearts = []
             lessonsDone = []
         }
+        if new == .lessons { guideShelved = true } else if !stack.shown { guideShelved = false }
         if stack.settledOnStack { zoomIntoDeck(StackLead(new)) }
     }
 
@@ -509,7 +516,13 @@ struct DeckView: View {
     }
 
     private func keepPlace(_ old: DeckPlace, _ new: DeckPlace) {
-        guard old.total != new.total, study == nil else { return }
+        guard old.total != new.total else { return }
+        if old.total == 0 { firstStart.wordsArrived(from: 0, to: new.total) }
+        guard study == nil else { return }
+        if old.total == 0, new.total == 1, scope == nil, let first = allWords.first, first.language.isForeign {
+            setScopeQuietly(.language(first.language))
+            return
+        }
         let words = self.words
         var goal = old.shown
         if new.total == old.total + 1, search.shown, !searchParked, detailWord == nil,
@@ -1786,19 +1799,16 @@ struct DeckView: View {
                 .accessibilityAddTraits(.isHeader)
             HStack {
                 Button {
-                    if scope == nil { showCollections = true } else { openStack() }
+                    if scope == nil { showCollections = true } else if lessons { endLessons() } else { openStack() }
                 } label: {
                     CircleKey {
                         DeckLeadGlyph(back: scope != nil)
                     }
                 }
                 .buttonStyle(PressStyle())
-                .accessibilityLabel(scope == nil ? "Settings" : "Back to Collections")
+                .accessibilityLabel(scope == nil ? "Settings" : lessons ? "Leave the gesture guide" : "Back to Collections")
                 .modifier(FanKeyHidden(touch: wordTouch, early: true))
                 .modifier(DeckCardLent(opening: opening))
-                .opacity(lessonsTrapped ? 0 : 1)
-                .allowsHitTesting(!lessonsTrapped)
-                .accessibilityHidden(lessonsTrapped)
                 .offset(x: -nudgeX)
                 Spacer()
                 Button(action: openSearch) {
@@ -2217,24 +2227,52 @@ struct DeckView: View {
         withAnimation(.snappy(duration: 0.3)) { index = target }
     }
 
-    private static var opensOnLessons: Bool {
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-lessons") { return true }
-        #endif
-        return !UserDefaults.standard.bool(forKey: "lessonsSeen")
+    private func startLessonsWhenQuiet() async {
+        guard firstStart.lessonsWait, !allWords.isEmpty else {
+            if !firstStart.lessonsWait { FirstStart.remember() }
+            return
+        }
+        while !Task.isCancelled {
+            let step = 0.1
+            guard (try? await Task.sleep(for: .seconds(step))) != nil else { return }
+            let idle = lessonIdle && canStackPinch(words) && studyFan == nil && !toaster.shown
+                && scope?.isLessons != true && UIApplication.shared.applicationState == .active
+            guard firstStart.passed(step, idle: idle) else { continue }
+            FirstStart.remember()
+            startLessons()
+            return
+        }
     }
 
-    private func openLessonsOnFirstLaunch() {
-        if scope == .lessons { lessonsSeen = true }
+    private func startLessons() {
+        lessonsFrom = scope
+        turnDeck(to: .lessons)
+    }
+
+    private func endLessons() {
+        guard !askOpen, !deleteOpen, !stack.shown else { return }
+        turnDeck(to: lessonsFrom)
+        lessonsFrom = nil
+    }
+
+    private func turnDeck(to next: DeckScope?) {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            offset = .zero
+            arrival = .rise
+            underSide = nil
+            flipped = false
+        }
+        withAnimation(.snappy(duration: 0.3)) {
+            scope = next
+            index = 0
+        }
     }
 
     private var currentWord: Word? {
         let ws = words
         return ws.isEmpty ? nil : ws[min(index, ws.count - 1)]
-    }
-
-    private var lessonsTrapped: Bool {
-        scope?.isLessons == true && allWords.isEmpty
     }
 
     private func cardID(_ word: Word) -> String {
@@ -3728,3 +3766,16 @@ extension DeckView {
     }
 }
 #endif
+
+private struct FirstStartHost: ViewModifier {
+    let due: Bool
+    let zoom: StackZoom
+    let wait: () async -> Void
+    let landed: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: due) { await wait() }
+            .modifier(ObservedChange(value: { zoom.shown }) { _, shown in if !shown { landed() } })
+    }
+}
