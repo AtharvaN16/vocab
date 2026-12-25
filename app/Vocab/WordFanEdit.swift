@@ -371,7 +371,7 @@ struct FanEditor: View {
         let ids = Set(words.map(\.persistentModelID))
         withAnimation(.smooth(duration: 0.25)) { rows.removeAll { ids.contains($0.persistentModelID) } }
         selection.subtract(ids)
-        for word in words { context.delete(word) }
+        Word.delete(words, in: context)
         try? context.save()
         deleted(ids)
     }

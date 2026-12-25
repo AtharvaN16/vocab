@@ -24,6 +24,7 @@ nonisolated struct CollectionBackup: Codable, Equatable {
     var sortKey: String
     var wordOrder: [String]
     var words: [String]
+    var uid: String? = nil
 }
 
 nonisolated struct WordBackup: Codable, Equatable {
@@ -74,7 +75,8 @@ enum BackupCodec {
             collections: collections.map { c in
                 CollectionBackup(name: c.name, isFavorites: c.isFavorites, createdAt: c.createdAt, order: c.order,
                                  colorKey: c.colorKey, sortKey: c.sortKey, wordOrder: c.wordOrder,
-                                 words: c.words.sorted { $0.createdAt < $1.createdAt }.map(\.text))
+                                 words: c.words.sorted { $0.createdAt < $1.createdAt }.map(\.text),
+                                 uid: c.uid.isEmpty ? nil : c.uid)
             },
             words: words.map(backup))
     }
@@ -171,7 +173,8 @@ enum BackupImporter {
         var collections = try context.fetch(FetchDescriptor<WordCollection>())
         for cb in backup.collections {
             let c: WordCollection
-            if let found = collections.first(where: { cb.isFavorites ? $0.isFavorites : (!$0.isFavorites && $0.name == cb.name) }) {
+            if let found = collections.first(where: { cb.uid != nil && $0.uid == cb.uid })
+                ?? collections.first(where: { cb.isFavorites ? $0.isFavorites : (!$0.isFavorites && $0.name == cb.name) }) {
                 c = found
             } else {
                 c = create(cb, in: context)
@@ -215,6 +218,7 @@ enum BackupImporter {
         c.colorKey = cb.colorKey
         c.sortKey = cb.sortKey
         c.wordOrder = cb.wordOrder
+        if let uid = cb.uid, !uid.isEmpty { c.uid = uid }
         context.insert(c)
         return c
     }

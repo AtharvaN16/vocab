@@ -132,6 +132,7 @@ final class Word {
 
 @Model
 final class WordCollection {
+    var uid: String = ""
     var name: String = ""
     var createdAt: Date = Date.now
     var order: Int = 0
@@ -153,6 +154,13 @@ final class WordCollection {
         self.order = order
         self.isFavorites = isFavorites
         self.colorKey = color?.rawValue ?? ""
+        self.uid = UUID().uuidString
+    }
+
+    static func older(_ a: WordCollection, _ b: WordCollection) -> Bool {
+        if a.createdAt != b.createdAt { return a.createdAt < b.createdAt }
+        if a.uid != b.uid { return a.uid < b.uid }
+        return a.persistentModelID < b.persistentModelID
     }
 
     var color: CollectionColor {
@@ -164,6 +172,7 @@ final class WordCollection {
 
     static func ensureDefaults(in context: ModelContext) {
         let all = (try? context.fetch(FetchDescriptor<WordCollection>(sortBy: userOrder))) ?? []
+        for c in all where c.uid.isEmpty { c.uid = UUID().uuidString }
         let others = all.filter { !$0.isFavorites }
         let top = (others.map(\.order).min() ?? 0) - 1
         if let favorites = all.first(where: \.isFavorites) {
@@ -309,9 +318,57 @@ final class AllWordsOrder {
 enum SchemaV1: VersionedSchema {
     static let versionIdentifier = Schema.Version(1, 0, 0)
     static var models: [any PersistentModel.Type] { [Word.self, WordCollection.self] }
+
+    @Model
+    final class Word {
+        var text: String = ""
+        var createdAt: Date = Date.now
+        var sensesData: Data = Data()
+        @Relationship(originalName: "collections") var storedCollections: [WordCollection]?
+        var detailsData: Data?
+        var curatedData: Data?
+        var mnemonic: String?
+        @Relationship(deleteRule: .nullify, originalName: "linksOut") var storedLinksOut: [Word]?
+        @Relationship(deleteRule: .nullify, originalName: "linksIn", inverse: \Word.storedLinksOut) var storedLinksIn: [Word]?
+        var stability: Double = 0
+        var difficulty: Double = 0
+        var due: Date = Date.distantPast
+        var lastReview: Date?
+        var reps: Int = 0
+        var lapses: Int = 0
+        var originData: Data?
+        var quizData: Data?
+
+        init(text: String, createdAt: Date) {
+            self.text = text
+            self.createdAt = createdAt
+        }
+    }
+
+    @Model
+    final class WordCollection {
+        var name: String = ""
+        var createdAt: Date = Date.now
+        var order: Int = 0
+        var isFavorites: Bool = false
+        var colorKey: String = ""
+        var sortKey: String = WordSort.newest.rawValue
+        var wordOrder: [String] = []
+        @Relationship(originalName: "words", inverse: \Word.storedCollections) var storedWords: [Word]?
+
+        init(name: String, createdAt: Date) {
+            self.name = name
+            self.createdAt = createdAt
+        }
+    }
+}
+
+enum SchemaV2: VersionedSchema {
+    static let versionIdentifier = Schema.Version(2, 0, 0)
+    static var models: [any PersistentModel.Type] { [Word.self, WordCollection.self] }
 }
 
 enum VocabMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self] }
-    static var stages: [MigrationStage] { [] }
+    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self] }
+    static var stages: [MigrationStage] { [.lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self)] }
 }

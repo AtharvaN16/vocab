@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 enum VocabStore {
-    static let schema = Schema(versionedSchema: SchemaV1.self)
+    static let schema = Schema(versionedSchema: SchemaV2.self)
 
     static let container: ModelContainer = {
         let args = ProcessInfo.processInfo.arguments
@@ -28,7 +28,24 @@ enum VocabStore {
 
     static func open(at url: URL) throws -> ModelContainer {
         let config = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
-        return try ModelContainer(for: schema, migrationPlan: VocabMigrationPlan.self, configurations: config)
+        do {
+            return try ModelContainer(for: schema, migrationPlan: VocabMigrationPlan.self, configurations: config)
+        } catch SwiftDataError.unknownDataStoreSchema {
+            try upgradeUnversioned(at: url)
+            return try ModelContainer(for: schema, migrationPlan: VocabMigrationPlan.self, configurations: config)
+        }
+    }
+
+    private static func upgradeUnversioned(at url: URL) throws {
+        let v1 = Schema(versionedSchema: SchemaV1.self)
+        let config = ModelConfiguration(schema: v1, url: url, cloudKitDatabase: .none)
+        let container = try ModelContainer(for: v1, migrationPlan: UnversionedPlan.self, configurations: config)
+        try ModelContext(container).save()
+    }
+
+    private enum UnversionedPlan: SchemaMigrationPlan {
+        static var schemas: [any VersionedSchema.Type] { [SchemaV1.self] }
+        static var stages: [MigrationStage] { [] }
     }
 
     static func inMemory() throws -> ModelContainer {

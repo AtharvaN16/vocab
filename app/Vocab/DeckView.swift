@@ -870,7 +870,7 @@ struct DeckView: View {
         guard !deleting.isEmpty, now || dust == nil else { return }
         let ids = deleting
         if let held = panelHold, ids.contains(held.persistentModelID) { panelHold = nil }
-        for word in allWords where ids.contains(word.persistentModelID) { context.delete(word) }
+        Word.delete(allWords.filter { ids.contains($0.persistentModelID) }, in: context)
         try? context.save()
         var still = Transaction()
         still.disablesAnimations = true

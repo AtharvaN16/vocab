@@ -39,3 +39,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0031 | [Ask AI answers come back in parts (Page)](0031-ask-answers-in-parts.md) | 8 |
 | 0032 | [Word page Stack + Edge (variant)](0032-word-page-stack-edge.md) | 13 |
 | 0033 | [Lessons: a collection that teaches the deck's gestures](0033-gesture-lessons.md) | 9 |
+| 0036 | [Lasting IDs: daily word list, collection IDs, forgotten places](0036-lasting-ids.md) | 13 |

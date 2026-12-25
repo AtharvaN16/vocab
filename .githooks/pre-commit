@@ -1,2 +1,4 @@
 #!/bin/sh
-exec python3 "$(git rev-parse --show-toplevel)/scripts/comment_ratchet.py"
+root="$(git rev-parse --show-toplevel)"
+python3 "$root/scripts/comment_ratchet.py" || exit 1
+exec python3 "$root/scripts/daily_words_check.py"

@@ -156,4 +156,49 @@ import Testing
         #expect(throws: BackupError.newerVersion(2)) { try BackupCodec.decode(data) }
         #expect(try context.fetchCount(FetchDescriptor<Word>()) == 1)
     }
+
+    @Test func renamedCollectionStillMatches() throws {
+        let file = try backup { c in
+            let lit = WordCollection(name: "Reading", order: 1)
+            lit.uid = "reading-id"
+            c.insert(lit)
+            makeWord("b", in: c).collections.append(lit)
+        }
+        let context = try makeTestContext()
+        let books = WordCollection(name: "Books", order: 1)
+        books.uid = "reading-id"
+        context.insert(books)
+        _ = try BackupImporter.apply(file, to: context)
+        #expect(try context.fetch(FetchDescriptor<WordCollection>()).map(\.name) == ["Books"])
+        #expect(books.words.map(\.text) == ["b"])
+    }
+
+    @Test func restoredCollectionKeepsItsID() throws {
+        let file = try backup { c in
+            let lit = WordCollection(name: "Reading", order: 1)
+            lit.uid = "reading-id"
+            c.insert(lit)
+        }
+        #expect(file.collections.first?.uid == "reading-id")
+        let context = try makeTestContext()
+        _ = try BackupImporter.apply(file, to: context)
+        #expect(try context.fetch(FetchDescriptor<WordCollection>()).map(\.uid) == ["reading-id"])
+    }
+
+    @Test func oldBackupWithoutIDsStillReads() throws {
+        var file = try backup { c in
+            let lit = WordCollection(name: "Literary", order: 1)
+            c.insert(lit)
+        }
+        file.collections = file.collections.map { var cb = $0; cb.uid = nil; return cb }
+        let data = try BackupCodec.encode(file)
+        #expect(!String(decoding: data, as: UTF8.self).contains("\"uid\""))
+        let read = try BackupCodec.decode(data)
+        #expect(read.collections.first?.uid == nil)
+        let context = try makeTestContext()
+        let mine = WordCollection(name: "Literary", order: 1)
+        context.insert(mine)
+        _ = try BackupImporter.apply(read, to: context)
+        #expect(try context.fetchCount(FetchDescriptor<WordCollection>()) == 1)
+    }
 }
