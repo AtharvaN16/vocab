@@ -748,7 +748,7 @@ struct SearchWordStage: View {
         try? context.save()
         adds += 1
         onAdded(word)
-        onSaved(collection?.name ?? "All words")
+        onSaved(collection?.name ?? word.language.deckName)
         withAnimation(reduceMotion ? .strongEaseOut(0.2) : .spring(duration: 0.3, bounce: 0)) { added = true }
         withAnimation(AddKey.toggle(false, reduceMotion: reduceMotion).delay(0.1)) { listOpen = false }
         chosen = .add

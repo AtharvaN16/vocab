@@ -190,7 +190,7 @@ struct DeckView: View {
         .overlay(alignment: .topLeading) { ObservedLeaf { lessonFingers(words: words, i: i) } }
         .overlay { dustLayer }
         .overlay { pageLayers(words: words, i: i) }
-        .islandSearch(presence: search, parked: $searchParked, closesInstantly: searchClosesInstantly,
+        .islandSearch(presence: search, parked: $searchParked, home: homeLanguage, closesInstantly: searchClosesInstantly,
                       deckCard: words.isEmpty ? .zero : deckRestFrame, deckCardHidden: $searchCardOut) {
             SearchView(onClose: closeSearch, pick: $searchPick, question: $searchQuestion,
                        parked: $searchParked, askRequest: $searchAsk, openSaved: openSavedFromSearch,
@@ -255,6 +255,7 @@ struct DeckView: View {
             }
         }
         .onChange(of: scope, scopeChanged)
+        .onChange(of: emptiedLanguage) { _, emptied in if emptied { leaveEmptiedLanguage() } }
         .modifier(ObservedChange(value: { collectWord == nil }) { _, gone in
             if gone, collectHeld != nil { withAnimation(.drawerClose) { collectHeld = nil } }
         })
@@ -440,7 +441,7 @@ struct DeckView: View {
     }
 
     private var menuSheet: some View {
-        MenuView(openCollections: openCollectionsFromMenu, notify: { toaster.show($0) })
+        MenuView(notify: { toaster.show($0) })
     }
 
     private func pageLayers(words: [Word], i: Int) -> some View {
@@ -459,7 +460,7 @@ struct DeckView: View {
                   deleted: collectionsDeleted,
                   pinch: StackPinch(enabled: !stack.editing, began: { _ in stackPinchBegan() },
                                     changed: stack.change, ended: stackPinchEnded)) {
-            if !words.isEmpty { face(words[i], flipped: flipped) }
+            if words.isEmpty { emptyFace } else { face(words[i], flipped: flipped) }
         }
         .modifier(StackHaptics(zoom: stack))
     }
@@ -476,7 +477,7 @@ struct DeckView: View {
 
     private func canStackPinch(_ words: [Word]) -> Bool {
         study == nil && !askOpen && !deleteOpen && !search.shown && collectHeld == nil
-            && flying.isEmpty && !swap.moving && detailWord == nil && !words.isEmpty
+            && flying.isEmpty && !swap.moving && detailWord == nil
             && !showCollections && collectWord == nil
             && searchPick == nil && pageGhost == nil && quizLoading == nil && vanishing == nil
             && wordTouch.fan == nil && !stack.editing
@@ -504,10 +505,27 @@ struct DeckView: View {
         stack.settle(to: end.target, velocity: end.velocity)
     }
 
-    private func openCollectionsFromMenu() {
-        showCollections = false
-        zoomOutToStack()
+    private var emptiedLanguage: Bool {
+        guard let homeLanguage else { return false }
+        return !allWords.contains { $0.language == homeLanguage }
     }
+
+    private func leaveEmptiedLanguage() {
+        if wordTouch.fan != nil { closeWordFan() }
+        scope = nil
+    }
+
+    private func openStack() {
+        if canStackPinch(words) { return zoomOutToStack() }
+        Task { @MainActor in
+            for _ in 0..<Self.stackTapFrames {
+                try? await Task.sleep(for: .milliseconds(16))
+                if canStackPinch(words) { return zoomOutToStack() }
+            }
+        }
+    }
+
+    private static let stackTapFrames = 30
 
     private func collectionsDeleted(_ ids: Set<PersistentIdentifier>) {
         if case .collection(let c) = scope, ids.contains(c.persistentModelID) { setScopeQuietly(.all) }
@@ -538,6 +556,7 @@ struct DeckView: View {
         switch lead {
         case .all: next = nil
         case .lessons: next = .lessons
+        case .language(let language): next = .language(language)
         case .collection(let id):
             guard let c = context.model(for: id) as? WordCollection else { return }
             next = .collection(c)
@@ -1563,6 +1582,11 @@ struct DeckView: View {
 
     private var deckStill: Bool { !drag.moving && flying.isEmpty && !swap.moving && dust == nil }
 
+    private var homeLanguage: Language? {
+        if case .language(let language) = scope { return language }
+        return nil
+    }
+
     private var stackHidden: Bool {
         stackHeld || askOpen || deleteOpen || searchCardOut
     }
@@ -1675,22 +1699,26 @@ struct DeckView: View {
     private var emptyCard: some View {
         SwipeCard(drag: drag, allowed: []) { _ in
         } content: {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("No words yet")
-                    .font(.system(size: Theme.cardWordSize, weight: Theme.titleWeight))
-                    .tracking(Theme.wordTracking)
-                    .foregroundStyle(.ink5)
-                Text("Tap search to find a word worth keeping.")
-                    .font(.system(size: Theme.cardDefinitionSize, weight: .semibold))
-                    .tracking(Theme.definitionTracking)
-                    .foregroundStyle(.ink4)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            .padding(32)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Theme.card, in: Theme.cardShape)
+            emptyFace
         }
+    }
+
+    private var emptyFace: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("No words yet")
+                .font(.system(size: Theme.cardWordSize, weight: Theme.titleWeight))
+                .tracking(Theme.wordTracking)
+                .foregroundStyle(.ink5)
+            Text("Tap add to find a word.")
+                .font(.system(size: Theme.cardDefinitionSize, weight: .semibold))
+                .tracking(Theme.definitionTracking)
+                .foregroundStyle(.ink4)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.card, in: Theme.cardShape)
     }
 
     private func topBar(count: Int, i: Int) -> some View {
@@ -1698,7 +1726,7 @@ struct DeckView: View {
         let nudgeY = topBarFrame == .zero ? 0 : keyTarget.midY - topBarFrame.midY
         let lessons = scope?.isLessons == true
         return ZStack {
-            Text(scope?.title ?? "All words")
+            Text((scope ?? .all).title)
                 .font(.system(size: WordFanOverlay.titleSize, weight: .bold))
                 .foregroundStyle(.ink)
                 .lineLimit(1)
@@ -1716,6 +1744,7 @@ struct DeckView: View {
                 .contentShape(Rectangle())
                 .scaleEffect(titleHolding ? 0.94 : 1)
                 .animation(titleHolding ? .linear(duration: 0.35) : .strongEaseOut(0.12), value: titleHolding)
+                .onTapGesture(perform: openStack)
                 .onLongPressGesture(minimumDuration: 0.35, maximumDistance: 10) {
                     titleHolding = false
                     guard study == nil, canStackPinch(words) else { return }
@@ -1725,6 +1754,7 @@ struct DeckView: View {
                     titleHolding = down && study == nil && canStackPinch(words)
                 }
                 .sensoryFeedback(.impact(weight: .medium), trigger: titleHolds)
+                .accessibilityHint("Shows your collections")
                 .accessibilityAction(named: "Collections") { if canStackPinch(words) { zoomOutToStack() } }
                 .padding(.horizontal, 60)
                 .modifier(DeckChromeLeaves(opening: opening, until: 0.4))
@@ -1733,7 +1763,7 @@ struct DeckView: View {
                 .accessibilityAddTraits(.isHeader)
             HStack {
                 Button {
-                    if scope == nil { showCollections = true } else { scope = nil }
+                    if scope == nil { showCollections = true } else { openStack() }
                 } label: {
                     CircleKey {
                         Image(systemName: scope == nil ? "ellipsis" : "chevron.left")
@@ -1742,7 +1772,7 @@ struct DeckView: View {
                     }
                 }
                 .buttonStyle(PressStyle())
-                .accessibilityLabel(scope == nil ? "Menu" : "Back")
+                .accessibilityLabel(scope == nil ? "Menu" : "Back to Collections")
                 .modifier(FanKeyHidden(touch: wordTouch, early: true))
                 .modifier(DeckCardLent(opening: opening))
                 .opacity(lessonsTrapped ? 0 : 1)
@@ -2114,7 +2144,7 @@ struct DeckView: View {
             wordTouch.fan = closing
             return
         }
-        wordTouch.fan = WordFan(anchor: listKeyFrame, title: scope?.title ?? "All words", titleFrame: marks.title,
+        wordTouch.fan = WordFan(anchor: listKeyFrame, title: (scope ?? .all).title, titleFrame: marks.title,
                           keyX: keySlotX == 0 ? 0 : keyTarget.midX, pill: lessons ? nil : marks.shuffle,
                           words: words.map(\.token), names: WordFan.names(of: words), current: current)
     }
@@ -2559,6 +2589,49 @@ struct DeckView: View {
     }
     #endif
 
+    #if DEBUG
+    private func demoLanguages() async {
+        func at(_ step: String) async {
+            try? await Task.sleep(for: .seconds(1.4))
+            print("[languages] \(step) deck=\((scope ?? .all).title) words=\(words.map(\.token)) stack=\(stack.settledOnStack)")
+            try? await Task.sleep(for: .seconds(4))
+        }
+        await at("start")
+        openStack()
+        await at("title")
+        zoomIntoDeck(.language(.spanish))
+        await at("spanish")
+        openSearch()
+        await at("search")
+        closeSearch()
+        try? await Task.sleep(for: .seconds(0.6))
+        openStack()
+        await at("back")
+        zoomIntoDeck(.language(.korean))
+        await at("korean")
+        for word in words { context.delete(word) }
+        try? context.save()
+        await at("emptied")
+        openSearch()
+        await at("whole")
+        closeSearch()
+        try? await Task.sleep(for: .seconds(0.6))
+        for word in words { context.delete(word) }
+        try? context.save()
+        await at("noenglish")
+        openStack()
+        await at("noenglishstack")
+        zoomIntoDeck(.language(.spanish))
+        await at("spanishagain")
+        openStack()
+        try? await Task.sleep(for: .seconds(1.4))
+        zoomIntoDeck(.all)
+        await at("home")
+        showCollections = true
+        await at("menu")
+    }
+    #endif
+
     private func debugHooks() async {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
@@ -2568,6 +2641,7 @@ struct DeckView: View {
         if args.contains("-seedShowcase") { ShowcaseSeed.run(context) }
         if args.contains("-seedStress") { StressSeed.run(context) }
         if let i = args.firstIndex(of: "-seedMany") { ManySeed.run(context, count: args[safe: i + 1].flatMap { Int($0) } ?? 2000) }
+        if args.contains("-seedLanguages") { LanguageSeed.run(context) }
         if args.contains("-seedStackStress") { StackStressSeed.run(context) }
         if args.contains("-forgetDetails") {
             for w in (try? context.fetch(FetchDescriptor<Word>())) ?? [] { w.details = nil }
@@ -2814,6 +2888,7 @@ struct DeckView: View {
                 }
             case "menu": showCollections = true
             case "collections": zoomOutToStack()
+            case "languages": await demoLanguages()
             case "collectionsedit":
                 zoomOutToStack()
                 try? await Task.sleep(for: .seconds(1))
@@ -3006,6 +3081,21 @@ enum ShowcaseSeed {
                          createdAt: .now.addingTimeInterval(Double(-n)))
             context.insert(w)
             w.collections.append(literary)
+        }
+        try? context.save()
+    }
+}
+
+enum LanguageSeed {
+    static func run(_ context: ModelContext) {
+        let list: [(String, Language, String?, String)] = [
+            ("lucid", .english, nil, "Easy to understand."), ("candor", .english, nil, "Open, honest speech."),
+            ("loam", .english, nil, "Soft, rich soil."), ("luz", .spanish, "la", "Light"),
+            ("casa", .spanish, "la", "House"), ("mar", .spanish, "el", "Sea"), ("빛", .korean, nil, "Light"),
+        ]
+        for (i, (text, language, article, definition)) in list.enumerated() {
+            let sense = Sense(partOfSpeech: "Noun", definition: definition, examples: []).marked(language, article: article)
+            context.insert(Word(text: text, senses: [sense], createdAt: .now.addingTimeInterval(-Double(i))))
         }
         try? context.save()
     }

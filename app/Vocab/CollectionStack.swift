@@ -3,14 +3,16 @@ import SwiftData
 
 enum StackLead: Hashable {
     case all
+    case language(Language)
     case collection(PersistentIdentifier)
     case lessons
 
     init(_ scope: DeckScope?) {
         switch scope {
+        case .language(let l): self = .language(l)
         case .collection(let c): self = .collection(c.persistentModelID)
         case .lessons: self = .lessons
-        default: self = .all
+        case .all, nil: self = .all
         }
     }
 }
@@ -434,6 +436,7 @@ enum StackMetrics {
 struct StackTile: Identifiable, Equatable {
     enum Icon: Equatable {
         case motif(SectionMotif.Kind)
+        case flag(Language)
         case mark(CollectionColor)
         case guide
     }
@@ -446,12 +449,13 @@ struct StackTile: Identifiable, Equatable {
     var collection: WordCollection?
     var top = 0
     var fan = 0
-    var empty: Bool { count == 0 }
+    var opensEmpty = false
+    var closed: Bool { count == 0 && !opensEmpty }
     var id: StackLead { lead }
 
     static func == (a: StackTile, b: StackTile) -> Bool {
         a.lead == b.lead && a.name == b.name && a.count == b.count && a.icon == b.icon && a.collection === b.collection
-            && a.minis == b.minis && a.top == b.top && a.fan == b.fan
+            && a.minis == b.minis && a.top == b.top && a.fan == b.fan && a.opensEmpty == b.opensEmpty
     }
 }
 
@@ -508,8 +512,16 @@ struct StackPage<Face: View>: View {
         let editing = zoom.editing
         var list: [StackTile] = []
         if !editing {
-            list.append(StackTile(lead: .all, name: DeckScope.all.title, count: allWords.count, icon: .motif(.allWords),
-                                  minis: StackMini.first(of: .all, in: allWords)))
+            let shelves = Dictionary(grouping: allWords, by: \.language)
+            let english = shelves[.english] ?? []
+            list.append(StackTile(lead: .all, name: DeckScope.all.title, count: english.count, icon: .motif(.allWords),
+                                  minis: StackMini.first(of: .all, in: english), opensEmpty: !allWords.isEmpty))
+            for (i, language) in Language.foreign.enumerated() {
+                guard let words = shelves[language] else { continue }
+                list.append(StackTile(lead: .language(language), name: language.deckName, count: words.count,
+                                      icon: .flag(language), minis: StackMini.first(of: .language(language), in: words),
+                                      fan: 1 + i))
+            }
             if let favorites = collections.first(where: \.isFavorites) {
                 list.append(StackTile(lead: .collection(favorites.persistentModelID), name: favorites.name,
                                       count: favorites.words.count, icon: .motif(.favorites),
@@ -536,7 +548,8 @@ struct StackPage<Face: View>: View {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-stackBigCounts") {
             list = list.map { StackTile(lead: $0.lead, name: $0.name, count: $0.count == 0 ? 0 : $0.count + 12_468,
-                                        icon: $0.icon, minis: $0.minis, collection: $0.collection, top: $0.top, fan: $0.fan) }
+                                        icon: $0.icon, minis: $0.minis, collection: $0.collection, top: $0.top, fan: $0.fan,
+                                        opensEmpty: $0.opensEmpty) }
         }
         #endif
         return list
@@ -817,7 +830,7 @@ private struct StackTileRow: View, Equatable {
                 .modifier(StackRowSurface(editing: editing, picked: picked))
             }
             .buttonStyle(PressStyle(pressedScale: editing ? 0.99 : 0.97))
-            .disabled(dimmed || (!editing && tile.empty))
+            .disabled(dimmed || (!editing && tile.closed))
             .accessibilityAddTraits(picked ? .isSelected : [])
             if editing, let custom {
                 StackEditControls(collection: custom, editor: editor, focus: focus)
@@ -826,7 +839,7 @@ private struct StackTileRow: View, Equatable {
             }
         }
         .compositingGroup()
-        .opacity(dimmed ? StackMetrics.emptyOpacity : !editing && tile.empty ? StackMetrics.emptyTileOpacity : 1)
+        .opacity(dimmed ? StackMetrics.emptyOpacity : !editing && tile.closed ? StackMetrics.emptyTileOpacity : 1)
         .simultaneousGesture(LongPressGesture(minimumDuration: StackMetrics.holdToEdit).onEnded { _ in
             if custom != nil { actions.hold() }
         })
@@ -849,7 +862,7 @@ private struct StackTileRow: View, Equatable {
         guard Date.now.timeIntervalSince(actions.heldAt) > StackMetrics.holdTapGuard else { return }
         if zoom.editing {
             if let c = tile.collection { editor.toggle(c) }
-        } else if !tile.empty && zoom.canOpen(tile.lead) {
+        } else if !tile.closed && zoom.canOpen(tile.lead) {
             actions.open(tile.lead)
         }
     }

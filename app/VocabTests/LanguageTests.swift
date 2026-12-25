@@ -316,4 +316,56 @@ import Testing
         let quiz = try #require(QuizMaker.target(for: target, pool: pool))
         #expect(Set(quiz.others.map(\.word)).isSubset(of: ["agua", "puerta", "silla", "mesa"]))
     }
+
+    @Test func eachLanguageHasItsOwnDeck() throws {
+        let context = try makeTestContext()
+        make("lucid", .english, in: context)
+        make("luz", .spanish, article: "la", in: context)
+        make("lumière", .french, article: "la", in: context)
+        let words = try context.fetch(FetchDescriptor<Word>())
+        #expect(DeckScope.all.words(from: words).map(\.token) == ["lucid"])
+        #expect(DeckScope.language(.spanish).words(from: words).map(\.token) == ["es:luz"])
+        #expect(DeckScope.language(.french).words(from: words).map(\.token) == ["fr:lumière"])
+        #expect(DeckScope.language(.korean).words(from: words).isEmpty)
+    }
+
+    @Test func aForeignWordCanAlsoSitInACollection() throws {
+        let context = try makeTestContext()
+        let favorites = WordCollection(name: "Favorites", isFavorites: true)
+        context.insert(favorites)
+        make("luz", .spanish, article: "la", in: context).collections.append(favorites)
+        let words = try context.fetch(FetchDescriptor<Word>())
+        #expect(DeckScope.collection(favorites).words(from: words).count == 1)
+        #expect(DeckScope.language(.spanish).words(from: words).count == 1)
+        #expect(DeckScope.all.words(from: words).isEmpty)
+    }
+
+    @Test func eachLanguageKeepsItsOwnOrder() {
+        let spanish = AllWordsOrder.of(.spanish).backup, all = AllWordsOrder.shared.backup
+        defer { AllWordsOrder.of(.spanish).backup = spanish }
+        DeckScope.language(.spanish).setCustomOrder(["es:sol", "es:luz"])
+        #expect(DeckScope.language(.spanish).sort == .custom)
+        #expect(DeckScope.language(.spanish).customOrder == ["es:sol", "es:luz"])
+        #expect(AllWordsOrder.shared.backup == all)
+        #expect(AllWordsOrder.of(.french).order != ["es:sol", "es:luz"])
+    }
+
+    @Test func backupCarriesTheOrderOfEachLanguage() throws {
+        let context = try makeTestContext()
+        make("luz", .spanish, article: "la", in: context)
+        let order = AllWordsBackup(sort: "custom", order: ["es:luz"])
+        let data = try BackupCodec.encode(BackupCodec.snapshot(context, allWords: .init(sort: "newest", order: []),
+                                                               languages: ["es": order]))
+        let result = try BackupImporter.apply(BackupCodec.decode(data), to: makeTestContext())
+        #expect(result.languages == ["es": order])
+    }
+
+    @Test func searchOpensInTheLanguageOfTheDeck() {
+        let halves = Halves(), before = halves.language
+        defer { halves.language = before }
+        halves.open(in: .korean)
+        #expect(halves.split && halves.language == .korean)
+        halves.open(in: nil)
+        #expect(!halves.split && halves.language == .korean)
+    }
 }

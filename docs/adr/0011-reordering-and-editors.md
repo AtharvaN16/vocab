@@ -50,7 +50,7 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 
 ### Menu sheet
 
-- **The menu is one sheet with two pages, and settings apply immediately.** The menu page holds Collections then the settings, all chosen in place with no Save step; Collections steps into its own page where picking All words or a collection opens it on the deck (which studies it). The deck stays home until then. Rows match Save to's filled rows. (`MenuView`)
+- **The menu is one sheet with two pages, and settings apply immediately.** The menu page holds Gestures then the settings, all chosen in place with no Save step. Collections left the menu on 2026-12-24 (ADR 0039). Rows match Save to's filled rows. (`MenuView`)
 - **Menu section labels and fine print line up with the row text.** They are inset 16 pt, the rows' own horizontal padding, so the label sits over the row's text rather than its edge. (`MenuView.section(_:footer:content:)`)
 - **Menu checks appear without animation.** The row's transaction drops animation so the check reads the moment the finger lifts, as in Save to. (`MenuView.engineRow(_:)`)
 - **Tap-and-hold rows use a custom `HoldButton`, not a Button.** A SwiftUI Button's tap still fires when a long press is released, so it can't carry both actions; `HoldButton` uses tap and long-press gestures (0.4 s, 12 pt slop) with the same 0.97 press scale and 0.2 s spring as `PressStyle`'s rows. (`HoldButton`)

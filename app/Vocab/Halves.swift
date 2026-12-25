@@ -6,11 +6,9 @@ enum Keep: Hashable { case empty, ready, added, saved }
 
 @Observable @MainActor
 final class Halves {
-    private static let splitKey = "searchHalves", languageKey = "searchLanguage"
+    private static let languageKey = "searchLanguage"
 
-    var split = UserDefaults.standard.bool(forKey: Halves.splitKey) {
-        didSet { UserDefaults.standard.set(split, forKey: Self.splitKey) }
-    }
+    var split = false
     var language = UserDefaults.standard.string(forKey: Halves.languageKey).flatMap(Language.init) ?? .spanish {
         didSet { UserDefaults.standard.set(language.rawValue, forKey: Self.languageKey) }
     }
@@ -23,6 +21,11 @@ final class Halves {
     @ObservationIgnored var add: () -> Void = {}
 
     var apart: Bool { split && !asking }
+
+    func open(in home: Language?) {
+        split = home != nil
+        if let home { language = home }
+    }
 
     func list(_ on: Bool, reduceMotion: Bool) {
         guard on != listing else { return }

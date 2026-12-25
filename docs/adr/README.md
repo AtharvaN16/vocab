@@ -44,3 +44,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0036 | [Words in other languages](0036-words-in-other-languages.md) | 41 |
 | 0037 | [Add key and definitions on the search card](0037-add-key.md) | 14 |
 | 0038 | [Opening the word page from the deck](0038-word-page-opening.md) | 13 |
+| 0039 | [Language collections, and Back to Collections](0039-language-collections.md) | 11 |

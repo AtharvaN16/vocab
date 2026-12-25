@@ -6,6 +6,7 @@ nonisolated struct VocabBackup: Codable, Equatable {
     var version: Int
     var exportedAt: Date
     var allWords: AllWordsBackup
+    var languages: [String: AllWordsBackup]? = nil
     var collections: [CollectionBackup]
     var words: [WordBackup]
 }
@@ -68,11 +69,12 @@ enum BackupCodec {
     static let format = "vocab-backup"
     static let version = 1
 
-    static func snapshot(_ context: ModelContext, allWords: AllWordsBackup, now: Date = .now) throws -> VocabBackup {
+    static func snapshot(_ context: ModelContext, allWords: AllWordsBackup,
+                         languages: [String: AllWordsBackup]? = nil, now: Date = .now) throws -> VocabBackup {
         let words = try context.fetch(FetchDescriptor<Word>(sortBy: [SortDescriptor(\.createdAt)]))
         let collections = try context.fetch(FetchDescriptor<WordCollection>(sortBy: WordCollection.userOrder))
         return VocabBackup(
-            format: format, version: version, exportedAt: now, allWords: allWords,
+            format: format, version: version, exportedAt: now, allWords: allWords, languages: languages,
             collections: collections.map { c in
                 CollectionBackup(name: c.name, isFavorites: c.isFavorites, createdAt: c.createdAt, order: c.order,
                                  colorKey: c.colorKey, sortKey: c.sortKey, wordOrder: c.wordOrder,
@@ -143,6 +145,7 @@ nonisolated struct ImportResult: Equatable {
     var added: Int
     var updated: Int
     var allWords: AllWordsBackup?
+    var languages: [String: AllWordsBackup]? = nil
 }
 
 enum BackupImporter {
@@ -192,7 +195,8 @@ enum BackupImporter {
             throw error
         }
         return ImportResult(added: added.count, updated: changed.subtracting(added).count,
-                            allWords: wasEmpty ? backup.allWords : nil)
+                            allWords: wasEmpty ? backup.allWords : nil,
+                            languages: wasEmpty ? backup.languages : nil)
     }
 
     private static func insert(_ b: WordBackup, into context: ModelContext) -> Word {

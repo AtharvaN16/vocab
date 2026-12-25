@@ -620,10 +620,10 @@ struct SearchView: View {
     }
 
     private func announce(_ word: Word, undo: @escaping () -> Void) {
-        let title = word.title
+        let place = word.language.deckName
         Task { [context] in
             try? await Task.sleep(for: .seconds(Self.addedHold))
-            Toaster.shared.show("Added “\(title)”", undo: {
+            Toaster.shared.show("Added to \(place)", undo: {
                 guard !word.isDeleted, word.modelContext != nil else { return }
                 undo()
                 try? context.save()
@@ -692,7 +692,7 @@ struct SearchView: View {
         let named = word.collections.filter { !$0.isFavorites }.sorted { $0.order < $1.order }
         if let first = named.first { return first.name }
         if let fav = word.collections.first(where: \.isFavorites) { return fav.name }
-        return "In deck"
+        return word.language.isForeign ? word.language.deckName : "In deck"
     }
 
     private var dictionaryMatches: [String] {
