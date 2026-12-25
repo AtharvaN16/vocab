@@ -5,9 +5,14 @@ struct WordDetailView: View {
     let word: Word
     var onAsk: (Word, String?) -> Void = { _, _ in }
     var onClose: (() -> Void)? = nil
+    private let opening: PageOpening?
+    private let onPulledShut: () -> Void
 
-    init(word: Word, onAsk: @escaping (Word, String?) -> Void = { _, _ in }, onClose: (() -> Void)? = nil) {
+    init(word: Word, onAsk: @escaping (Word, String?) -> Void = { _, _ in }, onClose: (() -> Void)? = nil,
+         opening: PageOpening? = nil, onPulledShut: @escaping () -> Void = {}) {
         self.word = word
+        self.opening = opening
+        self.onPulledShut = onPulledShut
         self.onAsk = onAsk
         self.onClose = onClose
         let saved = word.details.flatMap { $0.senseTags == nil ? nil : $0 }
@@ -149,8 +154,11 @@ struct WordDetailView: View {
             }
         }
         .background {
-            Theme.page.ignoresSafeArea()
+            Theme.page.ignoresSafeArea().modifier(OpeningLanded(opening: opening))
         }
+        .modifier(OpeningPage(opening: opening))
+        .modifier(OpeningTicks(opening: opening))
+        .task { await opening?.takeOff(wordFits: wordFits) }
         .sensoryFeedback(.selection, trigger: currentID) { _, _ in !editing }
         .sensoryFeedback(.impact(weight: .light), trigger: removeCount)
         .onChange(of: saved.map(\.persistentModelID), initial: true) {
@@ -193,6 +201,7 @@ struct WordDetailView: View {
         .task { await demoEdit() }
         #endif
         .pageOverlayHost()
+        .environment(\.pageOpening, opening)
     }
 
     private func wordPage(_ list: [Chunk], _ index: Int) -> some View {
@@ -207,6 +216,7 @@ struct WordDetailView: View {
                 let respell = self.respell
                 header(respell)
                     .padding(.bottom, 30)
+                    .modifier(OpeningPull(opening: opening, enabled: pullsShut, landed: onPulledShut))
                     .transition(.asymmetric(insertion: reduceMotion ? .opacity : AnyTransition(SoftFocus(rise: -8)),
                                             removal: swapOut))
             }
@@ -232,11 +242,15 @@ struct WordDetailView: View {
         .ignoresSafeArea(.keyboard, edges: fieldFocused ? [] : .bottom)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlay(alignment: .topLeading) { redoLayer }
+        .overlay(alignment: .topLeading) {
+            if let opening { OpeningWord(opening: opening, text: displayWord) }
+        }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pageFrame = $0 }
         .opacity(swapFade ? 0 : 1)
         .background {
             ZStack {
-                Theme.wordPage.ignoresSafeArea()
+                Theme.wordPage.ignoresSafeArea().modifier(OpeningLanded(opening: opening))
+                if let opening { OpeningPlate(opening: opening, word: word) }
                 if let glowRun { GenerateGlow(run: glowRun, anchor: glowAnchor).ignoresSafeArea() }
             }
         }
@@ -257,13 +271,17 @@ struct WordDetailView: View {
         return HStack {
             ZStack(alignment: .leading) {
                 Button { if let onClose { onClose() } else { dismiss() } } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 17, weight: Theme.glyphWeight))
-                        .frame(width: Theme.headerButton, height: Theme.headerButton)
-                        .background(Theme.control, in: Circle())
+                    OpeningGlyph(opening: opening) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 17, weight: Theme.glyphWeight))
+                    } deck: {
+                        Image(systemName: opening?.origin.leadSymbol ?? "ellipsis")
+                            .font(.system(size: 18, weight: Theme.glyphWeight))
+                    }
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel("Close")
+                .modifier(OpeningKey(opening: opening, trailing: false))
                 .modifier(BarFace(shown: !editing && !typingEntry))
                 Button(action: cancelTyping) {
                     barPill("Cancel", ink: .ink, fill: Theme.control)
@@ -283,6 +301,7 @@ struct WordDetailView: View {
                     .accessibilityLabel("Ask AI")
                     .accessibilityHint("Closes the page and opens Ask AI about \(word.text)")
                     .transition(soft)
+                    .modifier(OpeningKeyFades(opening: opening))
                     Button { collecting = word } label: {
                         FilledIcon(glyph: BookmarkIcon(), lineWidth: 2)
                             .frame(width: 19, height: 19)
@@ -292,17 +311,19 @@ struct WordDetailView: View {
                     }
                     .buttonStyle(PressStyle())
                     .accessibilityLabel("Add to collection")
+                    .modifier(OpeningKeyFades(opening: opening))
                     Button { toggleEditing() } label: {
-                        FilledIcon(glyph: EditIcon(), lineWidth: 2)
-                            .frame(width: 19, height: 19)
-                            .foregroundStyle(canEdit ? Color.ink : Color.ink4)
-                            .frame(width: Theme.headerButton, height: Theme.headerButton)
-                            .background(Theme.control, in: Circle())
+                        OpeningGlyph(opening: opening, ink: canEdit ? 0.88 : 0.40, inked: true) {
+                            FilledIcon(glyph: EditIcon(), lineWidth: 2).frame(width: 19, height: 19)
+                        } deck: {
+                            PlusCloseGlyph(morph: 0)
+                        }
                     }
                     .buttonStyle(PressStyle())
                     .disabled(!canEdit)
                     .accessibilityLabel("Edit")
                     .accessibilityHint(canEdit ? "" : "Nothing to edit on this page")
+                    .modifier(OpeningKey(opening: opening, trailing: true))
                 }
                 .modifier(BarFace(shown: !editing && !typingEntry))
                 Button { toggleEditing() } label: {
@@ -365,6 +386,7 @@ struct WordDetailView: View {
 
     private func toggleEditing() {
         guard !swapping else { return }
+        opening?.finish()
         toaster.clearUndo()
         written = [:]
         writtenWords = [:]
@@ -470,12 +492,17 @@ struct WordDetailView: View {
     #endif
 
     private var displayWord: String { word.title.capitalizedFirst }
+    private var pullsShut: Bool { !editing && !focusing }
+    private var wordFits: Bool {
+        Self.width(of: displayWord) + Self.speakerRoom <= KeyWindow.metrics.size.width - 64
+    }
 
     private func header(_ respell: Respelling?) -> some View {
         VStack(alignment: .leading, spacing: Self.respellGap) {
             wordButton
             if let respell {
                 PronunciationLine(respelling: respell, shown: sayShown, playing: playing)
+                    .modifier(OpeningHeaderText(opening: opening))
                     .allowsHitTesting(false)
                     .transition(.identity)
             } else {
@@ -497,6 +524,7 @@ struct WordDetailView: View {
                         Text(displayWord).lineLimit(1)
                         speaker
                     }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { opening?.settle(word: $0) }
                 } else {
                     TickerWord(text: Text(displayWord), wordWidth: wordWidth, width: headerWidth)
                         .overlay(alignment: Alignment(horizontal: .trailing, vertical: .firstTextBaseline)) { speaker }
@@ -505,6 +533,7 @@ struct WordDetailView: View {
             .font(Theme.detailWordFont)
             .tracking(Theme.wordTracking)
             .foregroundStyle(.ink)
+            .modifier(OpeningHeaderText(opening: opening, isWord: true))
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
@@ -563,13 +592,13 @@ struct WordDetailView: View {
         })
     }
 
-    private static let speakerSize: CGFloat = 24
-    private static let speakerLift: CGFloat = {
+    static let speakerSize: CGFloat = 24
+    static let speakerLift: CGFloat = {
         let word = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: Theme.titleUIWeight).capHeight
         let glyph = UIFont.systemFont(ofSize: speakerSize, weight: .semibold).capHeight
         return (word - glyph) / 2
     }()
-    private static let speakerGap: CGFloat = {
+    static let speakerGap: CGFloat = {
         let font = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: Theme.titleUIWeight)
         return ("\u{00A0}\u{00A0}" as NSString).size(withAttributes: [.font: font]).width
     }()
@@ -1963,13 +1992,18 @@ struct WordDetailView: View {
         return CardStack(count: list.count, current: index, onPick: { pickStacked($0) }, paged: pages > 1,
                          onSwipeX: { dragMeaning(shown.id, pages, $0) },
                          onSwipeXEnd: { endMeaning(shown.id, pages, $0, $1) },
-                         onTap: { pickMeaning(shown.id, ((meaningPage[shown.id] ?? 0) + 1) % max(1, pages)) }) { i, shift in
+                         onTap: { pickMeaning(shown.id, ((meaningPage[shown.id] ?? 0) + 1) % max(1, pages)) },
+                         opening: opening, onPull: opening != nil && pullsShut ? { opening?.drag($0) } : nil,
+                         onPullEnd: { opening?.release($0, landed: onPulledShut) }) { i, shift in
             let n = meaningCount(list[i])
-            SectionCard(shift: shift, fogged: focusing, footer: n > 1 ? meaningFooter(list[i].id, n) : nil) {
+            SectionCard(shift: shift, fogged: focusing, footer: n > 1 ? meaningFooter(list[i].id, n) : nil, opening: opening) {
                 if n > 1 { pagedPage(list[i]) } else { page(list[i]) }
             }
+            .modifier(OpeningBody(opening: opening, on: i == index))
         }
+        .modifier(StackPull(opening: opening))
         .padding(.horizontal, -8)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { opening?.settle(card: $0) }
         .padding(.bottom, Self.cardFoot)
         .onGeometryChange(for: CGRect.self) { g in
             let r = g.frame(in: .global)
@@ -2889,6 +2923,7 @@ private struct SectionCard<Content: View>: View {
     var shift: StackShift? = nil
     var fogged = false
     var footer: AnyView? = nil
+    var opening: PageOpening? = nil
     @ViewBuilder let content: Content
     @State private var edges = ScrollEdges()
     @State private var height: CGFloat = 0
@@ -2918,12 +2953,14 @@ private struct SectionCard<Content: View>: View {
                         .padding(.horizontal, stackInset)
                         .padding(.bottom, Self.bottom)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
+                        .modifier(OpeningFoot(opening: opening))
                 }
             }
             .background {
                 Theme.cardShape.fill(Theme.card)
                     .fogged(fogged, pace)
                     .animation(pace.animation(fogged), value: fogged)
+                    .modifier(OpeningLanded(opening: opening))
             }
     }
 
@@ -3121,7 +3158,7 @@ private struct PillSkeleton: View {
 }
 
 @MainActor
-private final class DisplayFrames: NSObject {
+final class DisplayFrames: NSObject {
     private var left: Int
     private var done: CheckedContinuation<Void, Never>?
     private var link: CADisplayLink?

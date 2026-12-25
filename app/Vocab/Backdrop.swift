@@ -22,6 +22,7 @@ struct Fogged: ViewModifier {
     var depth: Backdrop.Depth = .standard
     var obscured: Bool? = nil
     var holdBlur = false
+    @Environment(\.pageOpening) private var opening
 
     func body(content: Content) -> some View {
         ZStack {
@@ -32,7 +33,7 @@ struct Fogged: ViewModifier {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
         }
-        .background { Theme.page.ignoresSafeArea() }
+        .background { Theme.page.ignoresSafeArea().modifier(OpeningLanded(opening: opening)) }
     }
 }
 
@@ -94,6 +95,8 @@ extension EnvironmentValues {
     @Entry var pageObscured: PageObscurity? = nil
 
     @Entry var cardLightShown: Double = 1
+
+    @Entry var pageOpening: PageOpening? = nil
 }
 
 @Observable @MainActor
