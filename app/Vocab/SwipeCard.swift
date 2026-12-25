@@ -20,6 +20,7 @@ final class OffsetProbe {
 final class CardDrag {
     private(set) var moving = false
     private(set) var raised = false
+    @ObservationIgnored private(set) var movingNow = false
     private var stored: CGSize = .zero
 
     var offset: CGSize {
@@ -28,6 +29,7 @@ final class CardDrag {
             guard newValue != stored else { return }
             stored = newValue
             let move = newValue != .zero
+            movingNow = move
             if move != moving { moving = move }
             let raise = newValue.height != 0
             if raise != raised { raised = raise }
