@@ -62,7 +62,7 @@ Approved by the user on 2026-12-24. It replaces the page with all meanings on it
 
 ### Rest of the app
 
-- **The flag is on the card, bottom left, as big as the heart.** It is drawn (`FlagMark`), because emoji flags are not round and do not match the greys.
+- **The flag is on the card, bottom left, as big as the heart.** It comes from the circle-flags library, with a white ring ([0043](0043-word-page-cards-and-tabs.md)); emoji flags are not round and do not match the greys. (`FlagMark`)
 - **The AI is told the word's language; the English instructions are unchanged.** Answers stay in English, with examples in the word's language and their English meaning after them.
 - **The quiz mixes only words of one language**, and leaves out options with the same short meaning.
 - **Voice and dictation use the word's language** (`Language.region`).

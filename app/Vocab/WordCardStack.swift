@@ -1,11 +1,15 @@
 import SwiftUI
 
 enum WordPageStyle: String {
-    case row
-    case stack = "stackEdge"
+    case row, stack, tabs
 
-    static let key = "wordPageStyle"
-    static let standard = WordPageStyle.stack.rawValue
+    static let key = "wordPage"
+    static let standard = WordPageStyle.tabs.rawValue
+    static var now: WordPageStyle { UserDefaults.standard.string(forKey: key).flatMap(WordPageStyle.init) ?? .tabs }
+
+    var pageGrey: CGFloat { self == .tabs ? Theme.tabPageGrey : Theme.wordPageGrey }
+    var cardGrey: CGFloat { self == .tabs ? Theme.tabCardGrey : Theme.cardGrey }
+    var keyGrey: CGFloat { self == .tabs ? Theme.tileGrey : Theme.controlGrey }
 }
 
 @Observable final class StackMotion {
