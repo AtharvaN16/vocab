@@ -6,7 +6,6 @@ enum DeckKeys {
     static let shuffle = CGSize(width: 128, height: 64)
     static let glyph: CGFloat = 42
     static let shuffleGlyph: CGFloat = 48
-    static let practiceFont = Font.system(size: 18.5, weight: Theme.glyphWeight)
 }
 
 struct DeckKey<Glyph: View>: View {
@@ -22,7 +21,71 @@ struct DeckKey<Glyph: View>: View {
 
 struct PracticeKey: View {
     var body: some View {
-        DeckKey { Image(systemName: "dumbbell.fill").font(DeckKeys.practiceFont) }
+        DeckKey { QuestionCardGlyph() }
+    }
+}
+
+private struct QuestionCardGlyph: View {
+    var body: some View {
+        let unit = DeckKeys.glyph / 36
+        ZStack {
+            RoundedRectangle(cornerRadius: 3.7 * unit, style: .circular)
+                .frame(width: 16 * unit, height: 20.8 * unit)
+            Group {
+                QuestionMark().stroke(style: StrokeStyle(lineWidth: 2.6 * unit, lineCap: .round, lineJoin: .round))
+                Circle().frame(width: 3.2 * unit, height: 3.2 * unit).offset(y: 5.3 * unit)
+            }
+            .blendMode(.destinationOut)
+        }
+        .compositingGroup()
+        .rotationEffect(.degrees(8))
+        .frame(width: DeckKeys.glyph, height: DeckKeys.glyph)
+    }
+}
+
+nonisolated private struct QuestionMark: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 15, y: 14.9))
+        path.addCurve(to: CGPoint(x: 18, y: 12.1), control1: CGPoint(x: 15, y: 13.1), control2: CGPoint(x: 16.3, y: 12.1))
+        path.addCurve(to: CGPoint(x: 21, y: 14.8), control1: CGPoint(x: 19.7, y: 12.1), control2: CGPoint(x: 21, y: 13.2))
+        path.addCurve(to: CGPoint(x: 18, y: 19.3), control1: CGPoint(x: 21, y: 17), control2: CGPoint(x: 18, y: 17))
+        return path.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY)
+            .scaledBy(x: rect.width / 36, y: rect.height / 36))
+    }
+}
+
+struct DeckLeadGlyph: View {
+    let back: Bool
+
+    var body: some View {
+        ZStack {
+            if back {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 18, weight: Theme.glyphWeight))
+                    .transition(.blurReplace)
+            } else {
+                GearGlyph().transition(.blurReplace)
+            }
+        }
+        .frame(width: 36, height: 36)
+    }
+}
+
+private struct GearGlyph: View {
+    var body: some View {
+        ZStack {
+            ForEach(0..<6) { tooth in
+                RoundedRectangle(cornerRadius: 2.7, style: .circular)
+                    .frame(width: 7.2, height: 8)
+                    .offset(y: -7)
+                    .rotationEffect(.degrees(Double(tooth) * 60))
+            }
+            Circle().frame(width: 16, height: 16)
+            Circle().frame(width: 7, height: 7).blendMode(.destinationOut)
+        }
+        .compositingGroup()
+        .frame(width: 36, height: 36)
     }
 }
 
@@ -90,16 +153,55 @@ nonisolated private struct CardEdge: Shape {
     }
 }
 
+nonisolated struct ShufflePull: Equatable {
+    var head = 0.0
+    var tail = 0.0
+}
+
+nonisolated struct ShuffleStretch {
+    static let rest = 1.5
+    static let longestFrame = 1.0 / 50
+    private static let forgets = 1.4
+
+    private var clock = 0.0
+    private var taps: [Double] = []
+    private var last: Date?
+
+    mutating func tap() { taps.append(clock) }
+
+    mutating func pull(at date: Date) -> ShufflePull {
+        if let last { clock += min(Self.longestFrame, max(0, date.timeIntervalSince(last))) }
+        last = date
+        taps.removeAll { clock - $0 > Self.forgets }
+        var head = 0.0, tail = 0.0
+        for tap in taps {
+            head += Self.kick(clock - tap)
+            tail += Self.kick(clock - tap - 0.07)
+        }
+        return ShufflePull(head: Self.soft(4 * head, limit: 5.5), tail: Self.soft(3.3 * tail, limit: 4.5))
+    }
+
+    private static func kick(_ time: Double) -> Double {
+        guard time > 0 else { return 0 }
+        let damping = 0.85, speed = 2 * .pi / 0.4
+        let swing = speed * (1 - damping * damping).squareRoot()
+        func height(_ t: Double) -> Double { exp(-damping * speed * t) * sin(swing * t) }
+        return height(time) / height(atan2(swing, damping * speed) / swing)
+    }
+
+    private static func soft(_ value: Double, limit: Double) -> Double { limit * tanh(value / limit) }
+}
+
 struct ShuffleGlyph: View {
-    var swap: CGFloat = 1
+    var pull = ShufflePull()
 
     var body: some View {
         let unit = DeckKeys.shuffleGlyph / ShuffleStrands.grid
         ZStack {
-            ShuffleStrands(swap: swap, part: .lines)
+            ShuffleStrands(pull: pull, part: .lines)
                 .stroke(style: StrokeStyle(lineWidth: 2.7 * unit, lineCap: .round, lineJoin: .round))
-            ShuffleStrands(swap: swap, part: .heads)
-            ShuffleStrands(swap: swap, part: .heads)
+            ShuffleStrands(pull: pull, part: .heads)
+            ShuffleStrands(pull: pull, part: .heads)
                 .stroke(style: StrokeStyle(lineWidth: 1.6 * unit, lineCap: .round, lineJoin: .round))
         }
         .frame(width: DeckKeys.shuffleGlyph, height: DeckKeys.shuffleGlyph)
@@ -111,32 +213,31 @@ nonisolated private struct ShuffleStrands: Shape {
     enum Part { case lines, heads }
 
     static let grid: CGFloat = 36
-    var swap: CGFloat
+    let pull: ShufflePull
     let part: Part
 
-    var animatableData: CGFloat {
-        get { swap }
-        set { swap = newValue }
-    }
-
     func path(in rect: CGRect) -> Path {
-        let mid: CGFloat = 17.95
+        let mid: CGFloat = 17.95, start: CGFloat = 7.1, end: CGFloat = 25
+        func x(_ rest: CGFloat) -> CGFloat {
+            start + pull.tail + (rest - start) * (end - start + pull.head - pull.tail) / (end - start)
+        }
         var path = Path()
-        for side in [swap, -swap] {
+        for side in [CGFloat(1), -1] {
             let from = mid - 5.2 * side, to = mid + 5.2 * side
             switch part {
             case .lines:
-                path.move(to: CGPoint(x: 7.1, y: from))
-                path.addLine(to: CGPoint(x: 9.6, y: from))
-                path.addCurve(to: CGPoint(x: 15.65, y: mid), control1: CGPoint(x: 12.6, y: from),
-                              control2: CGPoint(x: 13.7, y: mid - 2.6 * side))
-                path.addCurve(to: CGPoint(x: 21.7, y: to), control1: CGPoint(x: 17.6, y: mid + 2.6 * side),
-                              control2: CGPoint(x: 18.7, y: to))
-                path.addLine(to: CGPoint(x: 25, y: to))
+                path.move(to: CGPoint(x: x(start), y: from))
+                path.addLine(to: CGPoint(x: x(9.6), y: from))
+                path.addCurve(to: CGPoint(x: x(15.65), y: mid), control1: CGPoint(x: x(12.6), y: from),
+                              control2: CGPoint(x: x(13.7), y: mid - 2.6 * side))
+                path.addCurve(to: CGPoint(x: x(21.7), y: to), control1: CGPoint(x: x(17.6), y: mid + 2.6 * side),
+                              control2: CGPoint(x: x(18.7), y: to))
+                path.addLine(to: CGPoint(x: x(end), y: to))
             case .heads:
-                path.move(to: CGPoint(x: 24.8, y: to - 3.6))
-                path.addLine(to: CGPoint(x: 24.8, y: to + 3.6))
-                path.addLine(to: CGPoint(x: 29.4, y: to))
+                let neck = end - 0.2 + pull.head
+                path.move(to: CGPoint(x: neck, y: to - 3.6))
+                path.addLine(to: CGPoint(x: neck, y: to + 3.6))
+                path.addLine(to: CGPoint(x: neck + 4.6, y: to))
                 path.closeSubpath()
             }
         }
@@ -145,37 +246,60 @@ nonisolated private struct ShuffleStrands: Shape {
     }
 }
 
-private struct ShuffleSpin: View, Animatable {
-    var turn: Double
+private struct ShuffleArrows: View {
+    let taps: Int
+    @State private var stretch = Stretch()
+    @State private var moving = false
 
-    nonisolated var animatableData: Double {
-        get { turn }
-        set { turn = newValue }
+    private final class Stretch {
+        var state = ShuffleStretch()
     }
 
-    var body: some View { ShuffleGlyph(swap: cos(.pi * turn)) }
+    var body: some View {
+        TimelineView(.animation(paused: !moving)) { frame in
+            ShuffleGlyph(pull: stretch.state.pull(at: frame.date))
+        }
+        .onChange(of: taps) {
+            stretch.state.tap()
+            moving = true
+        }
+        .task(id: taps) {
+            try? await Task.sleep(for: .seconds(ShuffleStretch.rest))
+            if !Task.isCancelled { moving = false }
+        }
+    }
+}
+
+private struct ShufflePillStyle: ButtonStyle {
+    let touch: WordFanTouch
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(.spring(duration: configuration.isPressed ? 0.12 : 0.2, bounce: 0), value: configuration.isPressed)
+            .frame(width: DeckKeys.shuffle.width, height: DeckKeys.shuffle.height)
+            .background(Theme.control, in: Capsule())
+            .modifier(FanHidden(touch: touch))
+            .contentShape(Capsule())
+    }
 }
 
 struct ShuffleKey: View {
     let touch: WordFanTouch
     let enabled: Bool
     let action: () -> Bool
-    @State private var turns = 0
+    @State private var shuffles = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button {
-            if action() { turns += 1 }
+            if action() { shuffles += 1 }
         } label: {
-            ShuffleSpin(turn: Double(turns))
-                .animation(reduceMotion ? nil : CardSwap.spring, value: turns)
+            ShuffleArrows(taps: reduceMotion ? 0 : shuffles)
                 .foregroundStyle(enabled ? Color.ink : Color.ink5)
-                .frame(width: DeckKeys.shuffle.width, height: DeckKeys.shuffle.height)
-                .background(Theme.control, in: Capsule())
-                .modifier(FanHidden(touch: touch))
-                .contentShape(Capsule())
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(ShufflePillStyle(touch: touch))
+        .sensoryFeedback(.impact(weight: .light), trigger: shuffles)
         .allowsHitTesting(enabled)
         .accessibilityLabel("Shuffle")
         .accessibilityHint("Jumps to a random word")
