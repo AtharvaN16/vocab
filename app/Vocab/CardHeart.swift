@@ -67,6 +67,9 @@ struct CardLightPool: View {
 
     private static let peak = 0.05
 
+    private static let rim = Gradient(stops: [.init(color: .white.opacity(0.08), location: 0),
+                                              .init(color: .white.opacity(0), location: 0.4)])
+
     private static let stops = falloff.map { Gradient.Stop(color: .white.opacity(peak * $0.strength), location: $0.at) }
 
     private var obscured: Bool { obscurity?.isOn ?? false }
@@ -89,11 +92,13 @@ struct CardLightPool: View {
             let len = max(hypot(cx, cy), 0.001)
             let from = UnitPoint(x: 0.5 + cx / len * 0.5, y: 0.5 + cy / len * 0.5)
             let to = UnitPoint(x: 0.5 - cx / len * 0.5, y: 0.5 - cy / len * 0.5)
-            Theme.cardShape.strokeBorder(
-                LinearGradient(stops: [.init(color: .white.opacity(0.08), location: 0),
-                                       .init(color: .white.opacity(0), location: 0.4)],
-                               startPoint: from, endPoint: to),
-                lineWidth: 1)
+            Canvas(rendersAsynchronously: true) { ctx, size in
+                ctx.stroke(Theme.cardShape.inset(by: 0.5).path(in: CGRect(origin: .zero, size: size)),
+                           with: .linearGradient(Self.rim,
+                                                 startPoint: CGPoint(x: from.x * size.width, y: from.y * size.height),
+                                                 endPoint: CGPoint(x: to.x * size.width, y: to.y * size.height)),
+                           lineWidth: 1)
+            }
         }
         .opacity(shown)
         .allowsHitTesting(false)
