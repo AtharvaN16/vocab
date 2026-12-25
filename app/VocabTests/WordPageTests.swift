@@ -149,4 +149,30 @@ import Testing
         track.fit(count: 4, pages: 1)
         #expect(track.page == 0)
     }
+
+    @Test func aFingerOnABouncingCardBringsItBack() {
+        let track = track(), first = CardTrack.Roll(section: 0, page: 0)
+        track.setReach(120, for: first)
+        track.roll(first).jump(to: 150)
+        track.catchRoll()
+        #expect(track.busy)
+        #expect(track.roll(first).goal == 120)
+        track.roll(first).jump(to: 60)
+        track.catchRoll()
+        #expect(track.roll(first).value == 60)
+    }
+
+    @Test func leavingInTheMiddleOfADragLeavesNothingHeld() {
+        let track = track()
+        track.turn(2)
+        track.grab(.across)
+        track.drag(-120)
+        track.jump(to: 1, page: track.page)
+        #expect(!track.busy)
+        #expect(track.across.value == 0)
+        #expect(track.section == 1)
+        #expect(track.page == 2)
+        track.letGo(-3000)
+        #expect(track.section == 1)
+    }
 }

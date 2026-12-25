@@ -62,10 +62,9 @@ nonisolated struct GlidePath {
 @MainActor
 final class FrameLink: NSObject {
     private var link: CADisplayLink?
-    private let tick: (CFTimeInterval) -> Void
-    var running: Bool { link != nil }
+    private let tick: (CFTimeInterval) -> Bool
 
-    init(_ tick: @escaping (CFTimeInterval) -> Void) { self.tick = tick }
+    init(_ tick: @escaping (CFTimeInterval) -> Bool) { self.tick = tick }
 
     func start() {
         guard link == nil else { return }
@@ -80,7 +79,9 @@ final class FrameLink: NSObject {
         link = nil
     }
 
-    @objc private func step(_ link: CADisplayLink) { tick(link.targetTimestamp) }
+    @objc private func step(_ link: CADisplayLink) {
+        if !tick(link.targetTimestamp) { stop() }
+    }
 }
 
 @MainActor @Observable
@@ -90,7 +91,10 @@ final class Glide {
     @ObservationIgnored private(set) var goal: CGFloat
     @ObservationIgnored private let grain: CGFloat
     @ObservationIgnored private var path: GlidePath
-    @ObservationIgnored private lazy var frames = FrameLink { [weak self] time in self?.step(time) }
+    @ObservationIgnored private lazy var frames = FrameLink { [weak self] time in
+        self?.step(time)
+        return self != nil
+    }
 
     init(_ x: CGFloat = 0, grain: CGFloat = 0.0005) {
         value = x

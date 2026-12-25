@@ -30,6 +30,7 @@ struct WordCards: View {
     @State private var movedAt: Double = 0
     @State private var ready = false
     @GestureState private var touching = false
+    @GestureState private var catching = false
 
     private enum Way { case across, down, close, idle }
 
@@ -71,7 +72,7 @@ struct WordCards: View {
             .contentShape(Rectangle())
             .gesture(swipe(tabsAt: box.height + Self.gap, in: geo), including: exclusive ? .all : .subviews)
             .simultaneousGesture(swipe(tabsAt: box.height + Self.gap, in: geo), including: exclusive ? .subviews : .all)
-            .simultaneousGesture(catcher, including: track.rolling ? .all : .none)
+            .simultaneousGesture(catcher, including: track.rolling || catching ? .all : .none)
             .onChange(of: geo.size.width, initial: true) { track.step = box.width + Self.gap }
         }
         .sensoryFeedback(.selection, trigger: track.page)
@@ -81,6 +82,8 @@ struct WordCards: View {
         .onChange(of: opening?.stage == .page, initial: true) { _, landed in
             if opening == nil || landed { ready = true }
         }
+        .onChange(of: track.rolling) { _, on in if !on { track.noteTop() } }
+        .onChange(of: catching) { _, now in if !now { track.endCatch() } }
         .onChange(of: touching) { _, now in
             guard !now else { return }
             Task { @MainActor in
@@ -93,13 +96,13 @@ struct WordCards: View {
             switch edge {
             case .leading: pick(track.section - 1)
             case .trailing: pick(track.section + 1)
-            case .top: track.turn(track.page - 1)
-            case .bottom: track.turn(track.page + 1)
+            case .top: if track.section == 0 { track.turn(track.page - 1) }
+            case .bottom: if track.section == 0 { track.turn(track.page + 1) }
             }
         }
     }
 
-    private var exclusive: Bool { opening != nil || !track.atTop }
+    private var exclusive: Bool { opening == nil && !track.atTop }
 
     private func fit() { track.fit(count: cards.count, pages: cards.first?.pages.count ?? 1) }
 
@@ -141,6 +144,7 @@ struct WordCards: View {
 
     private var catcher: some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($catching) { _, on, _ in on = true }
             .onChanged { _ in if track.rolling { track.catchRoll() } }
     }
 

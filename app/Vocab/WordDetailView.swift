@@ -83,6 +83,7 @@ struct WordDetailView: View {
     private var usesCards: Bool { style == .tabs && !editing }
     @State private var cardTrack = CardTrack()
     @State private var writingSense: UUID?
+    @State private var waitingSenses: [UUID] = []
     private let accent = Accent.ink
 
     enum AIState: Equatable { case idle, working, failed }
@@ -172,6 +173,10 @@ struct WordDetailView: View {
         }
         .onChange(of: currentID) { _, id in
             if id != landedInto { landedInto = nil }
+        }
+        .onChange(of: aiState(.usage)) { _, state in
+            guard state != .working, !waitingSenses.isEmpty else { return }
+            writeWithAI(.usage, slot: ExampleSlot(senseID: waitingSenses.removeFirst(), count: 2))
         }
         .sensoryFeedback(.success, trigger: savedCount)
         .sensoryFeedback(.error, trigger: failCount)
@@ -415,7 +420,9 @@ struct WordDetailView: View {
             ai = ai.filter { $0.value == .working }
             if style == .tabs {
                 if currentID == Chunk.usageID { currentID = Chunk.meaningID }
-                cardTrack.jump(to: position(in: chunks.filter { $0.id != Chunk.usageID }))
+                let meant = writingSense.flatMap { id in editList.senses.firstIndex { $0.id == id } }
+                cardTrack.jump(to: position(in: chunks.filter { $0.id != Chunk.usageID }), page: meant ?? cardTrack.page)
+                writingSense = nil
             }
         } else {
             snapshot = word.curate(tags: pageTags)
@@ -768,9 +775,10 @@ struct WordDetailView: View {
     }
 
     private func exampleState(_ sense: Int) -> AIState {
-        let state = aiState(.usage)
-        guard state != .idle, let slot = exampleSlot, let id = slot.senseID else { return state }
-        return editList.senses[safe: sense]?.id == id ? state : .idle
+        let state = aiState(.usage), mine = editList.senses[safe: sense]?.id
+        if let mine, waitingSenses.contains(mine) { return .working }
+        guard state != .idle, let id = exampleSlot?.senseID else { return state }
+        return mine == id ? state : .idle
     }
 
     private func steadyList() -> Curated {
@@ -779,7 +787,12 @@ struct WordDetailView: View {
     }
 
     private func writeExamples(for sense: Int) {
-        writeWithAI(.usage, slot: ExampleSlot(senseID: steadyList().senses[safe: sense]?.id, count: 2))
+        let id = steadyList().senses[safe: sense]?.id
+        if aiState(.usage) == .working, let id {
+            waitingSenses.append(id)
+        } else {
+            writeWithAI(.usage, slot: ExampleSlot(senseID: id, count: 2))
+        }
     }
 
     private func addOwn(_ target: AITarget, sense: Int? = nil) {
@@ -840,6 +853,7 @@ struct WordDetailView: View {
         if let english = Self.lookedUp(text) {
             let target = saved(in: .english)[english.lowercased()]
             Button {
+                guard !cardTrack.busy else { return }
                 if let target { return openWord = target }
                 stageKind = nil
                 stagePick = SearchPick(text: english)
