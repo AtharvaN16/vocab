@@ -333,6 +333,7 @@ struct CardFace: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cardShaded) private var shaded
     @Environment(\.cardInkLight) private var inkLight
+    @Environment(\.cardFacePart) private var part
 
     private static let space = "cardFace"
     private static let heartSize: CGFloat = 44
@@ -402,6 +403,7 @@ struct CardFace: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 14) {
                 wordTitle(text, scale: wordScale, factor: fitScale / wordScale)
+                    .opacity(part.title)
                 if let meaning, letteredMode {
                     Group {
                         if let fit, fit > 0 {
@@ -435,6 +437,7 @@ struct CardFace: View {
                         }
                     }
                     .modifier(HeartRoom(heartTop: word != nil || favorite || language.isForeign ? heartTop : nil))
+                    .opacity(part.meaning)
                     .onGeometryChange(for: CGFloat.self) { g in
                         (g.bounds(of: .named(Self.space))?.maxY ?? 0) - Self.heartFromFoot
                     } action: { y in
@@ -445,6 +448,7 @@ struct CardFace: View {
                         .font(.system(size: definitionSize, weight: .semibold))
                         .tracking(Theme.definitionTracking)
                         .foregroundStyle(.ink4)
+                        .opacity(part.meaning)
                 }
             }
             .frame(maxHeight: letteredMode ? .infinity : nil, alignment: .topLeading)
@@ -496,6 +500,7 @@ struct CardFace: View {
                         $0.opacity(shaded || inkLight ? 0 : 1)
                     }
                     .padding(Self.heartInset)
+                    .opacity(part.marks)
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))
                     .accessibilityLabel("Favorited")
             }
@@ -507,6 +512,7 @@ struct CardFace: View {
                         $0.opacity(shaded || inkLight ? 0 : 1)
                     }
                     .padding(Self.flagInset)
+                    .opacity(part.marks)
             }
         }
     }
@@ -737,6 +743,15 @@ struct CardTitle: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w in
                 if scale == nil, abs(w - width) > 0.5 { width = w }
             }
+    }
+
+    static func oneLineSize(for text: String, width: CGFloat) -> CGFloat? {
+        guard width > 0 else { return nil }
+        let s = scale(for: text, width: width)
+        let font = UIFont.systemFont(ofSize: Theme.cardWordSize, weight: Theme.titleUIWeight)
+        let attrs: [NSAttributedString.Key: Any] = [.font: font, .kern: Theme.wordTracking]
+        let whole = (text.capitalizedFirst as NSString).size(withAttributes: attrs).width
+        return whole * s <= width - 2 ? Theme.cardWordSize * s : nil
     }
 
     static func scale(for text: String, width: CGFloat) -> CGFloat {

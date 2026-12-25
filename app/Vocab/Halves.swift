@@ -136,9 +136,16 @@ struct Ramp: ViewModifier, Animatable {
     }
 }
 
-struct Healed<Content: View>: View, Animatable {
-    var heal: CGFloat
+struct Healed<Content: View>: View {
+    let halves: Halves
     @ViewBuilder let content: (CGFloat) -> Content
+
+    var body: some View { HealedPhase(heal: halves.heal, content: content) }
+}
+
+private struct HealedPhase<Content: View>: View, Animatable {
+    var heal: CGFloat
+    let content: (CGFloat) -> Content
 
     var animatableData: CGFloat {
         get { heal }
@@ -148,7 +155,16 @@ struct Healed<Content: View>: View, Animatable {
     var body: some View { content(heal) }
 }
 
-struct HealedModifier<Inner: ViewModifier>: ViewModifier, Animatable {
+struct HealedModifier<Inner: ViewModifier>: ViewModifier {
+    let halves: Halves
+    let inner: (CGFloat) -> Inner
+
+    func body(content: Content) -> some View {
+        content.modifier(HealedPhaseModifier(heal: halves.heal, inner: inner))
+    }
+}
+
+private struct HealedPhaseModifier<Inner: ViewModifier>: ViewModifier, Animatable {
     var heal: CGFloat
     let inner: (CGFloat) -> Inner
 
@@ -186,7 +202,7 @@ struct UpperArrival: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.modifier(HealedModifier(heal: halves.heal) {
+        content.modifier(HealedModifier(halves: halves) {
             SplitFade(split: split, heal: $0, blur: reduceMotion ? 0 : 4)
         })
     }
