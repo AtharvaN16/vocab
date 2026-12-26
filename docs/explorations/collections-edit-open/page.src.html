@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collections to Edit</title>
+<style>
+:root { color-scheme: dark; --fg: #e0e0e0; --dim: #969696; --line: rgba(127,127,127,.3); --control: #2e2e2e; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px; background: #0b0b0b; color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible { outline: 2px solid #8f8f8f; outline-offset: 3px; }
+.tg { font-size: 14px; font-weight: 500; color: var(--dim); background: none; border: 1px solid var(--line); border-radius: 999px; min-height: 36px; padding: 6px 13px; cursor: pointer; white-space: nowrap; }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.22); }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.lab { font-size: 13px; color: var(--dim); font-weight: 600; margin-bottom: 8px; display: flex; justify-content: space-between; }
+#time { font-variant-numeric: tabular-nums; }
+.row { display: flex; align-items: flex-start; gap: 10px; }
+#play { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; padding: 0; background: var(--control); cursor: pointer; } #play svg { display: block; }
+.rail { flex: 1; min-width: 0; } .rail input { display: block; width: 100%; height: 44px; margin: 0; accent-color: #e0e0e0; cursor: pointer; }
+#marks { position: relative; margin: -10px 8px 0; height: 24px; } #marks button { position: absolute; transform: translateX(-50%); font-size: 13px; line-height: 24px; color: var(--dim); background: none; border: 0; padding: 0 6px; cursor: pointer; }
+.panel { display: grid; gap: 22px; align-content: start; min-width: 0; }
+main { display: grid; gap: 28px 24px; margin: 0 auto; }
+#stage { display: contents; }
+figure { margin: 0; min-width: 0; }
+.pw { position: relative; width: 100%; overflow: hidden; }
+.cap { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 10px 4px 0; } button.cap { cursor: pointer; }
+.cap b { display: block; font-size: 16px; font-weight: 650; } .cap span { display: block; font-size: 14px; line-height: 1.4; color: var(--dim); margin-top: 2px; text-wrap: pretty; }
+.all { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: min(1320px, calc((100vh - 170px) * 1.33)); min-width: min(100%, 980px); }
+.all .pw { aspect-ratio: 375 / 540; border-radius: 22px; cursor: pointer; box-shadow: 0 0 0 1px #262626; } .all .pw .key { pointer-events: none; }
+.all .onlyOne { display: none; }
+.one { --w: min(375px, calc((100vh - 116px) * 375 / 812)); grid-template-columns: 260px var(--w) var(--w); justify-content: center; column-gap: clamp(20px, 3.4vw, 52px); }
+.one .pw { aspect-ratio: 375 / 812; border-radius: 12.3% / 5.7%; box-shadow: 0 0 0 1px #2a2a2a; }
+.one #names { display: grid; justify-items: start; }
+@media (max-width: 980px) { .all { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 620px; min-width: 0; } .all .panel { grid-column: 1 / -1; } }
+@media (max-width: 760px) { body { padding: 16px; } .one { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; } .one .panel { grid-column: 1 / -1; } .one #names { display: flex; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; overflow: hidden; isolation: isolate; transform-origin: 0 0; transform: scale(var(--k, 1)); background: rgb(15,15,15); user-select: none; -webkit-user-select: none; }
+.scr img { display: block; pointer-events: none; }
+.list, .layer { position: absolute; inset: 0; } .a { position: absolute; left: 0; top: 0; } .left { transform-origin: 0 50%; }
+.tile { position: absolute; left: 0; top: 0; width: 327px; } .plate { position: absolute; inset: 0; }
+.mini { position: absolute; left: 0; top: 0; width: 88px; height: 112.4px; } .dark { position: absolute; inset: 14px; border-radius: 5.2px; background: #000; opacity: 0; }
+.dash { position: absolute; left: 0; top: 0; height: 1px; background: repeating-linear-gradient(90deg, rgb(102,102,102) 0 3px, transparent 3px 6px); }
+.fade { position: absolute; left: 0; top: 0; width: 375px; height: 130px; z-index: 60; } .fade ~ * { z-index: 61; } .fade ~ img { position: absolute; }
+.low { position: absolute; left: 0; bottom: 0; width: 375px; height: 170px; transform: scaleY(-1); pointer-events: none; }
+.key { position: absolute; left: 303px; top: 50px; width: 48px; height: 48px; border: 0; padding: 0; border-radius: 50%; background: rgb(46,46,46); cursor: pointer; overflow: hidden; }
+.white { position: absolute; inset: 0; background: rgb(224,224,224); } .g { position: absolute; inset: 0; margin: auto; }
+.dot { position: absolute; left: 305px; top: 52px; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.3); opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<main class="all">
+  <div class="panel">
+    <div>
+      <div class="lab"><span>Timeline</span><output id="time">0.00 s</output></div>
+      <div class="row"><button id="play" aria-label="Pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor" aria-hidden="true"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="4" value="0" step="any" aria-label="Timeline"><div id="marks"></div></div></div>
+    </div>
+    <div class="seg" role="group" aria-label="Speed" data-k="speed"><button class="tg" data-v="1">1×</button><button class="tg" data-v="0.25">¼×</button><button class="tg" data-v="0.1">⅒×</button></div>
+    <div><div class="lab" id="l1">List before the tap</div><div class="seg" role="group" aria-labelledby="l1" data-k="from"><button class="tg" data-v="top">At the top</button><button class="tg" data-v="down">Scrolled down</button></div></div>
+    <div><div class="lab" id="l3">Languages you learn</div><div class="seg" role="group" aria-labelledby="l3" data-k="langs"><button class="tg" data-v="none">None</button><button class="tg" data-v="two">Two</button></div></div>
+    <div class="seg onlyOne" id="names" role="group" aria-label="Version"></div>
+    <button class="tg" id="back" hidden style="justify-self:start">Back to demo</button>
+    <div><button class="tg" id="moreBtn" aria-expanded="false" aria-controls="more">More</button><div id="more" hidden style="margin-top:14px"><div class="lab" id="l2">Reduce Motion</div><div class="seg" role="group" aria-labelledby="l2" data-k="calm"><button class="tg" data-v="off">Off</button><button class="tg" data-v="on">On</button></div></div></div>
+  </div>
+  <div id="stage"></div>
+</main>
+<script>
+const SRC = __IMG__;
+const SIZE = __SIZE__;
+__CODE__
+</script>
+</body>
+</html>
