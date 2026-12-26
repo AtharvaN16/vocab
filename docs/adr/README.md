@@ -52,3 +52,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0044 | [Lasting IDs: daily word list, collection IDs, forgotten places](0044-lasting-ids.md) | 13 |
 | 0045 | [Word page: the tab names move under a still tile](0045-tab-row-still-tile.md) | 14 |
 | 0046 | [Word page: one Related card, in colour, and words added on it](0046-related-words-card.md) | 20 |
+| 0047 | [Word page: the Generate light runs up the card and opens the text](0047-generate-light.md) | 23 |

@@ -25,6 +25,7 @@ struct WordCards: View {
     var onPlace: (CGRect) -> Void = { _ in }
     var pose: CardPose? = nil
     var keys: AnyView? = nil
+    var light: GenerateLight? = nil
     var onOutside: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -76,7 +77,7 @@ struct WordCards: View {
                 }
                 .modifier(StackPull(opening: opening))
                 CardTabs(titles: cards.map(\.title), marks: cards.map(\.mark), track: track, room: geo.size.width,
-                         onTouch: { opening?.finish() }, onPick: { pick($0) })
+                         onTouch: { touched() }, onPick: { pick($0) })
                     .offset(y: box.height + Self.gap)
                     .modifier(OpeningKeyFades(opening: opening))
                     .modifier(BehindEntry(on: pose != nil))
@@ -123,11 +124,16 @@ struct WordCards: View {
 
     private var exclusive: Bool { opening == nil && !track.atTop }
 
+    private func touched() {
+        opening?.finish()
+        light?.leave()
+    }
+
     private func fit() { track.fit(count: cards.count, pages: cards.first?.pages.count ?? 1) }
 
     private func pick(_ target: Int) {
         guard !track.busy, cards.indices.contains(target) else { return }
-        opening?.finish()
+        touched()
         track.pick(target)
     }
 
@@ -135,11 +141,12 @@ struct WordCards: View {
         let card = cards[i], on = i == track.section, turns = i == 0 && card.pages.count > 1, pose = on ? pose : nil
         return ZStack(alignment: .topLeading) {
             Theme.cardShape.fill(Theme.tabCard)
-                .shadow(color: .black.opacity(0.35), radius: 20, y: 10)
+                .modifier(LitShadow(light: light))
                 .modifier(OpeningLanded(opening: opening, on: on))
                 .gesture(TapGesture(), including: pose == nil ? .subviews : .all)
                 .frame(height: pose?.height ?? box.height)
                 .offset(y: pose?.top ?? 0)
+            LightOnEdge(light: light, index: i)
             ZStack(alignment: .topLeading) {
                 ForEach(card.pages.indices, id: \.self) { j in
                     CardPage(page: card.pages[j], roll: CardTrack.Roll(section: i, page: j), track: track, height: box.height,
@@ -153,6 +160,8 @@ struct WordCards: View {
             .modifier(OpeningBody(opening: opening, on: on))
         }
         .frame(width: box.width, height: box.height)
+        .coordinateSpace(.named(GenerateLight.card))
+        .modifier(LightLift(light: light, index: i))
         .modifier(CardShift(track: track, index: i))
         .offset(x: Self.margin)
         .allowsHitTesting(on)
@@ -201,6 +210,7 @@ struct WordCards: View {
 
     private func begin(across: CGFloat, down: CGFloat, onTabs: Bool) -> Way {
         guard !onTabs else { return .idle }
+        light?.leave()
         if abs(across) > abs(down) {
             opening?.finish()
             track.grab(.across)
@@ -364,6 +374,8 @@ private struct CardDots: View {
         }
         .offset(y: -height / 2)
         .opacity(1 - Self.ramp(1 - track.share(of: 0), 0.03, 0.3))
+        .opacity(count > 1 ? 1 : 0)
+        .animation(.strongEaseOut(0.3), value: count > 1)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

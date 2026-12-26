@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import Vocab
 
-@Suite struct RelatedListTests {
+@MainActor @Suite struct RelatedListTests {
     private func opposites(_ words: [String], typed: [String] = [], linked: [String] = []) -> [String] {
         RelatedList.shown(words, of: "gloomy", pinned: typed, linked: linked, limit: RelatedList.opposites, strict: true)
     }
