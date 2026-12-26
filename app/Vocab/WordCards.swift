@@ -23,6 +23,9 @@ struct WordCards: View {
     var onPull: ((CGFloat) -> Void)? = nil
     var onPullEnd: (CGFloat) -> Void = { _ in }
     var onPlace: (CGRect) -> Void = { _ in }
+    var pose: CardPose? = nil
+    var keys: AnyView? = nil
+    var onOutside: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var way: Way?
@@ -46,6 +49,7 @@ struct WordCards: View {
     static let textTrail: CGFloat = 6
     static let readingWidth: CGFloat = 256
     static let tileRoom: CGFloat = 291
+    private static let reach: CGFloat = 400
 
     var body: some View {
         GeometryReader { geo in
@@ -56,6 +60,11 @@ struct WordCards: View {
                     .frame(width: box.width, height: box.height)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onPlace($0) }
                     .offset(x: Self.margin)
+                Color.clear
+                    .contentShape(Rectangle().inset(by: -Self.reach))
+                    .onTapGesture(perform: onOutside)
+                    .allowsHitTesting(pose != nil)
+                    .accessibilityHidden(true)
                 ZStack(alignment: .topLeading) {
                     ForEach(cards.indices, id: \.self) { i in
                         if i == track.section || ready { layer(i, box) }
@@ -63,17 +72,25 @@ struct WordCards: View {
                     CardDots(track: track, count: cards.first?.pages.count ?? 0)
                         .offset(x: Self.margin + box.width + CardDots.lead, y: CardDots.middle * box.height)
                         .modifier(OpeningKeyFades(opening: opening))
+                        .modifier(BehindEntry(on: pose != nil))
                 }
                 .modifier(StackPull(opening: opening))
                 CardTabs(titles: cards.map(\.title), marks: cards.map(\.mark), track: track, room: geo.size.width,
                          onTouch: { opening?.finish() }, onPick: { pick($0) })
                     .offset(y: box.height + Self.gap)
                     .modifier(OpeningKeyFades(opening: opening))
+                    .modifier(BehindEntry(on: pose != nil))
+                if let keys {
+                    keys
+                        .modifier(KeysPose(on: pose != nil))
+                        .frame(width: box.width)
+                        .offset(x: Self.margin, y: (pose?.top ?? 0) + (pose?.height ?? box.height) + EntryKeys.gap)
+                }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
-            .contentShape(Rectangle())
-            .gesture(swipe(tabsAt: box.height + Self.gap, in: geo), including: exclusive ? .all : .subviews)
-            .simultaneousGesture(swipe(tabsAt: box.height + Self.gap, in: geo), including: exclusive ? .subviews : .all)
+            .contentShape(Rectangle().inset(by: pose == nil ? 0 : -Self.reach))
+            .gesture(swipe(tabsAt: box.height + Self.gap, in: geo), including: pose == nil && exclusive ? .all : .subviews)
+            .simultaneousGesture(swipe(tabsAt: box.height + Self.gap, in: geo), including: pose == nil && !exclusive ? .all : .subviews)
             .simultaneousGesture(catcher, including: track.rolling || catching ? .all : .none)
             .onChange(of: geo.size.width, initial: true) { track.step = box.width + Self.gap }
         }
@@ -115,14 +132,18 @@ struct WordCards: View {
     }
 
     private func layer(_ i: Int, _ box: CGSize) -> some View {
-        let card = cards[i], on = i == track.section, turns = i == 0 && card.pages.count > 1
+        let card = cards[i], on = i == track.section, turns = i == 0 && card.pages.count > 1, pose = on ? pose : nil
         return ZStack(alignment: .topLeading) {
             Theme.cardShape.fill(Theme.tabCard)
                 .shadow(color: .black.opacity(0.35), radius: 20, y: 10)
                 .modifier(OpeningLanded(opening: opening, on: on))
+                .gesture(TapGesture(), including: pose == nil ? .subviews : .all)
+                .frame(height: pose?.height ?? box.height)
+                .offset(y: pose?.top ?? 0)
             ZStack(alignment: .topLeading) {
                 ForEach(card.pages.indices, id: \.self) { j in
-                    CardPage(page: card.pages[j], roll: CardTrack.Roll(section: i, page: j), track: track, height: box.height)
+                    CardPage(page: card.pages[j], roll: CardTrack.Roll(section: i, page: j), track: track, height: box.height,
+                             pose: pose)
                         .allowsHitTesting(i > 0 || j == track.page)
                         .accessibilityElement(children: .contain)
                         .accessibilityLabel(turns ? "\(card.title) \(j + 1) of \(card.pages.count)" : card.title)
@@ -202,6 +223,20 @@ struct WordCards: View {
     }
 }
 
+private struct KeysPose: ViewModifier {
+    let on: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(on ? 1 : 0)
+            .offset(y: on || reduceMotion ? 0 : -8)
+            .allowsHitTesting(on)
+            .accessibilityHidden(!on)
+            .animation(on ? .strongEaseOut(0.2).delay(0.12) : .strongEaseOut(0.16), value: on)
+    }
+}
+
 private struct CardShift: ViewModifier {
     let track: CardTrack
     let index: Int
@@ -222,6 +257,7 @@ private struct CardPage: View {
     let roll: CardTrack.Roll
     let track: CardTrack
     let height: CGFloat
+    let pose: CardPose?
     @State private var tall: CGFloat = 0
 
     private var reach: CGFloat { max(0, (tall - height).rounded()) }
@@ -229,7 +265,8 @@ private struct CardPage: View {
     var body: some View {
         Color.clear
             .overlay(alignment: .top) {
-                RollLayout(least: height - page.padTop - page.padBottom) {
+                RollLayout(least: height - page.padTop - page.padBottom,
+                           tops: pose.map { $0.groups.map { $0.map { $0 - page.padTop + track.roll(roll).value } } } ?? []) {
                     page.top.modifier(PagePose(track: track, roll: roll, far: 76))
                     if let foot = page.foot { foot.modifier(PagePose(track: track, roll: roll, far: 48)) }
                 }
@@ -241,13 +278,14 @@ private struct CardPage: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
                 .modifier(RollOffset(glide: track.roll(roll)))
             }
-            .modifier(RollFade(glide: track.roll(roll), reach: reach))
+            .modifier(RollFade(glide: track.roll(roll), reach: reach, height: height, pose: pose))
             .onChange(of: reach, initial: true) { track.setReach(reach, for: roll) }
     }
 }
 
 private struct RollLayout: Layout {
     let least: CGFloat
+    let tops: [CGFloat?]
     static let gap: CGFloat = 36
 
     private func heights(_ width: CGFloat?, _ subviews: Subviews) -> [CGFloat] {
@@ -261,10 +299,11 @@ private struct RollLayout: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let size = ProposedViewSize(width: bounds.width, height: nil)
-        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: size)
-        if subviews.count > 1 {
-            subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.maxY), anchor: .bottomLeading, proposal: size)
+        let size = ProposedViewSize(width: bounds.width, height: nil), all = heights(bounds.width, subviews)
+        for i in subviews.indices {
+            let rest = i == 0 ? 0 : bounds.height - all[i]
+            subviews[i].place(at: CGPoint(x: bounds.minX, y: bounds.minY + (tops.indices.contains(i) ? tops[i] ?? rest : rest)),
+                              anchor: .topLeading, proposal: size)
         }
     }
 }
@@ -278,9 +317,12 @@ private struct RollOffset: ViewModifier {
 private struct RollFade: ViewModifier {
     let glide: Glide
     let reach: CGFloat
+    let height: CGFloat
+    let pose: CardPose?
 
     func body(content: Content) -> some View {
-        content.modifier(CardFade(above: max(0, glide.value), below: max(0, reach - glide.value), footer: 0))
+        content.modifier(CardFade(above: pose?.above ?? max(0, glide.value), below: pose?.below ?? max(0, reach - glide.value),
+                                  footer: 0, top: pose?.top ?? 0, height: pose?.height ?? height))
     }
 }
 

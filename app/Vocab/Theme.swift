@@ -14,7 +14,6 @@ enum Theme {
     nonisolated static let tileLiftedGrey: CGFloat = 0.267
     static let tabCard = grey(tabCardGrey)
     nonisolated static let tile = grey(tileGrey)
-    static let tileFill = grey(0.36)
     static let card = grey(cardGrey)
     static let control = grey(controlGrey)
     static let keyWell = grey(0.80)
@@ -91,6 +90,7 @@ enum Theme {
     static let detailLabelFont = Font.system(size: 26, weight: .semibold)
     static let detailDefinitionFont = Font.system(size: 22, weight: .medium)
     static let sheetSmallFont = Font.system(size: 18, weight: .medium)
+    static let sheetLabelFont = Font.system(size: 18, weight: .bold)
     static let exampleLatinFont = Font.system(size: 17)
     static let sheetMeaningFont = Font.system(size: 28, weight: .semibold)
     static let sheetMeaningSize: CGFloat = 28
@@ -166,6 +166,27 @@ nonisolated private func blend(_ a: UInt32, _ b: UInt32, _ t: Double) -> UInt32 
 nonisolated private func hex(_ v: UInt32) -> UIColor {
     UIColor(red: CGFloat(v >> 16 & 0xFF) / 255, green: CGFloat(v >> 8 & 0xFF) / 255,
             blue: CGFloat(v & 0xFF) / 255, alpha: 1)
+}
+
+nonisolated struct WordTone: Equatable {
+    let on: UInt32
+    let onInk: UInt32
+    let off: UInt32
+    let offInk: UInt32
+
+    static let similar = WordTone(on: 0x2E405D, onInk: 0xF5C6A4, off: 0x2A313C, offInk: 0xC29C80)
+    static let opposite = WordTone(on: 0x6D4030, onInk: 0xF4E1CC, off: 0x3D2C25, offInk: 0xB5A18A)
+    static let root = WordTone(on: 0x5B4B28, onInk: 0xEFDDA9, off: 0x363023, offInk: 0xB2A47A)
+
+    private static let typed: UInt32 = 0xE0E0E0
+
+    var deep: Color { Color(uiColor: hex(on)) }
+    var dim: Color { Color(uiColor: hex(off)) }
+    var quietInk: UIColor { hex(offInk) }
+
+    func ink(_ kept: CGFloat, fresh: CGFloat = 0) -> Color {
+        Color(uiColor: hex(blend(blend(offInk, onInk, kept), Self.typed, fresh)))
+    }
 }
 
 enum CollectionColor: String, CaseIterable, Identifiable {

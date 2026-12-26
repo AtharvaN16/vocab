@@ -36,6 +36,20 @@ extension WordDetails {
     }
 }
 
+nonisolated enum RelatedList {
+    static let opposites = 4
+
+    static func shown(_ words: [String], of word: String, pinned: [String], linked: [String], limit: Int,
+                      strict: Bool) -> [String] {
+        let own = word.lowercased(), pinned = Set(pinned.map { $0.lowercased() }), linked = Set(linked.map { $0.lowercased() })
+        let plain = words.map { $0.lowercased() }.filter { $0 != own && !pinned.contains($0) }
+        let ranked = strict ? plain.filter(linked.contains) + plain.filter { !linked.contains($0) } : plain
+        var kept = Set(ranked.prefix(limit)).union(pinned)
+        if !strict { kept.formUnion(linked) }
+        return words.filter { $0.lowercased() != own && kept.contains($0.lowercased()) }
+    }
+}
+
 nonisolated struct SenseTag: Codable, Hashable {
     var words: Set<String>
     var labels: [String]
@@ -58,6 +72,18 @@ extension WordDetails {
         d.synonyms = own(synonyms) { $0.synonyms }
         d.antonyms = own(antonyms) { $0.antonyms }
         return d
+    }
+
+    mutating func keep(_ words: [String], asOpposites opposite: Bool) {
+        var mine = userAdded ?? []
+        for w in words {
+            let key = w.lowercased()
+            if !(opposite ? antonyms : synonyms).contains(where: { $0.lowercased() == key }) {
+                if opposite { antonyms.append(w) } else { synonyms.append(w) }
+            }
+            if !mine.contains(key) { mine.append(key) }
+        }
+        userAdded = mine
     }
 
     func keepingOwn(of old: WordDetails?) -> WordDetails {

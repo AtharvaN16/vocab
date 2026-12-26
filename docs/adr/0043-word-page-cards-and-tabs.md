@@ -17,8 +17,8 @@ The user designed this page in the language of their Sudoku app (`docs/explorati
 - **The definition and its examples are at most 256 pt wide,** so they share one right edge (2026-12-26; before that they took the card's full text width, 285 pt on a 375 pt screen). At 28 pt this breaks most lines where the deck card does (263 pt at 30 pt), so the text rarely wraps anew when the page opens. The origin text keeps the full width.
 - **Dots for the definitions stand outside the card on the right,** because definitions move up and down. They leave early in a sideways swipe.
 - **Page, card and tile have their own greys** (`tabPageGrey`, `tabCardGrey`, `tileGrey`), the steps of the Sudoku sheet.
-- **Up to eight synonyms and eight antonyms show,** not four as on the older pages, because the card has the room.
-- **Foreign words use the same page** with Translation, Synonyms and Antonyms.
+- **Up to eight synonyms show,** not four as on the older pages, because the card has the room. Since 2026-12-26 synonyms and antonyms share the Related card, with at most four opposites ([0046](0046-related-words-card.md)).
+- **Foreign words use the same page** with Translation and Related.
 
 ### Movement
 
@@ -32,11 +32,11 @@ The user designed this page in the language of their Sudoku app (`docs/explorati
 ### Word tiles
 
 - **A related word is a tile,** 40 pt high with 13 pt corners and a 15 pt word (48, 16 and 17 until 2026-12-26), with 4 pt of extra touch area on every side so the target stays 48 pt high: dim with a plus when it is new, bright when saved. A quick tap looks a new word up and opens a saved one.
-- **Hold to add fills the tile with grey from left to right** (1 s); then the plus folds away, the word moves to the middle, and the width stays. The user chose this over the orange ring and green tick, which stay on the older pages.
+- **Hold to add fills the tile from left to right** (1 s, grey at first, the deep tone of its group since [0046](0046-related-words-card.md)); then the plus folds away, the word moves to the middle, and the width stays. The user chose this over the orange ring and green tick, which stay on the older pages.
 
 ### Origin
 
-- **The origin text is 22 pt semibold** (28 pt, like the definition, until 2026-12-26). The language tile inside it follows the same ratio: 26 pt high, flag 20 pt, name 19 pt, lines 32 pt apart so two tiles above each other keep 6 pt. "Same root" is 18 pt, the style of the examples.
+- **The origin text is 22 pt semibold** (28 pt, like the definition, until 2026-12-26). The language tile inside it follows the same ratio: 26 pt high, flag 20 pt, name 19 pt, lines 32 pt apart so two tiles above each other keep 6 pt. "Same root" is 18 pt, bold since [0046](0046-related-words-card.md).
 - **A root language is a tile inside the sentence: round flag and name in one shape.** It is a label, not a button. A name counts only next to its root ("from Latin", "Greek *ephēmeros*"), and only its first mention. A language without a flag of its own stays plain text; plain "English" never gets a tile.
 - **Latin has the Vatican flag.** Stand-ins: England for Old and Middle English, India for Sanskrit, Greece for Ancient Greek.
 - **The text keeps an almost empty image where the tile goes, and `RootTiles` draws the tile there.** A 32 pt image in the text, even with a baseline offset, made its line 6 pt taller than the others.

@@ -44,7 +44,7 @@ The user wants to revise vocabulary in French, Korean and Spanish (2026-12-23/24
 Approved by the user on 2026-12-24. It replaces the page with all meanings on it: that was the page of an English word, filled with lists of English words.
 
 - **A saved word means only the English word that was typed.** "light" gives 빛 with "Light", on the card and on the page. The dictionary's lists stay in the saved senses, for Ask AI (`Word.facts`). When the foreign word was typed, or a synonym was opened, the first word of its own first meaning is used (`Gloss.label`).
-- **The page has four sections: Translation, Examples, Synonyms, Antonyms.** No Origin (the user: few people care about it here).
+- **The page has four sections: Translation, Examples, Synonyms, Antonyms** (the last two share the Related card since [0046](0046-related-words-card.md)). No Origin (the user: few people care about it here).
 - **A tap on the translation opens the English word.** It opens the card of the search, or the word's own page when it is saved. It has the underline of the root-word link. This does not link the two words as synonyms.
 - **An example has the sentence, its Latin letters (Korean) and its English translation.** The sentence and the translation have the same size (18 pt on the word page since 2026-12-26, before that 22 pt), the Latin letters are small (17 pt). They come from `parsedExamples` in the dictionary's answer and are saved with the example (`ExampleLines`).
 - **Examples come only from the meaning that was asked for,** at most three, and those with a translation win. When that meaning has none, the section is empty and says so. An example of another meaning would teach the wrong thing.

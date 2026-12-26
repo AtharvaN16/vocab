@@ -4,11 +4,13 @@ struct WordTile: View {
     enum Standing { case new, adding, saved }
 
     let text: String
+    let tone: WordTone
     let standing: Standing
     let onAdd: () -> Void
     let onFolded: () -> Void
     let onTap: () -> Void
 
+    @State private var fresh: CGFloat
     @State private var roomy: Bool
     @State private var fill: CGFloat = 0
     @State private var kept: CGFloat
@@ -25,16 +27,18 @@ struct WordTile: View {
     private static let hold = 1.0
     private static let tapGrace = 0.15
     private static let tapLimit = 0.3
-    private static let pad: CGFloat = 12
-    private static let plusRoom: CGFloat = 31
+    static let pad: CGFloat = 12
+    static let plusRoom: CGFloat = 31
 
-    init(text: String, standing: Standing, onAdd: @escaping () -> Void, onFolded: @escaping () -> Void,
-         onTap: @escaping () -> Void) {
+    init(text: String, tone: WordTone, standing: Standing, fresh: Bool = false, onAdd: @escaping () -> Void,
+         onFolded: @escaping () -> Void, onTap: @escaping () -> Void) {
         self.text = text
+        self.tone = tone
         self.standing = standing
         self.onAdd = onAdd
         self.onFolded = onFolded
         self.onTap = onTap
+        _fresh = State(initialValue: fresh ? 1 : 0)
         _roomy = State(initialValue: standing == .new)
         _kept = State(initialValue: standing == .new ? 0 : 1)
     }
@@ -44,8 +48,8 @@ struct WordTile: View {
     var body: some View {
         let lead = roomy ? Self.plusRoom : Self.pad
         let label = min(Self.measure(text), WordCards.tileRoom - lead - Self.pad)
-        Face(text: text, label: label, lead: lead, width: lead + label + Self.pad, roomy: roomy, calm: reduceMotion,
-             fill: fill, kept: kept)
+        Face(text: text, tone: tone, label: label, lead: lead, width: lead + label + Self.pad, roomy: roomy, calm: reduceMotion,
+             fill: fill, kept: kept, fresh: fresh)
             .contentShape(Rectangle().inset(by: -Self.reach))
             .scaleEffect(pressing ? 0.97 : 1)
             .animation(.spring(duration: pressing ? 0.12 : 0.2, bounce: 0), value: pressing)
@@ -57,6 +61,7 @@ struct WordTile: View {
                 if open { complete() }
             } onPressingChanged: { press($0) }
             .onChange(of: standing) { was, now in changed(was, now) }
+            .onAppear { withAnimation(.strongEaseOut(0.2)) { fresh = 0 } }
             .onDisappear {
                 holdStart?.cancel()
                 if pressing { FillHaptics.shared.stop() }
@@ -125,12 +130,17 @@ struct WordTile: View {
         }
     }
 
+    static func newWidth(_ text: String) -> CGFloat {
+        plusRoom + min(measure(text), WordCards.tileRoom - plusRoom - pad) + pad
+    }
+
     private static func measure(_ text: String) -> CGFloat {
         ceil((text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: textSize, weight: .semibold)]).width) + 1
     }
 
     private struct Face: View, Animatable {
         let text: String
+        let tone: WordTone
         let label: CGFloat
         let lead: CGFloat
         let width: CGFloat
@@ -138,29 +148,25 @@ struct WordTile: View {
         let calm: Bool
         var fill: CGFloat
         var kept: CGFloat
+        var fresh: CGFloat
 
-        nonisolated var animatableData: AnimatablePair<CGFloat, CGFloat> {
-            get { AnimatablePair(fill, kept) }
-            set { fill = newValue.first; kept = newValue.second }
+        nonisolated var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
+            get { AnimatablePair(AnimatablePair(fill, kept), fresh) }
+            set { fill = newValue.first.first; kept = newValue.first.second; fresh = newValue.second }
         }
 
-        private static let bright: CGFloat = 0.88
-        private static let dim: CGFloat = 0.56
         private static let soft: CGFloat = 3
 
         var body: some View {
             let full = fill > 0.999, running = fill > 0.001 && !full
             let edge = OpeningCurve.mix(-Self.soft, width + Self.soft, fill)
             ZStack(alignment: .leading) {
-                Theme.tile
-                if roomy {
-                    Theme.tileFill
-                        .frame(width: max(0, width * fill))
-                        .opacity(fill > 0.001 ? 1 - kept : 0)
-                }
-                content(full ? Self.bright : OpeningCurve.mix(Self.dim, Self.bright, kept))
+                tone.dim
+                tone.deep.opacity(kept)
+                if roomy { tone.deep.frame(width: max(0, width * fill)) }
+                content(tone.ink(full ? 1 : kept, fresh: fresh))
                 if running {
-                    content(Self.bright)
+                    content(tone.ink(1))
                         .mask(alignment: .leading) {
                             HStack(spacing: 0) {
                                 Color.black.frame(width: max(0, edge - Self.soft))
@@ -174,16 +180,14 @@ struct WordTile: View {
             .clipShape(WordTile.shape)
         }
 
-        private func content(_ grey: CGFloat) -> some View {
+        private func content(_ ink: Color) -> some View {
             ZStack(alignment: .leading) {
                 if roomy {
-                    MorphGlyph(lines: .plus)
-                        .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                        .frame(width: 9.6, height: 9.6)
+                    TilePlus()
                         .scaleEffect(calm ? 1 : OpeningCurve.mix(1, 0.4, kept))
                         .blur(radius: calm || kept < 0.01 ? 0 : 2 * kept)
                         .opacity(1 - kept)
-                        .offset(x: 13.3)
+                        .offset(x: TilePlus.lead)
                 }
                 Text(text)
                     .font(.system(size: WordTile.textSize, weight: .semibold))
@@ -192,8 +196,18 @@ struct WordTile: View {
                     .frame(width: label, alignment: .leading)
                     .offset(x: roomy ? lead - (lead - WordTile.pad) / 2 * kept : lead)
             }
-            .foregroundStyle(Theme.grey(grey))
+            .foregroundStyle(ink)
         }
+    }
+}
+
+struct TilePlus: View {
+    static let lead: CGFloat = 13.3
+
+    var body: some View {
+        MorphGlyph(lines: .plus)
+            .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            .frame(width: 9.6, height: 9.6)
     }
 }
 
