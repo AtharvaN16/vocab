@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page: antonyms and colour</title>
+<style>
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0c0c0c; } html { background: #0c0c0c; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 280px auto auto; grid-template-areas: "panel phone grid"; gap: 48px; justify-content: center; align-items: center; padding: 20px 24px; }
+/*alone*/main { min-height: 100vh; }/*end*/
+.panel { grid-area: panel; display: grid; gap: 28px; min-width: 0; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 3px; }
+.seg { display: flex; gap: 6px; } .seg button { font: inherit; border: 0; background: var(--secondary); color: var(--foreground); cursor: pointer; flex: 1; font-size: 14px; font-weight: 600; height: 40px; border-radius: 14px; white-space: nowrap; padding: 0 12px; }
+.seg button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+.lab { font-size: 13px; font-weight: 600; color: var(--muted-foreground); margin: 0 0 8px; }
+.scrub { display: grid; gap: 4px; } .row { display: flex; align-items: center; gap: 12px; }
+#play { width: 44px; height: 44px; flex: none; border: 0; padding: 0; border-radius: 50%; background: var(--secondary); color: var(--foreground); cursor: pointer; }
+.rail { position: relative; flex: 1; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--foreground); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; } #marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--muted-foreground); }
+#now { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.plain { font: inherit; font-size: 14px; color: var(--muted-foreground); background: none; border: 0; padding: 12px 0; cursor: pointer; } #more { display: grid; gap: 8px; } #more[hidden] { display: none; }
+#note { font-size: 15px; line-height: 22px; min-height: 264px; } #note h1 { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -.3px; margin: 0 0 8px; } #note p, #note dd { margin: 0; text-wrap: pretty; opacity: .86; } #note dl { margin: 18px 0 0; display: grid; gap: 12px; } #note dt { font-size: 13px; font-weight: 600; color: var(--muted-foreground); }
+.pw { grid-area: phone; position: relative; width: calc(375px * var(--k, 1)); height: calc(812px * var(--k, 1)); } .pw .scr { transform: scale(var(--k, 1)); }
+.grid { grid-area: grid; display: grid; grid-template-columns: repeat(2, auto); gap: 16px 18px; }
+.pick { font: inherit; border: 0; padding: 0; background: none; color: var(--muted-foreground); cursor: pointer; display: grid; gap: 8px; justify-items: center; font-size: 14px; font-weight: 600; line-height: 20px; }
+.pick .sm { position: relative; display: block; overflow: hidden; width: calc(351px * var(--s, .5)); height: calc(578px * var(--s, .5)); border-radius: calc(40px * var(--s, .5)); isolation: isolate; }
+.pick .scr { transform: scale(var(--s, .5)) translate(-12px, -208px); pointer-events: none; border-radius: 0; box-shadow: none; }
+.pick[aria-pressed="true"] { color: var(--foreground); } .pick[aria-pressed="true"] .sm { outline: 2px solid var(--foreground); outline-offset: 3px; }
+@media (max-width: 1119px) { main { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "grid grid" "panel phone"; gap: 28px 40px; justify-content: stretch; min-height: 0; padding: 8px 0; } .grid { grid-template-columns: repeat(6, auto); gap: 12px; justify-content: space-between; justify-self: stretch; padding: 4px; } .pick { font-size: 12px; line-height: 16px; } }
+@media (max-width: 639px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "grid" "phone" "panel"; justify-items: center; } .grid { grid-template-columns: repeat(3, auto); } .panel { width: 100%; } }
+
+.scr { --page: #191919; --plate: #262626; --tile: #333; --ink: #e0e0e0; --ink2: #bdbdbd; --ink3: #8f8f8f; --ink4: #666; position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; transform-origin: 0 0; background: var(--page); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; touch-action: none; color: var(--ink); text-align: left; font-weight: 400; cursor: default; }
+.a { position: absolute; left: 0; top: 0; }
+.status { width: 375px; height: 44px; background: center / 100% no-repeat; opacity: .92; }
+.g { display: block; background: currentColor; -webkit-mask: var(--m) center / 100% no-repeat; mask: var(--m) center / 100% no-repeat; }
+.key { position: absolute; top: 52px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--tile); color: var(--ink); }
+.word { font-size: 40px; font-weight: 800; letter-spacing: -1px; line-height: 48px; white-space: nowrap; display: flex; gap: 12px; } .word .g { color: var(--ink3); margin-top: 4px; }
+.plate { width: 327px; height: 470px; border-radius: 28px; background: var(--plate); box-shadow: 0 10px 20px rgba(0,0,0,.3); }
+.body { width: 327px; height: 470px; border-radius: 28px; overflow: hidden; }
+.top { position: absolute; left: 24px; } .d { top: 28px; width: 256px; text-wrap: pretty; color: var(--ink2); font-size: 28px; font-weight: 600; letter-spacing: -.3px; line-height: 36px; }
+.o { top: 28px; width: 285px; text-wrap: pretty; color: var(--ink2); font-size: 22px; font-weight: 600; letter-spacing: -.3px; line-height: 32px; } .o.none { color: var(--ink4); font-weight: 500; line-height: 27px; top: 31px; } .none u { color: #a6a6a6; text-decoration: underline dashed #424242 1.5px; text-underline-offset: 4px; }
+.root { display: inline-flex; align-items: center; gap: 5px; height: 26px; margin: -3px 0; padding: 0 8px 0 3px; border-radius: 13px; background: var(--tile); color: var(--ink); white-space: nowrap; font-size: 19px; vertical-align: baseline; } .root b { font-weight: inherit; line-height: 26px; align-self: baseline; } .root svg { width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 1.3px #fff; transform: scale(.9); }
+.foot { position: absolute; left: 24px; } .foot.ex { width: 256px; bottom: 30px; } .foot.w { width: 291px; bottom: 36px; }
+.say { font-size: 18px; font-weight: 500; letter-spacing: -.3px; line-height: 22px; color: var(--soft, var(--ink3)); } .ex .say { font-style: italic; } .ex .say + .say { margin-top: 20px; } .say b { font-weight: inherit; color: var(--lit, var(--ink)); } .cap { display: flex; align-items: center; gap: 7px; margin-bottom: 12px; } .cap svg { width: 16px; height: 16px; }
+.block { left: 8px !important; width: 311px !important; bottom: 8px !important; border-radius: 20px; background: var(--deep); padding: 20px 4px 20px 16px; } .block.ex { padding: 18px 16px 18px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; width: 291px; }
+.chip { position: relative; height: 40px; border-radius: 13px; overflow: hidden; font-size: 15px; font-weight: 600; line-height: 40px; white-space: nowrap; } .chip > div { padding: 0 12px; height: 40px; } .chip.new > div { padding-left: 31px; } .chip .hi { background: var(--on, var(--tile)); color: var(--onInk, var(--ink)); }
+.chip.new .lo { background: var(--off, var(--tile)); color: var(--offInk, var(--ink3)); } .chip.new .hi { position: absolute; inset: 0; } .chip span { display: inline-block; } .chip svg { position: absolute; left: 6px; top: 8px; width: 24px; height: 24px; }
+.dots i { display: block; width: 6px; height: 6px; border-radius: 50%; } .dots i + i { margin-top: 10px; }
+.tabs { top: 714px; width: 375px; height: 48px; } .layer { position: absolute; inset: 0; pointer-events: none; }
+.tab { position: absolute; left: 0; top: 0; height: 48px; } .tab svg, .cap svg { flex: none; overflow: visible; } .tab .in { display: flex; align-items: center; gap: 9px; height: 48px; transform-origin: 0 50%; font-size: 19px; font-weight: 600; letter-spacing: -.1px; white-space: nowrap; width: max-content; }
+.slab { height: 48px; border-radius: 16px; background: var(--tile); }
+.finger { width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.26); pointer-events: none; z-index: 9; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<main>
+  <div class="panel">
+    <div class="scrub">
+      <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div id="now"><span id="at"></span><output id="time"></output></div>
+    </div>
+    <div><p class="lab">Antonyms</p><div class="seg" data-k="w"></div></div>
+    <div id="note" aria-live="polite"></div>
+    <div><button class="plain" id="moreBtn" aria-expanded="false">More</button><div id="more" hidden><div class="seg" data-k="speed"></div><div class="seg" data-k="calm"></div></div></div>
+  </div>
+  <div class="pw" id="live"></div>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+const IMG = __IMG__, LATIN = __LATIN__;
+const $ = i => document.getElementById(i), css = document.documentElement.style, q = new URLSearchParams(location.search), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const opt = { c: q.get('c') || 'saved', w: q.get('w') || 'yes', speed: q.get('speed') || '1', calm: still ? 'on' : 'off' };
+
+/* ---- the versions: today, the new layout in grey, then four uses of colour on it ---- */
+const CON = [
+  ['today', 'Today', 'Four tabs. Antonyms have a tab of their own.', 'Every section has its name in the row.', 'Many words have no antonym. Then the tab opens on an empty note.'],
+  ['grey', 'Three tabs', 'Antonyms stand at the bottom of the Synonyms card, like “Same root” on Origin.', 'No empty tab, and Origin is one step closer.', 'No tab names them, so they are easier to miss.'],
+  ['marks', 'Marks', 'Only the small mark gets the colour of its section.', 'The smallest change. These are your own section colours.', 'Easy to overlook.'],
+  ['saved', 'Saved words', 'A word gets its colour when you save it.', 'The page fills with colour as you learn. Hold “Buoyant” or “Chatty” to see it.', 'If nothing is saved, the page stays grey.'],
+  ['kinds', 'Green and wine', 'Synonyms are green, antonyms are wine red. Saved words are brighter.', 'You see which words are opposites before you read the label.', 'Green and red also mean right and wrong in the quiz.'],
+  ['foot', 'Lower part', 'The main part stays grey. The extra part is one block of colour.', 'All three tabs work the same way: first the answer, then the extra.', 'The colour pulls your eye to the less important part.'],
+];
+const WORDS = {
+  yes: { name: 'Sanguine', hold: 'Buoyant', defs: [['Cheerfully hopeful, even when things look bad.', 'She stayed *sanguine* all through the trial.', 'He took a *sanguine* view of his debts.'], ['Of a deep blood red.', 'A *sanguine* light filled the hall at dusk.', 'The flag was a *sanguine* red, stitched with gold.'], ['Flushed with health; ruddy.', 'His *sanguine* face shone in the cold.']],
+    syn: [['Hopeful', 1], ['Buoyant'], ['Optimistic'], ['Assured'], ['Ruddy', 1], ['Florid'], ['Rosy'], ['Confident', 1]], ant: [['Despondent'], ['Gloomy', 1], ['Pallid'], ['Wan']], ori: 'sanguis, blood, which was once thought to make people cheerful.', rel: [['Sangfroid', 1], ['Sangria'], ['Consanguinity']] },
+  no: { name: 'Garrulous', hold: 'Chatty', defs: [['Talks far too much, mostly about small things.', 'A *garrulous* neighbour kept her at the gate for an hour.', 'Two glasses of wine made him *garrulous*.'], ['Wordy and rambling.', 'His *garrulous* letters ran to forty pages.']],
+    syn: [['Loquacious', 1], ['Chatty'], ['Talkative'], ['Voluble'], ['Wordy'], ['Rambling', 1], ['Bombastic']], ant: [], ori: 'garrulus, talkative, from garrire, to chatter.', rel: [['Garrulity'], ['Garrulousness']] },
+};
+const NAME = { def: 'Definition', syn: 'Synonyms', ant: 'Antonyms', ori: 'Origin' }, TABS = c => c === 'today' ? ['def', 'syn', 'ant', 'ori'] : ['def', 'syn', 'ori'];
+
+/* ---- colour. The three tones of each section are the app's own (SectionMotif), taken deep ---- */
+const MOTIF = { def: ['#a9c6ff', '#6f8df5'], syn: ['#bdeed2', '#6cc99d'], ant: ['#ffc2c6', '#ee5a66'], ori: ['#ffd6c2', '#e2906a'] };
+const DEEP = {
+  syn: { on: '#1f5a43', onInk: '#c8f3dc', off: '#1f332b', offInk: '#83b59d' },
+  ant: { on: '#6c2039', onInk: '#fbc3d6', off: '#3a212a', offInk: '#cb93a5' },
+  ori: { on: '#733c20', onInk: '#ffd9c4', off: '#3b291f', offInk: '#c99c83' },
+};
+const BLOCK = {
+  def: { deep: '#3b2c10', soft: '#d3b377', lit: '#ffe9c0' },
+  ant: { deep: '#4a1828', soft: '#dd9fb2', off: '#63283b', offInk: '#efb8c9', on: '#f8c2d5', onInk: '#4a1828' },
+  ori: { deep: '#482818', soft: '#dcab90', off: '#633a26', offInk: '#efc4ac', on: '#ffd6c2', onInk: '#482818' },
+};
+const vars = o => Object.entries(o ?? {}).map(([k, v]) => `--${k}:${v}`).join(';');
+function paint(c, s) { if (c === 'kinds') return DEEP[s]; if (c === 'saved') return { on: DEEP[s].on, onInk: DEEP[s].onInk }; if (c === 'foot') return BLOCK[s]; }
+
+/* ---- maths ---- */
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, sm = x => x * x * (3 - 2 * x), win = (x, a, b) => cl((x - a) / (b - a)), grey = v => { v = Math.round(v); return `rgb(${v},${v},${v})`; };
+/* One value over time. A spring, an ease or a finger can move it, and any moment can be rebuilt for the timeline. */
+class Track {
+  constructor(x) { this.x0 = x; this.ev = []; }
+  at(t) { let x = this.x0, v = 0, on = null; for (const e of this.ev) { if (e.t > t) break; [x, v] = step(on, x, v, e.t); on = e; if (e.k === 'x') { x = e.x; v = 0; } else { if (e.dx) x += e.dx; if (e.b) v += e.b * (e.to - x); } } return step(on, x, v, t)[0]; }
+  goal(t) { let g = this.x0; for (const e of this.ev) { if (e.t > t) break; g = e.k === 'x' ? e.x : e.to; } return g; }
+  add(e) { this.ev = this.ev.filter(o => o.t < e.t); this.ev.push(e); }
+  go(t, to, r, b = 0) { this.add({ t, k: 's', to, r, b }); }
+  knock(t, dx, r) { this.add({ t, k: 's', to: 0, r, b: 0, dx }); }
+  ramp(t, to, r) { this.add({ t, k: 'r', to, r }); }
+  set(t, x) { this.add({ t, k: 'x', x }); }
+  cut(t) { this.ev = this.ev.filter(e => e.t <= t); }
+}
+function step(e, x, v, t) {
+  if (!e || e.k === 'x') return [x, 0]; const d = t - e.t;
+  if (e.k === 'r') return [x + Math.sign(e.to - x) * Math.min(Math.abs(e.to - x), d / e.r), 0];
+  const w = 2 * Math.PI / e.r, a = x - e.to, b = v + w * a, f = Math.exp(-w * d); return [e.to + (a + b * d) * f, (b - w * (a + b * d)) * f];
+}
+const el = (cls, style = '', html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.style.cssText = style; e.innerHTML = html; return e; };
+
+/* ---- the marks, drawn as in SectionMark ---- */
+const burst = 'M' + Array.from({ length: 16 }, (_, k) => { const a = Math.PI * k / 8 - Math.PI / 2, r = k % 2 ? 13.5 : 21; return (24 + Math.cos(a) * r).toFixed(2) + ' ' + (24 + Math.sin(a) * r).toFixed(2); }).join('L') + 'Z';
+const wave = y => `<path fill="none" stroke="PAINT" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round" d="M8 ${y}L16 ${y - 8}L24 ${y}L32 ${y - 8}L40 ${y}"/>`, drop = (x, y) => `<path d="M${x} ${y + 7.875}l9.5-15.75h-19z"/>`;
+const SHAPE = { def: `<path d="${burst}"/>`, syn: wave(20.5) + wave(35.5), ant: '<path d="M22.5 9A15 15 0 0 0 22.5 39Z"/><path d="M25.5 9A15 15 0 0 1 25.5 39Z"/>', ori: drop(24, 15.13) + drop(34.5, 32.87) + drop(13.5, 32.87) };
+$('defs').innerHTML = Object.entries(MOTIF).map(([k, [a, b]]) => `<linearGradient id="m-${k}" gradientUnits="userSpaceOnUse" x1="10" y1="6" x2="36" y2="42"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join('');
+const mark = (s, colour) => { const p = colour ? `url(#m-${s})` : 'currentColor'; return `<svg width="19" height="19" viewBox="3 3 42 42" fill="${p}" aria-hidden="true">${SHAPE[s].replaceAll('PAINT', p)}</svg>`; };
+
+/* ---- the tab row, as in CardTabs: a still tile, names move under it, two ends ---- */
+const SMALL = 16 / 19, GAP = 20, Rs = .32, PUSH = 9, STEP = 351, CLICK = 52, LEAN = .4, STICK = .06, pull = (x, lo, hi) => x < lo ? lo - (lo - x) * .16 : x > hi ? hi + (x - hi) * .16 : x;
+class Row {
+  constructor(tabs, colour) {
+    this.e = el('a tabs'); this.e.setAttribute('role', 'tablist'); const make = (host, live) => tabs.map(s => { const b = el('tab', `color:${live ? '#8f8f8f' : '#e0e0e0'}`, `<span class="in">${mark(s, colour && !live)}<span>${NAME[s]}</span></span>`); if (live) { b.setAttribute('role', 'tab'); b.setAttribute('aria-label', NAME[s]); } else b.setAttribute('aria-hidden', 'true'); host.append(b); return { b, in: b.firstChild }; });
+    const dim = el('layer'); this.tile = el('a slab'); this.top = el('layer'); this.e.append(dim, this.tile, this.top); this.dim = make(dim, 1); this.lit = make(this.top);
+  }
+  measure() { this.n = this.dim.map(t => t.in.offsetWidth); }
+  draw(z, lift = 0) {
+    const n = this.n.length, i0 = cl(z, 0, n - 1), on = this.n.map((_, i) => Math.max(0, 1 - Math.abs(i - i0))), w = this.n.map((N, i) => mix(N * SMALL + 8, N + 36, on[i])), x = []; let at = 0, W = 0, X = 0; w.forEach((v, i) => { x[i] = at; at += v + GAP; W += on[i] * (this.n[i] + 36); X += on[i] * x[i]; });
+    const left = 187.5 - W / 2, off = left - X - (z - i0) * 130, g = .06 * lift, side = g * W / 2, tall = 24 * g; this.W = W;
+    this.tile.style.width = W + 'px'; this.tile.style.background = grey(mix(51, 68, cl(lift))); this.tile.style.transform = `translateX(${left}px) scale(${1 + g})`; this.top.style.clipPath = `inset(${-tall}px ${left - side}px ${-tall}px ${left - side}px round ${16 * (1 + g)}px)`;
+    this.n.forEach((N, i) => [this.dim, this.lit].forEach(set => { const t = set[i], l = off + x[i]; t.b.style.visibility = l > 375 || l + w[i] < 0 ? 'hidden' : 'inherit'; t.b.style.transform = `translateX(${l}px)`; t.b.style.width = w[i] + 'px'; t.in.style.transform = `translateX(${mix(4, 18, on[i]) - g * on[i] * N / 2}px) scale(${mix(SMALL, 1, on[i]) * (1 + g * on[i])})`; if (set === this.dim) t.b.setAttribute('aria-selected', on[i] > .5); }));
+  }
+}
+
+/* ---- every value that moves: the row, the cards, the meaning, and each word tile ---- */
+const HOLD = .85;
+class Time {
+  constructor() { this.fresh(1, 3); }
+  fresh(z, n) { const t = x => new Track(x); this.count = n; this.T = { f: t(z), j: t(0), lift: t(0), v: t(0), fx: t(187), fy: t(738), fo: t(0) }; this.tiles = {}; this.h = this.g = null; }
+  tile(id, saved = 0) { return this.tiles[id] ??= { f: new Track(saved), k: new Track(saved), p: new Track(0) }; }
+  cut(t) { for (const k in this.T) this.T[k].cut(t); this.T.fo.set(t, 0); this.T.f.go(t, this.near(this.T.f.goal(t)), Rs); this.T.lift.go(t, 0, .3); this.h = this.g = null; for (const o of Object.values(this.tiles)) { for (const k in o) o[k].cut(t); if (o.f.at(t) > .999) o.k.go(t, 1, .35); else o.f.go(t, 0, .2); o.p.go(t, 0, .2); } }
+  near(x) { return cl(Math.round(x), 0, this.count - 1); }
+  z(t) { return this.T.f.at(t) + this.T.j.at(t); }
+  n(t) { return this.near(this.T.f.goal(t)); }
+  to(t, n) { n = this.near(n); if (n !== this.n(t)) this.T.f.go(t, n, Rs, PUSH); }
+  press(t, id) { const o = this.tile(id); o.f.ramp(t, 1, HOLD); o.p.go(t, 1, .12); }
+  drop(t, id) { const o = this.tile(id); if (o.f.at(t) < .999) o.f.go(t, 0, .2); o.p.go(t, 0, .2); }
+  keep(t, id) { const o = this.tile(id); o.k.go(t + .15, 1, .35); o.p.go(t, 0, .2); }
+  lift(t, x) { const n = this.n(t); this.h = { n, first: n, x }; this.T.j.knock(t, this.T.f.at(t) - n, .3); this.T.f.set(t, n); this.T.lift.go(t, 1, .26); }
+  slide(t, x) { const h = this.h; if (!h) return 0; const raw = h.first - (x - h.x) / CLICK, n = this.near(raw), lean = n => { const d = raw - n, c = cl(d, -.5, .5); return n + LEAN * c + .06 * (d - c); }; let hit = 0; if (n !== h.n && Math.abs(raw - h.n) > .5 + STICK) { this.T.j.knock(t, lean(h.n) - lean(n), .22); h.n = n; hit = 1; } this.T.f.set(t, lean(h.n)); return hit; }
+  rest(t, v = 0, side = 0) { const h = this.h; this.h = null; if (!h) return; this.T.f.go(t, this.near(h.n === h.first && Math.abs(v) > 200 ? h.n - Math.sign(v) : h.n + side), .3); this.T.lift.go(t, 0, .34); }
+  grab(t) { const n = this.n(t), x = this.z(t); this.T.j.set(t, 0); this.T.f.set(t, x); this.g = { n, x, lo: this.near(n - 1), hi: this.near(n + 1) }; }
+  drag(t, d) { const g = this.g; if (g) this.T.f.set(t, pull(g.x - d / STEP, g.lo, g.hi)); }
+  letGo(t, v) { const g = this.g; this.g = null; if (!g) return; const x = this.T.f.at(t), s = -v / STEP, flick = Math.abs(s) > 1 ? Math.sign(s) : 0, to = cl(flick ? flick * (x - g.x) > 0 ? g.n + flick : g.n : x > g.n + .28 ? g.n + 1 : x < g.n - .28 ? g.n - 1 : g.n, g.lo, g.hi); this.T.f.go(t, to, Rs, Math.abs(to - x) > .001 ? cl(s / (to - x), 0, 17) : 0); }
+  state(t) { const T = this.T; return { z: this.z(t), v: T.v.at(t), lift: T.lift.at(t), fx: T.fx.at(t), fy: T.fy.at(t), fo: cl(T.fo.at(t)) }; }
+  /* a finger for the played scene */
+  finger(t, x, y) { this.T.fx.set(t - .14, x); this.T.fy.set(t - .14, y); this.T.fo.ramp(t - .14, 1, .1); }
+  tap(t, way) { this.finger(t, 187 + way * 128, 738); this.T.fo.ramp(t + .05, 0, .16); this.to(t, this.n(t) + way); }
+  swipe(t, way, d = .24) { const x0 = 187 - way * 70, m = 24; this.finger(t, x0, 470); this.grab(t); for (let i = 1; i <= m; i++) { const y = way * 150 * (i / m) ** 1.5; this.T.fx.set(t + d * i / m, x0 + y); this.drag(t + d * i / m, y); } this.letGo(t + d, way * 900); this.T.fo.ramp(t + d, 0, .14); }
+}
+
+/* ---- the phone ---- */
+const sym = (n, s) => `<i class="g" style="width:${s}px;height:${s}px;--m:url(${IMG[n]})"></i>`, bold = s => s.replace(/\*(.+?)\*/g, '<b>$1</b>'), fade = (e, p) => { p = cl(p); e.style.opacity = p; e.style.visibility = p < .004 ? 'hidden' : 'inherit'; }, soft = (e, p, r) => { e.style.filter = p < .99 && p > .004 ? `blur(${(r * (1 - p)).toFixed(2)}px)` : 'none'; };
+const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7.2 12h9.6M12 7.2v9.6"/></svg>';
+const chips = (rows, s) => `<div class="chips">${rows.map(([w, on]) => on ? `<div class="chip"><div class="hi">${w}</div></div>` : `<div class="chip new" data-id="${s}/${w}">${['lo', 'hi'].map(k => `<div class="${k}"${k === 'hi' ? ' aria-hidden="true"' : ''}>${PLUS}<span>${w}</span></div>`).join('')}</div>`).join('')}</div>`;
+function sheet(c, w, s) {
+  const block = c === 'foot' ? ' block' : '', st = k => vars(paint(c, k)), foot = c === 'foot' ? k => vars(BLOCK[k]) : () => '';
+  if (s === 'def') return w.defs.map(([d, ...ex]) => `<div class="top d">${d}</div><div class="foot ex${block}" style="${foot('def')}">${ex.map(x => `<div class="say">${bold(x)}</div>`).join('')}</div>`).join('');
+  if (s === 'ori') return `<div class="top o">From <span class="root"><svg viewBox="0 0 26 26" aria-hidden="true">${LATIN}</svg><b>Latin</b></span> ${w.ori}</div><div class="foot w${block}" style="${foot('ori')}"><div class="say cap">Same root</div><div style="${st('ori')}">${chips(w.rel, 'ori')}</div></div>`;
+  const words = s === 'syn' ? w.syn : w.ant, none = `<div class="top o none">No antonyms yet. <u>Find</u> antonyms or <u>add</u> your own</div>`;
+  const top = words.length ? `<div class="top" style="top:36px;${c === 'foot' ? '' : st(s)}">${chips(words, s)}</div>` : none;
+  return top + (c !== 'today' && s === 'syn' && w.ant.length ? `<div class="foot w${block}" style="${foot('ant')}"><div class="say cap">${c === 'marks' ? mark('ant', 1) : ''}Antonyms</div><div style="${st('ant')}">${chips(w.ant, 'ant')}</div></div>` : '');
+}
+class Phone {
+  constructor(host, c, word, live) {
+    host.innerHTML = ''; this.tabs = TABS(c); this.grey = c === 'today' || c === 'grey' || c === 'marks' || c === 'foot'; this.c = c; const w = WORDS[word], S = this.S = el('scr'); host.append(S);
+    S.append(el('a status', `background-image:url(${IMG.status})`)); [['s-x', 20], ['s-ask', 207], ['s-save', 259], ['s-edit', 311]].forEach(([g, x]) => S.append(el('key', `left:${x}px`, sym(g, 36)))); S.append(el('a word', 'left:34px;top:120px', w.name + sym('s-speaker', 40)));
+    this.plates = this.tabs.map(() => { const e = el('a plate', 'top:220px'); S.append(e); return e; }); this.bodies = this.tabs.map(s => { const e = el('a body', 'top:220px', sheet(c, w, s)); S.append(e); return e; });
+    this.defs = [...this.bodies[0].querySelectorAll('.top')]; this.exs = [...this.bodies[0].querySelectorAll('.foot')]; this.dots = el('a dots', `left:361px;top:${415 - (w.defs.length * 16 - 10) / 2}px`, '<i></i>'.repeat(w.defs.length)); S.append(this.dots);
+    this.chips = [...S.querySelectorAll('.chip.new')].map(e => ({ e, id: e.dataset.id, own: c === 'foot' && !e.dataset.id.startsWith('syn'), hi: e.children[1], spans: [...e.querySelectorAll('span')], plus: [...e.querySelectorAll('svg')] }));
+    this.row = new Row(this.tabs, c === 'marks'); S.append(this.row.e); this.row.measure(); this.finger = el('a finger'); S.append(this.finger); if (live) hands(S);
+  }
+  draw(s, calm, tiles) {
+    this.tabs.forEach((_, i) => { const p = i - s.z; [this.plates[i], this.bodies[i]].forEach(e => { if (Math.abs(p) > .9999) { e.style.visibility = 'hidden'; return; } fade(e, calm ? 1 - Math.abs(p) : 1); e.style.transform = `translateX(${24 + (calm ? 0 : p * STEP)}px) scale(${calm ? 1 : 1 - .04 * Math.min(1, Math.abs(p))})`; }); });
+    const roll = (e, k, far) => { const a = sm(1 - win(Math.abs(k), .06, .72)); e.style.transform = `translateY(${calm ? 0 : cl(k, -1, 1) * far}px)`; fade(e, a); soft(e, calm ? 1 : a, 6); }; this.defs.forEach((e, i) => roll(e, i - s.v, 76)); this.exs.forEach((e, i) => roll(e, i - s.v, 48));
+    fade(this.dots, 1 - win(Math.abs(s.z), .03, .3)); [...this.dots.children].forEach((e, i) => { e.style.background = grey(mix(77, 224, 1 - Math.min(1, Math.abs(i - s.v)))); });
+    this.chips.forEach(o => { const t = tiles?.(o.id) ?? [0, 0, 0], [f, k, p] = t; o.e.style.transform = p > .001 ? `scale(${1 - .03 * p})` : ''; o.hi.style.clipPath = `inset(0 ${(1 - f) * 100}% 0 0)`; if (this.grey && !o.own) o.hi.style.background = grey(mix(92, 51, k)); o.spans.forEach(e => e.style.transform = `translateX(${-9.5 * k}px)`); o.plus.forEach(e => { e.style.opacity = 1 - k; e.style.transform = calm ? '' : `scale(${mix(1, .4, k)})`; e.style.filter = calm || k < .01 ? 'none' : `blur(${2 * k}px)`; }); });
+    this.row.draw(s.z, calm ? 0 : s.lift); this.finger.style.transform = `translate(${s.fx}px,${s.fy}px) scale(${mix(1.25, 1, s.fo)})`; fade(this.finger, s.fo);
+  }
+}
+
+/* ---- the clock ---- */
+let clock = 0, end = 8, playing = false, own = false, last = 0, marks = [], phone, long = 8; const tl = new Time(), say = name => { marks = marks.filter(m => m[0] < clock - 1e-6); marks.push([clock, name]); }, more = () => { end = Math.max(own ? 0 : long, clock + 1.2); };
+function start(z) {
+  own = false; const tabs = phone.tabs, w = WORDS[opt.w], id = 'syn/' + w.hold; tl.fresh(1, tabs.length); marks = [[0, 'Synonyms']]; const c = phone.chips.find(o => o.id === id).e, r = (e, k) => { let v = 0; for (; e && e !== phone.S; e = e.offsetParent) v += e[k]; return v; };
+  tl.finger(.7, 24 + r(c, 'offsetLeft') + c.offsetWidth / 2, 220 + r(c, 'offsetTop') - 220 + 20); tl.press(.85, id); tl.keep(.85 + HOLD, id); tl.T.fo.ramp(1.85, 0, .16); marks.push([.85, `Hold “${w.hold}”`], [.85 + HOLD, 'Saved']);
+  let t = 2.9; for (let i = 2; i < tabs.length; i++, t += 1.4) { tl.swipe(t, -1); marks.push([t, NAME[tabs[i]]]); } for (let i = tabs.length - 2; i >= 0; i--, t += i ? .7 : 1.5) { tl.tap(t, -1); marks.push([t, NAME[tabs[i]]]); } tl.tap(t, 1); marks.push([t, 'Synonyms']); end = long = t + 1.3;
+}
+function mine() { if (!own) { tl.cut(clock); marks = marks.filter(m => m[0] <= clock); own = true; } playing = true; last = 0; more(); }
+
+/* ---- the reader's own hand ---- */
+function hands(S) {
+  let g = null; const loc = ev => { const r = S.getBoundingClientRect(), k = r.width / 375; return [(ev.clientX - r.left) / k, (ev.clientY - r.top) / k]; }, isTab = y => y > 702;
+  const raise = () => { mine(); g.m = 'row'; tl.lift(clock, g.lx); say('Picked up'); ui(); }, stop = () => { clearTimeout(g.wait); clearTimeout(g.done); if (g.m === 'tile') { tl.drop(clock, g.id); g.m = null; } };
+  const hold = () => { mine(); g.m = 'tile'; tl.press(clock, g.id); say('Hold'); ui(); const t0 = clock; g.done = setTimeout(function look() { if (!g || g.m !== 'tile') return; if (clock - t0 < HOLD + .02) { g.done = setTimeout(look, 16); more(); return; } g.m = 'kept'; tl.keep(clock, g.id); say('Saved'); ui(); }, 16); };
+  S.addEventListener('pointerdown', ev => { const [x, y] = loc(ev), chip = ev.target.closest('.chip.new'); S.setPointerCapture(ev.pointerId); g = { x, y, lx: x, ly: y, lt: performance.now(), vx: 0, vy: 0 }; if (isTab(y)) g.wait = setTimeout(() => { if (g && !g.m) raise(); }, 160); else if (chip && tl.tile(chip.dataset.id).f.goal(clock) < 1) { g.id = chip.dataset.id; g.wait = setTimeout(() => { if (g && !g.m) hold(); }, 150); } });
+  S.addEventListener('pointermove', ev => {
+    if (!g || g.m === 'kept') return; const [x, y] = loc(ev), n = performance.now(); if (n > g.lt) { const f = 1000 / (n - g.lt); g.vx = mix(g.vx, (x - g.lx) * f, .6); g.vy = mix(g.vy, (y - g.ly) * f, .6); g.lt = n; g.lx = x; g.ly = y; }
+    if (!g.m || g.m === 'tile') { const dx = x - g.x, dy = y - g.y, side = Math.abs(dx) > Math.abs(dy); if (Math.hypot(dx, dy) < 10) return; stop(); g.moved = 1; if (g.y < 214 || (!side && (isTab(g.y) || tl.n(clock) !== 0))) { g = null; return; } if (isTab(g.y)) return raise(); mine(); g.m = side ? 'card' : 'def'; g.o = side ? dx : dy; if (side) tl.grab(clock); else g.v = tl.T.v.at(clock); say('Swipe'); }
+    more(); const top = WORDS[opt.w].defs.length - 1; if (g.m === 'row') { if (tl.slide(clock, x)) say(NAME[phone.tabs[tl.h.n]]); } else if (g.m === 'card') tl.drag(clock, x - g.x - g.o); else { const j = Math.round(g.v); tl.T.v.set(clock, pull(g.v - (y - g.y - g.o) / 150, Math.max(0, j - 1), Math.min(top, j + 1))); } ui();
+  });
+  const done = () => {
+    const o = g; if (!o) return; clearTimeout(o.wait); clearTimeout(o.done); const v = performance.now() - o.lt < 90 ? 1 : 0, side = o.moved || !isTab(o.y) || Math.abs(o.x - 187.5) <= phone.row.W / 2 ? 0 : Math.sign(o.x - 187.5); g = null;
+    if (!o.m) { if (side) { mine(); tl.to(clock, tl.n(clock) + side); say(NAME[phone.tabs[tl.n(clock)]]); ui(); } return; }
+    if (o.m === 'kept') return; mine();
+    if (o.m === 'tile') tl.drop(clock, o.id); else if (o.m === 'row') tl.rest(clock, v * o.vx, side); else if (o.m === 'card') { tl.letGo(clock, v * o.vx); say(NAME[phone.tabs[tl.n(clock)]]); }
+    else { const x = tl.T.v.at(clock), j = Math.round(o.v), s = -v * o.vy / 150; tl.T.v.go(clock, cl(Math.abs(s) > 1 ? j + Math.sign(s) : x > j + .28 ? j + 1 : x < j - .28 ? j - 1 : j, 0, WORDS[opt.w].defs.length - 1), Rs); } ui();
+  };
+  S.addEventListener('pointerup', done); S.addEventListener('pointercancel', done);
+}
+
+/* ---- the page ---- */
+const SEG = { w: [['yes', 'Has some'], ['no', 'Has none']], speed: [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']], calm: [['off', 'Full motion'], ['on', 'Reduced']] };
+const tiles = id => { const o = tl.tiles[id]; return o ? [cl(o.f.at(clock)), cl(o.k.at(clock)), cl(o.p.at(clock))] : [0, 0, 0]; };
+function draw() { phone.draw(tl.state(clock), opt.calm === 'on', tiles); $('range').value = clock; $('time').textContent = clock.toFixed(2); $('at').textContent = [...marks].reverse().find(m => m[0] <= clock + 1e-6)?.[1] ?? ''; }
+function ui() { $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('range').max = end; $('range').value = clock; $('marks').innerHTML = marks.map(x => `<i style="left:${x[0] / end * 100}%"></i>`).join(''); }
+function tick(now) { if (playing) { if (last) clock += Math.min(.05, (now - last) / 1000) * +opt.speed; last = now; if (clock >= end) { if (own) { clock = end; playing = false; } else { clock = 0; start(); } ui(); } draw(); } else last = 0; requestAnimationFrame(tick); }
+/* a new version opens on the section you were reading */
+function show(keep) {
+  const seen = phone && keep ? phone.tabs[tl.n(clock)] : 'syn', empty = opt.c === 'today' && opt.w === 'no', was = seen === 'syn' && empty ? 'ant' : seen; phone = new Phone($('live'), opt.c, opt.w, 1); clock = 0; playing = false; start();
+  const i = phone.tabs.indexOf(was === 'ant' ? (opt.c === 'today' ? 'ant' : 'syn') : was); if (i !== 1) { tl.fresh(i, phone.tabs.length); own = true; marks = [[0, NAME[phone.tabs[i]]]]; end = 1.2; }
+  const [, name, idea, why, cost] = CON.find(c => c[0] === opt.c); $('note').innerHTML = `<h1>${name}</h1><p>${idea}</p><dl><div><dt>Why</dt><dd>${why}</dd></div><div><dt>Cost</dt><dd>${cost}</dd></div></dl>`;
+  document.querySelectorAll('.pick').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === opt.c)); press(); draw(); ui();
+}
+function press() { document.querySelectorAll('[data-k] button').forEach(b => b.setAttribute('aria-pressed', opt[b.parentNode.dataset.k] === b.dataset.v)); }
+function wall() { $('grid').innerHTML = ''; CON.forEach(([c, name]) => { const b = el('pick', '', '<span class="sm"></span>', 'button'); b.dataset.c = c; b.append(name); $('grid').append(b); new Phone(b.firstChild, c, opt.w).draw({ z: c === 'today' && opt.w === 'no' ? 2 : 1, v: 0, lift: 0, fx: 0, fy: 0, fo: 0 }, false); b.onclick = () => { opt.c = c; show(1); }; }); }
+document.querySelectorAll('[data-k]').forEach(s => { const k = s.dataset.k; SEG[k].forEach(([v, n]) => { const b = el('', '', n, 'button'); b.dataset.v = v; b.onclick = () => { opt[k] = v; if (k === 'w') { wall(); show(1); } press(); draw(); }; s.append(b); }); });
+function fit() { const h = innerHeight, w = document.documentElement.clientWidth, inline = document.body.classList.contains('inline'), k = w > 1119 ? cl(Math.min((h - 40) / 812, (w - 280 - 144 - 2 * 160) / 375), .6, 1.1) : w > 639 ? cl((w - 32) * .54 / 375, .5, 1.05) : cl((w - (inline ? 0 : 32)) / 375, .5, 1); css.setProperty('--k', k); css.setProperty('--s', w > 1119 ? cl(((h - 40) / 3 - 28 - 14) / 578, .3, .56) : w > 639 ? (w - 60 - 24) / 6 / 351 : (w - 40) / 3 / 351); }
+$('play').onclick = () => { if (!playing && (own || clock >= end - .01)) { start(); clock = 0; } playing = !playing; last = 0; ui(); draw(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; draw(); ui(); };
+$('moreBtn').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); };
+addEventListener('resize', fit);
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const go = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (go) { e.preventDefault(); mine(); tl.to(clock, tl.n(clock) + go); say(NAME[phone.tabs[tl.n(clock)]]); ui(); } if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+window.__P = { seek(t) { playing = false; clock = t; draw(); ui(); }, get tl() { return tl; }, get clock() { return clock; }, get phone() { return phone; }, get end() { return end; }, get marks() { return marks; }, opt, show, wall };
+document.fonts.ready.then(() => { fit(); wall(); show(); if (q.has('t')) __P.seek(+q.get('t')); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>
