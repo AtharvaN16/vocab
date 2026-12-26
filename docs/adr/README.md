@@ -50,3 +50,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0042 | [First start: a word first, then the lessons](0042-first-start.md) | 10 |
 | 0043 | [Word page: one card, tabs below](0043-word-page-cards-and-tabs.md) | 20 |
 | 0044 | [Lasting IDs: daily word list, collection IDs, forgotten places](0044-lasting-ids.md) | 13 |
+| 0045 | [Word page: the tab names move under a still tile](0045-tab-row-still-tile.md) | 14 |

@@ -165,7 +165,7 @@ struct WordDetailView: View {
         .modifier(OpeningPage(opening: opening))
         .modifier(OpeningTicks(opening: opening))
         .task { await opening?.takeOff(wordFits: wordFits) }
-        .sensoryFeedback(.selection, trigger: currentID) { _, _ in !editing }
+        .sensoryFeedback(.selection, trigger: currentID) { _, _ in !editing && !usesCards }
         .sensoryFeedback(.impact(weight: .light), trigger: removeCount)
         .onChange(of: saved.map(\.persistentModelID), initial: true) {
             namedByCache = namedBy
@@ -753,7 +753,8 @@ struct WordDetailView: View {
         return out
     }
 
-    private func emptyReadingSection(_ note: String, target: AITarget, sense: Int? = nil) -> some View {
+    private func emptyReadingSection(_ note: String, target: AITarget, sense: Int? = nil,
+                                     font: Font = Theme.detailDefinitionFont) -> some View {
         let (verb, object, working) = switch target {
         case .definitions: ("Generate", " a definition", "Generating definitions…")
         case .usage: ("Generate", " an example", "Generating examples…")
@@ -768,7 +769,7 @@ struct WordDetailView: View {
         }
         return InlineGenerate(note: note, state: sense.map(exampleState) ?? aiState(target), failure: Self.failure(target),
                               canRetry: !aiSpent.contains(target),
-                              verb: verb, object: object, working: working,
+                              verb: verb, object: object, working: working, font: font,
                               onAdd: canAdd ? { addOwn(target, sense: sense) } : nil) {
             if let sense { writeExamples(for: sense) } else { writeWithAI(target) }
         }
@@ -2209,7 +2210,7 @@ struct WordDetailView: View {
         case .origin(let origin?):
             pages = [WordCard.Page(top: AnyView(OriginText(text: origin.text).padding(.trailing, WordCards.textTrail)),
                                    foot: origin.relatives.isEmpty ? nil : AnyView(sameRoot(origin.relatives)),
-                                   padTop: WordCards.meaningPad)]
+                                   padTop: WordCards.notePad)]
         }
         return WordCard(id: chunk.id, title: chunk.title, mark: mark, pages: pages)
     }
@@ -2228,18 +2229,20 @@ struct WordDetailView: View {
             }
         }
         .lineSpacing(Theme.sheetMeaningSpacing)
+        .frame(maxWidth: WordCards.readingWidth, alignment: .leading)
         .padding(.trailing, WordCards.textTrail)
     }
 
     private func sheetExamples(_ examples: [Example], of sense: Int) -> some View {
         VStack(alignment: .leading, spacing: 20) {
-            if examples.isEmpty { emptyReadingSection("No examples yet", target: .usage, sense: sense) }
+            if examples.isEmpty { emptyReadingSection("No examples yet", target: .usage, sense: sense, font: Theme.sheetSmallFont) }
             ForEach(Array(examples.enumerated()), id: \.offset) { _, example in
                 sheetExample(example)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(example.spoken)
             }
         }
+        .frame(maxWidth: WordCards.readingWidth, alignment: .leading)
         .padding(.trailing, WordCards.textTrail)
     }
 
@@ -2247,7 +2250,7 @@ struct WordDetailView: View {
         let text = example.text.capitalizedFirst
         return VStack(alignment: .leading, spacing: 0) {
             Self.highlighting(word.text, in: text, language: word.language, marked: false)
-                .font(Theme.detailDefinitionFont.italic())
+                .font(Theme.sheetSmallFont.italic())
                 .foregroundStyle(example.lines == nil ? Color.ink3 : Color.ink2)
                 .modifier(StreamIn(renderer: streamed("“\(text)”", unquoted: true)))
             if let latin = example.lines?.latin?.capitalizedFirst {
@@ -2259,7 +2262,7 @@ struct WordDetailView: View {
             }
             if let english = example.lines?.english?.capitalizedFirst {
                 Text(english)
-                    .font(Theme.detailDefinitionFont)
+                    .font(Theme.sheetSmallFont)
                     .foregroundStyle(.ink3)
                     .padding(.top, 10)
                     .modifier(StreamIn(renderer: streamed(english)))
@@ -2270,9 +2273,9 @@ struct WordDetailView: View {
     }
 
     private func sameRoot(_ words: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             Text("Same root")
-                .font(Theme.detailDefinitionFont)
+                .font(Theme.sheetSmallFont)
                 .tracking(Theme.definitionTracking)
                 .foregroundStyle(.ink3)
             tiles(words, kind: .roots)
@@ -3128,6 +3131,7 @@ private struct InlineGenerate: View {
     var verb = "Generate"
     var object = " an example"
     var working = "Generating examples…"
+    var font = Theme.detailDefinitionFont
     var onAdd: (() -> Void)?
     let onGenerate: () -> Void
 
@@ -3140,7 +3144,7 @@ private struct InlineGenerate: View {
         let working = state == .working
         TimelineView(.animation(paused: !working || reduceMotion)) { ctx in
             sentence(working: working, now: ctx.date)
-                .font(Theme.detailDefinitionFont)
+                .font(font)
                 .tracking(Theme.definitionTracking)
                 .tint(.inkAction)
                 .fixedSize(horizontal: false, vertical: true)

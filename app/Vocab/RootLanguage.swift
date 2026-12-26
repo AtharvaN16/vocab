@@ -61,12 +61,12 @@ nonisolated struct RootTile: TextAttribute {
     let name: String
     let flag: Flag
 
-    static let height: CGFloat = 32
-    static let disc: CGFloat = 24
-    static let inset: CGFloat = 4
-    static let gap: CGFloat = 6
-    static let trail: CGFloat = 10
-    static let nameSize: CGFloat = 24
+    static let height: CGFloat = 26
+    static let disc: CGFloat = 20
+    static let inset: CGFloat = 3
+    static let gap: CGFloat = 5
+    static let trail: CGFloat = 8
+    static let nameSize: CGFloat = 19
     static let nameFont = UIFont.systemFont(ofSize: nameSize, weight: .semibold)
     static let drop = (height - nameFont.lineHeight) / 2 - nameFont.descender
 
@@ -117,7 +117,7 @@ struct OriginText: View {
                 case .root(let name, let flag): Text("\(out)\(Self.room(for: RootTile(name: name, flag: flag)))")
                 }
             }
-            .font(Theme.sheetMeaningFont)
+            .font(Theme.sheetOriginFont)
             .tracking(Theme.definitionTracking)
             .lineSpacing(Theme.sheetOriginSpacing)
             .foregroundStyle(.ink2)

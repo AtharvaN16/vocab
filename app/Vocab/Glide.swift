@@ -122,6 +122,14 @@ final class Glide {
         settleOrRun(coast: false)
     }
 
+    func knock(by d: CGFloat, response: CGFloat) {
+        let now = CACurrentMediaTime(), here = path.state(at: now)
+        goal = 0
+        path = GlidePath(course: .spring(to: 0, omega: 2 * .pi / response), x: here.x + d, v: here.v, began: now)
+        write(path.x)
+        settleOrRun(coast: false)
+    }
+
     func coast(_ velocity: CGFloat, top: CGFloat, bounce: Bool) {
         path = GlidePath(course: .coast(top: top, bounce: bounce), x: value, v: velocity, began: CACurrentMediaTime())
         settleOrRun(coast: true)

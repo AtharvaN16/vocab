@@ -44,6 +44,7 @@ struct WordCards: View {
     static let sideLead: CGFloat = 24
     static let sideTrail: CGFloat = 12
     static let textTrail: CGFloat = 6
+    static let readingWidth: CGFloat = 256
     static let tileRoom: CGFloat = 291
 
     var body: some View {
@@ -64,7 +65,8 @@ struct WordCards: View {
                         .modifier(OpeningKeyFades(opening: opening))
                 }
                 .modifier(StackPull(opening: opening))
-                CardTabs(titles: cards.map(\.title), marks: cards.map(\.mark), track: track, room: geo.size.width) { pick($0) }
+                CardTabs(titles: cards.map(\.title), marks: cards.map(\.mark), track: track, room: geo.size.width,
+                         onTouch: { opening?.finish() }, onPick: { pick($0) })
                     .offset(y: box.height + Self.gap)
                     .modifier(OpeningKeyFades(opening: opening))
             }
@@ -177,12 +179,12 @@ struct WordCards: View {
     }
 
     private func begin(across: CGFloat, down: CGFloat, onTabs: Bool) -> Way {
+        guard !onTabs else { return .idle }
         if abs(across) > abs(down) {
             opening?.finish()
             track.grab(.across)
             return .across
         }
-        guard !onTabs else { return .idle }
         if track.atTop && down > 0 || opening?.leaving == true { return onPull == nil ? .idle : .close }
         opening?.finish()
         track.grab(.down)
@@ -326,86 +328,5 @@ private struct CardDots: View {
 
     private static func ramp(_ x: CGFloat, _ from: CGFloat, _ to: CGFloat) -> CGFloat {
         min(1, max(0, (x - from) / (to - from)))
-    }
-}
-
-private struct CardTabs: View {
-    let titles: [String]
-    let marks: [SectionMotif.Kind]
-    let track: CardTrack
-    let room: CGFloat
-    let onPick: (Int) -> Void
-
-    private static let size: CGFloat = 19
-    private static let small: CGFloat = 16.0 / 19
-    private static let markGap: CGFloat = 9
-    private static let between: CGFloat = 20
-    private static let tracking: CGFloat = -0.1
-    private static let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-
-    private struct Row {
-        var x: [CGFloat] = []
-        var w: [CGFloat] = []
-        var all: CGFloat = 0
-    }
-
-    private var natural: [CGFloat] {
-        let kern: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: Self.size, weight: .semibold), .kern: Self.tracking]
-        return titles.map { Self.size + Self.markGap + ceil(($0 as NSString).size(withAttributes: kern).width) }
-    }
-
-    private func lay(_ on: [CGFloat], _ natural: [CGFloat]) -> Row {
-        var row = Row(), at: CGFloat = 0
-        for i in natural.indices {
-            let w = OpeningCurve.mix(natural[i] * Self.small + 8, natural[i] + 36, on[i])
-            row.x.append(at)
-            row.w.append(w)
-            at += w + Self.between
-        }
-        row.all = at - Self.between
-        return row
-    }
-
-    private func rest(_ i: Int, _ natural: [CGFloat]) -> CGFloat {
-        let row = lay(natural.indices.map { $0 == i ? 1 : 0 }, natural)
-        return min(max(room / 2 - row.x[i] - row.w[i] / 2, room - WordCards.margin - row.all), WordCards.margin)
-    }
-
-    var body: some View {
-        let natural = self.natural
-        let raw = titles.indices.map { track.share(of: $0) }, sum = raw.reduce(0, +)
-        let on = sum > 0 ? raw.map { $0 / sum } : raw
-        let row = lay(on, natural)
-        let shift = on.indices.reduce(0) { $0 + on[$1] * rest($1, natural) }
-        let tileX = on.indices.reduce(0) { $0 + on[$1] * row.x[$1] }
-        let tileW = on.indices.reduce(0) { $0 + on[$1] * (natural[$1] + 36) }
-        ZStack(alignment: .topLeading) {
-            Self.shape.fill(Theme.tile)
-                .frame(width: tileW, height: WordCards.tabHeight)
-                .offset(x: shift + tileX)
-            ForEach(titles.indices, id: \.self) { i in
-                Button { onPick(i) } label: {
-                    HStack(spacing: Self.markGap) {
-                        SectionMark(kind: marks[i])
-                            .frame(width: Self.size, height: Self.size)
-                        Text(titles[i])
-                            .font(.system(size: Self.size, weight: .semibold))
-                            .tracking(Self.tracking)
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
-                    .foregroundStyle(Theme.grey(OpeningCurve.mix(0.56, 0.88, on[i])))
-                    .scaleEffect(OpeningCurve.mix(Self.small, 1, on[i]), anchor: .leading)
-                    .offset(x: OpeningCurve.mix(4, 18, on[i]))
-                    .frame(width: row.w[i], height: WordCards.tabHeight, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .offset(x: shift + row.x[i])
-                .accessibilityLabel(titles[i])
-                .accessibilityAddTraits(track.section == i ? .isSelected : [])
-            }
-        }
-        .frame(width: room, height: WordCards.tabHeight, alignment: .topLeading)
     }
 }

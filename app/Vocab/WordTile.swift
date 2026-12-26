@@ -18,13 +18,15 @@ struct WordTile: View {
     @State private var pressStart = Date.distantPast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let height: CGFloat = 48
-    static let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+    static let height: CGFloat = 40
+    static let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
+    static let textSize: CGFloat = 15
+    private static let reach: CGFloat = 4
     private static let hold = 1.0
     private static let tapGrace = 0.15
     private static let tapLimit = 0.3
-    private static let pad: CGFloat = 14
-    private static let plusRoom: CGFloat = 35
+    private static let pad: CGFloat = 12
+    private static let plusRoom: CGFloat = 31
 
     init(text: String, standing: Standing, onAdd: @escaping () -> Void, onFolded: @escaping () -> Void,
          onTap: @escaping () -> Void) {
@@ -44,7 +46,7 @@ struct WordTile: View {
         let label = min(Self.measure(text), WordCards.tileRoom - lead - Self.pad)
         Face(text: text, label: label, lead: lead, width: lead + label + Self.pad, roomy: roomy, calm: reduceMotion,
              fill: fill, kept: kept)
-            .contentShape(Self.shape)
+            .contentShape(Rectangle().inset(by: -Self.reach))
             .scaleEffect(pressing ? 0.97 : 1)
             .animation(.spring(duration: pressing ? 0.12 : 0.2, bounce: 0), value: pressing)
             .onTapGesture {
@@ -124,7 +126,7 @@ struct WordTile: View {
     }
 
     private static func measure(_ text: String) -> CGFloat {
-        ceil((text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 17, weight: .semibold)]).width) + 1
+        ceil((text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: textSize, weight: .semibold)]).width) + 1
     }
 
     private struct Face: View, Animatable {
@@ -176,15 +178,15 @@ struct WordTile: View {
             ZStack(alignment: .leading) {
                 if roomy {
                     MorphGlyph(lines: .plus)
-                        .stroke(style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
-                        .frame(width: 10.8, height: 10.8)
+                        .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .frame(width: 9.6, height: 9.6)
                         .scaleEffect(calm ? 1 : OpeningCurve.mix(1, 0.4, kept))
                         .blur(radius: calm || kept < 0.01 ? 0 : 2 * kept)
                         .opacity(1 - kept)
-                        .offset(x: 15.1)
+                        .offset(x: 13.3)
                 }
                 Text(text)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: WordTile.textSize, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .frame(width: label, alignment: .leading)
@@ -196,7 +198,7 @@ struct WordTile: View {
 }
 
 struct TileSkeleton: View {
-    private let widths: [CGFloat] = [88, 104, 76]
+    private let widths: [CGFloat] = [76, 90, 66]
 
     var body: some View {
         HStack(spacing: 8) {

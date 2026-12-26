@@ -11,6 +11,7 @@ enum Theme {
     nonisolated static let tabPageGrey: CGFloat = 0.098
     nonisolated static let tabCardGrey: CGFloat = 0.149
     nonisolated static let tileGrey: CGFloat = 0.20
+    nonisolated static let tileLiftedGrey: CGFloat = 0.267
     static let tabCard = grey(tabCardGrey)
     nonisolated static let tile = grey(tileGrey)
     static let tileFill = grey(0.36)
@@ -89,11 +90,13 @@ enum Theme {
     static let detailWordFont = Font.system(size: detailWordSize, weight: titleWeight)
     static let detailLabelFont = Font.system(size: 26, weight: .semibold)
     static let detailDefinitionFont = Font.system(size: 22, weight: .medium)
+    static let sheetSmallFont = Font.system(size: 18, weight: .medium)
     static let exampleLatinFont = Font.system(size: 17)
     static let sheetMeaningFont = Font.system(size: 28, weight: .semibold)
     static let sheetMeaningSize: CGFloat = 28
     static let sheetMeaningSpacing: CGFloat = 2.6
-    static let sheetOriginSpacing: CGFloat = 6.6
+    static let sheetOriginFont = Font.system(size: 22, weight: .semibold)
+    static let sheetOriginSpacing: CGFloat = 5.75
     static let labelFont = Font.system(size: 13, weight: .medium)
     static let pillFont = Font.system(size: 18, weight: .semibold)
 
