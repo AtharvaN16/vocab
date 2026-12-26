@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 struct StackMini: Hashable {
@@ -5,9 +6,9 @@ struct StackMini: Hashable {
     let meaning: String?
     var favorite = false
 
-    init(_ word: Word) {
+    init(_ word: Word, meaning: String?) {
         self.word = word.title
-        meaning = word.primaryDefinition
+        self.meaning = meaning
         favorite = word.collections.contains { $0.isFavorites }
     }
 
@@ -19,8 +20,31 @@ struct StackMini: Hashable {
     static let empty = [StackMini(word: "No words yet", meaning: "Collection empty."),
                         StackMini(word: DeckGesture.collect.title, meaning: DeckGesture.collect.line)]
 
-    static func first(of scope: DeckScope, in words: [Word]) -> [StackMini] {
-        scope.sort.apply(to: words, custom: scope.customOrder).prefix(MiniFan.most).map(StackMini.init)
+}
+
+final class StackMiniMemory {
+    private struct Entry {
+        let senses: Data
+        let details: Data?
+        let curated: Data?
+        let meaning: String?
+    }
+
+    private var kept: [PersistentIdentifier: Entry] = [:]
+
+    func mini(_ word: Word) -> StackMini {
+        let id = word.persistentModelID
+        let senses = word.sensesData, details = word.detailsData, curated = word.curatedData
+        if let old = kept[id], old.senses == senses, old.details == details, old.curated == curated {
+            return StackMini(word, meaning: old.meaning)
+        }
+        let meaning = word.primaryDefinition
+        kept[id] = Entry(senses: senses, details: details, curated: curated, meaning: meaning)
+        return StackMini(word, meaning: meaning)
+    }
+
+    func first(of scope: DeckScope, in words: [Word]) -> [StackMini] {
+        scope.sort.apply(to: words, custom: scope.customOrder).prefix(MiniFan.most).map(mini)
     }
 }
 

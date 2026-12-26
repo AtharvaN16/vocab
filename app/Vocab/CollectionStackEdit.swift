@@ -267,8 +267,9 @@ struct StackEditRow: View {
             StackEditControls(collection: collection, editor: editor, focus: focus)
                 .allowsHitTesting(!quiet)
         }
+        .compositingGroup()
         .opacity(quiet ? StackMetrics.emptyOpacity : 1)
-        .offset(y: lifted ? editor.dragY : editor.shift(for: editor.index(of: collection)))
+        .modifier(StackDragOffset(editor: editor, collection: collection, lifted: lifted))
         .scaleEffect(lifted ? 1.02 : 1)
         .modifier(LiftShadow(alpha: lifted ? 0.3 : 0, radius: 16, y: 6))
         .zIndex(lifted ? 1 : 0)
@@ -400,6 +401,23 @@ private struct HeaderKeyFaceLook: ViewModifier, Animatable {
             .opacity(t)
             .blur(radius: reduce ? 0 : StackBlur.radius(2 * (1 - t), shown: t))
             .scaleEffect(reduce ? 1 : 0.96 + 0.04 * t)
+    }
+}
+
+private struct StackDragOffset: ViewModifier {
+    let editor: StackEditor
+    let collection: WordCollection
+    let lifted: Bool
+
+    func body(content: Content) -> some View {
+        let y: CGFloat = if lifted {
+            editor.dragY
+        } else if editor.dragging != nil {
+            editor.shift(for: editor.index(of: collection))
+        } else {
+            0
+        }
+        content.offset(y: y)
     }
 }
 
