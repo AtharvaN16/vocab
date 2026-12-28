@@ -2,6 +2,27 @@ import SwiftUI
 
 extension EnvironmentValues {
     @Entry var pileCopy = false
+    @Entry var onPile = false
+}
+
+struct PileInk: ViewModifier {
+    let pile: CGFloat
+    let page: CGFloat
+    @Environment(\.onPile) private var onPile
+
+    static let lead: CGFloat = 0.74
+    static let quiet: CGFloat = 0.56
+    static let link: CGFloat = 0.88
+    static let plain: CGFloat = 0.65
+
+    static func text(page: CGFloat = lead) -> PileInk { PileInk(pile: quiet, page: page) }
+
+    func body(content: Content) -> some View { content.foregroundStyle(Theme.grey(onPile ? pile : page)) }
+}
+
+private struct SoftWait: Equatable {
+    let ready: Bool
+    let count: Int
 }
 
 struct WordPile: View {
@@ -24,10 +45,11 @@ struct WordPile: View {
     @State private var movedAt: Double = 0
     @State private var ready = false
     @State private var busy = false
+    @State private var soft = SoftPile()
     @GestureState private var touching = false
     @GestureState private var catching = false
 
-    private enum Way { case scroll, close, across, down, back, idle }
+    private enum Way { case scroll, close, across, down, turn, back, idle }
 
     private static let space = "word-pile"
     private static let around: CGFloat = 400
@@ -41,8 +63,6 @@ struct WordPile: View {
             let above = geo.frame(in: .global).minY, screen = KeyWindow.metrics.size.height
             ZStack(alignment: .topLeading) {
                 places(plan)
-                pile(plan)
-                    .modifier(BehindEntry(on: pose != nil))
                 Color.clear
                     .contentShape(Rectangle().inset(by: -Self.around))
                     .onTapGesture {
@@ -57,8 +77,8 @@ struct WordPile: View {
                         .frame(width: geo.size.width, height: screen)
                         .offset(y: -above)
                 }
-                front(plan)
-                PileFade(solid: max(0, above - PileFade.head - PileFade.soft), soft: PileFade.soft)
+                pile(plan, above: above, screen: screen)
+                PileFade(solid: max(0, above - PileFade.head), soft: PileFade.soft)
                     .offset(y: -above)
                     .opacity(pose == nil ? 1 : 0)
                     .modifier(OpeningKeyFades(opening: opening))
@@ -94,6 +114,10 @@ struct WordPile: View {
         .onChange(of: opening?.stage == .page, initial: true) { _, landed in
             if opening == nil || landed { ready = true }
         }
+        .task(id: SoftWait(ready: ready && !reduceMotion && SoftPile.wanted, count: cards.count)) {
+            guard ready, !reduceMotion, SoftPile.wanted else { return }
+            await soft.draw(cards.count) { track.isOpen || track.lift.value != 0 || track.rolling || touching }
+        }
         .onAppear { opening?.landing = { [track] in track.landing } }
         .onChange(of: track.rolling) { _, on in
             guard !on else { return }
@@ -109,9 +133,10 @@ struct WordPile: View {
             guard !now else { return }
             Task { @MainActor in
                 guard !touching, way != nil else { return }
-                finish(0)
+                finish(0, stopped: true)
             }
         }
+        .environment(\.onPile, true)
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { if track.isOpen { shut() } }
     }
@@ -140,67 +165,68 @@ struct WordPile: View {
         .accessibilityHidden(true)
     }
 
-    private func pile(_ plan: PilePlan) -> some View {
+    private func pile(_ plan: PilePlan, above: CGFloat, screen: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             small(0, plan)
             ZStack(alignment: .topLeading) {
-                ForEach(cards.indices.dropFirst(), id: \.self) { i in small(i, plan) }
+                ForEach(cards.indices.dropFirst(), id: \.self) { i in small(i, plan).zIndex(Double(i)) }
+                front(plan, above: above, screen: screen)
+                    .modifier(PileStays(track: track))
+                    .zIndex(reduceMotion ? Double(cards.count) : Double(track.cards.section) + 0.5)
             }
             .compositingGroup()
-            .modifier(PileArrives(open: opening?.calm == false ? opening?.open ?? 1 : 1))
+            .modifier(PileArrives(open: opening?.calm == false && !track.isOpen ? opening?.open ?? 1 : 1))
         }
         .modifier(PileScroll(track: track))
         .modifier(StackPull(opening: opening))
-        .modifier(PileVeil(track: track))
-        .allowsHitTesting(!track.isOpen)
-        .accessibilityHidden(track.isOpen)
     }
 
     private func small(_ i: Int, _ plan: PilePlan) -> some View {
         let carried = i == 0 && !track.isOpen, live = opening?.calm == false ? opening : nil
-        return PileCopy(page: cards[i].pages[0], last: i == cards.count - 1, height: plan.box.height) { track.note($0, of: i) }
+        let page = cards[i].pages[0], last = i == cards.count - 1
+        return PileCopy(page: page, last: last, height: plan.box.height) { track.note($0, of: i) }
             .background {
                 Theme.cardShape.fill(Theme.tabCard)
-                    .shadow(color: .black.opacity(0.35), radius: 20, y: 10)
+                    .modifier(PileShadow(soft: soft, track: track, index: i))
                     .modifier(OpeningLanded(opening: opening, on: carried))
             }
             .frame(width: plan.box.width, height: plan.box.height)
-            .modifier(PileKept(track: track, index: i))
+            .modifier(SoftSharp(soft: soft, track: track, index: i))
+            .overlay {
+                SoftCard(soft: soft, track: track, index: i, page: page, last: last, box: plan.box)
+            }
             .modifier(PilePress(space: Self.space) { place in
                 guard place.y > Self.underHeader, !busy, !track.isOpen else { return }
-                open(i)
+                open(i, plan)
             })
             .modifier(PileDeal(open: live?.open ?? 1, grip: live?.grip ?? 0, index: i, rest: plan.rest(i), box: plan.box,
                                carried: carried, slide: live?.slide ?? 0, rise: live?.rise ?? 0, growth: live?.growth ?? 0))
+            .modifier(PileAside(track: track, soft: soft, plan: plan, index: i))
+            .allowsHitTesting(!track.isOpen)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(cards[i].spoken)
             .accessibilityHint("Opens the card")
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { open(i) }
+            .accessibilityAction { open(i, plan) }
+            .accessibilityHidden(track.isOpen)
     }
 
-    private func front(_ plan: PilePlan) -> some View {
+    private func front(_ plan: PilePlan, above: CGFloat, screen: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
+            if reduceMotion {
+                PileDusk(track: track)
+                    .frame(width: plan.page.width, height: screen)
+                    .offset(y: -above)
+            }
             ForEach(cards.indices, id: \.self) { i in
                 if ready || track.isOpen && i == track.cards.section { layer(i, plan) }
             }
         }
         .frame(width: plan.page.width, height: plan.page.height, alignment: .topLeading)
-        .mask(alignment: .topLeading) {
-            ZStack(alignment: .topLeading) {
-                Rectangle().padding(-Self.around)
-                ForEach(cards.indices, id: \.self) { i in PileLid(track: track, plan: plan, index: i) }
-            }
-            .frame(width: plan.page.width, height: plan.page.height, alignment: .topLeading)
-            .compositingGroup()
-        }
-        .modifier(StackPull(opening: opening))
     }
 
     private func layer(_ i: Int, _ plan: PilePlan) -> some View {
         let card = cards[i], on = i == track.cards.section && track.isOpen, pose = on ? pose : nil, box = plan.box
-        var page = card.pages[0]
-        if i < cards.count - 1 { page.foot = page.foot.map { AnyView($0.modifier(PileFoot(track: track, index: i))) } }
         return ZStack(alignment: .topLeading) {
             Theme.cardShape.fill(Theme.tabCard)
                 .modifier(LitShadow(light: light))
@@ -209,7 +235,8 @@ struct WordPile: View {
                 .frame(height: pose?.height ?? box.height)
                 .offset(y: pose?.top ?? 0)
             LightOnEdge(light: light, index: i)
-            CardPage(page: page, roll: CardTrack.Roll(section: i, page: 0), track: track.cards, height: box.height, pose: pose)
+            CardPage(page: card.pages[0], roll: CardTrack.Roll(section: i, page: 0), track: track.cards, height: box.height, pose: pose,
+                     pile: i < cards.count - 1 ? track : nil)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(card.title)
                 .modifier(OpeningBody(opening: opening, on: on))
@@ -229,10 +256,10 @@ struct WordPile: View {
         }
     }
 
-    private func open(_ i: Int) {
+    private func open(_ i: Int, _ plan: PilePlan) {
         opening?.finish()
         light?.leave()
-        track.open(i)
+        track.open(i, on: reduceMotion ? nil : plan)
     }
 
     private func shut() {
@@ -248,7 +275,8 @@ struct WordPile: View {
         switch edge {
         case .leading: track.cards.pick(track.cards.section - 1)
         case .trailing: track.cards.pick(track.cards.section + 1)
-        case .top, .bottom: break
+        case .top: examples.turn(by: -1)
+        case .bottom: examples.turn(by: 1)
         }
     }
 
@@ -268,13 +296,14 @@ struct WordPile: View {
             .onChanged { v in
                 let across = v.translation.width, down = v.translation.height
                 if way == nil {
-                    way = begin(across: across, down: down)
+                    way = begin(across: across, down: down, from: v.startLocation.y)
                     slack = way == .across ? across : down
                 }
                 movedAt = CACurrentMediaTime()
                 switch way {
                 case .across: track.cards.drag(across - slack)
                 case .down: track.cards.drag(down - slack)
+                case .turn: examples.drag(down - slack)
                 case .scroll: track.drag(down - slack)
                 case .back: track.dragBack(down - slack)
                 case .close: onPull?(down)
@@ -291,7 +320,9 @@ struct WordPile: View {
             }
     }
 
-    private func begin(across: CGFloat, down: CGFloat) -> Way {
+    private var examples: ExampleTrack { track.examples(of: track.cards.section) }
+
+    private func begin(across: CGFloat, down: CGFloat, from start: CGFloat) -> Way {
         busy = true
         light?.leave()
         let sideways = abs(across) > abs(down)
@@ -307,6 +338,11 @@ struct WordPile: View {
             track.cards.grab(.across)
             return .across
         }
+        if examples.takes(down, from: start - track.front.minY, tall: track.cards.isTall) {
+            track.cards.touch()
+            examples.grab()
+            return .turn
+        }
         if track.cards.atTop, down > 0 {
             track.cards.touch()
             return .back
@@ -315,16 +351,19 @@ struct WordPile: View {
         return .down
     }
 
-    private func finish(_ speed: CGFloat) {
+    private func finish(_ speed: CGFloat, stopped: Bool = false) {
         let was = way
         way = nil
         rest()
         switch was {
         case .across, .down: track.cards.letGo(speed, calm: reduceMotion)
         case .scroll: track.letGo(speed, calm: reduceMotion)
+        case .turn:
+            track.cards.endCatch()
+            examples.letGo(speed)
         case .back:
             track.cards.endCatch()
-            track.letBack(speed)
+            if stopped { track.stay() } else { track.letBack(speed) }
         case .close: onPullEnd(speed)
         case .idle, nil: break
         }
@@ -335,7 +374,7 @@ struct WordPile: View {
     }
 }
 
-private struct PileCopy: View {
+struct PileCopy: View {
     let page: WordCard.Page
     let last: Bool
     let height: CGFloat
@@ -396,30 +435,32 @@ private struct PileScroll: ViewModifier {
     func body(content: Content) -> some View { content.offset(y: -track.scroll.value) }
 }
 
-private struct PileVeil: ViewModifier {
+private struct PileStays: ViewModifier {
     let track: PileTrack
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let fog: CGFloat = 0.45
-    private static let blur: CGFloat = 7
 
     func body(content: Content) -> some View {
-        let p = track.lift.value, soft = OpeningCurve.smooth(p, 0, 1)
-        if reduceMotion {
-            content.compositingGroup().opacity(1 - OpeningCurve.smooth(p, 0, 0.62))
-        } else {
-            content.blur(radius: Self.blur * soft).opacity(1 - Self.fog * soft)
-        }
+        content.offset(y: track.isOpen || track.lift.value > 0 ? track.scroll.value : 0)
     }
 }
 
-private struct PileKept: ViewModifier {
+private struct PileAside: ViewModifier {
     let track: PileTrack
+    let soft: SoftPile
+    let plan: PilePlan
     let index: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.opacity(PilePose.kept(index, lift: track.lift.value, at: track.cards.at, calm: reduceMotion))
+        let rest = plan.rest(index), move = reduceMotion ? .still : track.move(index, lean: rest.lean)
+        let shown = move.gone < 1 ? (1 - move.gone) * PilePose.kept(index, chosen: track.cards.section, lift: track.lift.value,
+                                                                          at: track.cards.at, calm: reduceMotion) : 0
+        let middle = UnitPoint(x: rest.middle.x / plan.box.width, y: rest.middle.y / plan.box.height)
+        content
+            .blur(radius: reduceMotion || soft.ready ? 0 : SoftPile.blur * move.haze)
+            .scaleEffect(1 + move.grow, anchor: middle)
+            .rotationEffect(.degrees(move.lean), anchor: middle)
+            .offset(x: move.across, y: move.down)
+            .modifier(SoftParked(shown: shown))
     }
 }
 
@@ -475,10 +516,14 @@ private struct PileFront: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let pose = PilePose.front(index, of: plan, lift: track.lift.value, at: track.cards.at, chosen: track.cards.section,
-                                  scroll: track.scroll.value, pull: track.pull.value, step: track.cards.step, calm: reduceMotion)
+        let p = track.lift.value, chosen = track.cards.section
+        let left = track.left(of: index)
+        let pose = p > 0 ? PilePose.front(index, of: plan, lift: p, at: track.cards.at, chosen: chosen,
+                                          scroll: index == chosen ? track.scroll.value : 0, pull: track.pull.value,
+                                          step: track.cards.step, calm: reduceMotion, left: left)
+            : PilePose(middle: plan.open, scale: 1, lean: 0, shown: 0)
         content
-            .blur(radius: pose.blur)
+            .blur(radius: max(pose.blur, SoftPile.blur * left.haze))
             .scaleEffect(pose.scale)
             .rotationEffect(.degrees(pose.lean))
             .offset(x: pose.middle.x - plan.box.width / 2, y: pose.middle.y - plan.box.height / 2)
@@ -486,32 +531,15 @@ private struct PileFront: ViewModifier {
     }
 }
 
-private struct PileLid: View {
-    let track: PileTrack
-    let plan: PilePlan
-    let index: Int
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let p = track.lift.value, over = index > track.cards.section && !reduceMotion && p > 0 ? 1 - OpeningCurve.smooth(p, 0, 0.24) : 0
-        let rest = plan.rest(index)
-        Theme.cardShape
-            .frame(width: plan.box.width, height: plan.box.height)
-            .scaleEffect(PilePlan.small)
-            .rotationEffect(.degrees(rest.lean))
-            .offset(x: rest.middle.x - plan.box.width / 2, y: rest.middle.y - plan.box.height / 2 - track.scroll.value)
-            .opacity(over)
-            .blendMode(.destinationOut)
-    }
-}
-
-private struct PileFoot: ViewModifier {
-    let track: PileTrack
+struct PileFoot: ViewModifier {
+    let track: PileTrack?
     let index: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let shown = reduceMotion || track.cards.section != index ? 1 : OpeningCurve.smooth(track.lift.value, 0.4, 0.96)
+        let shown: CGFloat = if let track, !reduceMotion, track.cards.section == index {
+            OpeningCurve.smooth(track.lift.value, 0.4, 0.96)
+        } else { 1 }
         content
             .blur(radius: shown > 0.99 || shown < 0.01 ? 0 : 8 * (1 - shown))
             .opacity(shown)
@@ -523,7 +551,7 @@ struct PileTitle: View {
     let mark: SectionMotif.Kind
     var count: String? = nil
 
-    private static let mark: CGFloat = 20
+    private static let mark: CGFloat = 22
 
     var body: some View {
         HStack(spacing: 8) {
@@ -531,10 +559,10 @@ struct PileTitle: View {
                 .frame(width: Self.mark, height: Self.mark)
                 .accessibilityHidden(true)
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Text(text).foregroundStyle(.ink3)
+                Text(text).foregroundStyle(Theme.grey(PileInk.lead))
                 if let count { Text(count).monospacedDigit().foregroundStyle(.ink4) }
             }
-            .font(Theme.sheetLabelFont)
+            .font(Theme.pileTitleFont)
             .tracking(Theme.definitionTracking)
         }
         .lineLimit(1)
@@ -542,22 +570,6 @@ struct PileTitle: View {
         .frame(height: CardPose.label)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
-    }
-}
-
-struct PileLabel: ViewModifier {
-    let track: PileTrack?
-    let index: Int
-    @Environment(\.pileCopy) private var copy
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let raise: CGFloat = 9.5
-
-    func body(content: Content) -> some View {
-        let p = copy ? 0 : track.map { reduceMotion || $0.cards.section != index ? 1 : min(1, max(0, $0.lift.value)) } ?? 1
-        content
-            .scaleEffect(1 / OpeningCurve.mix(PilePlan.small, 1, p), anchor: .topLeading)
-            .offset(y: -Self.raise * (1 - p))
     }
 }
 
@@ -582,8 +594,8 @@ private struct PileFade: View {
     let solid: CGFloat
     let soft: CGFloat
 
-    static let head: CGFloat = 6
-    static let soft: CGFloat = 51
+    static let head: CGFloat = 28
+    static let soft: CGFloat = 30
     static let foot: CGFloat = 90
 
     var body: some View {

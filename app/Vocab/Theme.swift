@@ -90,6 +90,7 @@ enum Theme {
     static let detailLabelFont = Font.system(size: 26, weight: .semibold)
     static let detailDefinitionFont = Font.system(size: 22, weight: .medium)
     static let sheetSmallFont = Font.system(size: 18, weight: .medium)
+    static let pileTitleFont = Font.system(size: 20, weight: .bold)
     static let sheetLabelFont = Font.system(size: 18, weight: .bold)
     static let exampleLatinFont = Font.system(size: 17)
     static let sheetMeaningFont = Font.system(size: 28, weight: .semibold)

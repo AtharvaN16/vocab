@@ -50,6 +50,7 @@ struct WordCards: View {
     static let sideTrail: CGFloat = 12
     static let textTrail: CGFloat = 6
     static let readingWidth: CGFloat = 256
+    static let pagedWidth: CGFloat = 279
     static let tileRoom: CGFloat = 291
     private static let reach: CGFloat = 400
 
@@ -269,6 +270,7 @@ struct CardPage: View {
     let track: CardTrack
     let height: CGFloat
     let pose: CardPose?
+    var pile: PileTrack? = nil
     @State private var tall: CGFloat = 0
 
     private var reach: CGFloat { max(0, (tall - height).rounded()) }
@@ -279,7 +281,11 @@ struct CardPage: View {
                 RollLayout(least: height - page.padTop - page.padBottom,
                            tops: pose.map { $0.groups.map { $0.map { $0 - page.padTop + track.roll(roll).value } } } ?? []) {
                     page.top.modifier(PagePose(track: track, roll: roll, far: 76))
-                    if let foot = page.foot { foot.modifier(PagePose(track: track, roll: roll, far: 48)) }
+                    if let foot = page.foot {
+                        foot
+                            .modifier(PileFoot(track: pile, index: roll.section))
+                            .modifier(PagePose(track: track, roll: roll, far: 48))
+                    }
                 }
                 .padding(.top, page.padTop)
                 .padding(.bottom, page.padBottom)

@@ -3212,7 +3212,7 @@ enum StackStressSeed {
 }
 
 enum StressSeed {
-    static let text = "incomprehensibilities"
+    static let text = PerfProbe.on("-shortStress") ? "loamy" : "incomprehensibilities"
 
     static func run(_ context: ModelContext) {
         let all = (try? context.fetch(FetchDescriptor<Word>())) ?? []

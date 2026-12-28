@@ -34,6 +34,7 @@ struct WordDetailView: View {
     @State private var pageTags: [SenseTag]?
     @State private var detailsLoading = false
     @State private var currentID = Chunk.meaningID
+    @State private var picked = PilePick()
     @State private var landedInto: String?
     @State private var headerWidth: CGFloat = 0
     @State private var entering: Relation?
@@ -249,7 +250,7 @@ struct WordDetailView: View {
                 header(respell)
                     .padding(.leading, usesSheet ? 2 : 0)
                     .padding(.bottom, usesSheet ? 24 : 30)
-                    .modifier(OpeningPull(opening: opening, enabled: pullsShut, landed: onPulledShut))
+                    .modifier(PagePull(pile: usesPile ? pile : nil, opening: opening, enabled: pullsShut, landed: onPulledShut))
                     .modifier(BehindEntry(on: writer.isOpen))
                     .transition(.asymmetric(insertion: reduceMotion ? .opacity : AnyTransition(SoftFocus(rise: -8)),
                                             removal: swapOut))
@@ -327,7 +328,7 @@ struct WordDetailView: View {
                     }
                 }
                 .buttonStyle(PressStyle())
-                .accessibilityLabel(cardIsOpen ? "Put the card back" : "Close")
+                .modifier(CloseLabel(pile: usesPile ? pile : nil))
                 .modifier(OpeningKey(opening: opening, trailing: false))
                 .modifier(BarFace(shown: !editing && !typingEntry))
                 Button(action: cancelTyping) {
@@ -474,9 +475,11 @@ struct WordDetailView: View {
                 let meant = writingSense.flatMap { id in editList.senses.firstIndex { $0.id == id } }
                 let open = cardTrack.section < senseCount ? cardTrack.section : 0
                 if pile.isOpen { cardTrack.jump(to: currentID == Chunk.meaningID ? meant ?? open : pileIndex(of: currentID)) }
+                picked.id = currentID
                 writingSense = nil
             }
         } else {
+            if style == .pile { currentID = picked.id }
             if currentID == Chunk.relatedID { currentID = Chunk.synonymsID }
             snapshot = word.curate(tags: pageTags)
         }
@@ -534,8 +537,32 @@ struct WordDetailView: View {
         }
     }
 
+    private func demoPile() async {
+        HitchMonitor.shared.trace(2.4)
+        try? await Task.sleep(for: .seconds(3))
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-demoPileAt") {
+            pile.open(1)
+            pile.lift.jump(to: args[safe: i + 1].flatMap(Double.init).map { CGFloat($0) } ?? 0.5)
+            return
+        }
+        for round in 0..<8 {
+            HitchMonitor.shared.trace(0.8)
+            print("PILE open \(round)")
+            pile.open(round % 6)
+            try? await Task.sleep(for: .seconds(1))
+            HitchMonitor.shared.trace(0.8)
+            print("PILE close \(round)")
+            pile.close()
+            try? await Task.sleep(for: .seconds(1))
+        }
+        print("PILE done")
+        fflush(stdout)
+    }
+
     private func demoEdit() async {
         let args = ProcessInfo.processInfo.arguments
+        if args.contains("-demoPile") { return await demoPile() }
         if let i = args.firstIndex(of: "-demoLight") {
             let moment = args.firstIndex(of: "-demoAt").flatMap { args[safe: $0 + 1] }.flatMap(Double.init) ?? 2.7
             return await demoLight(args[safe: i + 1] ?? "", at: moment)
@@ -595,14 +622,14 @@ struct WordDetailView: View {
     #endif
 
     private var displayWord: String { word.title.capitalizedFirst }
-    private var pullsShut: Bool { !editing && !focusing && !writer.isOpen && !cardIsOpen }
+    private var pullsShut: Bool { !editing && !focusing && !writer.isOpen }
     private var wordFits: Bool {
         Self.width(of: displayWord) + Self.speakerRoom <= KeyWindow.metrics.size.width - (style.isSheet ? 66 : 64)
     }
 
     private func header(_ respell: Respelling?) -> some View {
         VStack(alignment: .leading, spacing: Self.respellGap) {
-            wordButton
+            wordRow
             if let respell {
                 PronunciationLine(respelling: respell, shown: sayShown, playing: playing)
                     .modifier(OpeningHeaderText(opening: opening))
@@ -617,43 +644,49 @@ struct WordDetailView: View {
         }
     }
 
-    private var wordButton: some View {
+    private var wordRow: some View {
         let wordWidth = Self.width(of: displayWord)
         let fits = headerWidth == 0 || wordWidth + Self.speakerRoom <= headerWidth
-        return Button(action: pronounce) {
-            Group {
-                if fits {
-                    HStack(alignment: .firstTextBaseline, spacing: Self.speakerGap) {
-                        Text(displayWord).lineLimit(1)
-                        speaker
-                    }
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { opening?.settle(word: $0) }
-                } else {
-                    TickerWord(text: Text(displayWord), wordWidth: wordWidth, width: headerWidth)
-                        .overlay(alignment: Alignment(horizontal: .trailing, vertical: .firstTextBaseline)) { speaker }
+        return Group {
+            if fits {
+                HStack(alignment: .firstTextBaseline, spacing: Self.speakerGap) {
+                    title(Text(displayWord).lineLimit(1))
+                    speaker
                 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { opening?.settle(word: $0) }
+            } else {
+                title(TickerWord(text: Text(displayWord), wordWidth: wordWidth, width: headerWidth))
+                    .overlay(alignment: Alignment(horizontal: .trailing, vertical: .firstTextBaseline)) { speaker }
             }
-            .font(Theme.detailWordFont)
-            .tracking(Theme.wordTracking)
-            .foregroundStyle(.ink)
-            .modifier(OpeningHeaderText(opening: opening, isWord: true))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle(pressedScale: 0.98))
+        .font(Theme.detailWordFont)
+        .tracking(Theme.wordTracking)
+        .foregroundStyle(.ink)
+        .modifier(OpeningHeaderText(opening: opening, isWord: true))
+        .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { headerWidth = $0 }
-        .accessibilityLabel(word.text)
-        .accessibilityHint("Pronounces the word")
-        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func title(_ content: some View) -> some View {
+        content
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(word.text)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private var speaker: some View {
-        Image(systemName: "speaker.wave.2.fill")
-            .font(.system(size: Self.speakerSize, weight: .semibold))
-            .foregroundStyle(.ink3)
-            .symbolEffect(.variableColor.iterative.dimInactiveLayers.nonReversing,
-                          options: .repeating, isActive: playing)
-            .offset(y: -Self.speakerLift)
+        Button(action: pronounce) {
+            Image(systemName: "speaker.wave.2.fill")
+                .font(.system(size: Self.speakerSize, weight: .semibold))
+                .foregroundStyle(.ink3)
+                .symbolEffect(.variableColor.iterative.dimInactiveLayers.nonReversing,
+                              options: .repeating, isActive: playing)
+                .contentShape(Rectangle().inset(by: -Self.speakerReach))
+        }
+        .buttonStyle(PressStyle())
+        .offset(y: -Self.speakerLift)
+        .accessibilityLabel("Pronounce \(word.text)")
     }
 
     private var respell: Respelling? {
@@ -696,6 +729,7 @@ struct WordDetailView: View {
     }
 
     static let speakerSize: CGFloat = 24
+    private static let speakerReach: CGFloat = 12
     static let speakerLift: CGFloat = {
         let word = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: Theme.titleUIWeight).capHeight
         let glyph = UIFont.systemFont(ofSize: speakerSize, weight: .semibold).capHeight
@@ -914,6 +948,7 @@ struct WordDetailView: View {
             }
         }
         if target == .usage, currentID != Chunk.usageID { currentID = Chunk.usageID }
+        if target == .usage { picked.id = Chunk.usageID }
         if !editing { toggleEditing() }
         writingSense = sense.flatMap { editList.senses[safe: $0]?.id }
         draft = ""
@@ -979,7 +1014,7 @@ struct WordDetailView: View {
                     .underline(pattern: .solid, color: .ink4)
                     .font(font)
                     .tracking(Theme.definitionTracking)
-                    .foregroundStyle(.ink)
+                    .modifier(PileInk.text(page: PileInk.link))
                     .multilineTextAlignment(.leading)
                     .contentShape(Rectangle().inset(by: -9))
             }
@@ -990,7 +1025,7 @@ struct WordDetailView: View {
             Text(text.capitalizedFirst)
                 .font(font)
                 .tracking(Theme.definitionTracking)
-                .foregroundStyle(.inkBody)
+                .modifier(PileInk.text(page: PileInk.plain))
                 .minimumScaleFactor(0.6)
         }
     }
@@ -2482,7 +2517,7 @@ struct WordDetailView: View {
         let cards = pileCards(all), meanings = cards.count - (translated ? 2 : 3)
         return WordPile(cards: cards, track: pile, onPick: { index in
             guard !editing else { return }
-            currentID = index.map { $0 < meanings ? Chunk.meaningID : cards[$0].id } ?? Chunk.meaningID
+            picked.id = index.map { $0 < meanings ? Chunk.meaningID : cards[$0].id } ?? Chunk.meaningID
         }, opening: opening,
                         onPull: opening == nil ? nil : { opening?.drag($0) },
                         onPullEnd: { opening?.release($0, landed: onPulledShut) },
@@ -2506,7 +2541,7 @@ struct WordDetailView: View {
                     let count = pages.count > 1 ? "\(i + 1) of \(pages.count)" : nil
                     let title = [name, count].compactMap(\.self).joined(separator: " ")
                     out.append(WordCard(id: chunk.id + "\(i)", title: title, mark: .definitions,
-                                        pages: [titled(page, PileTitle(text: name, mark: .definitions, count: count), at: i)],
+                                        pages: [titled(page, PileTitle(text: name, mark: .definitions, count: count))],
                                         spoken: "\(title). \(defs[safe: i] ?? "None yet")"))
                 }
             case .related(let words, let kind):
@@ -2517,7 +2552,7 @@ struct WordDetailView: View {
                 let text = origin?.text.replacingOccurrences(of: "*", with: "") ?? "None yet"
                 out.append(WordCard(id: chunk.id, title: chunk.title, mark: .origin,
                                     pages: wordCard(chunk, in: all).pages.map {
-                                        titled($0, PileTitle(text: chunk.title, mark: .origin), at: pileIndex(of: chunk.id))
+                                        titled($0, PileTitle(text: chunk.title, mark: .origin))
                                     },
                                     spoken: "\(chunk.title). \(text)"))
             case .usage, .relatives: break
@@ -2526,10 +2561,10 @@ struct WordDetailView: View {
         return out
     }
 
-    private func titled(_ page: WordCard.Page, _ title: PileTitle, at index: Int) -> WordCard.Page {
+    private func titled(_ page: WordCard.Page, _ title: PileTitle) -> WordCard.Page {
         var page = page
-        page.top = AnyView(VStack(alignment: .leading, spacing: CardPose.labelGap) {
-            title.modifier(PileLabel(track: pile, index: index))
+        page.top = AnyView(VStack(alignment: .leading, spacing: CardPose.titleGap) {
+            title
             page.top
         })
         page.padTop = WordCards.notePad
@@ -2631,8 +2666,8 @@ struct WordDetailView: View {
                 Text(text.capitalizedFirst)
                     .font(Theme.sheetMeaningFont)
                     .tracking(Theme.definitionTracking)
-                    .foregroundStyle(.ink2)
                     .modifier(StreamIn(renderer: streamed(text.capitalizedFirst)))
+                    .modifier(PileInk.text())
             }
         }
         .lineSpacing(Theme.sheetMeaningSpacing)
@@ -2641,14 +2676,20 @@ struct WordDetailView: View {
     }
 
     private func sheetExamples(_ examples: [Example], of sense: Int) -> some View {
-        let piece = LightPiece.examples(sense)
+        let piece = LightPiece.examples(sense), paged = style == .pile && examples.count > 1
         return ZStack(alignment: .bottomLeading) {
             if !examples.isEmpty {
-                VStack(alignment: .leading, spacing: 20) {
-                    ForEach(Array(examples.enumerated()), id: \.offset) { _, example in
-                        sheetExample(example)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(example.spoken)
+                Group {
+                    if paged {
+                        PileExamples(track: pile.examples(of: sense), spoken: examples.map(\.spoken)) { sheetExample(examples[$0]) }
+                    } else {
+                        VStack(alignment: .leading, spacing: 20) {
+                            ForEach(Array(examples.enumerated()), id: \.offset) { _, example in
+                                sheetExample(example)
+                                    .accessibilityElement(children: .ignore)
+                                    .accessibilityLabel(example.spoken)
+                            }
+                        }
                     }
                 }
                 .modifier(lit(piece))
@@ -2656,9 +2697,10 @@ struct WordDetailView: View {
             }
             if examples.isEmpty || light.open.contains(piece) {
                 waiting("No examples yet", .usage, piece, sense: sense, font: Theme.sheetSmallFont)
+                    .frame(maxWidth: WordCards.readingWidth, alignment: .leading)
             }
         }
-        .frame(maxWidth: WordCards.readingWidth, alignment: .leading)
+        .frame(maxWidth: paged ? WordCards.pagedWidth : WordCards.readingWidth, alignment: .leading)
         .padding(.trailing, WordCards.textTrail)
     }
 
@@ -2712,10 +2754,9 @@ struct WordDetailView: View {
     private func relatedGroup(_ kind: Relation, _ known: [String]) -> some View {
         let words = merge(known, writer.added[kind] ?? []), writing = writer.kinds.contains(kind), alone = style == .pile
         let waits = words.isEmpty && expecting.contains(kind), piece: LightPiece = kind == .antonyms ? .opposite : .similar
-        return VStack(alignment: .leading, spacing: CardPose.labelGap) {
+        return VStack(alignment: .leading, spacing: CardPose.headGap) {
             if alone {
                 PileTitle(text: title(of: kind), mark: kind == .antonyms ? .antonyms : .synonyms)
-                    .modifier(PileLabel(track: pile, index: section(of: piece)))
             } else {
                 groupLabel(title(of: kind))
             }

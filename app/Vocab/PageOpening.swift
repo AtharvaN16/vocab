@@ -771,9 +771,15 @@ struct OpeningPull: ViewModifier {
     @GestureState private var touching = false
 
     func body(content: Content) -> some View {
-        content
-            .contentShape(Rectangle())
-            .highPriorityGesture(drag, including: opening != nil && enabled ? .all : .subviews)
+        let on = opening != nil && enabled
+        return content
+            .background {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .allowsHitTesting(on)
+                    .accessibilityHidden(true)
+            }
+            .highPriorityGesture(drag, including: on ? .all : .subviews)
             .onChange(of: touching) { _, now in
                 guard !now else { return }
                 Task { @MainActor in

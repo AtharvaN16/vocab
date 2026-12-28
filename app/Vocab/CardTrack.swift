@@ -99,6 +99,7 @@ final class CardTrack {
 
     var current: Roll { Roll(section: section, page: section == 0 ? page : 0) }
     var rolling: Bool { roll(current).coasting }
+    var isTall: Bool { (reaches[current] ?? 0) > 0 }
 
     var at: CGFloat { across.value + nudge.value }
 

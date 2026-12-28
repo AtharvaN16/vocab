@@ -9,20 +9,22 @@ struct CardPose: Equatable {
 
     static let label: CGFloat = 22
     static let labelGap: CGFloat = 12
+    static let titleGap: CGFloat = 20
+    static var headGap: CGFloat { WordPageStyle.now == .pile ? titleGap : labelGap }
     static let head: CGFloat = 24
     static let between: CGFloat = 28
     static let tail: CGFloat = 26
     static let tileGap: CGFloat = 8
 
-    static func group(rows: Int) -> CGFloat {
-        label + labelGap + CGFloat(rows) * (WordTile.height + tileGap) - tileGap
+    static func group(rows: Int, gap: CGFloat = labelGap) -> CGFloat {
+        label + gap + CGFloat(rows) * (WordTile.height + tileGap) - tileGap
     }
 
     var alone: CardPose {
         CardPose(top: top, height: height, groups: groups.filter { $0 != nil }, above: above, below: below)
     }
 
-    static func fitting(_ rows: [Int?], focus: Int, floor: CGFloat, ceiling: CGFloat) -> CardPose {
+    static func fitting(_ rows: [Int?], focus: Int, floor: CGFloat, ceiling: CGFloat, gap: CGFloat = labelGap) -> CardPose {
         var y = head, tops: [CGFloat?] = [], shown: CGFloat = 0
         for (i, count) in rows.enumerated() {
             guard let count else {
@@ -31,7 +33,7 @@ struct CardPose: Equatable {
             }
             if y > head { y += between }
             tops.append(y)
-            y += group(rows: count)
+            y += group(rows: count, gap: gap)
             if i == focus { shown = y + tail }
         }
         let whole = y + tail, height = min(whole, max(0, floor - ceiling))
@@ -204,7 +206,7 @@ final class CardWriter {
         }
         return .fitting(rows, focus: focus.flatMap(Self.order.firstIndex) ?? 0,
                         floor: keyboardTop - box.minY - EntryKeys.height - 2 * EntryKeys.gap,
-                        ceiling: KeyWindow.metrics.insets.top + Self.edge - box.minY)
+                        ceiling: KeyWindow.metrics.insets.top + Self.edge - box.minY, gap: CardPose.headGap)
     }
 }
 

@@ -53,5 +53,8 @@ Add or extend a record in the same commit as the code it explains.
 | 0045 | [Word page: the tab names move under a still tile](0045-tab-row-still-tile.md) | 14 |
 | 0046 | [Word page: one Related card, in colour, and words added on it](0046-related-words-card.md) | 20 |
 | 0047 | [Word page: the Generate light runs up the card and opens the text](0047-generate-light.md) | 23 |
-| 0048 | [Word page: a pile of small cards](0048-word-page-pile.md) | 20 |
+| 0048 | [Word page: a pile of small cards](0048-word-page-pile.md) | 30 |
+| 0049 | [Word page: soft pictures instead of a live blur, and no page rebuild on a tap](0049-soft-pictures.md) | 13 |
 | 0050 | [Search: a missing word can be looked up](0050-word-not-found.md) | 12 |
+| 0051 | [Word page: an open card goes back under its neighbours](0051-pile-way-back.md) | 11 |
+| 0052 | [Word page: the other cards make room for the open card](0052-pile-make-room.md) | 9 |

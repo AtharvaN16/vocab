@@ -2,7 +2,7 @@
 
 - Status: Accepted, the feel on the phone is not judged yet
 - Date: 2026-12-26
-- Code: `WordPile.swift` (`WordPile`, `PileCopy`, `PileFront`, `PileLid`, `PileDeal`, `PileVeil`, `PileTitle`, `PileLabel`, `LampPose`), `PileTrack.swift` (`PilePlan`, `PilePose`, `PileTrack`), `PageOpening.Landing`, `WordDetailView.cardPile`, `pileCards`, `pileIndex`, `WordTone.plain`, `GenerateLight.apart`, `CardPose.alone`, `WordPageStyle.pile`
+- Code: `WordPile.swift` (`WordPile`, `PileCopy`, `PileFront`, `PileDeal`, `PileTitle`, `PileInk`, `PileFade`, `LampPose`), `PileExamples.swift`, `PileTrack.swift` (`PilePlan`, `PilePose`, `PileTrack`), `PageOpening.Landing`, `WordDetailView.cardPile`, `pileCards`, `pileIndex`, `WordTone.plain`, `GenerateLight.apart`, `CardPose.alone`, `WordPageStyle.pile`
 
 ## Context
 
@@ -17,19 +17,32 @@ The user showed a reference of leaning cards and liked the grey pile in the mock
 - **Synonyms and Antonyms are two cards again, in grey.** [0046](0046-related-words-card.md) put them on one card and used navy and clay to tell them apart. On two cards the titles do that, so the tiles are plain grey (`WordTone.plain`): bright text is saved, dim text with a plus is new. A hold fills the tile with a lighter grey. They are called Synonyms and Antonyms here and in edit mode; the older pages keep Similar and Opposite. The limits of 0046 stay.
 - **No tabs and no dots.** The pile shows what there is.
 - **Every card has a title** (`PileTitle`, 2026-12-27; before, only the two word lists had one). With more than one definition the title is "Definition" and "1 of 3" beside it in a dimmer ink (`ink4`).
+- **20 pt between a title and what is under it** (`CardPose.titleGap`, 2026-12-28; 12 pt read as too close). The card that closes around "add" counts with the same gap. "Same root" is a label inside a card and keeps 12 pt.
 - **The section motif is engraved beside the title, in its own colours** (`EngravedMark`). Each piece keeps the gradient it has in the full motif ([0020](0020-section-motifs.md)), so the two halves of Antonyms are red and pale pink. A shadow inside the upper edge and a thin light lip under the lower edge press it into the card. It does not move. Tried and turned down: a fill darker than the card (it read as black), mid grey, and one flat tone for the whole motif. Cards, titles and tiles stay grey.
-- **The title of a small card is as large as on the open card** (`PileLabel`), because at 13 pt nobody could read it.
+- **The title is part of the card and scales with it,** 20 pt on the open card and about 15 pt in the pile. First it was kept at one size on the glass (`PileLabel`, removed 2026-12-27), so it shrank and slid against the text while the card grew, and the user saw it wander.
+- **The label is brighter than the text, in the pile and on the open card** (`PileInk`, 0.74 and 0.56, 2026-12-28). The text can be long and would draw the eye away from the label. For a day the two changed places while a card opened; the user wants the same ink in both. It covers definitions, translations and the origin text. Word tiles, "1 of 3" and the motif keep their ink, and the older word pages keep theirs.
 - **The word, the speaker and the pronunciation stay as they are.** The pile fades out under them.
+- **The pronunciation line has its own room (2026-12-27).** The first card starts 28 pt under the line (`PilePlan.top`; before, 4 pt), and a card that scrolls up is gone before it reaches the line (`PileFade`: 30 pt soft, ends at the line). With the old fade the card's text ran through the pronunciation. The room is there even when the line is not shown, so nothing moves when it arrives.
 
 ### Opening a card
 
+*Since [0052](0052-pile-make-room.md) the pile does not stay behind the card: the other cards leave the page. `PileLid` and `PileVeil` are gone.*
+
 - **The card lifts out of the pile and the pile stays behind it, soft and dark.** So you see where the card came from and where it returns to.
-- **One number, `PileTrack.lift`, moves everything:** place, size, lean, the soft pile, the examples and the title.
+- **One number, `PileTrack.lift`, moves everything:** place, size, lean, the soft pile and the examples.
 - **The open card is a second view on top of its small copy.** Both have the same content and the same transform when `lift` is almost 0, so the change from one to the other cannot be seen. While one shows, the other is hidden.
 - **When a card returns, the cards that lie on it come back over it** (`PileLid`, holes in the mask of the open card). Without them it would jump under its neighbours in the last frame.
-- **A pull down, a tap beside the card and ✕ put it back.** ✕ closes the top layer first, so with an open card it takes two taps to leave the page.
+- **A pull down, a tap beside the card and ✕ put it back.** The row of the word counts as beside the card, except the speaker (`OpeningPull` takes touches only while a pull can close the page). ✕ closes the top layer first, so with an open card it takes two taps to leave the page.
 - **Sideways goes to the next card,** with the distances and the spring of [0043](0043-word-page-cards-and-tabs.md). The pile scrolls along behind, so the card has a visible place to return to.
 - **`pileCopy` in the environment marks the small copy.** A copy has no zoom source and takes no keyboard focus; two sources with one ID would send the zoom to the wrong place.
+
+### Examples
+
+- **One example at a time, turned by an upright swipe** (`PileExamples`, `ExampleTrack`, 2026-12-27). Only with more than one example. The old sentence leaves with blur and fade while the next one follows the finger, on the spring and the limits of the cards (`CardTrack.landing`, `pulled`). It stops at both ends.
+- **Dots stand to the right of the sentence,** upright because the swipe is, in the size and greys of the dots in 0043. More than nine dots move closer together.
+- **The room is that of the longest example,** so nothing on the card moves on a turn. The sentence and the dots share one middle line.
+- **A swipe up anywhere on the card turns to the next example,** unless the card itself is too long and must scroll. **A swipe down turns back only from the examples;** on the first example, or from the definition above, it puts the card back.
+- **Opening a card starts at its first example.**
 
 ### Opening the page
 
