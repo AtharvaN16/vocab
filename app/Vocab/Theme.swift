@@ -173,16 +173,20 @@ nonisolated struct WordTone: Equatable {
     let onInk: UInt32
     let off: UInt32
     let offInk: UInt32
+    var full: UInt32? = nil
 
     static let similar = WordTone(on: 0x2E405D, onInk: 0xF5C6A4, off: 0x2A313C, offInk: 0xC29C80)
     static let opposite = WordTone(on: 0x6D4030, onInk: 0xF4E1CC, off: 0x3D2C25, offInk: 0xB5A18A)
     static let root = WordTone(on: 0x5B4B28, onInk: 0xEFDDA9, off: 0x363023, offInk: 0xB2A47A)
+    static let plain = WordTone(on: 0x333333, onInk: 0xE0E0E0, off: 0x333333, offInk: 0x8F8F8F, full: 0x5C5C5C)
 
     private static let typed: UInt32 = 0xE0E0E0
 
     var deep: Color { Color(uiColor: hex(on)) }
     var dim: Color { Color(uiColor: hex(off)) }
     var quietInk: UIColor { hex(offInk) }
+
+    func filling(_ kept: CGFloat) -> Color { Color(uiColor: hex(blend(full ?? on, on, kept))) }
 
     func ink(_ kept: CGFloat, fresh: CGFloat = 0) -> Color {
         Color(uiColor: hex(blend(blend(offInk, onInk, kept), Self.typed, fresh)))

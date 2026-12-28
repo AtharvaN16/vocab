@@ -53,3 +53,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0045 | [Word page: the tab names move under a still tile](0045-tab-row-still-tile.md) | 14 |
 | 0046 | [Word page: one Related card, in colour, and words added on it](0046-related-words-card.md) | 20 |
 | 0047 | [Word page: the Generate light runs up the card and opens the text](0047-generate-light.md) | 23 |
+| 0048 | [Word page: a pile of small cards](0048-word-page-pile.md) | 20 |

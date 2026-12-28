@@ -163,7 +163,7 @@ struct WordTile: View {
             ZStack(alignment: .leading) {
                 tone.dim
                 tone.deep.opacity(kept)
-                if roomy { tone.deep.frame(width: max(0, width * fill)) }
+                if roomy { tone.filling(kept).frame(width: max(0, width * fill)) }
                 content(tone.ink(full ? 1 : kept, fresh: fresh))
                 if running {
                     content(tone.ink(1))

@@ -1,6 +1,6 @@
 # 0046. Word page: one Related card, in colour, and words added on it
 
-- Status: Accepted
+- Status: Accepted; the pile of [0048](0048-word-page-pile.md) has two grey cards instead, this card stays on the Tabs page
 - Date: 2026-12-26
 - Code: `CardEntry.swift` (`CardPose`, `CardWriter`, `EntryTile`, `WordField`, `EntryKeys`, `FirstLetter`), `WordTile.swift`, `Theme.WordTone`, `RelatedList`, `WordCards.pose`, `WordDetailView.relatedGroup`, `openEntry`, `closeEntry`, `generateRelated`
 

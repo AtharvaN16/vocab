@@ -231,6 +231,7 @@ final class GenerateLight {
     private(set) var section = 0
 
     @ObservationIgnored var size = CGSize.zero
+    @ObservationIgnored var apart = false
     @ObservationIgnored private var calm = false
     @ObservationIgnored private var asleep = false
     @ObservationIgnored private var played = false
@@ -245,6 +246,8 @@ final class GenerateLight {
     static let earliest = AIPacing.minimumWait - 0.5
 
     init(live: Bool = true) { self.live = live }
+
+    func isLow(_ piece: LightPiece) -> Bool { piece.isLow && !(apart && piece == .opposite) }
 
     var isIdle: Bool { jobs.isEmpty && waits.isEmpty && shows.isEmpty }
 
@@ -501,7 +504,7 @@ struct LensOpening: ViewModifier {
     let piece: LightPiece
 
     func body(content: Content) -> some View {
-        let lens = light.lenses[piece] ?? LightLens(), size = light.size, low = piece.isLow
+        let lens = light.lenses[piece] ?? LightLens(), size = light.size, low = light.isLow(piece)
         content.visualEffect { content, proxy in
             let place = proxy.frame(in: .named(GenerateLight.card))
             return content.layerEffect(ShaderLibrary.lightLens(
@@ -517,7 +520,7 @@ struct LensWipe: ViewModifier {
     let piece: LightPiece
 
     func body(content: Content) -> some View {
-        let lens = light.lenses[piece], size = light.size, low = piece.isLow
+        let lens = light.lenses[piece], size = light.size, low = light.isLow(piece)
         content.visualEffect { content, proxy in
             let place = proxy.frame(in: .named(GenerateLight.card)), lens = lens ?? LightLens(text: 0, label: 1, lowLabel: 1)
             return content.colorEffect(ShaderLibrary.lightWipe(

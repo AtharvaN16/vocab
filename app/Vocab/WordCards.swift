@@ -12,6 +12,7 @@ struct WordCard: Identifiable {
     let title: String
     let mark: SectionMotif.Kind
     let pages: [Page]
+    var spoken = ""
 }
 
 struct WordCards: View {
@@ -233,7 +234,7 @@ struct WordCards: View {
     }
 }
 
-private struct KeysPose: ViewModifier {
+struct KeysPose: ViewModifier {
     let on: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -262,7 +263,7 @@ private struct CardShift: ViewModifier {
     }
 }
 
-private struct CardPage: View {
+struct CardPage: View {
     let page: WordCard.Page
     let roll: CardTrack.Roll
     let track: CardTrack
@@ -293,7 +294,7 @@ private struct CardPage: View {
     }
 }
 
-private struct RollLayout: Layout {
+struct RollLayout: Layout {
     let least: CGFloat
     let tops: [CGFloat?]
     static let gap: CGFloat = 36

@@ -36,7 +36,7 @@ Rules marked **(checked)** are enforced by `python3 scripts/design_check.py` in 
   Why: the app relies on glows and shimmer that only work as light on dark, and keeping a light mode meant tuning and checking everything twice.
   <!-- 2026-12-10/11: "let us completely remove light mode from our app because our app relies too much on glows and shimmer effects... it is like double code"; "let us remove light mode from the app". Earlier light-mode contrast complaints: 2026-12-01, 12-02 -->
 
-- **Colour only carries meaning: red for destructive actions, grade colours, progress and success on hold-to-add, the user-chosen accent, section motifs, and related words on the word page (navy similar, clay opposite, ochre same root; deep when saved, dim when new). Everything else is tinted grey.**
+- **Colour only carries meaning: red for destructive actions, grade colours, progress and success on hold-to-add, the user-chosen accent, section motifs, and related words on the older word pages (navy similar, clay opposite, ochre same root; the pile has plain grey tiles; deep when saved, dim when new). Everything else is tinted grey.**
   Why: the app is monochrome, so colour on a harmless action reads as danger.
   <!-- 2026-11-20: "I want it to be tainted in grey, not red. It is not a destructive action. Use your common sense."; 2026-12-26, related words: "Maybe we can also make use of some colors"; "if we had to tone down the color, what are our options for this card?"; "Navy, clay with all words" -->
 

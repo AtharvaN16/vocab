@@ -1,6 +1,6 @@
 # 0043. Word page: one card, tabs below
 
-- Status: Accepted
+- Status: Accepted; the app shows the pile of [0048](0048-word-page-pile.md) since 2026-12-26, this page stays in the DEBUG menu
 - Date: 2026-12-25
 - Code: `WordCards.swift` (`WordCards`, `CardPage`, `RollLayout`, `CardDots`), `CardTabs.swift` ([0045](0045-tab-row-still-tile.md)), `CardTrack.swift`, `Glide.swift` (`Glide`, `GlidePath`), `WordTile.swift`, `RootLanguage.swift` (`RootLanguage`, `RootTiles`, `OriginText`), `FlagMark.swift` (`Flag`), `WordDetailView.tabbedCards`, `WordDetailView.wordCard`, `WordPageStyle.tabs`, `app/Tools/make_flags.py`
 

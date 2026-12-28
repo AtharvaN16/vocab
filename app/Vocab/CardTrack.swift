@@ -38,6 +38,7 @@ final class CardTrack {
     @ObservationIgnored var step: CGFloat = 351
     @ObservationIgnored private var count = 1
     @ObservationIgnored private var pages = 1
+    @ObservationIgnored private var turns = true
     @ObservationIgnored private var rolls: [Roll: Glide] = [:]
     @ObservationIgnored private var reaches: [Roll: CGFloat] = [:]
     @ObservationIgnored private var hold: Hold?
@@ -56,6 +57,7 @@ final class CardTrack {
     static let flick: CGFloat = 200
 
     func fit(count: Int, pages: Int) {
+        turns = pages > 0
         self.count = max(1, count)
         self.pages = max(1, pages)
         if page > self.pages - 1 {
@@ -89,6 +91,10 @@ final class CardTrack {
         let glide = roll(key)
         if hold == nil, glide.value > reach { glide.jump(to: reach) }
         noteTop()
+    }
+
+    func unroll(in response: CGFloat) {
+        for glide in rolls.values where glide.value != 0 { glide.go(to: 0, response: response) }
     }
 
     var current: Roll { Roll(section: section, page: section == 0 ? page : 0) }
@@ -168,7 +174,7 @@ final class CardTrack {
             return
         }
         let glide = roll(key), reach = reaches[key] ?? 0
-        guard section == 0 else {
+        guard section == 0, turns else {
             hold = Hold(way: nil, roll: key, from: 0, low: 0, high: 0, home: 0, reach: reach, start: glide.value)
             return
         }
@@ -229,6 +235,8 @@ final class CardTrack {
         busy = true
         noteTop()
     }
+
+    func touch() { busy = true }
 
     func endCatch() { rest() }
 

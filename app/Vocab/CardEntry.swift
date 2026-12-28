@@ -18,6 +18,10 @@ struct CardPose: Equatable {
         label + labelGap + CGFloat(rows) * (WordTile.height + tileGap) - tileGap
     }
 
+    var alone: CardPose {
+        CardPose(top: top, height: height, groups: groups.filter { $0 != nil }, above: above, below: below)
+    }
+
     static func fitting(_ rows: [Int?], focus: Int, floor: CGFloat, ceiling: CGFloat) -> CardPose {
         var y = head, tops: [CGFloat?] = [], shown: CGFloat = 0
         for (i, count) in rows.enumerated() {
@@ -243,6 +247,8 @@ struct EntryTile: View {
     let tone: WordTone
     let onDone: () -> Void
 
+    @Environment(\.pileCopy) private var copy
+
     private static let prompt = "Add word"
 
     static func width(_ draft: String) -> CGFloat { WordTile.newWidth(draft.isEmpty ? prompt : draft.capitalizedFirst) }
@@ -254,8 +260,9 @@ struct EntryTile: View {
             TilePlus()
                 .foregroundStyle(tone.ink(0))
                 .offset(x: TilePlus.lead)
-            WordField(text: draft, prompt: Self.prompt, tone: tone, focused: writer.focus == kind,
-                      label: kind == .antonyms ? "Add an opposite" : "Add a similar word",
+            WordField(text: draft, prompt: Self.prompt, tone: tone, focused: writer.focus == kind && !copy,
+                      label: tone == .plain ? kind == .antonyms ? "Add an antonym" : "Add a synonym"
+                          : kind == .antonyms ? "Add an opposite" : "Add a similar word",
                       onText: { writer.type($0, in: kind) },
                       onReturn: { if !writer.enter(kind) { onDone() } },
                       onBack: { writer.back(kind) },
