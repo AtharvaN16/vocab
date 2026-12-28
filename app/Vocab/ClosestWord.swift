@@ -97,7 +97,8 @@ enum ClosestWord {
     }
 
     static func message(for error: Error) -> String {
-        switch AskFailure(error) {
+        if let error = error as? Wiktionary.LookupError { return error.localizedDescription }
+        return switch AskFailure(error) {
         case .offline: "No connection"
         case .busy: "The AI is busy. Try again in a moment."
         case .noKey: "The AI key did not work"

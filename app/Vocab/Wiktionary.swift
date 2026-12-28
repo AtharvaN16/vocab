@@ -4,8 +4,13 @@ enum Wiktionary {
     static let userAgent = "Vocab/0.1 (https://github.com/AtharvaN16/vocab)"
 
     enum LookupError: LocalizedError {
-        case notFound
-        var errorDescription: String? { "No English entry on Wiktionary." }
+        case notFound, unanswered
+        var errorDescription: String? {
+            switch self {
+            case .notFound: "Word not found."
+            case .unanswered: "The dictionary did not answer"
+            }
+        }
     }
 
     static func suggestions(for query: String) async throws -> [String] {
@@ -51,7 +56,7 @@ enum Wiktionary {
         var req = URLRequest(url: url)
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: req)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard try found(status: (response as? HTTPURLResponse)?.statusCode) else { return nil }
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let entries = json[language.rawValue] as? [[String: Any]] else { return nil }
 
@@ -70,6 +75,26 @@ enum Wiktionary {
             }
         }
         return senses
+    }
+
+    nonisolated static func found(status: Int?) throws -> Bool {
+        switch status {
+        case 200: return true
+        case 400, 404: return false
+        default: throw LookupError.unanswered
+        }
+    }
+
+    static func lacks(_ word: String) async -> Bool {
+        do {
+            _ = try await page(word, in: .english) { typed in
+                guard let senses = try await fetch(typed), !senses.isEmpty else { return nil }
+                return Page(title: typed, senses: senses)
+            }
+            return false
+        } catch {
+            return error as? LookupError == .notFound
+        }
     }
 
     static func lines(_ parsed: Any?) -> [String: ExampleLines]? {

@@ -363,6 +363,7 @@ struct CardFace: View, Equatable {
     private let track: PageTrack?
     private let linksRoot: Bool
     private let language: Language
+    private let linesIn: Double?
     @State private var titleWidth: CGFloat = 0
     @State private var heartTop: CGFloat = .infinity
     @State private var letteredFit: CGFloat?
@@ -380,7 +381,7 @@ struct CardFace: View, Equatable {
             && a.light == b.light && a.surface == b.surface && a.loading == b.loading && a.alsoMeans == b.alsoMeans
             && a.moreCount == b.moreCount && a.searched == b.searched && a.definitions == b.definitions
             && a.definitionInk == b.definitionInk && a.page == b.page && a.track === b.track
-            && a.linksRoot == b.linksRoot && a.language == b.language
+            && a.linksRoot == b.linksRoot && a.language == b.language && a.linesIn == b.linesIn
     }
 
     private static let space = "cardFace"
@@ -411,6 +412,7 @@ struct CardFace: View, Equatable {
         track = nil
         linksRoot = false
         language = word.language
+        linesIn = nil
     }
 
     init(title: String, nameIn: Double = 1, definition: String?, definitionIn: Double = 1,
@@ -418,8 +420,9 @@ struct CardFace: View, Equatable {
          restingLight: Bool = false, surface: Bool = true, linksRoot: Bool = false,
          favorited: Bool = false, heartHeld: Bool = false, heartArriving: Bool = false,
          definitions: [String] = [], definitionInk: Color = .ink3, page: Double = 0, track: PageTrack? = nil,
-         language: Language = .english) {
+         language: Language = .english, linesIn: Double? = nil) {
         word = nil
+        self.linesIn = linesIn
         self.linksRoot = linksRoot
         self.language = language
         self.surface = surface
@@ -606,6 +609,7 @@ struct CardFace: View, Equatable {
             .tracking(Theme.definitionTracking)
             .foregroundStyle(definitionInk)
             .minimumScaleFactor(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale / size)
+            .modifier(LineByLine(elapsed: linesIn))
     }
 
     private func linked(_ meaning: String) -> AttributedString {

@@ -12,7 +12,7 @@ struct MenuView: View {
     @AppStorage(AIConfig.providerKey) private var aiProvider = Provider.openai.rawValue
     @AppStorage(AIConfig.revisionKey) private var aiRevision = 0
 
-    private enum Page { case menu, models, gestures }
+    private enum Page { case menu, models, gestures, licenses }
     @State private var catalog = ModelCatalog()
     @State private var modelQuery = ""
     @State private var page = Page.menu
@@ -27,6 +27,7 @@ struct MenuView: View {
             case .menu: menu.transition(.blurFade)
             case .models: modelsPage.transition(.blurFade)
             case .gestures: GesturesPage { page = .menu }.transition(.blurFade)
+            case .licenses: licensesPage.transition(.blurFade)
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -68,7 +69,7 @@ struct MenuView: View {
             }
 
             #if DEBUG
-            section("Dictionary", footer: "Until then, search looks words up live on Wiktionary. Saved words always work offline.") {
+            section("Dictionary", footer: "Until then, search looks words up online. Saved words always work offline.") {
                 MenuRow(systemImage: "arrow.down.circle.fill", title: "Offline dictionary", disabled: true) {
                     Text("Not in PoC").font(.body).foregroundStyle(.ink5)
                 }
@@ -82,14 +83,32 @@ struct MenuView: View {
                 aboutLink("Privacy Policy", systemImage: "hand.raised.fill", url: SupportLinks.privacyPolicy)
                 aboutLink("Terms of Use", systemImage: "doc.text.fill", url: SupportLinks.terms)
                 aboutLink("Support", systemImage: "questionmark.circle.fill", url: SupportLinks.support)
+                Button { page = .licenses } label: {
+                    MenuRow(systemImage: "text.book.closed.fill", title: "Licenses") { chevron }
+                        .background(Theme.row, in: Self.rowShape)
+                }
+                .buttonStyle(PressStyle(pressedScale: 0.97))
             }
-
-            Text("Definitions from Wiktionary, available under CC BY-SA 4.0. Flags from circle-flags by HatScripts, MIT License.")
-                .font(.footnote).foregroundStyle(.ink4)
-                .padding(.horizontal, 16)
         } header: {
             SheetHeader()
         }
+    }
+
+    private var licensesPage: some View {
+        sheetPage {
+            section("Definitions") { credit("Wiktionary, available under CC BY-SA 4.0. Some definitions are shortened or changed.") }
+            section("Flags") { credit("circle-flags by HatScripts, MIT License.") }
+        } header: {
+            SheetHeader(leading: .back, title: "Licenses", onLeading: { page = .menu })
+        }
+    }
+
+    private func credit(_ text: String) -> some View {
+        Text(text)
+            .font(.body).foregroundStyle(.ink)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.row, in: Self.rowShape)
     }
 
     private var modelsPage: some View {

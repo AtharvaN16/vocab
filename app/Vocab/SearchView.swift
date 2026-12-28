@@ -9,6 +9,7 @@ struct SearchPick: Identifiable, Equatable {
     var english: String?
     var hint: String?
     var asked: Half?
+    var missing = false
     var id: String { WordKey.token(text, language) }
     var title: String { Article.join(article, text) }
 }
@@ -45,6 +46,7 @@ struct SearchView: View {
     @State private var query = ""
     @State private var suggestions: [String] = []
     @State private var suggestionsFor = ""
+    @State private var lacking: String?
     @FocusState private var focus: Half?
     @State private var lower = ""
     @State private var side: Half = .upper
@@ -237,11 +239,13 @@ struct SearchView: View {
             guard !halves.apart else { return }
             try? await Task.sleep(for: .milliseconds(200))
             guard !Task.isCancelled else { return }
+            async let lacks = Wiktionary.lacks(q)
             let found = (try? await Wiktionary.suggestions(for: q)) ?? []
             guard !Task.isCancelled else { return }
             let kept = dictionaryMatches.filter(found.contains)
             suggestions = kept + found.filter { !kept.contains($0) }
             suggestionsFor = q
+            if await lacks, !Task.isCancelled { lacking = q }
         }
     }
 
@@ -948,7 +952,7 @@ struct SearchView: View {
         remember(word)
         focus = nil
         clearBox()
-        pick = SearchPick(text: word)
+        pick = SearchPick(text: word, missing: word == lacking)
     }
 
     private func openWord(_ token: String) {

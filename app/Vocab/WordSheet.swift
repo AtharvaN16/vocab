@@ -65,11 +65,6 @@ struct WordSheet: View {
                         Text(error).font(.callout).foregroundStyle(.ink3)
                     }
                     ForEach(Array(senses.prefix(3).enumerated()), id: \.offset) { _, s in SenseView(sense: s) }
-                    if !senses.isEmpty {
-                        Text("From Wiktionary · CC BY-SA 4.0")
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(.ink4)
-                    }
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 16)
@@ -140,7 +135,11 @@ struct WordSheet: View {
             withAnimation(.strongEaseOut(0.2)) { headword = entry.headword }
             senses = entry.senses
             details = entry.details
-        } catch { self.error = "“\(pick.text)” isn’t in Wiktionary, so it can’t be added yet." }
+        } catch Wiktionary.LookupError.notFound {
+            self.error = LookUp.missing
+        } catch {
+            self.error = LookUp.message(for: error)
+        }
         loading = false
     }
 
@@ -212,7 +211,24 @@ struct SearchWordStage: View {
     @State private var reach = Reach()
     @State private var tilt = Bool.random() ? 7.0 : -7.0
 
+    @State private var step: LookUpStep?
+    @State private var sentence = LookUp.offer
+    @State private var sentenceIn = 0.0
+    @State private var sentenceOut = 0.0
+    @State private var lookingIn = 0.0
+    @State private var lookedAt = Date.now
+    @State private var linesIn: Double?
+    @State private var closest: String?
+    @State private var search: Task<Void, Never>?
+    @State private var key = LeftKey.cancel
+    @State private var cancelIn = 1.0
+    @State private var lookUpIn = 0.0
+    @State private var askIn = 0.0
+
     private static let minimumWait = 1.6
+    private static let sheetTime = 0.6
+    private static let lookTime = 0.7
+    private static let keyTime = 0.35
     private static let noticeDelay = 0.5
     private static let titleOut = 0.15
     private static let fogLift = Animation.easeInOut(duration: 0.7)
@@ -240,11 +256,31 @@ struct SearchWordStage: View {
         _headword = State(initialValue: pick.text)
         _article = State(initialValue: pick.article)
         _faceLanguage = State(initialValue: pick.asked == .upper ? .english : pick.language)
+        guard pick.missing else { return }
+        _step = State(initialValue: .offered)
+        _key = State(initialValue: .lookUp)
+        _cancelIn = State(initialValue: 0)
+        _lookUpIn = State(initialValue: 1)
+        _sentenceIn = State(initialValue: 1)
+        _landed = State(initialValue: true)
+        _landedAt = State(initialValue: .distantPast)
+        _paper = State(initialValue: true)
+        _settled = State(initialValue: true)
     }
 
-    private var asks: Bool { onAsk != nil && (pick.asked == nil || entry != nil) }
+    private var asks: Bool { onAsk != nil && !choices.isEmpty }
 
-    private var spokenFoot: String? { pick.asked != nil && entry != nil && landed ? "Closest to \(pick.text)" : nil }
+    private var spokenFoot: String? {
+        (pick.asked != nil && entry != nil && landed) || closest != nil ? "Closest to \(pick.text)" : nil
+    }
+
+    private var spoken: String? {
+        switch step {
+        case .offered, .failed: landed ? sentence : nil
+        case .looking: LookUp.looking
+        case .found, nil: meaning
+        }
+    }
 
     private var named: String { Article.join(article, headword) }
 
@@ -366,23 +402,24 @@ struct SearchWordStage: View {
             }
             .opacity(paper ? 1 : 0)
             Theme.cardShape.strokeBorder(.white.opacity(0.1), lineWidth: 1.5 / scale)
-            CardFace(title: named, nameIn: titleIn, definition: meaning, definitionIn: meaningIn, surface: false,
+            CardFace(title: named, nameIn: titleIn, definition: meaning, definitionIn: linesIn == nil ? meaningIn : 1, surface: false,
                      linksRoot: !closing && !added && !pick.language.isForeign,
                      definitions: landed ? choices.map(\.definition) : [], definitionInk: .inkBody, page: page, track: track,
-                     language: faceLanguage)
+                     language: faceLanguage, linesIn: linesIn)
                 .accessibilityHidden(true)
                 .environment(\.openURL, OpenURLAction { url in
                     guard let word = RootWord.word(from: url) else { return .systemAction }
                     openRoot(word)
                     return .handled
                 })
+            if step != nil { lookUpText }
         }
         .overlay(alignment: .bottom) { foot }
         .frame(width: width, height: height)
         .contentShape(Theme.cardShape)
         .onTapGesture(perform: next)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([named, meaning, spokenFoot].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityLabel([named, spoken, spokenFoot].compactMap { $0 }.joined(separator: ". "))
         .accessibilityHint(cycles ? "Shows definition \((index + 1) % choices.count + 1) of \(choices.count)" : "")
         .accessibilityAddTraits(cycles ? .isButton : [])
         .accessibilityActions {
@@ -394,6 +431,23 @@ struct SearchWordStage: View {
         return TimelineView(.animation(paused: !swaying)) { ctx in
             face.rotationEffect(.degrees(sway(at: ctx.date)))
         }
+    }
+
+    private var lookUpText: some View {
+        ZStack {
+            CardFace(title: pick.title, nameIn: 0, definition: sentence, definitionIn: sentenceIn, surface: false, definitionInk: .inkBody)
+                .opacity(1 - sentenceOut)
+                .blur(radius: reduceMotion ? 0 : 4 * sentenceOut)
+            TimelineView(.animation(paused: step != .looking || reduceMotion)) { ctx in
+                Rectangle().fill(AIPacing.shimmer(since: ctx.date.timeIntervalSince(lookedAt),
+                                                  base: Theme.aiShimmer, peak: Theme.aiShimmerPeak))
+            }
+            .mask { CardFace(title: pick.title, nameIn: 0, definition: LookUp.looking, surface: false, definitionInk: .white) }
+            .opacity(lookingIn)
+            .blur(radius: reduceMotion ? 0 : 4 * (1 - lookingIn))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private var shownRoot: String? {
@@ -445,8 +499,8 @@ struct SearchWordStage: View {
                 SectionDots(titles: choices.indices.map { "Definition \($0 + 1)" }, current: index, quiet: .ink4) { _ in }
                     .padding(.leading, -7)
             }
-            if let searched {
-                Text("from \(searched)")
+            if let from = closest.map({ "closest to \($0)" }) ?? searched.map({ "from \($0)" }) {
+                Text(from)
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.ink3)
                     .lineLimit(1)
@@ -518,11 +572,12 @@ struct SearchWordStage: View {
         return HStack(spacing: 10) {
             Button(action: leading) {
                 ZStack {
-                    Text("Cancel")
-                        .opacity(split && asks ? 0 : 1)
-                    if asks {
-                        Label { Text("Ask AI") } icon: { AISparkle(size: 20) }
-                            .opacity(split ? 1 : 0)
+                    label(cancelIn) { Text("Cancel") }
+                    label(lookUpIn) {
+                        Label { Text("Look up") } icon: { Image(systemName: "magnifyingglass").fontWeight(Theme.glyphWeight) }
+                    }
+                    if onAsk != nil {
+                        label(askIn) { Label { Text("Ask AI") } icon: { AISparkle(size: 20) } }
                     }
                 }
                 .font(.headline)
@@ -534,14 +589,14 @@ struct SearchWordStage: View {
                 .contentShape(Capsule())
             }
             .buttonStyle(PressStyle(pressedScale: 0.97))
-            .accessibilityLabel(split && asks ? "Ask AI" : "Cancel")
+            .accessibilityLabel(key.rawValue)
             .overlay {
                 Capsule().fill(Theme.sheet)
                     .opacity(listOpen ? 0.6 : 0)
                     .allowsHitTesting(false)
             }
             .frame(width: listOpen && !reduceMotion ? row - 10 - wide : half)
-            .allowsHitTesting(chosen == nil && !listOpen && (!split || settled || !asks))
+            .allowsHitTesting(chosen == nil && !listOpen && (key == .cancel || settled))
             Group {
                 if owned != nil, onOpen != nil {
                     Button(action: openOwned) {
@@ -560,7 +615,28 @@ struct SearchWordStage: View {
                     }
                 }
             }
-            .allowsHitTesting(chosen == nil && split)
+            .allowsHitTesting(chosen == nil && (split || (step != nil && landed && owned != nil)))
+        }
+    }
+
+    private func label(_ shown: Double, @ViewBuilder _ content: () -> some View) -> some View {
+        content()
+            .opacity(shown)
+            .blur(radius: step == nil || reduceMotion ? 0 : 3 * (1 - shown))
+    }
+
+    private func change(to new: LeftKey, leave: Animation, enter: Animation) {
+        guard new != key else { return }
+        withAnimation(leave) { show(key, 0) }
+        withAnimation(enter) { show(new, 1) }
+        key = new
+    }
+
+    private func show(_ key: LeftKey, _ amount: Double) {
+        switch key {
+        case .cancel: cancelIn = amount
+        case .lookUp: lookUpIn = amount
+        case .ask: askIn = amount
         }
     }
 
@@ -695,6 +771,7 @@ struct SearchWordStage: View {
     }
 
     private func load() async {
+        guard !pick.missing else { return owned = mine(pick.text) }
         if let side = pick.asked {
             await loadClosest(foreign: side == .lower)
         } else if pick.language.isForeign {
@@ -706,13 +783,17 @@ struct SearchWordStage: View {
     }
 
     private func loadForeign() async {
-        let found = try? await Wiktionary.resolve(pick.text, in: pick.language)
-        guard let entry = ForeignEntry(found, word: pick.text, language: pick.language,
-                                       article: pick.article, english: pick.english, hint: pick.hint) else {
-            message = found == nil ? Self.missing : "No definition found."
-            return
+        do {
+            let found = try await Wiktionary.known(pick.text, in: pick.language)
+            guard let entry = ForeignEntry(found, word: pick.text, language: pick.language,
+                                           article: pick.article, english: pick.english, hint: pick.hint) else {
+                message = found == nil ? LookUp.missing : LookUp.none
+                return
+            }
+            show(entry)
+        } catch {
+            message = LookUp.message(for: error)
         }
-        show(entry)
     }
 
     private func loadClosest(foreign: Bool) async {
@@ -753,27 +834,130 @@ struct SearchWordStage: View {
     private func loadEnglish() async {
         do {
             let entry = try await Wiktionary.resolve(pick.text, in: pick.language)
-            let tags = entry.details?.senseTags
-            details = entry.details
-            headword = entry.headword
-            owned = saved.first { $0.key == WordKey.key(entry.headword, pick.language) }
-            senses = entry.senses
-            searched = entry.searched
-            choices = SenseRanker.different(entry.senses, tags: tags, headword: entry.headword, limit: Self.mostChoices)
-            if choices.isEmpty { message = "No definition found." }
+            show(entry)
+            owned = mine(entry.headword)
+            if choices.isEmpty { step = .offered }
+        } catch Wiktionary.LookupError.notFound {
+            step = .offered
+            owned = mine(pick.text)
         } catch {
-            message = Self.missing
+            sentence = LookUp.message(for: error)
+            step = .failed
         }
     }
 
-    private static let missing = "Not in Wiktionary, so it can’t be added yet."
+    private func show(_ entry: WordLookup) {
+        searched = entry.searched
+        details = entry.details
+        headword = entry.headword
+        senses = entry.senses
+        choices = ranked(entry)
+    }
+
+    private func ranked(_ entry: WordLookup) -> [Sense] {
+        SenseRanker.different(entry.senses, tags: entry.details?.senseTags, headword: entry.headword, limit: Self.mostChoices)
+    }
+
+    private func mine(_ headword: String) -> Word? {
+        saved.first { $0.key == WordKey.key(headword, pick.language) }
+    }
+
+    private func lookUp() {
+        let confirmed = step == .offered
+        guard confirmed || step == .failed, !closing else { return }
+        step = .looking
+        lookedAt = .now
+        withAnimation(.strongEaseOut(0.16)) { sentenceOut = 1 }
+        withAnimation(.strongEaseOut(0.28).delay(0.08)) { lookingIn = 1 }
+        change(to: .cancel, leave: .strongEaseOut(0.16), enter: .strongEaseOut(0.28).delay(0.08))
+        search = Task {
+            let reply = await reply(confirmed: confirmed)
+            let left = Self.lookTime - Date.now.timeIntervalSince(lookedAt)
+            if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+            guard !Task.isCancelled, !closing else { return }
+            switch reply {
+            case .success(let found?): await arrive(found)
+            case .success(nil): fail(LookUp.none, again: false)
+            case .failure(let error): fail(LookUp.message(for: error), again: true)
+            }
+        }
+    }
+
+    private func reply(confirmed: Bool) async -> Result<WordLookup?, Error> {
+        do {
+            if !confirmed, let found = try await Wiktionary.known(pick.text, in: pick.language), !ranked(found).isEmpty {
+                return .success(found)
+            }
+            return .success(try await LookUp.find(pick.text, ask: Engine.forClosestWord(), guesses: LookUp.guesses(for: pick.text)) {
+                guard let found = try await Wiktionary.known($0, in: pick.language), !ranked(found).isEmpty else { return nil }
+                return found
+            })
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private func arrive(_ found: WordLookup) async {
+        let renamed = !LookUp.same(found.headword, pick.text)
+        withAnimation(.strongEaseOut(0.16)) { lookingIn = 0 }
+        if renamed {
+            withAnimation(.strongEaseOut(Self.titleOut)) { titleIn = 0 }
+            try? await Task.sleep(for: .seconds(Self.titleOut))
+            guard !Task.isCancelled, !closing else { return }
+        }
+        show(found)
+        closest = renamed && found.searched.map { LookUp.same($0, pick.text) } != true ? pick.text : nil
+        step = .found
+        settled = false
+        linesIn = reduceMotion ? nil : 0
+        try? await Task.sleep(for: .milliseconds(20))
+        guard !Task.isCancelled, !closing else { return }
+        if renamed { withAnimation(.strongEaseOut(0.45)) { titleIn = 1 } }
+        if !reduceMotion { withAnimation(.linear(duration: LinesIn.length)) { linesIn = LinesIn.length } }
+        withAnimation(.strongEaseOut(0.4).delay(0.2)) { meaningIn = 1 }
+        withAnimation(.strongEaseOut(0.3).delay(0.26)) { footIn = 1 }
+        withAnimation(.strongEaseOut(0.35).delay(0.2)) {
+            split = true
+            owned = mine(found.headword)
+        }
+        change(to: asks ? .ask : .cancel, leave: .strongEaseOut(0.16).delay(0.17), enter: .strongEaseOut(0.35).delay(0.2))
+        AccessibilityNotification.Announcement([named, meaning, spokenFoot].compactMap { $0 }.joined(separator: ". ")).post()
+        try? await Task.sleep(for: .seconds(LinesIn.length))
+        settled = true
+        linesIn = nil
+    }
+
+    private func fail(_ text: String, again: Bool) {
+        sentence = text
+        step = .failed
+        withAnimation(.strongEaseOut(0.16)) { lookingIn = 0 }
+        withAnimation(.strongEaseOut(0.28).delay(0.08)) { sentenceOut = 0 }
+        if again { change(to: .lookUp, leave: .strongEaseOut(0.16), enter: .strongEaseOut(0.28).delay(0.08)) }
+        AccessibilityNotification.Announcement(text).post()
+    }
 
     private func rest() async {
         let left = Self.minimumWait - Date.now.timeIntervalSince(start)
         if left > 0 { try? await Task.sleep(for: .seconds(left)) }
     }
 
+    private func landQuietly() async {
+        let left = Self.sheetTime - Date.now.timeIntervalSince(start)
+        if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+        guard !Task.isCancelled, !closing else { return }
+        landedAt = .now
+        withAnimation(.spring(duration: 0.5, bounce: 0)) { landed = true }
+        withAnimation(.strongEaseOut(0.45)) { paper = true }
+        withAnimation(.strongEaseOut(0.4).delay(0.12)) {
+            if step == nil { meaningIn = 1 } else { sentenceIn = 1 }
+        }
+        if step != nil { change(to: .lookUp, leave: .strongEaseOut(0.16), enter: .strongEaseOut(0.28).delay(0.08)) }
+        try? await Task.sleep(for: .seconds(0.6))
+        settled = true
+    }
+
     private func land() async {
+        guard !choices.isEmpty else { return await landQuietly() }
         await rest()
         guard !Task.isCancelled, !closing else { return }
         landedAt = .now
@@ -783,12 +967,15 @@ struct SearchWordStage: View {
         withAnimation(.strongEaseOut(0.4).delay(0.2)) { meaningIn = 1 }
         withAnimation(.strongEaseOut(0.3).delay(0.26)) { footIn = 1 }
         withAnimation(.strongEaseOut(0.35).delay(0.2)) { split = true }
+        if asks { change(to: .ask, leave: .strongEaseOut(0.35).delay(0.2), enter: .strongEaseOut(0.35).delay(0.2)) }
         try? await Task.sleep(for: .seconds(0.6))
         settled = true
     }
 
     private func leading() {
-        if split, asks, let onAsk {
+        if key == .lookUp { return lookUp() }
+        if step == .looking, Date.now.timeIntervalSince(lookedAt) < Self.keyTime { return }
+        if key == .ask, let onAsk {
             chosen = .ask
             onAsk(SearchPick(text: headword, language: pick.language, article: article))
         }
@@ -797,6 +984,7 @@ struct SearchWordStage: View {
 
     private func close(speed: CGFloat = 0) {
         guard !closing else { return }
+        search?.cancel()
         if listOpen { shutList() }
         #if DEBUG
         HitchMonitor.shared.trace(1.2)
@@ -849,6 +1037,10 @@ struct SearchWordStage: View {
 }
 
 private enum Choice { case ask, add }
+
+private enum LookUpStep { case offered, looking, found, failed }
+
+private enum LeftKey: String { case cancel = "Cancel", lookUp = "Look up", ask = "Ask AI" }
 
 private enum Pull { case page, sheet, list }
 

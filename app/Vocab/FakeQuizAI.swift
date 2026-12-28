@@ -19,6 +19,9 @@ final class FakeQuizAI: Explainer, @unchecked Sendable {
         if instructions == RelatedPrompt.instructions {
             return prompt.contains("mean the opposite") ? "gloomy\ndespondent" : "hopeful\nbuoyant\noptimistic\nbullish"
         }
+        if instructions == LookUpPrompt.instructions {
+            return "\(prompt.dropFirst(LookUpPrompt.user("").count)) | A group of three related people or things."
+        }
         if instructions == DefinitionPrompt.instructions { return "Cheerful and sure that things will go well.\nOf a deep, warm red." }
         guard instructions == ExamplePrompt.instructions else { return nil }
         return "The word \(word) stayed with them long after the letter had been read.\nNobody at the table could say \(word) without smiling."

@@ -37,6 +37,6 @@ No issues for these. Do them in the last week. Publishing steps, in order, for w
 - [ ] App Store privacy answers match the privacy manifest: Data Not Linked to You → Search History, Other User Content; no tracking ([ADR 0025](adr/0025-privacy-manifest.md)).
 - [ ] Listing: name, subtitle, description, keywords, category, age rating.
 - [ ] Screenshots for the required iPhone sizes.
-- [ ] Wiktionary CC BY-SA 4.0 credit still shown in the app (already there in `WordSheet` and Settings).
+- [ ] Wiktionary CC BY-SA 4.0 credit still shown in the app (Settings, About, Licenses; [ADR 0050](adr/0050-word-not-found.md)).
 - [ ] Deploy the CloudKit schema to Production in the CloudKit Console (once sync is on).
 - [ ] `dev` merged into `main` and the release tagged.
