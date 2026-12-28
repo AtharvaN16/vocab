@@ -1,4 +1,5 @@
 import SwiftUI
+import QuartzCore
 
 enum SwipeDirection: Hashable {
     case left, right, up, down
@@ -14,6 +15,7 @@ enum CardLift {
 @MainActor
 final class OffsetProbe {
     var value: CGSize = .zero
+    var movedAt: CFTimeInterval = 0
 }
 
 @MainActor @Observable
@@ -162,9 +164,19 @@ struct SwipeCard<Content: View>: View {
                     guard !now, dragging || sidelined else { return }
                     dragging = false
                     sidelined = false
-                    resetTracking()
-                    if drag.offset.width != 0 { springHome(velocity: 0) }
+                    loseTouch()
                 }
+        }
+    }
+
+    private func loseTouch() {
+        let wasLifted = lifted
+        let rest = parked ? parkedBase ?? drag.offset : .zero
+        resetTracking()
+        if wasLifted {
+            place(.zero)
+        } else if drag.offset != rest {
+            withAnimation(.interpolatingSpring(duration: 0.3, bounce: 0)) { drag.offset = rest }
         }
     }
 
@@ -254,6 +266,7 @@ struct SwipeCard<Content: View>: View {
                     if !sidelined { sidelined = true; resetTracking() }
                     return
                 }
+                (probe ?? ownProbe).movedAt = CACurrentMediaTime()
                 let t = value.translation
                 if held { return }
                 if began { catchReturning() }
@@ -382,7 +395,8 @@ struct SwipeCard<Content: View>: View {
                 }
                 grabBase = nil
                 let raw = value.translation.height
-                let velocity = value.velocity.height
+                let rested = CACurrentMediaTime() - (probe ?? ownProbe).movedAt >= SwipePull.stopped
+                let velocity = rested ? 0 : value.velocity.height
                 let current = drag.offset.height
                 let dir = direction(.vertical, raw)
                 let parks = allowed.contains(dir) && park[dir] != nil
@@ -393,11 +407,10 @@ struct SwipeCard<Content: View>: View {
                 } else if liftAt != nil, dir == .down {
                     cardVelocity *= CardSlide.pullSlope(raw, limit: size.height * 0.6)
                 }
-                let flicked = abs(velocity) > (parks ? parkFlick : 700) && velocity.sign == raw.sign
                 let straight = abs(value.translation.height) > abs(value.translation.width)
-                let flickedBack = abs(velocity) > 700 && velocity.sign != raw.sign
                 let committed = allowed.contains(dir) && straight
-                    && (abs(raw) > threshold || flicked || (wasArmed && !flickedBack))
+                    && SwipePull.commits(raw, velocity: velocity, threshold: threshold,
+                                         flick: parks ? parkFlick : SwipePull.flick, armed: wasArmed)
 
                 if committed, let stop = park[dir] {
                     let target = raw < 0 ? -stop : stop
@@ -505,6 +518,17 @@ struct Veil: ViewModifier, Animatable {
         content.overlay {
             Theme.cardShape.fill(Theme.page.opacity(amount)).allowsHitTesting(false)
         }
+    }
+}
+
+nonisolated enum SwipePull {
+    static let flick: CGFloat = 700
+    static let stopped: CFTimeInterval = 0.1
+
+    static func commits(_ raw: CGFloat, velocity: CGFloat, threshold: CGFloat, flick: CGFloat, armed: Bool) -> Bool {
+        let along = raw < 0 ? -velocity : velocity
+        guard along >= -Self.flick else { return false }
+        return abs(raw) > threshold || along > flick || armed
     }
 }
 

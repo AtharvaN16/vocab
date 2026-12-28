@@ -1386,6 +1386,7 @@ struct DeckView: View {
             settleLift(state, at: finger, velocity: velocity)
         case .cancelled:
             guard let state = lift.lift, state.goal == nil else { return }
+            collectDrop.hover = nil
             settleLift(state, at: lift.finger, velocity: .zero)
         }
         #if DEBUG

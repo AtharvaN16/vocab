@@ -57,6 +57,7 @@ final class SheetFollow {
     }
 
     var forming: Bool { on && !opening }
+    var closing: Bool { on && !opening && settle == 1 }
 
     func begin() {
         round += 1
@@ -83,6 +84,14 @@ final class SheetFollow {
         screen - visible(screen: screen, peek: peek, rise: rise) - lean + formingTop
     }
 
+    func letGo() {
+        round += 1
+        on = false
+        opening = false
+        settle = 0
+        goal = 0
+    }
+
     func open(riseSpeed: CGFloat) {
         if let handoff { handoff(riseSpeed) } else { on = false }
     }
@@ -102,6 +111,10 @@ final class SheetFollow {
         return min(1, max(0, (visible - peekHeight) / span))
     }
 
+    static func place(held: CGFloat, settle: CGFloat, goal: CGFloat) -> CGFloat {
+        held * (1 - settle) + goal
+    }
+
     static func eased(_ p: CGFloat) -> CGFloat {
         p <= 1 ? 0.9 * max(0, p) : 0.9 + 0.1 * (1 - exp(-9 * (p - 1)))
     }
@@ -109,6 +122,11 @@ final class SheetFollow {
     static func slope(_ p: CGFloat) -> CGFloat {
         p < 0 ? 0 : p <= 1 ? 0.9 : 0.9 * exp(-9 * (p - 1))
     }
+}
+
+@MainActor
+private final class SheetPlace {
+    var y: CGFloat = 0
 }
 
 private struct FollowPlaced<Body: View>: View {
@@ -122,12 +140,13 @@ private struct FollowPlaced<Body: View>: View {
     let radius: CGFloat
     let reduce: Bool
     let resting: Bool
+    let place: SheetPlace
 
     var body: some View {
         content.modifier(FollowOffset(base: base, peek: follow?.peek ?? 0, settle: follow?.settle ?? 0,
                                       goal: follow?.goal ?? 0, lean: follow?.lean ?? 0, follow: follow, on: follow?.on ?? false,
                                       rise: follow?.rise ?? 0, travel: travel, closeTravel: closeTravel, screen: screen,
-                                      inset: inset, radius: radius, reduce: reduce, resting: resting))
+                                      inset: inset, radius: radius, reduce: reduce, resting: resting, place: place))
     }
 }
 
@@ -160,6 +179,7 @@ private struct FollowOffset: ViewModifier, Animatable {
     let radius: CGFloat
     let reduce: Bool
     let resting: Bool
+    let place: SheetPlace
 
     nonisolated var animatableData: AnimatablePair<AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat>,
                                                    AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>>> {
@@ -180,9 +200,9 @@ private struct FollowOffset: ViewModifier, Animatable {
         if on, let follow {
             if reduce {
                 y = 0
-                opacity = peek * (1 - settle) + (1 - goal / max(1, travel)) * settle
+                opacity = peek * (1 - settle) + settle - goal / max(1, travel)
             } else {
-                y = (travel - follow.visible(screen: screen, peek: peek, rise: rise) - lean) * (1 - settle) + goal * settle
+                y = SheetFollow.place(held: travel - follow.visible(screen: screen, peek: peek, rise: rise) - lean, settle: settle, goal: goal)
                 opacity = 1
             }
         } else {
@@ -192,6 +212,7 @@ private struct FollowOffset: ViewModifier, Animatable {
         #if DEBUG
         if SheetFollow.log { print(String(format: "FOLLOW %.4f y=%.1f o=%.2f on=%d s=%.3f", CACurrentMediaTime(), y, opacity, on ? 1 : 0, settle)) }
         #endif
+        place.y = y
         let hidden = resting && !on
         return content
             .opacity(hidden ? 0 : 1)
@@ -657,6 +678,8 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
     @State private var locked = false
     @State private var closing: (travel: CGFloat, keyboard: CGFloat)?
     @State private var held = false
+    @State private var place = SheetPlace()
+    @State private var grabbedAt: CGFloat?
     private let peek: CGFloat = 44
     private let gap: CGFloat = 12
 
@@ -725,7 +748,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
             FollowPlaced(content: sheetBody, follow: follow, base: y, travel: travel,
                          closeTravel: closing?.travel ?? travel, screen: screen.height,
                          inset: inset, radius: radius, reduce: reduceMotion,
-                         resting: !isPresented && closing == nil)
+                         resting: !isPresented && closing == nil, place: place)
                 .ignoresSafeArea(keyboardFree ? .keyboard : [])
         }
         .ignoresSafeArea(.container)
@@ -820,17 +843,27 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
         tx.disablesAnimations = true
         withTransaction(tx) {
             if !held { held = true }
-            if t >= 0 {
-                y = t
+            let from = grabbedAt ?? grab()
+            let to = from + t
+            if to >= 0 {
+                y = to
             } else if parkable {
-                y = -t <= parkDistance ? t : -parkDistance - rubberBand(-t - parkDistance)
+                y = -to <= parkDistance ? to : -parkDistance - rubberBand(-to - parkDistance)
             } else {
-                y = -rubberBand(-t)
+                y = -rubberBand(-to)
             }
         }
     }
 
+    private func grab() -> CGFloat {
+        let from = place.y
+        if let follow, follow.on { follow.letGo() }
+        grabbedAt = from
+        return from
+    }
+
     private func release(_ t: CGFloat, _ v: CGFloat) {
+        grabbedAt = nil
         if parked { releasePark(t, v); return }
         if t > travel * 0.25 || (v > 600 && t > 0) {
             releaseVelocity = v
@@ -935,6 +968,7 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
         if let follow, follow.on {
             y = travel
             mounted = true
+            if follow.closing { follow.open(riseSpeed: 0) }
             return
         }
         if mounted {
@@ -1036,7 +1070,8 @@ private struct SheetPan: UIGestureRecognizerRepresentable {
         let t = pan.translation(in: nil).y
         switch pan.state {
         case .changed: onChanged(t)
-        case .ended, .cancelled: onEnded(t, pan.velocity(in: nil).y)
+        case .ended: onEnded(t, pan.velocity(in: nil).y)
+        case .cancelled: onEnded(0, 0)
         default: break
         }
     }
