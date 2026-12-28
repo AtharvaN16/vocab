@@ -518,6 +518,33 @@ private struct PileFoot: ViewModifier {
     }
 }
 
+struct PileTitle: View {
+    let text: String
+    let mark: SectionMotif.Kind
+    var count: String? = nil
+
+    private static let mark: CGFloat = 20
+
+    var body: some View {
+        HStack(spacing: 8) {
+            EngravedMark(kind: mark)
+                .frame(width: Self.mark, height: Self.mark)
+                .accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Text(text).foregroundStyle(.ink3)
+                if let count { Text(count).monospacedDigit().foregroundStyle(.ink4) }
+            }
+            .font(Theme.sheetLabelFont)
+            .tracking(Theme.definitionTracking)
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .frame(height: CardPose.label)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 struct PileLabel: ViewModifier {
     let track: PileTrack?
     let index: Int

@@ -2,7 +2,7 @@
 
 - Status: Accepted, the feel on the phone is not judged yet
 - Date: 2026-12-26
-- Code: `WordPile.swift` (`WordPile`, `PileCopy`, `PileFront`, `PileLid`, `PileDeal`, `PileVeil`, `PileLabel`, `LampPose`), `PileTrack.swift` (`PilePlan`, `PilePose`, `PileTrack`), `PageOpening.Landing`, `WordDetailView.cardPile`, `pileCards`, `pileIndex`, `WordTone.plain`, `GenerateLight.apart`, `CardPose.alone`, `WordPageStyle.pile`
+- Code: `WordPile.swift` (`WordPile`, `PileCopy`, `PileFront`, `PileLid`, `PileDeal`, `PileVeil`, `PileTitle`, `PileLabel`, `LampPose`), `PileTrack.swift` (`PilePlan`, `PilePose`, `PileTrack`), `PageOpening.Landing`, `WordDetailView.cardPile`, `pileCards`, `pileIndex`, `WordTone.plain`, `GenerateLight.apart`, `CardPose.alone`, `WordPageStyle.pile`
 
 ## Context
 
@@ -15,7 +15,9 @@ The user showed a reference of leaning cards and liked the grey pile in the mock
 - **All cards of a word lie in one pile that scrolls up and down.** A small card is the open card at 244 / 327 of its size, left and right in turn, with a lean of 2.5 to 3.5 degrees. It shows its text and 22 pt more, then the next card lies on it.
 - **One card for each definition, with its own examples.** The examples show only when the card is open, because the next card would cut them in the pile. Same root on the last card is not covered, so it shows.
 - **Synonyms and Antonyms are two cards again, in grey.** [0046](0046-related-words-card.md) put them on one card and used navy and clay to tell them apart. On two cards the titles do that, so the tiles are plain grey (`WordTone.plain`): bright text is saved, dim text with a plus is new. A hold fills the tile with a lighter grey. They are called Synonyms and Antonyms here and in edit mode; the older pages keep Similar and Opposite. The limits of 0046 stay.
-- **No tabs, no dots, no glyphs on the cards.** The pile shows what there is. Only the two word lists have a title; a definition and an origin say what they are.
+- **No tabs and no dots.** The pile shows what there is.
+- **Every card has a title** (`PileTitle`, 2026-12-27; before, only the two word lists had one). With more than one definition the title is "Definition" and "1 of 3" beside it in a dimmer ink (`ink4`).
+- **The section motif is engraved beside the title, in its own colours** (`EngravedMark`). Each piece keeps the gradient it has in the full motif ([0020](0020-section-motifs.md)), so the two halves of Antonyms are red and pale pink. A shadow inside the upper edge and a thin light lip under the lower edge press it into the card. It does not move. Tried and turned down: a fill darker than the card (it read as black), mid grey, and one flat tone for the whole motif. Cards, titles and tiles stay grey.
 - **The title of a small card is as large as on the open card** (`PileLabel`), because at 13 pt nobody could read it.
 - **The word, the speaker and the pronunciation stay as they are.** The pile fades out under them.
 

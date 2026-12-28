@@ -259,6 +259,17 @@ struct SectionMotif: View {
 
     private var palette: Fills { fills }
 
+    fileprivate static func pieces(of kind: Kind) -> [(shape: AnyShape, fill: LinearGradient)] {
+        let c = SectionMotif(kind: kind).fills
+        return switch kind {
+        case .definitions: [(AnyShape(Starburst()), c.deep)]
+        case .synonyms: zip(Wave.all, [c.deep, c.middle]).map { (AnyShape($0.stroke(style: Wave.style)), $1) }
+        case .antonyms: [(AnyShape(HalfDisc(left: true)), c.deep), (AnyShape(HalfDisc(left: false)), c.light)]
+        case .origin: Drop.children.map { (AnyShape($0), c.middle) } + [(AnyShape(Drop.parent), c.deep)]
+        case .examples, .allWords, .favorites, .collections: [(AnyShape(Ghost(kind: kind)), c.deep)]
+        }
+    }
+
     static var pinkHeart: (deep: LinearGradient, middle: LinearGradient, light: LinearGradient) {
         let f = SectionMotif(kind: .favorites).fills
         return (f.deep, f.middle, f.light)
@@ -299,12 +310,34 @@ struct SectionMotif: View {
     }
 }
 
+struct EngravedMark: View {
+    let kind: SectionMotif.Kind
+
+    var body: some View {
+        let pieces = SectionMotif.pieces(of: kind)
+        ZStack {
+            ForEach(pieces.indices, id: \.self) { i in
+                MarkFit(shape: pieces[i].shape)
+                    .fill(pieces[i].fill
+                        .shadow(.inner(color: .black.opacity(0.6), radius: 1, y: 1))
+                        .shadow(.drop(color: .white.opacity(0.16), radius: 0.3, y: 0.8)))
+            }
+        }
+    }
+}
+
 nonisolated struct SectionMark: Shape {
     let kind: SectionMotif.Kind
 
+    func path(in r: CGRect) -> Path { MarkFit(shape: Ghost(kind: kind)).path(in: r) }
+}
+
+nonisolated private struct MarkFit<Piece: Shape>: Shape {
+    let shape: Piece
+
     func path(in r: CGRect) -> Path {
         let scale = min(r.width, r.height) / 42
-        return Ghost(kind: kind).path(in: .zero)
+        return shape.path(in: CGRect(x: 0, y: 0, width: 48, height: 48))
             .applying(CGAffineTransform(translationX: -3, y: -3).concatenating(CGAffineTransform(scaleX: scale, y: scale)))
             .offsetBy(dx: r.minX, dy: r.minY)
     }

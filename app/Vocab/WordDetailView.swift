@@ -2501,10 +2501,12 @@ struct WordDetailView: View {
         for chunk in all {
             switch chunk.kind {
             case .definitions(let defs):
-                let pages = wordCard(chunk, in: all).pages
+                let pages = wordCard(chunk, in: all).pages, name = translated ? "Translation" : "Definition"
                 for (i, page) in pages.enumerated() {
-                    let title = pages.count > 1 ? "\(chunk.title) \(i + 1) of \(pages.count)" : chunk.title
-                    out.append(WordCard(id: chunk.id + "\(i)", title: title, mark: .definitions, pages: [page],
+                    let count = pages.count > 1 ? "\(i + 1) of \(pages.count)" : nil
+                    let title = [name, count].compactMap(\.self).joined(separator: " ")
+                    out.append(WordCard(id: chunk.id + "\(i)", title: title, mark: .definitions,
+                                        pages: [titled(page, PileTitle(text: name, mark: .definitions, count: count), at: i)],
                                         spoken: "\(title). \(defs[safe: i] ?? "None yet")"))
                 }
             case .related(let words, let kind):
@@ -2513,12 +2515,25 @@ struct WordDetailView: View {
                                     spoken: "\(chunk.title). \(words.isEmpty ? "None yet" : words.joined(separator: ", "))"))
             case .origin(let origin):
                 let text = origin?.text.replacingOccurrences(of: "*", with: "") ?? "None yet"
-                out.append(WordCard(id: chunk.id, title: chunk.title, mark: .origin, pages: wordCard(chunk, in: all).pages,
+                out.append(WordCard(id: chunk.id, title: chunk.title, mark: .origin,
+                                    pages: wordCard(chunk, in: all).pages.map {
+                                        titled($0, PileTitle(text: chunk.title, mark: .origin), at: pileIndex(of: chunk.id))
+                                    },
                                     spoken: "\(chunk.title). \(text)"))
             case .usage, .relatives: break
             }
         }
         return out
+    }
+
+    private func titled(_ page: WordCard.Page, _ title: PileTitle, at index: Int) -> WordCard.Page {
+        var page = page
+        page.top = AnyView(VStack(alignment: .leading, spacing: CardPose.labelGap) {
+            title.modifier(PileLabel(track: pile, index: index))
+            page.top
+        })
+        page.padTop = WordCards.notePad
+        return page
     }
 
     private func place(_ card: CGRect) {
@@ -2698,7 +2713,12 @@ struct WordDetailView: View {
         let words = merge(known, writer.added[kind] ?? []), writing = writer.kinds.contains(kind), alone = style == .pile
         let waits = words.isEmpty && expecting.contains(kind), piece: LightPiece = kind == .antonyms ? .opposite : .similar
         return VStack(alignment: .leading, spacing: CardPose.labelGap) {
-            groupLabel(title(of: kind)).modifier(PileLabel(track: alone ? pile : nil, index: section(of: piece)))
+            if alone {
+                PileTitle(text: title(of: kind), mark: kind == .antonyms ? .antonyms : .synonyms)
+                    .modifier(PileLabel(track: pile, index: section(of: piece)))
+            } else {
+                groupLabel(title(of: kind))
+            }
             ZStack(alignment: .topLeading) {
                 if writing || !words.isEmpty {
                     tiles(words, kind: kind, writing: writing).modifier(lit(piece)).transition(arriving(piece))

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct WordCard: Identifiable {
     struct Page {
-        let top: AnyView
+        var top: AnyView
         var foot: AnyView? = nil
         var padTop = WordCards.tilePad
         var padBottom = WordCards.tilePad
