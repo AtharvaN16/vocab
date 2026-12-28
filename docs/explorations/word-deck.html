@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page: opening a card from the pile</title>
+<style>
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0c0c0c; } html { background: #0c0c0c; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 280px auto auto; grid-template-areas: "panel phone grid"; gap: 48px; justify-content: center; align-items: center; padding: 20px 24px; }
+/*alone*/main { min-height: 100vh; }/*end*/
+.inline main { padding: 8px 6px; }
+.panel { grid-area: panel; display: grid; gap: 28px; min-width: 0; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 3px; }
+.seg { display: flex; gap: 6px; } .seg button { font: inherit; border: 0; background: var(--secondary); color: var(--foreground); cursor: pointer; flex: 1; font-size: 14px; font-weight: 600; height: 40px; border-radius: 14px; white-space: nowrap; padding: 0 10px; }
+.seg button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+.lab { font-size: 13px; font-weight: 600; color: var(--muted-foreground); margin: 0 0 8px; }
+.scrub { display: grid; gap: 8px; } .row { display: flex; align-items: center; gap: 12px; }
+#play { width: 44px; height: 44px; flex: none; border: 0; padding: 0; border-radius: 50%; background: var(--secondary); color: var(--foreground); cursor: pointer; }
+.rail { position: relative; flex: 1; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--foreground); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; } #marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--muted-foreground); }
+#now { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.plain { font: inherit; font-size: 14px; color: var(--muted-foreground); background: none; border: 0; padding: 12px 0; cursor: pointer; } 
+#note { font-size: 15px; line-height: 22px; min-height: 206px; } [hidden] { display: none !important; } .two { display: grid; gap: 8px; } #note h1 { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -.3px; margin: 0 0 8px; } #note p { margin: 0 0 12px; text-wrap: pretty; } #note p + p { color: var(--muted-foreground); }
+.pw { grid-area: phone; position: relative; width: calc(375px * var(--k, 1)); height: calc(812px * var(--k, 1)); } .pw .scr { transform: scale(var(--k, 1)); }
+.grid { grid-area: grid; display: grid; grid-template-columns: repeat(3, auto); gap: 18px; }
+.pick { font: inherit; border: 0; padding: 0; background: none; color: var(--muted-foreground); cursor: pointer; display: grid; gap: 8px; justify-items: center; font-size: 14px; font-weight: 600; line-height: 20px; }
+.pick .sm { position: relative; display: block; overflow: hidden; width: calc(375px * var(--s, .5)); height: calc(706px * var(--s, .5)); border-radius: calc(44px * var(--s, .5)); isolation: isolate; }
+.pick .scr { transform: scale(var(--s, .5)) translate(0, -106px); pointer-events: none; border-radius: 0; box-shadow: none; }
+.six { --s: var(--s6, .4); } .pick[aria-pressed="true"] { color: var(--foreground); } .pick[aria-pressed="true"] .sm { outline: 2px solid var(--foreground); outline-offset: 3px; }
+@media (max-width: 1119px) { main { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "grid grid" "panel phone"; gap: 28px 40px; justify-content: stretch; min-height: 0; } .grid { justify-content: space-between; } .six { grid-template-columns: repeat(6, auto); gap: 14px; } .six .pick { font-size: 12px; } }
+@media (max-width: 639px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "phone" "grid" "panel"; justify-items: center; } .grid { gap: 12px; } .six { grid-template-columns: repeat(3, auto); } .panel { width: 100%; } }
+
+.scr { --page: #191919; --plate: #262626; --tile: #333; --on: #333; --onInk: #e0e0e0; --off: #333; --offInk: #8f8f8f; --ink: #e0e0e0; --ink2: #bdbdbd; --ink3: #8f8f8f; --ink4: #666; }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; transform-origin: 0 0; background: var(--page); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; touch-action: none; color: var(--ink); text-align: left; font-weight: 400; cursor: default; }
+.a { position: absolute; left: 0; top: 0; }
+.status { width: 375px; height: 44px; background: center / 100% no-repeat; opacity: .92; }
+.g { display: block; background: currentColor; -webkit-mask: var(--m) center / 100% no-repeat; mask: var(--m) center / 100% no-repeat; }
+.key { position: absolute; top: 52px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--tile); color: var(--ink); }
+.word { font-size: 40px; font-weight: 800; letter-spacing: -1px; line-height: 48px; white-space: nowrap; display: flex; gap: 12px; } .word .g { color: var(--ink3); margin-top: 4px; }
+
+.card { overflow: hidden; background: var(--bg, var(--plate)); color: var(--ink); will-change: transform; corner-shape: superellipse(1.2); box-shadow: 0 10px 20px rgba(0,0,0,.3); }
+.shade { position: absolute; inset: 0; background: #191919; pointer-events: none; }
+.def { width: 256px; font-size: 28px; font-weight: 600; letter-spacing: -.3px; line-height: 36px; text-wrap: pretty; } .mean { font-size: 22px; font-weight: 600; letter-spacing: -.3px; line-height: 28px; text-wrap: pretty; }
+.say { font-size: 18px; font-weight: 500; letter-spacing: -.3px; line-height: 22px; color: var(--dim, var(--ink3)); max-width: 262px; } .say.i { font-style: italic; margin-top: 18px; } .say b { font-weight: inherit; color: var(--ink); }
+.org { width: 279px; font-size: 22px; font-weight: 600; letter-spacing: -.3px; line-height: 32px; text-wrap: pretty; }
+.root { display: inline-flex; align-items: center; gap: 5px; height: 26px; margin: -3px 0; padding: 0 8px 0 3px; border-radius: 13px; background: var(--tile); color: var(--ink); white-space: nowrap; font-size: 19px; vertical-align: baseline; } .root b { font-weight: inherit; line-height: 26px; align-self: baseline; } .root svg { width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 1.3px #fff; transform: scale(.9); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; width: 291px; }
+.chip { position: relative; height: 40px; border-radius: 13px; overflow: hidden; font-size: 15px; font-weight: 600; line-height: 40px; white-space: nowrap; } .chip > div { padding: 0 12px; height: 40px; } .chip.new > div { padding-left: 31px; } .chip .hi { background: var(--on); color: var(--onInk); }
+.chip.new .lo { background: var(--off); color: var(--offInk); } .chip.new .hi { position: absolute; inset: 0; } .chip span { display: inline-block; } .chip svg { position: absolute; left: 6px; top: 8px; width: 24px; height: 24px; }
+/* a section card as it looks now, at any size */
+.now { box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 6px 20px rgba(0,0,0,.5); } .now .nm { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 7px; height: 22px; font-size: 17px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; } .now .nm svg { width: 17px; height: 17px; overflow: visible; }
+.now .tp, .now .fo { position: absolute; left: 0; top: 0; transform-origin: 0 0; color: var(--ink2); } .now .fo { top: auto; bottom: 0; transform-origin: 0 100%; } .pt, .pf { position: absolute; left: 0; top: 0; width: 100%; } .pf { top: auto; bottom: 0; } .now .foot .say.i:first-child { margin-top: 0; }
+.list { width: 375px; height: 812px; isolation: isolate; will-change: transform; }
+.wf { width: 375px; pointer-events: none; } .wf.up { height: 214px; background: linear-gradient(#191919 0 76%, #191919dd 82%, #19191980 89%, #1919192a 95%, #19191900); } .wf.down { top: auto; bottom: 0; height: 90px; background: linear-gradient(#19191900, #1919192a 22%, #19191980 50%, #191919dd 78%, #191919); }
+.pagein { width: 375px; height: 812px; isolation: isolate; } .pagein .def { transform-origin: 0 0; } .over { width: 375px; height: 812px; isolation: isolate; pointer-events: none; } .fly { font-size: 44px; font-weight: 800; letter-spacing: -1.1px; line-height: 52.5px; white-space: nowrap; transform-origin: 0 0; pointer-events: none; } .spk { color: var(--ink3); } .none { color: var(--ink3) !important; } .none u { text-decoration: none; color: var(--ink); }
+/* today's card, unchanged */
+.plain-card .def, .plain-card .org { position: absolute; left: 24px; top: 28px; color: var(--ink2); } .plain-card .chips.t { position: absolute; left: 24px; top: 36px; } .plain-card .foot { position: absolute; left: 24px; bottom: 30px; } .plain-card .foot .say.i:first-child { margin-top: 0; }
+.dots i { display: block; width: 6px; height: 6px; border-radius: 50%; } .dots i + i { margin-top: 10px; }
+.lamp { position: absolute; left: 0; top: 0; width: 100%; height: 100%; } .aura { width: 375px; height: 812px; pointer-events: none; }
+.nt, .lb { position: absolute; left: 0; top: 0; width: 279px; font-size: 22px; font-weight: 600; letter-spacing: -.3px; line-height: 32px; } .nt { color: var(--ink4); } .nt b { font-weight: inherit; color: #a6a6a6; } .lb { color: transparent; -webkit-background-clip: text; background-clip: text; white-space: nowrap; }
+.switch { font: inherit; font-size: 15px; font-weight: 600; width: 100%; height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 16px; border: 0; border-radius: 14px; background: var(--secondary); color: var(--foreground); cursor: pointer; } .switch i { width: 44px; height: 26px; border-radius: 13px; background: #4a4a4a; position: relative; transition: background .2s ease; } .switch i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s cubic-bezier(.23,1,.32,1), background .2s ease; } .switch[aria-checked="true"] i { background: var(--foreground); } .switch[aria-checked="true"] i::after { transform: translateX(18px); background: #111; }
+.sky { width: 375px; height: 812px; pointer-events: none; } .crown { height: 214px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 0 76%, #000d 82%, #00000080 89%, #0000002a 95%, #0000); mask-image: linear-gradient(#000 0 76%, #000d 82%, #00000080 89%, #0000002a 95%, #0000); } .line { left: 34px; top: 172px; font-size: 20px; font-weight: 500; line-height: 24px; white-space: nowrap; pointer-events: none; } .line .a { color: var(--ink3); } .line .st { font-weight: 600; color: var(--ink2); } .line .lit, .line .lit .st { color: var(--ink); } .line span { display: inline-block; }
+.word .spk { position: relative; width: 40px; height: 40px; } .word .spk .g { position: absolute; left: 0; top: 0; } .spk .g:nth-child(1) { clip-path: inset(0 44% 0 0); } .spk .g:nth-child(2) { clip-path: inset(0 27% 0 56%); } .spk .g:nth-child(3) { clip-path: inset(0 0 0 73%); }
+.finger { width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.3); pointer-events: none; z-index: 90; }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="scrub">
+      <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div id="now"><span id="at"></span><output id="time"></output></div>
+      <div class="seg" data-k="speed"></div>
+    </div>
+    <div class="two"><div class="seg" data-k="show"></div><button class="switch" id="light" role="switch" aria-checked="false">Soft light<i></i></button><div class="seg" id="hues" data-k="hue"></div></div>
+    <div id="note" aria-live="polite"></div>
+    <div><button class="plain" id="moreBtn" aria-expanded="false">More</button><div id="more" hidden><div class="two"><div class="seg" data-k="calm"></div><div class="seg" data-k="lean"></div></div></div></div>
+  </div>
+  <div class="pw" id="live"></div>
+  <div class="grid" id="grid"></div>
+  <div class="grid six" id="looks" hidden></div>
+</main>
+<script>
+const IMG = {"s-ask": "data:image/webp;base64,UklGRsABAABXRUJQVlA4TLMBAAAvj8AjECcx//M//wojSTJTh7fNABwhwUAQPBgEhIGCxAajg4D4KJBgIBw0NBgTEh4OAQEMhAACgiTJpq37bF4bp/e/yGdNve8f0X9HbiQpUsTA8t4asuoFHo7//vN1RL9Pw3JJw25HQxTRUJYwjJ0bs7CRNixkUobCqJGaEQlbHdySkB/JQVjoxAUH8SkxBtP2lHZKQagzQwjm3TndnIFUF0wRWOmiKwCG1WWqoX0CXTEwz9pdw62NM6l11XpimkGhGywGhuklusmkZxdfN+qbZa+b3ds9UY6er7v0e/b+KNGdJtb+Z1Lobgtb49+61gOsDc0Qw8DpIbrAyqS+qvQwKxPLnnmqh5q+/Ep1GnZ6sF04e+n9XdzqCbbxq+4HR9tcTzPfvl6mMN5kjZ5qk21eJ5fqL3dR6fQCujLaLfs8oDyB+QjMD8GMw1OaeYpmHsdZ59CsA3HWyTj7CJx9Fs0+FGefjpNj8OQ8ODkYTk6Ik6Pi5Mw8OTxOnQKnjsNT58KpA/LUSXHqyDx1dpw+BJ4+DZ4+Fpw+H54+qI9Nn5hXlh+dPsPd7qPTp9rvezj++8+XER4A", "s-edit": "data:image/webp;base64,UklGRpoBAABXRUJQVlA4TI4BAAAvj8AjEKcx//M//4zbNnIcXdmb8919LxAOABBAxIcII8MwABCEFx0JHRkPMgCoAAPAyNgAxg8AIgRQYBgTIAIIIEEAENxIUiTlMjMzM+/2/z+3cN0lZR7fRfTfkSRJTtNdBciMuCHMDyCn//7nh3YSxXK5nIvISGzoHnprikjj6p57qAhIZOled8zvyr3ViQDfhl4fyPWDWl+I9YfWbbs+OvgxJnUaB1De+VGh9JTBvSU/DpQTGyCEJuOvbRDELUK4o1MmjBzjXqfJIMqUx7tJEGWqw68NZaZ/AyOKROdZViR4zrOsGPKcZ1lxjdGcZ5nRoDnPCqZ8eMyS5jzLgNFDVhEWLahzaUKbShPiWxk6N80AmalzaxU6d9psTkRa9RtGzNTYUmNejdGjGNFVI/ZqTKkRPTVir8aYGpFWI2pqxECNWKgRZzXG1Ii0GlFTIwZqxEKNOFuoY3IewT06JtugbM0/xwI40/HNvhcFaaqe76SYn+lfXue86NfSMXA3e/GdZd6sdu6zcvrvf36ABw==", "s-save": "data:image/webp;base64,UklGRgYBAABXRUJQVlA4TPkAAAAvj8AjEFU4kiS3bfz/T7dzQBE+JRCIcKpt25r8c5esfTj0NfwM3BrJJY7+Rw7A+/o6lba+M/gz+k1A/f3/RRHNUrV3ePJuFjodvocXePEefiY4dxDSvdIw9QNBa5Iw68CTAsk/0lQGIhBalIAKCL7XJ4kmWR8IvzxKPMrq5OPJr84gXq3OMd6szine/P33Mcp6vxdSXlXPGwEf0FX4XUCU6uYgb4Fb3T35eanVg9srOTG+Hh5xZv569dSetDyZ9eTdSVnXC3ci5rekvHppz629OqL/NfiAXg5fm726Evh2N6JUAQfp7i2o9WN0hNoHFFRbqNMH9Pf/F0QA", "s-speaker": "data:image/webp;base64,UklGRqQDAABXRUJQVlA4TJgDAAAvj8AjEHVQcCPJkSTN/z/NE+PRO5lRp0WsCEyEBAAAy0aq27Nt27Zt623btm37z7Zt27ZtNBMw//v/L+hMRWqzqMIncr8Z8EkB3rXk6G8Emvo3c/5N8MPSFvVj+g0g0PqWWT2fw7a27uzjubyven8CVprIvsAe78s+fBw5SVbXmgRsTUF9Bs4jqAf4tRp8LcGF7gXi933hHWGUtDfoDsu8nx/ygRsg1pM6aDd4VAFXjJy0DjdDRMteYkfBJM5WyOgFbsFoNK23nVAzClwzDhVskOyDoem9CKYprXttsLW4Nw3HggFoE7ysAifhss8tnt9fGBlpObQAtt/mnuS09d01QPMF6ugk/AYELUHuilCqrKoH+OBXBKD31xYp10Zesob7PGZa9/RXDO/7Ul+wJ62Tp2H3Fb13Yf4My6GG1VJSc5rYvfAFEps1wUrjX/rEdRa7vW6+pXW4xiYtp6MQWhpwtGAcSwlqMLl7FD+gAexm0vIrjeAk4yi3OxiXC4JrTiZzkJMEt4DRUDIDLzFIS+UkFS2Mg2lZl1DWkv0nme0BZTF5UxrlyZeTtocRn/TWvEsSnsehtHhKjiZFz0OsQLUkIGl9ntGf2JfYJRMPpCzZXaKTbIKfR3xypUQ6LY7n8TV5V8JZIPU87iWRJYitROd5PE/+lFCbqT6P/8njEsECoeeRlZwsUS6gnkdT4ltimizN48AtJCYlHkn/87DYTLpkb1LzPJ4mGxhLriZZz6M5yZ2ymCT8JCM9kN/sdM1wcu8k+T0ILpAqEd3M6STfW6BuK2mYMp+ExnWSSy1I2uxezfOkbU5m2QGNLdKpKUp+HTVSGvCuIHPKBG0mB88iZ+06lOlkk1rN+c1fzxr3ryOy2Zepa0zmoYeNIOOXQawE8/hqtDf7Pcfj8tPCVSMvuDx1bwvMz5sBE2HjuCeeVv00dxRBve+IR9WQJpNO8A1fkJLhk4ac/+bWoIfQN6juDJBdnR5J6TlpBoV7XsVhKtkk3MQQ1nLUF/Rss+RpE4/qm0hYLfDuY7ArvEjwZu2IRgaT9GvIogtcplWkmFs82CztDWoW5s8dYAPJBsVuBuL9FWM6eTMNe3iFqmASZ0fj8g3OB/vfoJ4dtXXefP0V2unp2g4b50HZ+6zAG7bTN0+rr3jzcf2ztfiCo883jM3WGP0GGJoGKqpgvwUGp6hkjer8RnTAwjvqab1BvxkRdJ303VVOn/O///+6Dg==", "s-x": "data:image/webp;base64,UklGRqIBAABXRUJQVlA4TJYBAAAvj8AjEAUkt20ESfX/T/PS05UE8dx2JwKqbW3LlG/cXaO7u0/TqGhzEo1EdIcLmIxLdXfuQKM79PkfSI4kKZKi3IYXTvyDQ77O+fm/v+fD5FCTIRsbtpiIIMXyoenyDQBgiWbmc9TkEQD8GsBZzSY8jy/JgRE7gOfxSLt4OuHz+JfscwGfR33vMHzBa3NAg2/t2ADeGwNgYu1U4NYYMLN20nBtCphbOxLUvSGgb+8LLcC9GW6x9o7aZ6EJoLT5C7G4v0IDjB5ySFgT4moycsghgXVF1hNaR2x1wVUlp1gTHZSkNSCvtsSaMmtJrSG3suRqoo98YY6yEbsozL9kNOcApbIVS1YuV6NUrTI1S9QunX1/hbIZrv0Kn+2QWtGqBasXq1OoXpGSI6pJDt1RyUDMi6e/ZCIbe4ftv2Im6bXjqRjK3Nppus3Q3K9fZtZO4m4sk2tHqHEzl7a9L1S/mMsN2t6Reno1F0pq8xdiOluPedc+8jkyWkU9bm//zilr0IJ5HWP/zJc0a9qkdrRDvs75+b9/L3YI", "status": "data:image/webp;base64,UklGRiIIAABXRUJQVlA4TBUIAAAvZMQgELenoG0bpvxJ7/8BmP/5FxCUSAQkCR2wGyAa8CjwrrEjMU3Tn4H6E/vXADxu23bMzfZ/x0R3Jqg1d+/Utm3btvLU7XPftW3btm3bdhsUQePRdfwD53Gec805k+XKcj24Ivo/AWD43/C/4X/D/4b/Df8b/jf8b/jf8L/hf8P/hv8N//+X34BC9Xt169uslEmP5jv6/K/3++tm/Jka7khGOnJDXXmC5i3k9lMhx6yFpEUPZLmFrHOxdEEths7aeOJhtPXrvWPrpg+u75/RU/ctih8rIctS5N9xrWUU0k31QCeR21+qv4aeSEFX4/b1zp6B4zvLga6mdZSjmlM982rk64HaID8uUJr8sx8qqK7j2vhsGTSmg6iic5gMAU9RtYovUFe0RACrS2JZZUV3xk/PJFNg4/nXXkYkKeh+JSni5fWFTc3aZTKqqjSXYCaq5TPRhvqi8yLhUmRflIzu/jk+SBZT+G+UPXGESaM0cfKerpiw9B4HI7PzfAbvvrSxtQqlrGrlv4rieqAbImMl8J/+G2WMDJcj9xn0xAt/apMbSP9qAmyNLxTu4vhdRHapS6YbyDqSXOoVj7qunFdQ1l1mCUzn0TOv+miRCkj/Kg900UjKEUaNQ7q+K0ORXPzGlT+RGxeh8zF5SMVPKG59f3nHvKGtq7cftWTfra8OMbwf5r5hyFVio2SMUTg4Vousp2IqAL/kdwIXUBc5812wxBNvzC7l5VwOu6DnCZxxK/nzoZoe0C0ZRZ3neweBeM7RD4Qwuo67ghKJK83DAkDOgLDml4mUTBrkAfVvEB1I/fIn3nF2u3AQWaUeqGSd4AN6nmLPkXXMlG6igoKvJoeBmuWWRgugtZObmiHbFeTuyGAbDRJD2LIKBSUQWIU4z5kr1grJDaDSi4oAeh6/+8jtIFkRK/If1QbV/Tp942FkiHsWMRcBwO+v0nKG+QPAGWaZ9ghF8i2I36VGE6MopYaQ+QMRlUWl1WbQ94QjP8Ik10TkOhYEgDuz7uVhK/fcYJoCdI5BWWN7AdRj7mqPQtQ9F05QewmfI4wyHYTnI9kVVIluBaSOZ5cAFpVrNOd9HXB39xhOQ/e8YizgH4PyxgdCNuY9AFTKpikyUxEuPKDeEACd16xbUgeES9qIE6BGyNKcoPt5KtJZrrBEYlMoCBbtOm7l0Ydf7h5cOqaDRQDyniHe/OGeSER0+kE+lLkomKyI+BMANqX10xLwm8ASQjnSqDiOileQTS6giqiO551IH7mgfyLi25bAzzHyDgo7zvQK5oBp4A/Eb3XBvUmI+AOgvFRVAb4iopVBpbeWeEqtEZqKtNOkVi8kJ4DuDHL3aBoI3EbHbOh64vYyFEDWZh3N4GYFEb96wHtERD8Go0I0xFoKRwn0sHMws0qhkcRTPx2Rqcu6WwcnZPUCopk2KKiudao/JSN6kj+BQzVEJQ6O5AxwIj+/SkuRVWqDfijPKWQjmnuR5l9Q/Qfl0pF1GgIecHBbdR/wqbZJQcFi6pS2E1tBP2S6hHRKca8xE91q7ZZ+XNEStewcRHuUDclYKpc6l5GNy6UjGoj8y96iqsM9+DNHunFIS8AkAf75U4Tiq0oXJIeDjuiggCPES0xAQevxST3rlGjYb/p1RQBbpxuzNIVpvUs/LB+IWFDT/Jl47Ksn+iCAtb3EWN6TYdmBX2DKV16DdKOmpgAYkCJ2ukCQQrxRZSaS9UFPFCPS2ktk/0kkjPUF8dClduKJvyQ2D1J8iIOgNYuuiOVF9wCohOQtjl+pJgVNVP4U4gDofIJnXPx+d3WY94IO8YjKnrzgevnLiPipMkgag4hJAKWkqggQi4gJwDzKozkAzB3GrTy8Z0q7QiYA6E3tpFpFIuKjssRsJC/vFUwkku7fv39/nG6m0jtk47t6L8gxbkwVULfx6PBAkPUjImIIZJUqNwQiIn4DgJlLMoHWXUD1JcrbkP2WhVlAqb1NLxPyAenUUt7LVT8RqZ8wRQFOSXQeoADzAjSxz3sqD7EH6TH6oXnIP58e5F94+qvz/dFp2T3gADMVIPjvLYfk3Do+BGAic0SDlBtMFhDqgOQTIJ9yNumHbgqk+Hm9LItSkY6baJZuKBObBeQO/cWM0iCrkLwgEvCAWkw95qzXDyULYGlvF/AARY9IV4zB2w2lqnsT2dIapAmFvQQ2ImkrQm3lDGNmu2ejXgZFq3q7sSjeSja4zCDe2jh7+GAZh83acB3J6yYN4vuDSvoXFbQU6RVAF04iXpuZPyyupxEPLBaLxaw/G+dCW+kKJhLyJxcFLTqBQjzbr0K2quGfkI7LxoGqD9HuOBkGaqcSd0BFXVjJFKGI7NLBIKdHKENBk/o94rg6FkSz5DKD+vo2GCpibwYeWO+dB3xsBBq1bIwqy0FaPc5XEQvzRKQ8c0WkIbNPpLN0MI5n7QgeGTz5mlUq241poaBZy35XYRHomY4KRAC7RSDVn1kqoGRmxosUlA9GKURqK/DYkEZdB/8zXcZ/hnRtHAqatvA5V5Imga6pg8ACooHC2wxsZTvvMLCFknhXTR4A4Q5ETGwMGcIdH4rEz80BMv8kLqhxjKqpQ4HdnOeBBKzkfMlMwBzOz9wEjOQkFgKPrHrj87ECkFFc8O+dF559urljRq/MoHsOmG1n9ucA2nd8KnMyL9CmEUnMlULA7R3L3CsF/2Uxf495QyqAaN4uc4dVBdHcHWePqukDgtnbzhxb1w8M/xv+N/xv+N/wv+F/w/+G/w3/G/43/K+hAQA="}, LATIN = "<g transform=\"scale(.05078125)\"><path fill=\"#f0bd45\" d=\"M0 0h256l51.7 254.7L256 512H0z\"/><path fill=\"#dadada\" d=\"M256 0h256v512H256z\"/><path fill=\"#7d7d7d\" d=\"m354 222.8 48.1 63.6A33.4 33.4 0 1 0 420 273l-75-99.2-17.7 13.4-26.7 20.2 26.9 35.5 26.6-20.1zm69.3 73.1a11.1 11.1 0 1 1 13.4 17.8 11.1 11.1 0 0 1-13.4-17.8z\"/><path fill=\"#f0bd45\" d=\"m436.6 242.9 26.8-35.5-26.6-20.2-17.8-13.4-75 99.2a33.4 33.4 0 1 0 17.8 13.4l48-63.6 26.8 20zm-93.8 68.6a11.1 11.1 0 1 1-17.8-13.4 11.1 11.1 0 0 1 17.8 13.4z\"/></g>", FRAG = "#version 300 es\nprecision highp float;\n/* uMode 0: the face of a card (opaque). 1: the Generate light behind the card (see generate-light, \"On the edge, quieter\") */\nuniform vec2 uR; uniform int uMode; uniform float uG[10];\nout vec4 o;\nconst vec2 CH = vec2(163.5, 235.), CC = vec2(187.5, 476.);\nconst vec3 LOW = vec3(.525, .467, .706), MID = vec3(.659, .604, .8), HI = vec3(.878, .859, .941);\nfloat sat(float x) { return clamp(x, 0., 1.); }\nfloat hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }\nfloat bell(float x) { return exp(-x * x); }\nfloat box(vec2 p, vec2 c, vec2 h, float r) { vec2 q = abs(p - c) - h + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }\n/* how far along the edge, from the middle of the bottom (0) up either side to the middle of the top (773) */\nfloat along(vec2 q) { float x = abs(q.x), y = q.y; vec2 k = vec2(135.5, 207.);\n  if (x > k.x && y > k.y) return 135.5 + 28. * atan(x - k.x, y - k.y);\n  if (x > k.x && y < -k.y) return 593.5 + 28. * atan(-y - k.y, x - k.x);\n  if (x - k.x > abs(y) - k.y) return 179.5 + k.y - y;\n  return y > 0. ? x : 773. - x; }\nfloat glint(float d, float head, float tail) { d /= d > 0. ? head : tail; return exp(-1.6 * d * d); }\nvec3 flowTone(float x) { float f = fract(x / 375. * .75) * 4., i = floor(f), k = smoothstep(0., 1., f - i); vec3 a = i < 1. ? LOW : i < 2. ? MID : i < 3. ? HI : MID, b = i < 1. ? MID : i < 2. ? HI : i < 3. ? MID : LOW; return mix(a, b, k); }\n\nvoid main() {\n  vec2 uv = gl_FragCoord.xy / uR; uv.y = 1. - uv.y; float grain = hash(floor(gl_FragCoord.xy)) - .5;\n  if (uMode == 1) {\n    vec2 p = uv * vec2(375., 812.), pc = (p - CC + vec2(0., 5. * uG[9])) / (1. + .022 * uG[9]) + CC; float dC = box(pc, CC, CH, 28.), xn = (p.x - 187.5) / 187.5;\n    float hg = max(uG[2] * (1. - .2 * xn * xn), 1.), dy = uG[1] - p.y, v = dy >= 0. ? dy / hg : -dy / (hg * uG[3]); v = mix(v, length(vec2(dy >= 0. ? 0. : v, max(dC, 0.) / hg)), uG[5]);\n    vec3 ft = flowTone(p.x - uG[4]); float a = exp(-1.6 * v * v) * .92 * uG[0]; a = sat(a + grain * .008 * smoothstep(0., .02, a)); o = vec4((LOW + (ft - LOW) * .3 + grain * .035) * a, a); return;\n  }\n  vec2 p = uv * vec2(327., 470.); vec3 col = vec3(.149);\n  if (uG[6] > .002) { float s = along(p - CH), g = 1. - (1. - glint(s - uG[7], 120., uG[8])) * (1. - glint(1546. - s - uG[7], 120., uG[8])) * (1. - glint(-s - uG[7], 120., uG[8])), d = min(box(p, CH, CH, 28.), 0.); col = mix(col, mix(MID, HI, .1 * g * exp(d / 1.6)), exp(d / mix(1.2, 2., g)) * g * uG[6]); }\n  o = vec4(col + grain * .0045, 1.);\n}\n";
+const $ = i => document.getElementById(i), css = document.documentElement.style, q = new URLSearchParams(location.search), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const opt = { c: q.get('c') || 'lift', speed: q.get('speed') || '1', lean: q.get('lean') || 'on', calm: still || q.has('calm') ? 'on' : 'off', show: q.get('show') || 'open', light: q.get('light') || 'on', hue: q.get('hue') || 'on', place: q.get('place') || 'next' };
+const NAMES = { def: 'Definition', syn: 'Synonyms', ant: 'Antonyms', ori: 'Origin' };
+/* a star before a related word = saved */
+const DEFS = [['Cheerfully hopeful, even when things look bad.', 'She stayed *sanguine* all through the trial.', 'He took a *sanguine* view of his debts.'], ['Of a deep blood red.', 'A *sanguine* light filled the hall at dusk.', 'The flag was a *sanguine* red, stitched with gold.'], ['Flushed with health; ruddy.', 'His *sanguine* face shone in the cold.']];
+const SYN = ['*Hopeful', 'Buoyant', 'Optimistic', 'Assured', '*Ruddy', 'Florid', 'Rosy', '*Confident'], ANT = ['Despondent', '*Gloomy', 'Pallid', 'Wan'], KIN = ['*Sangfroid', 'Sangria', 'Consanguinity'], ORIGIN = 'sanguis, blood, which was once thought to make people cheerful.';
+
+/* ---- maths ---- */
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, sm = x => x * x * (3 - 2 * x), win = (x, a, b) => cl((x - a) / (b - a)), mod = (n, m) => ((n % m) + m) % m, grey = v => { v = Math.round(v); return `rgb(${v},${v},${v})`; }, along = (list, x) => { const i = cl(Math.floor(x), 0, list.length - 2); return mix(list[i], list[i + 1], cl(x - i)); };
+/* One value over time. A spring, a ramp or a finger can move it, and any moment can be rebuilt for the timeline. */
+class Track {
+  constructor(x) { this.x0 = x; this.ev = []; }
+  at(t) { let x = this.x0, v = 0, on = null; for (const e of this.ev) { if (e.t > t) break; [x, v] = step(on, x, v, e.t); on = e; if (e.k === 'x') { x = e.x; v = 0; } else if (e.v) v = e.v; } return step(on, x, v, t)[0]; }
+  goal(t) { let g = this.x0; for (const e of this.ev) { if (e.t > t) break; g = e.k === 'x' ? e.x : e.to; } return g; }
+  add(e) { const same = this.ev.at(-1); this.ev = this.ev.filter(o => o.t < e.t); if (e.k !== 'x' && same?.t === e.t && same.k === 'x') this.ev.push({ ...same, t: e.t - 1e-7 }); this.ev.push(e); }
+  go(t, to, r = .42, d = .86, v = 0) { this.add({ t, k: 's', to, r, d, v }); }
+  ramp(t, to, r) { this.add({ t, k: 'r', to, r }); }
+  set(t, x) { this.add({ t, k: 'x', x }); }
+  cut(t) { this.ev = this.ev.filter(e => e.t <= t); }
+}
+function step(e, x, v, t) {
+  if (!e || e.k === 'x') return [x, 0]; const d = t - e.t;
+  if (e.k === 'd') { const f = Math.exp(-d / e.r); return [e.to + (x - e.to) * f, (e.to - x) / e.r * f]; }
+  if (e.k === 'r') return [x + Math.sign(e.to - x) * Math.min(Math.abs(e.to - x), d / e.r), 0];
+  const w = 2 * Math.PI / e.r, a = x - e.to; if (e.d >= 1) { const b = v + w * a, f = Math.exp(-w * d); return [e.to + (a + b * d) * f, (b - w * (a + b * d)) * f]; }
+  const z = e.d, o = w * Math.sqrt(1 - z * z), f = Math.exp(-z * w * d), c = Math.cos(o * d), s = Math.sin(o * d); return [e.to + f * (a * c + (v + z * w * a) / o * s), f * (v * c - (z * w * v + w * w * a) / o * s)];
+}
+const el = (cls, style = '', html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.style.cssText = style; e.innerHTML = html; return e; };
+
+const STEP = 351, SAY = ['SANG', 'gwin'], VOICE = .75;
+/* ---- cards ---- */
+const sym = (n, s) => `<i class="g" style="width:${s}px;height:${s}px;--m:url(${IMG[n]})"></i>`, bold = s => s.replace(/\*(.+?)\*/g, '<b>$1</b>'), fade = (e, p) => { p = cl(p); e.style.opacity = p; e.style.visibility = p < .004 ? 'hidden' : 'inherit'; }, soft = (e, p, r) => { e.style.filter = p < .99 && p > .004 ? `blur(${(r * (1 - p)).toFixed(2)}px)` : 'none'; };
+const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7.2 12h9.6M12 7.2v9.6"/></svg>', bare = w => w.replace('*', '');
+const chips = (rows, cls = '') => `<div class="chips ${cls}">${rows.map(w => w[0] === '*' ? `<div class="chip"><div class="hi">${bare(w)}</div></div>` : `<div class="chip new" data-id="${w}">${['lo', 'hi'].map(k => `<div class="${k}">${PLUS}<span>${w}</span></div>`).join('')}</div>`).join('')}</div>`;
+const says = l => l.map(x => `<div class="say i">${bold(x)}</div>`).join(''), origin = `<div class="org">From <span class="root"><svg viewBox="0 0 26 26" aria-hidden="true">${LATIN}</svg><b>Latin</b></span> ${ORIGIN}</div>`;
+const chipsIn = e => [...e.querySelectorAll('.chip.new')].map(x => ({ e: x, id: x.dataset.id, hi: x.children[1], spans: [...x.querySelectorAll('span')], plus: [...x.querySelectorAll('svg')] }));
+const drawChips = (list, s, plain) => list.forEach(c => { const [f, k, p] = s.tile(c.id); c.e.style.transform = p > .001 ? `scale(${1 - .03 * p})` : ''; c.hi.style.clipPath = `inset(0 ${(1 - f) * 100}% 0 0)`; if (plain) c.hi.style.background = grey(mix(92, 51, k)); c.spans.forEach(x => x.style.transform = `translateX(${-9.5 * k}px)`); c.plus.forEach(x => { x.style.opacity = 1 - k; x.style.transform = s.calm ? '' : `scale(${mix(1, .4, k)})`; }); });
+/* ---- everything that can move ---- */
+const HOLD = .85, TAB = [.34, 1];
+class Time {
+  constructor() { const T = x => new Track(x); this.z = T(0); this.fx = T(187); this.fy = T(420); this.fo = T(0); this.y = T(0); this.p = T(0); this.pl = T(0); this.g = T(0); this.fl = T(0); this.pr = {}; this.tiles = {}; this.said = []; }
+  press(id) { return this.pr[id] ??= new Track(0); } tile(id) { return this.tiles[id] ??= { f: new Track(0), k: new Track(0), p: new Track(0) }; }
+  /* the moments the voice starts */
+  since(t) { const w = this.said.filter(x => x <= t); return w.length ? t - w.at(-1) : 1e3; }
+  /* one run of the line under the word: a second tap while it is there keeps it */
+  run(t, hold) { let a = -1e3, b = -1e3; for (const x of this.said) { if (x > t) break; if (x > b) a = x; b = x + VOICE + hold; } return [t - a, t - b]; }
+  all() { return [this.z, this.fx, this.fy, this.fo, this.y, this.p, this.pl, this.g, this.fl, ...Object.values(this.pr), ...Object.values(this.tiles).flatMap(o => Object.values(o))]; }
+  cut(t) { this.all().forEach(x => x.cut(t)); this.said = this.said.filter(x => x <= t); this.fl.go(t, 0, .8, 1); this.fo.set(t, 0); this.z.go(t, Math.round(this.z.goal(t)), ...TAB); this.y.set(t, Math.max(0, this.y.at(t))); this.p.go(t, Math.round(this.p.goal(t)), .3, 1); this.pl.go(t, 0, .3, 1); Object.values(this.pr).forEach(x => x.go(t, 0, .25, 1)); Object.values(this.tiles).forEach(x => { if (x.f.at(t) > .999) x.k.go(t, 1, .35, 1); else x.f.go(t, 0, .2, 1); x.p.go(t, 0, .2, 1); }); }
+  hold(t, id) { const o = this.tile(id); o.f.ramp(t, 1, HOLD); o.p.go(t, 1, .14, 1); }
+  drop(t, id) { const o = this.tile(id); if (o.f.at(t) < .999) o.f.go(t, 0, .2, 1); o.p.go(t, 0, .2, 1); }
+  keep(t, id) { const o = this.tile(id); o.k.go(t + .1, 1, .35, 1); o.p.go(t, 0, .2, 1); }
+  finger(t, x, y) { this.fx.set(t - .16, x); this.fy.set(t - .16, y); this.fo.ramp(t - .16, 1, .12); } lift(t) { this.fo.ramp(t, 0, .16); }
+}
+
+const SMALL_W = 244, OPEN_AT = { x: 187.5, y: 476, w: 327, h: 470 }, LEANS = [-3, 2.5, -2.5, 3, -3.5, 2.5, -2.5];
+
+/* ---- Soft light: the same drawing as in leaning-cards (Pictures, Soft light): field, tones, blur, grain and speed.
+   The light never lies on a card. It lies on the page, behind the cards, so a card looks the same with and without it.
+   x and y count cells from the middle of the light, half is its half height ---- */
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), blend = (a, b, t) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const FIELD = {
+  /* a star that opens from its middle */
+  def: (x, y, t, half) => { const a = 8 * (Math.atan2(y, x) + t * .07), s = Math.hypot(x, y) / (half * (.84 + .14 * Math.cos(a))); return s > 1.02 ? 0 : (.5 + .5 * Math.cos(s * 6.6 - t * 1.05)) * .62 + .3 * (.5 + .5 * Math.cos(a)) + .16; },
+  /* lines that run side by side */
+  syn: (x, y, t) => cl(.42 + .62 * Math.sin((y + 1.9 * Math.sin(x * .42 + t * .6)) * 1.12)) * (.8 + .24 * Math.sin(x * .3 - t * .8)),
+  /* two sides that run against each other */
+  ant: (x, y, t) => { const s = x < 0 ? -1 : 1, d = Math.abs(x); return cl(.4 + .6 * Math.sin(y * .78 + s * t * .95 + d * .26 + (s > 0 ? 2.4 : 0))) * (s < 0 ? 1 : .72) * (1.04 - .035 * d); },
+  /* streams that meet in one root */
+  ori: (x, y, t, half) => { const d = cl((half - y) / (2 * half)); let v = 0; for (let k = -2; k <= 2; k++) { const at = k * 4.5 * d ** .75; v = Math.max(v, cl(1.25 - Math.abs(x - at) * .62) * (.56 + .42 * Math.sin(y * .62 - t * 1.7 + k * 1.9))); } return v; },
+};
+const pad = () => { const c = document.createElement('canvas'); return [c, c.getContext('2d')]; }, [spare, SP] = pad(), [mist, MI] = pad(), noise = (() => { const [n, c] = pad(); n.width = n.height = 128; const d = c.createImageData(128, 128); for (let i = 0; i < d.data.length; i += 4) { const v = hash(i, i * .37) * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } c.putImageData(d, 0, 0); return n; })();
+/* o: x y w h the part of the page it covers, cx cy its middle on the page, cell = points per cell, half, T = five tones, t, kind, env(x, y) = how much of it shows at a point of the page */
+function softLight(cv, o, dens) {
+  const g = o.cell / 2, m = 3, w = Math.ceil(o.w / g) + 2 * m, h = Math.ceil(o.h / g) + 2 * m, F = FIELD[o.kind]; spare.width = w; spare.height = h; const d = SP.createImageData(w, h), D = d.data, T = o.T;
+  for (let j = 0, p = 0; j < h; j++) for (let i = 0; i < w; i++, p += 4) { const X = o.x + (i - m + .5) * g, Y = o.y + (j - m + .5) * g, e = o.env(X, Y); if (e < .004) { D[p] = T[1][0]; D[p + 1] = T[1][1]; D[p + 2] = T[1][2]; continue; } const v = cl(4 * F((X - o.cx) / o.cell, (Y - o.cy) / o.cell, o.t, o.half) * e, 0, 3.999), l = v | 0; for (let n = 0; n < 3; n++) D[p + n] = T[l][n] + (T[l + 1][n] - T[l][n]) * (v - l); D[p + 3] = 255 * sm(cl(v * .9)); }
+  SP.putImageData(d, 0, 0); mist.width = Math.ceil(o.w / 2); mist.height = Math.ceil(o.h / 2); MI.filter = `blur(${o.cell / 3}px)`; MI.imageSmoothingQuality = 'high'; MI.drawImage(spare, 0, 0, w, h, -m * g / 2, -m * g / 2, w * g / 2, h * g / 2);
+  const W = Math.round(o.w * dens), H = Math.round(o.h * dens), c = cv.getContext('2d'); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } else { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); }
+  c.imageSmoothingQuality = 'high'; c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.drawImage(mist, 0, 0, W, H); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = .13; c.scale(dens / 2, dens / 2); c.fillStyle = c.createPattern(noise, 'repeat'); c.fillRect(0, 0, o.w * 2, o.h * 2); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+}
+const PAGE = '#191919', PALE = '#b8b8b8', DEEP = { def: ['#1f3f96', '#bcd4ff'], syn: ['#0f4a35', '#bdeed2'], ant: ['#74122a', '#ffc2c6'], ori: ['#9c4522', '#ffd6c2'] };
+const TONES = {}, tonesOf = sec => TONES[sec + opt.hue] ??= (() => { const [deep, pale] = DEEP[sec]; return [PAGE, ...(opt.hue === 'on' ? [blend(PAGE, deep, .6), blend(deep, pale, .16), blend(deep, pale, .42), blend(deep, pale, .74)] : [.13, .32, .58, .86].map(k => blend(PAGE, PALE, k)))].map(rgb); })();
+
+/* ---- six places for the light. s: the state of the phone. Each gives a list of lights: card n, how strong, and where ---- */
+const SIZE = { def: [27, 12.6], syn: [21, 12], ant: [23, 12], ori: [29, 10] };
+/* distance from a card's edge, 0 inside */
+const beside = (b, x, y) => { const r = 28, c = Math.cos(b.lean ?? 0), s = Math.sin(b.lean ?? 0), u = x - b.x, v = y - b.y, X = Math.abs(u * c + v * s) - b.w / 2 + r, Y = Math.abs(v * c - u * s) - b.h / 2 + r; return Math.max(0, Math.hypot(Math.max(X, 0), Math.max(Y, 0)) + Math.min(Math.max(X, Y), 0) - r); }, deep = (b, x, y) => Math.abs(x - b.x) < b.w / 2 - 34 && Math.abs(y - b.y) < b.h / 2 - 34;
+const around = (b, kind, reach) => { const k = b.w / 327, [cell, half] = SIZE[kind], x = Math.max(0, b.x - b.w / 2 - reach), y = Math.max(0, b.y - b.h / 2 - reach); return { x, y, w: Math.min(375, b.x + b.w / 2 + reach) - x, h: Math.min(812, b.y + b.h / 2 + reach) - y, cx: b.x, cy: b.y, cell: cell * k, half, env: (X, Y) => deep(b, X, Y) ? 0 : 1 - sm(cl(beside(b, X, Y) / reach)) }; };
+/* the light stays low behind the word and its pronunciation */
+const quiet = (X, Y) => 1 - .82 * (1 - sm(win(Y, 196, 232))) * sm(win(Y, 84, 124)) * (1 - sm(win(X, 200, 300)));
+const PLACE = {
+  /* the next and the previous card shine in at the sides. The light of a card goes out as the card arrives */
+  next: s => [-1, 0, 1].map(d => s.i + d).filter(n => s.has(n)).map(n => { const a = Math.abs(n - s.z), b = s.box(n); return { n, on: .85 * sm(s.c) * sm(win(a, .1, .8)) * (1 - sm(win(a, 1.05, 1.5))), ...around(b, s.sec[n], 84) }; }),
+  /* the open card stands in front of its light */
+  behind: s => [-1, 0, 1].map(d => s.i + d).filter(n => s.has(n)).map(n => ({ n, on: .85 * (n === s.i ? sm(win(s.p, .05, .8)) : 1) * (1 - sm(win(Math.abs(n - s.z), .1, .8))), ...(l => ({ ...l, env: (X, Y) => l.env(X, Y) * quiet(X, Y) }))(around(s.box(n), s.sec[n], 74)) })),
+  /* the card leaves light in its place. It goes out while you read, and comes back when the card does */
+  place: s => { const b = s.slot(s.i), k = s.sec[s.i], [cell, half] = SIZE[k]; return [{ n: s.i, on: s.flare, under: 2 * s.i + 1, ...around(b, k, 80), cell: cell * .8, half: half * .98, env: (X, Y) => 1 - sm(cl(beside(b, X, Y) / 80)) }]; },
+  /* every card in the pile lets a little of its own light out from under it */
+  pile: s => s.sec.map((k, n) => { const b = s.slot(n), l = around(b, k, 38); return { n, on: .85 * (1 - sm(s.c)), under: 2 * n + 1, ...l, h: Math.min(l.h, 210), cell: SIZE[k][0] * .62, half: SIZE[k][1] * 1.1, env: (X, Y) => (1 - sm(cl(beside(b, X, Y) / 38))) * (1 - sm(win(Y, b.y - b.h / 2 + 50, b.y - b.h / 2 + 150))) }; }).filter(l => l.y < 812 && l.h > 8 && l.y + l.h > 160),
+  /* the word stands in the light of the card that is open */
+  word: s => [-1, 0, 1].map(d => s.i + d).filter(n => s.has(n)).map(n => { const k = s.sec[n]; return { n, top: 1, on: .7 * sm(win(s.c, .1, .9)) * (1 - sm(win(Math.abs(n - s.z), .05, .75))), x: 0, y: 0, w: 375, h: 210, cx: 187.5, cy: 112, cell: SIZE[k][0] * .56, half: k === 'ori' ? 7 : 7.5, env: (X, Y) => (1 - sm(win(Y, 96, 176))) * sm(win(Y, -30, 60)) }; }),
+  /* the whole page is lit, the card lies on it */
+  page: s => [-1, 0, 1].map(d => s.i + d).filter(n => s.has(n)).flatMap(n => { const k = s.sec[n], b = s.box(s.i), l = { n, on: .62 * sm(s.c) * (1 - sm(win(Math.abs(n - s.z), .05, .95))), x: 0, y: 0, w: 375, h: 812, cx: 187.5, cy: k === 'ori' ? 330 : 420, cell: SIZE[k][0] * 1.5, half: k === 'def' ? 12 : 11, env: (X, Y) => deep(b, X, Y) ? 0 : quiet(X, Y) ** 2 }; return [l, { ...l, top: 1, h: 214 }]; }),
+};
+
+
+/* the light of Generate: one hidden WebGL canvas draws it, behind the card and on the card's edge */
+const lamp = (() => {
+  const cv = document.createElement('canvas'), g = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }); if (!g) return null; cv.width = 560; cv.height = 860;
+  const P = g.createProgram(); [[g.VERTEX_SHADER, '#version 300 es\nvoid main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.), 0., 1.); }'], [g.FRAGMENT_SHADER, FRAG]].forEach(([k, src]) => { const x = g.createShader(k); g.shaderSource(x, src); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(x)); g.attachShader(P, x); }); g.linkProgram(P); g.useProgram(P); g.disable(g.BLEND);
+  const U = Object.fromEntries(['uR', 'uMode', 'uG'].map(n => [n, g.getUniformLocation(P, n)]));
+  return (to, W, H, L) => { W = Math.min(560, Math.round(W)); H = Math.min(860, Math.round(H)); if (to.width !== W || to.height !== H) { to.width = W; to.height = H; } g.viewport(0, 0, W, H); g.uniform2f(U.uR, W, H); g.uniform1i(U.uMode, L.mode ?? 0); g.uniform1fv(U.uG, L.g); g.drawArrays(g.TRIANGLES, 0, 3); const c = to.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(cv, 0, cv.height - H, W, H, 0, 0, W, H); };
+})();
+const bez = (a, b, c, d) => { const f = (p, r, t) => 3 * (1 - t) * (1 - t) * t * p + 3 * (1 - t) * t * t * r + t * t * t; return x => { x = cl(x); if (x === 0 || x === 1) return x; let lo = 0, hi = 1; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; f(a, c, m) < x ? lo = m : hi = m; } return f(b, d, (lo + hi) / 2); }; }, out = bez(.23, 1, .32, 1), io = bez(.77, 0, .175, 1), glide = bez(.42, 0, .4, 1), swell = bez(.32, .12, .3, 1);
+
+/* ---- Generate: the picked light, "On the edge, quieter". k = time since the tap. The wait is at least 2.4 s, so the light sets off at 1.9 ---- */
+const WAITS = 2.4, OFF = 1.9, READ = 2.62;
+function asked(k, calm) {
+  const b = k - OFF, u = Math.max(0, b), w = k > 0 ? sm(win(k, .05, 1.15)) : 0; if (calm) { const a = .3 * w * (1 - sm(win(k, WAITS, WAITS + .5))); return { note: 1 - win(k, 0, .25), label: win(k, 0, .25) * (1 - win(k, WAITS, WAITS + .25)), ans: win(k, WAITS + .1, WAITS + .4), R: 1e4, zoom: 1, lift: 0, band: a, g: [a, 681, 210, 1.45, 0, 0, 0, 0, 0, 0] }; }
+  const P = mix(70, 773, glide(u / .98)), T = sm(win(P, 70, 590)), gone = sm(win(u, 1.05, 2.1)), lift = .55 * io((u - .42) / .72) * (1 - sm(win(u, 1.2, 2.15))), a = mix(.46, .26, sm(win(u, 0, .6))) * w * (1 - gone), r = b - .72;
+  return { note: 1 - out(k / .2), label: out(k / .2) * (1 - sm(win(b, .68, .88))), ans: r > 0 ? sm(win(r, 0, .16)) : 0, R: 60 + 500 * swell(r), zoom: mix(.92, 1, out(r / .95)), lift, band: a, g: [a, mix(681, 259, T) + 34 * gone, mix(210, 88, T) * (1 - .5 * gone), mix(1.45, 2.5, T), Math.sin(k * 1.05) * 70, sm(win(T, .35, .95)), .34 * sm(win(u, 0, .3)) * (1 - sm(win(u, .92, 1.77))), P, 1.5 * mix(mix(110, 170, sm(win(u, 0, .4))), 60, sm(win(u, .9, 1.7))), lift] };
+}
+
+/* ---- opening a card without tabs ----
+   One number p opens it (0 = in the pile, 1 = open). Three ways to use it:
+   lift   the card comes forward, the pile stays behind it and goes soft and dark, but you can still see it
+   room   the pile moves apart, above goes up and below goes down, and leaves the card alone
+   focus  nothing travels: the pile goes out of focus and the open card comes into focus */
+class PileCard {
+  /* o = 0 the small card, o = 1 the open one. Only synonyms and antonyms need a name: a meaning and an origin say what they are */
+  constructor(o) {
+    Object.assign(this, o); const e = this.e = el('card a now'); e.dataset.id = o.id; e.innerHTML = `<div class="tp" style="width:291px">${o.top}${o.empty ? `<div class="nt">None yet. <b class="go">Generate</b> or <b>add</b> your own.</div><div class="lb">Generating antonyms…</div>` : ''}</div><div class="fo" style="width:279px">${o.foot ?? ''}</div><div class="nm"><span>${o.title}</span></div>`;
+    [this.tp, this.fo, this.nm] = e.children; this.chips = chipsIn(e); this.head = this.named() ? 49 : 23; if (!this.named()) this.nm.remove(); this.cv = el('lamp', '', '', 'canvas'); e.prepend(this.cv); if (o.empty) [this.ch, this.nt, this.lb] = this.tp.children;
+  }
+  measure() { this.tall = this.tp.firstChild.offsetHeight; this.low = this.fo.offsetHeight; }
+  shine(g, res) { const on = lamp && g && g[6] > .004; this.cv.style.visibility = on ? 'inherit' : 'hidden'; if (!on) { this.key = ''; return; } const key = g.join(); if (key === this.key) return; this.key = key; lamp(this.cv, 327 * res, 470 * res, { g }); }
+  /* the empty card: note, then the waiting text, then the words open from where the two lights meet */
+  answer(G, calm) { if (!this.empty) return; fade(this.nt, G.note); soft(this.nt, calm ? 1 : G.note, 6); fade(this.lb, G.label); const q = calm ? .5 : mod(G.k + .7, 2.4) / 2.4 * 1.6 - .3; this.lb.style.backgroundImage = `linear-gradient(90deg, #8a8a8a ${(q - .3) * 100}%, #f0f0f0 ${q * 100}%, #8a8a8a ${(q + .3) * 100}%)`; const m = G.ans > 0 && G.R < 520 ? `radial-gradient(circle at 139px -60px, #000 ${Math.max(0, G.R - 70)}px, transparent ${G.R + 40}px)` : 'none'; fade(this.ch, G.ans); this.ch.style.maskImage = this.ch.style.webkitMaskImage = m; this.ch.style.transformOrigin = '50% 0'; this.ch.style.transform = `scale(${G.zoom.toFixed(4)})`; }
+  named() { return this.sec === 'syn' || this.sec === 'ant'; }
+  draw(P, s) {
+    const e = this.e.style; if (P.hide) { e.visibility = 'hidden'; return; } const o = cl(P.o), k = P.w / 327, side = 24 * k, named = this.named(); e.visibility = 'inherit'; e.zIndex = P.z; e.width = P.w.toFixed(2) + 'px'; e.height = P.h.toFixed(2) + 'px'; e.borderRadius = mix(22, 28, o) + 'px'; e.opacity = P.alpha ?? 1; soft(this.e, s.calm ? 1 : 1 - cl(P.blur ?? 0), 10);
+    e.transform = `translate3d(${(P.x - P.w / 2).toFixed(2)}px,${(P.y - P.h / 2).toFixed(2)}px,0) rotate(${P.lean.toFixed(3)}deg) scale(${((P.k ?? 1) * (1 - .025 * (P.press ?? 0))).toFixed(4)})`; e.boxShadow = `0 1px 2px rgba(0,0,0,.35), 0 ${mix(6, 18, o)}px ${mix(20, 48, o)}px rgba(0,0,0,${(.5 * (1 - .8 * (P.lit ?? 0))).toFixed(3)})`; this.shine(P.g, P.res); if (s.G) this.answer(s.G, s.calm);
+    const ty = mix(this.head, named ? 64 : 28, o), ny = mix(16, 26, o);
+    this.nm.style.transform = `translate(${side}px,${ny}px)`; this.tp.style.transform = `translate(${side}px,${ty}px) scale(${k})`; this.fo.style.transform = `translate(${side}px,${-mix(20, 30, o)}px) scale(${k})`;
+    /* the examples come out of the blur while the card grows */
+    const x = this.last ? 1 : sm(win(o, .4, .96)); fade(this.fo, x); soft(this.fo, s.calm ? 1 : x, 8); drawChips(this.chips, s, 1);
+  }
+}
+const LIFT = [.38, .86], BACK = [.34, 1], FOG = .45, BLUR = 7, SIDE = [.36, .92];
+class OpenDeck {
+  constructor(host, c, live) {
+    host.innerHTML = ''; this.c = c; this.live = live; this.gen = opt.show === 'gen'; this.res = live ? 1.5 : .6; this.tl = new Time(); const S = this.S = el('scr'); host.append(S);
+    const list = [...DEFS.map(([d, ...x]) => ['def', `<div class="def">${d}</div>`, `<div class="foot">${says(x)}</div>`]), ['syn', chips(SYN)], ['ant', chips(ANT)], ['ori', origin, `<div class="say" style="margin-bottom:12px">Same root</div>${chips(KIN)}`]];
+    this.sec = list.map(x => x[0]); this.end = list.length - 1;
+    const set = box => list.map(([sec, top, foot], i) => { const k = new PileCard({ id: String(i), sec, title: NAMES[sec], top, foot, last: i === this.end, empty: this.gen && sec === 'ant' }); box.append(k.e); return k; });
+    this.list = el('a list'); this.front = el('a pagein'); this.over = el('a over'); this.aura = el('a aura', '', '', 'canvas'); this.foot = el('a wf down'); [this.glow, this.crown] = ['a sky', 'a sky crown'].map(c => el(c)); this.lights = [];
+    this.line = el('a line', '', ['', ' lit'].map(c => `<div class="a${c}">${SAY.map((x, i) => `<span${i ? '' : ' class="st"'}>${i ? '-' : ''}${x}</span>`).join('')}</div>`).join('')); [this.dim, this.lit] = this.line.children; this.syl = [[...this.dim.children], [...this.lit.children]];
+    S.append(this.list, this.glow, this.aura, this.front, this.over, el('a wf up'), this.foot, this.crown, this.line, el('a status', `background-image:url(${IMG.status})`), ...[['s-x', 20], ['s-ask', 207], ['s-save', 259], ['s-edit', 311]].map(([g, x]) => el('key', `left:${x}px`, sym(g, 36))), this.word = el('a word', 'left:34px;top:120px', `Sanguine<span class="spk">${sym('s-speaker', 40).repeat(3)}</span>`)); this.keys = [...S.querySelectorAll('.key')]; this.waves = [...this.word.querySelectorAll('.spk .g')];
+    this.small = set(this.list); this.big = set(this.front); this.lids = set(this.over); this.finger = el('a finger'); S.append(this.finger); this.spk = 34 + this.word.offsetWidth - 20;
+    [this.small, this.big, this.lids].forEach(l => l.forEach((k, i) => { k.measure(); if (l !== this.small) { k.tall = this.small[i].tall; k.low = this.small[i].low; } })); this.layout(); if (live) openDeckHands(this);
+  }
+  label(i) { const s = this.sec[i]; return s === 'def' ? `Meaning ${this.sec.slice(0, i + 1).filter(x => x === 'def').length}` : NAMES[s]; }
+  /* each card shows its text and a margin, then the next one lies on it. Straight cards keep their sides */
+  layout() { const k = SMALL_W / 327, h = SMALL_W * 470 / 327; let top = 200; this.rest = this.small.map(({ tall: n }, i) => { const r = { x: i % 2 ? 229 : 146, y: top + h / 2, w: SMALL_W, h, lean: opt.lean === 'on' ? LEANS[i] : 0 }; top += Math.max(104, this.small[i].head + n * k + 22); return r; }); this.max = this.rest.at(-1).y + h / 2 - 734; }
+  fling(t, v) { const T = this.tl, y = T.y.at(t), to = y + v * .325; if (y < 0 || y > this.max || to < 0 || to > this.max) T.y.go(t, cl(to, 0, this.max), .5, 1, y < 0 || y > this.max ? 0 : v); else T.y.add({ t, k: 'd', to, r: .325 }); }
+  isOpen(t) { return this.tl.p.goal(t) > .5; }
+  at(t) { return cl(Math.round(this.tl.z.goal(t)), 0, this.end); }
+  back(t) { this.close(t); }
+  draw(t, flow, calm) {
+    const T = this.tl, p0 = T.p.at(t), z = T.z.at(t), i = cl(Math.round(z), 0, this.end), y = T.y.at(t), py = T.pl.at(t), p = p0 < .0004 ? 0 : p0, c = cl(p), way = calm ? 'focus' : this.c, s = { v: 0, calm, flow, tile: id => { const o = T.tiles[id]; return o ? [cl(o.f.at(t)), cl(o.k.at(t)), cl(o.p.at(t))] : [0, 0, 0]; } }, rest = n => { const r = this.rest[n]; return { ...r, y: r.y - y, o: 0, z: 2 * n + 2 }; }, off = r => r.y < -10 || r.y > 990;
+    const g0 = this.gen ? T.g.at(t) : 0, k = g0 ? t - g0 : -1, A = this.sec.indexOf('ant'); if (this.gen) s.G = { ...asked(k, calm), k }; const lone = cl(1 - Math.abs(z - A) * 1.7) * c, lit = s.G ? s.G.band * lone : 0;
+    const edge = n => s.G && n === A && lone > .004 ? s.G.g.map((v, x) => x === 6 ? v * lone : v) : null;
+    const veil = (e, a, b) => { fade(e, a); e.style.filter = b > .05 && !calm ? `blur(${b.toFixed(2)}px)` : 'none'; };
+    /* the pile. A card that is in front leaves its place empty */
+    if (way === 'room') {
+      const move = n => { const r = rest(n), d = n < i ? -1 : 1; return { ...r, y: r.y + d * 460 * p, lean: r.lean * (1 + .6 * c), alpha: 1 - win(c, .2, .8) }; }, gone = c > .82;
+      this.small.forEach((k, n) => { const r = p > 0 ? move(n) : rest(n); k.draw({ ...r, press: T.press(k.id).at(t), hide: (p > 0 && (n >= i || gone)) || (!p && off(r)) }, s); }); this.lids.forEach((k, n) => k.draw({ ...move(n), hide: !p || gone || n <= i }, s)); veil(this.list, 1, 10 * c); veil(this.over, p > 0 ? 1 : 0, 10 * c); this.over.style.clipPath = 'none';
+    } else {
+      /* the cards that lie on this one go out of focus first, inside and outside its edge, so no seam shows */
+      const lift = way === 'lift', top = BLUR * win(c, 0, .24) * (1 - sm(win(c, .24, .8))); this.small.forEach((k, n) => { const r = rest(n), here = lift && p > 0 ? cl(Math.abs(n - z)) : 1; k.draw({ ...r, press: T.press(k.id).at(t), alpha: here, blur: lift && p > 0 && n > i ? top / 10 : 0, hide: off(r) || here < .004 }, s); });
+      if (lift) veil(this.list, 1 - FOG * sm(c), BLUR * sm(c)); else veil(this.list, 1 - sm(win(c, 0, .62)), 14 * win(c, 0, .62));
+    }
+    /* the card in front, and its neighbours while a swipe is on */
+    this.front.style.display = p > 0 ? '' : 'none'; if (p > 0) this.big.forEach((k, n) => {
+      const q = n - z, a = Math.abs(q), r = rest(n), O = { x: OPEN_AT.x + q * STEP * (calm ? 0 : 1), y: OPEN_AT.y }; if (a > .995 || (n !== i && c < .3)) { k.draw({ hide: 1 }, s); return; }
+      const side = { alpha: 1 - sm(win(a, .6, 1)), blur: .6 * win(a, .25, 1) };
+      const up = n === A && s.G ? s.G.lift * lone : 0, own = { g: edge(n), res: this.res, lit: n === A ? Math.min(1, lit * 2.2) : 0 }; O.y -= 5 * up; side.k = 1 + .022 * up;
+      if (way === 'focus') { const g = sm(win(c, .16, .86)); k.draw({ ...own, ...O, y: O.y + py, w: 327, h: 470, o: 1, lean: 0, k: calm ? 1 : mix(.95, 1, g) * (1 - .04 * a) * side.k, z: 1, alpha: g * side.alpha, blur: Math.max(1 - g, side.blur) }, s); return; }
+      const m = n === i ? p : 1; k.draw({ ...own, x: mix(r.x, O.x, m), y: mix(r.y, O.y, m) + py, w: mix(r.w, 327, m), h: mix(r.h, 470, m), lean: r.lean * (1 - m), k: (1 - .04 * a) * side.k, o: m, z: n === i ? 2 : 1, alpha: side.alpha * (n === i ? 1 : c), blur: side.blur }, s);
+    });
+    /* lift: the cards that lie on this one come back over it as it lands */
+    if (way === 'lift') { const r = rest(i), on = p > 0 && c < .24; veil(this.over, on ? 1 - sm(win(c, 0, .24)) : 0, BLUR * (win(c, 0, .24) + sm(c))); if (on) { const x = mix(r.x, OPEN_AT.x, p), Y = mix(r.y, OPEN_AT.y, p) + py, w = mix(r.w, 327, p), h = mix(r.h, 470, p), g = r.lean * (1 - p) * Math.PI / 180, C = Math.cos(g), D = Math.sin(g); this.lids.forEach((k, n) => k.draw({ ...rest(n), hide: n <= i }, s)); this.over.style.clipPath = `polygon(${[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const U = a * (w / 2 + 14), V = b * h / 2 + (b > 0 ? 30 : 0); return `${(x + U * C - V * D).toFixed(1)}px ${(Y + U * D + V * C).toFixed(1)}px`; }).join(',')})`; } }
+    if (way === 'focus') fade(this.over, 0);
+    const shown = lamp && lit > .002; this.aura.style.visibility = shown ? 'inherit' : 'hidden'; if (shown) { const a = this.live ? 1 : .5, g = [...s.G.g]; g[0] = lit; lamp(this.aura, 375 * a, 812 * a, { mode: 1, g }); } fade(this.foot, 1 - sm(cl(lit * 5)));
+    /* the light. While AI works, only the lilac light is on, and a card that is still empty has no light yet */
+    const slot = n => { const r = rest(n); return { x: r.x, y: r.y, w: r.w, h: r.h, lean: r.lean * Math.PI / 180 }; }, box = n => { const m = n === i ? p : 1, r = rest(n), O = { x: OPEN_AT.x + (n - z) * STEP, y: OPEN_AT.y }; return { x: mix(r.x, O.x, m), y: mix(r.y, O.y, m) + py, w: mix(r.w, 327, m), h: mix(r.h, 470, m) }; };
+    const woke = n => s.G && n === A ? (k < 0 ? 0 : sm(win(k, READ, READ + .8))) : 1, off2 = 1 - sm(cl(lit * 6)), L = opt.light === 'on' ? PLACE[this.spot ?? opt.place]({ i, z, c, p: p, sec: this.sec, slot, box, has: n => n >= 0 && n <= this.end, flare: cl(T.fl.at(t)) }).map(l => ({ ...l, on: l.on * woke(l.n) * off2 })).filter(l => l.on > .004 && l.w > 1 && l.h > 1) : [];
+    while (this.lights.length < L.length) this.lights.push(el('a', '', '', 'canvas')); this.lights.forEach((cv, n) => { const l = L[n]; fade(cv, l ? l.on : 0); if (!l) return; const host = l.under !== undefined ? this.list : l.top ? this.crown : this.glow; if (cv.parentNode !== host) host.append(cv); cv.style.zIndex = l.under ?? 'auto'; cv.style.width = l.w + 'px'; cv.style.height = l.h + 'px'; cv.style.transform = `translate(${l.x}px,${l.y}px)`; softLight(cv, { ...l, kind: this.sec[l.n], T: tonesOf(this.sec[l.n]), t: calm ? 4 : flow }, this.live ? 2 : .8); });
+    /* the pronunciation, as in the app: the page goes into the fog, the line writes itself in under the word, a soft band runs over it while the voice speaks */
+    const u = T.since(t), [fa, fb] = T.run(t, 1.2), hush = out(win(fa, 0, .25)) * (1 - sm(win(fb, 0, .6))), [la, lb] = T.run(t, 5), talks = u < VOICE + .3 ? 1 : 0; this.line.style.display = la < 1e3 && lb < .5 ? '' : 'none';
+    fade(this.front, 1); this.front.style.filter = 'none'; if (hush > .004) [this.list, this.front, this.over, this.glow, this.crown].forEach(e => { const a = +(e.style.opacity || 1), b = parseFloat(e.style.filter.slice(5)) || 0; fade(e, a * (1 - .7 * hush)); e.style.filter = calm ? 'none' : `blur(${Math.max(b, 8 * hush).toFixed(2)}px)`; }); else [this.glow, this.crown].forEach(e => { fade(e, 1); e.style.filter = 'none'; });
+    this.keys.forEach(e => { fade(e, 1 - .7 * hush); e.style.filter = hush > .01 && !calm ? `blur(${8 * hush}px)` : 'none'; });
+    if (lb < .5) { this.syl.forEach(set => set.forEach((e, n) => { const d = Math.max(0, la - .07 * n) * 2 * Math.PI / .45, g = cl((1 - (1 + d) * Math.exp(-d)) * (1 - sm(win(lb, .05 * n, .05 * n + .35)))); fade(e, g); soft(e, calm ? 1 : g, 5); e.style.transform = `translateY(${calm ? 0 : 6 * (1 - g)}px)`; }));
+      const on = talks * sm(win(u, 0, .3)) * (1 - sm(win(u, VOICE, VOICE + .3))), f = mod(u, .9) / .9, e = f * f * (3 - 2 * f), W = this.dim.offsetWidth, B = Math.max(W * .5, 60), x0 = -B + (W + B) * e; fade(this.lit, calm ? 0 : on); this.lit.style.webkitMaskImage = this.lit.style.maskImage = `linear-gradient(90deg, transparent ${x0}px, rgba(0,0,0,.43) ${x0 + B * .25}px, rgba(0,0,0,.85) ${x0 + B * .5}px, rgba(0,0,0,.43) ${x0 + B * .75}px, transparent ${x0 + B}px)`; }
+    this.waves.forEach((e, n) => { e.style.opacity = talks && u < VOICE ? mix(.4, 1, sm(cl(1.4 - 2 * Math.abs(mod(u * 3.2 - n + 1.5, 3) - 1.5)))) : 1; });
+    const o = cl(T.fo.at(t)); this.finger.style.transform = `translate(${T.fx.at(t)}px,${T.fy.at(t)}px) scale(${mix(1.25, 1, o)})`; fade(this.finger, o);
+  }
+
+  open(t, i) { const T = this.tl; T.y.set(t, T.y.at(t)); T.z.set(t, i); T.pl.set(t, 0); T.p.go(t, 1, ...LIFT, 4); T.press(String(i)).go(t, 0, .3, 1); T.fl.go(t, 1, .3, 1); T.fl.go(t + .42, 0, 1.5, 1); }
+  speak(t) { const T = this.tl; T.said = T.said.filter(x => x < t - .01); T.said.push(t); }
+  ask(t) { if (this.gen && !this.tl.g.goal(t)) this.tl.g.set(t, t); }
+  close(t) { const T = this.tl; T.z.go(t, this.at(t), ...SIDE); T.p.go(t, 0, ...BACK, -4 * T.p.at(t)); T.pl.go(t, 0, ...BACK); T.fl.go(t, 1, .26, 1); T.fl.go(t + .36, 0, 1.1, 1); }
+  /* the pile scrolls along behind, so the open card always has a visible place to go back to */
+  step(t, to) { const T = this.tl; to = cl(to, 0, this.end); T.z.go(t, to, ...SIDE); const r = this.rest[to], top = r.y - r.h / 2, y = T.y.goal(t); if (top - y < 196 || top - y > 520) T.y.go(t, cl(top - 330, 0, this.max), .5, 1); }
+  scene() {
+    const T = this.tl, M = [[0, 'The pile']], m = 22, name = i => this.label(i), A = this.sec.indexOf('ant');
+    const flick = (t, way, v, d = .22) => { const y0 = way > 0 ? 600 : 360, from = T.y.at(t); T.finger(t, 300, y0); for (let k = 1; k <= m; k++) { const s = v * d * .62 * (k / m) ** 1.6; T.fy.set(t + d * k / m, y0 - way * s); T.y.set(t + d * k / m, cl(from + way * s, 0, this.max)); } this.fling(t + d + .001, way * v); T.lift(t + d); };
+    const tap = (t, i) => { const r = this.rest[i]; T.finger(t, r.x, r.y - r.h / 2 + 84 - T.y.at(t)); T.press(String(i)).go(t - .06, 1, .12, 1); T.lift(t + .05); this.open(t, i); M.push([t, `Tap ${name(i)}`]); };
+    const page = (t, way) => { const x0 = 187 - way * 70, d = .24, z = T.z.goal(t); T.finger(t, x0, 600); for (let i = 1; i <= m; i++) { const x = way * 150 * (i / m) ** 1.5; T.fx.set(t + d * i / m, x0 + x); T.z.set(t + d * i / m, z - x / STEP); } this.step(t + d + .001, z - way); T.lift(t + d); M.push([t, `Swipe: ${name(z - way)}`]); };
+    const pull = t => { const d = .28; T.finger(t, 187, 330); for (let i = 1; i <= m; i++) { const y = 135 * (i / m) ** 1.4; T.fy.set(t + d * i / m, 330 + y); T.pl.set(t + d * i / m, y); T.p.set(t + d * i / m, 1 - .15 * Math.min(1, y / 110)); } this.close(t + d + .001); T.lift(t + d); M.push([t, 'Pull down: back in the pile']); };
+    if (this.gen) {
+      const y0 = T.y.x0 = cl(this.rest[A].y - this.rest[A].h / 2 - 400, 0, this.max), go = this.big[A].nt.querySelector('.go'); this.len = 9.8; tap(.9, A); T.finger(2.1, 48 + go.offsetLeft + go.offsetWidth / 2, 305 + go.offsetHeight / 2); T.lift(2.16); this.ask(2.1); M.push([2.1, 'Tap Generate'], [2.1 + OFF, 'The light sets off'], [2.1 + READ, 'The words open']); pull(7.7); return M;
+    }
+    if (opt.light === 'on') {
+      this.len = 16.6; flick(.9, 1, 380); M.push([.9, 'Scroll']); tap(2.4, 2); page(4.6, -1); page(6.6, -1); pull(8.7); T.finger(10.4, this.spk, 146); T.lift(10.46); this.speak(10.55); M.push([10.4, 'Tap the speaker']); flick(13.6, -1, 700); M.push([13.6, 'Scroll']); return M;
+    }
+    this.len = 10; tap(.9, 1); page(2.3, -1); pull(3.7); flick(4.8, 1, 700); M.push([4.8, 'Scroll']); tap(6, 3); T.finger(7.1, 170, 309); T.hold(7.1, 'Buoyant'); T.keep(7.1 + HOLD, 'Buoyant'); T.lift(7.1 + HOLD + .12); M.push([7.1, 'Hold “Buoyant”']); T.finger(8.6, 187, 768); T.lift(8.65); this.close(8.6); M.push([8.6, 'Tap beside it: back']); flick(9.3, -1, 1100); return M;
+  }
+}
+
+function openDeckHands(ph) {
+  const S = ph.S; let g = null; const loc = ev => { const r = S.getBoundingClientRect(), k = r.width / 375; return [(ev.clientX - r.left) / k, (ev.clientY - r.top) / k]; }, T = () => ph.tl, band = v => v < 0 ? v * .4 : v > ph.max ? ph.max + (v - ph.max) * .4 : v, stop = (r, n) => { const a = Math.max(0, n - 1), b = Math.min(ph.end, n + 1); return r < a ? a - (a - r) * .16 : r > b ? b + (r - b) * .16 : r; }, name = i => ph.label(i);
+  S.addEventListener('wheel', ev => { if (ph.isOpen(clock)) return; ev.preventDefault(); mine(); T().y.set(clock, cl(T().y.at(clock) + ev.deltaY, 0, ph.max)); say('Scroll'); ui(); }, { passive: false });
+  S.addEventListener('pointerdown', ev => {
+    if (g) return; const [x, y] = loc(ev); S.setPointerCapture(ev.pointerId); g = { x, y, lx: x, ly: y, lt: performance.now(), vx: 0, vy: 0, open: ph.isOpen(clock), on: !!ev.target.closest('.now'), go: !!ev.target.closest('.go') }; mine();
+    if (!g.open) { const f = ev.target.closest('.now'), a = T().y.at(clock); g.moving = Math.abs(T().y.at(clock + .02) - a) > 1; T().y.set(clock, a); if (f && !g.moving && y > 196) { g.i = +f.dataset.id; T().press(f.dataset.id).go(clock, 1, .16, 1); } g.y0 = a; }
+    else { const chip = ev.target.closest('.chip.new'); if (chip && T().tile(chip.dataset.id).f.goal(clock) < 1) g.wait = setTimeout(() => { if (!g || g.m) return; g.m = 'fill'; g.fill = chip.dataset.id; T().hold(clock, g.fill); say(`Hold “${g.fill}”`); const t0 = clock, look = () => { if (!g || g.m !== 'fill') return; if (clock - t0 < HOLD + .01) { more(); setTimeout(look, 16); return; } g.m = 'kept'; T().keep(clock, g.fill); say('Saved'); ui(); }; setTimeout(look, 16); }, 190); }
+  });
+  S.addEventListener('pointermove', ev => {
+    if (!g || g.m === 'kept' || g.m === 'none') return; const [x, y] = loc(ev), n = performance.now(); if (n > g.lt) { const f = 1000 / (n - g.lt); g.vx = mix(g.vx, (x - g.lx) * f, .6); g.vy = mix(g.vy, (y - g.ly) * f, .6); g.lt = n; g.lx = x; g.ly = y; } const dx = x - g.x, dy = y - g.y;
+    if (!g.m || g.m === 'fill') {
+      if (Math.hypot(dx, dy) < 8) return; clearTimeout(g.wait); if (g.m === 'fill') T().drop(clock, g.fill); if (g.i !== undefined) T().press(String(g.i)).go(clock, 0, .25, 1); g.ox = dx; g.oy = dy; const side = Math.abs(dx) > Math.abs(dy);
+      if (!g.open) { g.m = side ? 'none' : 'scroll'; if (g.m === 'scroll') say('Scroll'); } else if (side) { g.m = 'page'; g.z = T().z.at(clock); g.n = Math.round(T().z.goal(clock)); say('Swipe'); } else if (dy > 0) { g.m = 'pull'; say('Pull down'); } else g.m = 'none';
+    }
+    mine(); more(); if (g.m === 'scroll') T().y.set(clock, band(g.y0 - (dy - g.oy))); if (g.m === 'page') T().z.set(clock, stop(g.z - (dx - g.ox) / STEP, g.n));
+    if (g.m === 'pull') { const d = Math.max(0, dy - g.oy); T().pl.set(clock, d < 160 ? d : 160 + (d - 160) * .35); T().p.set(clock, 1 - .15 * Math.min(1, d / 110)); } ui();
+  });
+  const done = ev => {
+    const o = g; g = null; if (!o) return; clearTimeout(o.wait); if (o.i !== undefined) T().press(String(o.i)).go(clock, 0, .3, 1); if (o.m === 'kept' || o.m === 'none') return; mine(); const fresh = performance.now() - o.lt < 90 ? 1 : 0, vx = fresh * o.vx, vy = fresh * o.vy, dx = o.lx - o.x - (o.ox ?? 0), dy = o.ly - o.y - (o.oy ?? 0);
+    if (o.m === 'fill') T().drop(clock, o.fill); else if (o.m === 'scroll') ph.fling(clock, -vy);
+    else if (o.m === 'page') { ph.step(clock, o.n + (Math.abs(vx) > 260 ? (Math.sign(vx) === Math.sign(dx) ? -Math.sign(vx) : 0) : Math.abs(dx) > 98 ? -Math.sign(dx) : 0)); say(name(ph.at(clock))); }
+    else if (o.m === 'pull') { if (dy > 110 || vy > 700 && dy > 24) { ph.close(clock); say('Back in the pile'); } else { T().p.go(clock, 1, .3, 1); T().pl.go(clock, 0, .3, 1); } }
+    else if (ev.type !== 'pointerup') return;
+    else if (o.y > 116 && o.y < 176 && o.x > 24 && o.x < ph.spk + 30) { voice(); say('Tap the speaker'); }
+    else if (!o.open) { if (o.i !== undefined) { ph.open(clock, o.i); say(name(o.i)); } else if (o.moving) ph.fling(clock, 0); }
+    else if (o.go && ph.gen && ph.sec[ph.at(clock)] === 'ant' && !T().g.goal(clock)) { ph.ask(clock); say('Generate'); end = Math.max(end, clock + 5); }
+    else if ((o.y > 48 && o.y < 100 && o.x < 70) || (o.y > 196 && !o.on)) { ph.close(clock); say('Back in the pile'); } ui();
+  };
+  S.addEventListener('pointerup', done); S.addEventListener('pointercancel', done);
+}
+
+/* a real voice, only after a real tap. The line starts when the voice starts */
+function voice() {
+  const ph = phone; let on = 0; const go = () => { if (on++ || ph !== phone) return; mine(); ph.speak(clock); end = Math.max(end, clock + VOICE + 5.6); ui(); };
+  if (opt.speed !== '1' || !window.speechSynthesis) return go(); const u = new SpeechSynthesisUtterance('sanguine'); u.lang = 'en-US'; u.rate = .85; u.onstart = go; speechSynthesis.cancel(); speechSynthesis.speak(u); setTimeout(go, 400);
+}
+
+/* ---- the clock ---- */
+let clock = 0, past = 0, end = 10, loops = 0, playing = false, own = false, last = 0, marks = [], phone, wall = [], odd = 0;
+const say = name => { marks = marks.filter(m => m[0] < clock - 1e-6); marks.push([clock, name]); }, more = () => { end = Math.max(end, clock + 1.6); };
+function start() { own = false; phone.tl = new Time(); marks = phone.scene().sort((a, b) => a[0] - b[0]); end = phone.len; }
+function mine() { if (!own) { phone.tl.cut(clock); marks = marks.filter(m => m[0] <= clock); own = true; } playing = true; last = 0; more(); }
+
+/* ---- the page ---- */
+const CON = {
+  lift: ['Lift', 'The card comes forward out of the pile. The pile stays where it is, and goes soft and dark behind it.', 'The pile shows you where the card came from, and where it goes back to.', 'The light has something to shine past. The new words go back into the pile with the card.'],
+  room: ['Make room', 'The pile moves apart and blurs away, up and down. The card is alone on the page.', 'Calmest to read. While you read, nothing shows that there are more cards.', 'The calmest place for the light. But the card waits alone, for more than two seconds.'],
+  focus: ['Focus', 'Nothing travels. The pile goes out of focus, and the open card comes into focus.', 'Only blur and fade. You lose the link between the small card and the open one.', 'The card comes out of a blur, then the words do too. Two similar moves one after the other.'],
+};
+const WHERE = {
+  next: ['What comes next', 'The next card shines in at the side of the page, and so does the one before. When it arrives, its light goes out.', 'The light has a job: it tells you there is more, and what it is. This is my pick.'],
+  behind: ['Behind the card', 'The open card stands in front of its own light.', 'Closest to the light you liked. But it stays on while you read.'],
+  place: ['In its place', 'The card leaves light in its place in the pile. It goes out while you read, and comes back when the card does.', 'Quietest to read: at rest the page is as it is today.'],
+  pile: ['Between the cards', 'In the pile, a little light comes out from under every card. An open card has none.', 'You see what is in the pile before you open anything. Reading stays calm.'],
+  word: ['Behind the word', 'The word stands in the light of the card that is open.', 'Far away from the text you read. But the word itself gets less calm.'],
+  page: ['The whole page', 'The page takes the light of the open card. The card lies on it.', 'The strongest mood, and the least subtle.'],
+}, LIT = 'While AI works, only its lilac light is on. The card gets its own light when the words are there.';
+const SEG = { show: [['open', 'Open a card'], ['gen', 'Generate']], hue: [['on', 'Coloured light'], ['off', 'Grey light']], speed: [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']], lean: [['on', 'Leaning'], ['off', 'Straight']], calm: [['off', 'Full motion'], ['on', 'Reduced']] };
+const make = (host, c, live) => new OpenDeck(host, c, live), run = () => { playing = !still; last = 0; ui(); };
+function draw(all = 1) { const calm = opt.calm === 'on', set = opt.light === 'on' ? lamps : wall, n = set.length > 3 ? 3 : 2; phone.draw(clock, clock + past, calm); set.forEach((p, i) => { if (all || i % n === odd % n) p.draw(Math.min(clock, p.len - .001), clock + past, calm); }); $('range').value = clock; $('time').textContent = clock.toFixed(2); $('at').textContent = [...marks].reverse().find(m => m[0] <= clock + 1e-6)?.[1] ?? ''; }
+function ui() { $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('range').max = end; $('range').value = clock; $('marks').innerHTML = marks.map(x => `<i style="left:${x[0] / end * 100}%"></i>`).join(''); }
+function tick(now) { if (playing) { if (last) clock += Math.min(.05, (now - last) / 1000) * +opt.speed; last = now; odd = (odd + 1) % 6; if (clock >= end) { if (own) end = clock + .4; else { past += clock; clock = 0; loops++; start(); } ui(); } draw(0); } else last = 0; requestAnimationFrame(tick); }
+function note() { const c = CON[opt.c], w = WHERE[opt.place], [name, idea, more] = opt.light === 'off' ? [c[0], c[1], opt.show === 'gen' ? c[3] : c[2]] : [w[0], w[1], opt.show === 'gen' ? LIT : w[2]]; $('note').innerHTML = `<h1>${name}</h1><p>${idea}</p><p>${more}</p>`; }
+function show(c) { opt.c = c; phone = make($('live'), c, 1); clock = 0; start(); note(); press(); draw(); ui(); }
+/* the six places, side by side, on the same clock */
+let lamps = [];
+function shelf() { $('looks').innerHTML = ''; lamps = Object.keys(WHERE).map(w => { const b = el('pick', '', '<span class="sm"></span>', 'button'); b.dataset.w = w; b.append(WHERE[w][0]); $('looks').append(b); const p = make(b.firstChild, opt.c); p.spot = w; p.scene(); b.onclick = () => { opt.place = w; show(opt.c); run(); }; return p; }); }
+/* the light and the openings share one place on the page: one decision at a time */
+function swap() { const on = opt.light === 'on'; $('light').setAttribute('aria-checked', on); $('looks').hidden = !on; $('grid').hidden = on; if (on) shelf(); fit(); }
+function press() { document.querySelectorAll('[data-k] button').forEach(b => b.setAttribute('aria-pressed', opt[b.parentNode.dataset.k] === b.dataset.v)); document.querySelectorAll('.pick').forEach(b => b.setAttribute('aria-pressed', b.dataset.w ? opt.place === b.dataset.w : opt.c === b.dataset.c)); $('hues').style.visibility = opt.light === 'on' ? '' : 'hidden'; }
+function build() { $('grid').innerHTML = ''; wall = Object.keys(CON).map(c => { const b = el('pick', '', '<span class="sm"></span>', 'button'); b.dataset.c = c; b.append(CON[c][0]); $('grid').append(b); const p = make(b.firstChild, c); p.scene(); b.onclick = () => { show(c); run(); }; return p; }); }
+document.querySelectorAll('[data-k]').forEach(s => { const k = s.dataset.k; SEG[k].forEach(([v, n]) => { const b = el('', '', n, 'button'); b.dataset.v = v; b.onclick = () => { opt[k] = v; press(); if (k === 'show') { build(); swap(); show(opt.c); run(); } if (k === 'lean') { build(); swap(); show(opt.c); run(); } draw(); }; s.append(b); }); });
+function fit() {
+  const inline = document.body.classList.contains('inline'), h = inline ? 820 : innerHeight, w = document.documentElement.clientWidth + (inline ? 24 : 0), wide = w > 1119, k = wide ? cl(Math.min((h - 40) / 812, (w - 880) / 375), .6, 1.1) : w > 639 ? cl((w - 48) * .54 / 375, .5, 1.05) : cl((w - 48) / 375, .5, 1);
+  css.setProperty('--k', k); css.setProperty('--s6', wide ? cl(Math.min((w - 460 - 375 * k) / 3 / 375, (h - 40 - 18 - 56) / 2 / 706), .3, .56) : w > 639 ? cl((w - 48 - 70) / 6 / 375, .2, .5) : cl((w - 48 - 24) / 3 / 375, .2, .5)); css.setProperty('--s', wide ? cl((w - 460 - 375 * k) / 3 / 375, .3, .56) : cl((w - 48 - (w > 639 ? 40 : 24)) / 3 / 375, .24, inline ? .5 : .56));
+}
+$('light').onclick = () => { opt.light = opt.light === 'on' ? 'off' : 'on'; swap(); press(); show(opt.c); run(); };
+$('play').onclick = () => { if (!playing && (own || clock >= end - .01)) { start(); clock = 0; } playing = !playing; last = 0; ui(); draw(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; draw(); ui(); };
+$('moreBtn').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); };
+addEventListener('resize', fit);
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (by && phone.isOpen(clock)) { e.preventDefault(); mine(); phone.step(clock, phone.at(clock) + by); say('Next card'); ui(); } if (e.key === 'Escape' && phone.isOpen(clock)) { mine(); phone.close(clock); say('Back in the pile'); ui(); } if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+window.__P = { seek(t) { playing = false; clock = t; draw(); ui(); }, get clock() { return clock; }, get phone() { return phone; }, opt, show, press };
+document.fonts.ready.then(() => { fit(); build(); swap(); show(opt.c); press(); if (q.has('t')) __P.seek(+q.get('t')); else playing = !still && !q.has('stop'); ui(); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

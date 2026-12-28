@@ -1,0 +1,23 @@
+/* the deck: word, meaning, sentence, synonyms, antonyms, root language, origin, same root (a star = saved) */
+const DECK = [
+  ['Lambent', 'Brushing or flickering gently over a surface.', '*Lambent* flames played along the dry logs.', ['Glowing', '*Luminous', 'Radiant', 'Flickering'], ['Dull', '*Harsh', 'Glaring'], 'Latin', 'lambere, to lick, as a low flame seems to lick what it touches.', ['Lambency']],
+  ['Laconic', 'Using very few words.', 'His *laconic* reply was a single word: no.', ['*Terse', 'Concise', 'Curt', 'Pithy'], ['Verbose', 'Wordy', '*Garrulous'], 'Greek', 'Lakōnikos, Spartan. Spartans were famous for short, blunt answers.', ['Laconism']],
+  ['Halcyon', 'Calm and happy, as a time you look back on.', 'They spoke of the *halcyon* days before the war.', ['Peaceful', 'Serene', '*Golden', 'Carefree'], ['Stormy', 'Troubled'], 'Greek', 'alkyōn, the kingfisher, a bird once said to calm the sea.', []],
+  ['Sanguine', 'Cheerfully hopeful, even when things look bad.', 'She stayed *sanguine* all through the trial.', ['*Hopeful', 'Buoyant', 'Optimistic', 'Assured', '*Ruddy', 'Florid', 'Rosy', '*Confident'], ['Despondent', '*Gloomy', 'Pallid', 'Wan'], 'Latin', 'sanguis, blood, which was once thought to make people cheerful.', ['*Sangfroid', 'Sangria', 'Consanguinity']],
+  ['Querulous', 'Complaining in a weak, whining way.', 'The *querulous* old man sent back his soup twice.', ['Peevish', 'Whining', '*Fretful', 'Petulant'], ['Content', 'Cheerful'], 'Latin', 'queri, to complain.', ['Quarrel']],
+  ['Ephemeral', 'Lasting for a very short time.', 'Fame in that city was *ephemeral*, gone by spring.', ['*Fleeting', 'Transient', 'Momentary', 'Evanescent'], ['*Enduring', 'Lasting', 'Permanent'], 'Greek', 'ephēmeros, lasting only a day.', ['Ephemera']],
+  ['Mellifluous', 'Sweet and smooth to hear.', 'Her *mellifluous* voice filled the small chapel.', ['Honeyed', '*Dulcet', 'Smooth', 'Musical'], ['Harsh', 'Grating', '*Raucous'], 'Latin', 'mel, honey, and fluere, to flow.', ['Fluent']],
+  ['Obdurate', 'Refusing to change your mind or to soften.', 'He stayed *obdurate*, even as she wept.', ['Stubborn', 'Unyielding', '*Adamant', 'Callous'], ['Yielding', 'Pliant'], 'Latin', 'durus, hard.', ['Durable', '*Endure']],
+  ['Limpid', 'Perfectly clear, like still water.', 'We could count the stones in the *limpid* stream.', ['Clear', '*Lucid', 'Transparent'], ['Murky', 'Cloudy'], 'Latin', 'limpidus, clear.', ['Limpidity']],
+  ['Insouciant', 'Free from worry; carefree.', 'With an *insouciant* shrug he tore up the bill.', ['Carefree', '*Nonchalant', 'Breezy'], ['Anxious', 'Worried'], 'French', 'in, not, and souciant, caring.', ['Insouciance']],
+  ['Taciturn', 'Saying little by nature.', 'The *taciturn* guide nodded and walked on.', ['Reserved', 'Silent', '*Reticent'], ['*Garrulous', 'Chatty'], 'Latin', 'tacere, to be silent.', ['Tacit', '*Reticent']],
+  ['Perspicacious', 'Quick to notice and understand things.', 'A *perspicacious* reader will see the trick early.', ['Astute', '*Shrewd', 'Perceptive'], ['Dull', 'Obtuse'], 'Latin', 'perspicere, to see through.', ['Perspective']],
+  ['Languid', 'Slow and relaxed, with little energy.', 'They spent a *languid* afternoon by the river.', ['Listless', 'Lazy', 'Unhurried'], ['Lively', 'Energetic'], 'Latin', 'languere, to be faint.', ['Languish', 'Languor']],
+  ['Acerbic', 'Sharp and bitter in tone.', 'His *acerbic* reviews closed two plays that year.', ['*Caustic', 'Cutting', 'Biting'], ['Mild', 'Gentle'], 'Latin', 'acerbus, bitter.', ['Acerbity', '*Exacerbate']],
+  ['Ineffable', 'Too great to put into words.', 'An *ineffable* calm settled over the valley.', ['Inexpressible', 'Unspeakable'], [], 'Latin', 'in, not, and effari, to speak out.', ['Affable']],
+  ['Vestige', 'A trace of something that is gone.', 'Not a *vestige* of the old mill remains.', ['Trace', '*Remnant', 'Relic'], [], 'Latin', 'vestigium, footprint.', ['Investigate']],
+  ['Garrulous', 'Talks far too much, mostly about small things.', 'A *garrulous* neighbour kept her at the gate.', ['*Loquacious', 'Chatty', 'Talkative', 'Voluble'], ['*Taciturn', 'Reticent'], 'Latin', 'garrulus, talkative, from garrire, to chatter.', ['Garrulity']],
+  ['Umbrage', 'Offence taken at a slight.', 'He took *umbrage* at being left off the list.', ['Offence', 'Resentment', '*Pique'], ['Pleasure'], 'Latin', 'umbra, shade.', ['Umbrella']],
+  ['Zephyr', 'A soft, gentle wind.', 'A *zephyr* stirred the curtains.', ['Breeze'], ['Gale'], 'Greek', 'Zephyros, the west wind.', []],
+  ['Redolent', 'Smelling strongly of something, or bringing it to mind.', 'The kitchen was *redolent* of cinnamon.', ['Fragrant', '*Evocative', 'Aromatic'], ['Odourless'], 'Latin', 'olere, to smell.', ['Olfactory']],
+];
