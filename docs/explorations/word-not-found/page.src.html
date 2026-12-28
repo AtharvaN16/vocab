@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word not found</title>
+<style>
+:root { color-scheme: dark; --ink: #dadada; --ink2: #b5b5b5; --ink3: #8c8c8c; --k: .7; }
+* { box-sizing: border-box; }
+html { background: #0c0c0c; }
+body { margin: 0; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { min-height: 100vh; display: grid; grid-template-columns: 168px auto; gap: 32px; justify-content: center; align-items: center; padding: 16px 24px; }
+button { font: inherit; border: 0; padding: 0; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 2px solid var(--ink3); outline-offset: 3px; }
+#steps { display: grid; gap: 8px; }
+#steps button { font-size: 15px; font-weight: 600; background: #1e1e1e; color: var(--ink2); min-height: 44px; border-radius: 22px; padding: 0 18px; text-align: left; }
+#steps button[aria-pressed="true"] { background: var(--ink); color: #191919; }
+#phones { display: grid; grid-template-columns: repeat(4, auto); gap: 20px; justify-content: center; }
+figure { margin: 0; }
+figcaption { height: 32px; font-size: 15px; font-weight: 600; text-align: center; }
+figure:first-child figcaption { color: var(--ink3); }
+.pw { position: relative; display: block; width: calc(375px * var(--k)); height: calc(812px * var(--k)); border-radius: calc(46px * var(--k)); overflow: hidden; background: #0c0c0c; box-shadow: 0 0 0 1px #2a2a2a; }
+button.pw:disabled { cursor: default; }
+.pw img { position: absolute; inset: 0; width: 100%; height: 100%; }
+@media (max-width: 1000px) {
+  main { grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start; min-height: 0; }
+  #steps { display: flex; flex-wrap: wrap; justify-content: center; }
+}
+@media (max-width: 1000px) { #phones.two { grid-template-columns: repeat(2, auto); } }
+</style>
+</head>
+<body>
+<main>
+  <div id="steps" role="group" aria-label="State of the card"></div>
+  <div id="phones"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const STEPS = [['missing', 'Not found'], ['finding', 'Finding'], ['found', 'Found'], ['nothing', 'No match'], ['offline', 'No connection']];
+const LOOKS = [['under', 'Under the text'], ['foot', 'At the foot'], ['sentence', 'In the sentence']];
+const NEXT = { missing: 'finding', finding: 'found', offline: 'finding' };
+const LABEL = { missing: 'Word not found. Find', finding: 'Finding', found: 'Tirade, closest to triade', nothing: 'No close match found', offline: 'No connection. Try again' };
+const $ = id => document.getElementById(id);
+let step = new URLSearchParams(location.search).get('s') || 'missing';
+$('steps').innerHTML = STEPS.map(([k, t]) => `<button data-s="${k}">${t}</button>`).join('');
+const phone = (id, name, tag) => `<figure><figcaption>${name}</figcaption><${tag} class="pw" id="${id}"><img src="${IMG.today}" alt=""><img class="sheet" alt=""></${tag}></figure>`;
+$('phones').innerHTML = phone('today', 'Today', 'div') + LOOKS.map(([k, t]) => phone(k, t, 'button')).join('');
+$('today').querySelector('.sheet').src = IMG['now'];
+$('today').querySelector('.sheet').alt = 'The card today, with the name of the dictionary';
+function draw() {
+  for (const b of $('steps').children) b.setAttribute('aria-pressed', b.dataset.s === step);
+  for (const [k, t] of LOOKS) {
+    $(k).querySelector('.sheet').src = IMG[`${k}-${step}`];
+    $(k).setAttribute('aria-label', `${t}: ${LABEL[step]}`);
+    $(k).disabled = !NEXT[step];
+  }
+}
+function fit() {
+  const wide = innerWidth > 1000, two = innerWidth <= 760, cols = two ? 2 : 4;
+  $('phones').classList.toggle('two', two);
+  const room = innerWidth - 48 - (wide ? 200 : 0) - 20 * (cols - 1);
+  document.documentElement.style.setProperty('--k', Math.min(1, room / cols / 375, wide ? (innerHeight - 72) / 812 : 1));
+}
+$('steps').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { step = b.dataset.s; draw(); } });
+for (const [k] of LOOKS) $(k).addEventListener('click', () => { step = NEXT[step] || step; draw(); });
+addEventListener('resize', fit); fit(); draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word not found, from the search to the definition</title>
+<style>
+:root { color-scheme: dark; --ink: #dadada; --ink2: #b5b5b5; --ink3: #8c8c8c; --key: #1e1e1e; --k: .8; }
+* { box-sizing: border-box; }
+html { background: #0c0c0c; }
+body { margin: 0; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { min-height: 100vh; display: grid; grid-template-columns: 300px auto; gap: 40px; justify-content: center; align-items: center; padding: 16px 24px; }
+button { font: inherit; border: 0; padding: 0; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--ink3); outline-offset: 3px; }
+.panel { display: grid; gap: 18px; min-width: 0; }
+.row { display: flex; gap: 8px; align-items: center; }
+.row button { font-size: 15px; font-weight: 600; background: var(--key); color: var(--ink2); min-height: 44px; min-width: 44px; border-radius: 22px; padding: 0 16px; transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+.row button:active { transform: scale(.97); }
+.row button[aria-pressed="true"], #play { background: var(--ink); color: #191919; }
+#play { flex: 1; }
+#clock { font-size: 15px; font-weight: 600; color: var(--ink3); font-variant-numeric: tabular-nums; min-width: 52px; text-align: right; }
+#scrub { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 44px; margin: 0; background: linear-gradient(#333, #333) center / 100% 6px no-repeat; border-radius: 3px; cursor: grab; }
+#scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); }
+#scrub::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--ink); }
+.marks { position: relative; height: 32px; margin: -10px 11px 0; }
+.marks button { position: absolute; transform: translateX(-50%); font-size: 13px; font-weight: 600; color: var(--ink3); background: none; padding: 8px 6px; white-space: nowrap; }
+summary { font-size: 14px; font-weight: 600; color: var(--ink3); cursor: pointer; padding: 8px 0; }
+label { font-size: 14px; color: var(--ink2); display: flex; gap: 8px; align-items: center; min-height: 36px; }
+#phones { display: grid; grid-template-columns: repeat(3, auto); gap: 24px; justify-content: center; }
+figure { margin: 0; } figcaption { height: 32px; font-size: 15px; font-weight: 600; text-align: center; }
+.pw { position: relative; isolation: isolate; width: calc(375px * var(--k)); height: calc(var(--tall, 812) * 1px * var(--k)); border-radius: calc(46px * var(--k)); overflow: hidden; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; }
+.in { position: absolute; left: 0; bottom: 0; width: 375px; height: 812px; transform: scale(var(--k)); transform-origin: 0 100%; }
+.in > *, .in .l, .cover, .rise, .group, .cap, .tap { position: absolute; }
+.cover { left: 0; top: 0; width: 375px; height: 812px; }
+.fog { background: #0f0f0f; }
+.clip { clip-path: inset(0 8px 8px 8px); }
+.rise { inset: 0; transform-origin: 187.5px 503.2px; }
+.cap { border-radius: 8px; background: rgba(255, 255, 255, .22); height: 42px; }
+.caret { left: 33px; top: 128px; width: 2.5px; height: 36px; border-radius: 2px; background: #3478f6; }
+.dot { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255, 255, 255, .28); pointer-events: none; }
+.group { inset: 0; transform-origin: 187.5px 503.2px; }
+.tap { left: 24px; top: 726px; width: 159px; height: 52px; border-radius: 26px; background: none; }
+#sheet { display: grid; grid-template-columns: repeat(var(--cols), auto); gap: 6px; justify-content: center; padding: 6px; }
+#sheet figcaption { height: 20px; font-size: 12px; }
+body.inline main { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 0; }
+.inline .panel { grid-template-columns: 1fr auto; gap: 8px 16px; align-items: center; } .inline .panel > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; } .inline details { grid-column: 1 / -1; }
+@media (max-width: 1000px) { main { grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; } #phones { gap: 12px; } }
+@media (max-width: 560px) { #phones { grid-template-columns: auto; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="row"><button id="play">Pause</button><span id="clock"></span></div>
+    <div>
+      <input id="scrub" type="range" min="0" step="0.001" aria-label="Time">
+      <div class="marks" id="marks"></div>
+    </div>
+    <div class="row" id="speeds" role="group" aria-label="Speed"><button data-v="1">1×</button><button data-v=".5">½×</button><button data-v=".2">⅕×</button></div>
+    <details><summary>More</summary>
+      <label><input type="checkbox" id="calm"> Reduce Motion</label>
+      <label><input type="checkbox" id="late"> Slow dictionary</label>
+      <label><input type="checkbox" id="slow"> Slow Look up</label>
+    </details>
+  </div>
+  <div id="phones"></div>
+</main>
+<script>
+const IMG = __IMG__, BOX = __BOX__, WIDTHS = __WIDTHS__, FRAG = __FRAG__;
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+/* t is seconds from the open Search page: type, press Search (the sheet opens), the word is missing, press Look up, the answer comes. */
+const LETTERS = [.6, .76, .9, 1.06, 1.2, 1.36], SEARCH = 2.1, LEAD = { short: 1.9, long: 3.6 };
+let calm = q.has('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches, slow = q.has('slow'), late = q.has('late');
+const miss = () => SEARCH + (late ? 1.2 : 0), tap = () => miss() + (late ? 1.9 : 2.4), answer = () => tap() + (slow ? LEAD.long : LEAD.short), total = () => answer() + 2.8;
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
+const smooth = (x, a, b) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+function bezier(x1, y1, x2, y2) {
+  const f = (a, b, s) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+  return x => { if (x <= 0) return 0; if (x >= 1) return 1; let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; f(x1, x2, m) < x ? lo = m : hi = m; } return f(y1, y2, (lo + hi) / 2); };
+}
+const out = bezier(.23, 1, .32, 1), inOut = bezier(.77, 0, .175, 1), glide = bezier(.42, 0, .4, 1), drawer = bezier(.32, .72, 0, 1);
+const spring = (t, d, b) => { if (t <= 0) return 0; const w = 2 * Math.PI / d, z = 1 - b, e = Math.exp(-z * w * t); if (z >= 1) return 1 - e * (1 + w * t); const wd = w * Math.sqrt(1 - z * z); return 1 - e * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t)); };
+const go = (t, at, d, ease = out) => ease((t - at) / d);
+
+/* Scale of the card on this sheet, and its place. */
+const S = .72, CARD = { x: 69.78, y: 338.38, w: 235.44, h: 329.62 }, MID = 503.192, W = 327, H = 457.8;
+const px = Math.max(2, Math.min(3, devicePixelRatio || 2));
+
+const gl = (() => {
+  const c = document.createElement('canvas'), g = c.getContext('webgl2', { premultipliedAlpha: true, alpha: true, preserveDrawingBuffer: true });
+  if (!g) return null;
+  const mk = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw g.getShaderInfoLog(x); return x; };
+  const p = g.createProgram(); g.attachShader(p, mk(g.VERTEX_SHADER, '#version 300 es\nvoid main() { vec2 v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(v * 2. - 1., 0., 1.); }')); g.attachShader(p, mk(g.FRAGMENT_SHADER, FRAG)); g.linkProgram(p); g.useProgram(p);
+  const u = n => g.getUniformLocation(p, n);
+  return { c, set(o) { for (const [k, v] of Object.entries(o)) { const l = u(k); if (k === 'uMode') g.uniform1i(l, v); else Array.isArray(v) ? g['uniform' + v.length + 'f'](l, ...v) : g.uniform1f(l, v); } },
+    texture(img) { g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, img); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); },
+    draw(ctx, w, h) { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } g.viewport(0, 0, w, h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.drawArrays(g.TRIANGLES, 0, 3); ctx.clearRect(0, 0, w, h); ctx.drawImage(c, 0, 0); } };
+})();
+
+/* The word page's light (GenerateLight.swift), timed from the moment the answer sets it off. */
+function light(t, off) {
+  const pace = slow ? { climb: .6, lens: .42, spread: .9, clear: .7, from: .32, to: .44 } : { climb: .98, lens: .7, spread: 1.1, clear: .8, from: .6, to: .72 };
+  const w = t - tap(), u = Math.max(0, t - off), v = u < pace.climb ? u / pace.climb * .98 : .98 + u - pace.climb;
+  const al = glide(v / .98), up = smooth(al, 0, .74), sets = smooth(v, 1.05, 2.1), r = u - pace.lens;
+  const tail = mix(mix(110, 170, smooth(v, 0, .4)), 60, smooth(v, .9, 1.7));
+  return { alpha: mix(.46, .26, smooth(v, 0, .6)) * smooth(w, .05, 1.15) * (1 - sets), up, drop: 34 * sets, height: mix(210, 88, up) * (1 - .5 * sets), below: mix(.5, 2.5, up),
+    sway: Math.sin(w * 1.05) * 70, wrap: smooth(up, .35, .95), run: al, behind: 1.5 * tail, strength: u > 0 ? .34 * smooth(v, 0, .3) * (1 - smooth(v, .92, 1.77)) : 0,
+    lift: .55 * inOut(v / .5) * (1 - smooth(v, .5, .92)), reach: mix(120, Math.hypot(W / 2, H) + 122, drawer(r / pace.spread)), bend: 1.4 * (1 - smooth(r, 0, pace.clear)),
+    zoom: mix(.95, 1, out(r / pace.clear)), text: smooth(r, 0, .1), label: 1 - smooth(u, pace.from, pace.to), reads: off + pace.lens };
+}
+
+const shimmer = s => { let p = ((s - .5 + 1.2) % 2.4) / 2.4; if (p < 0) p += 1; const x = p * 1.6 - .3, at = v => clamp(v) * 100 + '%'; return `linear-gradient(90deg, #8a8a8a 0%, #8a8a8a ${at(x - .3)}, #f0f0f0 ${at(x)}, #8a8a8a ${at(x + .3)}, #8a8a8a 100%)`; };
+const NAMES = { light: 'Light', text: 'Only the text', again: 'Search again' };
+const ORDER = ['light', 'text', 'again'];
+
+const SOFT = ['soft2', 'soft4', 'soft6', 'soft8'];
+const KEYS = [['qwertyuiop', 6.5, 52], ['asdfghjkl', 24.9, 106]], keyAt = c => { for (const [r, x, y] of KEYS) { const i = r.indexOf(c); if (i >= 0) return [x + i * 36.8, 477 + y, 30.8]; } };
+
+class Phone {
+  constructor(kind) {
+    this.kind = kind;
+    const el = this.el = document.createElement('div'); el.className = 'pw';
+    const box = this.in = document.createElement('div'); box.className = 'in'; el.append(box);
+    this.pic(box, 'search'); this.prompt = this.pic(box, 'prompt'); this.typed = this.pic(box, 'typed'); this.caret = this.div(box, 'caret');
+    this.soft = SOFT.map(n => this.pic(box, n)); this.fog = this.div(box, 'cover fog'); this.pic(box, 'bar');
+    const sheet = this.sheet = this.div(box, 'cover'); this.bg = this.div(sheet, 'cover');
+    this.low = this.pic(this.bg, 'sheet'); this.low.style.clipPath = 'inset(300px 0 0 0)';
+    this.top = this.pic(this.bg, 'sheet'); this.top.style.clipPath = 'inset(0 0 200px 0)';
+    if (kind === 'light') { this.back = this.canvas(this.bg, 8, 249, 359, 555); const m = `url(${IMG.sheet}) -8px -9px / 375px 572px no-repeat`; this.back.canvas.style.mask = m; this.back.canvas.style.webkitMask = m; }
+    if (kind === 'again') { this.bloom = document.createElement('div'); Object.assign(this.bloom.style, { position: 'absolute', left: '-84.5px', top: '231.2px', width: '544px', height: '544px', background: 'radial-gradient(circle closest-side, #fff 0%, rgba(255,255,255,.42) 30%, rgba(255,255,255,0) 66%)' });
+      this.bloomBox = document.createElement('div'); Object.assign(this.bloomBox.style, { left: '8px', width: '359px', overflow: 'hidden', borderRadius: '32px' }); this.bloomBox.className = 'l'; const h = this.bloomIn = document.createElement('div'); Object.assign(h.style, { position: 'absolute', left: '-8px', width: '375px', height: '812px' }); h.append(this.bloom); this.bloomBox.append(h); sheet.append(this.bloomBox);
+      this.status = this.ink(sheet, 'status'); }
+    this.searching = this.ink(sheet, 'searching'); this.rise = this.div(this.div(sheet, 'cover clip'), 'rise');
+    const g = this.group = document.createElement('div'); g.className = 'group'; this.rise.append(g);
+    this.ghost = this.pic(g, 'ghost'); this.shadow = this.pic(g, 'shadow'); this.surface = this.pic(g, 'surface'); this.pic(g, 'title');
+    this.sentence = this.pic(g, 'sentence');
+    if (kind !== 'again') this.looking = this.ink(g, 'looking');
+    if (kind === 'light') this.front = this.canvas(g, CARD.x - 1, CARD.y - 1, CARD.w + 2, CARD.h + 2);
+    this.lines = kind === 'text' ? LINES.map(([a, b]) => { const p = this.pic(g, 'meaning'); p.style.clipPath = `inset(${a - 338}px 0 ${668 - b}px 0)`; return p; }) : [];
+    this.meaning = this.pic(g, 'meaning');
+    const L = this.left = document.createElement('div'); L.className = 'group'; L.style.transformOrigin = '103px 752px'; sheet.append(L);
+    this.pic(L, 'key'); this.lookup = this.pic(L, 'lookup'); this.cancel = this.pic(L, 'cancel'); this.ask = this.pic(L, 'ask');
+    this.pic(sheet, 'addoff'); this.on = this.pic(sheet, 'addon'); this.add = this.ink(sheet, 'add');
+    const b = document.createElement('button'); b.className = 'tap'; b.setAttribute('aria-label', 'Look up'); b.addEventListener('click', () => { now = tap(); play(true); }); sheet.append(b);
+    this.kb = this.div(box, 'cover'); this.pic(this.kb, 'keyboard'); this.cap = this.div(this.kb, 'cap'); this.dot = this.div(box, 'dot');
+  }
+  div(to, c) { const d = document.createElement('div'); d.className = c; to.append(d); return d; }
+  place(el, name) { const [x, y, w, h] = BOX[name]; Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); el.className = 'l'; return el; }
+  pic(to, name) { const i = new Image(); i.src = IMG[name]; i.alt = ''; to.append(this.place(i, name)); return i; }
+  ink(to, name) { const d = this.place(document.createElement('div'), name); d.style.mask = d.style.webkitMask = `url(${IMG[name]}) 0 0 / 100% 100% no-repeat`; to.append(d); return d; }
+  canvas(to, x, y, w, h) { const c = document.createElement('canvas'); c.width = Math.round(w * px); c.height = Math.round(h * px); Object.assign(c.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); c.className = 'l'; to.append(c); return { canvas: c, ctx: c.getContext('2d'), x, y }; }
+  show(el, a, blur = 0, y = 0) { el.style.opacity = a; el.style.visibility = a <= 0 ? 'hidden' : 'visible'; el.style.filter = blur > .05 && !calm ? `blur(${blur.toFixed(2)}px)` : ''; el.style.transform = y && !calm ? `translateY(${y.toFixed(2)}px)` : ''; }
+
+  /* Search page, keyboard, and the sheet that comes up with the card on it (SearchWordStage.appear). */
+  open(t) {
+    const s = t - SEARCH, n = LETTERS.filter(x => t >= x).length, up = drawer(s / .5), fog = calm ? go(s, 0, .3) : up;
+    this.show(this.prompt, n && s < 0 ? 0 : 1); this.show(this.typed, n && s < 0 ? 1 : 0); this.typed.style.clipPath = `inset(0 ${(320 - 4 - WIDTHS[n]).toFixed(1)}px 0 0)`;
+    const idle = n === 6 ? t - LETTERS[5] : n ? 0 : t; this.show(this.caret, s >= 0 || idle % 1 > .55 ? 0 : 1); this.caret.style.left = 33 + WIDTHS[n] + 'px';
+    const r = 4 * fog; this.soft.forEach((e, i) => { const o = clamp(r - i), over = r >= i + 2; e.style.opacity = o; e.style.visibility = o <= 0 || over ? 'hidden' : 'visible'; });
+    this.fog.style.opacity = .7 * fog; this.kb.style.transform = `translateY(${335 * drawer(s / .35)}px)`; this.kb.style.visibility = s > .35 ? 'hidden' : 'visible';
+    const hit = s >= -.05 ? null : n ? 'triade'[n - 1] : null, at = s >= -.05 && s < .3 ? [282.5, 691, 86] : hit ? keyAt(hit) : null, since = s >= -.05 ? s + .05 : t - (LETTERS[n - 1] || 0);
+    this.cap.style.opacity = at ? 1 - smooth(since, .06, .26) : 0; if (at) Object.assign(this.cap.style, { left: at[0] + 'px', top: at[1] + 'px', width: at[2] + 'px' });
+    const [near, dx, dy] = t < SEARCH + 1 ? [s, 325.5, 712] : [t - tap(), 103, 752], touch = go(near, -.22, .16) * (1 - go(near, .06, .2)); this.show(this.dot, touch); this.dot.style.transform = `translate(${dx}px, ${dy}px) scale(${1.3 - .3 * touch})`;
+    /* a missing word that is already known: the sheet comes up at full size with everything on it. If not: it waits small, then grows with no light */
+    const m = t - miss(), wait = late && !calm ? 1 - spring(m, .5, 0) : 0, blank = late ? 1 - go(m, 0, .45) : 0, high = 555.6 - 49.44 * wait;
+    this.sheet.style.visibility = s > 0 ? 'visible' : 'hidden'; this.sheet.style.opacity = calm ? go(s, 0, .3) : 1; this.sheet.style.transform = calm ? '' : `translateY(${(high + 48) * (1 - up)}px)`;
+    const rise = spring(s - .14, .75, .12), far = mix(477.6, 418.1, wait); this.rise.style.opacity = calm ? go(s, .1, .3) : 1; this.rise.style.transform = calm ? '' : `translateY(${far * (1 - rise)}px) rotate(${7 * (1 - rise)}deg)`;
+    const label = late ? go(m, 0, .25) : 1; this.show(this.searching, 1 - label, 4 * label, -6 * label + 49.44 * wait); if (late) this.searching.style.background = calm ? '#a6a6a6' : shimmer(s);
+    const sway = late && !calm ? 1.1 * smooth(s, .55, 1.2) * (1 - out(clamp(m / .5))) * Math.sin(2 * Math.PI * (s - .55) / 2.6) : 0;
+    return { wait, blank, sway, text: late ? go(m, .12, .4) : 1, key: late ? go(m, .08, .28) : 1, stop: late ? go(m, 0, .16) : 1 };
+  }
+  seat(small, blank, tilt) {
+    const dy = 49.44 * small; this.top.style.transform = `translateY(${dy}px)`;
+    this.group.style.transform = `translateY(${mix(MID, 516.9, small) - MID}px) rotate(${tilt}deg) scale(${mix(S, .52, small) / S})`;
+    this.surface.style.opacity = 1 - blank; this.shadow.style.opacity = 1 - blank; this.ghost.style.opacity = blank; return dy;
+  }
+
+  draw(t) {
+    const O = this.open(t), TAP = tap(), off = answer(), w = t - TAP, u = t - off, lit = this.kind === 'light' && !calm, again = this.kind === 'again' && !calm;
+    const L = this.kind === 'light' ? light(t, off) : null, reads = lit ? L.reads : off;
+    const press = go(t, TAP - .09, .09) * (1 - go(t, TAP + .02, .2)); this.left.style.transform = `scale(${1 - .03 * press})`;
+    const leave = go(w, 0, .16), come = go(w, .08, .28);
+    this.show(this.sentence, O.text * (1 - leave), Math.max(6 * S * (1 - O.text), 3 * leave), 8 * S * (1 - O.text));
+
+    /* keys: they change together, as soon as there is something to read */
+    const keys = go(t, reads + (this.kind === 'light' ? .15 : .2), .35), swapOut = go(t, reads + (this.kind === 'light' ? .12 : .17), .16);
+    const cancel = w < 0 ? 1 - O.stop : come * (1 - swapOut); this.show(this.lookup, O.key * (1 - leave), 3 * Math.max(1 - O.key, leave)); this.show(this.cancel, cancel, 3 * (1 - cancel)); this.show(this.ask, keys, 3 * (1 - keys));
+    this.show(this.on, keys); const g = Math.round(mix(102, 15, keys)); this.add.style.background = `rgb(${g},${g},${g})`; this.add.style.transform = `translateX(${calm && keys < 1 ? 0 : -22 * keys}px)`;
+
+    /* the waiting words */
+    if (this.looking) {
+      const gone = lit ? 1 - L.label : go(u, 0, .16);
+      this.show(this.looking, come * (1 - gone), 3 * (1 - come) + (lit ? 0 : 3 * gone)); this.looking.style.background = calm ? '#a6a6a6' : shimmer(w);
+    }
+    this.seat(O.wait, O.blank, O.sway);
+
+    if (this.kind === 'light') {
+      const a = calm ? .46 * go(w, 0, .3) * (1 - go(u, 0, .3)) : L.alpha, lift = calm ? 0 : L.lift, grow = 1 + .022 * lift;
+      if (w > 0) { this.group.style.transform = `translateY(${-5 * S * lift}px) scale(${grow})`; this.shadow.style.opacity = 1 - .85 * Math.min(1, a * 3); }
+      this.back.canvas.style.visibility = a > .002 && w > 0 ? 'visible' : 'hidden';
+      const cw = CARD.w * grow, ch = CARD.h * grow, cx = 187.5 - cw / 2, cy = MID - 5 * S * lift - ch / 2;
+      if (gl && a > .002 && w > 0) {
+        gl.set({ uMode: 0, uView: [this.back.canvas.width, this.back.canvas.height], uPx: px, uFrom: [this.back.x, this.back.y], uCard: [cx, cy, cw, ch], uR: 28 * S, uBase: mix(cy + ch - 30 * S, cy + 18 * S, calm ? 0 : L.up) + (calm ? 0 : L.drop * S), uHgt: (calm ? 210 : L.height) * S, uBelow: calm ? .5 : L.below, uSway: calm ? 0 : L.sway, uAlpha: a, uWrap: calm ? 0 : L.wrap });
+        gl.draw(this.back.ctx, this.back.canvas.width, this.back.canvas.height);
+      }
+      const rest = calm || t > off + 2.2 || !gl, moving = !rest && u > 0;
+      this.front.canvas.style.visibility = moving ? 'visible' : 'hidden';
+      if (moving) {
+        const f = this.front.canvas;
+        gl.set({ uMode: 1, uView: [f.width, f.height], uPx: px * S, uFrom: [-1 / S, -1 / S], uCard: [0, 0, W, H], uR: 28, uRun: L.run, uBehind: L.behind, uStrength: L.strength, uReach: L.reach, uBend: L.bend, uZoom: L.zoom, uText: L.text, uDefBox: [(70 - CARD.x) / S, (338 - CARD.y) / S, 236 / S, 330 / S] });
+        gl.draw(this.front.ctx, f.width, f.height);
+      }
+      this.show(this.meaning, rest ? (calm ? go(u, .08, .3) : gl ? 1 : go(t, reads, .4)) : 0);
+    } else if (this.kind === 'text') {
+      this.show(this.meaning, calm ? go(u, .08, .3) : 0);
+      this.lines.forEach((l, i) => { const on = calm ? 0 : go(u, .06 + [0, .06, .11][i], .45); this.show(l, on, 6 * S * (1 - on), 8 * S * (1 - on)); });
+    } else {
+      const small = again ? spring(w, .5, 0) * (1 - spring(u, .5, .1)) : 0, faint = again ? go(w, 0, .35) * (1 - go(u, 0, .45)) : 0;
+      const live = again ? smooth(w, .55, 1.2) * (1 - out(clamp(u / .5))) : 0, dy = w > 0 ? this.seat(small, faint, 1.1 * live * Math.sin(2 * Math.PI * (w - .55) / 2.6)) : 49.44 * O.wait;
+      const top = 248.4 + dy; Object.assign(this.bloomBox.style, { top: top + 'px', height: 804 - top + 'px' }); this.bloomIn.style.top = -top + 'px';
+      const b = again ? (u < 0 ? 0 : u < .14 ? .14 * out(u / .14) : .14 * (1 - out((u - .14) / .7))) : 0; this.bloom.style.opacity = b; this.bloom.style.transform = `scale(${mix(.5, 1.2, out(u / .8))})`;
+      const s = go(w, .1, .3), x = go(u, 0, .25); this.show(this.status, s * (1 - x), 4 * x + 3 * (1 - s), -6 * x + dy); if (calm) this.status.style.transform = ''; this.status.style.background = calm ? '#a6a6a6' : shimmer(w);
+      const on = go(u, calm ? .08 : .2, .4); this.show(this.meaning, on, 6 * S * (1 - on), 8 * S * (1 - on));
+    }
+  }
+}
+const LINES = [[414, 439.4], [439.4, 464.7], [464.7, 492]];
+
+let phones = [], now = 0, playing = true, speed = +(q.get('v') || 1), last = 0;
+function render() {
+  phones.forEach(p => p.draw(now)); $('scrub').max = total(); $('scrub').value = now; $('clock').textContent = Math.max(0, now).toFixed(2) + ' s';
+}
+function play(on) { playing = on; $('play').textContent = on ? 'Pause' : 'Play'; last = performance.now(); if (on) requestAnimationFrame(tick); render(); }
+let ticking = 0;
+function tick(at) { if (!playing || at === ticking) return; ticking = at; now += Math.min(.1, Math.max(0, at - last) / 1000) * speed; last = at; if (now > total()) now = 0; render(); requestAnimationFrame(tick); }
+function marks() { const end = total(); $('marks').innerHTML = [['Search', SEARCH], ['Look up', tap()], ['Answer', answer()]].map(([n, t]) => `<button data-t="${t}" style="left:${t / end * 100}%">${n}</button>`).join(''); }
+function fit() {
+  const inline = document.body.classList.contains('inline'), wide = innerWidth > 1000 && !inline, one = innerWidth <= 560, tall = 812;
+  const room = innerWidth - (inline ? 18 : 48) - (wide ? 340 : 0) - (one ? 0 : wide ? 48 : 24), r = document.documentElement.style;
+  r.setProperty('--tall', tall); r.setProperty('--k', Math.min(1, room / (one ? 1 : 3) / 375, wide ? (innerHeight - 72) / 812 : 1));
+}
+async function load() {
+  await Promise.all(Object.values(IMG).map(s => { const i = new Image(); i.src = s; return i.decode(); }));
+  if (gl) { const i = new Image(); i.src = IMG.meaning; await i.decode(); gl.texture(i); }
+}
+/* Draw the light once into its canvases while the sheet is still below the screen, so that the first play does not stop to prepare it. */
+function warm() {
+  for (const t of [tap() + 1, answer() + .2, answer() + .9]) phones.forEach(p => { if (p.kind === 'light') { p.draw(t); if (gl) for (const c of [p.back, p.front]) c.ctx.getImageData(0, 0, 1, 1); } });
+  render();
+}
+async function start() {
+  if (q.has('sheet')) {
+    await load();
+    const n = +(q.get('n') || 12), a = +(q.get('a') || 0), b = +(q.get('b') || total()), cols = +(q.get('cols') || 6); document.querySelector('main').remove();
+    const s = document.createElement('div'); s.id = 'sheet'; s.style.setProperty('--cols', cols); document.body.append(s); document.documentElement.style.setProperty('--tall', 812); document.documentElement.style.setProperty('--k', (innerWidth - 12) / cols / 375 - .02);
+    for (let i = 0; i < n; i++) { const t = mix(a, b, i / (n - 1)), p = new Phone(q.get('sheet')), f = document.createElement('figure'), c = document.createElement('figcaption'); c.textContent = t.toFixed(2); f.append(p.el, c); s.append(f); p.draw(t); }
+    return;
+  }
+  for (const k of ORDER) { const p = new Phone(k), f = document.createElement('figure'), c = document.createElement('figcaption'); c.textContent = NAMES[k]; f.append(c, p.el); $('phones').append(f); phones.push(p); }
+  $('scrub').addEventListener('input', e => { now = +e.target.value; playing = false; $('play').textContent = 'Play'; render(); });
+  $('play').addEventListener('click', () => play(!playing));
+  $('marks').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { now = +b.dataset.t; render(); } });
+  $('speeds').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { speed = +b.dataset.v; pace(); } });
+  const pace = () => { for (const b of $('speeds').children) b.setAttribute('aria-pressed', +b.dataset.v === speed); };
+  $('calm').checked = calm; $('slow').checked = slow; $('late').checked = late;
+  $('calm').addEventListener('change', e => { calm = e.target.checked; render(); });
+  for (const [id, set] of [['slow', v => slow = v], ['late', v => late = v]]) $(id).addEventListener('change', e => { set(e.target.checked); now = 0; marks(); render(); });
+  addEventListener('resize', fit); fit(); pace(); marks(); render(); await load(); warm(); if (q.has('t')) { now = +q.get('t'); play(false); } else play(true);
+}
+start().then(() => { document.documentElement.dataset.ready = 1; }).catch(e => { document.title = "Error"; document.body.prepend("Error: " + (e && e.stack || e)); });
+</script>
+</body>
+</html>
