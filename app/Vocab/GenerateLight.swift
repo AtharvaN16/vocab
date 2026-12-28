@@ -43,17 +43,22 @@ nonisolated struct LightLens: Equatable {
     var text: CGFloat = 1
     var rest: CGFloat = 1
     var label: CGFloat = 0
-    var lowLabel: CGFloat = 0
 
     static let soft: CGFloat = 110
-    static let first: CGFloat = 120
-    static let lowFirst: CGFloat = 0.68
-    static let lowBend: CGFloat = 0.3
+    static let first: CGFloat = 84
+    static let last: CGFloat = 584
+    static let side: CGFloat = 24
+    static let top: CGFloat = 2
+    static let above: CGFloat = 29
 
     var isClear: Bool { bend == 0 && zoom == 1 && text == 1 && (spread == 1 || rest == 1) }
 
-    func reach(in card: CGSize, low: Bool = false) -> CGFloat {
-        OpeningCurve.mix(low ? card.height * Self.lowFirst : Self.first, hypot(card.width / 2, card.height) + Self.soft + 12, spread)
+    func reach(in card: CGSize) -> CGFloat {
+        OpeningCurve.mix(Self.first, max(Self.last, hypot(card.width / 2 - Self.side, card.height - Self.side) + Self.soft), spread)
+    }
+
+    static func centre(of place: CGRect, in card: CGSize, under head: CGFloat, low: Bool) -> CGPoint {
+        CGPoint(x: card.width / 2 - place.minX, y: low ? -above : top + head - place.minY)
     }
 }
 
@@ -109,10 +114,6 @@ nonisolated struct LightShow: Equatable {
     private struct Pace {
         let climb: Double
         let lens: Double
-        let spread: Double
-        let clear: Double
-        let label: (from: Double, to: Double)
-        let bend: CGFloat
     }
 
     let id: Int
@@ -122,26 +123,29 @@ nonisolated struct LightShow: Equatable {
     let carries: Bool
     private(set) var left: Double?
 
-    static let lead = 0.12
-    static let lowLater = 0.14
+    static let lead = 0.18
+    static let spread = 1.0
+    static let clear = 0.95
+    static let bend: CGFloat = 1.4
+    static let zoom: CGFloat = 0.86
     static let leaving = 0.2
     static let linger = 0.3
     private static let run = 0.98
     private static let glide = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.42, y: 0), endControlPoint: UnitPoint(x: 0.4, y: 1))
-    private static let drawer = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.32, y: 0.72), endControlPoint: UnitPoint(x: 0, y: 1))
+    private static let swell = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.32, y: 0.12), endControlPoint: UnitPoint(x: 0.3, y: 1))
 
     private var pace: Pace {
         switch kind {
-        case .full: Pace(climb: 0.98, lens: 0.70, spread: 1.1, clear: 0.8, label: (0.60, 0.72), bend: 1.4)
-        case .late: Pace(climb: 0.60, lens: 0.42, spread: 0.9, clear: 0.7, label: (0.32, 0.44), bend: 1.4)
-        case .brief: Pace(climb: 0.98, lens: 0.12, spread: 0.9, clear: 0.6, label: (0.02, 0.14), bend: 1)
+        case .full: Pace(climb: 0.98, lens: 0.72)
+        case .late: Pace(climb: 0.60, lens: 0.42)
+        case .brief: Pace(climb: 0.98, lens: 0.18)
         }
     }
 
     var opensAt: Double { setOff + pace.lens - Self.lead }
 
     var restsAt: Double {
-        let lens = pace.lens + max(pace.spread, pace.clear)
+        let lens = pace.lens + max(Self.spread, Self.clear)
         let whole = setOff + (kind == .brief ? lens : max(lens, 2.1 - Self.run + pace.climb))
         return left.map { min(whole, $0 + Self.leaving) } ?? whole
     }
@@ -182,15 +186,12 @@ nonisolated struct LightShow: Equatable {
 
     private func lens(_ u: Double, _ pace: Pace, _ gone: CGFloat, since left: Double?) -> LightLens {
         let r = u - pace.lens, dims = 1 - OpeningCurve.smooth(left ?? 0, 0, 0.1)
-        func label(_ later: Double) -> CGFloat {
-            dims * (1 - OpeningCurve.smooth(u, pace.label.from + later, pace.label.to + later))
-        }
-        return LightLens(spread: Self.ease(Self.drawer, r / pace.spread),
-                         bend: pace.bend * (1 - OpeningCurve.smooth(r, 0, pace.clear)) * (1 - gone),
-                         zoom: OpeningCurve.mix(OpeningCurve.mix(0.95, 1, Self.ease(.strongEaseOut, r / pace.clear)), 1, gone),
-                         text: OpeningCurve.mix(OpeningCurve.smooth(r, 0, 0.1), 1, gone),
+        return LightLens(spread: Self.ease(Self.swell, r / Self.spread),
+                         bend: Self.bend * (1 - OpeningCurve.smooth(r, 0, Self.clear)) * (1 - gone),
+                         zoom: OpeningCurve.mix(OpeningCurve.mix(Self.zoom, 1, Self.ease(.strongEaseOut, r / Self.clear)), 1, gone),
+                         text: OpeningCurve.mix(OpeningCurve.smooth(r, 0, 0.16), 1, gone),
                          rest: gone,
-                         label: label(0), lowLabel: label(Self.lowLater))
+                         label: dims * (1 - OpeningCurve.smooth(r, -Self.lead, 0.08)))
     }
 
     static func ease(_ curve: UnitCurve, _ x: Double) -> CGFloat {
@@ -248,6 +249,8 @@ final class GenerateLight {
     init(live: Bool = true) { self.live = live }
 
     func isLow(_ piece: LightPiece) -> Bool { piece.isLow && !(apart && piece == .opposite) }
+
+    var head: CGFloat { apart ? CardPose.label + CardPose.titleGap : 0 }
 
     var isIdle: Bool { jobs.isEmpty && waits.isEmpty && shows.isEmpty }
 
@@ -504,12 +507,12 @@ struct LensOpening: ViewModifier {
     let piece: LightPiece
 
     func body(content: Content) -> some View {
-        let lens = light.lenses[piece] ?? LightLens(), size = light.size, low = light.isLow(piece)
+        let lens = light.lenses[piece] ?? LightLens(), size = light.size, head = light.head, low = light.isLow(piece)
         content.visualEffect { content, proxy in
-            let place = proxy.frame(in: .named(GenerateLight.card))
+            let centre = LightLens.centre(of: proxy.frame(in: .named(GenerateLight.card)), in: size, under: head, low: low)
             return content.layerEffect(ShaderLibrary.lightLens(
-                .float2(size.width / 2 - place.minX, 2 - place.minY), .float(lens.reach(in: size, low: low)), .float(LightLens.soft),
-                .float(low ? lens.bend * LightLens.lowBend : lens.bend), .float(lens.zoom), .float(lens.text), .float(lens.rest)),
+                .float2(centre), .float(lens.reach(in: size)), .float(LightLens.soft),
+                .float(lens.bend), .float(lens.zoom), .float(lens.text), .float(lens.rest)),
                 maxSampleOffset: CGSize(width: 150, height: 150), isEnabled: !lens.isClear)
         }
     }
@@ -520,12 +523,13 @@ struct LensWipe: ViewModifier {
     let piece: LightPiece
 
     func body(content: Content) -> some View {
-        let lens = light.lenses[piece], size = light.size, low = light.isLow(piece)
+        let lens = light.lenses[piece], size = light.size, head = light.head, low = light.isLow(piece)
         content.visualEffect { content, proxy in
-            let place = proxy.frame(in: .named(GenerateLight.card)), lens = lens ?? LightLens(text: 0, label: 1, lowLabel: 1)
+            let centre = LightLens.centre(of: proxy.frame(in: .named(GenerateLight.card)), in: size, under: head, low: low)
+            let lens = lens ?? LightLens(text: 0, label: 1)
             return content.colorEffect(ShaderLibrary.lightWipe(
-                .float2(size.width / 2 - place.minX, 2 - place.minY), .float(lens.reach(in: size, low: low)), .float(LightLens.soft),
-                .float(lens.text), .float(lens.rest), .float(low ? lens.lowLabel : lens.label)),
+                .float2(centre), .float(lens.reach(in: size)), .float(LightLens.soft),
+                .float(lens.text), .float(lens.rest), .float(lens.label)),
                 isEnabled: lens.text > 0 || lens.label < 1)
         }
         .allowsHitTesting(lens == nil)

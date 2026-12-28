@@ -6,7 +6,7 @@
 
 ## Context
 
-On the cards of [0043](0043-word-page-cards-and-tabs.md) the old glow ([0018](0018-word-page-edit-mode.md)) swept up behind the card, and the answer started to come in 0.8 s later, one word or tile at a time. The user asked for a more detailed Generate animation and went from a Pinterest reference to our own glow, through sixteen versions in `docs/explorations/generate-light.html`, to "On the edge, quieter". The reviewed fixes are built in here and are not in that page.
+On the cards of [0043](0043-word-page-cards-and-tabs.md) the old glow ([0018](0018-word-page-edit-mode.md)) swept up behind the card, and the answer started to come in 0.8 s later, one word or tile at a time. The user asked for a more detailed Generate animation and went from a Pinterest reference to our own glow, through sixteen versions in `docs/explorations/generate-light.html`, to "On the edge, quieter". The reviewed fixes are built in here and are not in that page, except the faster lens, which was taken back on 2026-12-28 (see The lens).
 
 ## Decisions
 
@@ -20,13 +20,20 @@ On the cards of [0043](0043-word-page-cards-and-tabs.md) the old glow ([0018](00
 - **The card's shadow goes while the light is on** (`LitShadow`), or it would darken the light right next to the card.
 - **The edge of the card is drawn as a superellipse** (exponent 2.6, radius × 1.2357). It follows SwiftUI's continuous corner to 0.09 pt; a circle is up to 0.39 pt off, which shows on a line of 2 pt.
 
+### The lens
+
+- **The lens is the one from the approved page, number for number** (changed 2026-12-28): it opens from 84 to 584 pt in 1.0 s on `bezier(.32, .12, .3, 1)`, the text grows from 0.86, and the bend of 1.4 is gone after 0.95 s. The first build opened it on the drawer curve from 120 pt and from 0.95. The round opening could then be seen on the text for 0.09 s in place of 0.18 s (0.07 s after a slow answer or a second Generate), and the user saw no lens at all on the phone. The gain was that the text could be read about 0.06 s earlier.
+- **Every answer gets this lens:** a quick one, a slow one and a second one in the same visit. Only the light around it is shorter for the last two.
+- **The lens opens 29 pt above the text, not at the edge of the card.** On the page the text began right under the edge, but in the pile a title stands between them, so the start moves down by the height of the title (`GenerateLight.head`).
+- **Text at the foot of the card has its own lens right above it** (`LightPiece.isLow`), with the full bend. Before, the lens came from the top of the card, reached the foot too late and squashed the text, so it was cut to 30 % there: examples curved by 4 pt, now by 11.
+- `theLensMovesAsInTheApprovedMockUp` holds the numbers of the page. Change the page first, then the test.
+
 ### Timing
 
-- **A quick answer is held for 1.9 s, then the light sets off;** the text can be read at about 2.7 s. The old way took 2.4 s plus 0.8 s. A slow answer sets it off at once and the climb takes 0.6 s in place of 0.98 s, so the text is there in half a second.
-- **The answer goes into the page 0.12 s before the lens opens, without animation and still invisible.** The layout work then falls before the motion, and nothing moves while the text opens.
+- **A quick answer is held for 1.9 s, then the light sets off;** the text can be read at about 2.8 s. The old way took 2.4 s plus 0.8 s. A slow answer sets it off at once and the climb takes 0.6 s in place of 0.98 s, so the text is there in about 0.6 s.
+- **The answer goes into the page 0.18 s before the lens opens, without animation and still invisible.** The layout work then falls before the motion, and nothing moves while the text opens.
 - **The old label stays in the view until the end** (`GenerateLight.open`) and the light fades it. A removal transition cannot do this: SwiftUI uses the transition from before the change, and that one fades at once.
-- **Text at the foot of the card opens where it is.** The lens starts at the top, so examples and opposites came 0.2 s after their label had gone and looked squashed. For them it starts at 68 % of the card's height with 30 % of the bend, and their label goes 0.14 s later (`LightPiece.isLow`).
-- **The full light plays once per visit to a word page.** After that the waiting light goes out and the text opens in 0.6 s, without edge light and lift.
+- **The full light plays once per visit to a word page.** After that the waiting light goes out and the text opens through the same lens, without edge light and lift.
 
 ### Interruptions
 

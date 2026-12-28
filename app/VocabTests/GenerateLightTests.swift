@@ -37,9 +37,9 @@ import Testing
     }
 
     @Test func aQuickAnswerWaitsForTheLightAndASlowOneDoesNotWait() {
-        #expect(abs(opening(reply: 0.3) - 2.48) < 0.03)
-        #expect(abs(opening(reply: 1.8) - 2.48) < 0.03)
-        #expect(abs(opening(reply: 6) - 6.30) < 0.04)
+        #expect(abs(opening(reply: 0.3) - 2.44) < 0.03)
+        #expect(abs(opening(reply: 1.8) - 2.44) < 0.03)
+        #expect(abs(opening(reply: 6) - 6.24) < 0.04)
     }
 
     @Test func theTextCanBeReadWithinASecondAndHalfASecondWhenLate() {
@@ -47,9 +47,9 @@ import Testing
             let show = LightShow(id: 1, kind: kind, began: 0, setOff: 10, carries: true)
             return stride(from: 0.0, to: 2, by: 0.01).first { show.look(at: 10 + $0).lens.text > 0.95 } ?? 9
         }
-        #expect(readable(.full) < 0.82)
-        #expect(readable(.late) < 0.53)
-        #expect(readable(.brief) < 0.25)
+        #expect(readable(.full) < 0.88)
+        #expect(readable(.late) < 0.58)
+        #expect(readable(.brief) < 0.34)
     }
 
     @Test func nothingIsLeftWhenItIsOver() {
@@ -201,12 +201,43 @@ import Testing
         #expect(log.shown == [true] && opened < 0.65)
     }
 
-    @Test func textAtTheBottomOfTheCardComesInAsItsLabelGoes() {
-        let show = LightShow(id: 1, kind: .full, began: 0, setOff: 3, carries: true), card = CGSize(width: 327, height: 470)
-        for u in stride(from: 0.6, to: 1.0, by: 0.01) {
-            let lens = show.look(at: 3 + u).lens, open = 1 - OpeningCurve.smooth(360, lens.reach(in: card, low: true) - LightLens.soft, lens.reach(in: card, low: true))
-            #expect(lens.lowLabel + open * lens.text > 0.3)
+    private func opened(_ lens: LightLens, at away: CGFloat) -> (shown: CGFloat, bend: CGFloat) {
+        let reach = lens.reach(in: CGSize(width: 327, height: 470)), k = min(1, away / reach)
+        return ((1 - OpeningCurve.smooth(away, reach - LightLens.soft, reach)) * lens.text,
+                away / lens.zoom * (1 + lens.bend * (0.30 * pow(k, 5) + 0.02)) - away)
+    }
+
+    @Test func theLensMovesAsInTheApprovedMockUp() {
+        for kind in [LightShow.Kind.full, .late, .brief] {
+            let show = LightShow(id: 1, kind: kind, began: 0, setOff: 0, carries: true)
+            let start = kind == .full ? 0.72 : kind == .late ? 0.42 : 0.18
+            for (r, shown, bend) in [(0.15, 0.09, 36.9), (0.20, 0.62, 15.8), (0.25, 1.0, 8.9), (0.35, 1.0, 4.6)] {
+                let now = opened(show.look(at: start + r).lens, at: 130)
+                #expect(abs(now.shown - shown) < 0.12 && abs(now.bend - bend) < 3)
+            }
         }
+    }
+
+    @Test func textBendsTheSameAnywhereOnTheCard() {
+        let card = CGSize(width: 327, height: 470), above = LightLens.above
+        let light = light()
+        #expect(light.head == 0)
+        let tab = LightLens.centre(of: CGRect(x: 24, y: 31, width: 285, height: 96), in: card, under: light.head, low: false)
+        light.apart = true
+        let pile = LightLens.centre(of: CGRect(x: 24, y: 73, width: 285, height: 96), in: card, under: light.head, low: false)
+        let foot = LightLens.centre(of: CGRect(x: 24, y: 380, width: 285, height: 66), in: card, under: light.head, low: true)
+        #expect(tab == CGPoint(x: 139.5, y: -above) && pile == tab && foot == tab)
+        let tiles = LightLens.centre(of: CGRect(x: 24, y: 300, width: 285, height: 140), in: card, under: light.head, low: false)
+        #expect(tiles.y == 73 - 300 - above)
+    }
+
+    @Test func theCardIsNeverEmptyForLongWhileTheTextOpens() {
+        let show = LightShow(id: 1, kind: .full, began: 0, setOff: 3, carries: true)
+        let faint = stride(from: 0.5, to: 1.2, by: 0.005).filter {
+            let lens = show.look(at: 3 + $0).lens
+            return max(lens.label, opened(lens, at: 45).shown) < 0.25
+        }
+        #expect(Double(faint.count) * 0.005 < 0.12)
     }
 
     @Test func reduceMotionHasNoLensNoEdgeAndNoSway() {
@@ -230,10 +261,11 @@ import Testing
         #expect(light.isIdle)
     }
 
-    @Test func theLensIsPlainAtTheEndAndReachesTheWholeCard() {
-        let card = CGSize(width: 327, height: 470)
+    @Test func theLensIsPlainAtTheEndAndReachesAllTheText() {
         #expect(LightLens().isClear)
-        #expect(LightLens().reach(in: card) - LightLens.soft > hypot(card.width / 2, card.height))
+        for card in [CGSize(width: 327, height: 470), CGSize(width: 345, height: 560), CGSize(width: 392, height: 640)] {
+            #expect(LightLens().reach(in: card) - LightLens.soft >= hypot(card.width / 2 - 24, card.height - 24))
+        }
         for kind in [LightShow.Kind.full, .late, .brief] {
             let show = LightShow(id: 1, kind: kind, began: 0, setOff: 3, carries: true)
             #expect(show.look(at: show.restsAt).lens.isClear)
