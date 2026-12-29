@@ -21,7 +21,8 @@ nonisolated struct LightBand: Identifiable, Equatable {
     var alpha: CGFloat
     var wrap: CGFloat = 0
 
-    static let strength: CGFloat = 0.46
+    static let strength: CGFloat = 1
+    static let behind: CGFloat = 0.56
 
     static func sway(_ t: Double) -> CGFloat { sin(t * 1.05) * 70 }
     static func entry(_ t: Double) -> CGFloat { OpeningCurve.smooth(t, 0.05, 1.15) }
@@ -168,7 +169,7 @@ nonisolated struct LightShow: Equatable {
         let v = u < pace.climb ? u / pace.climb * Self.run : Self.run + u - pace.climb
         let along = Self.ease(Self.glide, v / Self.run), up = OpeningCurve.smooth(along, 0, 0.74)
         let sets = OpeningCurve.smooth(v, 1.05, 2.1)
-        let alpha = OpeningCurve.mix(LightBand.strength, 0.26, OpeningCurve.smooth(v, 0, 0.6)) * glow * (1 - sets)
+        let alpha = OpeningCurve.mix(LightBand.strength, LightBand.behind, OpeningCurve.smooth(v, 0, 0.6)) * glow * (1 - sets)
         if carries, alpha > 0 {
             look.band = LightBand(id: id, place: up, drop: 34 * sets,
                                   height: OpeningCurve.mix(210, 88, up) * (1 - 0.5 * sets),

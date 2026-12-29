@@ -63,6 +63,8 @@ nonisolated enum PileEdge {
         OpeningCurve.mix(near, far, OpeningCurve.smooth(hidden, 0, grown) * (1 - OpeningCurve.smooth(lift, 0, 0.7)))
     }
 
+    static func covers(lift: CGFloat) -> CGFloat { 1 - OpeningCurve.smooth(lift, 0.8, 1) }
+
     static func bar(under: CGFloat) -> CGFloat { (under * 0.6).rounded() }
 
     static func foot(under: CGFloat) -> CGFloat { max(near, under + PilePlan.foot - 6) }

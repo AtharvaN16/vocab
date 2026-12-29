@@ -85,12 +85,13 @@ struct WordPile: View {
                 pile(plan, above: above, screen: screen)
                 PileVeil(track: track, near: PileEdge.near, solid: max(0, above - PileEdge.line + PileEdge.calm))
                     .offset(y: -above)
+                    .modifier(VeilLeaves(track: track))
                     .opacity(pose == nil ? 1 : 0)
                     .modifier(OpeningKeyFades(opening: opening))
                 PileVeil(track: track, near: PileEdge.foot(under: under) - bar, solid: bar, reach: plan.reach)
                     .scaleEffect(y: -1)
                     .offset(y: screen - above - PileEdge.far - bar)
-                    .modifier(LampRoom(track: track, light: light))
+                    .modifier(VeilLeaves(track: track))
                     .opacity(pose == nil ? 1 : 0)
                     .modifier(OpeningKeyFades(opening: opening))
                 if let keys {
@@ -608,12 +609,11 @@ private struct LampPose: ViewModifier {
     }
 }
 
-private struct LampRoom: ViewModifier {
+private struct VeilLeaves: ViewModifier {
     let track: PileTrack
-    let light: GenerateLight?
 
     func body(content: Content) -> some View {
-        content.opacity(1 - (light?.shade ?? 0) * OpeningCurve.smooth(track.lift.value, 0.6, 1))
+        content.opacity(PileEdge.covers(lift: track.lift.value))
     }
 }
 

@@ -104,7 +104,7 @@ import Testing
                 run(light, from: 0, to: 9) { now in
                     if now >= leaves { light.leave(at: now) }
                     let a = light.bands.map(\.alpha).max() ?? 0, e = light.edge?.strength ?? 0
-                    #expect(abs(a - glow) < 0.06)
+                    #expect(abs(a - glow) < 0.13)
                     #expect(abs(e - edge) < 0.05)
                     #expect(abs(light.lift - lift) < 0.2)
                     if let lens = light.lenses[.origin] {

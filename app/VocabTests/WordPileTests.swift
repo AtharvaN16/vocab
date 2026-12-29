@@ -168,6 +168,19 @@ import Testing
         #expect(PileEdge.soft(hidden: 400, lift: 1 - PileTrack.hint) == PileEdge.near)
     }
 
+    @Test func theFadesLeaveOnlyWhenNoOtherCardIsUnderTheWord() {
+        #expect(PileEdge.covers(lift: 0) == 1 && PileEdge.covers(lift: 1) == 0)
+        for lift in stride(from: CGFloat(0), through: 1, by: 0.01) where PileEdge.covers(lift: lift) < 1 {
+            #expect(PileMove.aside(0, from: 2, lift: lift, lean: 3).gone > 0.999)
+            for (index, side) in [(1, CGFloat(-1)), (3, 1)] {
+                let card = PilePose.front(index, of: plan, lift: lift, at: 2, chosen: 2, scroll: 0, pull: 0, calm: false)
+                let inner = card.middle.x - side * plan.box.width * card.scale / 2
+                #expect((side < 0 ? inner : plan.page.width - inner) < WordCards.margin + 8)
+            }
+        }
+        #expect(PileEdge.covers(lift: 1 - PileTrack.hint) > 0.8)
+    }
+
     @Test(arguments: [CGFloat(0), 34]) func theFadeAtTheBottomLeavesTheLastCardAndTheOpenCardClear(under: CGFloat) {
         let bar = PileEdge.bar(under: under), near = PileEdge.foot(under: under) - bar, last = plan.rest(5), half = plan.box.width * PilePlan.small / 2
         let edge = last.middle.y + 470 * PilePlan.small / 2 - plan.reach + half * sin(abs(last.lean) * .pi / 180)

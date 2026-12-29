@@ -2,7 +2,7 @@
 
 - Status: Accepted, the feel on the phone is not judged yet
 - Date: 2026-12-28
-- Code: `PileTrack.swift` (`PileEdge`, `PilePlan.follow`), `WordPile.swift` (`PileVeil`, `VeilGrows`), `EasedFade.stops(of:)`
+- Code: `PileTrack.swift` (`PileEdge`, `PilePlan.follow`), `WordPile.swift` (`PileVeil`, `VeilGrows`, `VeilLeaves`), `EasedFade.stops(of:)`
 - Tests: `WordPileTests` (`theFadeUnderTheWordIsShortAtRestAndLongInAScroll`, `theFadeUnderTheWordNeverCoversAnOpenCard`, `aCardThatWasSwipedToGoesBackBelowTheFade`, `theFadeAtTheBottomLeavesTheLastCardAndTheOpenCardClear`)
 
 ## Context
@@ -20,6 +20,8 @@ The cards of the pile go away under the word. Since 2026-12-27 a strip of 30 pt 
 
 - **The bottom has the same fade, turned over** (`PileVeil` for both). The strip around the home bar stays plain page (`PileEdge.bar`, 60 percent of the bottom safe area, 20 pt on the iPhone 11 Pro), then 130 pt soft. Without that strip a longer fade alone changed little: text still ended at the screen edge.
 - **The bottom fade counts what is left to scroll.** In the last 110 pt it gets short (`PileEdge.foot`), so the last card stands clear at the end. It gets short for an open card too.
+
+- **Both fades leave completely for an open card** (`PileEdge.covers`, from 80 percent of the lift; added 2026-12-29). By then the other cards are gone, and the two neighbours ([0057](0057-pile-neighbours.md)) are at the side edges, so there is nothing left to hide. Before, the plain strip at the top stayed and cut the Generate glow ([0047](0047-generate-light.md)) off in a straight line 18 pt under the word. The bottom fade had an exception for the glow (`LampRoom`), which is gone too.
 
 ## Cost
 

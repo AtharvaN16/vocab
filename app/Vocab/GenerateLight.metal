@@ -42,7 +42,7 @@ static float3 lightRing(float u, float3 a, float3 b, float3 c) {
     if (a < 1.0 / 1024.0) { return half4(0.0h); }
     float3 deep = float3(low.rgb);
     float3 ring = lightRing((position.x - sway) / w * 0.75, deep, float3(mid.rgb), float3(high.rgb));
-    float3 rgb = deep + (ring - deep) * 0.3;
+    float3 rgb = mix(deep, ring, mix(0.3, 1.0, smoothstep(0.2, 0.9, alpha)));
     float2 p = floor(position * 2.0);
     rgb = mix(rgb, float3(step(0.5, lightHash(p))), 0.07 * (0.16 + 0.84 * lightHash(p + 19.19)));
     return half4(half3(rgb * a), half(a));

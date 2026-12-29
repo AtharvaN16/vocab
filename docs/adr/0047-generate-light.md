@@ -15,9 +15,10 @@ On the cards of [0043](0043-word-page-cards-and-tabs.md) the old glow ([0018](00
 - **One light, one path.** It waits behind the bottom of the card, climbs behind it and goes out behind its top edge. While it climbs, the card catches a thin light on its edge, which runs up both sides and meets in the middle of the top. When the two meet, the text opens from that point.
 - **The edge light is weak (0.34 at its strongest), long and soft at both ends, with no bright point.** A stronger one was turned down: "I think the rim light should be more subtle and not very distracting". The eye should follow the text.
 - **There is no edge light while it waits.** With one, the card's lower edge seemed to dissolve.
-- **The waiting light is under half as strong as the old glow (0.46) and a deeper lilac.** The colours of `Theme.aiGlow` are mixed 30 % toward their own range from `low`, because the pale end turns grey at low strength.
+- **The waiting light is as strong and as pale as the old glow** (`LightBand.strength` 1, changed 2026-12-29), and 0.56 behind the card (`LightBand.behind`). From 2026-12-26 it was 0.46 and 0.26 in a deeper lilac, so that the names of the tabs under the card stayed readable. The pile has no tabs, and the user called the light "very dull". The pale end of `Theme.aiGlow` turns grey at low strength, so the colours still move toward `low` as the light gets weak.
 - **The card keeps its grey.** A tint on the card, a ring and a glow that spreads from the card were all shown and turned down.
 - **The card's shadow goes while the light is on** (`LitShadow`), or it would darken the light right next to the card.
+- **The glow goes up behind the word**, as on the page: about 100 pt above the card, softer to the top, with the letters in front. No fade may lie over it while a card is open ([0053](0053-pile-long-fade.md)).
 - **The edge of the card is drawn as a superellipse** (exponent 2.6, radius × 1.2357). It follows SwiftUI's continuous corner to 0.09 pt; a circle is up to 0.39 pt off, which shows on a line of 2 pt.
 
 ### The lens
