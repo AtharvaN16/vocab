@@ -33,7 +33,7 @@ The user showed a reference of leaning cards and liked the grey pile in the mock
 - **The open card is a second view on top of its small copy.** Both have the same content and the same transform when `lift` is almost 0, so the change from one to the other cannot be seen. While one shows, the other is hidden.
 - **When a card returns, the cards that lie on it come back over it** (`PileLid`, holes in the mask of the open card). Without them it would jump under its neighbours in the last frame.
 - **A pull down, a tap beside the card and ✕ put it back.** The row of the word counts as beside the card, except the speaker (`OpeningPull` takes touches only while a pull can close the page). ✕ closes the top layer first, so with an open card it takes two taps to leave the page.
-- **Sideways goes to the next card,** with the distances and the spring of [0043](0043-word-page-cards-and-tabs.md). The pile scrolls along behind, so the card has a visible place to return to.
+- **Sideways goes to the next card,** with the distances and the spring of [0043](0043-word-page-cards-and-tabs.md). The pile scrolls along behind, so the card has a visible place to return to. Since 2026-12-29 both neighbours show at the edges and have their own distance ([0057](0057-pile-neighbours.md)).
 - **`pileCopy` in the environment marks the small copy.** A copy has no zoom source and takes no keyboard focus; two sources with one ID would send the zoom to the wrong place.
 
 ### Examples

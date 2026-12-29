@@ -35,7 +35,7 @@ import Testing
 
     @Test func aCardGrowsFromItsPlaceToTheMiddle() {
         func pose(_ p: CGFloat, calm: Bool = false) -> PilePose {
-            PilePose.front(2, of: plan, lift: p, at: 2, chosen: 2, scroll: 40, pull: 0, step: 351, calm: calm)
+            PilePose.front(2, of: plan, lift: p, at: 2, chosen: 2, scroll: 40, pull: 0, calm: calm)
         }
         let rest = plan.rest(2), low = pose(0.0001), high = pose(1)
         #expect(abs(low.middle.y - (rest.middle.y - 40)) < 0.2 && abs(low.scale - PilePlan.small) < 0.001)
@@ -46,15 +46,94 @@ import Testing
     }
 
     @Test func aCardIsNeverInTwoPlaces() {
-        #expect(PilePose.kept(1, chosen: 1, lift: 0, at: 1, calm: false) == 1)
-        #expect(PilePose.kept(1, chosen: 1, lift: 0.01, at: 1, calm: false) == 0)
-        #expect(PilePose.kept(3, chosen: 1, lift: 1, at: 1, calm: false) == 1)
+        for index in 0..<6 {
+            #expect(PilePose.kept(index, chosen: 1, lift: 0, calm: false) == 1)
+            for lift in [0.01, 0.4, 1] as [CGFloat] {
+                #expect(PilePose.kept(index, chosen: 1, lift: lift, calm: false) == (index < 3 ? 0 : 1))
+                #expect(front(index, chosen: 1, lift: lift).shown == (index < 3 ? 1 : 0))
+            }
+        }
     }
 
-    @Test(arguments: [0.51, 0.75, 1, 1.25, 1.49]) func aSwipeShowsNoSmallCopyOfTheOpenCard(at: CGFloat) {
-        #expect(PilePose.kept(1, chosen: 1, lift: 1, at: at, calm: false) == 0)
-        #expect(PilePose.kept(1, chosen: 1, lift: 0.4, at: at, calm: false) == 0)
-        #expect(PilePose.kept(2, chosen: 1, lift: 0.4, at: at, calm: false) == min(1, 2 - at))
+    private func front(_ index: Int, chosen: Int, lift: CGFloat = 1, at: CGFloat? = nil, calm: Bool = false) -> PilePose {
+        PilePose.front(index, of: plan, lift: lift, at: at ?? CGFloat(chosen), chosen: chosen, scroll: 40, pull: 0, calm: calm)
+    }
+
+    private func sides(_ pose: PilePose) -> (left: CGFloat, right: CGFloat) {
+        (pose.middle.x - plan.box.width * pose.scale / 2, pose.middle.x + plan.box.width * pose.scale / 2)
+    }
+
+    @Test(arguments: [false, true]) func theNextAndThePreviousCardWaitAtTheEdges(calm: Bool) {
+        for chosen in 1...4 {
+            let left = front(chosen - 1, chosen: chosen, calm: calm), right = front(chosen + 1, chosen: chosen, calm: calm)
+            #expect(abs(sides(left).right - 12) < 0.01 && abs(sides(right).left - 363) < 0.01)
+            #expect(left.shown == 1 && right.shown == 1 && left.lean == 0 && right.middle.y == plan.open.y)
+        }
+        let seen = { chosen in (0..<6).filter { front($0, chosen: chosen, calm: calm).shown > 0 } }
+        #expect(seen(0) == [0, 1] && seen(5) == [4, 5] && seen(2) == [1, 2, 3])
+    }
+
+    @Test func aSwipePullsTheWaitingCardInUnderTheFinger() {
+        let track = opened(2)
+        track.cards.step = plan.step
+        let from = (1...3).map { front($0, chosen: 2).middle.x }
+        track.cards.grab(.across)
+        for finger in stride(from: CGFloat(0), through: -plan.step, by: -23) {
+            track.cards.drag(finger)
+            let now = (1...3).map { front($0, chosen: 2, at: track.cards.at) }
+            for (a, b) in zip(from, now) where b.shown > 0 { #expect(abs(b.middle.x - a - finger) < 0.01) }
+            #expect(now[1].shown == 1 && now[2].shown == 1)
+            #expect(abs(sides(now[2]).left - sides(now[1]).right - PilePlan.between) < 0.01)
+        }
+    }
+
+    @Test func pastTheEndTheCardGivesALittleAndComesBack() {
+        for (index, way) in [(0, CGFloat(1)), (5, -1)] {
+            let track = opened(index)
+            track.cards.step = plan.step
+            track.cards.grab(.across)
+            track.cards.drag(way * 200)
+            let moved = front(index, chosen: index, at: track.cards.at).middle.x - plan.open.x
+            #expect(moved * way > 20 && moved * way < 40)
+            track.cards.letGo(way * 900)
+            #expect(track.cards.section == index && track.cards.across.goal == CGFloat(index))
+        }
+    }
+
+    @Test(arguments: [0.03, 0.3, 0.7, 0.98]) func lettingGoOfASwipeMakesNothingJump(share: CGFloat) {
+        for (from, to) in [(2, 3), (2, 1), (0, 1), (5, 4)] {
+            let at = CGFloat(from) + CGFloat(to - from) * share
+            for index in 0..<6 {
+                let before = front(index, chosen: from, at: at), after = front(index, chosen: to, at: at)
+                let seen = { (pose: PilePose) in pose.shown > 0 && sides(pose).left < 375 && sides(pose).right > 0 }
+                #expect(seen(before) == seen(after))
+                if seen(before) { #expect(before == after) }
+            }
+        }
+    }
+
+    @Test func theNeighboursGoSidewaysFirstAndLineUpLast() {
+        for index in [1, 3] {
+            let home = front(index, chosen: 2, lift: 0.00001).middle, side = front(index, chosen: 2).middle
+            for p in stride(from: CGFloat(0.1), through: 0.9, by: 0.1) {
+                let now = front(index, chosen: 2, lift: p).middle
+                #expect((now.x - home.x) / (side.x - home.x) > p + 0.05)
+                #expect((now.y - home.y) / (side.y - home.y) < p - 0.05)
+            }
+        }
+    }
+
+    @Test func aTapOnAWaitingCardGoesToItAndATapElsewhereDoesNot() {
+        #expect(plan.beside(2, at: CGPoint(x: 370, y: 200)) == 3 && plan.beside(2, at: CGPoint(x: 5, y: 200)) == 1)
+        #expect(plan.beside(0, at: CGPoint(x: 5, y: 200)) == nil && plan.beside(5, at: CGPoint(x: 370, y: 200)) == nil)
+        #expect(plan.beside(2, at: CGPoint(x: 370, y: -30)) == nil && plan.beside(2, at: CGPoint(x: 180, y: 540)) == nil)
+    }
+
+    @Test func aWaitingCardMakesRoomForTheLightUntilItIsPulledIn() {
+        #expect(PilePose.room(3, at: 2, lift: 1) == 1 && PilePose.room(1, at: 2, lift: 1) == 1)
+        #expect(PilePose.room(2, at: 2, lift: 1) == 0 && PilePose.room(3, at: 2.5, lift: 1) == 0)
+        #expect(PilePose.room(3, at: 2, lift: 0.5) == 0)
+        #expect(PilePose.room(0, at: -0.16, lift: 1) == 0)
     }
 
     @Test func thePileFollowsTheOpenCard() {
@@ -127,7 +206,7 @@ import Testing
     private func place(_ track: PileTrack) -> CGPoint {
         let index = track.cards.section
         return PilePose.front(index, of: plan, lift: track.lift.value, at: track.cards.at, chosen: index, scroll: track.scroll.value,
-                              pull: track.pull.value, step: 351, calm: false).middle
+                              pull: track.pull.value, calm: false).middle
     }
 
     @Test func aPulledCardMovesExactlyAsFarAsTheFinger() {
@@ -178,17 +257,18 @@ import Testing
 
     @Test func theOtherCardsMakeRoomUpAndDownAndLeave() {
         func aside(_ i: Int, _ p: CGFloat) -> PileMove { .aside(i, from: 2, lift: p, lean: 3) }
-        #expect((0..<6).allSatisfy { aside($0, 0) == .still } && aside(2, 0.7) == .still)
-        #expect(aside(0, 0.5).down == -230 && aside(1, 0.5).down == -230)
-        #expect(aside(3, 0.5).down == 230 && aside(5, 0.5).down == 230)
-        #expect(aside(3, 0.2).gone == 0 && abs(aside(3, 0.5).gone - 0.5) < 0.001 && aside(3, 0.81).gone == 1)
-        #expect(abs(aside(3, 1).lean - 1.8) < 0.001)
+        #expect((0..<6).allSatisfy { aside($0, 0) == .still } && (1...3).allSatisfy { aside($0, 0.7) == .still })
+        #expect(aside(0, 0.5).down == -230 && aside(4, 0.5).down == 230 && aside(5, 0.5).down == 230)
+        #expect(aside(4, 0.2).gone == 0 && abs(aside(4, 0.5).gone - 0.5) < 0.001 && aside(4, 0.81).gone == 1)
+        #expect(abs(aside(4, 1).lean - 1.8) < 0.001)
     }
 
-    @Test func aPulledCardIsAloneOnThePage() {
+    @Test func aPulledCardLeavesItsNeighboursAtTheEdges() {
         let track = opened(2)
         track.dragBack(400)
-        for index in [0, 1, 3, 4, 5] { #expect(track.move(index, lean: 3).gone == 1) }
+        for index in [0, 4, 5] { #expect(track.move(index, lean: 3).gone == 1) }
+        #expect(sides(front(1, chosen: 2, lift: track.lift.value)).right < 24)
+        #expect(sides(front(3, chosen: 2, lift: track.lift.value)).left > 351)
     }
 
     @Test func anotherCardTappedOnTheWayBackMakesNothingJump() {
@@ -201,9 +281,9 @@ import Testing
         track.pull.set(20)
         func seen(_ i: Int) -> [CGFloat] {
             let rest = plan.rest(i), move = track.move(i, lean: rest.lean), scroll = track.scroll.value
-            if i == track.cards.section, track.lift.value > 0 {
-                let front = PilePose.front(i, of: plan, lift: track.lift.value, at: track.cards.at, chosen: i, scroll: scroll,
-                                           pull: track.pull.value, step: 351, calm: false, left: track.left(of: i))
+            if PilePose.isNear(i, track.cards.section), track.lift.value > 0 {
+                let front = PilePose.front(i, of: plan, lift: track.lift.value, at: track.cards.at, chosen: track.cards.section, scroll: scroll,
+                                           pull: track.pull.value, calm: false, left: track.left(of: i))
                 return [front.middle.x, front.middle.y, 100 * front.scale, front.lean, 100 * front.shown, 100 * track.left(of: i).haze]
             }
             return [rest.middle.x + move.across, rest.middle.y - scroll + move.down, 100 * PilePlan.small * (1 + move.grow),

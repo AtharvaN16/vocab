@@ -39,10 +39,10 @@ import Testing
     @Test func theRealBlurStaysUntilEveryPictureIsDrawn() async {
         let soft = SoftPile(), track = PileTrack(cards: CardTrack())
         track.lift.set(1)
-        #expect(!soft.ready && soft.blend(1, track) == .still)
+        #expect(!soft.ready && soft.blend(3, track) == .still)
         await soft.draw(3) { false }
         #expect(soft.ready && soft.drawn == 3)
-        #expect(soft.blend(1, track) == SoftBlend(radius: SoftBlend.farRadius))
+        #expect(soft.blend(3, track) == SoftBlend(radius: SoftBlend.farRadius))
         #expect(soft.blend(0, track) == .still)
     }
 

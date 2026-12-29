@@ -17,6 +17,8 @@ nonisolated struct PilePlan: Equatable {
     static let least: CGFloat = 104
     static let foot: CGFloat = 44
     static let leans: [Double] = [-3, 2.5, -2.5, 3, -3.5, 2.5, -2.5]
+    static let between: CGFloat = 12
+    static let behind: CGFloat = 0.04
 
     private var face: CGSize { CGSize(width: box.width * Self.small, height: box.height * Self.small) }
 
@@ -31,6 +33,13 @@ nonisolated struct PilePlan: Equatable {
     }
 
     var open: CGPoint { CGPoint(x: page.width / 2, y: Self.drop + box.height / 2) }
+
+    var step: CGFloat { box.width * (1 - Self.behind / 2) + Self.between }
+
+    func beside(_ index: Int, at place: CGPoint) -> Int? {
+        let next = place.x < WordCards.margin ? index - 1 : place.x > page.width - WordCards.margin ? index + 1 : index
+        return next != index && texts.indices.contains(next) && abs(place.y - open.y) < box.height / 2 ? next : nil
+    }
 
     var reach: CGFloat { max(0, top(of: max(0, texts.count - 1)) + face.height - (page.height - Self.foot)) }
 
@@ -71,7 +80,7 @@ nonisolated struct PileMove: Equatable {
     static let way: CGFloat = 460
 
     static func aside(_ index: Int, from chosen: Int, lift p: CGFloat, lean: Double) -> PileMove {
-        guard index != chosen, p > 0 else { return still }
+        guard abs(index - chosen) > 1, p > 0 else { return still }
         return PileMove(down: index < chosen ? -way * p : way * p, lean: 0.6 * lean * Double(min(1, p)),
                         gone: min(1, max(0, (p - 0.2) / 0.6)), haze: min(1, p))
     }
@@ -88,31 +97,26 @@ nonisolated struct PilePose: Equatable {
     var scale: CGFloat
     var lean: Double
     var shown: CGFloat
-    var blur: CGFloat = 0
+
+    static let gone: CGFloat = 0.82
 
     static func front(_ index: Int, of plan: PilePlan, lift p: CGFloat, at: CGFloat, chosen: Int, scroll: CGFloat,
-                      pull: CGFloat, step: CGFloat, calm: Bool, left: PileMove = .still) -> PilePose {
+                      pull: CGFloat, calm: Bool, left: PileMove = .still) -> PilePose {
         let on = index == chosen, away = CGFloat(index) - at, far = abs(away)
         var pose = PilePose(middle: plan.open, scale: 1, lean: 0, shown: 0)
-        guard p > 0, far < 0.995, on || p > 0.3 else { return pose }
-        pose.middle.y += pull
+        guard p > 0, isNear(index, chosen) || p > gone && far < 1.5 else { return pose }
+        pose.middle.x += away * plan.step
+        pose.scale = 1 - PilePlan.behind * min(1, far)
         guard !calm else {
-            pose.shown = (1 - far) * OpeningCurve.smooth(p, 0.16, 0.86)
+            pose.middle.y += on ? pull : 0
+            pose.shown = OpeningCurve.smooth(p, 0.16, 0.86)
             return pose
         }
-        pose.middle.x += away * step
-        pose.scale = 1 - 0.04 * far
-        pose.shown = 1 - OpeningCurve.smooth(far, 0.6, 1)
-        pose.blur = 6 * min(1, max(0, (far - 0.25) / 0.75))
-        guard on else {
-            pose.shown *= min(1, p)
-            return pose
-        }
-        let rest = plan.rest(index)
-        let home = rest.middle.y - scroll
-        pose.middle.x = OpeningCurve.mix(rest.middle.x, pose.middle.x, p)
-        pose.middle.y = OpeningCurve.mix(home, plan.open.y, p) + pull - tug(pull) * (home - plan.open.y)
-        pose.scale *= OpeningCurve.mix(PilePlan.small, 1, p)
+        let rest = plan.rest(index), home = rest.middle.y - scroll
+        pose.shown = 1
+        pose.middle.x = OpeningCurve.mix(rest.middle.x, pose.middle.x, on ? p : early(p))
+        pose.middle.y = OpeningCurve.mix(home, plan.open.y, on ? p : p * p) + (on ? pull - tug(pull) * (home - plan.open.y) : 0)
+        pose.scale = OpeningCurve.mix(PilePlan.small, pose.scale, p)
         pose.lean = rest.lean * Double(1 - p) + left.lean
         pose.middle.x += left.across
         pose.middle.y += left.down
@@ -123,9 +127,20 @@ nonisolated struct PilePose: Equatable {
 
     static func tug(_ pull: CGFloat) -> CGFloat { PileTrack.hint * min(1, max(0, pull) / PileTrack.line) }
 
-    static func kept(_ index: Int, chosen: Int, lift p: CGFloat, at: @autoclosure () -> CGFloat, calm: Bool) -> CGFloat {
-        guard p > 0, !calm else { return 1 }
-        return index == chosen ? 0 : min(1, abs(CGFloat(index) - at()))
+    static func isNear(_ index: Int, _ chosen: Int) -> Bool { abs(index - chosen) < 2 }
+
+    static func early(_ p: CGFloat) -> CGFloat { 1 - (1 - p) * (1 - p) }
+
+    static func foot(_ index: Int, chosen: Int, lift p: CGFloat) -> CGFloat {
+        OpeningCurve.smooth(p, index == chosen ? 0.4 : 0.7, 0.96)
+    }
+
+    static func room(_ index: Int, at: CGFloat, lift p: CGFloat) -> CGFloat {
+        OpeningCurve.smooth(p, 0.6, 1) * OpeningCurve.smooth(abs(CGFloat(index) - at), 0.6, 1)
+    }
+
+    static func kept(_ index: Int, chosen: Int, lift p: CGFloat, calm: Bool) -> CGFloat {
+        p > 0 && !calm && isNear(index, chosen) ? 0 : 1
     }
 }
 
@@ -205,14 +220,16 @@ final class PileTrack {
     }
 
     private func carryOn(_ plan: PilePlan) {
-        let old = cards.section, home = plan.rest(old)
-        let front = PilePose.front(old, of: plan, lift: lift.value, at: cards.at, chosen: old, scroll: scroll.value,
-                                   pull: pull.value, step: cards.step, calm: false, left: left(of: old))
-        var moves = Dictionary(uniqueKeysWithValues: plan.texts.indices.map { ($0, move($0, lean: plan.rest($0).lean)) })
-        moves[old] = PileMove(across: front.middle.x - home.middle.x, down: front.middle.y - (home.middle.y - scroll.value),
-                              grow: front.scale / PilePlan.small - 1, lean: front.lean - home.lean, gone: 1 - front.shown,
-                              haze: left(of: old).haze)
-        left = moves
+        let old = cards.section
+        left = Dictionary(uniqueKeysWithValues: plan.texts.indices.map { index in
+            let home = plan.rest(index), left = left(of: index)
+            guard PilePose.isNear(index, old) else { return (index, move(index, lean: home.lean)) }
+            let front = PilePose.front(index, of: plan, lift: lift.value, at: cards.at, chosen: old, scroll: scroll.value,
+                                       pull: pull.value, calm: false, left: left)
+            return (index, PileMove(across: front.middle.x - home.middle.x, down: front.middle.y - (home.middle.y - scroll.value),
+                                    grow: front.scale / PilePlan.small - 1, lean: front.lean - home.lean, gone: 1 - front.shown,
+                                    haze: left.haze))
+        })
         settle.jump(to: 1)
         settle.go(to: 0, response: Self.closing, push: 4)
     }
@@ -285,7 +302,7 @@ final class PileTrack {
 
     func follow(_ plan: PilePlan) {
         guard isOpen, let y = plan.follow(cards.section, from: scroll.goal) else { return }
-        if lift.value > 0.82 { scroll.jump(to: y) } else { scroll.go(to: y, response: 0.5) }
+        if lift.value > PilePose.gone { scroll.jump(to: y) } else { scroll.go(to: y, response: 0.5) }
     }
 
     func fit(_ reach: CGFloat) {

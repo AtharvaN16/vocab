@@ -61,3 +61,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0053 | [Word page: a long fade under the word and at the bottom](0053-pile-long-fade.md) | 8 |
 | 0055 | [Word page: AI failures and the origin trail](0055-ai-failures-and-origin-trail.md) | 9 |
 | 0056 | [The round keys at the top are transparent white](0056-clear-top-keys.md) | 6 |
+| 0057 | [Word page: the next and the previous card wait at the edges](0057-pile-neighbours.md) | 13 |

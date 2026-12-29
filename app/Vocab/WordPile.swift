@@ -66,9 +66,12 @@ struct WordPile: View {
                 places(plan)
                 Color.clear
                     .contentShape(Rectangle().inset(by: -Self.around))
-                    .onTapGesture {
+                    .onTapGesture(coordinateSpace: .named(Self.space)) { place in
                         guard pose == nil else { return onOutside() }
-                        if !busy { shut() }
+                        guard !busy else { return }
+                        guard let next = plan.beside(track.cards.section, at: place) else { return shut() }
+                        light?.leave()
+                        track.cards.pick(next)
                     }
                     .allowsHitTesting(track.isOpen)
                     .accessibilityHidden(true)
@@ -102,7 +105,7 @@ struct WordPile: View {
             .gesture(swipe, including: pose == nil && exclusive ? .all : .subviews)
             .simultaneousGesture(swipe, including: pose == nil && !exclusive ? .all : .subviews)
             .simultaneousGesture(catcher, including: track.rolling || catching ? .all : .subviews)
-            .onChange(of: box.width, initial: true) { track.cards.step = box.width + WordCards.gap }
+            .onChange(of: plan.step, initial: true) { _, step in track.cards.step = step }
             .onChange(of: plan.reach, initial: true) { _, reach in track.fit(reach) }
             .onChange(of: track.cards.clicks) { track.follow(plan) }
             .accessibilityScrollAction { edge in scrolled(edge, by: geo.size.height * 0.7) }
@@ -227,7 +230,8 @@ struct WordPile: View {
     }
 
     private func layer(_ i: Int, _ plan: PilePlan) -> some View {
-        let card = cards[i], on = i == track.cards.section && track.isOpen, pose = on ? pose : nil, box = plan.box
+        let card = cards[i], on = i == track.cards.section && track.isOpen, box = plan.box
+        let writing = pose != nil, pose = on ? pose : nil
         return ZStack(alignment: .topLeading) {
             Theme.cardShape.fill(Theme.tabCard)
                 .modifier(LitShadow(light: light))
@@ -246,6 +250,9 @@ struct WordPile: View {
         .coordinateSpace(.named(GenerateLight.card))
         .modifier(LightLift(light: light, index: i))
         .modifier(PileFront(track: track, plan: plan, index: i))
+        .modifier(PileArrives(open: track.isOpen && !on && opening?.calm == false ? opening?.open ?? 1 : 1))
+        .modifier(NeighbourRoom(track: track, light: light, index: i))
+        .opacity(writing && !on ? 0 : 1)
         .allowsHitTesting(on)
         .accessibilityHidden(!on)
         .accessibilityActions {
@@ -454,7 +461,7 @@ private struct PileAside: ViewModifier {
     func body(content: Content) -> some View {
         let rest = plan.rest(index), move = reduceMotion ? .still : track.move(index, lean: rest.lean)
         let shown = move.gone < 1 ? (1 - move.gone) * PilePose.kept(index, chosen: track.cards.section, lift: track.lift.value,
-                                                                          at: track.cards.at, calm: reduceMotion) : 0
+                                                                          calm: reduceMotion) : 0
         let middle = UnitPoint(x: rest.middle.x / plan.box.width, y: rest.middle.y / plan.box.height)
         content
             .blur(radius: reduceMotion || soft.ready ? 0 : SoftPile.blur * move.haze)
@@ -520,15 +527,26 @@ private struct PileFront: ViewModifier {
         let p = track.lift.value, chosen = track.cards.section
         let left = track.left(of: index)
         let pose = p > 0 ? PilePose.front(index, of: plan, lift: p, at: track.cards.at, chosen: chosen,
-                                          scroll: index == chosen ? track.scroll.value : 0, pull: track.pull.value,
-                                          step: track.cards.step, calm: reduceMotion, left: left)
+                                          scroll: p == 1 ? 0 : track.scroll.value, pull: index == chosen ? track.pull.value : 0,
+                                          calm: reduceMotion, left: left)
             : PilePose(middle: plan.open, scale: 1, lean: 0, shown: 0)
         content
-            .blur(radius: max(pose.blur, SoftPile.blur * left.haze))
+            .blur(radius: SoftPile.blur * left.haze)
             .scaleEffect(pose.scale)
             .rotationEffect(.degrees(pose.lean))
             .offset(x: pose.middle.x - plan.box.width / 2, y: pose.middle.y - plan.box.height / 2)
             .opacity(pose.shown)
+    }
+}
+
+private struct NeighbourRoom: ViewModifier {
+    let track: PileTrack
+    let light: GenerateLight?
+    let index: Int
+
+    func body(content: Content) -> some View {
+        let shade = light?.shade ?? 0
+        content.opacity(shade > 0 ? 1 - shade * PilePose.room(index, at: track.cards.at, lift: track.lift.value) : 1)
     }
 }
 
@@ -538,11 +556,10 @@ struct PileFoot: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let shown: CGFloat = if let track, !reduceMotion, track.cards.section == index {
-            OpeningCurve.smooth(track.lift.value, 0.4, 0.96)
-        } else { 1 }
+        let near = track.map { PilePose.isNear(index, $0.cards.section) } ?? false, on = track?.cards.section == index
+        let shown = if let track, near, !reduceMotion { PilePose.foot(index, chosen: track.cards.section, lift: track.lift.value) } else { CGFloat(1) }
         content
-            .blur(radius: shown > 0.99 || shown < 0.01 ? 0 : 8 * (1 - shown))
+            .blur(radius: !on || shown > 0.99 || shown < 0.01 ? 0 : 8 * (1 - shown))
             .opacity(shown)
     }
 }
