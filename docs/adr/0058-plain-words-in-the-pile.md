@@ -13,7 +13,7 @@ The pile ([0048](0048-word-page-pile.md)) showed Synonyms, Antonyms and Same roo
 
 ### Read in the pile, act on the open card
 
-- **In the pile the three lists are a line of words,** in the size and spacing of the origin text: "Hopeful, buoyant, optimistic". A new word has the ink of a meaning (0.56), a saved word the ink of the title (0.74). The tiles and their plus show only on the open card. An empty card keeps "Generate or add".
+- **In the pile the three lists are a line of words,** in the size and spacing of the origin text: "Hopeful, buoyant, optimistic". All words have the ink of a meaning (0.56). At first a word already in the deck was brighter (0.74); the user found that confusing the same day, because nothing on the small card says what it means. The open card still shows it, where a new word has a plus. The tiles and their plus show only on the open card. An empty card keeps "Generate or add".
 - **A word longer than 18 letters may break at a syllable.** The line cannot shrink without looking like a different kind of text.
 - **While a card opens, the line fades out and the tiles fade in at the same place** (`PileSwap`). The line is gone at 0.42 of the way and the tiles start at 0.34, so two different texts are never readable on top of each other. Only the card that opens is blurred; its neighbours only fade, because each blur costs a pass.
 - **The tiles are complete at 0.84,** and a pull on an open card never takes it below 0.85 (`PileTrack.hint`), so the tiles stay whole under a finger.

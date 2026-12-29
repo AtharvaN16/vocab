@@ -2824,9 +2824,8 @@ struct WordDetailView: View {
     }
 
     private func groupWords(_ words: [String], kind: Relation, writing: Bool = false) -> some View {
-        let known = saved(in: language(of: kind))
-        return PileSwap(track: pileTrack, index: index(of: kind)) {
-            PileWords(entries: words.map { PileWords.Entry(text: $0, saved: known[$0.lowercased()] != nil) })
+        PileSwap(track: pileTrack, index: index(of: kind)) {
+            PileWords(words: words)
         } tiles: {
             tiles(words, kind: kind, writing: writing)
         }

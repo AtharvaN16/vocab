@@ -43,27 +43,25 @@ private struct PileSwapPose: ViewModifier {
 }
 
 struct PileWords: View {
-    struct Entry: Equatable {
-        let text: String
-        let saved: Bool
-    }
-
-    let entries: [Entry]
+    let words: [String]
 
     private static let longest = 18
 
-    var body: some View {
-        entries.enumerated().reduce(Text(verbatim: "")) { line, next in
-            let text = next.offset == 0 ? next.element.text.capitalizedFirst : next.element.text
-            let word = Text(verbatim: text.count > Self.longest ? text.softHyphenated : text)
-                .foregroundStyle(Theme.grey(next.element.saved ? PileInk.lead : PileInk.quiet))
-            let comma = Text(verbatim: next.offset == entries.count - 1 ? "" : ", ").foregroundStyle(Theme.grey(PileInk.quiet))
-            return Text("\(line)\(word)\(comma)")
+    private var line: String {
+        words.enumerated().map { i, word in
+            let text = i == 0 ? word.capitalizedFirst : word
+            return text.count > Self.longest ? text.softHyphenated : text
         }
-        .font(Theme.sheetOriginFont)
-        .tracking(Theme.definitionTracking)
-        .lineSpacing(Theme.sheetOriginSpacing)
-        .fixedSize(horizontal: false, vertical: true)
+        .joined(separator: ", ")
+    }
+
+    var body: some View {
+        Text(verbatim: line)
+            .foregroundStyle(Theme.grey(PileInk.quiet))
+            .font(Theme.sheetOriginFont)
+            .tracking(Theme.definitionTracking)
+            .lineSpacing(Theme.sheetOriginSpacing)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
