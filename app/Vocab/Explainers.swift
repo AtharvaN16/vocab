@@ -201,6 +201,9 @@ nonisolated enum DefinitionPrompt {
         return instructions + " The word is \(language.name); write its definitions in English."
     }
 
+    static let fix = AIAsk.Fix.note("Each line repeated a definition the word already has, or was not a definition. "
+        + "Write new definitions, one per line, and nothing else.")
+
     static let instructions = """
     You write dictionary definitions for a fluent, native English speaker who wants short, \
     plain meanings they can remember. Each definition is one line of under 14 words, in \
@@ -257,8 +260,20 @@ nonisolated enum RelatedPrompt {
     noun, with no definitions, numbering, punctuation or preamble.
     """
 
-    static func user(word: String, opposite: Bool, existing: [String]) -> String {
+    static let fix = AIAsk.Fix.note("Every word in it was already listed, was the word itself, or was not a short word. "
+        + "Give different words, one per line, and nothing else.")
+
+    static func ask(word: String, meanings: [String], opposite: Bool, existing: [String], language: Language) -> AIAsk {
+        AIAsk(instructions: instructions(for: language),
+              prompt: user(word: word, meanings: meanings, opposite: opposite, existing: existing), fix: fix)
+    }
+
+    static func user(word: String, meanings: [String] = [], opposite: Bool, existing: [String]) -> String {
         var p = "Word: \(word)\n"
+        if !meanings.isEmpty {
+            p += "Use only \(meanings.count == 1 ? "this meaning" : "these meanings") of it:\n"
+                + meanings.map { "- \($0)" }.joined(separator: "\n") + "\n"
+        }
         if !existing.isEmpty { p += "Already listed: " + existing.joined(separator: ", ") + "\n" }
         p += opposite
             ? "Give up to four words that mean the opposite of it."

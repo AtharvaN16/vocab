@@ -13,10 +13,17 @@ nonisolated enum OriginPrompt {
                                          with: "of a \(language.name) word, in English, for a fluent English speaker who is learning it")
     }
 
+    private static let depth = """
+    Never answer only that the word is made of a shorter word and an ending: readers can see that. \
+    When histories of the shorter words are given, follow them to the oldest root, \
+    name the language it comes from, and say what the root meant.
+    """
+
     static let instructions = """
     You write the origin of an English word for a fluent native speaker. \
     Use the dictionary history you are given as the source of truth for the root, and never invent a different root. \
     If no history is given, say only what you are confident of. \
+    \(depth) \
     Write about the word in the third person, like a dictionary: never write "I", "me" or "you", \
     and never say what you know or don't know. \
     If neither the history nor what you are confident of gives the root, reply with exactly ORIGIN: UNKNOWN and nothing else. \
@@ -30,6 +37,7 @@ nonisolated enum OriginPrompt {
     static let retellInstructions = """
     You retell a dictionary's history of an English word for a fluent native speaker. \
     Use only what the dictionary history says; add nothing from memory. \
+    \(depth) \
     Write about the word in the third person, like a dictionary: never write "I", "me" or "you". \
     Write one or two plain sentences, wrapping each root word in *asterisks*. \
     Then name only real, common English words that share that root, never the word itself and never a phrase. \
@@ -38,7 +46,7 @@ nonisolated enum OriginPrompt {
     SAME ROOT: <comma-separated English words>
     """
 
-    static func user(word: String, definitions: [String], etymology: String?) -> String {
+    static func user(word: String, definitions: [String], etymology: String?, trail: [OriginTrail.Step] = []) -> String {
         var lines = ["Word: \(word)"]
         if !definitions.isEmpty {
             lines.append("Meanings:")
@@ -46,6 +54,7 @@ nonisolated enum OriginPrompt {
         }
         if let etymology, !etymology.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             lines.append("Dictionary history: \(etymology)")
+            lines += trail.map { "Dictionary history of \($0.word): \($0.history)" }
         } else {
             lines.append("No dictionary history is available.")
         }

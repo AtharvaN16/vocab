@@ -57,7 +57,9 @@ struct WordDetailView: View {
     @State private var holding: Set<AITarget> = []
     @State private var glowAnchor: CGRect = .zero
     @State private var light = GenerateLight()
-    @State private var aiSpent: Set<AITarget> = []
+    @State private var problems: [AITarget: AIFailure] = [:]
+    @State private var trail: [OriginTrail.Step] = []
+    @State private var showsSettings = false
     @State private var suggested: [Relation: [String]] = [:]
     @State private var written: [UUID: Double] = [:]
     @State private var writtenWords: [UUID: [Int]] = [:]
@@ -208,6 +210,8 @@ struct WordDetailView: View {
                             })
         }
         .bottomSheet(item: $collecting, size: .tall) { AddToCollectionView(word: $0) }
+        .bottomSheet(isPresented: $showsSettings, size: .tall) { MenuView(notify: { toaster.show($0) }) }
+        .onChange(of: showsSettings) { _, shown in if !shown { forgetKeyProblems() } }
         .interactiveDismissDisabled(editing || writer.isOpen)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
             guard let end = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
@@ -906,13 +910,15 @@ struct WordDetailView: View {
         }
         let canAdd = target != .origin
         if translated, target == .definitions {
-            return InlineGenerate(note: note, state: .failed, failure: "No translation yet", canRetry: false,
+            return InlineGenerate(note: note, state: .failed, failure: .init(lead: "No translation yet"),
                                   onAdd: { addOwn(target) }) {}
         }
-        return InlineGenerate(note: note, state: opening ? .working : sense.map(exampleState) ?? aiState(target), failure: Self.failure(target),
-                              canRetry: !aiSpent.contains(target),
+        return InlineGenerate(note: note, state: opening ? .working : sense.map(exampleState) ?? aiState(target),
+                              failure: .init(problems[target] ?? .silent, origin: target == .origin),
                               verb: verb, object: object, working: working, font: font,
-                              onAdd: canAdd ? { addOwn(target, sense: sense) } : nil) {
+                              onAdd: canAdd ? { addOwn(target, sense: sense) } : nil,
+                              onDictionary: target == .origin && !history.isEmpty ? { useDictionaryOrigin() } : nil,
+                              onSettings: { showsSettings = true }) {
             if let sense { writeExamples(for: sense) } else { writeWithAI(target) }
         }
     }
@@ -2007,16 +2013,40 @@ struct WordDetailView: View {
         .transition(soft)
     }
 
-    private static func failure(_ target: AITarget) -> String {
-        switch target {
-        case .definitions, .usage, .synonyms, .antonyms, .related: "Couldn’t generate any"
-        case .origin: "Couldn’t find its origin"
+    private var history: String {
+        details?.etymology?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    private func useDictionaryOrigin() {
+        let text = OriginTrail.dictionaryText(history, trail: trail)
+        toaster.clearUndo()
+        withAnimation(Self.change) {
+            word.origin = WordOrigin(text: text, relatives: [])
+            ai[.origin] = .idle
+        }
+        try? context.save()
+    }
+
+    private func forgetKeyProblems() {
+        withAnimation(.strongEaseOut(0.2)) {
+            for (target, problem) in problems where problem == .noAI || problem == .badKey {
+                if ai[target] == .failed { ai[target] = .idle }
+                problems[target] = nil
+            }
         }
     }
 
-    private func failToast(_ target: AITarget) -> Toast {
-        switch target {
-        case .definitions, .usage: .failed("Couldn’t generate. Try again.")
+    private func failToast(_ target: AITarget, _ problem: AIFailure) -> Toast {
+        switch problem {
+        case .offline, .dropped: return .failed("You’re offline")
+        case .busy: return .failed("The AI is busy. Try again in a moment.")
+        case .noAI: return .note("Needs an AI key. Add one in Settings.")
+        case .badKey: return .failed("Your AI key didn’t work")
+        case .silent: return .failed("The AI didn’t answer. Try again.")
+        case .nothing: break
+        }
+        return switch target {
+        case .definitions, .usage: .note("No good matches found")
         case .synonyms: .note("No \(several(.synonyms)) found")
         case .antonyms: .note("No \(several(.antonyms)) found")
         case .related: .note("No related words found")
@@ -2026,6 +2056,7 @@ struct WordDetailView: View {
 
     private static var fakeAI: (any Explainer)? {
         #if DEBUG
+        if let failing = FailingAI.asked { return failing }
         if ProcessInfo.processInfo.arguments.contains("-fakeAI") { return FakeQuizAI.shared }
         #endif
         return nil
@@ -2121,7 +2152,6 @@ struct WordDetailView: View {
             card(lit)
             @MainActor func rest() {
                 ai[target] = .idle
-                aiSpent.remove(target)
             }
             if lit { rest() } else { withAnimation(.strongEaseOut(0.2)) { rest() } }
         }
@@ -2131,93 +2161,99 @@ struct WordDetailView: View {
         guard ai[target] != .working else { return }
         let retry = ai[target] == .failed
         let selected = Engine.resolve(Engine(rawValue: engineRaw) ?? .automatic)
-        let cloud = Engine.cloud()
-        let explainer: any Explainer = Self.fakeAI ?? ((target == .origin || retry) ? (cloud ?? selected) : selected)
-        let history = details?.etymology?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let retell = target == .origin && retry && !history.isEmpty
-        func fail() {
-            let spent = target == .origin && (retell || history.isEmpty)
+        let explainer: any Explainer = Self.fakeAI ?? ((target == .origin || retry) ? (Engine.cloud() ?? selected) : selected)
+        let backup: (any Explainer)? = target == .origin || Self.fakeAI != nil || explainer is AppleExplainer ? nil : AppleExplainer()
+        @MainActor func fail(_ problem: AIFailure) {
             light.fail(piece(for: target))
             withAnimation(.strongEaseOut(0.2)) {
                 ai[target] = .failed
-                if spent { aiSpent.insert(target) }
+                problems[target] = problem
             }
-            if editing { toaster.show(failToast(target)) }
+            if editing { toaster.show(failToast(target, problem)) }
         }
-        guard !(explainer is TemplateExplainer) else { return fail() }
-        if target == .usage { return generateExamples(with: explainer, only: slot, fail: fail) }
-        if target == .related { return generateRelated(with: explainer, fail: fail) }
+        if target == .usage { exampleSlot = slot }
+        guard Engine.working(explainer) else {
+            if target == .origin { Task { trail = await OriginTrail.follow(history, of: word.text, in: word.language) } }
+            return fail(.noAI)
+        }
+        if target == .usage { return generateExamples(with: explainer, backup: backup, only: slot, fail: fail) }
+        if target == .related { return generateRelated(with: explainer, backup: backup, fail: fail) }
         let term = word.text, language = word.language, named = language.naming(term)
         let definitions = editList.senses.map(\.definition)
-        let synonyms = details?.synonyms ?? [], antonyms = details?.antonyms ?? []
-        let (instructions, prompt): (String, String) = switch target {
-        case .definitions: (DefinitionPrompt.instructions(for: language), DefinitionPrompt.user(word: named, existing: definitions))
-        case .usage, .related: ("", "")
-        case .synonyms: (RelatedPrompt.instructions(for: language), RelatedPrompt.user(word: named, opposite: false, existing: synonyms))
-        case .antonyms: (RelatedPrompt.instructions(for: language), RelatedPrompt.user(word: named, opposite: true, existing: antonyms))
-        case .origin: (OriginPrompt.instructions(for: language, retell: retell),
-                       OriginPrompt.user(word: named, definitions: definitions, etymology: details?.etymology))
-        }
-        glowTargets.insert(target)
-        withAnimation(.strongEaseOut(0.2)) { ai[target] = .working }
-        startLight(target)
+        let history = history
+        begin(target)
         let asked = Date.now
         Task {
-            var text = ""
-            do {
-                for try await partial in explainer.respond(instructions: instructions, prompt: prompt) { text = partial }
-            } catch {
-                await AIPacing.holdMinimum(since: asked)
-                return fail()
-            }
-            var show: GenerateLight.Reveal?, elsewhere: @MainActor () -> Void = {}
-            switch target {
-            case .definitions:
-                let new = DefinitionPrompt.parse(text, existing: definitions)
-                if !new.isEmpty {
-                    let senses = new.map { CuratedSense(partOfSpeech: "", definition: $0) }
-                    show = { lit in mutate(animated: !lit) { $0.senses += senses } }
-                    elsewhere = {
-                        writeIn(senses.map { ($0.id, $0.definition.capitalizedFirst) }) { mutate { c in c.senses += senses } }
-                    }
+            @MainActor func run<T>(_ ask: AIAsk, _ parse: (String) -> T?) async -> T? {
+                switch await AIRun.answer([ask], from: explainer, backup: backup, usable: { parse($0[0]) }) {
+                case .success(let made): return made
+                case .failure(let problem):
+                    await AIPacing.holdMinimum(since: asked)
+                    fail(problem)
+                    return nil
                 }
-            case .usage, .related: break
+            }
+            let show: GenerateLight.Reveal, elsewhere: @MainActor () -> Void
+            switch target {
+            case .usage, .related: return
+            case .definitions:
+                let ask = AIAsk(instructions: DefinitionPrompt.instructions(for: language),
+                                prompt: DefinitionPrompt.user(word: named, existing: definitions), fix: DefinitionPrompt.fix)
+                guard let new = await run(ask, { text in
+                    let new = DefinitionPrompt.parse(text, existing: definitions)
+                    return new.isEmpty ? nil : new
+                }) else { return }
+                let senses = new.map { CuratedSense(partOfSpeech: "", definition: $0) }
+                show = { lit in mutate(animated: !lit) { $0.senses += senses } }
+                elsewhere = {
+                    writeIn(senses.map { ($0.id, $0.definition.capitalizedFirst) }) { mutate { c in c.senses += senses } }
+                }
             case .synonyms, .antonyms:
                 let kind: Relation = target == .antonyms ? .antonyms : .synonyms
-                let waiting = suggested[kind] ?? []
-                let new = RelatedPrompt.parse(text, word: term,
-                                              existing: (kind == .antonyms ? antonyms : synonyms) + waiting)
-                    .prefix(room(for: kind))
-                if !new.isEmpty {
-                    show = { lit in keepTogether([(kind, Array(new))], animated: !lit || kind == .antonyms) }
-                    elsewhere = {
-                        if editing { dealIn(Array(new), to: kind) } else { keepOneByOne(new.map { (kind, $0) }) }
-                    }
+                @MainActor func listed() -> [String] {
+                    ((kind == .antonyms ? details?.antonyms : details?.synonyms) ?? []) + (suggested[kind] ?? [])
+                }
+                let ask = RelatedPrompt.ask(word: named, meanings: definitions, opposite: kind == .antonyms,
+                                            existing: listed(), language: language)
+                guard let new = await run(ask, { text in
+                    let new = Array(RelatedPrompt.parse(text, word: term, existing: listed()).prefix(room(for: kind)))
+                    return new.isEmpty ? nil : new
+                }) else { return }
+                show = { lit in keepTogether([(kind, new)], animated: !lit || kind == .antonyms) }
+                elsewhere = {
+                    if editing { dealIn(new, to: kind) } else { keepOneByOne(new.map { (kind, $0) }) }
                 }
             case .origin:
-                if let origin = OriginPrompt.parse(text, word: term) {
-                    @MainActor func write(_ animated: Bool) {
-                        toaster.clearUndo()
-                        if animated { withAnimation(Self.change) { word.origin = origin } } else { word.origin = origin }
-                        try? context.save()
-                    }
-                    show = { write(!$0) }
-                    elsewhere = { write(true) }
+                let steps = await OriginTrail.follow(history, of: term, in: language)
+                trail = steps
+                let ask = AIAsk(instructions: OriginPrompt.instructions(for: language),
+                                prompt: OriginPrompt.user(word: named, definitions: definitions, etymology: history, trail: steps),
+                                fix: history.isEmpty ? .stop : .instructions(OriginPrompt.instructions(for: language, retell: true)))
+                guard let origin = await run(ask, { text in
+                    OriginPrompt.parse(text, word: term).flatMap { OriginTrail.shallow($0.text, trail: steps) ? nil : $0 }
+                }) else { return }
+                @MainActor func write(_ animated: Bool) {
+                    toaster.clearUndo()
+                    if animated { withAnimation(Self.change) { word.origin = origin } } else { word.origin = origin }
+                    try? context.save()
                 }
-            }
-            guard let show else {
-                await AIPacing.holdMinimum(since: asked)
-                return fail()
+                show = { write(!$0) }
+                elsewhere = { write(true) }
             }
             await arrive(target, since: asked, on: show, elsewhere: elsewhere)
         }
+    }
+
+    private func begin(_ target: AITarget) {
+        glowTargets.insert(target)
+        withAnimation(.strongEaseOut(0.2)) { ai[target] = .working }
+        startLight(target)
     }
 
     private func settle(_ target: AITarget) {
         if target != .origin && !reduceMotion { hold(target) }
         withAnimation(.strongEaseOut(0.2)) {
             ai[target] = .idle
-            aiSpent.remove(target)
         }
     }
 
@@ -2225,82 +2261,73 @@ struct WordDetailView: View {
         kind == .antonyms ? max(0, RelatedList.opposites - relatives(kind).count - (suggested[kind] ?? []).count) : .max
     }
 
-    private func generateRelated(with explainer: any Explainer, fail: @escaping () -> Void) {
-        let term = word.text, language = word.language, named = language.naming(term)
-        let streams = [false, true].map { opposite in
-            explainer.respond(instructions: RelatedPrompt.instructions(for: language),
-                              prompt: RelatedPrompt.user(word: named, opposite: opposite, existing: []))
+    private func generateRelated(with explainer: any Explainer, backup: (any Explainer)?, fail: @escaping @MainActor (AIFailure) -> Void) {
+        let term = word.text, language = word.language
+        let meanings = editList.senses.map(\.definition)
+        let asks = [false, true].map {
+            RelatedPrompt.ask(word: language.naming(term), meanings: meanings, opposite: $0, existing: [], language: language)
         }
-        glowTargets.insert(.related)
-        withAnimation(.strongEaseOut(0.2)) { ai[.related] = .working }
-        startLight(.related)
+        begin(.related)
         let asked = Date.now
         Task {
-            let replies = await Self.collect(streams)
-            let similar = RelatedPrompt.parse(replies[0], word: term, existing: [])
-            let opposite = RelatedPrompt.parse(replies[1], word: term, existing: similar).prefix(room(for: .antonyms))
-            guard !similar.isEmpty || !opposite.isEmpty else {
+            let reply = await AIRun.answer(asks, from: explainer, backup: backup) { texts -> ([String], [String])? in
+                let similar = RelatedPrompt.parse(texts[0], word: term, existing: [])
+                let opposite = Array(RelatedPrompt.parse(texts[1], word: term, existing: similar).prefix(room(for: .antonyms)))
+                return similar.isEmpty && opposite.isEmpty ? nil : (similar, opposite)
+            }
+            switch reply {
+            case .failure(let problem):
                 await AIPacing.holdMinimum(since: asked)
-                return fail()
-            }
-            await arrive(.related, since: asked) { lit in
-                keepTogether([(.synonyms, similar), (.antonyms, Array(opposite))], animated: !lit)
-            } elsewhere: {
-                keepOneByOne(similar.map { (.synonyms, $0) } + opposite.map { (.antonyms, $0) })
-            }
-        }
-    }
-
-    private static func collect(_ streams: [AsyncThrowingStream<String, Error>]) async -> [String] {
-        await withTaskGroup(of: (Int, String).self) { group in
-            for (i, stream) in streams.enumerated() {
-                group.addTask {
-                    var text = ""
-                    do { for try await partial in stream { text = partial } } catch { return (i, "") }
-                    return (i, text)
+                fail(problem)
+            case .success(let (similar, opposite)):
+                await arrive(.related, since: asked) { lit in
+                    keepTogether([(.synonyms, similar), (.antonyms, opposite)], animated: !lit)
+                } elsewhere: {
+                    keepOneByOne(similar.map { (.synonyms, $0) } + opposite.map { (.antonyms, $0) })
                 }
             }
-            var out = [String](repeating: "", count: streams.count)
-            for await (i, text) in group { out[i] = text }
-            return out
         }
     }
 
-    private func generateExamples(with explainer: any Explainer, only: ExampleSlot?, fail: @escaping () -> Void) {
+    private func generateExamples(with explainer: any Explainer, backup: (any Explainer)?, only: ExampleSlot?,
+                                  fail: @escaping @MainActor (AIFailure) -> Void) {
         let term = word.text, language = word.language
         let start = editList
         let existing = start.examples.map(\.text)
-        exampleSlot = only
-        let jobs = (only.map { [$0] } ?? ExampleSlots.pick(start)).map { slot in
+        let slots = only.map { [$0] } ?? ExampleSlots.pick(start)
+        let asks = slots.map { slot in
             let meaning = slot.senseID.flatMap { id in start.senses.first { $0.id == id }?.definition }
             let others = start.senses.filter { $0.id != slot.senseID }.map(\.definition)
-            let prompt = ExamplePrompt.user(word: language.naming(term), meaning: meaning, otherMeanings: others,
-                                            existing: existing, count: slot.count)
-            return (slot: slot, stream: explainer.respond(instructions: ExamplePrompt.instructions(for: language), prompt: prompt))
+            return AIAsk(instructions: ExamplePrompt.instructions(for: language),
+                         prompt: ExamplePrompt.user(word: language.naming(term), meaning: meaning, otherMeanings: others,
+                                                    existing: existing, count: slot.count),
+                         fix: ExamplePrompt.fix(term))
         }
-        glowTargets.insert(.usage)
-        withAnimation(.strongEaseOut(0.2)) { ai[.usage] = .working }
-        startLight(.usage)
+        begin(.usage)
         let asked = Date.now
         Task {
-            let replies = await Self.collect(jobs.map(\.stream))
-            let results = zip(jobs, replies).map { job, text in
-                (slot: job.slot, sentences: ExamplePrompt.parse(text, word: term, existing: existing, count: job.slot.count,
-                                                                 language: language))
+            let reply = await AIRun.answer(asks, from: explainer, backup: backup) { texts -> [CuratedExample]? in
+                let results = zip(slots, texts).map { slot, text in
+                    (slot: slot, sentences: ExamplePrompt.parse(text, word: term, existing: existing, count: slot.count,
+                                                                language: language))
+                }
+                let new = ExampleSlots.assemble(results, into: editList)
+                return new.isEmpty ? nil : new
             }
-            let new = ExampleSlots.assemble(results, into: editList)
-            guard !new.isEmpty else {
+            switch reply {
+            case .failure(let problem):
                 await AIPacing.holdMinimum(since: asked)
-                return fail()
-            }
-            let rows = new.flatMap { ex in
-                [(ex.id, "“\(ex.text.capitalizedFirst)”")]
-                    + [ex.lines?.latin, ex.lines?.english].compactMap { $0.map { (UUID(), $0.capitalizedFirst) } }
-            }
-            await arrive(.usage, since: asked) { lit in
-                mutate(animated: !lit) { c in c.examples += ExampleSlots.keeping(new, in: c) }
-            } elsewhere: {
-                writeIn(rows) { mutate { c in c.examples += ExampleSlots.keeping(new, in: c) } }
+                fail(problem)
+            case .success(let new):
+                let rows = new.flatMap { ex in
+                    [(ex.id, "“\(ex.text.capitalizedFirst)”")]
+                        + [ex.lines?.latin, ex.lines?.english].compactMap { $0.map { (UUID(), $0.capitalizedFirst) } }
+                }
+                await arrive(.usage, since: asked) { lit in
+                    mutate(animated: !lit) { c in c.examples += ExampleSlots.keeping(new, in: c) }
+                } elsewhere: {
+                    writeIn(rows) { mutate { c in c.examples += ExampleSlots.keeping(new, in: c) } }
+                }
             }
         }
     }
@@ -3683,14 +3710,36 @@ private struct Quieted: ViewModifier {
 private struct InlineGenerate: View {
     let note: String
     let state: WordDetailView.AIState
-    var failure = "Couldn’t generate any"
-    var canRetry = true
+    var failure = Failure(.silent, origin: false)
     var verb = "Generate"
     var object = " an example"
     var working = "Generating examples…"
     var font = Theme.detailDefinitionFont
     var onAdd: (() -> Void)?
+    var onDictionary: (() -> Void)?
+    var onSettings: () -> Void = {}
     let onGenerate: () -> Void
+
+    struct Failure {
+        enum Way: String { case generate, settings }
+        let lead: String
+        var action: (title: String, way: Way)?
+        var tail = ""
+
+        init(lead: String) { self.lead = lead }
+
+        init(_ problem: AIFailure, origin: Bool) {
+            let again = ("Try again", Way.generate)
+            switch problem {
+            case .offline, .dropped: (lead, action) = ("You’re offline", again)
+            case .busy: (lead, action, tail) = ("The AI is busy", again, " in a moment")
+            case .noAI: (lead, action) = ("This needs an AI key", ("Add a key", .settings))
+            case .badKey: (lead, action) = ("Your AI key didn’t work", ("Check it", .settings))
+            case .silent: (lead, action) = ("The AI didn’t answer", again)
+            case .nothing: lead = origin ? "Couldn’t find its origin" : "No good matches found"
+            }
+        }
+    }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var workingAt = Date.distantPast
@@ -3713,14 +3762,18 @@ private struct InlineGenerate: View {
             guard url.scheme == Self.scheme else { return .systemAction }
             switch url.host() {
             case "generate": onGenerate()
+            case "settings": onSettings()
+            case "dictionary": onDictionary?()
             case "add": onAdd?()
             default: break
             }
             return .handled
         })
         .accessibilityActions {
-            if !working && (state != .failed || canRetry) {
-                Button("\(verb) with AI", action: onGenerate)
+            if !working {
+                if state != .failed || failure.action?.way == .generate { Button("\(verb) with AI", action: onGenerate) }
+                if state == .failed, let act = failure.action, act.way == .settings { Button(act.title, action: onSettings) }
+                if state == .failed, let onDictionary { Button("Use the dictionary’s", action: onDictionary) }
             }
             if !working, let onAdd { Button("Add your own", action: onAdd) }
         }
@@ -3740,13 +3793,15 @@ private struct InlineGenerate: View {
         guard state == .failed else {
             return join([plain("\(note). "), action(verb, "generate"), plain(object)] + addTail)
         }
-        if canRetry {
-            return join([plain("\(failure). "), action("Try again", "generate")] + addTail + [plain(".")])
+        var parts = [plain("\(failure.lead).")]
+        if let act = failure.action { parts += [plain(" "), action(act.title, act.way.rawValue), plain(failure.tail)] }
+        let or = failure.action == nil ? " " : " or "
+        if onDictionary != nil {
+            parts += [plain(or), action(failure.action == nil ? "Use" : "use", "dictionary"), plain(" the dictionary’s")]
+        } else if onAdd != nil, failure.tail.isEmpty {
+            parts += [plain(or), action(failure.action == nil ? "Add" : "add", "add"), plain(" your own")]
         }
-        if onAdd != nil {
-            return join([plain("\(failure). "), action("Add", "add"), plain(" your own.")])
-        }
-        return plain("\(failure).")
+        return join(parts.count > 1 ? parts + [plain(".")] : parts)
     }
 
     private func plain(_ s: String) -> Text { Text(verbatim: s).foregroundStyle(.ink4) }

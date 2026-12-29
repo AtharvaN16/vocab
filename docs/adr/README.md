@@ -59,3 +59,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0051 | [Word page: an open card goes back under its neighbours](0051-pile-way-back.md) | 11 |
 | 0052 | [Word page: the other cards make room for the open card](0052-pile-make-room.md) | 9 |
 | 0053 | [Word page: a long fade under the word and at the bottom](0053-pile-long-fade.md) | 8 |
+| 0055 | [Word page: AI failures and the origin trail](0055-ai-failures-and-origin-trail.md) | 9 |

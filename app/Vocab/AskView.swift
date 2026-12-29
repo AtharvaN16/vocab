@@ -983,9 +983,10 @@ struct AskView: View {
                     let text = "ORIGIN: \(saved.text)\nSAME ROOT: \(saved.relatives.joined(separator: ", "))"
                     source = AsyncThrowingStream { $0.yield(text); $0.finish() }
                 } else if kind == .origin {
+                    let trail = await OriginTrail.follow(details?.etymology, of: term, in: language)
                     source = explainer.respond(instructions: OriginPrompt.instructions(for: language),
                                                prompt: OriginPrompt.user(word: language.naming(term), definitions: definitions,
-                                                                         etymology: details?.etymology))
+                                                                         etymology: details?.etymology, trail: trail))
                 } else if host != nil, explainer is TemplateExplainer {
                     source = await TemplateAnswers.stream(explainer, word: word, facts: facts, senses: senses,
                                                           details: details, question: q, language: language)

@@ -215,6 +215,11 @@ nonisolated enum ExamplePrompt {
     no quotation marks, no letters or numbering, no preamble.
     """
 
+    static func fix(_ word: String) -> AIAsk.Fix {
+        .note("Each sentence left out the word \(word) or repeated an example. "
+            + "Write new sentences that contain \(word), one per line, and nothing else.")
+    }
+
     static func user(word: String, meaning: String?, otherMeanings: [String], existing: [String], count: Int) -> String {
         var p = "Word: \(word)\n"
         if let meaning { p += "Meaning to show: \(meaning)\n" }
