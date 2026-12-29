@@ -190,53 +190,48 @@ private struct ToastView: View {
     let undo: (() -> Void)?
     let onDismiss: () -> Void
 
+    private var side: CGFloat { undo == nil ? 152 : 168 }
+
     var body: some View {
         VStack(spacing: 0) {
             Image(systemName: toast.mark.rawValue)
                 .font(.system(size: 40, weight: .heavy))
                 .frame(height: 44)
-                .padding(.bottom, 12)
+                .padding(.bottom, undo == nil ? 12 : 10)
             VStack(spacing: 1) {
                 if undo == nil || toast.mark == .done, let lead = toast.lead {
                     Text(lead).foregroundStyle(Theme.toastInk2)
                 }
                 Text(toast.text)
-                if undo != nil { undoButton }
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
+            if undo != nil {
+                Text("Undo")
+                    .foregroundStyle(Theme.toastInk2)
+                    .padding(.top, 14)
+            }
         }
         .font(.headline)
         .foregroundStyle(Theme.page)
         .padding(.horizontal, 10)
-        .padding(.vertical, 18)
-        .frame(width: 152)
-        .frame(minHeight: 152)
+        .padding(.vertical, undo == nil ? 18 : 16)
+        .frame(width: side)
+        .frame(minHeight: side)
         .background {
             Theme.cardShape.fill(Color.ink)
                 .shadow(color: .black.opacity(0.35), radius: 24, y: 10)
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .contentShape(Theme.cardShape)
-        .onTapGesture(perform: onDismiss)
+        .onTapGesture(perform: undo == nil ? onDismiss : takeBack)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(toast.spoken)
         .accessibilityAddTraits(.isStaticText)
+        .accessibilityAction(.default, onDismiss)
         .accessibilityActions {
             if undo != nil { Button("Undo", action: takeBack) }
         }
-    }
-
-    private var undoButton: some View {
-        Button(action: takeBack) {
-            Text("Undo")
-                .foregroundStyle(Theme.toastInk2)
-                .padding(.vertical, 12)
-                .padding(.horizontal, 30)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.vertical, -12)
     }
 
     private func takeBack() {
