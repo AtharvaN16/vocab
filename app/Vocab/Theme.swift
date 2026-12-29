@@ -87,9 +87,9 @@ enum Theme {
     static let headerButton: CGFloat = 44
     static let headerKey: CGFloat = 48
     static let wordFont = Font.system(size: 44, weight: titleWeight)
-    static let cardWordSize: CGFloat = 44
+    static let cardWordSize: CGFloat = 40
     static let wordTracking: CGFloat = -1.1
-    static let cardWordMinScale: CGFloat = 32.0 / 44.0
+    static let cardWordMinScale: CGFloat = 32.0 / 40.0
     static let cardDefinitionSize: CGFloat = 30
     nonisolated static let definitionTracking: CGFloat = -0.3
     static let cardDefinitionMinScale: CGFloat = 22.0 / 30.0
@@ -465,7 +465,7 @@ struct CardFace: View, Equatable {
         let definitionSize = max(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale, Theme.cardDefinitionSize * wordScale)
         let letteredMode = meaning != nil && !alsoMeans.isEmpty
         let fit = letteredMode ? letteredFit : nil
-        let fitScale = fit.map { $0 > 0 ? min(wordScale, $0 / Theme.cardDefinitionSize) : wordScale } ?? wordScale
+        let fitScale = fit.map { $0 > 0 ? CardTitle.scale(wordScale, beside: $0) : wordScale } ?? wordScale
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 14) {
                 wordTitle(text, scale: wordScale, factor: fitScale / wordScale)
@@ -599,7 +599,7 @@ struct CardFace: View, Equatable {
         ViewThatFits(in: .vertical) {
             ForEach(Self.listSizes(wordScale: wordScale), id: \.self) { d in
                 VStack(alignment: .leading, spacing: 14) {
-                    CardTitle(text: text, scale: min(wordScale, d / Theme.cardDefinitionSize)).padding(.bottom, 6)
+                    CardTitle(text: text, scale: CardTitle.scale(wordScale, beside: d), fitted: wordScale).padding(.bottom, 6)
                     lettered(definitions, size: d)
                 }
                 .onAppear { letteredFit = d }
@@ -788,18 +788,19 @@ private struct EasedCardTitle: View, Animatable {
         get { factor }
         set { factor = newValue }
     }
-    var body: some View { CardTitle(text: text, scale: scale * factor) }
+    var body: some View { CardTitle(text: text, scale: scale * factor, fitted: scale) }
 }
 
 struct CardTitle: View {
     let text: String
     var scale: CGFloat? = nil
+    var fitted: CGFloat? = nil
     @State private var width: CGFloat = 0
     @Environment(\.multilineTextAlignment) private var alignment
 
     var body: some View {
         let s = scale ?? Self.scale(for: text, width: width)
-        let oneLine = !text.contains(" ") && s > Theme.cardWordMinScale + 0.001
+        let oneLine = !text.contains(" ") && (fitted ?? s) > Theme.cardWordMinScale + 0.001
         Text(oneLine || text.contains(" ") ? text.capitalizedFirst : text.capitalizedFirst.softHyphenated)
             .font(.system(size: Theme.cardWordSize * s, weight: Theme.titleWeight))
             .tracking(Theme.wordTracking * s)
@@ -810,6 +811,12 @@ struct CardTitle: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w in
                 if scale == nil, abs(w - width) > 0.5 { width = w }
             }
+    }
+
+    static let definitionTop = 32 + UIFont.systemFont(ofSize: Theme.cardWordSize, weight: Theme.titleUIWeight).lineHeight + 20
+
+    static func scale(_ wordScale: CGFloat, beside definition: CGFloat) -> CGFloat {
+        max(Theme.cardWordMinScale, min(wordScale, definition / Theme.cardDefinitionSize))
     }
 
     static func oneLineSize(for text: String, width: CGFloat) -> CGFloat? {

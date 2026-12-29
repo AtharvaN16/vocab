@@ -623,7 +623,7 @@ struct OpeningPlate: View {
             let size = max(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale,
                            Theme.cardDefinitionSize * (title ?? Theme.cardWordSize) / Theme.cardWordSize)
             scale = Theme.sheetMeaningSize / size
-            shift = CGSize(width: WordCards.sideLead - 32, height: WordCards.meaningPad - 104.5)
+            shift = CGSize(width: WordCards.sideLead - 32, height: WordCards.meaningPad - CardTitle.definitionTop)
         }
     }
 
@@ -656,7 +656,7 @@ struct OpeningPlate: View {
                 CardFace(word: word, surface: false)
                     .environment(\.cardFacePart, flies ? .meaning : .text)
                     .scaleEffect(OpeningCurve.mix(1, lands.scale, flies ? open : 0),
-                                 anchor: UnitPoint(x: 32 / max(1, deck.width), y: 104.5 / max(1, deck.height)))
+                                 anchor: UnitPoint(x: 32 / max(1, deck.width), y: CardTitle.definitionTop / max(1, deck.height)))
                     .offset(x: flies ? lands.shift.width * open : 0, y: flies ? lands.shift.height * open : 0)
                     .blur(radius: out < 0.99 && out > 0 ? 3 * (1 - out) : 0)
                     .opacity(out)

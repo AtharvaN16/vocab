@@ -41,7 +41,8 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 ### Type and shape
 
 - **One face throughout; hierarchy from size and the ink scale.** All text is the system face (SF Pro); definitions are set apart from the word by size and the ink steps (`.ink` to `.ink4`), not by a second face. (`Theme.wordFont`)
-- **The card definition's floor keeps step with the word's.** A long definition shrinks down to 22 pt, which is 30 x 32/44 rounded: the same factor that takes the 44 pt word to its 32 pt floor, so the definition never reads larger relative to the word. (`Theme.cardDefinitionMinScale`)
+- **The deck card's word is 40 pt, the word page's size (user, 2026-12-29; was 44).** Its floor stays 32 pt. (`Theme.cardWordSize`, `Theme.cardWordMinScale`)
+- **The card definition shrinks in step with a long word, and down to 22 pt when it is long itself.** A word at its 32 pt floor takes the definition from 30 to 24 pt, the same 40 : 30 proportion; only a definition that still does not fit goes on to 22 pt. (`Theme.cardDefinitionMinScale`)
 - **Every button is a pill; rows and cards keep rounded corners.** Full-width buttons (Delete all, sheet actions) use `Theme.actionShape`, a Capsule, like every button in the app; list rows and cards use continuous rounded rectangles. (`Theme.actionShape`)
 - **The deck card's action rows are small cards, not pills.** Favorite and Delete use the card's continuous corner scaled down to 16 pt, so a 56 pt row reads as a small card under the card it belongs to rather than as a pill button. (`Theme.cardActionShape`)
 
