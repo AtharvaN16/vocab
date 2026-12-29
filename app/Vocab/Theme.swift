@@ -2,7 +2,7 @@ import SwiftUI
 import AVFoundation
 
 enum Theme {
-    nonisolated private static let pageGrey: CGFloat = 0.06
+    nonisolated static let pageGrey: CGFloat = 0.06
     nonisolated static let cardGrey: CGFloat = 0.13
     nonisolated static let controlGrey: CGFloat = 0.18
     nonisolated static let sheetCardGrey: CGFloat = 0.22
@@ -71,6 +71,14 @@ enum Theme {
 
     nonisolated static func grey(_ white: CGFloat) -> Color {
         Color(uiColor: UIColor(white: white, alpha: 1))
+    }
+
+    nonisolated static func keyFilm(_ key: CGFloat = controlGrey, on page: CGFloat = pageGrey) -> CGFloat {
+        (key - page) / (1 - page)
+    }
+
+    nonisolated static func film(_ strength: CGFloat) -> Color {
+        Color(uiColor: UIColor(white: 1, alpha: strength))
     }
 
     static let titleWeight = Font.Weight.heavy

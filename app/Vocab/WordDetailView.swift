@@ -324,7 +324,7 @@ struct WordDetailView: View {
         return HStack {
             ZStack(alignment: .leading) {
                 Button(action: closeTop) {
-                    OpeningGlyph(opening: opening, fill: style.keyGrey) {
+                    OpeningGlyph(opening: opening, film: style.keyFilm) {
                         Image(systemName: "xmark")
                             .font(.system(size: 17, weight: Theme.glyphWeight))
                     } deck: {
@@ -347,7 +347,7 @@ struct WordDetailView: View {
                     Button { askAI(nil) } label: {
                         AISparkle(size: 22, tint: .ink)
                             .frame(width: Theme.headerButton, height: Theme.headerButton)
-                            .background(keyFill, in: Circle())
+                            .background(Theme.film(style.keyFilm), in: Circle())
                     }
                     .buttonStyle(PressStyle())
                     .accessibilityLabel("Ask AI")
@@ -359,13 +359,13 @@ struct WordDetailView: View {
                             .frame(width: 19, height: 19)
                             .foregroundStyle(.ink)
                             .frame(width: Theme.headerButton, height: Theme.headerButton)
-                            .background(keyFill, in: Circle())
+                            .background(Theme.film(style.keyFilm), in: Circle())
                     }
                     .buttonStyle(PressStyle())
                     .accessibilityLabel("Add to collection")
                     .modifier(OpeningKeyFades(opening: opening))
                     Button { toggleEditing() } label: {
-                        OpeningGlyph(opening: opening, ink: canEdit ? 0.88 : 0.40, inked: true, fill: style.keyGrey) {
+                        OpeningGlyph(opening: opening, ink: canEdit ? 0.88 : 0.40, inked: true, film: style.keyFilm) {
                             FilledIcon(glyph: EditIcon(), lineWidth: 2).frame(width: 19, height: 19)
                         } deck: {
                             PlusCloseGlyph(morph: 0)

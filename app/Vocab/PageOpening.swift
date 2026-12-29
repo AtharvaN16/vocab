@@ -555,13 +555,13 @@ struct OpeningGlyph<Page: View, Deck: View>: View {
     let opening: PageOpening?
     var ink: CGFloat = 0.88
     var inked = false
-    var fill = Theme.controlGrey
+    var film = Theme.keyFilm()
     @ViewBuilder let page: Page
     @ViewBuilder let deck: Deck
 
     var body: some View {
-        Swap(open: opening.map { $0.calm ? 1 : $0.open } ?? 1, ink: ink, inked: inked, fill: fill,
-             swaps: opening != nil, page: page, deck: deck)
+        Swap(open: opening.map { $0.calm ? 1 : $0.open } ?? 1, ink: ink, inked: inked, film: film,
+             swaps: opening != nil, lent: opening.map { $0.stage != .deck || $0.calm } ?? true, page: page, deck: deck)
             .frame(width: Theme.headerButton, height: Theme.headerButton)
     }
 
@@ -569,8 +569,9 @@ struct OpeningGlyph<Page: View, Deck: View>: View {
         var open: CGFloat
         let ink: CGFloat
         let inked: Bool
-        let fill: CGFloat
+        let film: CGFloat
         let swaps: Bool
+        let lent: Bool
         let page: Page
         let deck: Deck
 
@@ -581,7 +582,7 @@ struct OpeningGlyph<Page: View, Deck: View>: View {
 
         var body: some View {
             ZStack {
-                Circle().fill(Theme.grey(OpeningCurve.mix(Theme.controlGrey, fill, swaps ? open : 1)))
+                if lent { Circle().fill(Theme.film(OpeningCurve.mix(Theme.keyFilm(), film, swaps ? open : 1))) }
                 if inked, swaps {
                     Circle().fill(Color.ink).opacity(1 - OpeningCurve.smooth(open, 0, 0.6))
                 }

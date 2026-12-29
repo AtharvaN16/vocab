@@ -878,11 +878,12 @@ private struct StripSwap<Sheet: View, Card: View>: View {
 
 struct CircleKey<Glyph: View>: View {
     var inked: CGFloat = 0
+    var film: CGFloat? = nil
     @ViewBuilder var glyph: () -> Glyph
 
     var body: some View {
         ZStack {
-            Circle().fill(Theme.control)
+            Circle().fill(film.map(Theme.film) ?? Theme.control)
             if inked > 0 { Circle().fill(Color.ink).opacity(inked) }
             glyph().foregroundStyle(inked > 0.5 ? Theme.page : Color.ink)
         }

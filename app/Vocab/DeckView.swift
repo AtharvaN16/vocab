@@ -1827,7 +1827,7 @@ struct DeckView: View {
                 Button {
                     if scope == nil { showCollections = true } else if lessons { endLessons() } else { openStack() }
                 } label: {
-                    CircleKey {
+                    CircleKey(film: Theme.keyFilm()) {
                         DeckLeadGlyph(back: scope != nil)
                     }
                 }
@@ -1968,7 +1968,9 @@ struct DeckView: View {
             }
             HStack {
                 Button(action: endStudy) {
-                    CircleKey { PlusCloseGlyph(morph: 1) }
+                    CircleKey(film: Theme.keyFilm(on: s.mode == .quiz ? Theme.cardGrey : Theme.pageGrey)) {
+                        PlusCloseGlyph(morph: 1)
+                    }
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel("End study")

@@ -11,6 +11,7 @@ enum WordPageStyle: String {
     var pageGrey: CGFloat { isSheet ? Theme.tabPageGrey : Theme.wordPageGrey }
     var cardGrey: CGFloat { isSheet ? Theme.tabCardGrey : Theme.cardGrey }
     var keyGrey: CGFloat { isSheet ? Theme.tileGrey : Theme.controlGrey }
+    var keyFilm: CGFloat { Theme.keyFilm(keyGrey, on: pageGrey) }
 }
 
 @Observable final class StackMotion {
