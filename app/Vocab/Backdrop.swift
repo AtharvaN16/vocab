@@ -14,6 +14,8 @@ enum Backdrop {
             }
         }
         var blur: CGFloat { self == .deep ? 0 : Backdrop.blur }
+
+        func radius(_ p: CGFloat, held: Bool = false) -> CGFloat { blur * (held && p > 0 ? 1 : p) }
     }
 }
 
@@ -23,12 +25,16 @@ struct Fogged: ViewModifier {
     var obscured: Bool? = nil
     var holdBlur = false
     @Environment(\.pageOpening) private var opening
+    @Environment(\.accessibilityReduceTransparency) private var noSystemBlur
 
     func body(content: Content) -> some View {
+        let radius = depth.radius(p, held: holdBlur)
+        let system = PageBlur.wanted && !noSystemBlur
         ZStack {
             content
                 .pageObscured(obscured ?? (p > 0))
-                .blur(radius: depth.blur * (holdBlur && p > 0 ? 1 : p))
+                .blur(radius: system ? 0 : radius)
+            PageBlur(radius: system ? radius : 0)
             Theme.page.opacity(depth.fog * p)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
