@@ -14,6 +14,12 @@ CONTENTS = """{
 }
 """
 
+PILE_CONTENTS = """{
+  "images" : [ { "filename" : "grain.png", "idiom" : "universal", "scale" : "3x" } ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}
+"""
+
 
 def png_gray(n, px):
     raw = b"".join(b"\x00" + bytes(row) for row in px)
@@ -67,3 +73,9 @@ for name, base in (("light.png", 228), ("dark.png", 33)):
     vals = [v for row in tile for v in row]
     print(f"{name}: {len(data) / 1024:.1f} KB, mean {sum(vals) / len(vals):.2f}, range {min(vals)}-{max(vals)}")
 open(os.path.join(d, "Contents.json"), "w").write(CONTENTS)
+
+pile = os.path.join(catalog, "PileGrain.imageset")
+os.makedirs(pile, exist_ok=True)
+tile = [[max(0, min(255, round(38 + (v - mean) * GAIN))) for v in row] for row in light]
+open(os.path.join(pile, "grain.png"), "wb").write(png_gray(N, tile))
+open(os.path.join(pile, "Contents.json"), "w").write(PILE_CONTENTS)

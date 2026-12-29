@@ -72,7 +72,7 @@ import Testing
 @MainActor @Suite struct CardPoseTests {
     @Test func theCardHugsItsGroupAboveTheKeys() {
         let pose = CardPose.fitting([nil, 1], focus: 1, floor: 181, ceiling: -168)
-        #expect(pose.height == 124)
+        #expect(pose.height == 134)
         #expect(pose.top + pose.height == 181)
         #expect(pose.groups == [nil, pose.top + 24])
         #expect(pose.above == 0 && pose.below == 0)
@@ -81,7 +81,7 @@ import Testing
     @Test func aSecondRowMakesTheCardTallerAndTheFootStays() {
         let one = CardPose.fitting([nil, 1], focus: 1, floor: 181, ceiling: -168)
         let two = CardPose.fitting([nil, 2], focus: 1, floor: 181, ceiling: -168)
-        #expect(two.height - one.height == 48)
+        #expect(two.height - one.height == 58)
         #expect(two.top + two.height == one.top + one.height)
     }
 
@@ -89,8 +89,8 @@ import Testing
         let pose = CardPose.fitting([1, 2], focus: 0, floor: 181, ceiling: -168)
         let first = try #require(pose.groups[0]), second = try #require(pose.groups[1])
         #expect(first == pose.top + 24)
-        #expect(second - first == 102)
-        #expect(pose.height == 274)
+        #expect(second - first == 112)
+        #expect(pose.height == 304)
     }
 
     @Test func aFullCardStopsAtTheTopAndKeepsTheOpenGroupInView() throws {
@@ -99,7 +99,7 @@ import Testing
             #expect(pose.top == -168 && pose.height == 349)
             let top = try #require(pose.groups[focus])
             #expect(top + CardPose.group(rows: 4) <= 181)
-            #expect(pose.above + pose.below + pose.height == 514)
+            #expect(pose.above + pose.below + pose.height == 594)
             #expect((pose.above > 0) == (focus == 1))
         }
     }

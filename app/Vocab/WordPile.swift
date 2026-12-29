@@ -3,6 +3,7 @@ import SwiftUI
 extension EnvironmentValues {
     @Entry var pileCopy = false
     @Entry var onPile = false
+    @Entry var cardRoom: CGFloat = 0
 }
 
 struct PileInk: ViewModifier {
@@ -109,9 +110,11 @@ struct WordPile: View {
             .onChange(of: plan.reach, initial: true) { _, reach in track.fit(reach) }
             .onChange(of: track.cards.clicks) { track.follow(plan) }
             .accessibilityScrollAction { edge in scrolled(edge, by: geo.size.height * 0.7) }
+            .environment(\.cardRoom, box.height)
         }
         .sensoryFeedback(.selection, trigger: track.cards.clicks)
         .sensoryFeedback(.impact(weight: .light), trigger: track.ticks)
+        .modifier(LiftHaptics(track: track))
         .onChange(of: cards.count, initial: true) { _, count in track.cards.fit(count: count, pages: 0) }
         .onChange(of: track.isOpen ? track.cards.section : nil) { _, now in onPick(now) }
         .onChange(of: track.isOpen) { AccessibilityNotification.ScreenChanged().post() }
@@ -192,6 +195,7 @@ struct WordPile: View {
             .background {
                 Theme.cardShape.fill(Theme.tabCard)
                     .modifier(PileShadow(soft: soft, track: track, index: i))
+                    .overlay { CardSurface(paper: .pile).clipShape(Theme.cardShape) }
                     .modifier(OpeningLanded(opening: opening, on: carried))
             }
             .frame(width: plan.box.width, height: plan.box.height)
@@ -235,6 +239,7 @@ struct WordPile: View {
         return ZStack(alignment: .topLeading) {
             Theme.cardShape.fill(Theme.tabCard)
                 .modifier(LitShadow(light: light))
+                .overlay { CardSurface(paper: .pile).clipShape(Theme.cardShape) }
                 .modifier(OpeningLanded(opening: opening, on: on))
                 .gesture(TapGesture(), including: pose == nil ? .subviews : .all)
                 .frame(height: pose?.height ?? box.height)
@@ -398,6 +403,7 @@ struct PileCopy: View {
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onText(page.padTop + $0) }
                     if last, let foot = page.foot { foot.frame(maxWidth: .infinity, alignment: .leading) }
                 }
+                .coordinateSpace(.named(RollLayout.space))
                 .padding(.top, page.padTop)
                 .padding(.bottom, page.padBottom)
                 .padding(.leading, WordCards.sideLead)
@@ -571,9 +577,12 @@ struct PileTitle: View {
 
     private static let mark: CGFloat = 22
 
+    private var face: CGFloat { mark == .antonyms ? 1.15 * Self.mark : Self.mark }
+
     var body: some View {
         HStack(spacing: 8) {
             EngravedMark(kind: mark)
+                .frame(width: face, height: face)
                 .frame(width: Self.mark, height: Self.mark)
                 .accessibilityHidden(true)
             HStack(alignment: .firstTextBaseline, spacing: 7) {

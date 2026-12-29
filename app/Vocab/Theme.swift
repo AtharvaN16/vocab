@@ -94,7 +94,7 @@ enum Theme {
     nonisolated static let definitionTracking: CGFloat = -0.3
     static let cardDefinitionMinScale: CGFloat = 22.0 / 30.0
     static let detailWordSize: CGFloat = 40
-    static let detailWordFont = Font.system(size: detailWordSize, weight: titleWeight)
+    static let detailWordLeast: CGFloat = 30
     static let detailLabelFont = Font.system(size: 26, weight: .semibold)
     static let detailDefinitionFont = Font.system(size: 22, weight: .medium)
     static let sheetSmallFont = Font.system(size: 18, weight: .medium)
@@ -116,8 +116,12 @@ enum Theme {
 }
 
 struct CardSurface: View {
+    enum Paper: String { case deck = "CardGrain", pile = "PileGrain" }
+
+    var paper = Paper.deck
+
     var body: some View {
-        Image("CardGrain")
+        Image(paper.rawValue)
             .resizable(resizingMode: .tile)
             .accessibilityHidden(true)
     }

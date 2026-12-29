@@ -682,6 +682,7 @@ struct OpeningPlate: View {
                 }
                 .clipShape(Theme.cardShape)
                 .opacity(1 - open)
+                if opening.style == .pile { CardSurface(paper: .pile).clipShape(Theme.cardShape).opacity(open) }
             }
             .frame(width: deck.width, height: max(1, deck.height + growth * open))
         }
@@ -691,10 +692,11 @@ struct OpeningPlate: View {
 struct OpeningWord: View {
     let opening: PageOpening
     let text: String
+    let size: CGFloat
 
     var body: some View {
-        if opening.inFlight, opening.flies, let size = opening.origin.titleSize {
-            Flight(open: opening.open, grip: opening.grip, text: text, from: size, deck: opening.origin.card,
+        if opening.inFlight, opening.flies, let from = opening.origin.titleSize {
+            Flight(open: opening.open, grip: opening.grip, text: text, from: from, to: size, deck: opening.origin.card,
                    rest: opening.word, rise: opening.rise)
                 .modifier(PulledBy(pull: opening.pull))
                 .modifier(OpeningLayer())
@@ -706,6 +708,7 @@ struct OpeningWord: View {
         var grip: CGFloat
         let text: String
         let from: CGFloat
+        let to: CGFloat
         let deck: CGRect
         let rest: CGRect
         let rise: CGFloat
@@ -717,8 +720,8 @@ struct OpeningWord: View {
 
         var body: some View {
             let w = OpeningCurve.lead(open)
-            let size = OpeningCurve.mix(from, Theme.detailWordSize, w)
-            let part = size / Theme.detailWordSize
+            let size = OpeningCurve.mix(from, to, w)
+            let part = OpeningCurve.mix(from / Theme.detailWordSize, 1, w)
             let top = rise * (open + grip * (1 - open))
             let x = OpeningCurve.mix(32, rest.minX - deck.minX, w)
             let y = OpeningCurve.mix(32, rest.minY - deck.minY, w) + grip * rise * (1 - w) - top
@@ -727,11 +730,11 @@ struct OpeningWord: View {
                 Image(systemName: "speaker.wave.2.fill")
                     .font(.system(size: WordDetailView.speakerSize * part, weight: .semibold))
                     .foregroundStyle(.ink3)
-                    .offset(y: -WordDetailView.speakerLift * part)
+                    .offset(y: -WordDetailView.speakerLift(beside: size, part: part))
                     .opacity(OpeningCurve.smooth(w, 0.55, 1))
             }
             .font(.system(size: size, weight: Theme.titleWeight))
-            .tracking(OpeningCurve.mix(Theme.wordTracking * from / Theme.cardWordSize, Theme.wordTracking, w))
+            .tracking(OpeningCurve.mix(Theme.wordTracking * from / Theme.cardWordSize, Theme.wordTracking * to / Theme.detailWordSize, w))
             .foregroundStyle(Color.primary.mix(with: .ink, by: Double(w)))
             .fixedSize()
             .offset(x: x, y: y)

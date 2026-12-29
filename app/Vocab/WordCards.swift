@@ -287,6 +287,7 @@ struct CardPage: View {
                             .modifier(PagePose(track: track, roll: roll, far: 48))
                     }
                 }
+                .coordinateSpace(.named(RollLayout.space))
                 .padding(.top, page.padTop)
                 .padding(.bottom, page.padBottom)
                 .padding(.leading, WordCards.sideLead)
@@ -304,6 +305,7 @@ struct RollLayout: Layout {
     let least: CGFloat
     let tops: [CGFloat?]
     static let gap: CGFloat = 36
+    static let space = "roll"
 
     private func heights(_ width: CGFloat?, _ subviews: Subviews) -> [CGFloat] {
         subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }

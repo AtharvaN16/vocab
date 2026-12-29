@@ -174,7 +174,7 @@ struct WordDetailView: View {
         }
         .modifier(OpeningPage(opening: opening))
         .modifier(OpeningTicks(opening: opening))
-        .task { await opening?.takeOff(wordFits: wordFits) }
+        .task { await opening?.takeOff(wordFits: titleFit.fits) }
         .sensoryFeedback(.selection, trigger: currentID) { _, _ in !editing && !usesSheet }
         .sensoryFeedback(.impact(weight: .light), trigger: removeCount)
         .onChange(of: saved.map(\.persistentModelID), initial: true) {
@@ -283,7 +283,7 @@ struct WordDetailView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlay(alignment: .topLeading) { redoLayer }
         .overlay(alignment: .topLeading) {
-            if let opening { OpeningWord(opening: opening, text: displayWord) }
+            if let opening { OpeningWord(opening: opening, text: displayWord, size: titleFit.size) }
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pageFrame = $0 }
         .opacity(swapFade ? 0 : 1)
@@ -627,9 +627,8 @@ struct WordDetailView: View {
 
     private var displayWord: String { word.title.capitalizedFirst }
     private var pullsShut: Bool { !editing && !focusing && !writer.isOpen }
-    private var wordFits: Bool {
-        Self.width(of: displayWord) + Self.speakerRoom <= KeyWindow.metrics.size.width - (style.isSheet ? 66 : 64)
-    }
+    private var wordRoom: CGFloat { headerWidth > 0 ? headerWidth : KeyWindow.metrics.size.width - (style.isSheet ? 66 : 64) }
+    private var titleFit: TitleFit { TitleFit(displayWord, in: wordRoom - Self.speakerRoom) }
 
     private func header(_ respell: Respelling?) -> some View {
         VStack(alignment: .leading, spacing: Self.respellGap) {
@@ -649,22 +648,23 @@ struct WordDetailView: View {
     }
 
     private var wordRow: some View {
-        let wordWidth = Self.width(of: displayWord)
-        let fits = headerWidth == 0 || wordWidth + Self.speakerRoom <= headerWidth
+        let fit = titleFit
         return Group {
-            if fits {
+            if fit.fits {
                 HStack(alignment: .firstTextBaseline, spacing: Self.speakerGap) {
                     title(Text(displayWord).lineLimit(1))
-                    speaker
+                    speaker(beside: fit.size)
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { opening?.settle(word: $0) }
             } else {
-                title(TickerWord(text: Text(displayWord), wordWidth: wordWidth, width: headerWidth))
-                    .overlay(alignment: Alignment(horizontal: .trailing, vertical: .firstTextBaseline)) { speaker }
+                title(TickerWord(text: Text(displayWord), wordWidth: fit.width, width: wordRoom))
+                    .overlay(alignment: Alignment(horizontal: .trailing, vertical: .firstTextBaseline)) { speaker(beside: fit.size) }
             }
         }
-        .font(Theme.detailWordFont)
-        .tracking(Theme.wordTracking)
+        .font(.system(size: fit.size, weight: Theme.titleWeight))
+        .tracking(fit.tracking)
+        .padding(.top, fit.above)
+        .padding(.bottom, fit.below)
         .foregroundStyle(.ink)
         .modifier(OpeningHeaderText(opening: opening, isWord: true))
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -679,7 +679,7 @@ struct WordDetailView: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private var speaker: some View {
+    private func speaker(beside size: CGFloat) -> some View {
         Button(action: pronounce) {
             Image(systemName: "speaker.wave.2.fill")
                 .font(.system(size: Self.speakerSize, weight: .semibold))
@@ -689,7 +689,7 @@ struct WordDetailView: View {
                 .contentShape(Rectangle().inset(by: -Self.speakerReach))
         }
         .buttonStyle(PressStyle())
-        .offset(y: -Self.speakerLift)
+        .offset(y: -Self.speakerLift(beside: size))
         .accessibilityLabel("Pronounce \(word.text)")
     }
 
@@ -734,11 +734,9 @@ struct WordDetailView: View {
 
     static let speakerSize: CGFloat = 24
     private static let speakerReach: CGFloat = 12
-    static let speakerLift: CGFloat = {
-        let word = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: Theme.titleUIWeight).capHeight
-        let glyph = UIFont.systemFont(ofSize: speakerSize, weight: .semibold).capHeight
-        return (word - glyph) / 2
-    }()
+    private static let titleCap = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: Theme.titleUIWeight).capHeight / Theme.detailWordSize
+    private static let speakerCap = UIFont.systemFont(ofSize: speakerSize, weight: .semibold).capHeight
+    static func speakerLift(beside size: CGFloat, part: CGFloat = 1) -> CGFloat { (titleCap * size - speakerCap * part) / 2 }
     static let speakerGap: CGFloat = {
         let font = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: Theme.titleUIWeight)
         return ("\u{00A0}\u{00A0}" as NSString).size(withAttributes: [.font: font]).width
@@ -750,11 +748,6 @@ struct WordDetailView: View {
             .size.width ?? speakerSize
         return gap + glyph
     }()
-
-    private static func width(of text: String) -> CGFloat {
-        let font = UIFont.systemFont(ofSize: Theme.detailWordSize, weight: Theme.titleUIWeight)
-        return ceil((text as NSString).size(withAttributes: [.font: font, .kern: Theme.wordTracking]).width)
-    }
 
     enum Relation { case synonyms, antonyms, roots }
 
@@ -2609,14 +2602,14 @@ struct WordDetailView: View {
         let pages: [WordCard.Page]
         switch chunk.kind {
         case .definitions(let defs) where defs.isEmpty:
-            pages = [WordCard.Page(top: AnyView(meaningTop(nil)), foot: AnyView(meaningFoot([], of: nil)),
+            pages = [WordCard.Page(top: AnyView(meaningTop(nil, with: [])), foot: AnyView(meaningFoot([], of: nil)),
                                    padTop: WordCards.notePad, padBottom: WordCards.notePad)]
         case .definitions(let defs):
             var examples: [Example] = []
             for case .usage(let list, _) in all.map(\.kind) { examples = list }
             pages = defs.enumerated().map { i, d in
                 let own = examples.filter { ($0.index ?? 0) == i }
-                return WordCard.Page(top: i == 0 ? AnyView(meaningTop(d)) : AnyView(sheetMeaning(d)),
+                return WordCard.Page(top: i == 0 ? AnyView(meaningTop(d, with: own)) : AnyView(sheetMeaning(d, with: own)),
                               foot: i == 0 ? AnyView(meaningFoot(own, of: 0)) : AnyView(sheetExamples(own, of: i)),
                               padTop: WordCards.meaningPad, padBottom: WordCards.notePad)
             }
@@ -2652,9 +2645,9 @@ struct WordDetailView: View {
             .transition(swap)
     }
 
-    private func meaningTop(_ text: String?) -> some View {
+    private func meaningTop(_ text: String?, with examples: [Example]) -> some View {
         ZStack(alignment: .topLeading) {
-            if let text { sheetMeaning(text).modifier(lit(.definitions)).transition(arriving(.definitions)) }
+            if let text { sheetMeaning(text, with: examples).modifier(lit(.definitions)).transition(arriving(.definitions)) }
             if text == nil || light.open.contains(.definitions) {
                 waiting("No definitions yet", .definitions, .definitions, trail: WordCards.textTrail,
                         top: text == nil ? 0 : WordCards.notePad - WordCards.meaningPad)
@@ -2684,20 +2677,22 @@ struct WordDetailView: View {
         }
     }
 
-    @ViewBuilder
-    private func sheetMeaning(_ text: String) -> some View {
-        Group {
-            if translated {
-                translation(text, font: Theme.sheetMeaningFont)
-            } else {
-                Text(text.capitalizedFirst)
-                    .font(Theme.sheetMeaningFont)
-                    .tracking(Theme.definitionTracking)
-                    .modifier(StreamIn(renderer: streamed(text.capitalizedFirst)))
-                    .modifier(PileInk.text())
+    private func sheetMeaning(_ text: String, with examples: [Example]) -> some View {
+        MeaningRoom(text: text, examples: examples) { small in
+            let font = small ? Theme.sheetOriginFont : Theme.sheetMeaningFont
+            Group {
+                if translated {
+                    translation(text, font: font)
+                } else {
+                    Text(text.capitalizedFirst)
+                        .font(font)
+                        .tracking(Theme.definitionTracking)
+                        .modifier(StreamIn(renderer: streamed(text.capitalizedFirst)))
+                        .modifier(PileInk.text())
+                }
             }
+            .lineSpacing(small ? Theme.sheetOriginSpacing : Theme.sheetMeaningSpacing)
         }
-        .lineSpacing(Theme.sheetMeaningSpacing)
         .frame(maxWidth: WordCards.readingWidth, alignment: .leading)
         .padding(.trailing, WordCards.textTrail)
     }
@@ -2789,22 +2784,53 @@ struct WordDetailView: View {
             }
             ZStack(alignment: .topLeading) {
                 if writing || !words.isEmpty {
-                    tiles(words, kind: kind, writing: writing).modifier(lit(piece)).transition(arriving(piece))
+                    groupWords(words, kind: kind, writing: writing).modifier(lit(piece)).transition(arriving(piece))
                 } else if !waits, detailsLoading {
-                    TileSkeleton().transition(.opacity)
+                    PileSwap(track: pileTrack, index: index(of: kind)) { TileSkeleton(height: 22) } tiles: { TileSkeleton() }
+                        .transition(.opacity)
                 }
                 if light.open.contains(piece) || !writing && words.isEmpty && !waits && !detailsLoading {
                     waiting("None yet", Self.target(for: kind), piece, font: alone ? Theme.detailDefinitionFont : Theme.sheetSmallFont,
                             trail: WordCards.textTrail)
                 }
             }
-            .frame(minHeight: words.isEmpty || writing || grown.contains(kind) ? Self.groupRoom : nil, alignment: .topLeading)
+            .modifier(GroupRoom(empty: words.isEmpty, held: writing || grown.contains(kind)))
         }
         .opacity(waits ? 0 : 1)
         .modifier(SetAside(on: writer.isOpen && !writing))
     }
 
-    private static let groupRoom = 2 * WordTile.height + CardPose.tileGap
+    private struct GroupRoom: ViewModifier {
+        let empty: Bool
+        let held: Bool
+        @Environment(\.pileCopy) private var copy
+
+        private static let open = 2 * WordTile.height + CardPose.tileGap
+        private static let small: CGFloat = 88
+
+        func body(content: Content) -> some View {
+            content.frame(minHeight: copy ? empty ? Self.small : nil : empty || held ? Self.open : nil, alignment: .topLeading)
+        }
+    }
+
+    private var pileTrack: PileTrack? { style == .pile ? pile : nil }
+
+    private func index(of kind: Relation) -> Int {
+        switch kind {
+        case .synonyms: pileIndex(of: Chunk.synonymsID)
+        case .antonyms: pileIndex(of: Chunk.antonymsID)
+        case .roots: pileIndex(of: "origin")
+        }
+    }
+
+    private func groupWords(_ words: [String], kind: Relation, writing: Bool = false) -> some View {
+        let known = saved(in: language(of: kind))
+        return PileSwap(track: pileTrack, index: index(of: kind)) {
+            PileWords(entries: words.map { PileWords.Entry(text: $0, saved: known[$0.lowercased()] != nil) })
+        } tiles: {
+            tiles(words, kind: kind, writing: writing)
+        }
+    }
 
     private func groupLabel(_ text: String) -> some View {
         Text(text)
@@ -2842,8 +2868,9 @@ struct WordDetailView: View {
     private func sameRoot(_ words: [String]) -> some View {
         VStack(alignment: .leading, spacing: CardPose.labelGap) {
             groupLabel("Same root")
-            tiles(words, kind: .roots)
+            groupWords(words, kind: .roots)
         }
+        .modifier(RootsPlace(track: pileTrack))
     }
 
     private static func tone(of kind: Relation) -> WordTone {

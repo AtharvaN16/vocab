@@ -103,9 +103,9 @@ Use the Emil Kowalski animation skills (`emil:animate`, `emil:choreograph`) for 
 
 ## Interaction
 
-- **Haptics fire when a gesture crosses its commit threshold and while a hold fills. Never during scrolling.**
-  Why: the haptic tells the user the card can be released; haptics while scrolling are noise.
-  <!-- 2026-11-20: "when the swipe threshold is achieved, use a haptech feedback to indicate that the card can be released"; "I want fll haptics as the pill is filling"; 2026-12-01: "Can you remove the haptics while scrolling in edit mode?" -->
+- **Haptics fire when a gesture crosses its commit threshold, while a hold fills, and when a card of the word page lifts and lands. Never during scrolling.**
+  Why: the haptic tells the user the card can be released, or that a card they tapped has weight; haptics while scrolling are noise.
+  <!-- 2026-11-20: "when the swipe threshold is achieved, use a haptech feedback to indicate that the card can be released"; "I want fll haptics as the pill is filling"; 2026-12-01: "Can you remove the haptics while scrolling in edit mode?"; 2026-12-29: lift and landing approved with ADR 0058 -->
 
 - **Drag-to-reorder starts only after a long press. The handle is a small, faded dot grip, not three bars.**
   Why: an instant drag was "too easy" and triggered by accident.

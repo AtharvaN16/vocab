@@ -131,6 +131,10 @@ nonisolated struct PilePose: Equatable {
 
     static func early(_ p: CGFloat) -> CGFloat { 1 - (1 - p) * (1 - p) }
 
+    static func words(_ p: CGFloat) -> CGFloat { 1 - OpeningCurve.smooth(p, 0, 0.42) }
+
+    static func tiles(_ p: CGFloat) -> CGFloat { OpeningCurve.smooth(p, 0.34, 0.84) }
+
     static func foot(_ index: Int, chosen: Int, lift p: CGFloat) -> CGFloat {
         OpeningCurve.smooth(p, index == chosen ? 0.4 : 0.7, 0.96)
     }
@@ -154,6 +158,9 @@ final class PileTrack {
     private(set) var isOpen = false
     private(set) var atTop = true
     private(set) var ticks = 0
+    private(set) var lifts = 0
+    private(set) var lands = 0
+    private(set) var rootsDrop: CGFloat = 0
     private(set) var texts: [Int: CGFloat] = [:]
 
     @ObservationIgnored private var examples: [Int: ExampleTrack] = [:]
@@ -162,6 +169,8 @@ final class PileTrack {
     @ObservationIgnored private var reach: CGFloat = 0
     @ObservationIgnored private var from: CGFloat?
     @ObservationIgnored private var armed = false
+    @ObservationIgnored private var inAir = false
+    @ObservationIgnored private var roots: (small: CGFloat?, open: CGFloat?) = (nil, nil)
     @ObservationIgnored private var left: [Int: PileMove] = [:]
 
     nonisolated static let line: CGFloat = 110
@@ -169,6 +178,7 @@ final class PileTrack {
     nonisolated static let hint: CGFloat = 0.15
     static let opening: CGFloat = 0.38
     static let closing: CGFloat = 0.34
+    static let touch: CGFloat = 0.95
     private static let farthest: CGFloat = 560
 
     init(cards: CardTrack) { self.cards = cards }
@@ -183,6 +193,7 @@ final class PileTrack {
     }
 
     var landed: Bool { isOpen && lift.value > 0.999 && pull.value < 1 }
+    var arrived: Bool { isOpen ? lift.value > Self.touch : lift.value < 1 - Self.touch }
     var rolling: Bool { isOpen ? cards.rolling : scroll.coasting }
 
     var landing: PageOpening.Landing? {
@@ -197,6 +208,18 @@ final class PileTrack {
         guard texts[index] != height else { return }
         guard texts[index] != nil else { return texts[index] = height }
         withAnimation(.strongEaseOut(0.25)) { texts[index] = height }
+    }
+
+    func note(roots top: CGFloat, copy: Bool) {
+        if copy { roots.small = top } else { roots.open = top }
+        guard let small = roots.small, let open = roots.open, rootsDrop != small - open else { return }
+        rootsDrop = small - open
+    }
+
+    func land() {
+        guard inAir else { return }
+        inAir = false
+        lands += 1
     }
 
     func examples(of index: Int) -> ExampleTrack {
@@ -216,6 +239,8 @@ final class PileTrack {
         scroll.jump(to: min(max(scroll.value, 0), reach))
         if lift.value > 0 { pull.go(to: 0, response: Self.opening) } else { pull.jump(to: 0) }
         isOpen = true
+        inAir = true
+        lifts += 1
         lift.go(to: 1, response: Self.opening, push: 4)
     }
 
@@ -234,9 +259,12 @@ final class PileTrack {
         settle.go(to: 0, response: Self.closing, push: 4)
     }
 
-    func close(_ speed: CGFloat = 0) {
+    func close(_ pulled: CGFloat? = nil) {
         guard isOpen else { return }
+        let speed = pulled ?? 0
         isOpen = false
+        inAir = true
+        if pulled == nil { lifts += 1 }
         armed = false
         cards.pick(cards.section)
         cards.unroll(in: Self.closing)
