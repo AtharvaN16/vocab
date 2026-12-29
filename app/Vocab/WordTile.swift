@@ -20,15 +20,15 @@ struct WordTile: View {
     @State private var pressStart = Date.distantPast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let height: CGFloat = 50
+    static let height: CGFloat = 40
     static let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
-    static let textSize: CGFloat = 20
+    static let textSize: CGFloat = 15
     private static let reach: CGFloat = 4
     private static let hold = 1.0
     private static let tapGrace = 0.15
     private static let tapLimit = 0.3
-    static let pad: CGFloat = 15
-    static let plusRoom: CGFloat = 35
+    static let pad: CGFloat = 12
+    static let plusRoom: CGFloat = 31
 
     init(text: String, tone: WordTone, standing: Standing, fresh: Bool = false, onAdd: @escaping () -> Void,
          onFolded: @escaping () -> Void, onTap: @escaping () -> Void) {
@@ -213,7 +213,7 @@ struct TilePlus: View {
 
 struct TileSkeleton: View {
     var height = WordTile.height
-    private let widths: [CGFloat] = [96, 114, 65]
+    private let widths: [CGFloat] = [76, 90, 66]
 
     var body: some View {
         HStack(spacing: 8) {
