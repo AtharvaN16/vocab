@@ -2786,7 +2786,7 @@ struct WordDetailView: View {
                 if writing || !words.isEmpty {
                     groupWords(words, kind: kind, writing: writing).modifier(lit(piece)).transition(arriving(piece))
                 } else if !waits, detailsLoading {
-                    PileSwap(track: pileTrack, index: index(of: kind)) { TileSkeleton(height: 22) } tiles: { TileSkeleton() }
+                    PileGrow(track: pileTrack) { TileSkeleton(grown: $0) }
                         .transition(.opacity)
                 }
                 if light.open.contains(piece) || !writing && words.isEmpty && !waits && !detailsLoading {
@@ -2815,20 +2815,8 @@ struct WordDetailView: View {
 
     private var pileTrack: PileTrack? { style == .pile ? pile : nil }
 
-    private func index(of kind: Relation) -> Int {
-        switch kind {
-        case .synonyms: pileIndex(of: Chunk.synonymsID)
-        case .antonyms: pileIndex(of: Chunk.antonymsID)
-        case .roots: pileIndex(of: "origin")
-        }
-    }
-
     private func groupWords(_ words: [String], kind: Relation, writing: Bool = false) -> some View {
-        PileSwap(track: pileTrack, index: index(of: kind)) {
-            PileWords(words: words)
-        } tiles: {
-            tiles(words, kind: kind, writing: writing)
-        }
+        PileTiles(track: pileTrack, words: words) { tiles(words, kind: kind, writing: writing) }
     }
 
     private func groupLabel(_ text: String) -> some View {
@@ -2882,11 +2870,11 @@ struct WordDetailView: View {
 
     private func tiles(_ words: [String], kind: Relation, writing: Bool = false) -> some View {
         let byText = saved(in: language(of: kind)), tone = style == .pile ? WordTone.plain : Self.tone(of: kind)
-        return FlowLayout(spacing: CardPose.tileGap, lineSpacing: CardPose.tileGap) {
+        return Group {
             ForEach(words, id: \.self) { w in
                 let target = byText[w.lowercased()], typed = writer.wrote.contains(w)
                 WordTile(text: w.capitalizedFirst, tone: tone,
-                         standing: adding.contains(w) ? .adding : target == nil ? .new : .saved, fresh: typed) {
+                         standing: adding.contains(w) ? .adding : target == nil ? .new : .saved, fresh: typed, pile: pileTrack) {
                     add(w, to: kind)
                 } onFolded: {
                     folded.insert(w)

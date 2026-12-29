@@ -6,6 +6,7 @@ struct WordTile: View {
     let text: String
     let tone: WordTone
     let standing: Standing
+    let pile: PileTrack?
     let onAdd: () -> Void
     let onFolded: () -> Void
     let onTap: () -> Void
@@ -20,8 +21,9 @@ struct WordTile: View {
     @State private var pressStart = Date.distantPast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let height: CGFloat = 40
-    static let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
+    nonisolated static let height: CGFloat = 40
+    nonisolated static let corner: CGFloat = 13
+    static let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
     static let textSize: CGFloat = 15
     private static let reach: CGFloat = 4
     private static let hold = 1.0
@@ -30,11 +32,12 @@ struct WordTile: View {
     static let pad: CGFloat = 12
     static let plusRoom: CGFloat = 31
 
-    init(text: String, tone: WordTone, standing: Standing, fresh: Bool = false, onAdd: @escaping () -> Void,
+    init(text: String, tone: WordTone, standing: Standing, fresh: Bool = false, pile: PileTrack? = nil, onAdd: @escaping () -> Void,
          onFolded: @escaping () -> Void, onTap: @escaping () -> Void) {
         self.text = text
         self.tone = tone
         self.standing = standing
+        self.pile = pile
         self.onAdd = onAdd
         self.onFolded = onFolded
         self.onTap = onTap
@@ -48,30 +51,34 @@ struct WordTile: View {
     var body: some View {
         let lead = roomy ? Self.plusRoom : Self.pad
         let label = min(Self.measure(text), WordCards.tileRoom - lead - Self.pad)
-        Face(text: text, tone: tone, label: label, lead: lead, width: lead + label + Self.pad, roomy: roomy, calm: reduceMotion,
-             fill: fill, kept: kept, fresh: fresh)
-            .contentShape(Rectangle().inset(by: -Self.reach))
-            .scaleEffect(pressing ? 0.97 : 1)
-            .animation(.spring(duration: pressing ? 0.12 : 0.2, bounce: 0), value: pressing)
-            .onTapGesture {
-                guard standing != .adding, Date.now.timeIntervalSince(pressStart) < Self.tapLimit else { return }
-                onTap()
-            }
-            .onLongPressGesture(minimumDuration: Self.hold, maximumDistance: 12) {
-                if open { complete() }
-            } onPressingChanged: { press($0) }
-            .onChange(of: standing) { was, now in changed(was, now) }
-            .onAppear { withAnimation(.strongEaseOut(0.2)) { fresh = 0 } }
-            .onDisappear {
-                holdStart?.cancel()
-                if pressing { FillHaptics.shared.stop() }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(standing == .new ? "\(text), not added" : text)
-            .accessibilityHint(standing == .new ? "Hold to add to your words" : "Opens \(text)")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { if standing != .adding { onTap() } }
-            .accessibilityActions { if open { Button("Add to your words") { complete() } } }
+        let small = pile == nil ? nil : PilePill.label(text)
+        PileGrow(track: pile) { grown in
+            Face(text: text, tone: tone, label: label, lead: lead, width: lead + label + Self.pad, roomy: roomy, calm: reduceMotion,
+                 small: small ?? label, grown: grown, pairs: small != nil, fill: fill, kept: kept, fresh: fresh)
+        }
+        .layoutValue(key: TileFit.self, value: pile == nil ? nil : PilePill.fit(text))
+        .contentShape(Rectangle().inset(by: -Self.reach))
+        .scaleEffect(pressing ? 0.97 : 1)
+        .animation(.spring(duration: pressing ? 0.12 : 0.2, bounce: 0), value: pressing)
+        .onTapGesture {
+            guard standing != .adding, Date.now.timeIntervalSince(pressStart) < Self.tapLimit else { return }
+            onTap()
+        }
+        .onLongPressGesture(minimumDuration: Self.hold, maximumDistance: 12) {
+            if open { complete() }
+        } onPressingChanged: { press($0) }
+        .onChange(of: standing) { was, now in changed(was, now) }
+        .onAppear { withAnimation(.strongEaseOut(0.2)) { fresh = 0 } }
+        .onDisappear {
+            holdStart?.cancel()
+            if pressing { FillHaptics.shared.stop() }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(standing == .new ? "\(text), not added" : text)
+        .accessibilityHint(standing == .new ? "Hold to add to your words" : "Opens \(text)")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { if standing != .adding { onTap() } }
+        .accessibilityActions { if open { Button("Add to your words") { complete() } } }
     }
 
     private func press(_ down: Bool) {
@@ -146,6 +153,9 @@ struct WordTile: View {
         let width: CGFloat
         let roomy: Bool
         let calm: Bool
+        let small: CGFloat
+        let grown: CGFloat
+        let pairs: Bool
         var fill: CGFloat
         var kept: CGFloat
         var fresh: CGFloat
@@ -164,7 +174,7 @@ struct WordTile: View {
                 tone.dim
                 tone.deep.opacity(kept)
                 if roomy { tone.filling(kept).frame(width: max(0, width * fill)) }
-                content(tone.ink(full ? 1 : kept, fresh: fresh))
+                content(tone.ink(full ? 1 : kept * grown, fresh: fresh))
                 if running {
                     content(tone.ink(1))
                         .mask(alignment: .leading) {
@@ -176,25 +186,37 @@ struct WordTile: View {
                         }
                 }
             }
-            .frame(width: width, height: WordTile.height, alignment: .leading)
-            .clipShape(WordTile.shape)
+            .frame(width: OpeningCurve.mix(small + 2 * PilePill.pad, width, grown),
+                   height: OpeningCurve.mix(PilePill.height, WordTile.height, grown), alignment: .leading)
+            .clipShape(RoundedRectangle(cornerRadius: OpeningCurve.mix(PilePill.corner, WordTile.corner, grown), style: .continuous))
+            .frame(width: width, height: WordTile.height, alignment: .topLeading)
         }
 
         private func content(_ ink: Color) -> some View {
-            ZStack(alignment: .leading) {
+            let plus = OpeningCurve.smooth(grown, 0.4, 0.9), wide = OpeningCurve.mix(small, label, grown)
+            return ZStack(alignment: .leading) {
                 if roomy {
                     TilePlus()
-                        .scaleEffect(calm ? 1 : OpeningCurve.mix(1, 0.4, kept))
+                        .scaleEffect(calm ? 1 : OpeningCurve.mix(1, 0.4, max(kept, 1 - plus)))
                         .blur(radius: calm || kept < 0.01 ? 0 : 2 * kept)
-                        .opacity(1 - kept)
+                        .opacity((1 - kept) * plus)
                         .offset(x: TilePlus.lead)
                 }
-                Text(text)
-                    .font(.system(size: WordTile.textSize, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(width: label, alignment: .leading)
-                    .offset(x: roomy ? lead - (lead - WordTile.pad) / 2 * kept : lead)
+                ZStack(alignment: .leading) {
+                    Text(text)
+                        .font(.system(size: WordTile.textSize, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: label, alignment: .leading)
+                        .scaleEffect(wide / label, anchor: .leading)
+                        .opacity(grown < 0.5 ? 0 : 1)
+                    if pairs {
+                        PilePill.Word(text: text, label: small)
+                            .scaleEffect(wide / small, anchor: .leading)
+                            .opacity(grown < 0.5 ? 1 : 0)
+                    }
+                }
+                .offset(x: OpeningCurve.mix(PilePill.pad, roomy ? lead - (lead - WordTile.pad) / 2 * kept : lead, grown))
             }
             .foregroundStyle(ink)
         }
@@ -212,13 +234,14 @@ struct TilePlus: View {
 }
 
 struct TileSkeleton: View {
-    var height = WordTile.height
+    var grown: CGFloat = 1
     private let widths: [CGFloat] = [76, 90, 66]
 
     var body: some View {
-        HStack(spacing: 8) {
+        let shape = RoundedRectangle(cornerRadius: OpeningCurve.mix(PilePill.corner, WordTile.corner, grown), style: .continuous)
+        HStack(spacing: OpeningCurve.mix(PilePill.gap, CardPose.tileGap, grown)) {
             ForEach(widths.indices, id: \.self) { i in
-                WordTile.shape.fill(Theme.tile).frame(width: widths[i], height: height)
+                shape.fill(Theme.tile).frame(width: widths[i], height: OpeningCurve.mix(PilePill.height, WordTile.height, grown))
             }
         }
         .accessibilityElement(children: .ignore)

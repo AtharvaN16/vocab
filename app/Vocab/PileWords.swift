@@ -1,68 +1,124 @@
 import SwiftUI
 
-struct PileSwap<Words: View, Tiles: View>: View {
+struct PileGrow<Content: View>: View {
     let track: PileTrack?
-    let index: Int
-    @ViewBuilder let words: Words
+    @ViewBuilder let content: (CGFloat) -> Content
+    @Environment(\.pileCopy) private var copy
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var grown: CGFloat {
+        guard let track, !copy else { return copy ? 0 : 1 }
+        return reduceMotion ? 1 : PilePose.grown(track.lift.value)
+    }
+
+    var body: some View { content(grown) }
+}
+
+struct PileTiles<Tiles: View>: View {
+    let track: PileTrack?
+    let words: [String]
     @ViewBuilder let tiles: Tiles
     @Environment(\.pileCopy) private var copy
 
     var body: some View {
-        if let track, copy {
-            line(track)
-        } else if let track {
-            tiles
-                .modifier(PileSwapPose(track: track, index: index, share: PilePose.tiles))
-                .overlay(alignment: .topLeading) {
-                    line(track)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .modifier(PileSwapPose(track: track, index: index, share: PilePose.words))
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+        if track != nil, copy {
+            TileFlow(grown: 0, copy: true) { ForEach(words, id: \.self) { PilePill(text: $0.capitalizedFirst) } }
         } else {
-            tiles
+            PileGrow(track: track) { grown in TileFlow(grown: grown) { tiles } }
         }
-    }
-
-    private func line(_ track: PileTrack) -> some View { words.frame(width: WordCards.readingWidth, alignment: .leading) }
-}
-
-private struct PileSwapPose: ViewModifier {
-    let track: PileTrack
-    let index: Int
-    let share: (CGFloat) -> CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        let shown = share(reduceMotion ? 1 : track.lift.value), blurs = track.cards.section == index && shown < 0.99 && shown > 0.01
-        content
-            .blur(radius: blurs ? 6 * (1 - shown) : 0)
-            .opacity(shown)
     }
 }
 
-struct PileWords: View {
-    let words: [String]
+nonisolated struct TileFit: Equatable, LayoutValueKey {
+    let small: CGFloat
+    let new: CGFloat
 
-    private static let longest = 18
+    static let defaultValue: TileFit? = nil
 
-    private var line: String {
-        words.enumerated().map { i, word in
-            let text = i == 0 ? word.capitalizedFirst : word
-            return text.count > Self.longest ? text.softHyphenated : text
+    static func places(_ widths: [CGFloat], on lines: [Int], tall: CGFloat, gap: CGFloat) -> [CGPoint] {
+        var x: CGFloat = 0
+        return widths.indices.map { i in
+            if i > 0, lines[i] != lines[i - 1] { x = 0 }
+            defer { x += widths[i] + gap }
+            return CGPoint(x: x, y: CGFloat(lines[i]) * (tall + gap))
         }
-        .joined(separator: ", ")
     }
+
+    static func small(_ widths: [CGFloat], on lines: [Int]) -> [CGPoint] { places(widths, on: lines, tall: PilePill.height, gap: PilePill.gap) }
+
+    static func open(_ widths: [CGFloat], on lines: [Int]) -> [CGPoint] { places(widths, on: lines, tall: WordTile.height, gap: CardPose.tileGap) }
+}
+
+struct TileFlow: Layout {
+    let grown: CGFloat
+    var copy = false
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let widths = Self.widths(subviews), room = proposal.width ?? .infinity, lines = Self.lines(subviews, widths, in: room)
+        let places = copy ? TileFit.small(widths, on: lines) : TileFit.open(widths, on: lines)
+        let fills = room.isFinite && subviews.contains { $0[TileFit.self] != nil }
+        return CGSize(width: fills ? room : zip(places, widths).map { $0.x + $1 }.max() ?? 0,
+                      height: places.last.map { $0.y + (copy ? PilePill.height : WordTile.height) } ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let widths = Self.widths(subviews), lines = Self.lines(subviews, widths, in: bounds.width)
+        let open = TileFit.open(widths, on: lines)
+        let small = grown < 1 ? TileFit.small(zip(subviews, widths).map { $0[TileFit.self]?.small ?? $1 }, on: lines) : open
+        for (i, tile) in subviews.enumerated() {
+            tile.place(at: CGPoint(x: bounds.minX + OpeningCurve.mix(small[i].x, open[i].x, grown),
+                                   y: bounds.minY + OpeningCurve.mix(small[i].y, open[i].y, grown)), proposal: .unspecified)
+        }
+    }
+
+    private static func widths(_ subviews: Subviews) -> [CGFloat] { subviews.map { $0.sizeThatFits(.unspecified).width } }
+
+    private static func lines(_ subviews: Subviews, _ widths: [CGFloat], in room: CGFloat) -> [Int] {
+        CardPose.lines(zip(subviews, widths).map { $0[TileFit.self]?.new ?? $1 }, in: room)
+    }
+}
+
+struct PilePill: View {
+    let text: String
+
+    nonisolated static let height: CGFloat = 32
+    nonisolated static let corner: CGFloat = 10.5
+    nonisolated static let pad: CGFloat = 11
+    nonisolated static let gap: CGFloat = 7
+    nonisolated static let room: CGFloat = 281
+    private static let textSize: CGFloat = 19
+    private static let font = UIFont.systemFont(ofSize: textSize, weight: .semibold)
 
     var body: some View {
-        Text(verbatim: line)
-            .foregroundStyle(Theme.grey(PileInk.quiet))
-            .font(Theme.sheetOriginFont)
-            .tracking(Theme.definitionTracking)
-            .lineSpacing(Theme.sheetOriginSpacing)
-            .fixedSize(horizontal: false, vertical: true)
+        let label = Self.label(text)
+        Word(text: text, label: label)
+            .foregroundStyle(WordTone.plain.ink(0))
+            .offset(x: Self.pad)
+            .frame(width: label + 2 * Self.pad, height: Self.height, alignment: .leading)
+            .background(WordTone.plain.dim)
+            .clipShape(RoundedRectangle(cornerRadius: Self.corner, style: .continuous))
+            .layoutValue(key: TileFit.self, value: Self.fit(text))
     }
+
+    struct Word: View {
+        let text: String
+        let label: CGFloat
+
+        var body: some View {
+            Text(verbatim: text)
+                .font(.system(size: PilePill.textSize, weight: .semibold))
+                .tracking(Theme.definitionTracking)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: label, alignment: .leading)
+        }
+    }
+
+    static func label(_ text: String) -> CGFloat {
+        min(ceil((text as NSString).size(withAttributes: [.font: font, .kern: Theme.definitionTracking]).width) + 1, room - 2 * pad)
+    }
+
+    static func fit(_ text: String) -> TileFit { TileFit(small: label(text) + 2 * pad, new: WordTile.newWidth(text)) }
 }
 
 struct RootsPlace: ViewModifier {

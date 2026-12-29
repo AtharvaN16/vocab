@@ -133,9 +133,7 @@ nonisolated struct PilePose: Equatable {
 
     static func early(_ p: CGFloat) -> CGFloat { 1 - (1 - p) * (1 - p) }
 
-    static func words(_ p: CGFloat) -> CGFloat { 1 - OpeningCurve.smooth(p, 0, 0.42) }
-
-    static func tiles(_ p: CGFloat) -> CGFloat { OpeningCurve.smooth(p, 0.34, 0.84) }
+    static func grown(_ p: CGFloat) -> CGFloat { OpeningCurve.smooth(p, 0, 1 - PileTrack.hint) }
 
     static func foot(_ index: Int, chosen: Int, lift p: CGFloat) -> CGFloat {
         OpeningCurve.smooth(p, index == chosen ? 0.4 : 0.7, 0.96)

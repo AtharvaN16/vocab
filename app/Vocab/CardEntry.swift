@@ -14,7 +14,7 @@ struct CardPose: Equatable {
     static let head: CGFloat = 24
     static let between: CGFloat = 28
     static let tail: CGFloat = 26
-    static let tileGap: CGFloat = 8
+    nonisolated static let tileGap: CGFloat = 8
 
     static func group(rows: Int, gap: CGFloat = labelGap) -> CGFloat {
         label + gap + CGFloat(rows) * (WordTile.height + tileGap) - tileGap
@@ -42,18 +42,19 @@ struct CardPose: Equatable {
                         above: above, below: whole - height - above)
     }
 
-    static func rows(_ widths: [CGFloat], in room: CGFloat) -> Int {
-        var count = 0, x: CGFloat = 0
-        for width in widths {
-            if count > 0, x + tileGap + width <= room {
-                x += tileGap + width
-            } else {
-                count += 1
-                x = width
+    nonisolated static func lines(_ widths: [CGFloat], in room: CGFloat) -> [Int] {
+        var line = 0, x: CGFloat = 0
+        return widths.enumerated().map { i, width in
+            if i > 0, x + width > room {
+                x = 0
+                line += 1
             }
+            x += width + tileGap
+            return line
         }
-        return count
     }
+
+    static func rows(_ widths: [CGFloat], in room: CGFloat) -> Int { lines(widths, in: room).last.map { $0 + 1 } ?? 0 }
 }
 
 nonisolated struct FirstLetter {

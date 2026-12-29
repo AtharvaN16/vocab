@@ -62,4 +62,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0055 | [Word page: AI failures and the origin trail](0055-ai-failures-and-origin-trail.md) | 9 |
 | 0056 | [The round keys at the top are transparent white](0056-clear-top-keys.md) | 6 |
 | 0057 | [Word page: the next and the previous card wait at the edges](0057-pile-neighbours.md) | 13 |
-| 0058 | [Word page: plain words in the pile, tiles on the open card](0058-plain-words-in-the-pile.md) | 12 |
+| 0058 | [Word page: small pills in the pile, tiles on the open card](0058-plain-words-in-the-pile.md) | 12 |

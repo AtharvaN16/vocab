@@ -11,18 +11,41 @@ import Testing
         return track
     }
 
-    @Test func wordsAndTilesAreNeverBothClear() {
-        #expect(PilePose.words(0) == 1 && PilePose.tiles(0) == 0)
-        #expect(PilePose.words(1) == 0 && PilePose.tiles(1) == 1)
-        for step in 0...100 {
+    @Test func pillsGrowWithTheCard() {
+        #expect(PilePose.grown(0) == 0 && PilePose.grown(1) == 1)
+        for step in 1...100 {
             let p = CGFloat(step) / 100
-            #expect(min(PilePose.words(p), PilePose.tiles(p)) < 0.1)
+            #expect(PilePose.grown(p) >= PilePose.grown(p - 0.01))
         }
     }
 
     @Test func aHeldCardKeepsItsTiles() {
-        #expect(PilePose.tiles(1 - PileTrack.hint) == 1)
-        #expect(PilePose.words(1 - PileTrack.hint) == 0)
+        #expect(PilePose.grown(1 - PileTrack.hint) == 1)
+    }
+
+    @Test func aWordStaysInItsRowWhenTheCardOpens() {
+        let words = ["Gentle", "Kindly", "Loving", "Warm", "Benign", "Soft", "Caring", "Humane"].map(PilePill.fit)
+        let lines = CardPose.lines(words.map(\.new), in: WordCards.tileRoom)
+        #expect(lines == [0, 0, 1, 1, 2, 2, 2, 3])
+        let small = TileFit.small(words.map(\.small), on: lines), open = TileFit.open(words.map(\.new), on: lines)
+        #expect(small.map(\.y) == lines.map { CGFloat($0) * 39 } && open.map(\.y) == lines.map { CGFloat($0) * 48 })
+        #expect(small.map { $0.x == 0 } == open.map { $0.x == 0 })
+    }
+
+    @Test(arguments: [1, 1.2, 1.4]) func aFullRowOfPillsFitsOnTheSmallCard(size: CGFloat) {
+        let texts = ["Hopeful", "Buoyant", "Optimistic", "Assured", "Ruddy", "Florid", "Confident", "Consanguinity", "Beating around the bush", "Wan"]
+        for first in texts {
+            for second in texts {
+                let pair = [first, second].map(PilePill.fit)
+                guard CardPose.lines(pair.map(\.new), in: WordCards.tileRoom * size) == [0, 0] else { continue }
+                #expect(pair[0].small + PilePill.gap + pair[1].small <= WordCards.tileRoom * size)
+            }
+        }
+    }
+
+    @Test func aVeryLongWordStaysOnTheCard() {
+        #expect(PilePill.label("pneumonoultramicroscopicsilicovolcanoconiosis") + 2 * PilePill.pad == PilePill.room)
+        #expect(PilePill.label("wan") < 50)
     }
 
     @Test func aTapLiftsOnceAndLandsOnce() {
