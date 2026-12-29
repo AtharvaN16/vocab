@@ -2,7 +2,7 @@
 
 - Status: Accepted, the feel on the phone is not judged yet
 - Date: 2026-12-26
-- Code: `WordPile.swift` (`WordPile`, `PileCopy`, `PileFront`, `PileDeal`, `PileTitle`, `PileInk`, `PileFade`, `LampPose`), `PileExamples.swift`, `PileTrack.swift` (`PilePlan`, `PilePose`, `PileTrack`), `PageOpening.Landing`, `WordDetailView.cardPile`, `pileCards`, `pileIndex`, `WordTone.plain`, `GenerateLight.apart`, `CardPose.alone`, `WordPageStyle.pile`
+- Code: `WordPile.swift` (`WordPile`, `PileCopy`, `PileFront`, `PileDeal`, `PileTitle`, `PileInk`, `PileVeil`, `LampPose`), `PileExamples.swift`, `PileTrack.swift` (`PilePlan`, `PilePose`, `PileTrack`), `PageOpening.Landing`, `WordDetailView.cardPile`, `pileCards`, `pileIndex`, `WordTone.plain`, `GenerateLight.apart`, `CardPose.alone`, `WordPageStyle.pile`
 
 ## Context
 
@@ -22,7 +22,7 @@ The user showed a reference of leaning cards and liked the grey pile in the mock
 - **The title is part of the card and scales with it,** 20 pt on the open card and about 15 pt in the pile. First it was kept at one size on the glass (`PileLabel`, removed 2026-12-27), so it shrank and slid against the text while the card grew, and the user saw it wander.
 - **The label is brighter than the text, in the pile and on the open card** (`PileInk`, 0.74 and 0.56, 2026-12-28). The text can be long and would draw the eye away from the label. For a day the two changed places while a card opened; the user wants the same ink in both. It covers definitions, translations and the origin text. Word tiles, "1 of 3" and the motif keep their ink, and the older word pages keep theirs.
 - **The word, the speaker and the pronunciation stay as they are.** The pile fades out under them.
-- **The pronunciation line has its own room (2026-12-27).** The first card starts 28 pt under the line (`PilePlan.top`; before, 4 pt), and a card that scrolls up is gone before it reaches the line (`PileFade`: 30 pt soft, ends at the line). With the old fade the card's text ran through the pronunciation. The room is there even when the line is not shown, so nothing moves when it arrives.
+- **The pronunciation line has its own room (2026-12-27).** The first card starts 28 pt under the line (`PilePlan.top`; before, 4 pt), and a card that scrolls up is gone before it reaches the line (30 pt soft, ends at the line; since [0053](0053-pile-long-fade.md) a long fade that ends 10 pt below it). With the old fade the card's text ran through the pronunciation. The room is there even when the line is not shown, so nothing moves when it arrives.
 
 ### Opening a card
 

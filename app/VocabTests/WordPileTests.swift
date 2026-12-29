@@ -63,6 +63,41 @@ import Testing
         #expect(plan.follow(0, from: plan.reach) == 0)
     }
 
+    @Test func aCardThatWasSwipedToGoesBackBelowTheFade() {
+        func top(_ i: Int) -> CGFloat { plan.rest(i).middle.y - 470 * PilePlan.small / 2 }
+        for i in plan.texts.indices {
+            for scroll in stride(from: CGFloat(0), through: plan.reach, by: 7) {
+                let after = plan.follow(i, from: scroll) ?? scroll
+                #expect(top(i) - after >= PileEdge.clear || after == 0)
+            }
+        }
+    }
+
+    @Test func theFadeUnderTheWordIsShortAtRestAndLongInAScroll() {
+        let start = PileEdge.calm - PileEdge.line
+        #expect(start + PileEdge.soft(hidden: 0, lift: 0) <= PilePlan.top)
+        #expect(PileEdge.soft(hidden: -40, lift: 0) == PileEdge.near)
+        #expect(PileEdge.soft(hidden: PileEdge.grown, lift: 0) == PileEdge.far)
+        #expect(PileEdge.soft(hidden: 900, lift: 0) == PileEdge.far)
+        let steps = stride(from: CGFloat(0), through: PileEdge.grown, by: 5).map { PileEdge.soft(hidden: $0, lift: 0) }
+        #expect(zip(steps, steps.dropFirst()).allSatisfy { $0 < $1 && $1 - $0 < 8 })
+    }
+
+    @Test func theFadeUnderTheWordNeverCoversAnOpenCard() {
+        let start = PileEdge.calm - PileEdge.line
+        #expect(start + PileEdge.soft(hidden: 400, lift: 1) <= PilePlan.drop)
+        #expect(PileEdge.soft(hidden: 400, lift: 1 - PileTrack.hint) == PileEdge.near)
+    }
+
+    @Test(arguments: [CGFloat(0), 34]) func theFadeAtTheBottomLeavesTheLastCardAndTheOpenCardClear(under: CGFloat) {
+        let bar = PileEdge.bar(under: under), near = PileEdge.foot(under: under) - bar, last = plan.rest(5), half = plan.box.width * PilePlan.small / 2
+        let edge = last.middle.y + 470 * PilePlan.small / 2 - plan.reach + half * sin(abs(last.lean) * .pi / 180)
+        let bottom = plan.page.height + under - bar
+        #expect(bottom - PileEdge.soft(near: near, hidden: 0, lift: 0) >= edge - 2)
+        #expect(bottom - PileEdge.soft(near: near, hidden: 400, lift: 1) >= plan.open.y + plan.box.height / 2)
+        #expect(PileEdge.soft(near: near, hidden: 400, lift: 0) == PileEdge.far)
+    }
+
     @Test func aPulledCardGoesBackAndAShortPullDoesNot() {
         let track = PileTrack(cards: CardTrack())
         track.cards.fit(count: 6, pages: 0)

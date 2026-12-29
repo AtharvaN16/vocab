@@ -5,10 +5,10 @@ enum EasedFade {
         pow((1 - t) * (1 - t) * (1 + 2 * t), 1.6)
     }
 
-    static func stops(_ opacity: (Double) -> Double) -> [Gradient.Stop] {
+    static func stops(of color: Color = .black, _ opacity: (Double) -> Double) -> [Gradient.Stop] {
         (0...16).map { i in
             let u = Double(i) / 16
-            return .init(color: .black.opacity(opacity(u)), location: u)
+            return .init(color: color.opacity(opacity(u)), location: u)
         }
     }
 

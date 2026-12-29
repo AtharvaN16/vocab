@@ -36,9 +36,27 @@ nonisolated struct PilePlan: Equatable {
 
     func follow(_ index: Int, from scroll: CGFloat) -> CGFloat? {
         let top = top(of: index)
-        guard top - scroll < -24 || top - scroll > 300 else { return nil }
-        return min(max(0, top - 110), reach)
+        guard top - scroll < PileEdge.clear || top - scroll > 300 else { return nil }
+        let goal = min(max(0, top - 110), reach)
+        return goal == scroll ? nil : goal
     }
+}
+
+nonisolated enum PileEdge {
+    static let line: CGFloat = 28
+    static let calm: CGFloat = 10
+    static let near: CGFloat = 20
+    static let far: CGFloat = 130
+    static let grown: CGFloat = 110
+    static let clear: CGFloat = 60
+
+    static func soft(near: CGFloat = near, hidden: CGFloat, lift: CGFloat) -> CGFloat {
+        OpeningCurve.mix(near, far, OpeningCurve.smooth(hidden, 0, grown) * (1 - OpeningCurve.smooth(lift, 0, 0.7)))
+    }
+
+    static func bar(under: CGFloat) -> CGFloat { (under * 0.6).rounded() }
+
+    static func foot(under: CGFloat) -> CGFloat { max(near, under + PilePlan.foot - 6) }
 }
 
 nonisolated struct PileMove: Equatable {

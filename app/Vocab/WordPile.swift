@@ -61,6 +61,7 @@ struct WordPile: View {
                              height: max(1, geo.size.height - WordCards.gap - WordCards.tabHeight - WordCards.foot))
             let plan = PilePlan(page: geo.size, box: box, texts: cards.indices.map { track.texts[$0] ?? 0 })
             let above = geo.frame(in: .global).minY, screen = KeyWindow.metrics.size.height
+            let under = max(0, screen - above - geo.size.height), bar = PileEdge.bar(under: under)
             ZStack(alignment: .topLeading) {
                 places(plan)
                 Color.clear
@@ -78,13 +79,13 @@ struct WordPile: View {
                         .offset(y: -above)
                 }
                 pile(plan, above: above, screen: screen)
-                PileFade(solid: max(0, above - PileFade.head), soft: PileFade.soft)
+                PileVeil(track: track, near: PileEdge.near, solid: max(0, above - PileEdge.line + PileEdge.calm))
                     .offset(y: -above)
                     .opacity(pose == nil ? 1 : 0)
                     .modifier(OpeningKeyFades(opening: opening))
-                PileFade(solid: 0, soft: PileFade.foot)
+                PileVeil(track: track, near: PileEdge.foot(under: under) - bar, solid: bar, reach: plan.reach)
                     .scaleEffect(y: -1)
-                    .offset(y: screen - above - PileFade.foot)
+                    .offset(y: screen - above - PileEdge.far - bar)
                     .modifier(LampRoom(track: track, light: light))
                     .opacity(pose == nil ? 1 : 0)
                     .modifier(OpeningKeyFades(opening: opening))
@@ -590,25 +591,34 @@ private struct LampRoom: ViewModifier {
     }
 }
 
-private struct PileFade: View {
-    let solid: CGFloat
-    let soft: CGFloat
+private struct PileVeil: View {
+    let track: PileTrack
+    let near: CGFloat
+    var solid: CGFloat = 0
+    var reach: CGFloat? = nil
 
-    static let head: CGFloat = 28
-    static let soft: CGFloat = 30
-    static let foot: CGFloat = 90
+    private static let stops = EasedFade.stops(of: Theme.grey(Theme.tabPageGrey)) { EasedFade.veil($0) }
 
     var body: some View {
         VStack(spacing: 0) {
             Theme.grey(Theme.tabPageGrey).frame(height: solid)
-            LinearGradient(stops: (0...10).map { k in
-                let t = CGFloat(k) / 10
-                return Gradient.Stop(color: Theme.grey(Theme.tabPageGrey).opacity(1 - OpeningCurve.smooth(t, 0, 1)), location: t)
-            }, startPoint: .top, endPoint: .bottom)
-            .frame(height: soft)
+            LinearGradient(stops: Self.stops, startPoint: .top, endPoint: .bottom)
+                .frame(height: PileEdge.far)
+                .modifier(VeilGrows(track: track, near: near, reach: reach))
         }
         .frame(maxWidth: .infinity)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+private struct VeilGrows: ViewModifier {
+    let track: PileTrack
+    let near: CGFloat
+    let reach: CGFloat?
+
+    func body(content: Content) -> some View {
+        let scroll = track.scroll.value, hidden = reach.map { $0 - scroll } ?? scroll
+        content.scaleEffect(y: PileEdge.soft(near: near, hidden: hidden, lift: track.lift.value) / PileEdge.far, anchor: .top)
     }
 }

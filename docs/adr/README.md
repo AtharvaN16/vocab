@@ -58,3 +58,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0050 | [Search: a missing word can be looked up](0050-word-not-found.md) | 12 |
 | 0051 | [Word page: an open card goes back under its neighbours](0051-pile-way-back.md) | 11 |
 | 0052 | [Word page: the other cards make room for the open card](0052-pile-make-room.md) | 9 |
+| 0053 | [Word page: a long fade under the word and at the bottom](0053-pile-long-fade.md) | 8 |
