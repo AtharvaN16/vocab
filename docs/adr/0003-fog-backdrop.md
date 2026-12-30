@@ -22,7 +22,8 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 - **The page blur is the system's backdrop blur, not `.blur` on the page (2026-12-29).** `PageBlur` is a layer between the page and the fog. `.blur(radius:)` makes the phone flatten the whole page and blur it at full size on every frame, also while a list scrolls inside an open sheet. A `UIVisualEffectView` blurs what is already on the screen, and it always shows the page as it is now. (`PageBlur`, `Fogged.body`)
 - **The strength is a held animation from no effect to `UIBlurEffect(style: .dark)`.** The system has no radius setting, so a paused `UIViewPropertyAnimator` holds it at radius / 20: 40% for the fog's 8pt. At seven steps of the fog on the deck it is on average 0.3 to 1.8 of 255 grey levels from the old blur. The `.dark` tint is part of that match, so another style needs a new comparison. (`BlurPaneView.fullRadius`)
 - **The held animation starts again when the app comes back and when the view enters a window.** The system can drop a paused animation in the background, and then the effect jumps to full strength. (`BlurPaneView.start`)
-- **At radius 0 there is no blur view.** `PageBlur` removes it, with no transition of its own, so the page at rest costs what it did before. (`PageBlur.body`)
+- **UIKit animations are switched on while the held animation starts (2026-12-30).** SwiftUI adds the blur view with animations off. The held animation was then never made: the blur ran at the system's full 20pt, ignored every later radius, and on close it stayed until the end and vanished in one frame. The strength comparison of 2026-12-29 used a fixed fog with no animation, so it did not show this. (`BlurPaneView.hold`)
+- **Under a radius of 0.15pt there is no blur view.** `PageBlur` removes it, with no transition of its own, so the page at rest costs what it did before. It leaves a little before 0 because the system draws the page at just under full size for any radius, and that kept the page soft for about 0.05 s longer than the old blur at the end of a close. (`PageBlur.least`)
 - **With Reduce Transparency on, the old `.blur` stays.** The system then replaces its own blur with a solid fill. `-fogRealBlur` also brings the old blur back, for a comparison in the same build. (`Fogged.body`, `PageBlur.wanted`)
 - **A stored picture of the page was tried and rejected.** `drawHierarchy` takes about 50 ms on an iPhone 11 Pro at any size, so a sheet would open late. `snapshotView` takes about 7 ms but only copies the whole screen, so the picture cannot be renewed under an open sheet and goes out of date when the page changes. It was also slower than the system blur (see Measured).
 - **A page-coloured background fills behind the blurred page.** A blurred view only draws its own frame, so what the page painted past it (its background under the status bar and home indicator) would show the black window. `Fogged` puts `Theme.page.ignoresSafeArea()` behind it. (`Fogged.body`)
@@ -44,7 +45,18 @@ Recovered from source comments deleted under [ADR 0001](0001-no-comments-in-sour
 
 ## Measured
 
-The menu sheet on the deck, iPhone 11 Pro, optimized build, one recording on 2026-12-29 with three opens and closes for each kind. A frame has 16.7 ms.
+The word list, iPhone 11 Pro, optimized build, one recording of each kind on 2026-12-30, after the held animation was fixed and before the 0.15pt limit. A frame has 16.7 ms.
+
+| | `.blur` | System blur |
+| --- | --- | --- |
+| Graphics work per frame, average | 11.9 ms | 6.2 ms |
+| Graphics work per frame, slowest 5% start at | 30.3 ms | 13.1 ms |
+| Frames over 16.7 ms | 62 of 363 | 3 of 330 |
+| Late frames | 11 | 2 |
+
+Filmed on the same day: on close the brightness of the card's title follows the old blur frame by frame, for the word list and the Study list.
+
+The menu sheet on the deck, iPhone 11 Pro, optimized build, one recording on 2026-12-29 with three opens and closes for each kind. The system blur probably ran at full strength in this recording, so its column is not the cost of the blur we ship.
 
 | | `.blur` | System blur | Stored picture | No blur |
 | --- | --- | --- | --- | --- |
@@ -55,7 +67,7 @@ The menu sheet on the deck, iPhone 11 Pro, optimized build, one recording on 202
 
 The late frames that are left also happen with no blur. They come from the app's own work when a sheet opens.
 
-Not measured with the system blur: scrolling inside an open sheet, the word page, and 120 Hz. Not compared yet: the look over a page with strong colours, and a sheet that is open while the app goes to the background and comes back.
+Not measured with the fixed system blur: the menu sheet, scrolling inside an open sheet, the word page, and 120 Hz. Not compared yet: the look over a page with strong colours, and a sheet that is open while the app goes to the background and comes back.
 
 ## Consequences
 

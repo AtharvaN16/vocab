@@ -29,11 +29,59 @@ struct BackdropTests {
         #expect(BlurPaneView.share(100) == 1)
     }
 
+    @Test func theBlurViewLeavesBeforeTheLastTrace() {
+        #expect(PageBlur.shows(Backdrop.blur))
+        #expect(PageBlur.shows(PageBlur.least))
+        #expect(!PageBlur.shows(PageBlur.least / 2))
+        #expect(!PageBlur.shows(0))
+    }
+
     @Test func aPaneOutsideAWindowDoesNotBlur() {
         let pane = BlurPaneView()
         pane.radius = Backdrop.blur
         #expect(!pane.isBlurring)
         #expect(pane.effect == nil)
         pane.rest()
+    }
+
+    @Test func theBlurIsHeldAtItsStrength() {
+        #expect(Self.held { $0.hold() })
+    }
+
+    @Test func theBlurIsHeldWhenAnimationsAreOff() {
+        #expect(Self.held { pane in UIView.performWithoutAnimation { pane.hold() } })
+    }
+
+    @Test func theBlurIsHeldWhenLayerActionsAreOff() {
+        #expect(Self.held { pane in
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            pane.hold()
+            CATransaction.commit()
+        })
+    }
+
+    @Test func holdingLeavesTheAnimationSwitchAlone() {
+        let pane = BlurPaneView()
+        UIView.performWithoutAnimation {
+            pane.hold()
+            #expect(!UIView.areAnimationsEnabled)
+        }
+        #expect(UIView.areAnimationsEnabled)
+        pane.rest()
+    }
+
+    private static func held(_ hold: (BlurPaneView) -> Void) -> Bool {
+        let pane = BlurPaneView()
+        pane.frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+        pane.radius = Backdrop.blur
+        hold(pane)
+        let held = animates(pane.layer)
+        pane.rest()
+        return held
+    }
+
+    private static func animates(_ layer: CALayer) -> Bool {
+        layer.animationKeys()?.isEmpty == false || (layer.sublayers ?? []).contains(where: animates)
     }
 }
