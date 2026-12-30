@@ -66,6 +66,7 @@ enum Theme {
     static let quizAnswer = grey(0.96)
 
     nonisolated static let aiGlowHex: (hi: UInt32, mid: UInt32, low: UInt32) = (0xE0DBF0, 0xA89ACC, 0x8677B4)
+    nonisolated static let aiDeepHex: UInt32 = 0x5E5390
 
     nonisolated static let aiGlow: (hi: Color, mid: Color, low: Color) =
         (Color(uiColor: hex(aiGlowHex.hi)), Color(uiColor: hex(aiGlowHex.mid)), Color(uiColor: hex(aiGlowHex.low)))
@@ -350,7 +351,14 @@ extension EnvironmentValues {
 private struct CardShadeVeil: View {
     @Environment(\.cardShade) private var shade
 
-    var body: some View { Color.black.opacity(shade) }
+    var body: some View {
+        Color.black.opacity(shade)
+            .transaction {
+                guard $0.animation == nil else { return }
+                $0.disablesAnimations = false
+                $0.animation = .spring(duration: 0.2, bounce: 0)
+            }
+    }
 }
 
 private struct CardShadeRim: View {

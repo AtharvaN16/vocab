@@ -78,6 +78,9 @@ struct DeckView: View {
     @State private var askFlight = false
     @State private var askFlying = false
     @State private var askFlightFade = false
+    @State private var askDrift = SparkDrift()
+    @State private var askSpark = SparkTrace()
+    @State private var askFrom = SparkPose()
     @State private var askCrossed = false
     @State private var searchCardOut = false
     @State private var askCrossTaps = 0
@@ -208,9 +211,8 @@ struct DeckView: View {
         })
         .sensoryFeedback(.impact(weight: .light), trigger: askPullCloses)
         .sensoryFeedback(.impact(weight: .light), trigger: askCrossTaps)
-        .modifier(ObservedChange(value: { askProgress >= askCommit }) { _, over in
-            if !over { askCrossed = false }
-            else if !askOpen && !askCrossed { askCrossed = true; askCrossTaps += 1 }
+        .modifier(ObservedChange(value: { AskLine(progress: askProgress, commit: askCommit, distance: askParkDistance) }) { _, line in
+            crossAsk(line)
         })
         .onChange(of: askOpen) { _, open in askOpenChanged(open) }
         .modifier(DeckObscured(opening: opening,
@@ -373,6 +375,7 @@ struct DeckView: View {
                                       park: [.up: askParkDistance],
                                       armHaptic: [.down],
                                       quietPark: [.up],
+                                      parkHeld: { askCrossed },
                                       onArmChange: { armChanged($0, word: words[i]) },
                                       parked: askOpen || deleteOpen,
                                       onUnpark: unpark,
@@ -1274,6 +1277,20 @@ struct DeckView: View {
         }
     }
 
+    private func crossAsk(_ line: AskLine) {
+        switch line {
+        case .near: break
+        case .past:
+            guard !askOpen, !askCrossed else { return }
+            askCrossed = true
+            askCrossTaps += 1
+            if !reduceMotion { askDrift.turn(at: .now) }
+        case .short:
+            if askDrift.phase == .turning { askDrift.goHome(at: .now) }
+            if askCrossed { askCrossed = false }
+        }
+    }
+
     private func endAsk() {
         askCrossed = false
         askOpen = false
@@ -1349,14 +1366,9 @@ struct DeckView: View {
     private var askHint: some View {
         let q = min(1, max(0, askProgress / max(askCommit, 0.01)))
         let armed = askCrossed && !askOpen
-        return ZStack {
-            AISparkle(size: 50, muted: true).opacity(1 - q)
-            AISparkle(size: 50).opacity(q)
-        }
-        .compositingGroup()
-        .rotationEffect(.degrees(reduceMotion ? 0 : 45 * (1 - q)))
-        .animation(.spring(duration: 0.3, bounce: 0.3)) {
-            $0.scaleEffect(armed && !reduceMotion ? 1.1 : 1)
+        return TurningSpark(drift: askDrift, grey: 1 - q, shown: q > 0 && !askHintGone)
+        .animation(armed ? .spring(duration: 0.5, bounce: 0.2) : .spring(duration: 0.3, bounce: 0)) {
+            $0.modifier(SparkScale(scale: armed && !reduceMotion ? 1 : AskSpark.rest / AskSpark.full, trace: askSpark))
         }
         .scaleEffect(reduceMotion ? 1 : 0.5 + 0.5 * q)
         .frame(width: bookmarkSize, height: bookmarkSize)
@@ -1365,6 +1377,7 @@ struct DeckView: View {
         }
         .blur(radius: 4 * (1 - q) + (askHintGone ? 2 : 0))
         .opacity(askHintGone ? 0 : q)
+        .transaction(value: askFlight) { $0.animation = nil }
         .offset(y: reduceMotion ? 0 : -18 * (1 - q))
         .padding(.bottom, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -1408,13 +1421,16 @@ struct DeckView: View {
             askFlight = true
             askFlying = false
             askFlightFade = false
+            let pose = askDrift.pose(at: .now)
+            askFrom = SparkPose(centre: CGPoint(x: askHintBox.rect.midX, y: askHintBox.rect.midY),
+                                size: askSpark.scale * AskSpark.full, turn: pose.turn, speed: pose.speed)
+            askDrift = SparkDrift()
         }
         askFlightTask?.cancel()
         askFlightTask = Task { @MainActor in
             guard (try? await Task.sleep(for: .milliseconds(16))) != nil else { return }
-            withAnimation(.strongEaseOut(0.5)) { askFlying = true }
-            withAnimation(.easeOut(duration: 0.08).delay(0.42)) { askFlightFade = true }
-            guard (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
+            withAnimation(.linear(duration: SparkFlight.duration)) { askFlying = true }
+            guard (try? await Task.sleep(for: .seconds(SparkFlight.duration))) != nil else { return }
             askLandTick += 1
             guard (try? await Task.sleep(for: .seconds(0.05))) != nil else { return }
             endFlight()
@@ -1425,12 +1441,9 @@ struct DeckView: View {
     private var askFlightLayer: some View {
         if askFlight {
             let g = IslandGeometry.current
-            AISparkle(size: 50)
-                .scaleEffect(askFlying ? 14 / 50 : 1)
-                .rotationEffect(.degrees(askFlying ? 90 : 0))
-                .position(askFlying ? CGPoint(x: g.rest.midX, y: g.rest.midY)
-                                    : CGPoint(x: askHintBox.rect.midX, y: askHintBox.rect.midY))
+            SparkFlight(progress: askFlying ? 1 : 0, from: askFrom, to: CGPoint(x: g.rest.midX, y: g.rest.midY))
                 .opacity(askFlightFade ? 0 : 1)
+                .transition(.identity)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)

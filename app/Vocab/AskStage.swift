@@ -33,18 +33,20 @@ struct AskSource {
 
 extension EnvironmentValues {
     @Entry var askShade = 0.0
+    @Entry var askCovered = false
     @Entry var askInkLight = false
     @Entry var askDark = false
 }
 
 struct AskCardShade: ViewModifier {
     @Environment(\.askShade) private var shade
+    @Environment(\.askCovered) private var covered
     @Environment(\.askInkLight) private var inkLight
 
     func body(content: Content) -> some View {
         content
             .environment(\.cardShade, shade)
-            .environment(\.cardShaded, shade > 0)
+            .environment(\.cardShaded, covered)
             .environment(\.cardInkLight, inkLight)
     }
 }
@@ -57,13 +59,15 @@ struct AskMotion {
 private struct AskShadeEnv: ViewModifier {
     let motion: AskMotion
     let shade: Double
+    let armed: Double
     let inkLight: Bool
     let dark: Bool
 
     func body(content: Content) -> some View {
         let back = Double(min(1, max(0, motion.lift() / AskStageSpan.shade)))
         content
-            .environment(\.askShade, shade * (1 - back))
+            .environment(\.askShade, max(armed, shade * (1 - back)))
+            .environment(\.askCovered, shade * (1 - back) > 0)
             .environment(\.askInkLight, inkLight && back < 1)
             .environment(\.askDark, dark)
     }
@@ -86,6 +90,8 @@ private enum AskStageSpan {
     static let word: CGFloat = 40
     static let gap: CGFloat = 12
     static let minimumWait = 2.4
+    static let armed = 0.45
+    static let rise = 0.45
 }
 
 struct AskStage<Card: View>: View {
@@ -104,6 +110,7 @@ struct AskStage<Card: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase = AskGlowPhase.idle
     @State private var shade = 0.0
+    @State private var armed = 0.0
     @State private var inkLight = false
     @State private var leaving = false
     @State private var dark = false
@@ -164,7 +171,7 @@ struct AskStage<Card: View>: View {
                 .allowsHitTesting(open)
                 .accessibilityHidden(!open)
             content()
-                .modifier(AskShadeEnv(motion: motion, shade: shade, inkLight: inkLight, dark: open && dark))
+                .modifier(AskShadeEnv(motion: motion, shade: shade, armed: armed, inkLight: inkLight, dark: open && dark))
                 .blur(radius: Backdrop.blur * fog)
             ObservedLeaf { Self.cardVeil(card, lift: motion.lift()) }
                 .opacity(fog)
@@ -186,7 +193,7 @@ struct AskStage<Card: View>: View {
                 let lift = motion.lift()
                 AskIsland(geometry: island, inviting: crossed && !open, open: open, word: source()?.islandWord ?? "",
                           peekBottom: card.parkedBottom + lift, landed: landed,
-                          away: Self.back(lift, over: AskStageSpan.word), thinking: thinking,
+                          away: Self.back(lift, over: AskStageSpan.word), thinking: thinking, lit: crossed,
                           voice: voice, inSheet: inSheet)
             }
                 .opacity(island.hasIsland ? 1 : 1 - Backdrop.fog * fog)
@@ -203,9 +210,17 @@ struct AskStage<Card: View>: View {
             if now { leaving = false }
             if !now { dark = false }
             let duration = reduceMotion ? 0.3 : now ? 0.65 : 0.45
-            withAnimation(now ? .timingCurve(0.42, 0, 0.58, 1, duration: duration)
-                              : .strongEaseOut(duration)) {
+            withAnimation(!now ? .strongEaseOut(duration)
+                          : crossed && !reduceMotion ? .spring(duration: AskStageSpan.rise, bounce: 0)
+                          : .timingCurve(0.42, 0, 0.58, 1, duration: duration)) {
                 shade = now ? 1 : 0
+                armed = 0
+            }
+        }
+        .onChange(of: crossed) { _, now in
+            guard !open else { return }
+            withAnimation(now ? .timingCurve(0.3, 0.2, 0.3, 1, duration: 0.35) : .easeOut(duration: 0.2)) {
+                armed = now ? AskStageSpan.armed : 0
             }
         }
         .modifier(ObservedChange(value: { motion.progress() > 0 }) { _, moving in

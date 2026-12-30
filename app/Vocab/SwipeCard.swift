@@ -99,6 +99,7 @@ struct SwipeCard<Content: View>: View {
     var park: [SwipeDirection: CGFloat] = [:]
     var armHaptic: Set<SwipeDirection> = []
     var quietPark: Set<SwipeDirection> = []
+    var parkHeld: () -> Bool = { false }
     var onArmChange: ((Bool) -> Void)? = nil
     var parked = false
     var onUnpark: (() -> Void)? = nil
@@ -408,13 +409,14 @@ struct SwipeCard<Content: View>: View {
                     cardVelocity *= CardSlide.pullSlope(raw, limit: size.height * 0.6)
                 }
                 let straight = abs(value.translation.height) > abs(value.translation.width)
+                let kept = parks && parkHeld()
                 let committed = allowed.contains(dir) && straight
                     && SwipePull.commits(raw, velocity: velocity, threshold: threshold,
-                                         flick: parks ? parkFlick : SwipePull.flick, armed: wasArmed)
+                                         flick: parks ? parkFlick : SwipePull.flick, armed: wasArmed || kept)
 
                 if committed, let stop = park[dir] {
                     let target = raw < 0 ? -stop : stop
-                    if !(quietPark.contains(dir) && abs(raw) > threshold) { commits += 1 }
+                    if !(quietPark.contains(dir) && (kept || abs(raw) > threshold)) { commits += 1 }
                     onSwipe(dir)
                     withAnimation(.interpolatingSpring(duration: 0.45, bounce: 0,
                                                        initialVelocity: relative(cardVelocity, from: current, to: target))) {

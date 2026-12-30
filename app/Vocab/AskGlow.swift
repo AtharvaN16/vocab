@@ -29,6 +29,7 @@ struct AskGlow: View {
     @State private var rim = Envelope()
     @State private var crossAt = Date.distantPast
     @State private var openedAt = Date.distantPast
+    @State private var carried = 0.0
     @State private var closedAt = Date.distantPast
     @State private var closeFrom = 0.0
     @State private var phaseAt = Date.distantPast
@@ -47,6 +48,8 @@ struct AskGlow: View {
     private static let rimSettle = 1.0
     private static let fadeSpan: CGFloat = 100
     private static let reachIn = 0.6
+    private static let armed = 0.42
+    private static let rimRest = 0.35
 
     var body: some View {
         let live = active
@@ -76,8 +79,9 @@ struct AskGlow: View {
             let t = Date.now
             if now {
                 openedAt = t
+                carried = crossed ? rim.value(t, rise: Self.rimIn, fall: Self.rimOut) : 0
             } else if was {
-                closeFrom = bandLevel(at: t, open: true) * breathOpacity(at: t)
+                closeFrom = max(held(t), bandLevel(at: t, open: true)) * breathOpacity(at: t)
                 stopBreath()
                 closedAt = t
                 rim = Envelope(on: false, at: t, from: rim.value(t, rise: Self.rimIn, fall: Self.rimOut) * rimOpenShown(t))
@@ -106,6 +110,7 @@ struct AskGlow: View {
             _ = try? await ShaderLibrary.askRim(.float2(1, 1), .float(1), .float(1), .float(0), .float(Self.rimSigma),
                                                 .color(.clear), .color(.clear), .color(.clear))
                 .compile(as: .colorEffect)
+            _ = try? await AskSpark.shader(turn: 0, grey: 0, pixel: 1).compile(as: .colorEffect)
         }
         .task(id: rim.at) {
             guard (try? await Task.sleep(for: .seconds(Self.rimSettle))) != nil else { return }
@@ -134,12 +139,14 @@ struct AskGlow: View {
         .frame(width: size.width, height: size.height, alignment: .top)
     }
 
+    private var opened: Bool { openedAt > closedAt }
+
     private func springing(_ now: Date) -> Bool {
         now.timeIntervalSince(springAt) < 2
     }
 
     private func reach(_ now: Date, _ p: Double) -> Double {
-        if !open && now.timeIntervalSince(closedAt) < Self.closeDuration { return 1 }
+        if !opened && now.timeIntervalSince(closedAt) < Self.closeDuration { return 1 }
         return Self.smooth(min(1, max(0, (p - commit) / max(0.01, 1 - commit))) * 1.25)
     }
 
@@ -150,14 +157,33 @@ struct AskGlow: View {
     }
 
     private func band(now: Date, p: Double, size: CGSize, palette: Palette) -> some View {
-        let strength = palette.peak * bandLevel(at: now, open: open) * reach(now, p) * returnFade(now, p)
+        let strength = palette.peak * lamp(now, p)
         let shown = strength > 0.001
         return halo(strength: shown ? strength : 0, edge: shown ? restBottom - parkDistance * p + failSink(now) : 0,
-                    width: size.width, spread: shown ? spread(now) : 1, height: 300, palette: palette)
+                    width: size.width, spread: shown ? spread(now) : 1, ring: 640 + 760 * spreading(now), height: 300, palette: palette)
             .frame(width: size.width, height: size.height)
             .drawingGroup()
             .opacity(shown ? 1 : 0)
+            .transaction { $0.animation = nil }
             .opacity(dim ? Self.breathLow : 1)
+    }
+
+    private func lamp(_ now: Date, _ p: Double) -> Double {
+        let level = bandLevel(at: now, open: opened), reach = reach(now, p)
+        guard opened else {
+            let armed = !settled && crossAt > closedAt ? Self.armed * rim.value(now, rise: Self.rimIn, fall: Self.rimOut) : 0
+            return max(level * reach * returnFade(now, p), armed)
+        }
+        let held = held(now)
+        return max(held, held + (level - held) * reach) * returnFade(now, p)
+    }
+
+    private func held(_ now: Date) -> Double {
+        Self.armed * carried * (1 - Self.smooth((now.timeIntervalSince(openedAt) - Self.settle - 0.4) / 0.3))
+    }
+
+    private func spreading(_ now: Date) -> Double {
+        reduceMotion ? 1 : 1 - pow(1 - min(1, max(0, now.timeIntervalSince(crossAt) / Self.reachIn)), 3)
     }
 
     private func breathOpacity(at now: Date) -> Double {
@@ -175,7 +201,7 @@ struct AskGlow: View {
         breathAt = nil
     }
 
-    private func halo(strength: Double, edge: CGFloat, width: CGFloat, spread: Double, height: CGFloat,
+    private func halo(strength: Double, edge: CGFloat, width: CGFloat, spread: Double, ring: Double, height: CGFloat,
                       palette: Palette) -> some View {
         Rectangle()
             .fill(.white)
@@ -185,16 +211,18 @@ struct AskGlow: View {
                 .float3(palette.hi.r, palette.hi.g, palette.hi.b),
                 .float3(palette.mid.r, palette.mid.g, palette.mid.b),
                 .float3(palette.low.r, palette.low.g, palette.low.b),
-                .float(3.0 / 255), .float(width), .float(spread)))
+                .float(3.0 / 255), .float(width), .float(spread),
+                .float2(island.rest.midX, island.rest.midY), .float(ring)))
     }
 
     private func spread(_ now: Date) -> Double {
         let tO = now.timeIntervalSince(openedAt)
-        return open && phase == .idle && !reduceMotion && !settled ? Self.smooth((tO - 0.05) / (Self.settle + 0.25)) : 1
+        return opened && phase == .idle && !reduceMotion && !settled && carried == 0 ? Self.smooth((tO - 0.05) / (Self.settle + 0.25)) : 1
     }
 
     private func rimOpenShown(_ now: Date) -> Double {
-        1 - Self.smooth((now.timeIntervalSince(openedAt) - Self.settle - 0.25) / 0.5)
+        let t = now.timeIntervalSince(openedAt) - Self.settle
+        return carried > 0 ? 1 - Self.smooth(t / Self.rimRest) : 1 - Self.smooth((t - 0.25) / 0.5)
     }
 
     private func rimLight(now: Date, size: CGSize, palette: Palette) -> some View {
@@ -205,10 +233,10 @@ struct AskGlow: View {
         let tO = now.timeIntervalSince(openedAt)
         let radius: CGFloat = island.hasIsland ? 55 : 39
         let bandEnd = restBottom - parkDistance + 240
-        let drop: CGFloat = open ? 170 + (max(170, bandEnd - radius) - 170) * Self.smooth(tO / (settle + 0.2)) : 170
-        let top = open ? 1 - Self.smooth((tO - settle) / 0.35) : 1
-        let side = open ? rimOpenShown(now) : 1
-        let reach = reduceMotion ? 1 : 1 - pow(1 - min(1, max(0, now.timeIntervalSince(crossAt) / Self.reachIn)), 3)
+        let drop: CGFloat = opened && carried == 0 ? 170 + (max(170, bandEnd - radius) - 170) * Self.smooth(tO / (settle + 0.2)) : 170
+        let top = opened ? 1 - Self.smooth((tO - settle) / Self.rimRest) : 1
+        let side = opened ? rimOpenShown(now) : 1
+        let reach = spreading(now)
         let h = max(1, size.height)
         let at = { (y: CGFloat) in Double(min(1, max(0, y / h))) }
         let fade: [Gradient.Stop] = [
@@ -242,6 +270,7 @@ struct AskGlow: View {
         }
         .drawingGroup()
         .opacity(a > 0.002 ? lit : 0)
+        .transaction { $0.animation = nil }
     }
 
     private static let breath = 2.4

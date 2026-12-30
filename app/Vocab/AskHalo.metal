@@ -8,7 +8,7 @@ static float askHaloSide(float i) {
 
 [[ stitchable ]] half4 askHalo(float2 position, half4 color, float2 card, float edge, float height, float radius,
                                float strength, float3 hi, float3 mid, float3 low, float amount,
-                               float width, float spread) {
+                               float width, float spread, float2 source, float ring) {
     float e = max(edge, 1.0);
     float up = smoothstep(0.0, 1.0, position.y / e);
     float level = 0.5625 + 0.4375 * up;
@@ -23,7 +23,7 @@ static float askHaloSide(float i) {
         tone = tc < 0.4 ? mix(hi, mid, tc / 0.4) : mix(mid, low, (tc - 0.4) / 0.6);
         a = t >= 1.0 ? 0.0 : level * exp(-3.2 * t * t) * (1.0 - smoothstep(0.0, 1.0, t));
     }
-    a *= strength * 0.8;
+    a *= strength * 0.8 * (1.0 - smoothstep(ring - 300.0, ring, distance(position, source)));
     if (a <= 0.0) { return half4(0.0h); }
     float h = fract(sin(dot(floor(position), float2(12.9898, 78.233))) * 43758.5453);
     float g = clamp(position.x / max(width, 1.0), 0.0, 1.0) * 12.0;

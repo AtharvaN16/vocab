@@ -10,6 +10,7 @@ struct AskIsland: View {
     let landed: Int
     let away: Double
     let thinking: Bool
+    var lit = false
     var voice: Dictation? = nil
     var inSheet = false
 
@@ -270,7 +271,7 @@ struct AskIsland: View {
         }
         withAnimation(.strongEaseOut(0.2)) { lamp = false }
         if !geometry.hasIsland {
-            guard await pause(0.75) else { return }
+            guard await pause(lit ? SparkFlight.duration - 0.05 : 0.75) else { return }
             showContent()
             return
         }
@@ -285,7 +286,7 @@ struct AskIsland: View {
             showContent()
             return
         }
-        guard await pause(0.36) else { return }
+        guard await pause(SparkFlight.duration - 0.14) else { return }
         withAnimation(.strongEaseOut(0.14)) { content = false }
         guard await pause(0.3) else { return }
         await land()
