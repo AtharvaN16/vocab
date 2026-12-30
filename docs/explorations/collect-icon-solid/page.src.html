@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pull down: a solid collection icon</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0a0a0a; } html { background: #0a0a0a; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 24px; padding: 16px 20px; align-items: start; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; } button:focus-visible, input:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 2px; }
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.panel h2 { margin: 0; font-size: 20px; line-height: 24px; font-weight: 700; } #line { margin: 0; font-size: 15px; line-height: 20px; color: var(--muted-foreground); text-wrap: pretty; } html.strip #line { min-height: 80px; } html.strip .panel { gap: 7px; } html.strip .panel .seg button { height: 29px; } html.strip .panel .list button { padding: 4px 12px; } html.strip .panel .lab { margin-bottom: 4px; }
+.panel .list { display: grid; } .panel .list button { font-size: 15px; line-height: 20px; padding: 6px 12px; text-align: left; font-weight: 600; border-radius: 12px; color: var(--muted-foreground); } .panel .list button[aria-pressed="true"] { background: var(--secondary); color: var(--foreground); }
+.row1 { display: flex; align-items: center; gap: 10px; } #play { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--secondary); }
+.rail { position: relative; flex: 1; min-width: 0; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--foreground); }
+#ticks { position: absolute; left: 8px; right: 8px; top: 33px; height: 6px; pointer-events: none; } #ticks i { position: absolute; width: 2px; height: 6px; margin-left: -1px; border-radius: 1px; background: var(--muted-foreground); }
+#time { font-size: 13px; line-height: 18px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; } html.strip .panel .seg { flex-wrap: nowrap; } .seg button { font-size: 13px; font-weight: 600; height: 32px; padding: 0 8px; border-radius: 16px; background: var(--secondary); white-space: nowrap; } .seg button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+#view { min-width: 0; } html.strip #view { height: 100%; }
+.all { display: grid; grid-template-columns: auto auto; gap: 28px; justify-content: center; align-items: center; } html.strip .all { height: 100%; }
+.tiles { display: grid; grid-template-columns: repeat(4, auto); gap: 10px 12px; } .lab { margin: 0 0 6px; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--muted-foreground); } #look { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } #look button, #size button { padding: 0 4px; } .stack { display: grid; gap: 12px; justify-items: center; } .tiles { align-items: end; } .cell { position: relative; } .tiles .pick { display: grid; gap: 6px; justify-items: center; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--muted-foreground); } .tiles .pick[aria-pressed="true"] { color: var(--foreground); }
+.x { position: absolute; right: 0; top: 0; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; } .x svg { display: block; transition: transform .16s cubic-bezier(.23, 1, .32, 1); } .x:active svg { transform: scale(.9); } @media (hover: hover) { .x:hover circle { fill: #505050; } }
+.gone { display: flex; gap: 6px; align-items: center; height: 30px; max-width: 100%; justify-self: start; overflow: auto hidden; scrollbar-width: none; font-size: 13px; font-weight: 600; color: var(--muted-foreground); white-space: nowrap; } .gone span { margin-right: 4px; } .gone button { height: 30px; padding: 0 10px; border-radius: 15px; background: var(--secondary); } .gone .all-back { background: none; } body.inline .gone { gap: 5px; } body.inline .gone button { padding: 0 8px; }
+.tile { position: relative; overflow: hidden; border-radius: 18px; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; } [aria-pressed="true"] > .tile { box-shadow: 0 0 0 2px #dadada; }
+.ph { position: relative; }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 39px; overflow: hidden; isolation: isolate; contain: strict; transform-origin: 0 0; background: #0f0f0f; user-select: none; -webkit-user-select: none; } .tile .scr { border-radius: 0; } .ph .scr { box-shadow: 0 0 0 1px #2a2a2a; touch-action: none; cursor: grab; }
+.scr > *, .deck > * { position: absolute; left: 0; top: 0; pointer-events: none; } .scr img { display: block; max-width: none; }
+.chrome { width: 375px; height: 812px; background: url(__DECK-BARE__) 0 0 / 100% 100%; } .pile { width: 375px; height: 812px; background: url(__DECK-PILE__) 0 0 / 100% 100%; clip-path: inset(174px 0 118px 0); }
+.deck { width: 375px; height: 812px; } .card { width: 327px; height: 458px; background: url(__DECK__) -24px -174px / 375px 812px; -webkit-mask: url(__CARD__) 0 0 / 100% 100%; mask: url(__CARD__) 0 0 / 100% 100%; }
+.scr .bm { left: 157.5px; top: 178px; width: 60px; height: 60px; } .bm img { position: absolute; width: 60px; height: 60px; } .sign { width: 104px; height: 104px; transform-origin: 0 0; }
+.fog { inset: 0; background: #0f0f0f; opacity: 0; }
+.scr .sheet { left: 8px; width: 359px; height: 536px; border-radius: 32px; background: #212121; visibility: hidden; } .sheet b { position: absolute; left: 0; right: 0; top: 24px; height: 48px; display: grid; place-items: center; font-size: 20px; font-weight: 600; letter-spacing: -.45px; color: #e0e0e0; } .row { position: absolute; left: 16px; width: 327px; height: 60px; border-radius: 16px; background: #2e2e2e; } .row img { width: 327px; height: 60px; }
+.tip { left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); } .hap { left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; visibility: hidden; }
+body.inline main { padding: 0; grid-template-columns: minmax(0, 1fr); gap: 10px; } body.inline #view { order: -1; } body.inline .all { gap: 16px; } body.inline .tiles { gap: 8px; }
+body.inline .panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 20px; } body.inline .panel h2 { font-size: 17px; line-height: 22px; } body.inline #line { font-size: 14px; line-height: 19px; grid-row: 2 / 4; grid-column: 1; } body.inline h2 { grid-column: 1; grid-row: 1; } body.inline .row1 { grid-column: 2; grid-row: 1 / 3; } body.inline #time { display: none; } body.inline #speed { grid-column: 2; grid-row: 3; } body.inline #scene { grid-column: 1 / -1; grid-row: 4; justify-self: start; display: flex; gap: 4px; } body.inline #scene button { font-size: 13px; padding: 4px 8px; white-space: nowrap; }
+@media (max-width: 560px) { main, body.inline .panel { grid-template-columns: minmax(0, 1fr); } body.inline .panel > * { grid-area: auto; } .all { grid-template-columns: auto; } #view { order: -1; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <h2 id="name"></h2><p id="line" aria-live="polite"></p>
+    <div class="row1"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" step="any" value="0" aria-label="Timeline"><div id="ticks" aria-hidden="true"></div></div></div>
+    <output id="time"></output>
+    <div class="seg" id="speed"></div>
+    <div class="list" id="scene"></div>
+  </div>
+  <div id="view"></div>
+</main>
+<script>
+/*SIM*/
+/*LIGHT*/
+/*ICONS*/
+const IMG = { bm: ['__BM-0__', '__BM-1__', '__BM-2__'], rows: { fav: '__ROW-FAV-OFF__', lit: '__ROW-LIT-OFF__', gre: '__ROW-GRE-OFF__', poe: '__ROW-POE-OFF__' } }, IDS = Object.keys(KINDS), DT = 1 / 120, AT = [205, 380];
+/* seconds and points of finger */
+const SHOWS = {
+  go: { name: 'Pull and let go', len: 3.7, keys: [[.35, 0], [1.1, 106], [2.5, 108]] },
+  mind: { name: 'Change your mind', len: 4.1, keys: [[.35, 0], [.95, 104], [1.7, 106], [2, 46], [2.4, 104], [3.1, 106], [3.5, 6]] },
+};
+const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), inline = document.body.classList.contains('inline');
+let pick = KINDS[Q.get('p')] ? Q.get('p') : 'stack', scene = SHOWS[Q.get('s')] ? Q.get('s') : 'go', clock = +(Q.get('t') || 0), playing = !Q.has('t') && !matchMedia('(prefers-reduced-motion: reduce)').matches, speed = +(Q.get('v') || 1), last = 0, phones = [], live = null, own = { len: 3, marks: [], trail: [] }, sim = null;
+const now = () => scene === 'own' ? own : SHOWS[scene], make = (c, host, tag = 'div') => { const e = document.createElement(tag); e.className = c; host.append(e); return e; };
+const look = (e, o, move, blur = 0) => { const s = e.style; o = clamp(o); s.visibility = o < .004 ? 'hidden' : 'visible'; s.opacity = o; if (move !== undefined) s.transform = move; s.filter = blur > .05 && o > .004 ? `blur(${blur.toFixed(2)}px)` : 'none'; };
+/* where the finger is at a moment: [x, y] or null */
+function fingerAt(t) {
+  if (scene === 'own') { const r = own.trail; if (!r.length || t < r[0][0] || (!live && t >= r.at(-1)[0])) return null; let i = r.length - 1; while (i > 0 && r[i][0] > t) i--; return [r[i][1], r[i][2]]; }
+  const k = now().keys; if (t < k[0][0] || t >= k.at(-1)[0]) return null; const j = k.findIndex((_, i) => t < k[i + 1][0]), u = smooth((t - k[j][0]) / (k[j + 1][0] - k[j][0])); return [AT[0], AT[1] + lerp(k[j][1], k[j + 1][1], u)];
+}
+const marks = {}; /* the haptics of a film, found by playing it once */
+function advance(s, t) { while (s.now < t - DT / 2) { const f = fingerAt(s.now + DT); if (f && s.phase === 'idle') s.press1({ x: f[0], y: f[1] }); else if (f && s.phase === 'drag') s.move({ x: f[0], y: f[1] }); else if (!f && s.phase === 'drag') s.lift(); s.step(DT); } return s; }
+function seek(t) { if (!sim || sim.now > t + DT / 2) sim = new Pull(); advance(sim, t); }
+
+class Phone {
+  constructor(host, id, k, cut) { /* cut: the part of the screen a small one shows, [left, top] in points */
+    const s = this.s = make('scr', host), [x, y] = cut ?? [0, 0]; this.id = id; this.big = !cut; s.style.transform = `translate(${-x * k}px,${-y * k}px) scale(${k})`; this.px = k * Math.min(3, devicePixelRatio || 1);
+    const d = this.deck = make('deck', s); this.chrome = make('chrome', d); this.pile = make('pile', d); this.n = IDS.indexOf(id);
+    if (id === 'today') { this.bm = make('bm', d); this.bms = IMG.bm.map(src => { const e = make('', this.bm, 'img'); e.src = src; return e; }); } else { this.sign = make('sign', d, 'canvas'); this.sign.width = this.sign.height = Math.round(BOX * this.px); this.sx = this.sign.getContext('2d'); }
+    this.card = make('card', d); if (this.big || y + host.clientHeight / k > 270) { this.fog = make('fog', s); this.sheet = make('sheet', s); this.sheet.innerHTML = '<b>Save to</b>' + SHORT.map((r, i) => `<div class="row" style="top:${ROWS + i * STEP_H}px"><img src="${IMG.rows[r]}" alt=""></div>`).join(''); }
+    if (this.big) { this.hap = make('hap', s); this.tip = make('tip', s); s.onpointerdown = e => press(e, s, k); }
+  }
+  draw(s, finger) {
+    const p = s.pose(), I = s.icons[this.n], q = p.q; look(this.chrome, 1 - s.chrome.x, undefined, 8 * clamp(s.chrome.x / .4)); look(this.pile, p.pile, `translateY(${p.pull}px)`); this.card.style.transform = `translate(${HX}px,${HY + p.deck.y}px) scale(${p.deck.s})`;
+    if (this.bm) { const on = s.armed; look(this.bm, q * (1 - p.fog), `translateY(${18 * (1 - q)}px) scale(${(.5 + .5 * q) * (1 + .1 * I.grow.x)})`, 4 * Math.max(1 - q, p.fog)); const [a, b, c] = this.bms, m = clamp(I.grow.x); a.style.opacity = 1 - q; b.style.opacity = q * (1 - m); c.style.opacity = q * m; }
+    else { const t = I.view(); look(this.sign, t.alpha, `translate(${t.x - BOX / 2}px,${t.y - BOX / 2}px)`, t.soft); if (t.alpha > .004) { const n = this.sign.width; this.sx.clearRect(0, 0, n, n); this.sx.drawImage(paintBody(n, t), 0, 0); } }
+    if (this.sheet) { this.fog.style.opacity = .7 * p.fog; this.chrome.parentElement.style.filter = p.fog > .01 ? `blur(${(8 * p.fog).toFixed(2)}px)` : 'none'; const top = 812 - p.v; this.sheet.style.transform = `translateY(${top}px)`; this.sheet.style.visibility = p.v > .5 && s.open.x > 0 ? 'visible' : 'hidden'; }
+    if (!this.big) return; look(this.tip, finger ? 1 : 0, finger ? `translate(${finger[0]}px,${finger[1]}px)` : undefined);
+    const tap = s.taps.at(-1), a = tap ? s.now - tap.t : 9, at = finger ?? this.at; if (at) { this.at = at; look(this.hap, a < .4 ? 1 - a / .4 : 0, `translate(${at[0]}px,${at[1]}px) scale(${1 + .7 * OUT(a / .4)})`); }
+  }
+}
+/* your own finger on the big phone; all the small ones follow */
+function press(e, scr, k) {
+  if (e.button) return; e.preventDefault(); scr.setPointerCapture(e.pointerId); const box = scr.getBoundingClientRect(), at = m => [(m.clientX - box.left) / k, (m.clientY - box.top) / k];
+  scene = 'own'; own = { len: 3, marks: [], trail: [[0, ...at(e)]] }; clock = 0; sim = null; live = at(e); playing = true; last = 0; speed = 1; ui();
+  scr.onpointermove = m => { live = at(m); }; scr.onpointerup = scr.onpointercancel = () => { scr.onpointermove = scr.onpointerup = scr.onpointercancel = null; if (!live) return; own.trail.push([clock + DT, ...own.trail.at(-1).slice(1)]); live = null; own.len = clock + 1.4; ui(); };
+}
+
+const seg = (id, all, on) => { $(id).innerHTML = all.map(([i, t]) => `<button data-i="${i}" aria-pressed="${String(i) === String(on)}">${t}</button>`).join(''); }, on = (id, go) => { $(id).onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.i); }; };
+/* options you took away: kept for this page, so a reload does not bring them back */
+const REFS = ['today', 'ask']; let gone = []; try { gone = JSON.parse(localStorage.getItem('collect-icon-solid') || '[]').filter(id => KINDS[id]); } catch {}
+const left = () => IDS.filter(id => !gone.includes(id)), ours = () => left().filter(id => !REFS.includes(id));
+if (!ours().length) gone = []; if (!left().includes(pick)) pick = ours()[0];
+function keep(list, chosen) { gone = list; try { localStorage.setItem('collect-icon-solid', JSON.stringify(gone)); } catch {} if (chosen) pick = chosen; build(); }
+const remove = id => { const all = REFS.includes(id) ? ours().slice(0, 1) : ours(), i = all.indexOf(id); keep([...gone, id], id === pick ? all[i + 1] ?? all[i - 1] ?? all[0] : pick); }, bringBack = id => keep(gone.filter(x => x !== id), id);
+/* the browser allows only a few drawing contexts, so the old ones go before new sizes are made */
+const release = store => { for (const n in store) { store[n].p.gl.getExtension('WEBGL_lose_context')?.loseContext(); delete store[n]; } };
+
+function build() {
+  const view = $('view'), area = window.clearArea; view.replaceChildren(); release(bodies); const W = area ? area.width - 32 : view.clientWidth, H = area ? area.height - 16 : inline ? 432 : Math.min(812, innerHeight - 40), narrow = W < 520, shown = left(), n = shown.length;
+  const K = Math.min(1, H / 812), gap = inline ? 8 : 12, side = narrow ? W : W - 375 * K - (inline ? 16 : 28), room = H - (gone.length ? 42 : 0); let w = 0, h = 0, cols = 1, best = 0;
+  for (let c = 1; c <= n; c++) { const rows = Math.ceil(n / c), a = Math.min(300, Math.floor((side - gap * (c - 1)) / c)), b = Math.min(Math.round(a * 1.9), Math.floor((room - 10 * (rows - 1)) / rows - 22)), fit = Math.min(a / 150, b / 200); if (fit > best + .001) { best = fit; w = a; h = b; cols = c; } }
+  const k = Math.min(1.6, Math.max(w / 150, inline ? 1 : 0)), cut = [187.5 - w / k / 2, Math.max(0, 176 - h / k / 2)];
+  const all = make('all', view), stack = make('stack', all), tiles = make('tiles', stack), big = make('ph', all); stack.style.maxWidth = side + 'px'; tiles.style.gridTemplateColumns = `repeat(${cols}, auto)`; tiles.style.gap = `10px ${gap}px`; big.style.cssText = `width:${375 * K}px;height:${812 * K}px`;
+  phones = shown.map(id => {
+    const cell = make('cell', tiles), b = make('pick', cell, 'button'), t = make('tile', b); t.style.cssText = `width:${w}px;height:${h}px`; b.append(KINDS[id][0]); b.dataset.i = id; b.onclick = () => { pick = id; whole(); };
+    if (REFS.includes(id) || ours().length > 1) { const x = make('x', cell, 'button'); x.setAttribute('aria-label', 'Remove ' + KINDS[id][0]); x.title = 'Remove'; x.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="12" fill="#3a3a3a"/><path d="M8.3 8.3l7.4 7.4M15.7 8.3l-7.4 7.4" stroke="#dadada" stroke-width="2" stroke-linecap="round"/></svg>'; x.onclick = () => remove(id); }
+    return new Phone(t, id, k, cut);
+  });
+  if (gone.length) { const row = make('gone', stack); row.append(Object.assign(document.createElement('span'), { textContent: 'Removed' })); for (const id of IDS.filter(x => gone.includes(x))) { const b = make('', row, 'button'); b.textContent = KINDS[id][0]; b.setAttribute('aria-label', 'Bring back ' + KINDS[id][0]); b.title = 'Bring back'; b.onclick = () => bringBack(id); } if (gone.length > 1) { const b = make('all-back', row, 'button'); b.textContent = 'All back'; b.onclick = () => keep([]); } }
+  const whole = () => { big.replaceChildren(); phones[n] = new Phone(big, pick, K); tiles.querySelectorAll('.pick').forEach(b => b.setAttribute('aria-pressed', b.dataset.i === pick)); ui(); draw(); }; build.whole = whole; whole();
+}
+function ui() {
+  const s = now(); if (scene !== 'own' && !marks[scene]) marks[scene] = advance(new Pull(), s.len).taps.map(t => t.t); $('name').textContent = KINDS[pick][0]; $('line').textContent = KINDS[pick][1]; seg('scene', [...Object.entries(SHOWS).map(([i, s]) => [i, s.name]), ['own', 'Your own pull']], scene); seg('speed', [[1, '1×'], [.5, '½×'], [.2, '⅕×']], speed);
+  if (scene === 'own' && !own.trail.length) $('line').textContent = 'Drag the card on the big phone. All the small ones follow your finger.';
+  $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('range').max = s.len; $('ticks').innerHTML = (scene === 'own' ? sim?.taps.map(t => t.t) ?? [] : marks[scene]).filter(t => t < s.len).map(t => `<i style="left:${t / s.len * 100}%"></i>`).join('');
+}
+function draw() { seek(clock); const f = fingerAt(sim.now); for (const p of phones) p.draw(sim, f); $('range').value = clock; $('time').textContent = clock.toFixed(2) + ' s'; }
+on('scene', i => { scene = i; if (i === 'own') own = { len: 3, marks: [], trail: [] }; sim = null; clock = 0; playing = i !== 'own'; last = 0; ui(); draw(); }); on('speed', i => { speed = +i; ui(); });
+$('play').onclick = () => { playing = !playing; if (playing && clock >= now().len - .02) clock = 0; last = 0; ui(); }; $('range').oninput = e => { playing = false; clock = +e.target.value; ui(); draw(); };
+function tick(t) {
+  const d = last ? Math.min(.05, (t - last) / 1000) : 0; last = t;
+  if (playing) { clock += d * speed; const s = now(); if (live) { own.trail.push([clock, ...live]); if (clock > s.len) { s.len = clock; $('range').max = s.len; } } else if (clock >= s.len) { if (scene === 'own') { clock = s.len; playing = false; ui(); } else clock = 0; } draw(); }
+  requestAnimationFrame(tick);
+}
+addEventListener('resize', () => { clearTimeout(build.w); build.w = setTimeout(build, 120); });
+addEventListener('keydown', e => { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+window.at = (t, s, p) => { if (s && s !== scene) { scene = s; sim = null; } if (p) { pick = p; build.whole(); } playing = false; clock = t; ui(); draw(); return sim.taps.length; };
+build(); window.ready = true; requestAnimationFrame(tick);
+</script></body></html>
