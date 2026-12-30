@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Describe a collection: round 4</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { color-scheme: dark; --fg: #dadada; --muted: #8c8c8c; --well: #1e1e1e; --page: #0c0c0c; }
+* { box-sizing: border-box; } html { background: var(--page); }
+body { margin: 0; color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 288px auto; gap: 56px; justify-content: center; align-items: center; padding: 20px 24px; min-height: 100vh; }
+.panel { display: grid; gap: 18px; min-width: 0; align-content: center; }
+button { font: inherit; border: 0; cursor: pointer; } button:focus-visible, input:focus-visible { outline: 2px solid var(--muted); outline-offset: 3px; }
+.scrub { display: grid; gap: 8px; } .row { display: flex; align-items: center; gap: 12px; }
+#play { width: 44px; height: 44px; flex: none; padding: 0; border-radius: 50%; background: var(--well); color: var(--fg); }
+.rail { position: relative; flex: 1; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--fg); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; } #marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--muted); }
+#now { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lab { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 7px; }
+.seg { display: flex; gap: 6px; } .seg button { background: var(--well); color: var(--fg); flex: 1 1 auto; font-size: 14px; font-weight: 600; height: 40px; border-radius: 20px; white-space: nowrap; padding: 0 10px; } .seg.col { flex-direction: column; } .seg.col button { flex: none; text-align: left; padding: 0 16px; } .seg button[aria-pressed="true"] { background: var(--fg); color: var(--page); }
+.plain { font-size: 14px; color: var(--muted); background: none; padding: 8px 0; } [hidden] { display: none !important; } #more { display: grid; gap: 14px; }
+#live { position: relative; width: calc(375px * var(--k, 1)); height: calc(812px * var(--k, 1)); border-radius: calc(46px * var(--k, 1)); overflow: hidden; isolation: isolate; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; touch-action: none; }
+canvas { display: block; } #live canvas { position: absolute; left: 0; top: 0; }
+@media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr) auto; gap: 32px; min-height: 0; } }
+@media (max-width: 639px) { main { grid-template-columns: minmax(0, 1fr); justify-items: center; } .panel { width: 100%; order: 1; } }
+/* two clear areas: small ones, big phone, words; the options and controls in the strip */
+html.strip #note { min-height: 0; align-self: start; padding-top: 12px; } html.strip #note h1 { font-size: 20px; line-height: 24px; } html.strip .grid { gap: 12px 18px; justify-content: center; }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="scrub">
+      <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div id="now"><span id="at"></span><output id="time"></output></div>
+      <div class="seg" data-k="speed"></div>
+    </div>
+    <div><p class="lab">Play</p><div class="seg" data-k="ch"></div></div>
+    <div><p class="lab">Cards cover each other</p><div class="seg" data-k="gap"></div></div>
+    <div><button class="plain" id="moreBtn" aria-expanded="false">More</button><div id="more" hidden><div><p class="lab">First search</p><div class="seg" data-k="n"></div></div><div class="seg" data-k="calm"></div></div></div>
+  </div>
+  <div id="live"></div>
+</main>
+<script>
+window.clearArea?.place('live');
+const IMG = __IMG__, SIZE = __SIZE__;
+/*words.js*/
+/*engine.js*/
+/*paint.js*/
+const $ = i => document.getElementById(i), css = document.documentElement.style, q = new URLSearchParams(location.search), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const HINT = 'Swipe to remove from collection';
+const opt = { n: q.get('n') || '30', speed: q.get('speed') || '1', ch: q.get('ch') || 'all', gap: q.get('gap') || 'less', calm: still || q.has('calm') ? 'on' : 'off' };
+const SEG = { speed: [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']], ch: [['all', 'All'], ['remove', 'Remove'], ['more', 'More'], ['redo', 'Prompt']], gap: [['less', 'Less'], ['more', 'More']], n: [['10', '10'], ['20', '20'], ['30', '30']], calm: [['off', 'Full motion'], ['on', 'Reduced']] };
+let clock = 0, lo = 0, hi = 14, playing = false, own = false, lastOwn = 0, last = 0, marks = [], phone, pre, big, ask, count = +opt.n;
+
+const make = () => new Pile(count, opt.calm === 'on', opt.gap);
+function start(at) { own = false; pre = new Pre(); const M = pre.scene(count); phone = make(); phone.arrive(PRE); marks = [...M, ...phone.scene()]; const C = CHAPTERS[opt.ch]; lo = opt.ch === 'all' ? 0 : PRE + C[0]; hi = PRE + C[1]; clock = at ?? lo; }
+/* the hand takes over: what the demo had planned is gone, the cards go on from where they are */
+function mine() { if (!own || clock < lastOwn - 1e-4) { phone.cut(clock); [pre.open, pre.typed, pre.key, pre.fx, pre.fy, pre.fo].forEach(x => x.cut(clock)); pre.counts = pre.counts.filter(c => c.t <= clock); pre.fo.tween(clock, 0, .1); marks = marks.filter(m => m[0] <= clock); if (clock >= phone.t0) phone.settle(clock); else { phone.t0 = Infinity; if (pre.open.goal(clock) > .5) { pre.open.go(clock, 1, .5, .86); pre.typed.tween(clock, ASK.length, .5, LIN); } } phone.fo.tween(clock, 0, .1); own = true; } lastOwn = clock; playing = true; last = 0; hi = Math.max(hi, clock + 2); }
+const say = name => { marks = marks.filter(m => m[0] < clock - 1e-6 && !(m[1] === name && clock - m[0] < .5)); marks.push([clock, name]); ui(); };
+
+function hands(host) {
+  let g = null; const loc = ev => { const r = host.getBoundingClientRect(), k = r.width / 375; return [(ev.clientX - r.left) / k, (ev.clientY - r.top) / k]; };
+  host.addEventListener('wheel', ev => { if (clock < phone.t0) return; const w = phone.was(clock), m = phone.max(w); if (!m || w.view !== 'pile' || w.over) return; ev.preventDefault(); mine(); phone.s.set(clock, cl(phone.s.at(clock) + ev.deltaY, 0, m)); }, { passive: false });
+  host.addEventListener('pointerdown', ev => {
+    if (g) return; const [x, y] = loc(ev); host.setPointerCapture(ev.pointerId); mine(); g = { x, y, lx: x, ly: y, lt: performance.now(), vx: 0, vy: 0, i: -1 }; if (clock < phone.t0) { g.pre = 1; if (Math.hypot(x - 327, y - 397) < 30) pre.key.tween(clock, 1, .1); return; } const w = phone.was(clock); if (w.view !== 'pile') { g.done = 1; return; }
+    if (w.over) { g.over = w.over; if (Math.hypot(x - 327, y - 397) < 30) phone.kt.tween(clock, 1, .1); return; }
+    g.s = phone.s.at(clock); if (phone.max(w)) phone.s.set(clock, g.s); g.k = Math.abs(y - BAR.key) < 32 && phone.ch.at(clock) > .5 ? phone.keys(w, clock).find(k => Math.abs(x - k.x) < k.w / 2 + 6) : null; if (g.k) { phone[g.k.id].tween(clock, 1, .1); return; } if (y < 104 || y > BAR.solid) return; g.i = phone.hit(clock, x, y); if (g.i >= 0) phone.p[g.i].pr.tween(clock, 1, .1);
+  });
+  host.addEventListener('pointermove', ev => {
+    if (!g || g.pre || g.done || g.k || g.over) return; const [x, y] = loc(ev), n = performance.now(), dx = x - g.x, dy = y - g.y; if (n > g.lt) { g.vx = mix(g.vx, (x - g.lx) * 1000 / (n - g.lt), .7); g.vy = mix(g.vy, (y - g.ly) * 1000 / (n - g.lt), .7); g.lt = n; g.lx = x; g.ly = y; }
+    const w = phone.was(clock), o = phone.p[g.i];
+    if (!g.m) { if (Math.hypot(dx, dy) < 7) return; g.m = g.i >= 0 && Math.abs(dx) > Math.abs(dy) ? 'throw' : 'scroll'; if (o) o.pr.tween(clock, 0, .15); g.ox = dx; g.oy = dy; if (g.m === 'throw') { g.X = o.x.at(clock); g.Y = o.y.at(clock); g.L = o.l.at(clock); o.up.tween(clock, 1, .08); } }
+    mine(); if (g.m === 'throw') { const d = dx - g.ox; o.x.set(clock, g.X + d); o.y.set(clock, g.Y + (dy - g.oy) * .12); o.l.set(clock, g.L + d * .045); }
+    if (g.m === 'scroll') { const m = phone.max(w), v = g.s - (dy - g.oy); phone.s.set(clock, v < 0 ? v * .4 : v > m ? m + (v - m) * .4 : v); }
+  });
+  const done = ev => {
+    const o = g; g = null; if (!o) return; mine(); const up = ev.type === 'pointerup', near = (a, b, r = 30) => Math.hypot(o.x - a, o.y - b) < r, inside = (x, y, w, h = 44) => o.x > x - 4 && o.x < x + w + 4 && o.y > y - 6 && o.y < y + h + 6;
+    if (o.pre) { pre.key.tween(clock, 0, .2); if (!up) return; if (pre.open.goal(clock) < .5) { if (near(275, 74)) { pre.show(clock); say('Tap ✦'); } return; } if (near(330, 77)) { pre.hide(clock); return; } const c = COUNTS.findIndex((_, i) => inside(28 + i * 68, 375, 62)); if (c >= 0) { pre.count(clock, COUNTS[c]); say('How many'); return; } if ((near(327, 397) || (o.x > 250 && o.y > 705)) && pre.typed.at(clock) > 1) { pre.open.go(clock, 0, .4); count = pre.was(clock); phone = make(); phone.arrive(clock + .2); say('Send'); hi = clock + 4; } return; }
+    if (o.done) { if (up && phone.was(clock).view !== 'pile' && near(275, 74)) { start(0); own = false; mine(); clock = 0; pre.show(0); ui(); } return; }
+    const w = phone.was(clock);
+    if (o.over === 'menu') { if (!up) return; const p = phone.picks(w).find(p => inside(p.x - p.w / 2, p.y - 28, p.w, 56)); if (p) { p.do(clock); say(p.label); } else phone.shut(clock); return; }
+    if (o.over === 'sheet') { phone.kt.tween(clock, 0, .2); if (!up) return; const S = SHEET('two'), c = S.counts.find(c => inside(c.x, c.y, c.w)); if (near(330, 77)) phone.shut(clock); else if (c) { phone.set(clock, { n: c.n }, { quiet: 1 }); say('How many'); } else if (near(327, 397) || (o.x > 250 && o.y > 705)) { phone.send(clock); say('Send'); } else if (o.y > 111 && o.y < 250) { phone.type(clock); say('Change it'); } return; }
+    if (o.k) { phone[o.k.id].tween(clock, 0, .2); if (up && !o.k.off) { o.k.do(clock); say(o.k.label ? 'Save' : o.k.glyph === 'undo' ? 'Undo' : 'Tap the key'); } return; }
+    const c = phone.p[o.i], fresh = performance.now() - o.lt < 60, vx = fresh ? o.vx : 0, vy = fresh ? o.vy : 0; if (c) c.pr.tween(clock, 0, .18);
+    if (o.m === 'throw') { const d = o.lx - o.x - o.ox, dir = Math.sign(d) || 1; if (up && (vx * dir > -200 && Math.abs(d) > 64 || vx * dir > 500 && Math.abs(d) > 16)) { phone.drop(clock, o.i, dir, vx); say('Remove'); } else phone.aim(clock, w, { r: .34, v: { [o.i]: { x: vx } } }); return; }
+    if (o.m === 'scroll') { phone.s.go(clock, cl(phone.s.at(clock) - vy * .32, 0, phone.max(w)), .75); return; }
+    if (!up) return; if (near(44, 74)) { phone.close(clock); say('Close'); return; }
+    if (o.i >= 0) phone.nudge(clock, o.i);
+  };
+  host.addEventListener('pointerup', done); host.addEventListener('pointercancel', done);
+}
+
+function draw() {
+  const t = clock, front = t < phone.t0 + .3; if (t >= phone.t0) big.pile(phone, t, HINT); ask.cv.style.opacity = t < phone.t0 ? 1 : front ? 1 - phone.pg.at(t) : 0; ask.cv.style.display = front ? '' : 'none'; if (front) ask.ask(pre, t);
+  $('range').value = clock; $('time').textContent = clock.toFixed(2); $('at').textContent = [...marks].reverse().find(m => m[0] <= clock + 1e-6)?.[1] ?? 'Collections';
+}
+function ui() { $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('range').min = lo; $('range').max = hi; $('range').value = clock; $('marks').innerHTML = marks.filter(x => x[0] >= lo && x[0] <= hi).map(x => `<i style="left:${(x[0] - lo) / (hi - lo) * 100}%"></i>`).join(''); }
+function tick(now) { if (playing) { if (last) clock += Math.min(.05, (now - last) / 1000) * +opt.speed; last = now; if (clock >= hi) { if (own) hi = clock + .5; else start(); ui(); } draw(); } else last = 0; requestAnimationFrame(tick); }
+function show(at) { start(at); press(); draw(); ui(); }
+function press() { document.querySelectorAll('[data-k] button').forEach(b => b.setAttribute('aria-pressed', opt[b.parentNode.dataset.k] === b.dataset.v)); }
+const go = () => { playing = !still; last = 0; ui(); }, same = () => own ? undefined : cl(clock, lo, hi - .01);
+document.querySelectorAll('[data-k]').forEach(s => { const k = s.dataset.k; SEG[k].forEach(([v, n]) => { const b = document.createElement('button'); b.textContent = n; b.dataset.v = v; b.onclick = () => { opt[k] = v; if (k === 'n') count = +v; if (['n', 'calm', 'gap'].includes(k)) show(k === 'n' ? undefined : same()); if (k === 'ch') { show(); go(); } press(); draw(); ui(); }; s.append(b); }); });
+let sizes = '';
+function fit() { if (window.clearArea) { css.setProperty('--k', clearArea.fit(1).k); return; } const h = innerHeight, w = document.documentElement.clientWidth; css.setProperty('--k', w > 860 ? cl((h - 40) / 812, .6, 1.05) : w > 639 ? cl((w - 60) * .48 / 375, .5, .95) : cl((w - 40) / 375, .5, 1)); }
+function resize() { if (!big) return; const k = parseFloat(css.getPropertyValue('--k')), d = Math.max(1.5, Math.min(3, devicePixelRatio)), key = [k, d].join(); if (key === sizes) return; sizes = key; const B = new Faces(k * d); big.size(k, B); ask.size(k, B); B.warm(Array.from({ length: 80 }, (_, i) => faceName(i))); }
+$('play').onclick = () => { if (!playing && own) start(); playing = !playing; last = 0; ui(); draw(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; draw(); ui(); };
+$('moreBtn').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); };
+addEventListener('resize', () => { fit(); if (!big || !phone) return; resize(); draw(); });
+addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'INPUT') return; if (e.key === 'r' || e.key === 'R') { show(); go(); } if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+window.__P = { seek(t) { playing = false; clock = t; draw(); ui(); }, get phone() { return phone; }, get clock() { return clock; }, get own() { return own; }, show, opt, PRE };
+loadAll().then(() => { fit(); big = new Easel($('live')); ask = new Easel($('live')); hands($('live')); resize(); show(); if (q.has('t')) __P.seek(+q.get('t')); else playing = !still && !q.has('stop'); ui(); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

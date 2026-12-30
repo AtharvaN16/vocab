@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Describe a collection: pick your ideas</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { color-scheme: dark; --ink: #dadada; --soft: #8c8c8c; --row: #1e1e1e; } html { background: #0c0c0c; }
+[hidden] { display: none !important; } * { box-sizing: border-box; } body { margin: 0; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 40px; padding: 20px 28px; align-items: center; min-height: 100vh; }
+button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; background: none; } button:focus-visible, input:focus-visible { outline: 2px solid var(--soft); outline-offset: 3px; }
+.panel { display: grid; gap: 18px; align-content: center; min-width: 0; }
+.row { display: flex; align-items: center; gap: 12px; } #play { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--row); }
+.rail { position: relative; flex: 1; min-width: 0; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--ink); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; pointer-events: none; } #marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--soft); }
+.lab { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.seg { display: flex; gap: 6px; } .seg button { flex: 1 0 auto; font-size: 14px; font-weight: 600; height: 36px; padding: 0 7px; border-radius: 18px; background: var(--row); white-space: nowrap; } .seg button[aria-pressed="true"] { background: var(--ink); color: #0c0c0c; }
+.list { display: grid; margin: 0 -10px; } .list button { text-align: left; font-size: 15px; font-weight: 600; line-height: 20px; padding: 7px 10px; border-radius: 12px; color: var(--soft); } .list i { font-style: normal; font-weight: 500; color: #7a7a7a; float: right; } .list button[aria-pressed="true"] { color: var(--ink); background: var(--row); }
+#note { margin: 0; min-height: 60px; font-size: 14px; line-height: 20px; color: #a6a6a6; text-wrap: pretty; }
+.scene { display: flex; justify-content: center; align-items: center; gap: 44px; height: 100%; }
+.ph { position: relative; flex: none; border-radius: calc(46px * var(--k)); overflow: hidden; isolation: isolate; contain: strict; width: calc(375px * var(--k)); height: calc(812px * var(--k)); box-shadow: 0 0 0 1px #2a2a2a; } canvas { display: block; }
+#grid { display: flex; gap: 14px; } #grid div { display: grid; align-content: start; justify-items: start; gap: 4px; } #grid p { margin: 0 0 4px 12px; font-size: 14px; line-height: 20px; font-weight: 600; color: #7a7a7a; }
+#grid button { font-size: 16px; line-height: 22px; font-weight: 600; padding: 9px 12px; border-radius: 20px; white-space: nowrap; color: #a6a6a6; transition: background .15s ease, color .15s ease; } #grid [aria-pressed="true"] { background: #333; color: #ededed; } @media (hover: hover) { #grid [aria-pressed="false"]:hover { background: var(--row); } }
+@media (max-width: 899px) { main { grid-template-columns: minmax(0, 1fr); } .panel { order: 2; } .scene { flex-direction: column; gap: 24px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+    <p id="note" aria-live="polite"></p>
+    <div class="seg" id="copy"><button>Copy my list</button></div>
+    <div><p class="lab">Speed</p><div class="seg" id="speed"></div></div>
+  </div>
+  <div class="scene"><div class="clear-big"><div class="ph" id="ph"></div></div><div id="grid"></div></div>
+</main>
+<script>
+const IMG = __IMG__, SIZE = __SIZE__;
+/*words.js*/
+/*engine.js*/
+/*paint.js*/
+/*line.js*/
+/*cards.js*/
+const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search);
+const GROUPS = {
+  People: ['villains', 'nice people', 'show-offs', 'liars', 'gossips', 'charmers', 'misers', 'shy people', 'clever people', 'stubborn people'],
+  Nature: ['the sea', 'soft light', 'rain', 'storms', 'snow', 'autumn', 'the forest', 'mountains', 'the desert', 'the night sky'],
+  Moods: ['joy', 'calm', 'boredom', 'nostalgia', 'anger', 'courage', 'doubt', 'pride', 'tiredness', 'curiosity'],
+  Scenes: ['a ghost story', 'an old house', 'a bookshop', 'a castle', 'a feast', 'a wild party', 'a lazy Sunday', 'a busy market', 'a small village', 'a long journey'],
+  Sound: ['voices', 'an apology', 'an argument', 'laughter', 'silence', 'whispers', 'music', 'small talk', 'a speech', 'an excuse'],
+};
+/* the seven that are already fine are picked. The phone goes through your picks */
+const YES = ['villains', 'the sea', 'nice people', 'a ghost story', 'soft light', 'voices', 'an apology'], KEEP = 'describe-entry-24', all = Object.values(GROUPS).flat();
+let picks = YES.slice(); try { const k = JSON.parse(localStorage.getItem(KEEP)); if (Array.isArray(k)) picks = k.filter(i => all.includes(i)); } catch {}
+let speed = 1, clock = +(Q.get('t') || 0), playing = !Q.has('t') && !matchMedia('(prefers-reduced-motion: reduce)').matches, last = 0, big;
+const end = () => EVERY * Math.max(1, picks.length);
+function phone() { const strip = document.documentElement.classList.contains('strip'), narrow = !strip && innerWidth < 900, dpr = Math.min(3, Math.max(1.5, devicePixelRatio)), k = strip ? (innerHeight - 16) / 812 : narrow ? Math.min(1, (innerWidth - 56) / 375) : (innerHeight - 40) / 812; $('ph').style.setProperty('--k', k); $('ph').innerHTML = ''; big = new LineView($('ph'), { ideas: picks.length ? picks : [' '] }, 0, 812); big.size(k, dpr); }
+function draw() { big.draw(clock); $('range').value = clock; }
+function ui() {
+  $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('range').max = end(); $('marks').innerHTML = ''; $('note').textContent = `${picks.length} picked. Tap an idea to add it or take it out.`;
+  $('speed').innerHTML = [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']].map(([i, n]) => `<button data-i="${i}" aria-pressed="${i === String(speed)}">${n}</button>`).join(''); for (const b of $('grid').querySelectorAll('button')) b.setAttribute('aria-pressed', picks.includes(b.dataset.i));
+}
+const pick = (id, f) => $(id).onclick = e => { const b = e.target.closest('button'); if (b) f(b.dataset.i, b); };
+/* a new pick goes last, and the phone plays the change to it */
+pick('grid', i => { if (picks.includes(i)) { picks = picks.filter(x => x !== i); clock = 0; } else { picks.push(i); clock = Math.max(0, EVERY * (picks.length - 1) - .2); playing = true; } last = 0; try { localStorage.setItem(KEEP, JSON.stringify(picks)); } catch {} phone(); ui(); draw(); });
+pick('copy', async (_, b) => { const text = picks.join(', '); let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch { const a = document.createElement('textarea'); a.value = text; document.body.append(a); a.select(); ok = document.execCommand('copy'); a.remove(); } b.textContent = ok ? 'Copied' : 'Could not copy'; setTimeout(() => { b.textContent = 'Copy my list'; }, 1400); });
+pick('speed', i => { speed = +i; ui(); }); $('play').onclick = () => { playing = !playing; last = 0; ui(); }; $('range').oninput = e => { playing = false; clock = +e.target.value; ui(); draw(); };
+addEventListener('keydown', e => { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } }); addEventListener('resize', () => { clearTimeout(phone.w); phone.w = setTimeout(() => { phone(); draw(); }, 120); });
+function tick(n) { if (playing) { if (last) clock += Math.min(.05, (n - last) / 1000) * speed; last = n; if (clock >= end()) clock = 0; draw(); } requestAnimationFrame(tick); }
+for (const [n, L] of Object.entries(GROUPS)) { const c = document.createElement('div'), p = document.createElement('p'); p.textContent = n; c.append(p); for (const i of L) { const b = document.createElement('button'); b.textContent = i; b.dataset.i = i; c.append(b); } $('grid').append(c); }
+Promise.all([document.fonts.ready, loadAll()]).then(() => { for (const k in IM) { const i = IM[k], [c, g] = leaf(i.naturalWidth, i.naturalHeight); g.drawImage(i, 0, 0); if (k === 'words') IM[k] = c; } phone(); ui(); draw(); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Describe a collection: show that you can tap</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { color-scheme: dark; --ink: #dadada; --soft: #8c8c8c; --row: #1e1e1e; } html { background: #0c0c0c; }
+* { box-sizing: border-box; } body { margin: 0; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 40px; padding: 20px 28px; align-items: center; min-height: 100vh; }
+button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; background: none; } button:focus-visible, input:focus-visible { outline: 2px solid var(--soft); outline-offset: 3px; }
+.panel { display: grid; gap: 22px; align-content: center; min-width: 0; }
+.row { display: flex; align-items: center; gap: 12px; } #play { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--row); }
+.rail { position: relative; flex: 1; min-width: 0; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--ink); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; pointer-events: none; } #marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--soft); }
+.lab { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.seg { display: flex; gap: 6px; } .seg button { flex: 1; font-size: 14px; font-weight: 600; height: 36px; padding: 0 8px; border-radius: 18px; background: var(--row); white-space: nowrap; } .seg button[aria-pressed="true"] { background: var(--ink); color: #0c0c0c; }
+.list { display: grid; margin: 0 -10px; } .list button { text-align: left; font-size: 15px; font-weight: 600; line-height: 20px; padding: 7px 10px; border-radius: 12px; color: var(--soft); } .list button[aria-pressed="true"] { color: var(--ink); background: var(--row); }
+#note { margin: 0; min-height: 80px; font-size: 14px; line-height: 20px; color: #a6a6a6; text-wrap: pretty; }
+.scene { display: flex; justify-content: center; align-items: center; gap: 44px; height: 100%; }
+.ph { position: relative; flex: none; border-radius: calc(46px * var(--k)); overflow: hidden; isolation: isolate; contain: strict; width: calc(375px * var(--k)); height: calc(812px * var(--k)); box-shadow: 0 0 0 1px #2a2a2a; } canvas { display: block; }
+#grid { display: grid; grid-template-columns: auto auto; gap: 12px 18px; } #grid button { text-align: left; border-radius: 16px; } #grid .cut { display: block; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #242424; transition: box-shadow .15s ease; } #grid b { display: block; margin: 7px 2px 0; font-size: 14px; line-height: 18px; font-weight: 600; color: var(--soft); } #grid [aria-pressed="true"] .cut { box-shadow: 0 0 0 2px #8c8c8c; } #grid [aria-pressed="true"] b { color: var(--ink); }
+@media (max-width: 899px) { main { grid-template-columns: minmax(0, 1fr); } .panel { order: 2; } .scene { flex-direction: column; gap: 24px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+    <div><p class="lab">What says “tap me”</p><div class="list" id="ways"></div></div>
+    <p id="note" aria-live="polite"></p>
+    <div><p class="lab">Speed</p><div class="seg" id="speed"></div></div>
+  </div>
+  <div class="scene"><div class="clear-big"><div class="ph" id="ph"></div></div><div id="grid"></div></div>
+</main>
+<script>
+const IMG = __IMG__, SIZE = __SIZE__;
+/*base.js*/
+/*tap.js*/
+const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), CUT = [100, 184];
+let way = Q.get('c') in WAYS ? Q.get('c') : 'cursor', speed = 1, clock = +(Q.get('t') || 0), playing = !Q.has('t') && !matchMedia('(prefers-reduced-motion: reduce)').matches, last = 0, big, cells = [];
+function show() {
+  const strip = document.documentElement.classList.contains('strip'), narrow = !strip && innerWidth < 900, dpr = Math.min(3, Math.max(1.5, devicePixelRatio)), k = strip ? (innerHeight - 16) / 812 : narrow ? Math.min(1, (innerWidth - 56) / 375) : (innerHeight - 40) / 812, room = $('ph').closest('.scene').clientWidth - (narrow ? 0 : 375 * k + 44) - 18, c = Math.min(.82, room / 2 / 375, narrow ? 1 : ((innerHeight - 30) / 3 - 37) / CUT[1]);
+  $('ph').style.setProperty('--k', k); $('ph').innerHTML = ''; big = new View($('ph')); big.size(k, dpr); $('grid').innerHTML = ''; cells = Object.entries(WAYS).filter(([i]) => i !== 'today').map(([i, w]) => { const b = document.createElement('button'), s = document.createElement('span'), n = document.createElement('b'); s.className = 'cut'; n.textContent = w.name; b.append(s, n); b.dataset.i = i; $('grid').append(b); const v = new View(s, ...CUT); v.size(c, dpr); v.id = i; return v; });
+  ui(); draw();
+}
+function draw() { big.draw(way, clock); for (const v of cells) v.draw(v.id, clock); $('range').value = clock; }
+const pressed = (id, L, on) => $(id).innerHTML = L.map(([i, n]) => `<button data-i="${i}" aria-pressed="${i === String(on)}">${n}</button>`).join('');
+function ui() {
+  $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('range').max = END; $('marks').innerHTML = `<i style="left:${TAP / END * 100}%"></i>`; $('note').textContent = WAYS[way].line;
+  pressed('ways', Object.entries(WAYS).map(([i, w]) => [i, w.name]), way); pressed('speed', [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']], speed); for (const b of $('grid').children) b.setAttribute('aria-pressed', b.dataset.i === way);
+}
+const pick = (id, f) => $(id).onclick = e => { const b = e.target.closest('button'); if (b) f(b.dataset.i); };
+pick('ways', i => { way = i; ui(); draw(); }); pick('grid', i => { way = i; ui(); draw(); }); pick('speed', i => { speed = +i; ui(); });
+$('play').onclick = () => { playing = !playing; if (playing && clock >= END - .02) clock = 0; last = 0; ui(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; ui(); draw(); };
+addEventListener('keydown', e => { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+addEventListener('resize', () => { clearTimeout(show.w); show.w = setTimeout(show, 120); });
+window.at = (c, t) => { playing = false; way = c; clock = t; ui(); draw(); };
+function tick(n) { if (playing) { if (last) clock += Math.min(.05, (n - last) / 1000) * speed; last = n; if (clock >= END) clock = 0; draw(); } requestAnimationFrame(tick); }
+Promise.all([document.fonts.ready, loadAll()]).then(() => { room2(); show(); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

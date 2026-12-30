@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Describe a collection: the flow, one shimmer</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { color-scheme: dark; --ink: #dadada; --soft: #8c8c8c; --row: #1e1e1e; } html { background: #0c0c0c; }
+* { box-sizing: border-box; } body { margin: 0; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 40px; padding: 20px 28px; align-items: center; min-height: 100vh; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; background: none; } button:focus-visible, input:focus-visible { outline: 2px solid var(--soft); outline-offset: 3px; }
+.panel { display: grid; gap: 22px; align-content: center; min-width: 0; }
+.row { display: flex; align-items: center; gap: 12px; } #play { width: 44px; height: 44px; flex: none; padding: 0; border-radius: 50%; background: var(--row); }
+.rail { position: relative; flex: 1; min-width: 0; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--ink); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; pointer-events: none; } #marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--soft); }
+.lab { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.seg { display: flex; gap: 6px; } .seg button { flex: 1; font-size: 14px; font-weight: 600; height: 36px; padding: 0 8px; border-radius: 18px; background: var(--row); white-space: nowrap; } .seg button[aria-pressed="true"] { background: var(--ink); color: #0c0c0c; }
+.scene { display: flex; justify-content: center; align-items: center; gap: 48px; height: 100%; }
+.ph { position: relative; flex: none; width: calc(375px * var(--k)); height: calc(812px * var(--k)); border-radius: calc(46px * var(--k)); overflow: hidden; isolation: isolate; contain: strict; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; } .ph canvas { position: absolute; left: 0; top: 0; display: block; }
+#steps { width: 340px; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; } #steps button { display: block; width: 100%; padding: 11px 16px; border-radius: 16px; text-align: left; color: var(--soft); } #steps b { display: block; font-size: 18px; line-height: 24px; font-weight: 700; } #steps span { display: block; margin-top: 3px; font-size: 15px; line-height: 21px; text-wrap: pretty; } #steps [aria-current="step"] button { background: var(--row); color: #a6a6a6; } #steps [aria-current="step"] b { color: var(--ink); }
+@media (max-width: 899px) { main { grid-template-columns: minmax(0, 1fr); } .panel { order: 2; } .scene { flex-direction: column; gap: 20px; } #steps { width: 100%; } }
+html.strip .panel { gap: 18px; }
+.list { display: grid; margin: 0 -10px; } .list button { text-align: left; font-size: 15px; font-weight: 600; line-height: 20px; padding: 8px 10px; border-radius: 12px; color: var(--soft); } .list button[aria-pressed="true"] { color: var(--ink); background: var(--row); }
+#tabs { gap: 4px; } #tabs button { font-size: 13px; padding: 0 2px; } [hidden] { display: none !important; }
+.side { width: 372px; } .side #steps { width: 100%; }
+@media (max-width: 899px) { .side { width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="seg" id="tabs"></div>
+    <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+    <div data-on="flow"><p class="lab">While the AI works, the key</p><div class="list" id="ways"></div></div>
+    <div data-on="flow"><p class="lab">The AI is</p><div class="seg" id="wait"></div></div>
+    <div data-on="shimmer"><p class="lab">In the app</p><div class="seg" id="one"></div></div>
+    <div><p class="lab">Speed</p><div class="seg" id="speed"></div></div>
+  </div>
+  <div class="scene"><div class="clear-big"><div class="ph" id="ph"></div></div><div class="side"><ol id="steps"></ol></div></div>
+  <div class="scene" id="glints"></div>
+</main>
+<script>
+const IMG = __IMG__, SIZE = __SIZE__;
+/*words.js*/
+/*engine.js*/
+/*paint.js*/
+/*flow.js*/
+/*save.js*/
+/*glints.js*/
+const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), FACES = {}, faces = S => FACES[S] ??= new Faces(S), TABS = { flow: 'The flow', shimmer: 'Shimmer' };
+let tab = Q.get('s') in TABS ? Q.get('s') : 'flow', way = Q.get('c') in WAYS ? Q.get('c') : 'count', wait = Q.get('w') in WAITS ? Q.get('w') : 'normal', one = Q.get('one') !== '0', speed = 1, clock = +(Q.get('t') || 0), playing = !Q.has('t') && !matchMedia('(prefers-reduced-motion: reduce)').matches, last = 0, P;
+const STEPS = [
+  ['open', 'You say what you want', 'Tap the idea and write your own.'],
+  ['go', 'You tap Find words', 'The keyboard goes. The key goes to the bottom and stays.'],
+  ['light', 'The AI finds words', { fill: 'One light fills your words and the key together.', count: 'Light fills your words. The key counts to 20.', wait: 'Light fills your words. The key says Save, in grey.' }],
+  ['cards', 'The cards come', { fill: 'The key is full, so it is Save. The cards come out of it.', count: '“Found 20” becomes “Save 20”. The cards come out of it.', wait: 'The key turns white. The cards come up from below.' }],
+  ['hint', 'One card shows the swipe', 'It moves almost halfway out and comes back.'],
+  ['save', 'You tap Save', 'The page shrinks into its new tile.'],
+];
+function show() {
+  const strip = document.documentElement.classList.contains('strip'), dpr = Math.min(3, Math.max(1.5, devicePixelRatio)); $('ph').innerHTML = $('glints').innerHTML = ''; document.querySelectorAll('.scene').forEach(e => e.hidden = (e.id === 'glints') !== (tab === 'shimmer')); document.querySelectorAll('[data-on]').forEach(e => e.hidden = e.dataset.on !== tab);
+  if (tab === 'shimmer') { P = new Glints($('glints'), one); const W = $('glints').clientWidth; P.size(Math.min(780, W), Math.min(510, innerHeight - 60), dpr); }
+  else { const k = strip ? (innerHeight - 16) / 812 : Math.min(1, innerWidth < 900 ? (innerWidth - 56) / 375 : (innerHeight - 40) / 812), S = Math.round(k * dpr * 100) / 100; $('ph').style.setProperty('--k', k); P = new Phone($('ph'), WAITS[wait], way); P.size(k, faces(S)); $('steps').innerHTML = STEPS.map(([, n, l], j) => `<li><button data-j="${j}"><b>${n}</b><span>${l[way] ?? l}</span></button></li>`).join(''); }
+  clock = Math.min(clock, P.B.end - .01); draw.now = undefined; ui(); draw();
+}
+function draw() {
+  P.draw(clock); $('range').value = clock;
+  if (tab === 'flow') { const now = STEPS.findLastIndex(([b]) => clock >= P.B[b] - (b === 'go' || b === 'save' ? .06 : 0) + 1e-6); if (now !== draw.now) { draw.now = now; [...$('steps').children].forEach((li, j) => j === now ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current')); } }
+}
+const pressed = (id, L, on) => $(id).innerHTML = L.map(([i, n]) => `<button data-i="${i}" aria-pressed="${i === String(on)}">${n}</button>`).join('');
+function ui() {
+  $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('range').max = P.B.end; $('marks').innerHTML = (tab === 'flow' ? STEPS.map(([b]) => P.B[b]) : []).map(b => `<i style="left:${b / P.B.end * 100}%"></i>`).join('');
+  pressed('tabs', Object.entries(TABS), tab); pressed('ways', Object.entries(WAYS).map(([i, w]) => [i, w.name]), way); pressed('wait', Object.entries(WAITS).map(([i, w]) => [i, `${w.name}, ${w.line}`]), wait); pressed('one', [['false', 'Today'], ['true', 'One light']], one); pressed('speed', [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']], speed);
+}
+const pick = (id, f) => $(id).onclick = e => { const b = e.target.closest('button'); if (b) f(b.dataset.i); }, again = t => { clock = t; playing = true; last = 0; show(); };
+pick('tabs', i => { tab = i; again(0); }); pick('ways', i => { way = i; again(TAP - .5); }); pick('wait', i => { wait = i; again(TAP - .5); }); pick('one', i => { one = i === 'true'; const t = clock; show(); clock = t; }); pick('speed', i => { speed = +i; ui(); });
+$('steps').onclick = e => { const b = e.target.closest('button'); if (b) { const id = STEPS[b.dataset.j][0]; clock = P.B[id] - ({ go: .3, save: .3, cards: .2 }[id] ?? 0); playing = true; last = 0; ui(); draw(); } };
+$('play').onclick = () => { playing = !playing; if (playing && clock >= P.B.end - .02) clock = 0; last = 0; ui(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; ui(); draw(); };
+addEventListener('keydown', e => { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+addEventListener('resize', () => { clearTimeout(show.w); show.w = setTimeout(show, 120); });
+/* tests: "flow/fill/normal", "shimmer/1" */
+window.at = (c, t) => { playing = false; const [a, b, w] = c.split('/'); if (c !== show.c) { show.c = c; tab = a; if (a === 'flow') { way = b; wait = w ?? 'normal'; } else one = b !== '0'; show(); } clock = typeof t === 'string' ? P.B[t.split('+')[0]] + +(t.split('+')[1] ?? 0) : t; draw(); ui(); };
+function tick(n) { if (playing) { if (last) clock += Math.min(.05, (n - last) / 1000) * speed; last = n; if (clock >= P.B.end) clock = 0; draw(); } requestAnimationFrame(tick); }
+/* every picture is drawn once before the first motion, so no frame waits for one */
+const warm = () => { for (const k in IM) { const i = IM[k], [c, g] = leaf(i.naturalWidth, i.naturalHeight); g.drawImage(i, 0, 0); g.getImageData(0, 0, 1, 1); if (k === 'words') IM[k] = c; } };
+Promise.all([document.fonts.ready, loadAll()]).then(() => { warm(); show(); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

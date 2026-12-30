@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Describe a collection: the sentence</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0c0c0c; } html { background: #0c0c0c; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 40px; padding: 20px 28px; align-items: center; }
+/*alone*/main { min-height: 100vh; }/*end*/
+button { font: inherit; color: inherit; border: 0; cursor: pointer; background: none; } button:focus-visible, input:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 3px; }
+.panel { display: grid; gap: 18px; align-content: center; min-width: 0; }
+.row { display: flex; align-items: center; gap: 12px; } #play { width: 44px; height: 44px; flex: none; padding: 0; border-radius: 50%; background: var(--secondary); }
+.rail { position: relative; flex: 1; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--foreground); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; pointer-events: none; } #marks i { position: absolute; top: 0; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--muted-foreground); }
+#now { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.list { display: grid; margin: 0 -12px; } .list button { text-align: left; font-size: 16px; font-weight: 600; line-height: 22px; padding: 8px 12px; border-radius: 12px; color: var(--muted-foreground); } .list button[aria-pressed="true"] { color: var(--foreground); background: var(--secondary); }
+#line { font-size: 15px; line-height: 21px; min-height: 105px; margin: 0; text-wrap: pretty; } .seg { display: flex; gap: 6px; } .seg button { flex: 1; font-size: 14px; font-weight: 600; height: 36px; border-radius: 18px; background: var(--secondary); } .seg button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+.stage { display: flex; justify-content: center; gap: 28px; } .wall { display: grid; grid-template-columns: repeat(var(--cols), auto); gap: 20px 24px; justify-content: center; }
+.cell { display: grid; gap: 9px; justify-items: center; padding: 0; font-size: 14px; font-weight: 600; line-height: 18px; color: var(--muted-foreground); }
+.ph { position: relative; width: calc(375px * var(--k)); height: calc(812px * var(--k)); border-radius: calc(46px * var(--k)); overflow: hidden; isolation: isolate; contain: strict; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; } .ph canvas { position: absolute; left: 0; top: 0; display: block; }
+@media (max-width: 899px) { main { grid-template-columns: minmax(0, 1fr); } .panel { display: contents; } .panel > * { order: 2; } #steps { order: 0; } #view { order: 1; } }
+.inline main { padding: 4px 0; gap: 24px; } .inline .list { grid-template-columns: repeat(2, 1fr); margin: 0; } .inline #line { min-height: 63px; }
+.seg[hidden] { display: none; } #steps button { height: 40px; border-radius: 20px; }
+/* two clear areas: the words stand beside the big phone, the key and the timeline are one row */
+html.strip #line { display: none; } html.strip #steps button { flex: 1 0 100%; } html.strip #steps { order: 0; } html.strip .list { order: 1; } html.strip .row { order: 2; } html.strip #now { order: 3; margin-top: -8px; } html.strip #speed { order: 4; }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="seg" id="steps"></div>
+    <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+    <div id="now"><span id="at"></span><output id="time"></output></div>
+    <div class="list" id="list"></div>
+    <p id="line" aria-live="polite"></p>
+    <div class="seg" id="speed"></div>
+  </div>
+  <div id="view"></div>
+</main>
+<script>
+const IMG = __IMG__, SIZE = __SIZE__;
+/*words.js*/
+/*engine.js*/
+/*paint.js*/
+/*concepts.js*/
+const $ = i => document.getElementById(i), inline = document.body.classList.contains('inline'), Q = new URLSearchParams(location.search);
+let part = Q.get('s') || 'go', pick = Q.get('c') || 'all', speed = 1, clock = +(Q.get('t') || 0), playing = !Q.has('t') && !matchMedia('(prefers-reduced-motion: reduce)').matches, end = 1, last = 0, phones = [], CON = STEPS[part].con;
+const el = (cls, txt, css, tag = 'div') => { const e = document.createElement(tag); e.className = cls; if (txt) e.textContent = txt; if (css) e.style.cssText = css; return e; }, add = (p, e) => (p.append(e), e);
+const FACES = {}, faces = S => FACES[S] ??= new Faces(S);
+/* sizes are known before the pictures are, so the page keeps its height */
+function fit() {
+  const wide = innerWidth >= 900, W = innerWidth - (wide ? 368 : 40) + (inline ? 24 : 0), H = inline ? 700 : innerHeight - 40, N = Object.keys(CON).length;
+  if (pick === 'all') { const six = Math.min((W - 24 * (N - 1)) / N / 375, (H - 30) / 812), three = Math.min((W - 48) / 3 / 375, inline ? 1 : (H - 80) / 2 / 812), cols = inline || three > six ? 3 : N; return { cols, k: Math.min(.72, Math.max(six, three)) }; }
+  const pair = false; return { pair, k: Math.min((H - (inline ? 0 : 28)) / 812, 1, pair ? (W - 28) / 2 / 375 : W / 375) };
+}
+if (!window.clearArea) { const { k, cols } = fit(); $('view').style.minHeight = (pick === 'all' ? Math.ceil(6 / cols) : 1) * (812 * k + 27) + 'px'; }
+function show() {
+  const v = $('view'); v.innerHTML = ''; v.style.minHeight = ''; phones = []; CON = STEPS[part].con; const { k, cols, pair } = fit(), dpr = Math.min(3, Math.max(1.5, devicePixelRatio)), put = (host, id) => { const p = new Phone(host, CON[id]); p.size(k, faces(Math.round(k * dpr * 100) / 100)); phones.push(p); };
+  if (window.clearArea) { if (!CON[pick]) pick = Object.keys(CON)[0]; clearArea.show(v, { ids: Object.keys(CON), pick, name: i => CON[i].name, line: i => CON[i].line, choose, put: (h, id, k) => { const p = new Phone(h, CON[id]); p.size(k, faces(Math.round(k * dpr * 100) / 100)); phones.push(p); } }); }
+  else if (pick === 'all') { const box = add(v, el('wall', '', `--cols:${cols}`)); Object.keys(CON).forEach(id => { const b = add(box, el('cell', '', '', 'button')), h = add(b, el('ph', '', `--k:${k}`)); b.append(el('', CON[id].name, '', 'span')); b.onclick = () => choose(id); put(h, id); }); }
+  else { const box = add(v, el('stage')); [pick].forEach(id => { const c = add(box, el('cell')), h = add(c, el('ph', '', `--k:${k}`)); c.append(el('', CON[id].name, '', 'span')); put(h, id); }); }
+  end = Math.max(...phones.map(p => p.len)); clock = Math.min(clock, end - .01); 
+  $('list').innerHTML = [...(window.clearArea ? [] : [['all', 'All']]), ...Object.keys(CON).map(i => [i, CON[i].name])].map(([i, n]) => `<button data-i="${i}" aria-pressed="${i === pick}">${n}</button>`).join(''); $('line').textContent = pick === 'all' ? 'Tap a phone to see it large.' : CON[pick].line; ui(); draw();
+}
+function choose(i) { pick = i; clock = 0; playing = true; last = 0; show(); }
+$('steps').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.p !== part) { part = b.dataset.p; choose('all'); } };
+$('list').onclick = e => { const b = e.target.closest('button'); if (b) choose(b.dataset.i); };
+$('speed').onclick = e => { const b = e.target.closest('button'); if (b) { speed = +b.dataset.s; ui(); } };
+$('play').onclick = () => { playing = !playing; if (playing && clock >= end - .02) clock = 0; last = 0; ui(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; ui(); draw(); };
+function draw() { phones.forEach(p => p.draw(Math.min(clock, p.len - .001))); $('range').value = clock; $('time').textContent = clock.toFixed(2) + ' s'; $('at').textContent = phones[0].marks.filter(m => m[0] <= clock + 1e-6).sort((a, b) => a[0] - b[0]).at(-1)?.[1] ?? 'At rest'; }
+function ui() { $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('range').max = end; $('range').value = clock; $('marks').innerHTML = (phones[0]?.marks ?? []).map(([t]) => `<i style="left:${t / end * 100}%"></i>`).join(''); $('speed').innerHTML = [[1, '1×'], [.5, '½×'], [.2, '⅕×']].map(([s, n]) => `<button data-s="${s}" aria-pressed="${s === speed}">${n}</button>`).join(''); $('steps').innerHTML = Object.entries(STEPS).map(([p, x]) => `<button data-p="${p}" aria-pressed="${p === part}">${x.name}</button>`).join(''); }
+function tick(now) { if (playing) { if (last) clock += Math.min(.05, (now - last) / 1000) * speed; last = now; if (clock >= end + .4) clock = 0; draw(); } requestAnimationFrame(tick); }
+addEventListener('resize', () => { clearTimeout(show.w); show.w = setTimeout(show, 120); });
+addEventListener('keydown', e => { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+window.at = (c, t) => { playing = false; const [p, i] = c.split('/'); if (p !== part || i !== pick) { part = p; pick = i; show(); } clock = t; draw(); ui(); };
+Promise.all([document.fonts.ready, loadAll()]).then(() => { show(); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

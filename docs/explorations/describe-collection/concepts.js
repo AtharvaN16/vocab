@@ -1,0 +1,91 @@
+const LEAN = [-3, 2.4, 2, -2.6, -2.2, 3.1, 3, -1.8, -3.2, 2.2, 1.8, -3, -2, 2.8, 2.6, -2.2], away = (i, w) => ({ x: 187.5 + (w.dir[i] ?? 1) * 430, l: (w.dir[i] ?? 1) * 13, up: 0 });
+const S2 = { w: 167.5, x: [99.75, 275.25] };
+/* the pills of "Only words", in lines */
+const flow = (() => { const memo = {}; return n => memo[n] ??= (() => { const lines = [[]]; let x = 0; WORDS.slice(0, n).forEach(([w], i) => { const W = Math.round(measure(w, '600 16px') + 28); if (x + W > 343) { lines.push([]); x = 0; } lines.at(-1).push([i, x, W]); x += W + 8; }); const at = {}; lines.forEach((L, r) => { const end = L.at(-1), off = 16 + (343 - end[1] - end[2]) / 2; L.forEach(([i, x, W]) => { at[i] = { x: off + x + W / 2, y: 312 + r * 48, w: W }; }); }); return at; })(); })();
+const groupsOf = (ph, w) => { const g = KINDS.map((_, k) => ph.ids.filter(i => WORDS[i][2] === k && !w.out.includes(i))), y = [122, 122, 122], at = {}; const col = KINDS.map((_, k) => k), order = [0, 1, 2, 3, 4], home = [0, 1, 2, 2, 0]; order.forEach(k => { const c = home[k]; at[k] = { c, y: y[c], ids: g[k] }; if (g[k].length) y[c] += 30 + (g[k].length - 1) * 37 + 58 + 16; }); return at; };
+
+const CONCEPTS = {
+  pile: {
+    name: 'Pile', how: 'Swipe it off', idea: 'Your idea: the leaning pile in two columns. Swipe a card off to a side and its column closes up.', good: 'Looks like the word page, and dropping a card feels physical.', bad: '30 words need some scrolling, and each word costs a full swipe.',
+    face: { w: 191, h: 188, r: 22, pad: 18, ws: 22, ms: 16, ml: 21, mw: 150, sh: 1 },
+    init: ph => ({ cols: [ph.ids.filter(i => i % 2 === 0), ph.ids.filter(i => i % 2)] }),
+    pose: (ph, i, w) => { if (w.out.includes(i)) return { ...ph.C.face, ...away(i, w), y: undefined }; const c = w.cols[0].includes(i) ? 0 : 1, r = w.cols[c].indexOf(i); return { w: 191, h: 188, r: 22, x: c ? 275 : 100, y: 222 + r * 150 + c * 75, l: LEAN[i % LEAN.length] }; },
+    z: (ph, i, w) => { const c = w.cols[0].includes(i) ? 0 : 1; return w.cols[c].indexOf(i) * 2 + c; },
+    max: (ph, w) => 222 + Math.max((w.cols[0].length - 1) * 150, (w.cols[1].length - 1) * 150 + 75) + 94 - 700,
+    gone: (ph, w, ids) => { const c = w.cols.map(x => x.filter(i => !ids.includes(i))); while (Math.abs(c[0].length - c[1].length) > 1) c[0].length > c[1].length ? c[1].push(c[0].pop()) : c[0].push(c[1].pop()); return { cols: c }; },
+    drag: (g, dx, dy) => Math.abs(dx) > Math.abs(dy) && g.i >= 0 ? 'throw' : 'scroll', tap: (ph, t, i) => ph.nudge(t, i),
+    scene(ph, t, m) { const K = KNOWN.filter(i => i < ph.N); m(t + 2, 'Drop'); ph.swipe(t + 2, 3, 1); if (K[1]) ph.swipe(t + 2.7, 7, 1); if (K[2]) { ph.scroll(t + 3.3, .5, 560); ph.swipe(t + 4.2, 15, 1); } if (K[4]) { ph.scroll(t + 4.8, .5, 1480); ph.swipe(t + 5.7, 27, -1); } m(t + 6.4, 'Undo'); ph.tapKey(t + 6.4, 331, 74, x => ph.undo(x)); },
+  },
+  tap: {
+    name: 'Tap off', how: 'Tap it', idea: 'A straight grid. A tap switches a word off where it lies. Nothing moves until you save.', good: 'The fastest hands: no card moves under your finger, and a second tap brings a word back.', bad: 'The words you dropped stay in view. Less playful than the pile.',
+    inPlace: true, face: { w: 167.5, h: 100, r: 20, pad: 16, ws: 19, ms: 15, ml: 19, mw: 136, sh: 1 }, init: () => ({}),
+    pose: (ph, i, w) => ({ w: 167.5, h: 100, r: 20, x: S2.x[i % 2], y: 172 + (i >> 1) * 108, ...(w.out.includes(i) ? { g: .082, dm: 1 } : {}) }), max: ph => 172 + (Math.ceil(ph.N / 2) - 1) * 108 + 50 - 700,
+    drag: () => 'scroll', tap: (ph, t, i) => ph.toggle(t, i),
+    scene(ph, t, m) { const hit = (d, i) => { if (i < ph.N) { ph.press(t + d, i); ph.toggle(t + d, i); } }; m(t + 2, 'Drop'); hit(2, 3); hit(2.35, 7); if (ph.N > 12) { ph.scroll(t + 2.8, .5, 620); hit(3.7, 15); hit(4.05, 21); hit(4.4, 20); if (ph.N > 22) { ph.scroll(t + 4.8, .5, 1300); hit(5.6, 27); } } m(t + 6.3, 'Undo'); ph.tapKey(t + 6.3, 331, 74, x => ph.undo(x)); },
+  },
+  stroke: {
+    name: 'One stroke', how: 'Tap, or run down the checks', idea: 'A list with checks. Run one finger down the checks and every word you pass goes off.', good: 'The quickest way to drop many words that lie together. The meaning is always beside the word.', bad: 'Looks the most like a settings list. No cards.',
+    inPlace: true, face: { w: 343, h: 60, r: 18, pad: 20, ws: 19, ms: 15, ml: 19, mw: 270, row: 1 }, init: () => ({}), touchX: 145,
+    pose: (ph, i, w) => ({ w: 343, h: 60, r: 18, x: 187.5, y: 152 + i * 66, g: .13, ...(w.out.includes(i) ? { g: .075, dm: 1 } : {}) }), max: ph => 152 + (ph.N - 1) * 66 + 30 - 700,
+    drag: (g, dx, dy) => g.x > 296 && Math.abs(dy) > Math.abs(dx) && g.i >= 0 ? 'sweep' : 'scroll', tap: (ph, t, i) => ph.toggle(t, i),
+    deco(g, i, P, w) { const off = w.out.includes(i), x = P.w - 31, y = P.h / 2; g.beginPath(); g.arc(x, y, off ? 11.5 : 12.5, 0, 7); if (off) { g.lineWidth = 2; g.strokeStyle = grey(.26); g.stroke(); } else { g.fillStyle = grey(.88); g.fill(); g.beginPath(); g.moveTo(x - 5, y + .4); g.lineTo(x - 1.5, y + 4); g.lineTo(x + 5.2, y - 4); g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = grey(.06); g.stroke(); } },
+    scene(ph, t, m) {
+      const run = (d, a, b, r = .55) => { const y = i => ph.pose(i, t + d).y; ph.move(t + d, r, 328, y(a), 328, y(b), u => u); for (let i = a; i <= b; i++) ph.toggle(t + d + .01 + r * (i - a) / Math.max(1, b - a), i, false, i > a ? { quiet: 1 } : undefined); };
+      m(t + 2, 'Drop'); ph.press(t + 2, 3); ph.toggle(t + 2, 3); m(t + 2.7, 'One stroke'); run(2.7, 5, 8); if (ph.N > 12) { ph.scroll(t + 3.7, .5, 660); run(4.7, 14, 18, .6); } m(t + 6.3, 'Undo'); ph.tapKey(t + 6.3, 331, 74, x => ph.undo(x));
+    },
+  },
+  columns: {
+    name: 'Columns', how: 'Swipe a card, or ✕ on a column', idea: 'The AI sorts the words by kind. Every name is in view. Swipe one card off, drop a whole column, or tap a card to read it.', good: 'All 30 on one screen, and one tap can drop a whole kind.', bad: 'You see the meaning only after a tap. The AI must sort well.',
+    face: { w: 109, h: 58, r: 15, pad: 12, ws: 14.5, only: 1, sh: 1 }, open: { w: 300, h: 180, r: 26, pad: 26, ws: 34, ms: 22, ml: 28, mw: 248 }, init: () => ({ open: -1 }), place: (ph, i) => { const g = groupsOf(ph, ph.first)[WORDS[i][2]]; return g.c * 1.6 + g.ids.indexOf(i) * 1.1; },
+    pose: (ph, i, w) => { if (w.out.includes(i)) return { ...away(i, w), y: undefined, w: 109, h: 58, r: 15 }; if (w.open === i) return { x: 187.5, y: 372, w: 300, h: 180, r: 26, op: 1, up: 1, g: .18 }; const G = groupsOf(ph, w)[WORDS[i][2]], n = G.ids.indexOf(i); return { w: 109, h: 58, r: 15, x: [70.5, 187.5, 304.5][G.c], y: G.y + 30 + 29 + n * 37, g: .165 + n * .004 }; },
+    z: (ph, i, w) => WORDS[i][2] * 20 + ph.ids.filter(j => WORDS[j][2] === WORDS[i][2]).indexOf(i), extra: ph => { ph.gy = KINDS.map((_, k) => new Track(groupsOf(ph, ph.first)[k].y)); ph.ga = KINDS.map((_, k) => new Track(0)); return [...ph.gy, ...ph.ga]; },
+    follow(ph, t, w, o) { const G = groupsOf(ph, w); KINDS.forEach((_, k) => { if (ph.gy[k].goal(t) !== G[k].y) ph.gy[k].go(t, G[k].y, .42); const a = w.view === 'choose' && G[k].ids.length ? 1 : 0; if (ph.ga[k].goal(t) !== a) ph.ga[k].tween(t, a, .16); }); },
+    drag: (g, dx, dy) => g.i >= 0 ? 'throw' : 'none', tap: (ph, t, i) => ph.set(t, { open: ph.was(t).open >= 0 ? -1 : i }, { quiet: 1, r: .4 }), miss: (ph, t) => { if (ph.was(t).open >= 0) ph.set(t, { open: -1 }, { quiet: 1, r: .36 }); },
+    zones(ph, t) { const w = ph.was(t), G = groupsOf(ph, w); return w.open >= 0 ? [] : KINDS.map((_, k) => ({ x: [70.5, 187.5, 304.5][G[k].c], y: G[k].y + 13, w: 112, h: 34, on: G[k].ids.length, do: T => ph.C.all(ph, T, k) })); },
+    all(ph, t, k) { const w = ph.was(t), G = groupsOf(ph, w)[k], dir = G.c === 0 ? -1 : 1; ph.drop(t, G.ids, dir, dir * 300, { wait: i => G.ids.includes(i) ? .022 * G.ids.indexOf(i) : 0 }); },
+    under(ph, g, t, w, al) { KINDS.forEach((n, k) => { const a = Math.min(al, ph.ga[k].at(t)); if (a < .01) return; const x = [16, 133, 250][groupsOf(ph, w)[k].c], y = ph.gy[k].at(t) + 13; text(g, n, x + 3, y + 5, '600 14px', grey(.56), a); g.globalAlpha = a; g.strokeStyle = grey(.4); g.lineWidth = 2; g.lineCap = 'round'; const X = x + 98, r = 3.8; g.beginPath(); g.moveTo(X - r, y - r); g.lineTo(X + r, y + r); g.moveTo(X + r, y - r); g.lineTo(X - r, y + r); g.stroke(); g.globalAlpha = 1; }); },
+    scene(ph, t, m) { KINDS.forEach((_, k) => ph.ga[k].tween(t + .8 + .1 * [0, 1, 2, 3, 3][k], 1, .3)); m(t + 2, 'Drop'); ph.swipe(t + 2, 3, 1); m(t + 2.8, 'Read'); const r = ph.N > 13 ? 13 : 6; ph.press(t + 2.8, r); ph.set(t + 2.8, { open: r }, { quiet: 1, r: .4 }); ph.finger(t + 4.2, 187, 640); ph.set(t + 4.2, { open: -1 }, { quiet: 1, r: .36 }); m(t + 5, 'Whole column'); const G = groupsOf(ph, ph.was(t + 5))[4]; ph.finger(t + 5, 114, G.y + 13); ph.C.all(ph, t + 5, 4); m(t + 6.3, 'Undo'); ph.tapKey(t + 6.3, 331, 74, x => ph.undo(x)); },
+  },
+  words: {
+    name: 'Only words', how: 'Tap it', idea: 'Just the words, all on one screen. Hold or slide over them to read, tap to drop.', good: 'All 30 at once. Best when you know most of the words already.', bad: 'One meaning at a time. A hold is not something people find on their own.',
+    inPlace: true, face: { pill: 1, h: 40, r: 13, ws: 16 }, init: () => ({ cur: 0, ct: -1e6, was: 0 }), pose: (ph, i, w) => ({ ...flow(ph.N)[i], h: 40, r: 13, g: w.cur === i ? .31 : .2, ...(w.out.includes(i) ? { g: w.cur === i ? .13 : .078, dm: 1 } : {}) }),
+    touched: (w, i, t) => ({ cur: i, was: w.cur, ct: t }), read(ph, t, i) { const w = ph.was(t); if (i >= 0 && w.cur !== i) ph.set(t, { cur: i, was: w.cur, ct: t }, { quiet: 1 }); },
+    drag: () => 'read', tap: (ph, t, i) => ph.toggle(t, i),
+    under(ph, g, t, w, al) { if (al < .01) return; const a = al * sm(win(t, ph.t0 + .1, ph.t0 + .5)); g.globalAlpha = a; g.fillStyle = grey(.149); g.beginPath(); g.roundRect(16, 116, 343, 158, 26); g.fill(); g.globalAlpha = 1; const u = win(t - w.ct, 0, .16), in1 = a * sm(win(t, ph.t0 + .7, ph.t0 + 1.2)), say = (i, k) => { if (k < .01) return; const d = w.out.includes(i) ? .4 : 1; text(g, WORDS[i][0], 40, 172, '800 32px', grey(.88), k * d, -.6); lines(g, WORDS[i][1], 295, '600 20px').forEach((l, j) => text(g, l, 40, 206 + j * 26, '600 20px', grey(.74), k * d, -.2)); }; say(w.was, in1 * (1 - sm(win(u, 0, .5)))); say(w.cur, in1 * (w.was === w.cur ? 1 : sm(win(u, .35, 1)))); },
+    scene(ph, t, m) { const F = flow(ph.N), C = ph.C; m(t + 2, 'Hold and slide to read'); const y = F[5].y; const seq = Object.keys(F).map(Number).filter(i => F[i].y === y); ph.move(t + 2, 1.3, F[seq[0]].x, y, F[seq.at(-1)].x, y, u => u); seq.forEach(i => { const u = (F[i].x - F[i].w / 2 - F[seq[0]].x) / (F[seq.at(-1)].x - F[seq[0]].x); C.read(ph, t + 2 + 1.3 * cl(u) + .002 * i, i); }); m(t + 3.9, 'Drop'); KNOWN.filter(i => i < ph.N).forEach((i, k) => { ph.press(t + 3.9 + k * .42, i); ph.toggle(t + 3.9 + k * .42, i); }); m(t + 6.4, 'Undo'); ph.tapKey(t + 6.4, 331, 74, x => ph.undo(x)); },
+  },
+  six: {
+    name: 'Six at a time', how: 'Swipe it off', idea: 'Six big cards, no scroll. Swipe one off and the next word takes its seat. Keep six, then the next six come.', good: 'Easy to read, and 30 words become five small choices.', bad: 'You never see the whole collection. More taps in total.',
+    face: { w: 167.5, h: 186, r: 24, pad: 18, ws: 22, ms: 18, ml: 23, mw: 134, sh: 1 }, init: ph => ({ seats: ph.ids.slice(0, 6), next: Math.min(6, ph.N), had: [] }), kept: (ph, w) => w.view === 'choose' || w.had.length ? w.had : w.seats.filter(i => i !== null), saveAt: [275, 744],
+    pose: (ph, i, w) => { const b = { w: 167.5, h: 186, r: 24 }; if (w.out.includes(i)) return { ...b, ...away(i, w), y: undefined }; if (w.had.includes(i)) return { x: 275, y: 744, w: 60, h: 66, r: 9, a: 0, g: .3 }; const s = w.seats.indexOf(i); return s < 0 ? { ...b, x: 187.5, y: 960, l: i % 2 ? 4 : -4, a: 1 } : { ...b, x: S2.x[s % 2], y: 215 + (s >> 1) * 194 }; },
+    gone: (ph, w, ids) => { const seats = [...w.seats]; let next = w.next; ids.forEach(i => { const s = seats.indexOf(i); if (s >= 0) seats[s] = next < ph.N ? next++ : null; }); return { seats, next }; }, place: (ph, i) => i < 6 ? i : 6,
+    keep(ph, t) { const w = ph.was(t), now = w.seats.filter(i => i !== null); if (!now.length) return; let next = w.next; const seats = w.seats.map(() => next < ph.N ? next++ : null); ph.set(t, { had: [...w.had, ...now], seats, next }, { r: .46, wait: i => now.includes(i) ? .02 * now.indexOf(i) : seats.includes(i) ? .13 + .035 * seats.indexOf(i) : 0 }); },
+    drag: (g, dx, dy) => g.i >= 0 && Math.abs(dx) > Math.abs(dy) ? 'throw' : 'none', tap: (ph, t, i) => ph.nudge(t, i),
+    keys(ph, w) { const n = w.seats.filter(i => i !== null).length, k = w.had.length; return n ? [{ x: 99.75, w: 167.5, label: `Keep ${n}`, on: 1, do: t => ph.C.keep(ph, t) }, { x: 275.25, w: 167.5, label: `Save ${k}`, on: 0, off: !k, do: t => ph.save(t) }] : [{ x: 187.5, w: 343, label: `Save ${k}`, on: 1, do: t => ph.save(t) }]; },
+    scene(ph, t, m) { m(t + 2, 'Drop'); ph.swipe(t + 2, 3, 1); if (ph.N > 10) ph.swipe(t + 2.9, 1, 1); m(t + 3.8, 'Keep six'); ph.tapKey(t + 3.8, 99, 744, x => ph.C.keep(ph, x)); const w = ph.was(t + 5), i = w.seats.find(i => i !== null); if (i !== undefined) ph.swipe(t + 5, i, -1); m(t + 5.9, 'Keep six'); ph.tapKey(t + 5.9, 99, 744, x => ph.C.keep(ph, x)); },
+  },
+  one: {
+    name: 'One by one', how: 'Swipe left', idea: 'Your deck card, one word at a time. Left drops it, right keeps it. Save at any moment.', good: 'You read every word in full, so you learn while you choose.', bad: '30 swipes. The slowest of the eight for a long list.',
+    face: { w: 325, h: 452, r: 28, pad: 28, ws: 44, ms: 30, ml: 36, mw: 270, sh: 1 }, init: () => ({ at: 0 }), place: (ph, i) => Math.min(i, 2), z: (ph, i) => 100 - i,
+    pose: (ph, i, w) => { const d = i - w.at, b = { w: 325, h: 452, r: 28, x: 187.5, y: 344 }; if (d < 0) return { ...b, ...away(i, w), y: 344, up: 1 }; return { ...b, y: 344 + [0, 22, 42, 42][Math.min(d, 3)], k: [1, .945, .89, .89][Math.min(d, 3)], g: [.149, .125, .1, .1][Math.min(d, 3)], a: d > 2 ? 0 : 1 }; },
+    lose(ph, t, i, dir, v = 0) { const w = ph.was(t); if (i !== w.at) return; ph.set(t, { at: w.at + 1, dir: { ...w.dir, [i]: dir }, out: dir < 0 ? [...w.out, i] : w.out }, { v: { [i]: { x: v } }, r: .44 }); },
+    drag: (g, dx, dy) => g.i >= 0 && Math.abs(dx) > Math.abs(dy) ? 'throw' : 'none', tap: (ph, t, i) => ph.nudge(t, i),
+    keys(ph, w, t) { const go = d => t => ph.C.lose(ph, t, ph.was(t).at, d, d * 500), more = w.at < ph.N, far = d => more && t !== undefined ? ph.p[w.at].up.at(t) * sm(win(d * (ph.p[w.at].x.at(t) - 187.5), 30, 84)) : 0; return [...(more ? [{ x: 44, w: 56, glyph: 'x', on: 0, lit: far(-1), do: go(-1) }, { x: 331, w: 56, glyph: 'check', on: 0, lit: far(1), do: go(1) }] : []), { x: 187.5, w: 190, label: `Save ${ph.kept(w).length}`, on: 1, do: t => ph.save(t) }]; },
+    under(ph, g, t, w, al) { const a = al * ph.ch.at(t); if (w.at < ph.N) text(g, `${w.at + 1} of ${ph.N}`, 187.5, 652, '600 15px', grey(.4), a, 0, 'center'); else text(g, 'That was the last word', 187.5, 380, '700 22px', grey(.56), a, -.3, 'center'); },
+    scene(ph, t, m) { m(t + 2, 'Keep'); [0, 1, 2].forEach(i => ph.swipe(t + 2 + i * .5, i, 1)); m(t + 3.6, 'Drop'); ph.swipe(t + 3.6, 3, -1); [4, 5, 6].forEach((i, k) => ph.swipe(t + 4.2 + k * .5, i, 1)); ph.swipe(t + 5.7, 7, -1); m(t + 6.4, 'Undo'); ph.tapKey(t + 6.4, 331, 74, x => ph.undo(x)); },
+  },
+  pull: {
+    name: 'Pull in', how: 'Leave it', idea: 'The other way round: nothing is in until you pull it down into the collection.', good: 'Best when only a few words are good. Same move as saving a card on the deck.', bad: 'Keeping most of 30 words means most of 30 pulls.',
+    across: true, face: { w: 156, h: 170, r: 22, pad: 16, ws: 20, ms: 16, ml: 20, mw: 126, sh: 1 }, init: ph => ({ rows: [ph.ids.filter(i => i % 2 === 0), ph.ids.filter(i => i % 2)], had: [] }), kept: (ph, w) => w.had, place: (ph, i) => i,
+    pose: (ph, i, w) => { const n = w.had.indexOf(i); if (n >= 0) { const L = w.had.slice(-4), k = L.indexOf(i), c = Math.max(k, 0), W = 76; return { x: 187.5 + (c - (L.length - 1) / 2) * W * .86, y: 594 + [0, 2, -1, 3][c], w: W, h: W * 1.406, r: 7, l: [5, -2, 4, -5][(n) % 4], a: k < 0 ? 0 : 1, g: .21, mt: 1, f: 1 }; } const r = w.rows[0].includes(i) ? 0 : 1; return { w: 156, h: 170, r: 22, x: 94 + w.rows[r].indexOf(i) * 166, y: 205 + r * 180 }; },
+    z: (ph, i, w) => w.had.includes(i) ? 200 + w.had.indexOf(i) : i, max: (ph, w) => Math.max(...w.rows.map(r => r.length)) * 166 + 22 - 375,
+    take(ph, t, i, v = 0) { const w = ph.was(t); if (w.had.includes(i)) return; ph.set(t, { had: [...w.had, i], rows: w.rows.map(r => r.filter(j => j !== i)) }, { v: { [i]: { y: v } }, r: .44 }); },
+    drag: (g, dx, dy, w) => g.i >= 0 && !w.had.includes(g.i) && dy > Math.abs(dx) ? 'pull' : 'scroll', tap: (ph, t, i) => ph.C.take(ph, t, i),
+    under(ph, g, t, w, al) { if (al < .01) return; const lit = ph.lit.at(t); g.globalAlpha = al * sm(win(t, ph.t0 + .1, ph.t0 + .5)); g.fillStyle = grey(mix(.105, .17, lit)); g.beginPath(); g.roundRect(16, 496, 343, 196, 28); g.fill(); g.globalAlpha = 1; if (!w.had.length) text(g, 'Pull a word down', 187.5, 600, '600 17px', grey(.4), al * ph.ch.at(t), 0, 'center'); },
+    scene(ph, t, m) {
+      const pull = (d, i) => { if (i >= ph.N) return; const T = t + d, P = ph.pose(i, T), o = ph.p[i], y = o.y.at(T), r = .26, f = u => u ** 1.5; ph.move(T, r, P.x, P.y, P.x + 4, P.y + 120, f); o.up.tween(T, 1, .08); for (let j = 1; j <= 14; j++) o.y.set(T + r * j / 14, y + 120 * f(j / 14)); ph.lit.tween(T + .15, 1, .1); ph.lit.tween(T + r, 0, .3); ph.C.take(ph, T + r + .001, i, 500); };
+      m(t + 2, 'Pull in'); pull(2, 0); pull(2.8, 2); ph.scroll(t + 3.5, .5, 330); pull(4.4, 6); ph.scroll(t + 5, .4, 600); pull(5.8, 9); if (ph.N > 11) pull(6.4, 11);
+    },
+  },
+};
+Phone.prototype.nudge = function (t, i) { if (this.calm) return; const o = this.p[i], P = this.pose(i, t), X = o.x.goal(t), L = o.l.goal(t), d = P.x < 187 ? -1 : 1; o.x.tween(t, X + d * 14, .11); o.l.tween(t, L + d * .8, .11); o.x.go(t + .11, X, .34, .8); o.l.go(t + .11, L, .34, .8); };

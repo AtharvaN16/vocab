@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Describe a collection: the light fills your words</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { color-scheme: dark; --ink: #dadada; --soft: #8c8c8c; --row: #1e1e1e; } html { background: #0c0c0c; }
+* { box-sizing: border-box; } body { margin: 0; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 40px; padding: 20px 28px; align-items: center; min-height: 100vh; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; background: none; } button:focus-visible, input:focus-visible { outline: 2px solid var(--soft); outline-offset: 3px; }
+.panel { display: grid; gap: 22px; align-content: center; min-width: 0; }
+.row { display: flex; align-items: center; gap: 12px; } #play { width: 44px; height: 44px; flex: none; padding: 0; border-radius: 50%; background: var(--row); }
+.rail { position: relative; flex: 1; min-width: 0; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--ink); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; pointer-events: none; } #marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--soft); }
+.lab { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.seg { display: flex; gap: 6px; } .seg button { flex: 1; font-size: 14px; font-weight: 600; height: 36px; padding: 0 8px; border-radius: 18px; background: var(--row); white-space: nowrap; } .seg button[aria-pressed="true"] { background: var(--ink); color: #0c0c0c; }
+.scene { display: flex; justify-content: center; align-items: center; gap: 48px; height: 100%; }
+.ph { position: relative; flex: none; width: calc(375px * var(--k)); height: calc(812px * var(--k)); border-radius: calc(46px * var(--k)); overflow: hidden; isolation: isolate; contain: strict; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; } .ph canvas { position: absolute; left: 0; top: 0; display: block; }
+#steps { width: 340px; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; } #steps button { display: block; width: 100%; padding: 12px 16px; border-radius: 16px; text-align: left; color: var(--soft); } #steps b { display: block; font-size: 18px; line-height: 24px; font-weight: 700; } #steps span { display: block; margin-top: 3px; font-size: 15px; line-height: 21px; text-wrap: pretty; } #steps [aria-current="step"] button { background: var(--row); color: #a6a6a6; } #steps [aria-current="step"] b { color: var(--ink); }
+@media (max-width: 899px) { main { grid-template-columns: minmax(0, 1fr); } .panel { order: 2; } .scene { flex-direction: column; gap: 20px; } #steps { width: 100%; } }
+html.strip .panel { gap: 22px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+    <div><p class="lab">Speed</p><div class="seg" id="speed"></div></div>
+    <div><p class="lab">The AI is</p><div class="seg" id="wait"></div></div>
+  </div>
+  <div class="scene"><div class="clear-big"><div class="ph" id="ph"></div></div><ol id="steps"></ol></div>
+</main>
+<script>
+const IMG = __IMG__, SIZE = __SIZE__;
+/*words.js*/
+/*engine.js*/
+/*paint.js*/
+/*flow.js*/
+const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), FACES = {}, faces = S => FACES[S] ??= new Faces(S);
+let wait = Q.get('w') in WAITS ? Q.get('w') : 'normal', speed = 1, clock = +(Q.get('t') || 0), playing = !Q.has('t') && !matchMedia('(prefers-reduced-motion: reduce)').matches, last = 0, P;
+const STEPS = [
+  ['go', 'You tap the key', 'The key goes down with the keyboard and turns grey. Your words go dark.'],
+  ['light', 'Light fills your words', 'It shows how many words the AI has. The shimmer runs ahead of it, so a slow answer does not look stuck.'],
+  ['cards', 'The cards come', 'When the last letter is bright, the sentence goes where it stands. The cards come in reading order.'],
+  ['act', 'Now you can act', 'The X on each card, Undo, the pencil and the white Save key come together.'],
+];
+function show() { const strip = document.documentElement.classList.contains('strip'), k = strip ? (innerHeight - 16) / 812 : Math.min(1, innerWidth < 900 ? (innerWidth - 56) / 375 : (innerHeight - 40) / 812), S = Math.round(k * Math.min(3, Math.max(1.5, devicePixelRatio)) * 100) / 100; $('ph').style.setProperty('--k', k); $('ph').innerHTML = ''; P = new Phone($('ph'), WAITS[wait]); P.size(k, faces(S)); clock = Math.min(clock, P.B.end - .01); ui(); draw(); }
+function draw() { P.draw(clock); $('range').value = clock; const now = STEPS.findLastIndex(([b]) => clock >= P.B[b] - (b === 'go' ? .06 : 0)); if (now !== draw.now) { draw.now = now; [...$('steps').children].forEach((li, j) => j === now ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current')); } }
+function ui() {
+  $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('range').max = P.B.end; $('marks').innerHTML = STEPS.map(([b]) => `<i style="left:${P.B[b] / P.B.end * 100}%"></i>`).join('');
+  $('speed').innerHTML = [[1, '1×'], [.5, '½×'], [.2, '⅕×']].map(([s, n]) => `<button data-s="${s}" aria-pressed="${s === speed}">${n}</button>`).join(''); $('wait').innerHTML = Object.entries(WAITS).map(([i, w]) => `<button data-w="${i}" aria-pressed="${i === wait}">${w.name}, ${w.wait} s</button>`).join('');
+}
+$('steps').innerHTML = STEPS.map(([, n, l], j) => `<li><button data-j="${j}"><b>${n}</b><span>${l}</span></button></li>`).join('');
+$('steps').onclick = e => { const b = e.target.closest('button'); if (b) { clock = P.B[STEPS[b.dataset.j][0]] - (b.dataset.j === '0' ? .4 : 0); playing = true; last = 0; ui(); draw(); } };
+$('speed').onclick = e => { const b = e.target.closest('button'); if (b) { speed = +b.dataset.s; ui(); } };
+$('wait').onclick = e => { const b = e.target.closest('button'); if (b) { wait = b.dataset.w; clock = TAP - .5; playing = true; last = 0; show(); } };
+$('play').onclick = () => { playing = !playing; if (playing && clock >= P.B.end - .02) clock = 0; last = 0; ui(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; ui(); draw(); };
+addEventListener('keydown', e => { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+addEventListener('resize', () => { clearTimeout(show.w); show.w = setTimeout(show, 120); });
+window.at = (w, t) => { playing = false; if (w !== wait) { wait = w; show(); } clock = t; draw(); ui(); };
+function tick(n) { if (playing) { if (last) clock += Math.min(.05, (n - last) / 1000) * speed; last = n; if (clock >= P.B.end) clock = 0; draw(); } requestAnimationFrame(tick); }
+Promise.all([document.fonts.ready, loadAll()]).then(() => { show(); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

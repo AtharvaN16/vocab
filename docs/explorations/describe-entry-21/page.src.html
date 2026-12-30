@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Describe a collection: ideas, the small word, a card goes</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { color-scheme: dark; --ink: #dadada; --soft: #8c8c8c; --row: #1e1e1e; } html { background: #0c0c0c; }
+[hidden] { display: none !important; } * { box-sizing: border-box; } body { margin: 0; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 40px; padding: 20px 28px; align-items: center; min-height: 100vh; }
+button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; background: none; } button:focus-visible, input:focus-visible { outline: 2px solid var(--soft); outline-offset: 3px; }
+.panel { display: grid; gap: 18px; align-content: center; min-width: 0; }
+.row { display: flex; align-items: center; gap: 12px; } #play { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--row); }
+.rail { position: relative; flex: 1; min-width: 0; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--ink); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; pointer-events: none; } #marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--soft); }
+.lab { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.seg { display: flex; gap: 6px; } .seg button { flex: 1 0 auto; font-size: 14px; font-weight: 600; height: 36px; padding: 0 7px; border-radius: 18px; background: var(--row); white-space: nowrap; } .seg button[aria-pressed="true"] { background: var(--ink); color: #0c0c0c; }
+.list { display: grid; margin: 0 -10px; } .list button { text-align: left; font-size: 15px; font-weight: 600; line-height: 20px; padding: 7px 10px; border-radius: 12px; color: var(--soft); } .list i { font-style: normal; font-weight: 500; color: #7a7a7a; float: right; } .list button[aria-pressed="true"] { color: var(--ink); background: var(--row); }
+#note { margin: 0; min-height: 100px; font-size: 14px; line-height: 20px; color: #a6a6a6; text-wrap: pretty; }
+.scene { display: flex; justify-content: center; align-items: center; gap: 44px; height: 100%; }
+.ph { position: relative; flex: none; border-radius: calc(46px * var(--k)); overflow: hidden; isolation: isolate; contain: strict; width: calc(375px * var(--k)); height: calc(812px * var(--k)); box-shadow: 0 0 0 1px #2a2a2a; } canvas { display: block; }
+#grid { display: grid; grid-template-columns: repeat(var(--n), auto); gap: 26px 18px; } #grid button { text-align: left; border-radius: 16px; } #grid .cut { display: block; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #242424; transition: box-shadow .15s ease; } #grid b { display: block; margin: 7px 2px 0; font-size: 14px; line-height: 18px; font-weight: 600; color: var(--soft); } #grid [aria-pressed="true"] .cut { box-shadow: 0 0 0 2px #8c8c8c; } #grid [aria-pressed="true"] b { color: var(--ink); }
+#grid.pool { gap: 9px 14px; } #grid.pool p { margin: 0 0 2px 18px; font-size: 17px; font-weight: 600; color: var(--soft); } #grid.pool button { font-size: 17px; font-weight: 600; line-height: 24px; padding: 12px 18px; border-radius: 24px; background: var(--row); text-align: left; white-space: nowrap; transition: background .15s ease, color .15s ease; } #grid.pool [aria-pressed="false"] { background: none; color: #5c5c5c; }
+@media (max-width: 899px) { main { grid-template-columns: minmax(0, 1fr); } .panel { order: 2; } .scene { flex-direction: column; gap: 24px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+    <div class="seg" id="tabs"></div>
+    <div><p class="lab" id="ask"></p><div class="list" id="ways"></div></div>
+    <div class="seg" id="again"><button></button></div>
+    <p id="note" aria-live="polite"></p>
+    <div><p class="lab">Speed</p><div class="seg" id="speed"></div></div>
+  </div>
+  <div class="scene"><div class="clear-big"><div class="ph" id="ph"></div></div><div id="grid"></div></div>
+</main>
+<script>
+const IMG = __IMG__, SIZE = __SIZE__;
+/*words.js*/
+/*engine.js*/
+/*paint.js*/
+/*line.js*/
+/*cards.js*/
+const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search);
+const POOLS = {
+  of: ['words for moonlight', 'beautiful goodbyes', 'words for almost nothing', 'words for villains', 'words poets love', 'elegant complaints'],
+  for: ['a love letter', 'a ghost story', 'a witty comeback', 'a rainy Sunday', 'an honest apology', 'a dinner party'],
+  from: ['the 1920s', 'the high seas', 'the night sky', 'the courtroom', 'the Greek myths', 'the opera'],
+}, off = new Set(), kept = k => POOLS[k].filter(i => !off.has(i)); let visit = 0;
+/* each visit shows one idea of each kind. The next visit takes the next ones */
+const three = () => { const L = SMALLS.flatMap(k => { const q = kept(k); return q.length ? [q[visit % q.length]] : []; }); return L.length ? L : [' ']; };
+const mine = s => ({ ideas: ['words for moonlight', 'a love letter'], mine: s, tap: 4.2 });
+const TABS = {
+  ideas: { tab: 'Ideas', ask: '', end: 8, marks: [EVERY, 2 * EVERY], n: 3, cut: [96, 196], make: (h, o, cut) => new LineView(h, { ideas: three() }, ...cut), ways: { pool: { name: '', pick: 1, line: '' } } },
+  words: { tab: 'Of, for, from', ask: 'You write', end: 10, marks: [EVERY, 4.2], n: 2, cut: [96, 196], make: (h, o, cut) => new LineView(h, o, ...cut), ways: {
+    time: { name: 'the 1920s', pick: 1, line: 'It starts with “the”, so the small word is “from”.', o: mine('the 1920s') },
+    day: { name: 'a wedding speech', line: 'It starts with “a”, so the small word is “for”. The same for “an”, “my” and “our”.', o: mine('a wedding speech') },
+    kind: { name: 'British slang', line: 'All other words use “of”.', o: mine('British slang') },
+    about: { name: 'words about rain', line: '“Finding words about rain” reads well now. Before, it was “Finding words for words about rain”.', o: mine('words about rain') } } },
+  card: { tab: 'Card', ask: 'Faster than the motion', end: 4, marks: [1.4], n: 3, cut: [0, 812], make: (h, o, cut) => h.id === 'ph' ? new LiveCards(h) : new FastCards(h, o), ways: {
+    same: { name: 'Three taps', pick: 1, line: '', o: 'same' }, grab: { name: 'Grab a moving card', line: '', o: 'grab' }, undo: { name: 'Undo halfway', line: '', o: 'undo' } } },
+};
+let tab = Q.get('s') in TABS ? Q.get('s') : 'ideas', way, speed = 1, clock = +(Q.get('t') || 0), playing = !Q.has('t') && !matchMedia('(prefers-reduced-motion: reduce)').matches, last = 0, big, cells = [];
+const first = () => Object.entries(TABS[tab].ways).find(([, w]) => w.pick)[0]; way = Q.get('c') in TABS[tab].ways ? Q.get('c') : first();
+const sizes = () => { const strip = document.documentElement.classList.contains('strip'), narrow = !strip && innerWidth < 900, dpr = Math.min(3, Math.max(1.5, devicePixelRatio)), k = strip ? (innerHeight - 16) / 812 : narrow ? Math.min(1, (innerWidth - 56) / 375) : (innerHeight - 40) / 812, T = TABS[tab], room = $('ph').closest('.scene').clientWidth - (narrow ? 0 : 375 * k + 44) - 18 * (T.n - 1), rows = Math.ceil(Object.keys(T.ways).length / T.n); return [k, Math.min(.82, room / T.n / 375, narrow ? 1 : ((innerHeight - 30) / rows - 45) / T.cut[1]), dpr]; };
+function phone() { const [k, , dpr] = sizes(), T = TABS[tab]; $('ph').style.setProperty('--k', k); $('ph').innerHTML = ''; big = T.make($('ph'), T.ways[way].o, [0, 812]); big.size(k, dpr); }
+function show() {
+  const T = TABS[tab]; $('grid').innerHTML = ''; $('grid').className = tab === 'ideas' ? 'pool' : ''; $('grid').style.setProperty('--n', T.n); phone(); const [, c, dpr] = sizes(); if (tab === 'ideas') { cells = []; for (const k of SMALLS) { const p = document.createElement('p'); p.textContent = k; $('grid').append(p); } for (let j = 0; j < 6; j++) for (const k of SMALLS) { const i = POOLS[k][j], b = document.createElement('button'); b.textContent = i; b.dataset.i = i; $('grid').append(b); } ui(); draw(); return; }
+  cells = Object.entries(T.ways).map(([i, w]) => { const b = document.createElement('button'), s = document.createElement('span'), n = document.createElement('b'); s.className = 'cut'; n.textContent = w.name; b.append(s, n); b.dataset.i = i; $('grid').append(b); const v = T.make(s, w.o, T.cut); v.size(c, dpr); return v; }); ui(); draw();
+}
+function draw() { big.draw(clock); for (const v of cells) v.draw(clock); $('range').value = clock; }
+const pressed = (id, L, on) => $(id).innerHTML = L.map(([i, n]) => `<button data-i="${i}" aria-pressed="${i === String(on)}">${n}</button>`).join('');
+function ui() {
+  const T = TABS[tab]; $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('range').max = T.end; $('marks').innerHTML = T.marks.map(t => `<i style="left:${t / T.end * 100}%"></i>`).join(''); $('note').textContent = T.ways[way].line; $('ask').textContent = T.ask; const I = tab === 'ideas'; const C = tab === 'card', left = SMALLS.flatMap(kept).length; $('ask').parentNode.hidden = I || C; $('again').hidden = !I && !C; $('again').firstChild.textContent = I ? 'Next visit' : 'Start again'; if (I) $('note').textContent = `${left} idea${left === 1 ? '' : 's'}. Tap one to take it out. Each visit shows one from each list, then they stop.`; if (C) $('note').textContent = 'The large phone is real. Swipe a card, tap an X, tap Undo, scroll. Be as fast as you like.';
+  pressed('tabs', Object.entries(TABS).map(([i, t]) => [i, t.tab]), tab); pressed('ways', Object.entries(T.ways).map(([i, w]) => [i, w.name]), way); pressed('speed', [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']], speed); for (const b of $('grid').querySelectorAll('button')) if (C) b.removeAttribute('aria-pressed'); else b.setAttribute('aria-pressed', I ? !off.has(b.dataset.i) : b.dataset.i === way);
+}
+const pick = (id, f) => $(id).onclick = e => { const b = e.target.closest('button'); if (b) f(b.dataset.i); }, choose = i => { way = i; phone(); ui(); draw(); };
+pick('tabs', i => { tab = i; way = first(); clock = 0; last = 0; playing = true; show(); }); pick('ways', choose); pick('grid', i => { if (tab === 'card') return; if (tab !== 'ideas') return choose(i); off.has(i) ? off.delete(i) : off.add(i); visit = 0; phone(); ui(); draw(); }); $('again').onclick = () => { if (tab === 'card') { big.fresh(); return; } visit++; clock = 0; last = 0; playing = true; phone(); ui(); draw(); }; pick('speed', i => { speed = +i; ui(); });
+$('play').onclick = () => { playing = !playing; if (playing && clock >= TABS[tab].end - .02) clock = 0; last = 0; ui(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; ui(); draw(); };
+addEventListener('keydown', e => { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+addEventListener('resize', () => { clearTimeout(show.w); show.w = setTimeout(show, 120); });
+window.at = (c, t) => { const [a, b] = c.split('/'); playing = false; if (a !== tab || b !== way) { tab = a; way = b; show(); } clock = t; ui(); draw(); };
+function tick(n) { if (playing) { if (last) clock += Math.min(.05, (n - last) / 1000) * speed; last = n; if (clock >= TABS[tab].end) clock = 0; draw(); } requestAnimationFrame(tick); }
+Promise.all([document.fonts.ready, loadAll()]).then(() => { for (const k in IM) { const i = IM[k], [c, g] = leaf(i.naturalWidth, i.naturalHeight); g.drawImage(i, 0, 0); if (k === 'words') IM[k] = c; } show(); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

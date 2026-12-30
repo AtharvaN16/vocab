@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Describe a collection: make, save, shimmer</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { color-scheme: dark; --ink: #dadada; --soft: #8c8c8c; --row: #1e1e1e; } html { background: #0c0c0c; }
+* { box-sizing: border-box; } body { margin: 0; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 40px; padding: 20px 28px; align-items: center; min-height: 100vh; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; background: none; } button:focus-visible, input:focus-visible { outline: 2px solid var(--soft); outline-offset: 3px; }
+.panel { display: grid; gap: 22px; align-content: center; min-width: 0; }
+.row { display: flex; align-items: center; gap: 12px; } #play { width: 44px; height: 44px; flex: none; padding: 0; border-radius: 50%; background: var(--row); }
+.rail { position: relative; flex: 1; min-width: 0; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--ink); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; pointer-events: none; } #marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--soft); }
+.lab { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.seg { display: flex; gap: 6px; } .seg button { flex: 1; font-size: 14px; font-weight: 600; height: 36px; padding: 0 8px; border-radius: 18px; background: var(--row); white-space: nowrap; } .seg button[aria-pressed="true"] { background: var(--ink); color: #0c0c0c; }
+.scene { display: flex; justify-content: center; align-items: center; gap: 48px; height: 100%; }
+.ph { position: relative; flex: none; width: calc(375px * var(--k)); height: calc(812px * var(--k)); border-radius: calc(46px * var(--k)); overflow: hidden; isolation: isolate; contain: strict; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; } .ph canvas { position: absolute; left: 0; top: 0; display: block; }
+#steps { width: 340px; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; } #steps button { display: block; width: 100%; padding: 12px 16px; border-radius: 16px; text-align: left; color: var(--soft); } #steps b { display: block; font-size: 18px; line-height: 24px; font-weight: 700; } #steps span { display: block; margin-top: 3px; font-size: 15px; line-height: 21px; text-wrap: pretty; } #steps [aria-current="step"] button { background: var(--row); color: #a6a6a6; } #steps [aria-current="step"] b { color: var(--ink); }
+@media (max-width: 899px) { main { grid-template-columns: minmax(0, 1fr); } .panel { order: 2; } .scene { flex-direction: column; gap: 20px; } #steps { width: 100%; } }
+html.strip .panel { gap: 18px; }
+.list { display: grid; margin: 0 -10px; } .list button { text-align: left; font-size: 15px; font-weight: 600; line-height: 20px; padding: 8px 10px; border-radius: 12px; color: var(--soft); } .list button[aria-pressed="true"] { color: var(--ink); background: var(--row); }
+#tabs { gap: 4px; } #tabs button { font-size: 13px; padding: 0 2px; } [hidden] { display: none !important; }
+#steps.times { gap: 0; } #steps.times li { display: grid; grid-template-columns: 58px 1fr; padding: 9px 16px; border-radius: 16px; color: var(--soft); transition: background-color .15s; } #steps.times time { font-size: 15px; line-height: 24px; font-variant-numeric: tabular-nums; } #steps.times b { font-size: 17px; } #steps.times span { margin-top: 1px; line-height: 20px; } #steps.times li.on { background: var(--row); color: #a6a6a6; } #steps.times li.on b { color: var(--ink); }
+#about { margin: 0 16px 12px; font-size: 15px; line-height: 21px; color: #a6a6a6; text-wrap: pretty; } .side { width: 372px; } .side #steps { width: 100%; }
+@media (max-width: 899px) { .side { width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="seg" id="tabs"></div>
+    <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+    <div data-on="save"><p class="lab">After you tap Save</p><div class="list" id="ways"></div></div>
+    <div data-on="make"><p class="lab">The shimmer</p><div class="list" id="light"></div></div>
+    <div data-on="make"><p class="lab">The AI is</p><div class="seg" id="wait"></div></div>
+    <div><p class="lab">Speed</p><div class="seg" id="speed"></div></div>
+  </div>
+  <div class="scene"><div class="clear-big"><div class="ph" id="ph"></div></div><div class="side"><p id="about"></p><ol id="steps"></ol></div></div>
+  <div class="scene" id="glints"></div>
+</main>
+<script>
+const IMG = __IMG__, SIZE = __SIZE__;
+/*words.js*/
+/*engine.js*/
+/*paint.js*/
+/*flow.js*/
+/*save.js*/
+/*glints.js*/
+const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), FACES = {}, faces = S => FACES[S] ??= new Faces(S), TABS = { make: 'Make', save: 'Save', shimmer: 'Shimmer' };
+let tab = Q.get('s') in TABS ? Q.get('s') : 'save', way = Q.get('c') in SAVES ? Q.get('c') : 'page', wait = Q.get('w') in WAITS ? Q.get('w') : 'normal', speed = 1, clock = +(Q.get('t') || 0), playing = !Q.has('t') && !matchMedia('(prefers-reduced-motion: reduce)').matches, last = 0, P; if (Q.get('l') in LIGHTS) Phone.light = Q.get('l');
+const STEPS = [
+  ['open', 'You say what you want', '“Create a collection of”, with an idea after it. Tap the idea and write your own.'],
+  ['go', 'You tap Find words', 'The key goes down with the keyboard. The first line changes to “Finding words for”.'],
+  ['light', 'Light crosses your words', { fill: 'The same shimmer as “Thinking”. The letters behind it stay bright, as far as the AI has words.', app: 'The same shimmer as “Thinking”, again and again until the words are there.', last: 'The light of the last round: a sharp front and a glow.' }],
+  ['cards', 'The cards come', 'The sentence goes, and the cards come in reading order. Then the keys come.'],
+  ['hint', 'One card shows the swipe', 'The sentence comes above the key, and one card moves almost halfway out and back.'],
+];
+const secs = x => x.toFixed(2).replace(/^0\.00$/, '0') + ' s';
+function show() {
+  const strip = document.documentElement.classList.contains('strip'), dpr = Math.min(3, Math.max(1.5, devicePixelRatio)); $('ph').innerHTML = $('glints').innerHTML = ''; document.querySelectorAll('.scene').forEach(e => e.hidden = (e.id === 'glints') !== (tab === 'shimmer')); document.querySelectorAll('[data-on]').forEach(e => e.hidden = e.dataset.on !== tab);
+  if (tab === 'shimmer') { P = new Glints($('glints')); const W = $('glints').clientWidth; P.size(Math.min(780, W), Math.min(560, innerHeight - 60), dpr); }
+  else { const k = strip ? (innerHeight - 16) / 812 : Math.min(1, innerWidth < 900 ? (innerWidth - 56) / 375 : (innerHeight - 40) / 812), S = Math.round(k * dpr * 100) / 100; $('ph').style.setProperty('--k', k); P = tab === 'make' ? new Phone($('ph'), WAITS[wait]) : new Save($('ph'), way); P.size(k, faces(S)); }
+  $('about').textContent = tab === 'save' ? SAVES[way].line : ''; $('about').hidden = tab !== 'save'; $('steps').className = tab === 'save' ? 'times' : '';
+  $('steps').innerHTML = tab === 'save' ? SAVES[way].say.map(([a, , n, l]) => `<li><time>${secs(a)}</time><div><b>${n}</b>${l ? `<span>${l}</span>` : ''}</div></li>`).join('') : tab === 'make' ? STEPS.map(([, n, l], j) => `<li><button data-j="${j}"><b>${n}</b><span>${l[Phone.light] ?? l}</span></button></li>`).join('') : '';
+  clock = Math.min(clock, P.B.end - .01); draw.now = undefined; ui(); draw();
+}
+function draw() {
+  P.draw(clock); $('range').value = clock;
+  if (tab === 'save') [...$('steps').children].forEach((li, j) => { const [a, d] = SAVES[way].say[j], u = clock - TAPPED; li.classList.toggle('on', u >= a - 1e-6 && u < a + Math.max(d, .12)); });
+  if (tab === 'make') { const now = STEPS.findLastIndex(([b]) => clock >= P.B[b] - (b === 'go' ? .06 : 0) + 1e-6); if (now !== draw.now) { draw.now = now; [...$('steps').children].forEach((li, j) => j === now ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current')); } }
+}
+const pressed = (id, L, on) => $(id).innerHTML = L.map(([i, n]) => `<button data-i="${i}" aria-pressed="${i === String(on)}">${n}</button>`).join('');
+function ui() {
+  $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('range').max = P.B.end; $('marks').innerHTML = (tab === 'make' ? STEPS.map(([b]) => P.B[b]) : tab === 'save' ? [TAPPED] : []).map(b => `<i style="left:${b / P.B.end * 100}%"></i>`).join('');
+  pressed('tabs', Object.entries(TABS), tab); pressed('ways', Object.entries(SAVES).map(([i, w]) => [i, w.name]), way); pressed('light', Object.entries(LIGHTS).map(([i, l]) => [i, l.name]), Phone.light); pressed('wait', Object.entries(WAITS).map(([i, w]) => [i, `${w.name}, ${w.line}`]), wait); pressed('speed', [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']], speed);
+}
+const pick = (id, f) => $(id).onclick = e => { const b = e.target.closest('button'); if (b) f(b.dataset.i); }, again = t => { clock = t; playing = true; last = 0; show(); };
+pick('tabs', i => { tab = i; again(0); }); pick('ways', i => { way = i; again(TAPPED - .5); }); pick('wait', i => { wait = i; again(TAP - .4); }); pick('light', i => { Phone.light = i; again(P.B.light - .2); }); pick('speed', i => { speed = +i; ui(); });
+$('steps').onclick = e => { const b = e.target.closest('button'); if (b) { const id = STEPS[b.dataset.j][0]; clock = P.B[id] - (id === 'go' ? .3 : id === 'hint' ? .02 : 0); playing = true; last = 0; ui(); draw(); } };
+$('play').onclick = () => { playing = !playing; if (playing && clock >= P.B.end - .02) clock = 0; last = 0; ui(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; ui(); draw(); };
+addEventListener('keydown', e => { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+addEventListener('resize', () => { clearTimeout(show.w); show.w = setTimeout(show, 120); });
+/* tests: "save/key", "make/normal/fill", "shimmer" */
+window.at = (c, t) => { playing = false; const [a, b, l] = c.split('/'); if (c !== show.c) { show.c = c; tab = a; if (a === 'save') way = b; if (a === 'make') { wait = b; Phone.light = l ?? 'fill'; } show(); } clock = t; draw(); ui(); };
+function tick(n) { if (playing) { if (last) clock += Math.min(.05, (n - last) / 1000) * speed; last = n; if (clock >= P.B.end) clock = 0; draw(); } requestAnimationFrame(tick); }
+/* every picture is drawn once before the first motion, so no frame waits for one */
+const warm = () => { for (const k in IM) { const i = IM[k], [c, g] = leaf(i.naturalWidth, i.naturalHeight); g.drawImage(i, 0, 0); g.getImageData(0, 0, 1, 1); if (k === 'words') IM[k] = c; } };
+Promise.all([document.fonts.ready, loadAll()]).then(() => { warm(); show(); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>
