@@ -271,7 +271,7 @@ struct AskIsland: View {
         }
         withAnimation(.strongEaseOut(0.2)) { lamp = false }
         if !geometry.hasIsland {
-            guard await pause(lit ? SparkFlight.duration - 0.05 : 0.75) else { return }
+            guard await pause(lit ? SparkFlight.arrival : 0.75) else { return }
             showContent()
             return
         }

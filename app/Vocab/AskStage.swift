@@ -90,7 +90,8 @@ private enum AskStageSpan {
     static let word: CGFloat = 40
     static let gap: CGFloat = 12
     static let minimumWait = 2.4
-    static let armed = 0.45
+    static let armed = 0.18
+    static let parked = 0.35
     static let rise = 0.45
 }
 
@@ -201,7 +202,7 @@ struct AskStage<Card: View>: View {
         }
         .onAppear {
             guard open else { return }
-            shade = 1
+            shade = depth
             inkLight = true
             dark = true
         }
@@ -213,13 +214,13 @@ struct AskStage<Card: View>: View {
             withAnimation(!now ? .strongEaseOut(duration)
                           : crossed && !reduceMotion ? .spring(duration: AskStageSpan.rise, bounce: 0)
                           : .timingCurve(0.42, 0, 0.58, 1, duration: duration)) {
-                shade = now ? 1 : 0
+                shade = now ? depth : 0
                 armed = 0
             }
         }
         .onChange(of: crossed) { _, now in
             guard !open else { return }
-            withAnimation(now ? .timingCurve(0.3, 0.2, 0.3, 1, duration: 0.35) : .easeOut(duration: 0.2)) {
+            withAnimation(now ? .timingCurve(0.33, 1, 0.68, 1, duration: AskGlow.reachIn) : .easeOut(duration: 0.2)) {
                 armed = now ? AskStageSpan.armed : 0
             }
         }
@@ -281,6 +282,8 @@ struct AskStage<Card: View>: View {
         if case .pull(_, let crossed) = opening { return crossed }
         return false
     }
+
+    private var depth: Double { opening == .tap ? 1 : AskStageSpan.parked }
 
     private static func back(_ lift: CGFloat, over span: CGFloat) -> Double {
         Double(min(1, max(0, lift / span)))

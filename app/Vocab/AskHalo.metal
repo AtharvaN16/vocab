@@ -12,7 +12,7 @@ static float askHaloSide(float i) {
     float e = max(edge, 1.0);
     float up = smoothstep(0.0, 1.0, position.y / e);
     float level = 0.5625 + 0.4375 * up;
-    float3 tone = mix(mid, hi, up);
+    float3 tone = hi;
     float qx = abs(position.x - card.x) - (card.y - radius);
     float qy = position.y - (e - radius);
     float d = length(max(float2(qx, qy), 0.0)) + min(max(qx, qy), 0.0) - radius;

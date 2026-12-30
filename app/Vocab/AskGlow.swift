@@ -28,6 +28,7 @@ struct AskGlow: View {
     @State private var springTossed = false
     @State private var rim = Envelope()
     @State private var crossAt = Date.distantPast
+    @State private var spreadAt = Date.distantPast
     @State private var openedAt = Date.distantPast
     @State private var carried = 0.0
     @State private var closedAt = Date.distantPast
@@ -46,10 +47,12 @@ struct AskGlow: View {
     private static let rimIn = 0.35 / 3
     private static let rimOut = 0.08
     private static let rimSettle = 1.0
+    private static let rimGone = 0.01
     private static let fadeSpan: CGFloat = 100
-    private static let reachIn = 0.6
+    static let reachIn = 0.6
     private static let armed = 0.42
     private static let rimRest = 0.35
+    private static let rimLeaves = 0.29
 
     var body: some View {
         let live = active
@@ -72,7 +75,10 @@ struct AskGlow: View {
         }
         .onChange(of: crossed) { _, now in
             let t = Date.now
-            if now && !open { crossAt = t }
+            if now && !open {
+                crossAt = t
+                if rim.value(t, rise: Self.rimIn, fall: Self.rimOut) < Self.rimGone { spreadAt = t }
+            }
             rim.set(now || open, at: t)
         }
         .onChange(of: open) { was, now in
@@ -183,7 +189,7 @@ struct AskGlow: View {
     }
 
     private func spreading(_ now: Date) -> Double {
-        reduceMotion ? 1 : 1 - pow(1 - min(1, max(0, now.timeIntervalSince(crossAt) / Self.reachIn)), 3)
+        reduceMotion ? 1 : 1 - pow(1 - min(1, max(0, now.timeIntervalSince(spreadAt) / Self.reachIn)), 3)
     }
 
     private func breathOpacity(at now: Date) -> Double {
@@ -221,8 +227,8 @@ struct AskGlow: View {
     }
 
     private func rimOpenShown(_ now: Date) -> Double {
-        let t = now.timeIntervalSince(openedAt) - Self.settle
-        return carried > 0 ? 1 - Self.smooth(t / Self.rimRest) : 1 - Self.smooth((t - 0.25) / 0.5)
+        let t = now.timeIntervalSince(openedAt)
+        return carried > 0 ? 1 - Self.smooth((t - Self.rimLeaves) / Self.rimRest) : 1 - Self.smooth((t - Self.settle - 0.25) / 0.5)
     }
 
     private func rimLight(now: Date, size: CGSize, palette: Palette) -> some View {
@@ -234,7 +240,7 @@ struct AskGlow: View {
         let radius: CGFloat = island.hasIsland ? 55 : 39
         let bandEnd = restBottom - parkDistance + 240
         let drop: CGFloat = opened && carried == 0 ? 170 + (max(170, bandEnd - radius) - 170) * Self.smooth(tO / (settle + 0.2)) : 170
-        let top = opened ? 1 - Self.smooth((tO - settle) / Self.rimRest) : 1
+        let top = opened ? 1 - Self.smooth((tO - (carried > 0 ? Self.rimLeaves : settle)) / Self.rimRest) : 1
         let side = opened ? rimOpenShown(now) : 1
         let reach = spreading(now)
         let h = max(1, size.height)
@@ -315,7 +321,8 @@ struct AskGlow: View {
         case .idle:
             let tO = now.timeIntervalSince(openedAt), settle = Self.settle
             if settled { return Self.rest * Self.smooth(tO / Self.settledIn) }
-            return Self.smooth(tO / (settle + 0.3)) * (1 - 0.45 * Self.smooth((tO - settle - 0.4) / 0.8))
+            let crest = settle + (carried > 0 ? 0.15 : 0.3), ebb = settle + (carried > 0 ? 0.15 : 0.4)
+            return Self.smooth(tO / crest) * (1 - 0.45 * Self.smooth((tO - ebb) / 0.8))
         }
     }
 

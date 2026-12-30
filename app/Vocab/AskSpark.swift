@@ -122,6 +122,7 @@ struct SparkFlight: View, Animatable {
     let to: CGPoint
 
     nonisolated static let duration = 0.6
+    nonisolated static let arrival = 0.46
     nonisolated private static let landed: CGFloat = 14
     nonisolated private static let path = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.5, y: 0),
                                                            endControlPoint: UnitPoint(x: 0.2, y: 1))

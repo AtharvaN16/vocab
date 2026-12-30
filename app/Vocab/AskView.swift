@@ -529,7 +529,8 @@ struct AskView: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private static let arrivalStarts: [Double] = [0.16, 0.23, 0.29, 0.33]
+    private static let arrivalStarts: [Double] = [0.26, 0.32, 0.37, 0.40]
+    private static let arrivalSpring = 0.45
     private static let keyboardHideDelays: [Double] = [0, 0.035, 0.065, 0.085]
 
     private func keyboardWave(for i: Int) -> Animation {
@@ -562,7 +563,7 @@ struct AskView: View {
                     let wait = Self.arrivalStarts[min(i, 3)] - Date.now.timeIntervalSince(start)
                     if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
                     guard !Task.isCancelled else { return }
-                    withAnimation(.spring(duration: 0.55, bounce: 0)) { presetsIn = i + 1 }
+                    withAnimation(.spring(duration: Self.arrivalSpring, bounce: 0)) { presetsIn = i + 1 }
                 }
             }
         } else {
