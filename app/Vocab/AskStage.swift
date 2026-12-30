@@ -91,7 +91,6 @@ private enum AskStageSpan {
     static let gap: CGFloat = 12
     static let minimumWait = 2.4
     static let armed = 0.18
-    static let parked = 0.35
     static let rise = 0.45
 }
 
@@ -202,7 +201,7 @@ struct AskStage<Card: View>: View {
         }
         .onAppear {
             guard open else { return }
-            shade = depth
+            shade = 1
             inkLight = true
             dark = true
         }
@@ -214,7 +213,7 @@ struct AskStage<Card: View>: View {
             withAnimation(!now ? .strongEaseOut(duration)
                           : crossed && !reduceMotion ? .spring(duration: AskStageSpan.rise, bounce: 0)
                           : .timingCurve(0.42, 0, 0.58, 1, duration: duration)) {
-                shade = now ? depth : 0
+                shade = now ? 1 : 0
                 armed = 0
             }
         }
@@ -282,8 +281,6 @@ struct AskStage<Card: View>: View {
         if case .pull(_, let crossed) = opening { return crossed }
         return false
     }
-
-    private var depth: Double { opening == .tap ? 1 : AskStageSpan.parked }
 
     private static func back(_ lift: CGFloat, over span: CGFloat) -> Double {
         Double(min(1, max(0, lift / span)))
