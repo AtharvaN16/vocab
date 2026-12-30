@@ -65,28 +65,15 @@ struct QuizLoadingOverlay: View {
     }
 
     private var status: some View {
-        Text("Generating quiz")
-            .font(.system(size: 17, weight: .bold))
-            .tracking(-0.3)
-            .foregroundStyle(.ink3)
-            .overlay { if !reduceMotion { shimmer } }
-            .opacity(statusShown ? 1 : 0)
-            .blur(radius: statusShown || reduceMotion ? 0 : 4)
-    }
-
-    private var shimmer: some View {
-        TimelineView(.animation(paused: statusGone)) { ctx in
-            let ph = (ctx.date.timeIntervalSince(started) - 0.2).truncatingRemainder(dividingBy: 3.5)
-            GeometryReader { geo in
-                let w = geo.size.width
-                LinearGradient(stops: [.init(color: .ink.opacity(0), location: 0), .init(color: .ink, location: 0.5),
-                                       .init(color: .ink.opacity(0), location: 1)],
-                               startPoint: .leading, endPoint: .trailing)
-                    .frame(width: w * 0.6, height: geo.size.height)
-                    .position(x: Self.lerp(-0.5 * w, 1.5 * w, clamp(ph / 2.8)), y: geo.size.height / 2)
-            }
+        TimelineView(.animation(paused: statusGone || reduceMotion)) { ctx in
+            Text("Generating quiz")
+                .font(.system(size: 17, weight: .bold))
+                .tracking(-0.3)
+                .foregroundStyle(reduceMotion ? AnyShapeStyle(Color.ink3)
+                                 : AnyShapeStyle(AIPacing.shimmer(since: ctx.date.timeIntervalSince(started))))
         }
-        .mask { Text("Generating quiz").font(.system(size: 17, weight: .bold)).tracking(-0.3) }
+        .opacity(statusShown ? 1 : 0)
+        .blur(radius: statusShown || reduceMotion ? 0 : 4)
     }
 
     private func band(size: CGSize, t: Double, s: Double) -> HorizonBand {

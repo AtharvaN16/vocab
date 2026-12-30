@@ -2,10 +2,17 @@ import SwiftUI
 
 enum AIPacing {
     static let minimumWait: TimeInterval = 2.4
-    static let shimmerPeriod: TimeInterval = 2.4
 
-    static func shimmer(since: TimeInterval, base: Color, peak: Color) -> LinearGradient {
-        let x = phase(since) * 1.6 - 0.3
+    enum Pace {
+        case work, voice
+
+        var period: TimeInterval { self == .work ? 2.4 : 0.9 }
+        var lead: TimeInterval { self == .work ? 0.7 : 0 }
+    }
+
+    static func shimmer(since: TimeInterval, base: Color = Theme.aiShimmer, peak: Color = Theme.aiShimmerPeak,
+                        pace: Pace = .work) -> LinearGradient {
+        let x = center(since: since, pace: pace)
         return LinearGradient(stops: [
             .init(color: base, location: 0),
             .init(color: base, location: min(1, max(0, x - 0.3))),
@@ -20,8 +27,8 @@ enum AIPacing {
         if rest > 0 { try? await Task.sleep(for: .seconds(rest)) }
     }
 
-    private static func phase(_ since: TimeInterval) -> Double {
-        let p = (since - 0.5 + 1.2).truncatingRemainder(dividingBy: shimmerPeriod) / shimmerPeriod
-        return p < 0 ? p + 1 : p
+    static func center(since: TimeInterval, pace: Pace = .work) -> Double {
+        let p = (since + pace.lead).truncatingRemainder(dividingBy: pace.period) / pace.period
+        return (p < 0 ? p + 1 : p) * 1.6 - 0.3
     }
 }
