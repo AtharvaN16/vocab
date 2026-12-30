@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask AI: one light behind the card</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0a0a0a; } html { background: #0a0a0a; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; padding: 16px 20px; align-items: start; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; } button:focus-visible, input:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 2px; }
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.panel .list { display: grid; } .panel .list button { font-size: 15px; line-height: 20px; padding: 6px 12px; text-align: left; font-weight: 600; border-radius: 12px; color: var(--muted-foreground); } .panel .list button[aria-pressed="true"] { background: var(--secondary); color: var(--foreground); }
+.row1 { display: flex; align-items: center; gap: 10px; } #play { width: 44px; height: 44px; flex: none; padding: 0; border-radius: 50%; background: var(--secondary); }
+.rail { position: relative; flex: 1; min-width: 0; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--foreground); }
+#ticks { position: absolute; left: 8px; right: 8px; top: 33px; height: 6px; pointer-events: none; } #ticks i { position: absolute; width: 2px; height: 6px; margin-left: -1px; border-radius: 1px; background: var(--muted-foreground); }
+#time { font-size: 13px; line-height: 18px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.lab { margin: 0 0 6px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--muted-foreground); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; } html.strip .panel .seg { flex-wrap: nowrap; } .seg button { font-size: 13px; font-weight: 600; height: 32px; padding: 0 8px; border-radius: 16px; background: var(--secondary); white-space: nowrap; } .seg button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+.close { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .close figure { margin: 0; aspect-ratio: 1; border-radius: 16px; background: #171717; overflow: hidden; position: relative; } .close canvas { display: block; width: 100%; height: 100%; } .close figcaption { position: absolute; left: 10px; bottom: 6px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--muted-foreground); }
+#said { display: none; } .note b, #said b { display: block; font-weight: 600; color: var(--foreground); }
+#view { min-width: 0; } html.strip #view { height: 100%; }
+.whole { display: grid; justify-content: center; align-items: center; grid-template-columns: var(--n) auto auto var(--n); gap: 32px; } html.strip .whole { height: 100%; }
+.note { font-size: 15px; line-height: 21px; color: var(--muted-foreground); text-wrap: pretty; } .note b { font-size: 17px; line-height: 24px; } .note:first-child { text-align: right; } .note em, #said em { display: block; margin-top: 10px; font-style: normal; font-variant-numeric: tabular-nums; }
+.ph { position: relative; width: calc(375px * var(--k)); height: calc(812px * var(--k)); }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 39px; overflow: hidden; isolation: isolate; contain: strict; transform: scale(var(--k)); transform-origin: 0 0; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; }
+.scr > *, .card > *, .ask > * { position: absolute; background-size: 100% 100%; pointer-events: none; }
+.light { left: 0; top: 0; width: 375px; height: 812px; }
+.pile { left: 24px; top: 626px; width: 327px; height: 32px; background-image: url(__PILE__); }
+.top { left: 0; top: 46px; width: 375px; height: 60px; background-image: url(__TOP__); } .bottom { left: 0; top: 700px; width: 375px; height: 76px; background-image: url(__BOTTOM__); }
+.ask { left: 0; top: 0; width: 375px; height: 812px; } .ask .q { left: 44px; width: 287px; } .ask .box { left: 0; width: 375px; }
+.card { left: 24px; top: 174px; width: 327px; height: 458px; border-radius: 28px; } .card > * { left: 0; top: 0; width: 327px; height: 458px; }
+.surface { background-image: url(__SURFACE__); } .veil { background: #000; -webkit-mask: url(__SURFACE__) 0 0 / 100% 100%; mask: url(__SURFACE__) 0 0 / 100% 100%; } .edge { border-radius: 28px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); } .words { background-image: url(__WORDS__); }
+.lamp { left: 61.5px; top: 14px; width: 252px; height: 32px; background: radial-gradient(closest-side, rgba(224,219,240,.9), rgba(168,154,204,.5) 35%, rgba(134,119,180,.15) 70%, transparent); }
+.peek { left: 48px; top: -12px; width: 279px; height: 24px; background-image: url(__PEEK__); }
+.star { left: 0; top: 0; width: 60px; height: 60px; transform-origin: 0 0; }
+.notch { left: 83px; top: -10px; width: 209px; height: 40px; border-radius: 0 0 20px 20px; background: #000; }
+.clock { left: 32px; top: 13px; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -.2px; color: #e0e0e0; } .bat { right: 20px; top: 17px; width: 24px; height: 12px; border-radius: 4px; background: #e0e0e0; } .home { left: 120px; top: 799px; width: 135px; height: 5px; border-radius: 3px; background: #e0e0e0; }
+.tip { left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); } .hap { left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; visibility: hidden; }
+body.inline main { padding: 0; grid-template-columns: 158px minmax(0, 1fr); gap: 18px; } body.inline .panel { gap: 8px; } body.inline .list button { font-size: 13px; padding: 3px 10px; } body.inline #time { margin-top: -8px; } body.inline .seg button { height: 30px; padding: 0 4px; }
+.tight .note { display: none; } .tight .whole { grid-template-columns: auto auto; gap: 22px 16px; padding-top: 24px; } .tight .ph::before { content: attr(data-name); position: absolute; left: 0; right: 0; top: -24px; text-align: center; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--muted-foreground); }
+.tight #said { display: block; font-size: 13px; line-height: 18px; color: var(--muted-foreground); } .tight #said b { margin-top: 6px; } .tight #said em { margin-top: 0; }
+@media (max-width: 520px) { main, body.inline main { grid-template-columns: minmax(0, 1fr); } #view { order: -1; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="list" id="scene"></div>
+    <div class="row1"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" step="any" value="0" aria-label="Timeline"><div id="ticks" aria-hidden="true"></div></div></div>
+    <output id="time"></output>
+    <div class="seg" id="speed"></div>
+    <div class="close"><figure><canvas id="near0"></canvas><figcaption>Today</figcaption></figure><figure><canvas id="near1"></canvas><figcaption>New</figcaption></figure></div>
+    <div id="said"></div>
+  </div>
+  <div id="view"></div>
+</main>
+<script>
+/*LIGHT*/
+/*SIM*/
+const PICS = { q: ['__ASK-0__', '__ASK-1__', '__ASK-2__', '__ASK-3__'], box: '__COMPOSER__' };
+const SAYS = {
+  go: ['The light comes on at the edge of the screen. The card changes only after you let go.', 'The light comes on behind the card and the card gets darker. The sparkle gets bigger and turns once in place. Let go, and it turns once more on its way up.'],
+  shake: ['A thumb that trembles at the line switches everything on and off.', 'It comes on once. It goes out only when you really pull back.'],
+  mind: ['The light goes out and comes on again. The card stays grey.', 'Card and light change together, both ways.'],
+  catch: ['The light at the edge stays on while you pull the card down again.', 'The light goes out as you pull, and the card gets its grey back.'],
+  own: ['Your own pull, on both phones.', 'Drag the card on one of them. Then scrub it.'],
+};
+const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), inline = document.body.classList.contains('inline');
+let scene = SCENES[Q.get('s')] ? Q.get('s') : 'go', clock = +(Q.get('t') || 0), playing = !Q.has('t') && !matchMedia('(prefers-reduced-motion: reduce)').matches, speed = +(Q.get('v') || 1), last = 0, phones = [], live = null, own = { parts: [], len: 3, marks: [] };
+let run = new Run([{ back: false, star: false }, { back: true, star: true }]), parts = inputs(SCENES[scene]);
+const now = () => scene === 'own' ? own : SCENES[scene], make = (c, host, tag = 'div') => { const e = document.createElement(tag); e.className = c; host.append(e); return e; };
+const look = (e, o, move, blur = 0) => { const s = e.style; o = clamp(o); s.visibility = o < .004 ? 'hidden' : 'visible'; s.opacity = o; if (move !== undefined) s.transform = move; s.filter = blur > .05 && o > .004 ? `blur(${blur.toFixed(2)}px)` : 'none'; };
+
+const paintStar = (gl, t) => { if (t.alpha > .003) { gl.set({ tilt: -t.tilt * Math.PI / 180, turn: t.turn * Math.PI / 180, body: t.body, shine: t.shine, grey: t.grey, alpha: t.alpha }); gl.clear(); gl.paint(); } };
+
+class Phone {
+  constructor(host, k) {
+    const s = this.s = make('scr', host), add = (c, t) => make(c, s, t), dpr = Math.min(3, devicePixelRatio || 1);
+    this.light = add('light', 'canvas'); this.light.width = Math.round(375 * k * dpr); this.light.height = Math.round(812 * k * dpr); this.lightGL = program(this.light, LIGHT);
+    this.pile = add('pile'); this.top = add('top'); this.bottom = add('bottom'); this.ask = add('ask'); let y = 140;
+    this.qs = PICS.q.map(src => { const e = make('q', this.ask, 'img'); e.src = src; return e; }); this.box = make('box', this.ask, 'img'); this.box.src = PICS.box;
+    const lay = () => { y = 140; for (const e of this.qs) { e.style.top = y + 'px'; y += e.naturalHeight / 3 + 26; } this.box.style.top = 778 - this.box.naturalHeight / 3 + 'px'; }; [...this.qs, this.box].forEach(e => e.decode().then(lay));
+    this.star = add('star', 'canvas'); this.starPx = this.star.width = this.star.height = Math.round(76 * k * dpr); this.starGL = program(this.star, STAR); this.starGL.set({ px: 60 / this.starPx });
+    this.card = add('card'); this.surface = make('surface', this.card); this.veil = make('veil', this.card); this.edge = make('edge', this.card); this.words = make('words', this.card);
+    this.lamp = add('lamp'); this.peek = add('peek'); this.notch = add('notch'); add('clock').textContent = '9:41'; add('bat'); add('home'); this.hap = add('hap'); this.tip = add('tip');
+    s.onpointerdown = e => press(e, s, k);
+  }
+  draw(sim, finger) {
+    const v = sim.view(), home = `translateY(${-v.y}px)`; this.lightGL.set(v.light); this.lightGL.clear(); this.lightGL.paint();
+    look(this.pile, 1 - smooth(Math.abs(v.y) / 30)); for (const e of [this.top, this.bottom]) look(e, 1 - v.away, undefined, 8 * Math.min(1, v.away / .4));
+    this.card.style.transform = home; this.veil.style.opacity = v.dark; this.edge.style.opacity = v.dark; look(this.words, v.words);
+    look(this.ask, v.panel, `translateY(${PARK - v.y}px)`, 6 * v.leave); this.qs.forEach((e, i) => look(e, v.asks[i], `translateY(${[14, 11, 9, 8][i] * (1 - v.asks[i])}px)`, 6 * (1 - v.asks[i])));
+    look(this.lamp, .75 * v.lamp); look(this.peek, v.peek, `translateY(${(32 + BOTTOM - v.y) / 2}px)`, 3 * (1 - v.peek));
+    const t = v.star, wide = t.size * 60 / 48, flies = sim.flight >= 0 && sim.t - sim.flight < .66; this.star.style.zIndex = flies ? 1 : ''; for (const e of [this.notch, this.hap, this.tip]) e.style.zIndex = 2;
+    look(this.star, t.alpha > .003 ? 1 : 0, `translate(${t.x - wide / 2}px,${t.y - wide / 2}px) scale(${wide / 60})`, t.soft); paintStar(this.starGL, t); if (this.near) { look(this.near, t.alpha > .003 ? 1 : 0, `scale(${t.size / 84})`, t.soft); paintStar(this.nearGL, t); }
+    look(this.tip, finger ? 1 : 0, finger ? `translate(${finger[0]}px,${finger[1]}px)` : undefined);
+    const tap = sim.taps.at(-1), a = tap === undefined ? 9 : sim.t - tap, at = finger ?? this.at; if (at) { this.at = at; look(this.hap, a < .4 ? 1 - a / .4 : 0, `translate(${at[0]}px,${at[1]}px) scale(${1 + .7 * out(a / .4)})`); }
+  }
+}
+
+function fingerAt(t) { for (const [i, [at, f]] of parts.entries()) if (t >= at && (f.held || t < at + f.at(-1)[0])) { const y = f[Math.min(f.length - 1, Math.floor((t - at) * 120))][1], from = f.from ?? (i ? [187, 70] : [187, 520]); return [from[0], from[1] - y]; } return null; }
+function press(e, scr, k) {
+  if (e.button) return; e.preventDefault(); scr.setPointerCapture(e.pointerId); const box = scr.getBoundingClientRect(), y0 = e.clientY;
+  if (scene !== 'own') { scene = 'own'; own = { parts: [], len: 3, marks: [] }; clock = 0; } else own.parts = own.parts.filter(([at, f]) => at + f.at(-1)[0] <= clock);
+  parts = own.parts = [...own.parts]; const f = [[0, 0]]; f.held = true; f.from = [(e.clientX - box.left) / k, (e.clientY - box.top) / k]; const at = clock + DT; parts.push([at, f]); live = { f, at, raw: 0 }; playing = true; last = 0; speed = 1; ui();
+  scr.onpointermove = m => { live && (live.raw = (y0 - m.clientY) / k); }; scr.onpointerup = scr.onpointercancel = () => { scr.onpointermove = scr.onpointerup = scr.onpointercancel = null; if (!live) return; feed(); live.f.push([clock - live.at + 2 * DT, live.raw]); live.f.held = false; own.marks.push(live.at, clock); live = null; ui(); };
+}
+function feed() { const f = live.f, n = Math.max(f.length, Math.floor((clock - live.at) * 120) + 1); while (f.length < n) f.push([f.length / 120, live.raw]); }
+
+const seg = (id, all, on) => { $(id).innerHTML = all.map(([i, t]) => `<button data-i="${i}" aria-pressed="${String(i) === String(on)}">${t}</button>`).join(''); }, on = (id, go) => { $(id).onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.i); }; };
+function build() {
+  const view = $('view'), area = window.clearArea; view.replaceChildren(); phones = [];
+  const W = area ? area.width - 32 : view.clientWidth, H = area ? area.height - 16 : inline ? 540 : Math.min(812, innerHeight - 40), tight = W < 900; document.body.classList.toggle('tight', tight);
+  const K = Math.min((H - (tight ? 24 : 0)) / 812, tight ? (W - 16) / 750 : 1), box = make('whole', view), name = ['Today', 'New']; box.style.setProperty('--n', Math.min(220, (W - 750 * K - 96) / 2) + 'px');
+  const notes = name.map(() => { const e = document.createElement('div'); e.className = 'note'; return e; }), ph = name.map(n => { const p = document.createElement('div'); p.className = 'ph'; p.dataset.name = n; p.style.setProperty('--k', K); return p; });
+  box.append(...(tight ? ph : [notes[0], ...ph, notes[1]])); phones = ph.map(p => new Phone(p, K)); phones.forEach((p, i) => { const old = $('near' + i), c = old.cloneNode(); old.replaceWith(c); c.width = c.height = 260; p.near = c; p.nearGL = program(c, STAR); p.nearGL.set({ px: 60 / 260 }); }); build.notes = tight ? null : notes; ui(); draw();
+}
+function ui() {
+  const s = now(); seg('scene', [...Object.entries(SCENES).map(([i, s]) => [i, s.name]), ['own', 'Your own pull']], scene); seg('speed', [[1, '1×'], [.5, '½×'], [.2, '⅕×']], speed);
+  $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('range').max = s.len; $('ticks').innerHTML = s.marks.filter(t => t < s.len).map(t => `<i style="left:${t / s.len * 100}%"></i>`).join('');
+}
+function draw() {
+  run.to(clock, parts); const f = fingerAt(clock); phones.forEach((p, i) => p.draw(run.sims[i], f)); $('range').value = clock; $('time').textContent = clock.toFixed(2) + ' s';
+  const n = run.sims.map(s => s.taps.length), key = scene + n; if (key === draw.key && draw.notes === build.notes) return; draw.key = key; draw.notes = build.notes; const [a, b] = SAYS[scene], c = n.map(x => `<em>${x} ${x === 1 ? 'haptic' : 'haptics'}</em>`);
+  $('said').innerHTML = `<b>Today</b>${a}${c[0]}<b>New</b>${b}${c[1]}`; if (build.notes) { build.notes[0].innerHTML = `<b>Today</b>${a}${c[0]}`; build.notes[1].innerHTML = `<b>New</b>${b}${c[1]}`; }
+}
+on('scene', i => { scene = i; parts = i === 'own' ? own.parts : inputs(SCENES[i]); clock = 0; playing = true; last = 0; ui(); draw(); }); on('speed', i => { speed = +i; ui(); });
+$('play').onclick = () => { playing = !playing; last = 0; ui(); }; $('range').oninput = e => { playing = false; clock = +e.target.value; ui(); draw(); };
+function tick(t) {
+  const d = last ? Math.min(.05, (t - last) / 1000) : 0; last = t;
+  if (playing) { clock += d * speed; const s = now(); if (live) feed(); if (scene === 'own') { const end = parts.length ? parts.at(-1)[0] + parts.at(-1)[1].at(-1)[0] : 0; if (live || clock > s.len) { s.len = Math.max(s.len, clock); $('range').max = s.len; } if (!live && clock > end + 2.4) { s.len = Math.max(end + 2.4, 1); playing = false; ui(); } } else if (clock >= s.len) clock = 0; draw(); }
+  requestAnimationFrame(tick);
+}
+addEventListener('resize', () => { clearTimeout(build.w); build.w = setTimeout(build, 120); });
+addEventListener('keydown', e => { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+window.at = (t, s) => { if (s) { scene = s; parts = inputs(SCENES[s]); } playing = false; clock = t; ui(); draw(); return run.sims.map(x => x.view()); };
+build(); window.ready = true; requestAnimationFrame(tick);
+</script></body></html>

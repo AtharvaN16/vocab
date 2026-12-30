@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask AI: the sparkle at the haptic</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0a0a0a; } html { background: #0a0a0a; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 24px; padding: 16px 20px; align-items: start; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; } button:focus-visible, input:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 2px; }
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.panel h2 { margin: 0; font-size: 20px; line-height: 24px; font-weight: 700; } #line { margin: 0; font-size: 15px; line-height: 20px; color: var(--muted-foreground); text-wrap: pretty; } html.strip #line { min-height: 100px; }
+.panel .list { display: grid; } .panel .list button { font-size: 15px; line-height: 20px; padding: 6px 12px; text-align: left; font-weight: 600; border-radius: 12px; color: var(--muted-foreground); } .panel .list button[aria-pressed="true"] { background: var(--secondary); color: var(--foreground); }
+.row1 { display: flex; align-items: center; gap: 10px; } #play { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--secondary); }
+.rail { position: relative; flex: 1; min-width: 0; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--foreground); }
+#ticks { position: absolute; left: 8px; right: 8px; top: 33px; height: 6px; pointer-events: none; } #ticks i { position: absolute; width: 2px; height: 6px; margin-left: -1px; border-radius: 1px; background: var(--muted-foreground); }
+#time { font-size: 13px; line-height: 18px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; } html.strip .panel .seg { flex-wrap: nowrap; } .seg button { font-size: 13px; font-weight: 600; height: 32px; padding: 0 8px; border-radius: 16px; background: var(--secondary); white-space: nowrap; } .seg button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+#view { min-width: 0; } html.strip #view { height: 100%; }
+.all { display: grid; grid-template-columns: auto auto; gap: 28px; justify-content: center; align-items: center; } html.strip .all { height: 100%; }
+.tiles { display: grid; grid-template-columns: repeat(4, auto); gap: 10px 12px; } .tiles button { display: grid; gap: 6px; justify-items: center; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--muted-foreground); } .tiles button[aria-pressed="true"] { color: var(--foreground); }
+.tile { position: relative; overflow: hidden; border-radius: 18px; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; } [aria-pressed="true"] > .tile { box-shadow: 0 0 0 2px #dadada; }
+.ph { position: relative; }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 39px; overflow: hidden; isolation: isolate; contain: strict; transform-origin: 0 0; background: #0f0f0f; user-select: none; -webkit-user-select: none; } .tile .scr { border-radius: 0; } .ph .scr { box-shadow: 0 0 0 1px #2a2a2a; touch-action: none; cursor: grab; }
+.scr > *, .card > *, .ask > * { position: absolute; background-size: 100% 100%; pointer-events: none; }
+.pile { left: 24px; top: 626px; width: 327px; height: 32px; background-image: url(__PILE__); }
+.top { left: 0; top: 46px; width: 375px; height: 60px; background-image: url(__TOP__); } .bottom { left: 0; top: 700px; width: 375px; height: 76px; background-image: url(__BOTTOM__); }
+.ask { left: 0; top: 0; width: 375px; height: 812px; } .ask .q { left: 44px; width: 287px; } .ask .box { left: 0; width: 375px; }
+.card { left: 24px; top: 174px; width: 327px; height: 458px; border-radius: 28px; } .card > * { left: 0; top: 0; width: 327px; height: 458px; }
+.surface { background-image: url(__SURFACE__); } .veil { background: #000; -webkit-mask: url(__SURFACE__) 0 0 / 100% 100%; mask: url(__SURFACE__) 0 0 / 100% 100%; } .edge { border-radius: 28px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); } .words { background-image: url(__WORDS__); }
+.lamp { left: 61.5px; top: 14px; width: 252px; height: 32px; background: radial-gradient(closest-side, rgba(224,219,240,.9), rgba(168,154,204,.5) 35%, rgba(134,119,180,.15) 70%, transparent); }
+.peek { left: 48px; top: -12px; width: 279px; height: 24px; background-image: url(__PEEK__); }
+.star { left: 0; top: 0; width: 170px; height: 170px; transform-origin: 0 0; } .solid { left: 0; top: 0; width: 60px; height: 60px; transform-origin: 0 0; }
+.notch { left: 83px; top: -10px; width: 209px; height: 40px; border-radius: 0 0 20px 20px; background: #000; }
+.clock { left: 32px; top: 13px; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -.2px; color: #e0e0e0; } .bat { right: 20px; top: 17px; width: 24px; height: 12px; border-radius: 4px; background: #e0e0e0; } .home { left: 120px; top: 799px; width: 135px; height: 5px; border-radius: 3px; background: #e0e0e0; }
+.tip { left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); } .hap { left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; visibility: hidden; }
+body.inline main { padding: 0; grid-template-columns: minmax(0, 1fr); gap: 10px; } body.inline #view { order: -1; } body.inline .all { gap: 16px; } body.inline .tiles { gap: 8px; }
+body.inline .panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 20px; } body.inline .panel h2 { font-size: 17px; line-height: 22px; } body.inline #line { font-size: 14px; line-height: 19px; grid-row: 2 / 4; grid-column: 1; } body.inline h2 { grid-column: 1; grid-row: 1; } body.inline .row1 { grid-column: 2; grid-row: 1 / 3; } body.inline #time { display: none; } body.inline #speed { grid-column: 2; grid-row: 3; } body.inline #scene { grid-column: 1 / -1; display: flex; gap: 4px; } body.inline #scene button { font-size: 13px; padding: 4px 10px; }
+@media (max-width: 560px) { main, body.inline .panel { grid-template-columns: minmax(0, 1fr); } body.inline .panel > * { grid-area: auto; } .all { grid-template-columns: auto; } #view { order: -1; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <h2 id="name"></h2><p id="line" aria-live="polite"></p>
+    <div class="row1"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" step="any" value="0" aria-label="Timeline"><div id="ticks" aria-hidden="true"></div></div></div>
+    <output id="time"></output>
+    <div class="seg" id="speed"></div>
+    <div class="list" id="scene"></div>
+  </div>
+  <div id="view"></div>
+</main>
+<script>
+/*LIGHT*/
+/*SIM*/
+/*SPARK*/
+const PICS = { q: ['__ASK-0__', '__ASK-1__', '__ASK-2__', '__ASK-3__'], box: '__COMPOSER__' }, IDS = Object.keys(KINDS);
+const SHOWS = {
+  go: { name: 'Pull and let go', len: 3.5, start: .35, finger: path([0, 0], [.95, 185, 'line'], [2.1, 200]), marks: [1.2, 2.45] },
+  mind: { name: 'Change your mind', len: 3.9, start: .35, finger: path([0, 0], [.7, 205], [1.3, 205], [1.65, 95], [2.1, 215], [2.6, 215], [3.15, 20]), marks: [.84, 2.31] },
+};
+const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), inline = document.body.classList.contains('inline');
+let pick = KINDS[Q.get('p')] ? Q.get('p') : 'eclipse', scene = SHOWS[Q.get('s')] ? Q.get('s') : 'go', clock = +(Q.get('t') || 0), playing = !Q.has('t') && !matchMedia('(prefers-reduced-motion: reduce)').matches, speed = +(Q.get('v') || 1), last = 0, phones = [], live = null, own = { parts: [], len: 3, marks: [] };
+let run = new Run([]), parts = inputs(SHOWS[scene]); run.reset = function () { this.sims = IDS.map(k => new Moment(k)); this.n = 0; this.parts = null; }; run.reset();
+const now = () => scene === 'own' ? own : SHOWS[scene], make = (c, host, tag = 'div') => { const e = document.createElement(tag); e.className = c; host.append(e); return e; };
+const look = (e, o, move, blur = 0) => { const s = e.style; o = clamp(o); s.visibility = o < .004 ? 'hidden' : 'visible'; s.opacity = o; if (move !== undefined) s.transform = move; s.filter = blur > .05 && o > .004 ? `blur(${blur.toFixed(2)}px)` : 'none'; };
+
+/* one light for all phones of one size: painted again only when its values change */
+const lights = {}, lightAt = (z, v) => { let l = lights[z]; if (!l) { const c = document.createElement('canvas'); c.width = Math.round(375 * z); c.height = Math.round(812 * z); l = lights[z] = { c, p: program(c, LIGHT) }; } const key = JSON.stringify(v); if (l.key !== key) { l.key = key; l.p.set(v); l.p.clear(); l.p.paint(); } return l.c; };
+const solidAt = {}, solid = (n, t) => { let l = solidAt[n]; if (!l) { const c = document.createElement('canvas'); c.width = c.height = n; l = solidAt[n] = { c, p: program(c, STAR) }; l.p.set({ px: 60 / n }); } l.p.set({ tilt: -t.tilt * Math.PI / 180, turn: t.turn * Math.PI / 180, body: t.body, shine: t.shine, grey: t.grey, alpha: t.alpha }); l.p.clear(); l.p.paint(); return l.c; };
+
+class Phone {
+  constructor(host, id, k, cut) { /* cut: the part of the screen a small one shows, [left, top, width, height] in points */
+    const s = this.s = make('scr', host), add = (c, t) => make(c, s, t), dpr = Math.min(3, devicePixelRatio || 1), [x, y0, w, h] = this.cut = cut ?? [0, 0, 375, 812]; this.id = id; this.z = cut ? k : k * dpr; this.big = !cut; s.style.transform = `translate(${-x * k}px,${-y0 * k}px) scale(${k})`;
+    this.light = add('light', 'canvas'); this.light.width = Math.round(w * this.z); this.light.height = Math.round(h * this.z); this.light.style.cssText = `left:${x}px;top:${y0}px;width:${w}px;height:${h}px`; this.lx = this.light.getContext('2d');
+    this.pile = add('pile'); if (this.big) this.top = add('top'); this.bottom = add('bottom'); this.ask = add('ask'); let y = 140;
+    this.qs = PICS.q.map(src => { const e = make('q', this.ask, 'img'); e.src = src; return e; }); this.box = make('box', this.ask, 'img'); this.box.src = PICS.box;
+    const lay = () => { y = 140; for (const e of this.qs) { e.style.top = y + 'px'; y += e.naturalHeight / 3 + 26; } this.box.style.top = 778 - this.box.naturalHeight / 3 + 'px'; }; [...this.qs, this.box].forEach(e => e.decode().then(lay));
+    const n = id === 'turn' ? 76 : 170; this.star = add(id === 'turn' ? 'solid' : 'star', 'canvas'); this.px = k * dpr; this.star.width = this.star.height = Math.round(n * this.px); this.sx = this.star.getContext('2d');
+    this.card = add('card'); this.surface = make('surface', this.card); this.veil = make('veil', this.card); this.edge = make('edge', this.card); this.words = make('words', this.card);
+    if (this.big) { this.lamp = add('lamp'); this.peek = add('peek'); this.notch = add('notch'); add('clock').textContent = '9:41'; add('bat'); add('home'); this.hap = add('hap'); this.tip = add('tip'); for (const e of [this.notch, this.hap, this.tip]) e.style.zIndex = 2; s.onpointerdown = e => press(e, s, k); }
+  }
+  draw(sim, finger) {
+    const v = sim.view(), [cx, cy, cw, ch] = this.cut, z = this.z, c = this.light, t = v.star; this.lx.clearRect(0, 0, c.width, c.height); this.lx.drawImage(lightAt(z, v.light), cx * z, cy * z, cw * z, ch * z, 0, 0, c.width, c.height);
+    look(this.pile, 1 - smooth(Math.abs(v.y) / 30)); for (const e of [this.top, this.bottom]) if (e) look(e, 1 - v.away, undefined, 8 * Math.min(1, v.away / .4));
+    this.card.style.transform = `translateY(${-v.y}px)`; this.veil.style.opacity = v.dark; this.edge.style.opacity = v.dark; look(this.words, v.words);
+    look(this.ask, v.panel, `translateY(${PARK - v.y}px)`, 6 * v.leave); this.qs.forEach((e, i) => look(e, v.asks[i], `translateY(${[14, 11, 9, 8][i] * (1 - v.asks[i])}px)`, 6 * (1 - v.asks[i])));
+    this.star.style.zIndex = sim.flight >= 0 && sim.t - sim.flight < .66 ? 1 : ''; const on = t.alpha > .003 ? 1 : 0;
+    if (this.id === 'turn') { const wide = t.size * 60 / 48; look(this.star, on, `translate(${t.x - wide / 2}px,${t.y - wide / 2}px) scale(${wide / 60})`, t.soft); if (on) { const n = this.star.width; this.sx.clearRect(0, 0, n, n); this.sx.drawImage(solid(n, t), 0, 0); } }
+    else { look(this.star, on, `translate(${t.x - 85}px,${t.y - 85}px)`, t.soft); if (on) paintSpark(this.sx, t, this.px); }
+    if (!this.big) return; look(this.lamp, .75 * v.lamp); look(this.peek, v.peek, `translateY(${(32 + BOTTOM - v.y) / 2}px)`, 3 * (1 - v.peek));
+    look(this.tip, finger ? 1 : 0, finger ? `translate(${finger[0]}px,${finger[1]}px)` : undefined);
+    const tap = sim.taps.at(-1), a = tap === undefined ? 9 : sim.t - tap, at = finger ?? this.at; if (at) { this.at = at; look(this.hap, a < .4 ? 1 - a / .4 : 0, `translate(${at[0]}px,${at[1]}px) scale(${1 + .7 * out(a / .4)})`); }
+  }
+}
+
+function fingerAt(t) { for (const [i, [at, f]] of parts.entries()) if (t >= at && (f.held || t < at + f.at(-1)[0])) { const y = f[Math.min(f.length - 1, Math.floor((t - at) * 120))][1], from = f.from ?? [187, 520]; return [from[0], from[1] - y]; } return null; }
+function press(e, scr, k) {
+  if (e.button) return; e.preventDefault(); scr.setPointerCapture(e.pointerId); const box = scr.getBoundingClientRect(), y0 = e.clientY;
+  if (scene !== 'own') { scene = 'own'; own = { parts: [], len: 3, marks: [] }; clock = 0; } else own.parts = own.parts.filter(([at, f]) => at + f.at(-1)[0] <= clock);
+  parts = own.parts = [...own.parts]; const f = [[0, 0]]; f.held = true; f.from = [(e.clientX - box.left) / k, (e.clientY - box.top) / k]; const at = clock + DT; parts.push([at, f]); live = { f, at, raw: 0 }; playing = true; last = 0; speed = 1; ui();
+  scr.onpointermove = m => { live && (live.raw = (y0 - m.clientY) / k); }; scr.onpointerup = scr.onpointercancel = () => { scr.onpointermove = scr.onpointerup = scr.onpointercancel = null; if (!live) return; feed(); live.f.push([clock - live.at + 2 * DT, live.raw]); live.f.held = false; own.marks.push(live.at, clock); live = null; ui(); };
+}
+function feed() { const f = live.f, n = Math.max(f.length, Math.floor((clock - live.at) * 120) + 1); while (f.length < n) f.push([f.length / 120, live.raw]); }
+
+const seg = (id, all, on) => { $(id).innerHTML = all.map(([i, t]) => `<button data-i="${i}" aria-pressed="${String(i) === String(on)}">${t}</button>`).join(''); }, on = (id, go) => { $(id).onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.i); }; };
+function build() {
+  const view = $('view'), area = window.clearArea; view.replaceChildren(); const W = area ? area.width - 32 : view.clientWidth, H = area ? area.height - 16 : inline ? 432 : Math.min(812, innerHeight - 40), narrow = W < 520;
+  const K = Math.min(1, H / 812), gap = inline ? 8 : 12, side = narrow ? W : W - 375 * K - (inline ? 16 : 28), w = Math.min(230, Math.floor((side - 3 * gap) / 4)), h = Math.min(Math.round(w * (inline ? 1.9 : 1.45)), Math.floor((H - 10 - 44) / 2)), k = Math.min(1, Math.max(w / 205, inline ? .74 : 0)), cut = [187.5 - w / k / 2, 594 - h / k / 2, w / k, h / k];
+  const all = make('all', view), tiles = make('tiles', all), big = make('ph', all); big.style.cssText = `width:${375 * K}px;height:${812 * K}px`;
+  phones = IDS.map((id, i) => { const b = make('', tiles, 'button'), t = make('tile', b); t.style.cssText = `width:${w}px;height:${h}px`; b.append(KINDS[id][0]); b.dataset.i = id; b.onclick = () => { pick = id; whole(); }; const p = new Phone(t, id, k, cut); p.i = i; return p; });
+  const whole = () => { big.replaceChildren(); phones[IDS.length] = new Phone(big, pick, K); phones[IDS.length].i = IDS.indexOf(pick); tiles.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.i === pick)); ui(); draw(); }; build.whole = whole; whole();
+}
+function ui() {
+  const s = now(); $('name').textContent = KINDS[pick][0]; $('line').textContent = KINDS[pick][1]; seg('scene', [...Object.entries(SHOWS).map(([i, s]) => [i, s.name]), ['own', 'Your own pull']], scene); seg('speed', [[1, '1×'], [.5, '½×'], [.2, '⅕×']], speed);
+  if (scene === 'own' && !own.parts.length) $('line').textContent = 'Drag the card on the big phone. All the small ones follow your finger.';
+  $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('range').max = s.len; $('ticks').innerHTML = s.marks.filter(t => t < s.len).map(t => `<i style="left:${t / s.len * 100}%"></i>`).join('');
+}
+function draw() { run.to(clock, parts); const f = fingerAt(clock); for (const p of phones) p.draw(run.sims[p.i], f); $('range').value = clock; $('time').textContent = clock.toFixed(2) + ' s'; }
+on('scene', i => { scene = i; if (i === 'own') own = { parts: [], len: 3, marks: [] }; parts = i === 'own' ? own.parts : inputs(SHOWS[i]); clock = 0; playing = i !== 'own'; last = 0; ui(); draw(); }); on('speed', i => { speed = +i; ui(); });
+$('play').onclick = () => { playing = !playing; last = 0; ui(); }; $('range').oninput = e => { playing = false; clock = +e.target.value; ui(); draw(); };
+function tick(t) {
+  const d = last ? Math.min(.05, (t - last) / 1000) : 0; last = t;
+  if (playing) { clock += d * speed; const s = now(); if (live) feed(); if (scene === 'own') { const end = parts.length ? parts.at(-1)[0] + parts.at(-1)[1].at(-1)[0] : 0; if (live || clock > s.len) { s.len = Math.max(s.len, clock); $('range').max = s.len; } if (!live && clock > end + 2.4) { s.len = Math.max(end + 2.4, 1); playing = false; ui(); } } else if (clock >= s.len) clock = 0; draw(); }
+  requestAnimationFrame(tick);
+}
+addEventListener('resize', () => { clearTimeout(build.w); build.w = setTimeout(build, 120); });
+addEventListener('keydown', e => { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+window.at = (t, s, p) => { if (s) { scene = s; parts = inputs(SHOWS[s]); } if (p) { pick = p; build.whole(); } playing = false; clock = t; ui(); draw(); return run.sims.map(x => x.view().star); };
+build(); window.ready = true; requestAnimationFrame(tick);
+</script></body></html>
