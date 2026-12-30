@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page: six more ideas</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { --page: #0a0a0a; --panel: #141414; --tile: #242424; --ink: #e0e0e0; --ink2: #9a9a9a; --ink3: #6b6b6b; --ease: cubic-bezier(0.23, 1, 0.32, 1); }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { background: var(--page); color: var(--ink); font: 500 15px/1.4 -apple-system, "SF Pro Text", system-ui, sans-serif; display: grid; grid-template-columns: 312px 1fr; overflow: hidden; -webkit-font-smoothing: antialiased; }
+aside { background: var(--panel); padding: 28px 16px 20px; display: flex; flex-direction: column; min-height: 0; height: 100vh; }
+h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; padding: 0 12px 16px; }
+nav { display: grid; gap: 2px; align-content: start; flex: 1; min-height: 0; overflow-y: auto; }
+nav button { all: unset; cursor: pointer; padding: 10px 12px; border-radius: 13px; color: var(--ink2); transition: background-color 150ms ease, color 150ms ease; }
+nav button b { display: block; font-weight: 600; font-size: 16px; letter-spacing: -0.2px; }
+nav button span { display: block; font-size: 13px; line-height: 1.35; color: var(--ink3); margin-top: 2px; }
+nav button[aria-current=true] { background: var(--tile); color: var(--ink); }
+nav button[aria-current=true] span { color: var(--ink2); }
+@media (hover: hover) { nav button:hover { color: var(--ink); } }
+:focus-visible { outline: 2px solid var(--ink2); outline-offset: 2px; }
+.player { padding: 16px 12px 0; }
+@media (max-height: 560px) { aside { padding-top: 16px; padding-bottom: 8px; } h1 { padding-bottom: 8px; } nav button { padding: 6px 12px; } .player { padding-top: 8px; } }
+@media (max-height: 780px) { nav button:not([aria-current=true]) span { display: none; } }
+.row { display: flex; align-items: center; gap: 12px; }
+#play { all: unset; cursor: pointer; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: #111; display: grid; place-items: center; flex: none; transition: transform 160ms var(--ease); }
+#play:active { transform: scale(0.96); }
+#play svg { width: 18px; height: 18px; fill: currentColor; }
+#time { font-variant-numeric: tabular-nums; color: var(--ink2); font-size: 14px; }
+#buzz { margin-left: auto; font-size: 13px; color: var(--ink); opacity: 0; transition: opacity 250ms ease; }
+#buzz.on { opacity: 1; transition-duration: 0ms; }
+#track { position: relative; height: 44px; margin-top: 8px; cursor: pointer; touch-action: none; }
+#track::before { content: ""; position: absolute; inset: 20px 0; border-radius: 2px; background: #333; }
+#done { position: absolute; left: 0; top: 20px; height: 4px; border-radius: 2px; background: var(--ink2); width: 100%; transform-origin: left; transform: scaleX(0); }
+#knob { position: absolute; top: 14px; left: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); will-change: transform; }
+#track i { position: absolute; top: 34px; width: 2px; height: 6px; margin-left: -1px; border-radius: 1px; background: var(--ink3); }
+#track i.Firm { height: 9px; background: var(--ink2); }
+details { margin-top: 10px; font-size: 13px; color: var(--ink2); }
+summary { cursor: pointer; color: var(--ink3); padding: 6px 0; }
+details p { padding: 4px 0; }
+a { color: var(--ink); }
+.speeds { display: flex; gap: 6px; padding: 4px 0 8px; }
+.speeds button { all: unset; cursor: pointer; padding: 5px 11px; border-radius: 9px; background: var(--tile); color: var(--ink2); }
+.speeds button[aria-pressed=true] { background: var(--ink); color: #111; }
+main { min-width: 0; display: flex; align-items: center; justify-content: center; gap: clamp(20px, 4vw, 64px); padding: 16px 24px; position: relative; }
+figure { display: grid; gap: 10px; justify-items: center; --h: min(calc(100vh - 72px), calc((100vw - 312px - 112px) / 2 * 2.1653)); }
+figure canvas { height: var(--h); width: calc(var(--h) / 2.1653); border-radius: calc(var(--h) * 0.055); background: #1a1a1a; box-shadow: 0 0 0 1px #2b2b2b; display: block; }
+figcaption { font-size: 14px; color: var(--ink3); }
+figure:last-of-type figcaption { color: var(--ink); }
+#lens { position: relative; }
+#glass { position: absolute; right: -56px; top: 21%; width: 128px; height: 128px; border-radius: 50%; box-shadow: 0 0 0 1px #3a3a3a, 0 12px 32px rgb(0 0 0 / 0.5); opacity: 0; transition: opacity 200ms ease; pointer-events: none; }
+#glass.on { opacity: 1; }
+video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+@media (max-width: 820px) {
+  body { grid-template-columns: 1fr; overflow: auto; height: auto; }
+  aside { height: auto; } .player { order: -1; padding: 0 12px 12px; } h1 { order: -1; }
+  main { order: -1; gap: 12px; padding: 12px; }
+  figure { --h: calc((100vw - 36px) / 2 * 2.1653); }
+  #glass { width: 72px; height: 72px; right: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; } }
+/* two clear areas: whole phones as large as the height allows, options and controls in the strip */
+html.strip body { display: block; } html.strip main { display: flex; gap: 36px; } html.strip figure { gap: 6px; --h: calc(100vh - 16px - 26px); }
+html.strip .panel h1 { font-size: 17px; padding: 0 12px 0; } html.strip .panel nav { overflow: visible; } html.strip .panel nav button { padding: 6px 12px; } html.strip .panel nav button b { font-size: 15px; } html.strip .panel nav button:not([aria-current=true]) span { display: none; } html.strip .panel .player { padding: 0 10px; } html.strip .panel .row { flex-wrap: wrap; } html.strip .panel .speeds { margin-left: 0; }
+</style>
+</head>
+<body>
+<aside class="panel">
+  <h1>Six more ideas</h1>
+  <nav id="nav"></nav>
+  <div class="player">
+    <div class="row">
+      <button id="play" aria-label="Play or pause"><svg viewBox="0 0 18 18"><path d=""/></svg></button>
+      <span id="time"></span><span id="buzz"></span>
+    </div>
+    <div id="track" role="slider" tabindex="0" aria-label="Time" aria-valuemin="0"><div id="done"></div><div id="marks"></div><div id="knob"></div></div>
+    <details><summary>More</summary>
+      <div class="speeds"><button data-s="1" aria-pressed="true">1×</button><button data-s="0.5" aria-pressed="false">½×</button><button data-s="0.25" aria-pressed="false">¼×</button></div>
+      <p id="ref"></p><p>The marks under the line are haptics.</p>
+    </details>
+  </div>
+</aside>
+<main>
+  <figure><canvas id="a" width="750" height="1624"></canvas><figcaption>Today</figcaption></figure>
+  <figure><div id="lens"><canvas id="b" width="750" height="1624"></canvas><canvas id="glass" width="360" height="360"></canvas></div><figcaption>New</figcaption></figure>
+  <video id="v" muted playsinline preload="auto"></video>
+</main>
+<script>
+const ideas = [
+  { id: 'foot', name: 'What each word means', line: 'Rest a finger on a word, then slide. The meaning shows below.', ref: ['Speak, Similar words', 'https://mobbin.com/screens/6cda687c-0218-4908-9d4c-86fa22cfc242'], buzz: [[0.633,'Soft'],[0.9,'Firm'],[1.75,'Tick'],[2.45,'Tick'],[3.1,'Tick'],[3.7,'Tick']] },
+  { id: 'write', name: 'Your sentence', line: 'A last card where you use the word yourself.', ref: ['How We Feel, Write', 'https://mobbin.com/screens/d8e58142-43ac-49d4-a363-46cfe3428046'], buzz: [[0.633,'Soft'],[0.9,'Firm'],[2.067,'Soft'],[4.3,'Soft'],[4.533,'Firm']] },
+  { id: 'sheets', name: 'Meanings together', line: 'All definitions lie in one stack. The one you read last stays on top.', ref: ['Monzo, stacked cards', 'https://mobbin.com/screens/dc89c3ba-78ee-4305-af2d-1240d31fe589'], buzz: [[0.633,'Soft'],[0.9,'Firm'],[1.85,'Tick'],[3.3,'Light'],[3.65,'Firm']] },
+  { id: 'rise', name: 'The word moves up', line: 'The word goes between the keys. The open card gets taller.', ref: ['iOS large titles', 'https://developer.apple.com/documentation/uikit/uinavigationbar/preferslargetitles'], buzz: [[2.033,'Soft'],[2.3,'Firm'],[3.5,'Light'],[3.85,'Firm']] },
+  { id: 'loose', name: 'Loose paper', line: 'Cards far from your finger follow a little later.', ref: ['iOS Messages, objc.io', 'https://www.objc.io/issues/5-ios7/collection-views-and-uidynamics/'], buzz: [] },
+  { id: 'marks', name: 'The marks wake up', line: 'Each mark moves once when its card lands.', ref: ['Our own marks', ''], buzz: [[0.633,'Soft'],[0.9,'Firm'],[2.133,'Tick'],[3.133,'Tick'],[4.133,'Tick'],[5.133,'Tick']] }
+];
+const $ = id => document.getElementById(id), v = $('v'), A = $('a').getContext('2d'), B = $('b').getContext('2d'), G = $('glass').getContext('2d');
+let now = 0, speed = 1, wants = true, held = false, target = null, last = 0;
+const src = id => 'word-page-more/' + id + '.mp4';
+
+nav.append(...ideas.map((x, i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `<b>${x.name}</b><span>${x.line}</span>`;
+  b.onclick = () => pick(i);
+  return b;
+}));
+
+function pick(i) {
+  now = i; wants = true; target = null; last = 0;
+  [...nav.children].forEach((b, k) => b.setAttribute('aria-current', k === i));
+  $('glass').classList.toggle('on', ideas[i].id === 'marks');
+  const [name, url] = ideas[i].ref;
+  $('ref').innerHTML = 'Reference: ' + (url ? `<a href="${url}" target="_blank" rel="noopener">${name}</a>` : name);
+  v.src = src(ideas[i].id);
+  history.replaceState(null, '', '#' + ideas[i].id);
+}
+function paint() {
+  if (v.readyState < 2) return;
+  A.drawImage(v, 0, 0, 750, 1624, 0, 0, 750, 1624);
+  B.drawImage(v, 750, 0, 750, 1624, 0, 0, 750, 1624);
+  if (v.videoWidth > 1500) G.drawImage(v, 1500, 0, 360, 360, 0, 0, 360, 360);
+}
+function show() {
+  const d = v.duration || 1, t = target ?? v.currentTime, w = $('track').clientWidth;
+  $('done').style.transform = `scaleX(${t / d})`;
+  $('knob').style.transform = `translateX(${t / d * w}px)`;
+  $('time').textContent = t.toFixed(2) + ' / ' + d.toFixed(1) + ' s';
+  $('track').setAttribute('aria-valuenow', t.toFixed(2)); $('track').setAttribute('aria-valuemax', d.toFixed(2));
+  const hit = ideas[now].buzz.find(b => t >= b[0] && t < b[0] + 0.22 * Math.max(speed, 0.5));
+  if (hit) $('buzz').textContent = hit[1];
+  $('buzz').classList.toggle('on', !!hit);
+}
+function icon() { $('play').querySelector('path').setAttribute('d', wants ? 'M4 2h3.6v14H4zM10.4 2H14v14h-3.6z' : 'M4.5 1.8v14.4L16 9z'); }
+let rest = 0;
+function loop() {
+  if (!v.paused || v.seeking) paint();
+  if (v.ended && wants && !held && target === null) { rest ||= performance.now(); if (performance.now() - rest > 700) { rest = 0; v.currentTime = 0; v.play(); } } else rest = 0;
+  show(); requestAnimationFrame(loop);
+}
+function seek(t) { target = Math.max(0, Math.min(v.duration - 0.02, t)); if (!v.seeking) v.currentTime = target; }
+v.onseeked = () => { paint(); if (target !== null && Math.abs(v.currentTime - target) > 0.008) v.currentTime = target; else { target = null; if (wants && !held) v.play(); } };
+v.onloadeddata = () => {
+  v.playbackRate = speed; paint();
+  $('marks').innerHTML = ideas[now].buzz.map(b => `<i class="${b[1]}" title="${b[1]}" style="left:${b[0] / v.duration * 100}%"></i>`).join('');
+  if (wants) v.play().catch(() => { wants = false; icon(); });
+  icon();
+};
+function toggle() { wants = !wants; if (wants) { if (v.ended) v.currentTime = 0; v.play(); } else v.pause(); icon(); }
+$('play').onclick = toggle;
+const at = e => { const r = $('track').getBoundingClientRect(); return (e.clientX - r.left) / r.width * v.duration; };
+$('track').onpointerdown = e => { held = true; $('track').setPointerCapture(e.pointerId); v.pause(); seek(at(e)); };
+$('track').onpointermove = e => { if (held) seek(at(e)); };
+$('track').onpointerup = $('track').onpointercancel = () => { held = false; if (wants && target === null) v.play(); };
+document.querySelectorAll('.speeds button').forEach(b => b.onclick = () => { speed = +b.dataset.s; v.playbackRate = speed; document.querySelectorAll('.speeds button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+addEventListener('keydown', e => {
+  if (e.key === ' ' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SUMMARY') { e.preventDefault(); toggle(); }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); wants = false; v.pause(); icon(); seek((target ?? v.currentTime) + (e.key === 'ArrowLeft' ? -1 : 1) / 60); }
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); pick((now + (e.key === 'ArrowUp' ? 5 : 1)) % 6); }
+});
+pick(Math.max(0, ideas.findIndex(x => '#' + x.id === location.hash)));
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

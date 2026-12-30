@@ -1,0 +1,336 @@
+diff -ru x/orig/app/Vocab/Glide.swift x/app/Vocab/Glide.swift
+--- x/orig/app/Vocab/Glide.swift	2026-12-29 01:50:26
++++ x/app/Vocab/Glide.swift	2026-12-29 02:45:42
+@@ -66,22 +66,15 @@
+ 
+     init(_ tick: @escaping (CFTimeInterval) -> Bool) { self.tick = tick }
+ 
+-    func start() {
+-        guard link == nil else { return }
+-        let link = CADisplayLink(target: self, selector: #selector(step))
+-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+-        link.add(to: .main, forMode: .common)
+-        self.link = link
+-    }
++    func start() { LabClock.links[ObjectIdentifier(self)] = self }
++    func stop() { LabClock.links[ObjectIdentifier(self)] = nil }
++    func beat(_ t: CFTimeInterval) { if !tick(t) { stop() } }
++}
+ 
+-    func stop() {
+-        link?.invalidate()
+-        link = nil
+-    }
+-
+-    @objc private func step(_ link: CADisplayLink) {
+-        if !tick(link.targetTimestamp) { stop() }
+-    }
++@MainActor enum LabClock {
++    static var now: Double = 1000
++    static var links: [ObjectIdentifier: FrameLink] = [:]
++    static func step(_ dt: Double) { now += dt; for l in Array(links.values) { l.beat(now) } }
+ }
+ 
+ @MainActor @Observable
+@@ -115,7 +108,7 @@
+     }
+ 
+     func go(to target: CGFloat, response: CGFloat = 0.32, push: CGFloat = 0) {
+-        let now = CACurrentMediaTime(), here = path.state(at: now)
++        let now = LabClock.now, here = path.state(at: now)
+         goal = target
+         path = GlidePath(course: .spring(to: target, omega: 2 * .pi / response), x: here.x,
+                          v: here.v + push * (target - here.x), began: now)
+@@ -123,7 +116,7 @@
+     }
+ 
+     func knock(by d: CGFloat, response: CGFloat) {
+-        let now = CACurrentMediaTime(), here = path.state(at: now)
++        let now = LabClock.now, here = path.state(at: now)
+         goal = 0
+         path = GlidePath(course: .spring(to: 0, omega: 2 * .pi / response), x: here.x + d, v: here.v, began: now)
+         write(path.x)
+@@ -131,7 +124,7 @@
+     }
+ 
+     func coast(_ velocity: CGFloat, top: CGFloat, bounce: Bool) {
+-        path = GlidePath(course: .coast(top: top, bounce: bounce), x: value, v: velocity, began: CACurrentMediaTime())
++        path = GlidePath(course: .coast(top: top, bounce: bounce), x: value, v: velocity, began: LabClock.now)
+         settleOrRun(coast: true)
+     }
+ 
+Only in x/app/Vocab: Lab.swift
+diff -ru x/orig/app/Vocab/PileTrack.swift x/app/Vocab/PileTrack.swift
+--- x/orig/app/Vocab/PileTrack.swift	2026-12-29 01:50:26
++++ x/app/Vocab/PileTrack.swift	2026-12-29 02:42:19
+@@ -9,7 +9,13 @@
+     let page: CGSize
+     let box: CGSize
+     let texts: [CGFloat]
++    var sheets = 0
++    var top0 = 0
+ 
++    func slot(_ i: Int) -> Int { sheets > 1 ? (i < sheets ? 0 : i - sheets + 1) : i }
++    func depth(_ i: Int) -> Int { sheets > 1 && i < sheets ? (i - top0 + sheets) % sheets : 0 }
++    var stack: [CGFloat] { sheets > 1 && texts.count > sheets ? [texts[top0]] + texts[sheets...] : texts }
++
+     static let small: CGFloat = 244.0 / 327
+     static let drop: CGFloat = 21
+     static let top: CGFloat = 4
+@@ -23,13 +29,13 @@
+     private var face: CGSize { CGSize(width: box.width * Self.small, height: box.height * Self.small) }
+ 
+     private func top(of index: Int) -> CGFloat {
+-        texts.prefix(index).reduce(Self.top) { $0 + min(face.height + Self.gap, max(Self.least, $1 * Self.small + Self.gap)) }
++        stack.prefix(index).reduce(Self.top) { $0 + min(face.height + Self.gap, max(Self.least, $1 * Self.small + Self.gap)) }
+     }
+ 
+     func rest(_ index: Int) -> Rest {
+-        let half = face.width / 2, side = WordCards.margin + half, x = index % 2 == 0 ? side : page.width - side
+-        return Rest(middle: CGPoint(x: (x - box.width / 2).rounded() + box.width / 2, y: top(of: index) + face.height / 2),
+-                    lean: Self.leans[index % Self.leans.count])
++        let half = face.width / 2, side = WordCards.margin + half, s = slot(index), k = CGFloat(depth(index)), x = s % 2 == 0 ? side : page.width - side
++        return Rest(middle: CGPoint(x: (x - box.width / 2).rounded() + box.width / 2, y: top(of: s) + face.height / 2).applying(CGAffineTransform(translationX: 7 * k, y: -3 * k)),
++                    lean: Self.leans[s % Self.leans.count] + 2.6 * Double(k))
+     }
+ 
+     var open: CGPoint { CGPoint(x: page.width / 2, y: Self.drop + box.height / 2) }
+@@ -41,10 +47,10 @@
+         return next != index && texts.indices.contains(next) && abs(place.y - open.y) < box.height / 2 ? next : nil
+     }
+ 
+-    var reach: CGFloat { max(0, top(of: max(0, texts.count - 1)) + face.height - (page.height - Self.foot)) }
++    var reach: CGFloat { max(0, top(of: max(0, stack.count - 1)) + face.height - (page.height - Self.foot)) }
+ 
+     func follow(_ index: Int, from scroll: CGFloat) -> CGFloat? {
+-        let top = top(of: index)
++        let top = top(of: slot(index))
+         guard top - scroll < PileEdge.clear || top - scroll > 300 else { return nil }
+         let goal = min(max(0, top - 110), reach)
+         return goal == scroll ? nil : goal
+@@ -166,7 +172,7 @@
+     @ObservationIgnored private var examples: [Int: ExampleTrack] = [:]
+     @ObservationIgnored var first = CGRect.zero
+     @ObservationIgnored var front = CGRect.zero
+-    @ObservationIgnored private var reach: CGFloat = 0
++    @ObservationIgnored var reach: CGFloat = 0
+     @ObservationIgnored private var from: CGFloat?
+     @ObservationIgnored private var armed = false
+     @ObservationIgnored private var inAir = false
+diff -ru x/orig/app/Vocab/SectionMotif.swift x/app/Vocab/SectionMotif.swift
+--- x/orig/app/Vocab/SectionMotif.swift	2026-12-29 01:50:26
++++ x/app/Vocab/SectionMotif.swift	2026-12-29 02:45:42
+@@ -312,15 +312,37 @@
+ 
+ struct EngravedMark: View {
+     let kind: SectionMotif.Kind
++    @Environment(\.markTime) private var time
+ 
++    private func ring(_ t: CGFloat, _ hz: CGFloat = 1.9, _ fade: CGFloat = 5) -> CGFloat { t <= 0 ? 0 : sin(2 * .pi * hz * t) * exp(-fade * t) }
++    private var turn: Double {
++        guard kind == .definitions, let t = time, t > 0 else { return 0 }
++        let w = CGFloat(9.5)
++        return Double(135 * (1 - (1 + w * t) * exp(-w * t)))
++    }
++    private func shift(_ i: Int) -> CGSize {
++        guard let t = time, t > 0 else { return .zero }
++        switch kind {
++        case .synonyms: return CGSize(width: (i == 0 ? 1 : -1) * 6 * ring(t), height: 0)
++        case .antonyms: return CGSize(width: 0, height: (i == 0 ? -1 : 1) * 6.5 * ring(t))
++        case .origin:
++            if i == 2 { return CGSize(width: 0, height: -8 * max(0, ring(t, 1.55, 2.2))) }
++            let u = t - 0.3
++            return CGSize(width: (i == 0 ? -1 : 1) * 3.6 * max(0, ring(u, 1.7, 5)), height: 2.2 * max(0, ring(u, 1.7, 5)))
++        default: return .zero
++        }
++    }
++
+     var body: some View {
+         let pieces = SectionMotif.pieces(of: kind)
+         ZStack {
+             ForEach(pieces.indices, id: \.self) { i in
+                 MarkFit(shape: pieces[i].shape)
++                    .rotation(.degrees(turn))
+                     .fill(pieces[i].fill
+                         .shadow(.inner(color: .black.opacity(0.6), radius: 1, y: 1))
+                         .shadow(.drop(color: .white.opacity(0.16), radius: 0.3, y: 0.8)))
++                    .offset(shift(i))
+             }
+         }
+     }
+diff -ru x/orig/app/Vocab/SoftPile.swift x/app/Vocab/SoftPile.swift
+--- x/orig/app/Vocab/SoftPile.swift	2026-12-29 01:50:26
++++ x/app/Vocab/SoftPile.swift	2026-12-29 02:41:52
+@@ -138,7 +138,7 @@
+     static let drop: CGFloat = 10
+ 
+     func body(content: Content) -> some View {
+-        content.shadow(color: .black.opacity(Self.dark * soft.blend(index, track).shadow), radius: Self.radius, y: Self.drop)
++        content.shadow(color: .black.opacity(Self.dark * soft.blend(index, track).shadow), radius: Self.radius, x: -Lab.it.tilt.width * 12 * CGFloat(index + 1) / 6, y: Self.drop - Lab.it.tilt.height * 8 * CGFloat(index + 1) / 6)
+     }
+ }
+ 
+diff -ru x/orig/app/Vocab/WordDetailView.swift x/app/Vocab/WordDetailView.swift
+--- x/orig/app/Vocab/WordDetailView.swift	2026-12-29 01:50:26
++++ x/app/Vocab/WordDetailView.swift	2026-12-29 02:45:42
+@@ -666,6 +666,7 @@
+         .padding(.top, fit.above)
+         .padding(.bottom, fit.below)
+         .foregroundStyle(.ink)
++        .modifier(LabTitle(track: pile))
+         .modifier(OpeningHeaderText(opening: opening, isWord: true))
+         .frame(maxWidth: .infinity, alignment: .leading)
+         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { headerWidth = $0 }
+@@ -690,6 +691,7 @@
+         }
+         .buttonStyle(PressStyle())
+         .offset(y: -Self.speakerLift(beside: size))
++        .opacity(1 - OpeningCurve.smooth(Lab.rise(pile), 0.1, 0.6))
+         .accessibilityLabel("Pronounce \(word.text)")
+     }
+ 
+@@ -2565,7 +2567,7 @@
+                                         spoken: "\(title). \(defs[safe: i] ?? "None yet")"))
+                 }
+             case .related(let words, let kind):
+-                let page = WordCard.Page(top: AnyView(relatedGroup(kind, words)), padTop: WordCards.notePad)
++                let page = WordCard.Page(top: AnyView(relatedGroup(kind, words)), foot: Lab.it.mode == "foot" && kind == .synonyms ? AnyView(LabFootNow(words: words)) : nil, padTop: WordCards.notePad, padBottom: WordCards.notePad)
+                 out.append(WordCard(id: chunk.id, title: chunk.title, mark: kind == .antonyms ? .antonyms : .synonyms, pages: [page],
+                                     spoken: "\(chunk.title). \(words.isEmpty ? "None yet" : words.joined(separator: ", "))"))
+             case .origin(let origin):
+@@ -2578,6 +2580,10 @@
+             case .usage, .relatives: break
+             }
+         }
++        if Lab.it.mode == "write" {
++            let page = WordCard.Page(top: AnyView(LabSentence(word: word.text)), padTop: WordCards.notePad)
++            out.append(WordCard(id: "own", title: "Your sentence", mark: .examples, pages: [titled(page, PileTitle(text: "Your sentence", mark: .examples))], spoken: ""))
++        }
+         return out
+     }
+ 
+@@ -2829,6 +2835,8 @@
+             PileWords(entries: words.map { PileWords.Entry(text: $0, saved: known[$0.lowercased()] != nil) })
+         } tiles: {
+             tiles(words, kind: kind, writing: writing)
++                .coordinateSpace(.named("lab-tiles"))
++                .overlay(alignment: .topLeading) { if Lab.it.mode == "foot", kind == .synonyms { LabKeyNow(words: words, saved: { known[$0.lowercased()] != nil }) } }
+         }
+     }
+ 
+@@ -2899,6 +2907,7 @@
+                     stagePick = SearchPick(text: w, language: language(of: kind), hint: hint(for: kind))
+                 }
+                 .modifier(ZoomFrom(id: target?.token ?? "new:" + w, in: pillZoom, fill: target == nil ? tone.dim : tone.deep))
++                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("lab-tiles")) } action: { if kind == .synonyms, let i = words.firstIndex(of: w) { Lab.it.rects[i] = $0 } }
+                 .allowsHitTesting(!writer.isOpen)
+                 .transition(typed ? .asymmetric(insertion: .identity, removal: swapOut) : swap)
+             }
+diff -ru x/orig/app/Vocab/WordPile.swift x/app/Vocab/WordPile.swift
+--- x/orig/app/Vocab/WordPile.swift	2026-12-29 01:50:26
++++ x/app/Vocab/WordPile.swift	2026-12-29 02:50:45
+@@ -60,7 +60,8 @@
+         GeometryReader { geo in
+             let box = CGSize(width: max(1, geo.size.width - 2 * WordCards.margin),
+                              height: max(1, geo.size.height - WordCards.gap - WordCards.tabHeight - WordCards.foot))
+-            let plan = PilePlan(page: geo.size, box: box, texts: cards.indices.map { track.texts[$0] ?? 0 })
++            let plan = PilePlan(page: geo.size, box: box, texts: cards.indices.map { track.texts[$0] ?? 0 },
++                                sheets: Lab.it.mode == "sheets" ? cards.count - 3 : 0, top0: Lab.it.top)
+             let above = geo.frame(in: .global).minY, screen = KeyWindow.metrics.size.height
+             let under = max(0, screen - above - geo.size.height), bar = PileEdge.bar(under: under)
+             ZStack(alignment: .topLeading) {
+@@ -85,13 +86,14 @@
+                 pile(plan, above: above, screen: screen)
+                 PileVeil(track: track, near: PileEdge.near, solid: max(0, above - PileEdge.line + PileEdge.calm))
+                     .offset(y: -above)
++                    .modifier(LabVeilUp(track: track))
+                     .opacity(pose == nil ? 1 : 0)
+                     .modifier(OpeningKeyFades(opening: opening))
+                 PileVeil(track: track, near: PileEdge.foot(under: under) - bar, solid: bar, reach: plan.reach)
+                     .scaleEffect(y: -1)
+                     .offset(y: screen - above - PileEdge.far - bar)
+                     .modifier(LampRoom(track: track, light: light))
+-                    .opacity(pose == nil ? 1 : 0)
++                    .opacity(pose == nil ? 1 - Lab.it.close : 0)
+                     .modifier(OpeningKeyFades(opening: opening))
+                 if let keys {
+                     keys
+@@ -174,9 +176,10 @@
+ 
+     private func pile(_ plan: PilePlan, above: CGFloat, screen: CGFloat) -> some View {
+         ZStack(alignment: .topLeading) {
+-            small(0, plan)
++            let first = max(1, plan.sheets)
++            ForEach(0..<first, id: \.self) { i in small(i, plan).zIndex(-Double(plan.depth(i)) - 1) }
+             ZStack(alignment: .topLeading) {
+-                ForEach(cards.indices.dropFirst(), id: \.self) { i in small(i, plan).zIndex(Double(i)) }
++                ForEach(first..<max(first, cards.count), id: \.self) { i in small(i, plan).zIndex(Double(i)) }
+                 front(plan, above: above, screen: screen)
+                     .modifier(PileStays(track: track))
+                     .zIndex(reduceMotion ? Double(cards.count) : Double(track.cards.section) + 0.5)
+@@ -210,6 +213,7 @@
+             .modifier(PileDeal(open: live?.open ?? 1, grip: live?.grip ?? 0, index: i, rest: plan.rest(i), box: plan.box,
+                                carried: carried, slide: live?.slide ?? 0, rise: live?.rise ?? 0, growth: live?.growth ?? 0))
+             .modifier(PileAside(track: track, soft: soft, plan: plan, index: i))
++            .modifier(LabSway(index: i, rest: plan.rest(i), box: plan.box))
+             .allowsHitTesting(!track.isOpen)
+             .accessibilityElement(children: .ignore)
+             .accessibilityLabel(cards[i].spoken)
+@@ -227,7 +231,7 @@
+                     .offset(y: -above)
+             }
+             ForEach(cards.indices, id: \.self) { i in
+-                if ready || track.isOpen && i == track.cards.section { layer(i, plan) }
++                if ready || track.isOpen && i == track.cards.section { layer(i, plan).zIndex(i < plan.sheets ? -Double(plan.depth(i)) : Double(i)) }
+             }
+         }
+         .frame(width: plan.page.width, height: plan.page.height, alignment: .topLeading)
+@@ -235,29 +239,32 @@
+ 
+     private func layer(_ i: Int, _ plan: PilePlan) -> some View {
+         let card = cards[i], on = i == track.cards.section && track.isOpen, box = plan.box
+-        let writing = pose != nil, pose = on ? pose : nil
++        let writing = pose != nil, pose = on ? pose : nil, near = i == track.cards.section
+         return ZStack(alignment: .topLeading) {
+             Theme.cardShape.fill(Theme.tabCard)
+                 .modifier(LitShadow(light: light))
+                 .overlay { CardSurface(paper: .pile).clipShape(Theme.cardShape) }
+                 .modifier(OpeningLanded(opening: opening, on: on))
+                 .gesture(TapGesture(), including: pose == nil ? .subviews : .all)
+-                .frame(height: pose?.height ?? box.height)
+-                .offset(y: pose?.top ?? 0)
++                .frame(height: (near ? OpeningCurve.mix(box.height, Lab.closedTall, Lab.it.close) : box.height) + Lab.up(track))
+             LightOnEdge(light: light, index: i)
+-            CardPage(page: card.pages[0], roll: CardTrack.Roll(section: i, page: 0), track: track.cards, height: box.height, pose: pose,
+-                     pile: i < cards.count - 1 ? track : nil)
++            LabTall(track: track) { extra in
++                CardPage(page: card.pages[0], roll: CardTrack.Roll(section: i, page: 0), track: track.cards, height: box.height + extra, pose: pose,
++                         pile: i < cards.count - 1 ? track : nil).frame(height: box.height + extra)
++            }
+                 .accessibilityElement(children: .contain)
+                 .accessibilityLabel(card.title)
+                 .modifier(OpeningBody(opening: opening, on: on))
+         }
+-        .frame(width: box.width, height: box.height)
++        .frame(width: box.width, height: box.height, alignment: .top)
++        .overlay(alignment: .top) { if near, Lab.it.mode == "write", Lab.it.close > 0 { LabKeys().offset(y: Lab.closedTall + 12 + 40 * (1 - Lab.it.close)).opacity(OpeningCurve.smooth(Lab.it.close, 0.72, 1)) } }
++        .environment(\.markTime, Lab.it.marks[i])
+         .coordinateSpace(.named(GenerateLight.card))
+         .modifier(LightLift(light: light, index: i))
+         .modifier(PileFront(track: track, plan: plan, index: i))
+         .modifier(PileArrives(open: track.isOpen && !on && opening?.calm == false ? opening?.open ?? 1 : 1))
+         .modifier(NeighbourRoom(track: track, light: light, index: i))
+-        .opacity(writing && !on ? 0 : 1)
++        .opacity(writing && !on ? 0 : near ? 1 : 1 - Lab.it.close)
+         .allowsHitTesting(on)
+         .accessibilityHidden(!on)
+         .accessibilityActions {
+@@ -540,7 +547,7 @@
+             .blur(radius: SoftPile.blur * left.haze)
+             .scaleEffect(pose.scale)
+             .rotationEffect(.degrees(pose.lean))
+-            .offset(x: pose.middle.x - plan.box.width / 2, y: pose.middle.y - plan.box.height / 2)
++            .offset(x: pose.middle.x - plan.box.width / 2, y: pose.middle.y - plan.box.height / 2 - Lab.up(track))
+             .opacity(pose.shown)
+     }
+ }

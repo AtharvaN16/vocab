@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Translated words, closer to regular words</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { color-scheme: dark; --page: #191919; --tile: #333; --ink: #dadada; --ink2: #b5b5b5; --ink3: #8c8c8c; --k: .9; }
+* { box-sizing: border-box; }
+html { background: #0c0c0c; }
+body { margin: 0; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { min-height: 100vh; display: grid; grid-template-columns: 248px auto; gap: 40px; justify-content: center; align-items: center; padding: 16px 24px; }
+.panel { display: grid; gap: 24px; min-width: 0; align-self: center; height: calc(812px * var(--k)); align-content: start; }
+.list { display: grid; gap: 8px; }
+button { font: inherit; border: 0; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.panel button { font-size: 15px; font-weight: 600; background: #1e1e1e; color: var(--ink2); min-height: 44px; border-radius: 16px; padding: 0 16px; text-align: left; }
+.panel button[aria-pressed="true"] { background: var(--ink); color: #191919; }
+.words { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .words button { padding: 0 12px; } .words .wide { grid-column: 1 / -1; }
+.words small { font-size: 13px; font-weight: 500; opacity: .7; margin-left: 5px; }
+button:focus-visible { outline: 2px solid var(--ink3); outline-offset: 3px; }
+#why { font-size: 14px; line-height: 20px; color: var(--ink2); }
+#why p { margin: 0 0 14px; } #why b { display: block; font-size: 13px; font-weight: 600; color: var(--ink3); }
+.phones { display: flex; gap: 24px; justify-content: center; }
+figure { margin: 0; } figcaption { height: 34px; font-size: 15px; font-weight: 600; color: var(--ink3); text-align: center; }
+figure.on figcaption { color: var(--ink); }
+.pw { position: relative; display: block; width: calc(375px * var(--k)); height: calc(812px * var(--k)); padding: 0; border-radius: calc(46px * var(--k)); overflow: hidden; background: var(--page); box-shadow: 0 0 0 1px #2a2a2a; }
+.pw img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; } .pw .status { height: auto; opacity: .92; }
+button.pw:disabled { cursor: default; }
+#turn { height: 30px; padding-top: 10px; font-size: 13px; color: var(--ink3); text-align: center; }
+@media (max-width: 1080px) { main { grid-template-columns: minmax(0, 1fr); gap: 24px; min-height: 0; } .panel { grid-template-columns: 1fr 1fr; align-items: start; height: auto; } #why { grid-column: 1 / -1; min-height: 84px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; } #why p { margin: 0; } .phones { gap: 14px; } }
+@media (max-width: 620px) { .panel, #why { grid-template-columns: minmax(0, 1fr); } .phones { flex-direction: column; align-items: center; } #why { order: 3; } }
+/* two clear areas: whole phones as large as the height allows, options and controls in the strip */
+html.strip .clear { grid-template-columns: auto minmax(0, 200px); gap: 28px; } html.strip .phones { gap: 20px; } html.strip figcaption { height: 22px; line-height: 16px; font-size: 14px; }
+html.strip #why { align-self: start; padding-top: 24px; } html.strip #turn { position: absolute; left: 0; right: 0; bottom: 6px; padding: 0; height: 18px; z-index: 2; } html.strip figure { position: relative; } html.strip .panel .words { gap: 6px; } html.strip .panel .words button { min-height: 36px; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="list" id="concepts" role="group" aria-label="Concept"></div>
+    <div class="words" id="words" role="group" aria-label="Word"></div>
+    <div id="why" aria-live="polite"></div>
+  </div>
+  <div class="phones">
+    <figure><figcaption>Regular word</figcaption><div class="pw"><img id="reg" alt="Word page of Sanguine"><img class="status" alt=""></div></figure>
+    <figure><figcaption>Today</figcaption><button class="pw" id="today"><img alt=""><img class="status" alt=""></button></figure>
+    <figure class="on"><figcaption id="name"></figcaption><button class="pw" id="now"><img alt=""><img class="status" alt=""></button><div id="turn"></div></figure>
+  </div>
+</main>
+<script>
+if (window.clearArea) { document.querySelector('.phones').id = 'phones'; clearArea.place('phones', null, 'why'); }
+const IMG = __IMG__;
+const CONCEPTS = [
+  ['Quiet word', 'The same card as today, with the text rules of a regular card.', 'No underline. The sentence is dim and only the word is bright. Each sentence sits closer to its English.', 'The top of the card still holds one short word.'],
+  ['Sentence', 'The translation becomes a sentence, with the flag tile from the Origin card.', 'It works for every word, also without an example. The flag from the deck card is on the page too.', 'Verbs saved as “to run” read a little stiffly: “German for to run.”'],
+  ['Example first', 'The example takes the place of the definition. Its English takes the place of the examples.', 'Closest to a regular card. One example at a time, and a swipe up shows the next. The translation stands under the word.', 'A word without an example has an almost empty card. The dots count examples, not meanings.'],
+];
+const WORDS = [['haus', 'Das Haus'], ['bit', '빛'], ['nun', '눈', 'two meanings'], ['bada', '바다', 'long'], ['madrugada', 'La madrugada', 'no example']];
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+let concept = +(q.get('c') || 2), word = q.get('w') || 'haus', page = +(q.get('p') || 0);
+const pages = c => IMG[`${word}-${c}-1`] ? 2 : 1;
+function draw() {
+  $('concepts').innerHTML = CONCEPTS.map((c, i) => `<button data-c="${i + 1}" aria-pressed="${concept === i + 1}">${i + 1}&ensp;${c[0]}</button>`).join('');
+  $('words').innerHTML = WORDS.map(([k, t, s]) => `<button data-w="${k}" class="${s ? 'wide' : ''}" aria-pressed="${word === k}">${t}${s ? `<small>${s}</small>` : ''}</button>`).join('');
+  const [name, idea, why, cost] = CONCEPTS[concept - 1];
+  $('why').innerHTML = `<p><b>Idea</b>${idea}</p><p><b>Good</b>${why}</p><p><b>Cost</b>${cost}</p>`;
+  $('name').textContent = name;
+  const label = WORDS.find(w => w[0] === word)[1];
+  for (const [id, c] of [['today', 0], ['now', concept]]) {
+    const n = pages(c), p = Math.min(page, n - 1), b = $(id);
+    b.querySelector('img').src = IMG[`${word}-${c}-${p}`]; b.disabled = n < 2;
+    b.setAttribute('aria-label', `${c ? name : 'Today'}: ${label}${n > 1 ? `, page ${p + 1} of ${n}. Next page` : ''}`);
+  }
+  $('turn').textContent = pages(concept) > 1 ? 'Tap for the next ' + (concept === 3 ? 'example' : 'meaning') : '';
+}
+function fit() {
+  if (window.clearArea) { document.documentElement.style.setProperty('--k', (clearArea.height - 16 - 22) / 812); return; }
+  const wide = innerWidth > 1080, small = innerWidth <= 620;
+  const room = innerWidth - 48 - (wide ? 288 : 0) - (wide ? 48 : 28);
+  document.documentElement.style.setProperty('--k', Math.min(1, small ? (innerWidth - 48) / 375 : room / 1125, wide ? (innerHeight - 100) / 812 : 1));
+}
+document.querySelectorAll('.status').forEach(i => i.src = IMG.status); $('reg').src = IMG.regular;
+document.querySelector('.panel').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) concept = +b.dataset.c; else word = b.dataset.w; page = 0; const sel = b.dataset.c ? `[data-c="${b.dataset.c}"]` : `[data-w="${b.dataset.w}"]`; draw(); document.querySelector(sel).focus({ preventScroll: true }); });
+for (const id of ['today', 'now']) $(id).addEventListener('click', () => { page = 1 - page; draw(); });
+addEventListener('resize', fit); fit(); draw();
+</script>
+</body>
+</html>

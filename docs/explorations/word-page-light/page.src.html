@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page: the word in the middle</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+/*alone*/:root { color-scheme: dark; --fg: #dadada; --muted: #8c8c8c; --well: #1e1e1e; --page: #0c0c0c; } html { background: var(--page); }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 40px; padding: 20px 28px; align-items: center; }
+/*alone*/main { min-height: 100vh; }/*end*/
+button { font: inherit; color: inherit; border: 0; cursor: pointer; background: none; } button:focus-visible, input:focus-visible { outline: 2px solid var(--muted); outline-offset: 3px; }
+.panel { display: grid; gap: 18px; align-content: center; min-width: 0; }
+.row { display: flex; align-items: center; gap: 12px; } #play { width: 44px; height: 44px; flex: none; padding: 0; border-radius: 50%; background: var(--well); }
+.rail { position: relative; flex: 1; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--fg); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; pointer-events: none; } #marks i { position: absolute; top: 0; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--muted); }
+#now { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.list { display: grid; margin: 0 -12px; } .list button { text-align: left; font-size: 16px; font-weight: 600; line-height: 22px; padding: 8px 12px; border-radius: 12px; color: var(--muted); } .list button[aria-pressed="true"] { color: var(--fg); background: var(--well); }
+#line { font-size: 15px; line-height: 21px; min-height: 126px; margin: 0; text-wrap: pretty; }
+.seg { display: flex; gap: 6px; } .seg button { flex: 1; font-size: 14px; font-weight: 600; height: 36px; border-radius: 18px; background: var(--well); } .seg button[aria-pressed="true"] { background: var(--fg); color: var(--page); }
+summary { font-size: 14px; color: var(--muted); cursor: pointer; padding: 6px 0; } details .seg { margin-top: 8px; }
+.stage { display: flex; justify-content: center; gap: 28px; } .wall { display: grid; grid-template-columns: repeat(var(--cols), auto); gap: 20px 24px; justify-content: center; }
+.cell { display: grid; gap: 9px; justify-items: center; padding: 0; font-size: 14px; font-weight: 600; line-height: 18px; color: var(--muted); }
+.ph { position: relative; width: calc(375px * var(--k)); height: calc(812px * var(--k)); border-radius: calc(46px * var(--k)); overflow: hidden; isolation: isolate; contain: strict; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; } .ph canvas { display: block; } .stage .ph { touch-action: none; user-select: none; -webkit-user-select: none; }
+@media (max-width: 899px) { main { grid-template-columns: minmax(0, 1fr); } .panel { order: 2; } }
+.inline { --fg: var(--foreground); --muted: var(--muted-foreground); --well: var(--secondary); --page: var(--background); } .inline main { padding: 4px 0; gap: 24px; } .inline .list { grid-template-columns: repeat(2, 1fr); margin: 0; } .inline #line { min-height: 84px; } .inline #view:empty { min-height: 1560px; }
+/* two clear areas: the words stand beside the big phone; options first, then the timeline */
+html.strip #line { display: none; } html.strip .list { order: 1; } html.strip .row { order: 2; } html.strip #now { order: 3; margin-top: -8px; } html.strip #speed { order: 4; } html.strip details { order: 6; }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+    <div id="now"><span id="at"></span><output id="time"></output></div>
+    <div class="list" id="list"></div>
+    <p id="line" aria-live="polite"></p>
+    <details><summary>More</summary><div class="seg" id="speed"></div><div class="seg" id="name"></div><div class="seg" id="light"></div><div class="seg" id="calm"></div></details>
+  </div>
+  <div id="view"></div>
+</main>
+<script>
+const IMG = __IMG__, SIZE = __SIZE__;
+/*track.js*/
+/*paint.js*/
+/*phone.js*/
+/*concepts.js*/
+const inline = document.body.classList.contains('inline'), $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), still = matchMedia('(prefers-reduced-motion: reduce)').matches, REST = 1.8;
+let pick = Q.get('c') || 'all', speed = 1, clock = 0, playing = false, halt = Infinity, end = 7, last = 0, phones = [], lead = null, own = false; WORD = Q.get('w') || 's'; CALM = still || Q.has('calm');
+const el = (cls, txt, css, tag = 'div') => { const e = document.createElement(tag); e.className = cls; if (txt) e.textContent = txt; if (css) e.style.cssText = css; return e; }, add = (p, e) => (p.append(e), e);
+function show() {
+  const v = $('view'); v.innerHTML = ''; phones = []; lead = null; own = false; const wide = innerWidth >= 900, W = innerWidth - (inline ? 16 : wide ? 368 : 40), H = inline ? 840 : innerHeight - 40, dpr = Math.min(3, Math.max(1.5, devicePixelRatio)), put = (host, id, k) => { const p = new Phone(host, id); p.size(k, dpr); phones.push(p); return p; };
+  if (window.clearArea) {
+    if (!CON[pick]) pick = ORDER[0]; lead = clearArea.show(v, { ids: [...ORDER, 'today'], pick, name: i => CON[i].name, line: i => CON[i].line, choose, put: (h, i, k, big) => { const p = put(h, i, k); if (big) { h.style.touchAction = h.style.userSelect = 'none'; hands(h, p); } return p; } });
+  } else if (pick === 'all') {
+    const ids = ['today', ...ORDER], cols = inline ? 2 : 4, k = Math.min(1, (W - 24 * (cols - 1)) / cols / 375, inline ? 1 : (H - 30) / 812), box = add(v, el('wall', '', `--cols:${cols}`));
+    ids.forEach(id => { const b = add(box, el('cell', '', '', 'button')), h = add(b, el('ph', '', `--k:${k}`)); b.append(el('', CON[id].name, '', 'span')); b.onclick = () => choose(id); put(h, id, k); });
+  } else {
+    const box = add(v, el('stage')), pair = !inline && wide && pick !== 'today', k = Math.min((H - 28) / 812, 1, pair ? (W - 28) / 2 / 375 : W / 375), one = id => { const c = add(box, el('cell')), h = add(c, el('ph', '', `--k:${k}`)); c.append(el('', CON[id].name, '', 'span')); const p = put(h, id, k); hands(h, p); return p; }; lead = one(pick); if (pair) one('today');
+  }
+  end = phones[0].len; ui(); draw();
+}
+/* the first time only until the words lie there: look first, then motion */
+function choose(i) { pick = i; show(); from(0, REST); }
+function from(t, stop = Infinity) { if (own) show(); clock = t; halt = stop; playing = !still; if (still) clock = REST; last = 0; ui(); draw(); }
+$('list').onclick = e => { const b = e.target.closest('button'); if (b) choose(b.dataset.i); };
+$('speed').onclick = e => { const b = e.target.closest('button'); if (b) { speed = +b.dataset.s; ui(); } };
+$('name').onclick = e => { const b = e.target.closest('button'); if (b) { WORD = b.dataset.n; const t = own ? REST : clock; playing = false; show(); clock = t; ui(); draw(); } };
+$('calm').onclick = e => { const b = e.target.closest('button'); if (b) { CALM = b.dataset.c === '1'; show(); from(0); } };
+$('light').onclick = e => { const b = e.target.closest('button'); if (b) { LIGHT = b.dataset.l === '1'; ui(); draw(); } };
+$('play').onclick = () => { if (playing) { playing = false; ui(); return; } if (own || clock >= end - .02) return from(0); halt = Infinity; playing = true; last = 0; ui(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; ui(); draw(); };
+function draw() { phones.forEach(p => p.draw(clock)); $('range').value = clock; $('time').textContent = clock.toFixed(2) + ' s'; const m = (lead ?? phones[0])?.marks.filter(m => m[0] <= clock + 1e-6).sort((a, b) => a[0] - b[0]).at(-1); $('at').textContent = m?.[1] ?? 'Start'; }
+function ui() {
+  $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('range').max = end; $('range').value = clock; $('marks').innerHTML = ((lead ?? phones[0])?.marks ?? []).map(([t]) => `<i style="left:${t / end * 100}%"></i>`).join('');
+  $('list').innerHTML = [...(window.clearArea ? [] : [['all', 'All three']]), ...ORDER.map(i => [i, CON[i].name]), ['today', CON.today.name]].map(([i, n]) => `<button data-i="${i}" aria-pressed="${i === pick}">${n}</button>`).join(''); $('line').textContent = pick === 'all' ? 'Tap a phone to see it large' + (inline ? '' : ' beside today’s page') + '. There you can scroll, listen, and open cards with your own hand.' : CON[pick].line;
+  $('speed').innerHTML = [[1, '1×'], [.5, '½×'], [.2, '⅕×']].map(([s, n]) => `<button data-s="${s}" aria-pressed="${s === speed}">${n}</button>`).join(''); $('light').innerHTML = [[1, 'Light'], [0, 'No light']].map(([c, n]) => `<button data-l="${c}" aria-pressed="${!!c === LIGHT}">${n}</button>`).join(''); $('calm').innerHTML = [[0, 'Full motion'], [1, 'Reduced motion']].map(([c, n]) => `<button data-c="${c}" aria-pressed="${!!c === CALM}">${n}</button>`).join(''); $('name').innerHTML = [['s', 'Short word'], ['c', 'Long word']].map(([s, n]) => `<button data-n="${s}" aria-pressed="${s === WORD}">${n}</button>`).join('');
+}
+function tick(now) { if (playing) { if (last) clock += Math.min(.05, (now - last) / 1000) * speed; last = now; if (clock >= halt) { clock = halt; halt = Infinity; playing = false; ui(); } if (clock >= end) { if (own) { end = clock + 1; ui(); } else { clock = end; playing = false; ui(); } } draw(); } requestAnimationFrame(tick); }
+
+/* your own hand: what was planned after this moment is gone, everything goes on from where it is and at the speed it has */
+function hands(host, p) {
+  let d = null; const v = p.v, loc = ev => { const r = host.getBoundingClientRect(), k = r.width / 375; return [(ev.clientX - r.left) / k, (ev.clientY - r.top) / k]; }, say = n => { p.mark(clock, n); ui(); };
+  const mine = () => { if (!p.own || clock < p.own - 1e-4) { phones.forEach(q => { q.cut(clock); q.settle(clock); q.own = clock; }); own = true; } p.own = clock; halt = Infinity; playing = true; end = Math.max(end, clock + 2); };
+  const onKey = (x, y, more = 6) => Object.entries(p.C.keys).find(([k, q]) => { const [a, b, w, h] = q === 'word' ? [...p.speaker(), 44, 44] : q; return Math.abs(x - a) < w / 2 + more && Math.abs(y - b) < h / 2 + more; })?.[0];
+  const release = vy => { const m = p.reach, x = v.s.at(clock), T = .5, to = x + vy * T; if (x < 0 || x > m) return v.s.go(clock, cl(x, 0, m), .4, 1, vy * .3); if (Math.abs(vy) < 30) return; const hit = to < 0 ? 0 : to > m ? m : null; v.s.glide(clock, to, T); if (hit !== null) v.s.go(clock - T * Math.log(1 - (hit - x) / (vy * T)), hit, .4); };
+  const act = k => { const w = p.was(clock); if (k === 'x') { if (w.open) { p.back(clock); say('Put it back'); } else { p.close(clock); say('Close the word'); } } else if (k === 'say') { p.listen(clock); say('Listen'); } };
+  host.addEventListener('wheel', ev => { ev.preventDefault(); mine(); if (v.o.goal(clock) < .5 || p.was(clock).open) return; v.s.set(clock, cl(v.s.at(clock) + ev.deltaY, 0, p.reach)); }, { passive: false });
+  host.addEventListener('pointerdown', ev => { if (d) return; const [x, y] = loc(ev); host.setPointerCapture(ev.pointerId); mine(); ui(); d = { id: ev.pointerId, x, y, lx: x, ly: y, lt: performance.now(), vx: 0, vy: 0 };
+    if (v.o.goal(clock) < .5) { d.deck = x > 24 && x < 351 && y > 174 && y < 632; if (d.deck) p.press.tween(clock, 1, .12); return; } d.key = onKey(x, y); if (d.key) return p.keys[d.key].tween(clock, 1, .1);
+    const s = v.s.at(clock); if (!p.was(clock).open) { v.s.set(clock, s); d.s = s < 0 ? pushOf(s) : s > p.reach ? p.reach + pushOf(s - p.reach) : s; } });
+  host.addEventListener('pointermove', ev => { if (!d || ev.pointerId !== d.id) return; const [x, y] = loc(ev), n = performance.now(), dx = x - d.x, dy = y - d.y; if (n > d.lt) { d.vx = mix(d.vx, (x - d.lx) * 1000 / (n - d.lt), .7); d.vy = mix(d.vy, (y - d.ly) * 1000 / (n - d.lt), .7); d.lt = n; d.lx = x; d.ly = y; } if (d.deck !== undefined || d.key) return; const w = p.was(clock);
+    if (!d.m) { if (Math.hypot(dx, dy) < 8) return; d.m = !w.open ? 'scroll' : Math.abs(dx) > Math.abs(dy) ? 'across' : 'down'; d.ox = dx; d.oy = dy; d.at = v.at.at(clock); d.p0 = v.pull.at(clock); }
+    mine(); if (d.m === 'scroll') { const s = d.s - (dy - d.oy), m = p.reach; v.s.set(clock, s < 0 ? pullOf(s) : s > m ? m + pullOf(s - m) : s); } else if (d.m === 'across') { const a = d.at - (dx - d.ox) / 332, m = p.n - 1; v.at.set(clock, a < 0 ? a * .16 : a > m ? m + (a - m) * .16 : a); } else { const q = Math.max(0, d.p0 + dy - d.oy), y = q < 160 ? q : 160 + (q - 160) * .35; v.pull.set(clock, y); v.p.set(clock, 1 - .15 * cl(y / 110)); } });
+  const done = ev => { if (!d || ev.pointerId !== d.id) return; const q = d; d = null; mine(); const up = ev.type === 'pointerup', fresh = performance.now() - q.lt < 60, vx = fresh ? q.vx : 0, vy = fresh ? q.vy : 0, w = p.was(clock);
+    if (q.deck !== undefined) { p.press.tween(clock, 0, .2); if (up && q.deck && Math.hypot(q.lx - q.x, q.ly - q.y) < 12) { p.open(clock); say('Open the word'); } return; }
+    if (q.key) { p.keys[q.key].tween(clock, 0, .2); if (up && onKey(q.lx, q.ly, 20) === q.key) act(q.key); return; }
+    if (q.m === 'scroll') { if (up && v.s.at(clock) < -58) { v.s.go(clock, 0, .3); p.close(clock); return say('Close the word'); } return release(-vy); }
+    if (q.m === 'across') { const a = v.at.at(clock), i = Math.abs(vx) > 250 ? (vx < 0 ? Math.floor(q.at) + 1 : Math.ceil(q.at) - 1) : Math.round(a); p.turn(clock, i, -vx / 332); return; }
+    if (q.m === 'down') { const y = v.pull.at(clock); if (up && (y > 110 && vy > -300 || vy > 700 && y > 24)) { p.back(clock, vy); say('Put it back'); } else { v.p.go(clock, 1, .3); v.pull.go(clock, 0, .3); } return; }
+    if (!up) return; if (w.open) { const i = p.hit(clock, q.x, q.y); if (i === w.i) return; if (i >= 0 && Math.abs(i - w.i) === 1) { p.turn(clock, i); return say('Swipe'); } p.back(clock); return say('Put it back'); }
+    if (q.y > p.C.veil && q.y < 700) { const i = p.hit(clock, q.x, q.y); if (i >= 0 && v.p.at(clock) < .05) { p.lift(clock, i); say('Tap a card'); } } };
+  host.addEventListener('pointerup', done); host.addEventListener('pointercancel', done);
+}
+addEventListener('resize', () => { clearTimeout(show.w); show.w = setTimeout(() => { const t = own ? REST : clock; show(); clock = t; draw(); ui(); }, 120); });
+addEventListener('keydown', e => { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+window.at = (c, t, n) => { playing = false; if (n) WORD = n; if (c !== pick || n) { pick = c; show(); } clock = t; draw(); ui(); };
+Promise.all([document.fonts.ready, loadAll()]).then(() => { show(); if (Q.has('t')) { clock = +Q.get('t'); draw(); ui(); } else if (inline) { clock = REST; draw(); ui(); } else from(0, REST); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>
