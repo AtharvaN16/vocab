@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz: handwriting without colour, and long words</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+/*fonts*/
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0a0a0a; } html { background: #0a0a0a; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 28px; padding: 16px 20px; align-items: start; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; } button:focus-visible, input:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 2px; }
+.panel { display: grid; gap: 12px; min-width: 0; }
+.list { display: grid; margin: 0 -12px; } .list button { text-align: left; font-size: 15px; font-weight: 600; line-height: 20px; padding: 6px 12px; border-radius: 12px; color: var(--muted-foreground); } .list button[aria-pressed="true"] { color: var(--foreground); background: var(--secondary); }
+.lab { margin: 0; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+.row1 { display: flex; align-items: center; gap: 10px; } #play { width: 44px; height: 44px; flex: none; padding: 0; border-radius: 50%; background: var(--secondary); }
+.rail { position: relative; flex: 1; min-width: 0; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--foreground); }
+#ticks { position: absolute; left: 8px; right: 8px; top: 33px; height: 6px; pointer-events: none; } #ticks i { position: absolute; width: 2px; height: 6px; margin-left: -1px; border-radius: 1px; background: var(--muted-foreground); }
+#now { display: flex; justify-content: space-between; font-size: 13px; line-height: 18px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.seg { display: flex; gap: 6px; } .seg button { flex: 1; font-size: 13px; font-weight: 600; height: 32px; padding: 0 8px; border-radius: 16px; background: var(--secondary); white-space: nowrap; } .seg button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+#view { min-width: 0; }
+.pair { display: flex; gap: 24px; justify-content: center; align-items: flex-start; } .one { display: grid; gap: 8px; justify-items: center; } .one > span { font-size: 15px; line-height: 20px; font-weight: 600; } .one .say { width: 100%; }
+.say p { margin: 0 0 10px; font-size: 15px; line-height: 21px; color: var(--foreground); text-wrap: pretty; } .say p + p { color: var(--muted-foreground); }
+.ph { position: relative; width: calc(375px * var(--k)); height: calc(812px * var(--k)); border-radius: calc(46px * var(--k)); }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; contain: strict; transform: scale(var(--k)); transform-origin: 0 0; background: #212121; color: #e0e0e0; box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; text-align: left; letter-spacing: 0; }
+.scr > *, .sent > *, .rows > * { position: absolute; }
+.clock { left: 32px; top: 13px; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -.2px; }
+.bat { right: 20px; top: 17px; width: 24px; height: 12px; border-radius: 4px; background: #e0e0e0; }
+.key { width: 48px; height: 48px; border-radius: 50%; } .key::before { content: ''; position: absolute; left: 14px; top: 14px; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--g) center / 110% no-repeat; mask: var(--g) center / 110% no-repeat; }
+.key.x { left: 24px; top: 52px; background: #2e2e2e; --g: url(__X__); } .key.go { left: 303px; top: 714px; background: #e0e0e0; color: #212121; --g: url(__NEXT__); }
+.count { left: 0; right: 0; top: 56px; text-align: center; font-size: 22px; line-height: 26px; font-weight: 800; font-variant-numeric: tabular-nums; } .count i { font-style: normal; color: #8f8f8f; }
+.bar { left: 159.5px; top: 90px; width: 56px; height: 6px; border-radius: 3px; background: rgba(224,224,224,.1); overflow: hidden; } .bar i { display: block; height: 100%; background: #f5f5f5; }
+.sent { left: 48px; top: 142px; width: 279px; height: 300px; font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -.3px; white-space: pre; }
+.sent > * { left: 0; top: 0; } .word { transform-origin: 0 28.5px; } .word.printed { color: #30D158; }
+.line { height: 3px; border-radius: 1.5px; background: #666; } .slot { height: 38px; border-radius: 12px; background: #2e2e2e; }
+.rows { left: 24px; top: 484px; width: 327px; height: 286px; }
+.row { left: 0; top: 0; width: 327px; border-radius: 22px; padding: 16px 22px 0; overflow: hidden; background: #2e2e2e; cursor: pointer; }
+@supports (corner-shape: superellipse(1.5)) { .row { border-radius: 26px; corner-shape: superellipse(1.4); } }
+.row b { display: block; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -.4px; } .row p { margin: 10px 0 0; font-size: 20px; line-height: 24px; font-weight: 600; color: #C4EBCF; width: 283px; }
+.tiles { display: grid; grid-template-columns: repeat(2, auto); gap: 12px 16px; } .tiles button { display: grid; gap: 6px; justify-items: center; padding: 0; font-size: 13px; font-weight: 600; line-height: 16px; color: var(--muted-foreground); } .tiles button[aria-pressed="true"] { color: var(--foreground); } .tiles button[aria-pressed="true"] .cut { box-shadow: 0 0 0 2px var(--foreground); }
+.cut { position: relative; overflow: hidden; border-radius: 18px; background: #212121; width: var(--w); height: var(--h); } .cut .scr { border-radius: 0; box-shadow: none; }
+.tip { left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,255,255,.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); pointer-events: none; }
+
+html.strip .list { margin: 0; } html.strip #view { height: 100%; }
+body.inline main { padding: 0; grid-template-columns: 184px minmax(0, 1fr); gap: 18px; } body.inline .panel { gap: 9px; } body.inline .list button { font-size: 14px; line-height: 18px; padding: 5px 12px; } body.inline .seg button { height: 28px; } body.inline .pair { gap: 18px; }
+@media (max-width: 520px) { main, body.inline main { grid-template-columns: minmax(0, 1fr); } #view { order: -1; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="seg" id="step"></div>
+    <div class="list" id="list"></div>
+    <div class="row1"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="ticks" aria-hidden="true"></div></div></div>
+    <div id="now"><span id="at"></span><output id="time"></output></div>
+    <p class="lab">Letters in the answer</p>
+    <div class="seg" id="word"></div>
+    <div class="seg" id="speed"></div>
+  </div>
+  <div id="view"></div>
+</main>
+<script>
+const SF = '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif';
+const GREEN = [48, 209, 88], RED = [255, 69, 58], INK = [224, 224, 224], CONTROL = [46, 46, 46], RIGHT = [31, 53, 36], WRONG = [60, 34, 32];
+const QUIZ = [
+  { tab: '16', text: 'The contract was so ____ that even the lawyers asked for help.', answer: 'incomprehensible', pick: 'incomprehensible', note: 'Impossible or very difficult to understand.', options: ['limpid', 'candid', 'incomprehensible', 'morose'] },
+  { tab: '13', text: 'Her ____ eye caught the one false signature among hundreds.', answer: 'perspicacious', pick: 'perspicacious', note: 'Of acute discernment.', options: ['indolent', 'limpid', 'perspicacious', 'morose'] },
+  { tab: '6', text: 'Unlike the murky pond behind the village, the lake was ____ and inviting to swimmers.', answer: 'limpid', pick: 'perspicacious', note: 'Clear, transparent or bright.', options: ['perspicacious', 'candid', 'limpid', 'morose'] },
+];
+const BLANKS = {
+  today: { name: 'Today', say: ['Printed, green, and a space as wide as the longest answer.', ''] },
+  shrink: { name: 'Word shrinks', say: ['The line keeps its length. A long word gets smaller until it fits.', 'At 16 letters it is about two thirds of its normal size.'] },
+  grow: { name: 'Line grows', say: ['Every question starts with the same line. The word keeps its size, and the line gets longer with it.', 'The quiz allows 16 letters at most. That still fits on one line.'] },
+  close: { name: 'Close up', say: ['Every question starts with the same line. The line goes away, and the text moves to meet the word.', 'The word keeps its size.'] },
+};
+const HANDS = {
+  caveat: { name: 'Caveat', css: 'Caveat', size: 42, weight: 700, say: ['A soft pen. It is as heavy as the sentence, so it reads well without colour.', 'Free to ship with the app.'] },
+  bradley: { name: 'Bradley Hand', css: 'Bradley Hand', size: 31, weight: 700, say: ['Already on every iPhone, so the app gets no bigger.', 'Wide letters.'] },
+  felt: { name: 'Felt tip', css: 'CoveredByYourGrace', size: 35, weight: 400, say: ['Covered By Your Grace. Narrow and quick.', 'Free to ship with the app.'] },
+  neat: { name: 'Neat', css: 'ShadowsIntoLightTwo-Regular', size: 29, weight: 400, say: ['Shadows Into Light Two. Upright and tidy.', 'Thin beside the bold sentence.'] },
+  biro: { name: 'Ballpoint', css: 'ReenieBeanie', size: 46, weight: 400, say: ['Reenie Beanie. The most like a real pen note.', 'The thinnest of the six.'] },
+  script: { name: 'Joined', css: 'HomemadeApple-Regular', size: 23, weight: 400, say: ['Homemade Apple. Joined letters, like a letter from someone.', 'Wide and harder to read.'] },
+};
+const COL = 279, LINE = 160, SHORT = 104, LEN = 3.7, TAP = 1.1, ANS = 1.2, TAP2 = 3.3, END = QUIZ.length * LEN;
+const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), inline = document.body.classList.contains('inline');
+let step = Q.get('s') || 'blank', blank = BLANKS[Q.get('b')] ? Q.get('b') : 'grow', hand = HANDS[Q.get('h')] ? Q.get('h') : 'caveat', clock = +(Q.get('t') || 0), playing = !Q.has('t') && !matchMedia('(prefers-reduced-motion: reduce)').matches, speed = +(Q.get('v') || 1), last = 0, phones = [];
+const picks = QUIZ.map(q => q.pick);
+
+const ctx = document.createElement('canvas').getContext('2d');
+const measure = (s, font = `600 30px ${SF}`, ls = '-0.3px') => { ctx.font = font; ctx.letterSpacing = ls; return ctx.measureText(s).width; };
+const clamp = v => Math.min(1, Math.max(0, v)), mix = (a, b, p) => a + (b - a) * p, rgb = (a, b, p) => `rgb(${a.map((v, i) => Math.round(mix(v, b[i], p)))})`;
+const spring = t => t <= 0 ? 0 : 1 - (1 + 20.94 * t) * Math.exp(-20.94 * t); /* the app's 0.3 s spring, no bounce */
+const out = p => 1 - Math.pow(1 - clamp(p), 4), pen = p => 1 - Math.pow(1 - clamp(p), 1.5);
+
+/* the app's own row plan: the right row grows in place, the wrong one keeps out of its way */
+function plan(q, pick) {
+  const r = q.options.indexOf(q.answer), w = pick === q.answer ? -1 : q.options.indexOf(pick), p = q.options.map((_, i) => ({ slot: i, span: 1, shown: false }));
+  const cost = (a, ws) => (r < a ? a - r : r > a + 1 ? r - a - 1 : 0) + Math.abs(w - ws);
+  if (w < 0) p[r] = { slot: Math.min(r, 1), span: 2, shown: true };
+  else if (cost(0, 2) <= cost(1, 0)) { p[r] = { slot: 0, span: 2, shown: true }; p[w] = { slot: 2, span: 1, shown: true }; }
+  else { p[w] = { slot: 0, span: 1, shown: true }; p[r] = { slot: 1, span: 2, shown: true }; }
+  return p;
+}
+function lay(q, how, face) {
+  const font = face ? `${face.weight} ${face.size}px "${face.css}"` : `700 30px ${SF}`, ls = face ? '0px' : '-0.3px', wide = measure(q.answer, font, ls);
+  const widest = Math.max(60, ...q.options.map(o => Math.ceil(measure(o, `700 30px ${SF}`))));
+  const room = how === 'today' ? widest : how === 'close' ? SHORT : LINE, fits = how === 'shrink' ? LINE - 6 : how === 'grow' ? COL - 4 : COL;
+  const scale = Math.min(1, fits / wide), w = wide * scale, space = measure('a b') - measure('a') - measure('b'), full = how === 'grow' ? Math.max(LINE, Math.min(COL, w + 6)) : how === 'close' ? w + (face ? 5 : 0) : room, runs = [];
+  let x = 0, y = 0, text = '', x0 = 0, slot, after = false; const flush = () => { if (text) runs.push({ text, x: x0, y, after }); text = ''; };
+  for (const token of q.text.split(' ')) {
+    const gap = token.startsWith('____'), tail = gap ? token.slice(4) : '', size = gap ? Math.max(room, full) + measure(tail) : measure(token);
+    if (x > 0 && x + (after ? Math.max(0, full - room) : 0) + space + size > COL) { flush(); after = false; x = 0; y++; }
+    if (gap) { if (x > 0) x += space; flush(); slot = { x, y, room, full, w, scale }; after = true; x += room; x0 = x; if (tail) { text = tail; x += measure(tail); } continue; }
+    if (x > 0) { if (text) text += ' '; x += space; } if (!text) x0 = x; text += token; x = x0 + measure(text);
+  }
+  flush(); return { runs, slot, font, face };
+}
+
+class Phone {
+  constructor(host, id, k, big) {
+    this.how = id.blank; this.face = this.how === 'today' ? null : HANDS[id.hand]; this.big = big; host.style.setProperty('--k', k);
+    const s = this.el = document.createElement('div'); s.className = 'scr'; host.append(s);
+    s.innerHTML = '<div class="clock">9:41</div><div class="bat"></div><div class="key x"></div><div class="count"></div><div class="bar"><i></i></div><div class="sent"></div><div class="rows"></div><div class="key go"></div><div class="tip"></div>';
+    [this.count, this.fill, this.sent, this.rows, this.go, this.tip] = ['.count', '.bar i', '.sent', '.rows', '.go', '.tip'].map(c => s.querySelector(c)); this.q = -1;
+    if (big) { s.onclick = e => { const n = this.q, t = clock - n * LEN, row = e.target.closest('.row'); if (t < TAP) { if (row) { picks[n] = QUIZ[n].options[+row.dataset.i]; go(n * LEN + TAP); phones.forEach(p => p.q = -1); } } else go((n + 1) % QUIZ.length * LEN); }; }
+  }
+  set(n) {
+    this.q = n; const q = QUIZ[n], l = this.l = lay(q, this.how, this.face); this.count.innerHTML = `${n + 1}<i>/23</i>`; this.fill.style.width = 4.5 + n * 2.43 + 'px';
+    const make = (c, t) => { const e = document.createElement('div'); if (c) e.className = c; if (t) e.textContent = t; this.sent.append(e); return e; }; this.sent.replaceChildren();
+    const base = l.slot.y * 36;
+    this.line = make('line'); this.line.style.transform = `translate(${l.slot.x}px,${base + (this.how === 'grow' || this.how === 'shrink' ? 30 : 25.5)}px)`;
+    this.tails = []; for (const r of l.runs) { const e = make('', r.text); e.style.transform = `translate(${r.x}px,${r.y * 36}px)`; if (r.after) this.tails.push([e, r]); }
+    const w = this.word = make('word', q.answer); if (this.face) Object.assign(w.style, { fontFamily: `"${this.face.css}"`, fontSize: this.face.size + 'px', fontWeight: this.face.weight, letterSpacing: 0, padding: '16px 12px', margin: '-16px -12px' }); else { w.classList.add('printed'); w.style.fontWeight = 700; }
+    this.wx = l.slot.x + (this.how === 'grow' || this.how === 'shrink' ? (l.slot.full - l.slot.w) / 2 : 0); this.wy = base; w.style.transform = `translate(${this.wx}px,${base}px) scale(${l.slot.scale})`;
+    if (this.face) { ctx.font = l.font; const m = ctx.measureText('x'), up = m.fontBoundingBoxAscent, down = m.fontBoundingBoxDescent; this.wy = base + 28.5 - (18 + (up - down) / 2); w.style.transformOrigin = `12px ${34 + (up - down) / 2}px`; w.style.transform = `translate(${this.wx}px,${this.wy}px) scale(${l.slot.scale})`; }
+    if (this.cut) { const top = Math.max(0, l.slot.y - 1) * 36; this.el.style.left = -30 * this.cut + 'px'; this.el.style.top = -(142 + top - this.pad) * this.cut + 'px'; this.sent.style.clipPath = `inset(${top ? top + 1 : -20}px -20px ${300 - top - 109}px)`; }
+    this.plan = plan(q, picks[n]); this.rows.replaceChildren(); this.row = q.options.map((o, i) => { const e = document.createElement('div'); e.className = 'row'; e.dataset.i = i; e.innerHTML = `<b>${o[0].toUpperCase() + o.slice(1)}</b>${o === q.answer ? `<p>${q.note}</p>` : ''}`; this.rows.append(e); return e; });
+  }
+  draw(time) {
+    const n = Math.min(QUIZ.length - 1, Math.floor(time / LEN + 1e-9)), t = time - n * LEN, q = QUIZ[n], pick = picks[n]; if (n !== this.q) this.set(n);
+    const seen = (n ? out(t / .25) : 1) * (n < QUIZ.length - 1 ? 1 - out((t - LEN + .2) / .2) : 1), a = t - ANS, s = spring(a), l = this.l; this.sent.style.opacity = this.rows.style.opacity = seen;
+    /* the word */
+    const long = .28 + q.answer.length * .024, p = this.face ? pen(a / long) : 1, soft = 14; this.word.style.opacity = this.face ? (a > 0 ? 1 : 0) : out(a / .3);
+    const m = !this.face || p >= 1 ? 'none' : `linear-gradient(90deg,#000 ${p * (100 + soft) - soft}%,transparent ${p * (100 + soft)}%)`; this.word.style.webkitMaskImage = this.word.style.maskImage = m;
+    /* the blank */
+    const keep = this.how === 'grow' || this.how === 'shrink'; this.line.style.width = mix(l.slot.room, l.slot.full, this.how === 'today' ? 0 : s) + 'px'; this.line.style.opacity = keep ? 1 : 1 - out(a / (this.how === 'close' ? .22 : .3));
+    if (this.how !== 'today') for (const [e, r] of this.tails) e.style.transform = `translate(${r.x + (l.slot.full - l.slot.room) * s}px,${r.y * 36}px)`;
+    /* the rows, as in the app today */
+    this.row.forEach((e, i) => {
+      const o = q.options[i], g = this.plan[i], right = o === q.answer, wrong = o === pick && !right, press = o === pick ? out((t - TAP + .06) / .1) - out((t - ANS) / .16) : 0, gone = g.shown ? 0 : out(a / .2);
+      e.style.transform = `translateY(${mix(i, g.shown ? g.slot : i, s) * 74}px) scale(${1 - .03 * press})`; e.style.height = mix(64, g.span * 74 - 10, s) + 'px'; e.style.opacity = 1 - gone; e.style.filter = this.big && gone > 0 && gone < 1 ? `blur(${gone * 8}px)` : 'none';
+      e.style.background = right ? rgb(CONTROL, RIGHT, s) : wrong ? rgb(CONTROL, WRONG, s) : ''; e.style.color = right ? rgb(INK, GREEN, s) : wrong ? rgb(INK, RED, s) : ''; e.style.zIndex = g.shown ? 1 : 0; if (right) e.lastChild.style.opacity = a > 0 ? 1 : 0;
+    });
+    const key = out(a / .2) * seen; this.go.style.opacity = key; const push = out((t - TAP2 + .06) / .1) - out((t - TAP2 - .06) / .16); this.go.style.transform = `scale(${1 - .06 * push})`;
+    /* the finger */
+    const f = q.options.indexOf(pick), one = t < 2, at = one ? [230, 484 + f * 74 + 32] : [327, 738], from = one ? TAP : TAP2, v = out((t - from + .3) / .25) * (1 - out((t - from - .14) / .2)); this.tip.style.opacity = v; this.tip.style.transform = `translate(${at[0]}px,${at[1]}px) scale(${1.15 - .2 * out((t - from + .08) / .12) + .1 * out((t - from - .06) / .15)})`;
+  }
+}
+
+const seg = (id, all, now) => { $(id).innerHTML = all.map(([i, t]) => `<button data-i="${i}" aria-pressed="${String(i) === String(now)}">${t}</button>`).join(''); }, on = (id, run) => { $(id).onclick = e => { const b = e.target.closest('button'); if (b) run(b.dataset.i); }; };
+const set = () => step === 'blank' ? BLANKS : HANDS, pick = () => step === 'blank' ? blank : hand, what = id => step === 'blank' ? { blank: id, hand } : { blank: blank === 'today' ? 'grow' : blank, hand: id };
+const words = id => { const d = document.createElement('div'); d.className = 'say'; d.innerHTML = set()[id].say.filter(Boolean).map(p => `<p>${p}</p>`).join(''); return d; };
+const choose = id => { if (step === 'blank') blank = id; else hand = id; build(); go(Math.floor(clock / LEN) * LEN + .6); };
+function build() {
+  const view = $('view'), all = set(), ids = Object.keys(all); view.replaceChildren(); phones = [];
+  const put = (host, id, k, big) => { const p = new Phone(host, id.blank ? id : what(id), k, big); phones.push(p); return p; };
+  if (window.clearArea && step === 'hand') {
+    const box = document.createElement('div'), tiles = document.createElement('div'), wrap = document.createElement('div'), ph = document.createElement('div'), say = document.createElement('div'), H = clearArea.height - 16, room = clearArea.width - 32 - 375 * H / 812 - 36 * 2 - 190, w = Math.min(270, (room - 16) / 2), k = w / 315, h = Math.min(152 * k, (H - 24) / 3 - 22);
+    document.documentElement.style.setProperty('--words', '190px'); view.style.height = '100%'; box.className = 'clear'; tiles.className = 'tiles'; say.className = 'clear-words'; ph.className = 'ph'; wrap.append(ph); box.append(tiles, wrap, say); view.append(box);
+    say.innerHTML = `<h2>${all[hand].name}</h2>`; say.append(words(hand)); put(ph, hand, H / 812, true);
+    ids.forEach(id => { const b = document.createElement('button'), c = document.createElement('div'); c.className = 'cut'; c.style.setProperty('--w', w + 'px'); c.style.setProperty('--h', h + 'px'); b.setAttribute('aria-pressed', id === hand); b.onclick = () => choose(id); tiles.append(b); b.append(c, all[id].name); const p = put(c, id, k, false); p.cut = k; p.pad = (h / k - 108) / 2; });
+  } else if (window.clearArea) clearArea.show(view, { ids, pick: pick(), name: id => all[id].name, words, put, choose });
+  else {
+    const pair = document.createElement('div'); pair.className = 'pair'; view.append(pair); const H = inline ? 500 : innerHeight - 150, k = Math.min(1, H / 812, (view.clientWidth - 24) / 2 / 375, inline ? .6 : 1);
+    for (const [id, name, big] of [[{ blank: 'today', hand }, 'Today'], [pick(), all[pick()].name, true]]) { if (big && pick() === 'today' && step === 'blank') break; const o = document.createElement('div'); o.className = 'one'; o.style.width = 375 * k + 'px'; o.innerHTML = `<span>${name}</span><div class="ph"></div>`; o.children[1].style.setProperty('--k', k); if (!inline) o.append(big ? words(id) : (d => { d.className = 'say'; d.innerHTML = `<p>${BLANKS.today.say[0]}</p>`; return d; })(document.createElement('div'))); pair.append(o); put(o.children[1], id, k, true); }
+  }
+  ui(); draw();
+}
+function ui() {
+  seg('step', [['blank', 'Long words'], ['hand', 'Handwriting']], step); $('list').innerHTML = Object.entries(set()).map(([i, v]) => `<button data-i="${i}" aria-pressed="${i === pick()}">${v.name}</button>`).join('');
+  seg('speed', [[1, '1×'], [.5, '½×'], [.2, '⅕×']], speed);
+  $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('range').max = END;
+  $('ticks').innerHTML = QUIZ.map((_, i) => `<i style="left:${(i * LEN + ANS) / END * 100}%"></i>`).join('');
+}
+let shown = -1;
+function draw() { const c = Math.min(clock, END - 1e-4), n = Math.floor(c / LEN + 1e-9), t = c - n * LEN; phones.forEach(p => p.draw(c)); $('range').value = clock; $('time').textContent = clock.toFixed(2) + ' s'; $('at').textContent = t < ANS ? 'Question' : t < TAP2 ? 'Answer' : 'Next'; if (n !== shown) { shown = n; seg('word', QUIZ.map((q, i) => [i, q.tab]), n); } }
+function go(t) { clock = t; playing = true; last = 0; ui(); draw(); }
+on('step', i => { step = i; build(); }); on('list', choose); on('word', i => { shown = -1; go(+i * LEN); }); on('speed', i => { speed = +i; ui(); });
+$('play').onclick = () => { playing = !playing; if (playing && clock >= END - .02) clock = 0; last = 0; ui(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; ui(); draw(); };
+function tick(t) { const d = last ? Math.min(.05, (t - last) / 1000) : 0; last = t; if (playing) { clock += d * speed; if (clock >= END) clock = 0; draw(); } requestAnimationFrame(tick); }
+addEventListener('resize', () => { clearTimeout(build.w); build.w = setTimeout(build, 120); });
+addEventListener('keydown', e => { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+window.at = t => { playing = false; clock = t; ui(); draw(); };
+Promise.race([new Promise(r => setTimeout(r, 1500)), Promise.allSettled(Object.values(HANDS).map(h => document.fonts.load(`${h.weight} ${h.size}px "${h.css}"`, 'limpid')))]).then(() => { build(); window.ready = true; requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

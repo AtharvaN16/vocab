@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz: how the blank looks</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+/*fonts*/
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0a0a0a; } html { background: #0a0a0a; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 28px; padding: 16px 20px; align-items: start; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; } button:focus-visible, input:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 2px; }
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+#picked { margin: 0; font-size: 13px; line-height: 18px; color: var(--muted-foreground); min-height: 60px; } #picked b { display: block; font-size: 17px; line-height: 22px; font-weight: 600; color: var(--foreground); margin-bottom: 2px; }
+.lab { margin: 0; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+.row1 { display: flex; align-items: center; gap: 10px; } #play { width: 44px; height: 44px; flex: none; padding: 0; border-radius: 50%; background: var(--secondary); }
+.rail { position: relative; flex: 1; min-width: 0; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--foreground); }
+#ticks { position: absolute; left: 8px; right: 8px; top: 33px; height: 6px; pointer-events: none; } #ticks i { position: absolute; width: 2px; height: 6px; margin-left: -1px; border-radius: 1px; background: var(--muted-foreground); }
+#now { display: flex; justify-content: space-between; font-size: 13px; line-height: 18px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.seg { display: flex; gap: 6px; } .seg button { flex: 1; font-size: 13px; font-weight: 600; height: 32px; padding: 0 8px; border-radius: 16px; background: var(--secondary); white-space: nowrap; } .seg button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+#view { min-width: 0; } html.strip #view { height: 100%; }
+.whole { display: grid; justify-content: center; align-items: center; } html.strip .whole { height: 100%; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 8px; }
+.tile { display: grid; align-content: center; justify-items: center; gap: 6px; padding: 0; background: #212121; border-radius: 18px; text-align: left; min-width: 0; min-height: 0; } .tile[aria-pressed="true"] { box-shadow: 0 0 0 2px #dadada; } .tile > span { width: var(--w); font-size: 13px; line-height: 16px; color: #a6a6a6; } .tile[aria-pressed="true"] > span { color: #dadada; font-weight: 600; }
+.cut { position: relative; clip-path: inset(0 -16px); width: var(--w); height: var(--h); }
+.ph { position: relative; width: calc(375px * var(--k)); height: calc(812px * var(--k)); }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; contain: strict; transform: scale(var(--k)); transform-origin: 0 0; background: #212121; color: #e0e0e0; box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; text-align: left; }
+.scr > *, .sent *, .rows > * { position: absolute; }
+.clock { left: 32px; top: 13px; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -.2px; }
+.bat { right: 20px; top: 17px; width: 24px; height: 12px; border-radius: 4px; background: #e0e0e0; }
+.key { width: 48px; height: 48px; border-radius: 50%; } .key::before { content: ''; position: absolute; left: 14px; top: 14px; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--g) center / 110% no-repeat; mask: var(--g) center / 110% no-repeat; }
+.key.x { left: 24px; top: 52px; background: #2e2e2e; --g: url(__X__); } .key.go { left: 303px; top: 714px; background: #e0e0e0; color: #212121; --g: url(__NEXT__); }
+.count { left: 0; right: 0; top: 56px; text-align: center; font-size: 22px; line-height: 26px; font-weight: 800; font-variant-numeric: tabular-nums; } .count i { font-style: normal; color: #8f8f8f; }
+.bar { left: 159.5px; top: 90px; width: 56px; height: 6px; border-radius: 3px; background: rgba(224,224,224,.1); overflow: hidden; } .bar i { display: block; height: 100%; background: #f5f5f5; }
+.sent { position: absolute; left: 0; top: 0; width: 279px; height: 300px; font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -.3px; white-space: pre; transform-origin: 0 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; }
+.scr .sent { left: 48px; top: 142px; } .sent > *, .word > * { left: 0; top: 0; } .word { height: 36px; font-weight: 700; transform-origin: 0 28.5px; }
+.blank { width: 300px; height: 40px; overflow: visible; } .blank * { position: static; } .smudge { font-weight: 700; transform-origin: 0 0; filter: blur(7px); color: #a6a6a6; }
+.app { position: relative; display: grid; grid-template-columns: 60% 40%; padding: 4px; border-radius: 24px; background: #2e2e2e; } .app::before { content: ''; position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) * .6); border-radius: 20px; background: #212121; transition: left .3s cubic-bezier(.23,1,.32,1), width .3s cubic-bezier(.23,1,.32,1); } .app.plain::before { left: calc(4px + (100% - 8px) * .6); width: calc((100% - 8px) * .4); } .app button { position: relative; height: 40px; padding: 0; font-size: 15px; font-weight: 600; color: #8f8f8f; border-radius: 20px; } .app button[aria-pressed="true"] { color: #e0e0e0; } body.inline .app button { height: 34px; font-size: 12px; } @media (prefers-reduced-motion: reduce) { .app::before { transition: none; } }
+.rows { left: 24px; top: 484px; width: 327px; height: 286px; }
+.row { left: 0; top: 0; width: 327px; border-radius: 22px; padding: 16px 22px 0; overflow: hidden; background: #2e2e2e; cursor: pointer; }
+@supports (corner-shape: superellipse(1.5)) { .row { border-radius: 26px; corner-shape: superellipse(1.4); } }
+.row b { display: block; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -.4px; } .row p { margin: 10px 0 0; font-size: 20px; line-height: 24px; font-weight: 600; color: #C4EBCF; width: 283px; }
+.tip { left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,255,255,.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); pointer-events: none; }
+body.inline main { padding: 0; grid-template-columns: 146px minmax(0, 1fr); gap: 16px; } body.inline .panel { gap: 9px; } body.inline .seg button { height: 28px; } body.inline #when button { flex: auto; font-size: 12px; padding: 0 6px; } body.inline .tile { border-radius: 14px; } body.inline .tile > span { font-size: 12px; line-height: 15px; } body.inline #picked { min-height: 96px; }
+@media (max-width: 520px) { main, body.inline main { grid-template-columns: minmax(0, 1fr); } #view { order: -1; } body.inline #picked { min-height: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <p id="picked"></p>
+    <p class="lab">Quiz answers</p>
+    <div class="app" id="written"></div>
+    <div class="row1"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" step="any" value="0" aria-label="Timeline"><div id="ticks" aria-hidden="true"></div></div></div>
+    <div id="now"><span id="at"></span><output id="time"></output></div>
+    <div class="seg" id="speed"></div>
+    <p class="lab">Letters in the answer</p>
+    <div class="seg" id="word"></div>
+    <p class="lab">Sentence is grey</p>
+    <div class="seg" id="when"></div>
+  </div>
+  <div id="view"></div>
+</main>
+<script>
+const SF = '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif', BOLD = `700 30px ${SF}`;
+const GREEN = [48, 209, 88], RED = [255, 69, 58], INK = [224, 224, 224], INK3 = [143, 143, 143], INK4 = [102, 102, 102], WHITE = [245, 245, 245], CONTROL = [46, 46, 46], RIGHT = [31, 53, 36], WRONG = [60, 34, 32];
+const QUIZ = [
+  { tab: '6', text: 'Unlike the murky pond behind the village, the lake was ____ and inviting to swimmers.', answer: 'limpid', pick: 'perspicacious', note: 'Clear, transparent or bright.', options: ['perspicacious', 'candid', 'limpid', 'morose'] },
+  { tab: '10', text: 'Phones are now so ____ that a quiet café feels strange.', answer: 'ubiquitous', pick: 'ubiquitous', note: 'Seeming to be everywhere at once.', options: ['indolent', 'ubiquitous', 'limpid', 'morose'] },
+  { tab: '16', text: 'The contract was so ____ that even the lawyers asked for help.', answer: 'incomprehensible', pick: 'incomprehensible', note: 'Impossible or very difficult to understand.', options: ['limpid', 'candid', 'incomprehensible', 'morose'] },
+];
+const KINDS = {
+  line: ['Line, now', 'A thin line below the gap.'],
+  dash: ['Dashed line', 'The same line, in short pieces.'],
+  box: ['Box', 'A full box, in the grey of the answer buttons.'],
+  dashbox: ['Dashed box', 'An empty place that waits for a word.'],
+  outline: ['Outline box', 'A thin frame with nothing in it.'],
+  hole: ['Cut out', 'A dark hole in the card, where the word is missing.'],
+  smudge: ['Soft word', 'A word that is too soft to read. The answer makes it sharp.'],
+  light: ['Light block', 'A light block covers the word. The answer takes its place.'],
+};
+const HAND = { css: 'Caveat', size: 42, weight: 700 };
+const COL = 279, LINE = 130, LEN = 3.8, TAP = 1.6, ANS = 1.7, TAP2 = 3.4, N = QUIZ.length;
+const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), inline = document.body.classList.contains('inline');
+let kind = KINDS[Q.get('m')] ? Q.get('m') : 'dashbox', written = Q.get('p') !== 'plain', when = Q.get('n') || 'always', clock = +(Q.get('t') || 0), playing = !Q.has('t') && !matchMedia('(prefers-reduced-motion: reduce)').matches, speed = +(Q.get('v') || 1), last = 0, tiles = [], phone;
+const picks = QUIZ.map(q => q.pick);
+
+const ctx = document.createElement('canvas').getContext('2d');
+const measure = (s, font = `600 30px ${SF}`, ls = '-0.3px') => { ctx.font = font; ctx.letterSpacing = ls; return ctx.measureText(s).width; };
+const clamp = v => Math.min(1, Math.max(0, v)), mix = (a, b, p) => a + (b - a) * p, rgb = (a, b, p) => `rgb(${a.map((v, i) => Math.round(mix(v, b[i], p)))})`;
+const spring = t => t <= 0 ? 0 : 1 - (1 + 20.94 * t) * Math.exp(-20.94 * t); /* the app's 0.3 s spring, no bounce */
+const out = p => 1 - Math.pow(1 - clamp(p), 4), pen = p => 1 - Math.pow(1 - clamp(p), 1.5), soft = p => { p = clamp(p); return p * p * (3 - 2 * p); };
+
+/* the app's own row plan: the right row grows in place, the wrong one keeps out of its way */
+function plan(q, pick) {
+  const r = q.options.indexOf(q.answer), w = pick === q.answer ? -1 : q.options.indexOf(pick), p = q.options.map((_, i) => ({ slot: i, span: 1, shown: false }));
+  const cost = (a, ws) => (r < a ? a - r : r > a + 1 ? r - a - 1 : 0) + Math.abs(w - ws);
+  if (w < 0) p[r] = { slot: Math.min(r, 1), span: 2, shown: true };
+  else if (cost(0, 2) <= cost(1, 0)) { p[r] = { slot: 0, span: 2, shown: true }; p[w] = { slot: 2, span: 1, shown: true }; }
+  else { p[w] = { slot: 0, span: 1, shown: true }; p[r] = { slot: 1, span: 2, shown: true }; }
+  return p;
+}
+function lay(q, hand) {
+  const font = hand ? `${hand.weight} ${hand.size}px "${hand.css}"` : BOLD, room = hand ? 5 : 0, wide = measure(q.answer, font, hand ? '0px' : '-0.3px'), scale = Math.min(1, (COL - room) / wide), full = wide * scale + room, space = measure('a b') - measure('a') - measure('b'), runs = [];
+  let x = 0, y = 0, text = '', x0 = 0, slot, after = false; const flush = () => { if (text) runs.push({ text, x: x0, y, after }); text = ''; };
+  for (const token of q.text.split(' ')) {
+    const gap = token.startsWith('____'), size = gap ? Math.max(LINE, full) : measure(token);
+    if (x > 0 && x + (after ? Math.max(0, full - LINE) : 0) + space + size > COL) { flush(); after = false; x = 0; y++; }
+    if (gap) { if (x > 0) x += space; flush(); slot = { x, y, full, wide, scale }; after = true; x += LINE; x0 = x; continue; }
+    if (x > 0) { if (text) text += ' '; x += space; } if (!text) x0 = x; text += token; x = x0 + measure(text);
+  }
+  flush();
+  return { runs, slot, font };
+}
+
+/* every blank is 130 pt wide at rest, and takes the width of the answer while it goes */
+const box = (w, more) => `<rect x="${more.i || 0}" y="${4 + (more.i || 0)}" width="${Math.max(0, w - 2 * (more.i || 0))}" height="${31 - 2 * (more.i || 0)}" rx="${9 - (more.i || 0)}" ${more.a}/>`;
+const SHAPE = {
+  line: w => `<rect y="30" width="${w}" height="3" rx="1.5" fill="#666"/>`,
+  dash: w => `<path d="M1.5 31.5H${w - 1.5}" fill="none" stroke="#666" stroke-width="3" stroke-linecap="round" pathLength="127" stroke-dasharray="7 10.142"/>`,
+  box: w => box(w, { a: 'fill="#2e2e2e"' }),
+  dashbox: w => box(w, { i: 1, a: 'fill="none" stroke="#737373" stroke-width="2" pathLength="22" stroke-dasharray=".56 .44"' }),
+  outline: w => box(w, { i: 1, a: 'fill="none" stroke="#5c5c5c" stroke-width="2"' }),
+  hole: w => box(w, { a: 'fill="#0f0f0f"' }),
+  light: w => box(w, { a: 'fill="#e0e0e0"' }),
+};
+class Sent {
+  constructor(el, kind) { this.el = el; this.kind = kind; this.n = -1; }
+  set(n) {
+    this.n = n; const q = QUIZ[n], hand = this.hand = written ? HAND : null, l = this.l = lay(q, hand), add = (host, c, t) => { const e = document.createElement('div'); if (c) e.className = c; if (t) e.textContent = t; host.append(e); return e; }, { x, y, scale } = l.slot, base = y * 36;
+    this.el.replaceChildren();
+    if (this.kind === 'smudge') { this.blank = add(this.el, 'smudge', 'nervous'); this.own = measure('nervous', BOLD); } else { this.blank = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); this.blank.setAttribute('class', 'blank'); this.el.append(this.blank); }
+    this.blank.style.transform = `translate(${x}px,${base}px)`;
+    this.tails = []; for (const r of l.runs) { const e = add(this.el, '', r.text); e.style.transform = `translate(${r.x}px,${r.y * 36}px)`; if (r.after) this.tails.push([e, r]); }
+    const w = this.word = add(this.el, 'word', q.answer); w.style.color = '#f5f5f5';
+    if (hand) { ctx.font = l.font; const m = ctx.measureText('x'), up = m.fontBoundingBoxAscent, down = m.fontBoundingBoxDescent, mid = (up - down) / 2; Object.assign(w.style, { height: 'auto', fontFamily: `"${hand.css}"`, fontSize: hand.size + 'px', fontWeight: hand.weight, letterSpacing: 0, padding: '16px 12px', margin: '-16px -12px', transformOrigin: `12px ${34 + mid}px`, transform: `translate(${x}px,${base + 28.5 - 18 - mid}px) scale(${scale})` }); }
+    else w.style.transform = `translate(${x}px,${base}px) scale(${scale})`;
+    if (this.host) this.el.style.transform = `scale(${this.k}) translateY(${-Math.max(0, y - 1) * 36}px)`;
+  }
+  draw(n, t) {
+    if (n !== this.n) this.set(n);
+    const { slot } = this.l, a = t - ANS, L = QUIZ[n].answer.length, move = spring(a), W = this.word.style, wide = mix(LINE, slot.full, move);
+    this.el.style.opacity = (n ? out(t / .25) : 1) * (n < N - 1 ? 1 - out((t - LEN + .2) / .2) : 1);
+    this.el.style.color = when === 'always' ? rgb(INK3, INK3, 0) : rgb(INK, INK3, soft(a / .4));
+    /* the blank goes and the sentence closes up, in one move */
+    if (this.kind === 'smudge') { this.blank.style.transform = `translate(${slot.x}px,${slot.y * 36}px) scaleX(${wide / this.own})`; this.blank.style.opacity = 1 - soft(a / .24); }
+    else { if (this.at !== wide || this.of !== n) this.blank.innerHTML = SHAPE[this.kind](wide); this.at = wide; this.of = n; this.blank.style.opacity = 1 - out(a / .2); }
+    for (const [e, r] of this.tails) e.style.transform = `translate(${r.x + (slot.full - LINE) * move}px,${r.y * 36}px)`;
+    /* the answer: written by hand, or plain with Focus */
+    if (this.hand) { const p = pen(a / (.28 + L * .024)), s = 14; W.opacity = a > 0 ? 1 : 0; W.filter = 'none'; W.webkitMaskImage = W.maskImage = p < 1 ? `linear-gradient(90deg,#000 ${p * (100 + s) - s}%,transparent ${p * (100 + s)}%)` : 'none'; }
+    else { const b = 9 * (1 - out(a / .42)); W.opacity = soft(a / .24); W.filter = a > 0 && b > .05 ? `blur(${b}px)` : 'none'; }
+  }
+}
+
+class Phone {
+  constructor(host, k) {
+    host.style.setProperty('--k', k); const s = document.createElement('div'); s.className = 'scr'; host.append(s);
+    s.innerHTML = '<div class="clock">9:41</div><div class="bat"></div><div class="key x"></div><div class="count"></div><div class="bar"><i></i></div><div class="sent"></div><div class="rows"></div><div class="key go"></div><div class="tip"></div>';
+    [this.count, this.fill, this.rows, this.go, this.tip] = ['.count', '.bar i', '.rows', '.go', '.tip'].map(c => s.querySelector(c)); this.q = -1; this.sent = new Sent(s.querySelector('.sent'), kind);
+    s.onclick = e => { const n = this.q, t = clock - n * LEN, row = e.target.closest('.row'); if (t < TAP) { if (row) { picks[n] = QUIZ[n].options[+row.dataset.i]; this.q = -1; go(n * LEN + TAP); } } else go((n + 1) % N * LEN); };
+  }
+  set(n) {
+    this.q = n; const q = QUIZ[n]; this.count.innerHTML = `${n + 1}<i>/23</i>`; this.fill.style.width = 4.5 + n * 2.43 + 'px'; this.plan = plan(q, picks[n]);
+    this.rows.replaceChildren(); this.row = q.options.map((o, i) => { const e = document.createElement('div'); e.className = 'row'; e.dataset.i = i; e.innerHTML = `<b>${o[0].toUpperCase() + o.slice(1)}</b>${o === q.answer ? `<p>${q.note}</p>` : ''}`; this.rows.append(e); return e; });
+  }
+  draw(n, t) {
+    const q = QUIZ[n], pick = picks[n]; if (n !== this.q) this.set(n); this.sent.draw(n, t);
+    const seen = +this.sent.el.style.opacity, a = t - ANS, s = spring(a); this.rows.style.opacity = seen;
+    this.row.forEach((e, i) => {
+      const o = q.options[i], g = this.plan[i], right = o === q.answer, wrong = o === pick && !right, press = o === pick ? out((t - TAP + .06) / .1) - out((t - ANS) / .16) : 0, gone = g.shown ? 0 : out(a / .2);
+      e.style.transform = `translateY(${mix(i, g.shown ? g.slot : i, s) * 74}px) scale(${1 - .03 * press})`; e.style.height = mix(64, g.span * 74 - 10, s) + 'px'; e.style.opacity = 1 - gone; e.style.filter = gone > 0 && gone < 1 ? `blur(${gone * 8}px)` : 'none';
+      e.style.background = right ? rgb(CONTROL, RIGHT, s) : wrong ? rgb(CONTROL, WRONG, s) : ''; e.style.color = right ? rgb(INK, GREEN, s) : wrong ? rgb(INK, RED, s) : ''; e.style.zIndex = g.shown ? 1 : 0; if (right) e.lastChild.style.opacity = a > 0 ? 1 : 0;
+    });
+    this.go.style.opacity = out(a / .2) * seen; const push = out((t - TAP2 + .06) / .1) - out((t - TAP2 - .06) / .16); this.go.style.transform = `scale(${1 - .06 * push})`;
+    const f = q.options.indexOf(pick), one = t < 2.6, at = one ? [230, 484 + f * 74 + 32] : [327, 738], from = one ? TAP : TAP2, v = out((t - from + .3) / .25) * (1 - out((t - from - .14) / .2)); this.tip.style.opacity = v; this.tip.style.transform = `translate(${at[0]}px,${at[1]}px) scale(${1.15 - .2 * out((t - from + .08) / .12) + .1 * out((t - from - .06) / .15)})`;
+  }
+}
+
+const seg = (id, all, now) => { $(id).innerHTML = all.map(([i, t]) => `<button data-i="${i}" aria-pressed="${String(i) === String(now)}">${t}</button>`).join(''); }, on = (id, run) => { $(id).onclick = e => { const b = e.target.closest('button'); if (b) run(b.dataset.i); }; };
+const make = (t, c, text) => { const e = document.createElement(t); if (c) e.className = c; if (text) e.textContent = text; return e; };
+const place = () => { const c = Math.min(clock, N * LEN - 1e-4), n = Math.floor(c / LEN + 1e-9); return [n, c - n * LEN]; };
+const replay = () => go(place()[0] * LEN + .4);
+function build() {
+  const view = $('view'), area = window.clearArea; view.replaceChildren(); tiles = [];
+  const W = area ? area.width - 32 : view.clientWidth, H = area ? area.height - 16 : inline ? 500 : Math.min(812, innerHeight - 40), narrow = W < 430, small = inline || narrow, gap = small ? 16 : 28, K = narrow ? Math.min(.7, W / 375) : H / 812;
+  const left = narrow ? W : Math.min(W - 375 * K - gap, 720), box = make('div', 'whole'), grid = make('div', 'tiles'), ph = make('div', 'ph'), high = narrow ? 560 : H, tw = (left - 8) / 2, th = (high - 24) / 4, k = Math.min(1, (tw - (small ? 14 : 36)) / COL, (th - (small ? 34 : 38)) / 108);
+  box.style.gap = gap + 'px'; box.style.gridTemplateColumns = narrow ? '100%' : `${left}px auto`; grid.style.height = high + 'px'; grid.style.setProperty('--w', COL * k + 'px'); grid.style.setProperty('--h', 108 * k + 'px');
+  for (const id in KINDS) { const b = make('button', 'tile'), cut = make('div', 'cut'), el = make('div', 'sent'), s = new Sent(el, id); s.host = cut; s.k = k; cut.append(el); b.append(cut, make('span', '', KINDS[id][0])); b.dataset.i = id; b.onclick = () => { kind = id; phone.sent.kind = id; phone.sent.n = -1; ui(); replay(); }; grid.append(b); tiles.push(s); }
+  box.append(grid, ph); view.append(box); phone = new Phone(ph, K); ui(); draw();
+}
+function ui() {
+  $('picked').innerHTML = `<b>${KINDS[kind][0]}</b>${KINDS[kind][1]}`; if (!$('written').children.length) seg('written', [['on', 'Handwritten'], ['off', 'Plain']], ''); $('written').classList.toggle('plain', !written); [...$('written').children].forEach(b => b.setAttribute('aria-pressed', (b.dataset.i === 'on') === written)); seg('when', [['always', 'Always'], ['answer', 'After answer']], when); seg('speed', [[1, '1×'], [.5, '½×'], [.2, '⅕×']], speed); document.querySelectorAll('.tile').forEach(b => b.setAttribute('aria-pressed', b.dataset.i === kind));
+  $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('range').max = LEN; $('ticks').innerHTML = [ANS, TAP2].map(t => `<i style="left:${t / LEN * 100}%"></i>`).join('');
+}
+let shown = -1;
+function draw() { const [n, t] = place(); tiles.forEach(s => s.draw(n, t)); phone.draw(n, t); $('range').value = t; $('time').textContent = t.toFixed(2) + ' s'; $('at').textContent = t < ANS ? 'Question' : t < TAP2 ? 'Answer' : 'Next'; if (n !== shown) { shown = n; seg('word', QUIZ.map((q, i) => [i, q.tab]), n); } }
+function go(t) { clock = t; playing = true; last = 0; ui(); draw(); }
+on('word', i => go(+i * LEN + .4)); on('written', i => { written = i === 'on'; [...tiles, phone.sent].forEach(s => s.n = -1); replay(); }); on('when', i => { when = i; replay(); }); on('speed', i => { speed = +i; ui(); });
+$('play').onclick = () => { playing = !playing; last = 0; ui(); };
+$('range').oninput = e => { playing = false; clock = place()[0] * LEN + Math.min(LEN - 1e-3, +e.target.value); ui(); draw(); };
+function tick(t) { const d = last ? Math.min(.05, (t - last) / 1000) : 0; last = t; if (playing) { clock += d * speed; if (clock >= N * LEN) clock = 0; draw(); } requestAnimationFrame(tick); }
+addEventListener('resize', () => { clearTimeout(build.w); build.w = setTimeout(build, 120); });
+addEventListener('keydown', e => { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+window.at = t => { playing = false; clock = t; ui(); draw(); };
+Promise.race([new Promise(r => setTimeout(r, 1500)), document.fonts.load('700 42px Caveat', 'limpid')]).then(() => { build(); window.ready = true; requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

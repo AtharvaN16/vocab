@@ -15,6 +15,7 @@ struct StudySession {
     var results: [QuizResult] = []
 
     var progress: Double { total == 0 ? 1 : 1 - Double(queue.count) / Double(total) }
+    var question: Int { min(reviewed + 1, total) }
 }
 
 struct StudyCard: View {

@@ -5,6 +5,8 @@ enum Theme {
     nonisolated static let pageGrey: CGFloat = 0.06
     nonisolated static let cardGrey: CGFloat = 0.13
     nonisolated static let controlGrey: CGFloat = 0.18
+    nonisolated static let inkGrey: CGFloat = 0.88
+    nonisolated static let ink3Grey: CGFloat = 0.56
     nonisolated static let sheetCardGrey: CGFloat = 0.22
     static let page = grey(pageGrey)
     nonisolated static let wordPageGrey: CGFloat = 0.08
@@ -61,6 +63,7 @@ enum Theme {
     static let quizWrong = Color(uiColor: hex(0x3C2220))
     static let quizWrongInk = Color(uiColor: .systemRed)
     static let quizMeaning = Color(uiColor: hex(0xC4EBCF))
+    static let quizAnswer = grey(0.96)
 
     nonisolated static let aiGlowHex: (hi: UInt32, mid: UInt32, low: UInt32) = (0xE0DBF0, 0xA89ACC, 0x8677B4)
 
@@ -129,9 +132,9 @@ struct CardSurface: View {
 }
 
 extension ShapeStyle where Self == Color {
-    static var ink: Color { Theme.grey(0.88) }
+    static var ink: Color { Theme.grey(Theme.inkGrey) }
     static var ink2: Color { Theme.grey(0.74) }
-    static var ink3: Color { Theme.grey(0.56) }
+    static var ink3: Color { Theme.grey(Theme.ink3Grey) }
     static var ink4: Color { Theme.grey(0.40) }
     static var ink5: Color { Theme.grey(0.26) }
     static var inkAction: Color { Theme.grey(0.65) }
