@@ -3318,7 +3318,6 @@ struct WordDetailView: View {
                         details new: WordDetails?, translation: Sense? = nil) {
         let existing = Word.find(target, language: language(of: kind), in: context)
         let added = existing ?? Word(text: target, senses: senses)
-        let before = (shown: details, saved: word.detailsData)
         if existing == nil, let new { added.details = new }
         if existing == nil, let translation { added.curated = Curated(translating: translation) }
         withAnimation(Self.change) {
@@ -3355,18 +3354,6 @@ struct WordDetailView: View {
             return
         }
         settle(target)
-        guard existing == nil else { return toaster.alreadyAdded(added) }
-        toaster.added(added, in: context) { [context] in
-            withAnimation(Self.change) {
-                for w in [pill, target] {
-                    adding.remove(w)
-                    folded.remove(w)
-                }
-                context.delete(added)
-                details = before.shown
-                word.detailsData = before.saved
-            }
-        }
     }
 
     private func loadTranslation() async {

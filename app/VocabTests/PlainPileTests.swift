@@ -19,6 +19,21 @@ import Testing
         }
     }
 
+    @Test(arguments: [WordTone.plain, .similar, .opposite, .root]) func theKeyIsOneStepLighterThanItsTile(tone: WordTone) {
+        func white(_ color: Color) -> CGFloat {
+            var w: CGFloat = 0
+            UIColor(color).getWhite(&w, alpha: nil)
+            return w
+        }
+        #expect(white(tone.key) > white(tone.dim))
+        #expect(white(tone.key) - white(tone.dim) < 0.1)
+    }
+
+    @Test func aNewTileHasRoomForItsKey() {
+        #expect(WordTile.plusRoom == TileKey.inset + TileKey.side + 9)
+        #expect(WordTile.newWidth("Buoyant") > WordTile.plusRoom + WordTile.pad)
+    }
+
     @Test func aHeldCardKeepsItsTiles() {
         #expect(PilePose.grown(1 - PileTrack.hint) == 1)
     }
