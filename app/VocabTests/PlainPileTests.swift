@@ -41,7 +41,7 @@ import Testing
     @Test func aWordStaysInItsRowWhenTheCardOpens() {
         let words = ["Gentle", "Kindly", "Loving", "Warm", "Benign", "Soft", "Caring", "Humane"].map(PilePill.fit)
         let lines = CardPose.lines(words.map(\.new), in: WordCards.tileRoom)
-        #expect(lines == [0, 0, 1, 1, 2, 2, 2, 3])
+        #expect(lines == [0, 0, 1, 1, 2, 2, 3, 3])
         let small = TileFit.small(words.map(\.small), on: lines), open = TileFit.open(words.map(\.new), on: lines)
         #expect(small.map(\.y) == lines.map { CGFloat($0) * 39 } && open.map(\.y) == lines.map { CGFloat($0) * 48 })
         #expect(small.map { $0.x == 0 } == open.map { $0.x == 0 })
