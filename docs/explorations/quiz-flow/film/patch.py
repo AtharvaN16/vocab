@@ -22,6 +22,8 @@ edit('DeckView.swift', ('        let words = self.words\n        let i = min(ind
             LabHook.open = { startStudy(.all, all: true, mode: .quiz) }
             LabHook.next = { advanceQuiz() }
             LabHook.stop = { endStudy() }
+            LabHook.tap = { tapQuiz() }
+            LabHook.state = { study.map { "\($0.question)/\($0.total) left \($0.queue.count) picked \(quizPicked ?? "-")" } ?? "deck" }
             LabHook.answer = { right in
                 guard let s = study, !s.queue.isEmpty else { return }
                 let w = s.queue[min(index, s.queue.count - 1)]
@@ -30,4 +32,4 @@ edit('DeckView.swift', ('        let words = self.words\n        let i = min(ind
             }
         }()
         AskStage('''))
-(D / 'LabHook.swift').write_text('@MainActor enum LabHook {\n    static var start: () -> Void = {}\n    static var next: () -> Void = {}\n    static var open: () -> Void = {}\n    static var stop: () -> Void = {}\n    static var answer: (Bool) -> Void = { _ in }\n}\n')
+(D / 'LabHook.swift').write_text('@MainActor enum LabHook {\n    static var start: () -> Void = {}\n    static var next: () -> Void = {}\n    static var open: () -> Void = {}\n    static var stop: () -> Void = {}\n    static var tap: () -> Void = {}\n    static var state: () -> String = { "" }\n    static var answer: (Bool) -> Void = { _ in }\n}\n')

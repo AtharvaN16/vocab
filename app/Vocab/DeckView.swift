@@ -2057,14 +2057,16 @@ struct DeckView: View {
         let nudgeY = topBarFrame == .zero ? 0 : keyTarget.midY - topBarFrame.midY
         return ZStack {
             VStack(spacing: 8) {
-                if count > 0 {
-                    let quiz = s.mode == .quiz
+                let quiz = s.mode == .quiz
+                if count > 0 || (quiz && reduceMotion) {
                     studyCounterText(quiz ? s.question : i + 1, of: quiz ? s.total : count)
                         .font(.system(size: 22, weight: Theme.titleWeight).monospacedDigit())
                         .contentTransition(quiz ? .opacity : .identity)
                         .animation(quiz ? .strongEaseOut(0.16).delay(0.04) : nil, value: quiz ? s.question : 0)
                         .lineLimit(1)
                         .accessibilityLabel(quiz ? "Question \(s.question) of \(s.total)" : "Card \(i + 1) of \(count) left")
+                        .animation(.strongEaseOut(0.12)) { $0.opacity(count > 0 ? 1 : 0) }
+                        .accessibilityHidden(count == 0)
                         .transition(quiz ? .opacity.animation(.strongEaseOut(0.12)) : .opacity)
                 }
                 studyProgress(s)
