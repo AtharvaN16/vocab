@@ -167,11 +167,13 @@ enum Accent {
         return LinearGradient(colors: [start, start, fill], startPoint: .leading, endPoint: .trailing)
     }
 
-    var motifGradient: LinearGradient {
+    var motifTones: (top: Color, bottom: Color) {
         let tint = blend(motifDeep, 0xFFFFFF, 0.82)
-        let top = blend(tint, 0xFFFFFF, 0.15), bottom = blend(motifDeep, 0xFFFFFF, 0.25)
-        return LinearGradient(colors: [Color(uiColor: hex(top)), Color(uiColor: hex(bottom))],
-                              startPoint: .top, endPoint: .bottom)
+        return (Color(uiColor: hex(blend(tint, 0xFFFFFF, 0.15))), Color(uiColor: hex(blend(motifDeep, 0xFFFFFF, 0.25))))
+    }
+
+    var motifGradient: LinearGradient {
+        LinearGradient(colors: [motifTones.top, motifTones.bottom], startPoint: .top, endPoint: .bottom)
     }
 }
 

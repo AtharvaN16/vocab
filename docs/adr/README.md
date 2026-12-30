@@ -25,7 +25,7 @@ Add or extend a record in the same commit as the code it explains.
 | 0017 | [Word detail page](0017-word-detail-page.md) | 58 |
 | 0018 | [Word page edit mode and Write with AI](0018-word-page-edit-mode.md) | 47 |
 | 0019 | [Theme, colour and type](0019-theme-and-type.md) | 26 |
-| 0020 | [Section motifs](0020-section-motifs.md) | 24 |
+| 0020 | [Section motifs](0020-section-motifs.md) | 26 |
 | 0021 | [Pronunciation and respelling](0021-pronunciation.md) | 19 |
 | 0022 | [Quiz: "which word fits" from your own words](0022-quiz.md) | 41 |
 | 0023 | [Examples linked to meanings](0023-examples-linked-to-meanings.md) | 13 |

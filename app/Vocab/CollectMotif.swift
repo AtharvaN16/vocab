@@ -1,9 +1,92 @@
 import SwiftUI
 
+nonisolated enum Cushion {
+    static let filling = Animation.spring(duration: 0.5, bounce: 0.3)
+    static let emptying = Animation.spring(duration: 0.28, bounce: 0)
+    static let opening = Animation.spring(duration: 0.32, bounce: 0.35)
+    static let drawn: CGFloat = 1.2
+    private static let growth = 0.07
+
+    static func isFlat(_ fill: Double) -> Bool { fill < 0.001 }
+    static func size(_ size: CGFloat, fill: Double) -> CGFloat { size * (1 + growth * max(0, fill)) }
+}
+
 struct CollectMotif: View {
     let progress: Double
     let armed: Bool
     var size: CGFloat = 60
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let full = armed && !reduceMotion
+        CushionFill(fill: full ? 1 : 0, progress: progress, armed: armed, size: size)
+            .animation(full ? Cushion.filling : Cushion.emptying, value: full)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+            .task {
+                _ = try? await CushionBookmark.shader(size: 1, fill: 0, hole: 0, grey: 0, pixel: 1).compile(as: .colorEffect)
+            }
+    }
+}
+
+private struct CushionFill: View, Animatable {
+    var fill: Double
+    let progress: Double
+    let armed: Bool
+    let size: CGFloat
+
+    nonisolated var animatableData: Double {
+        get { fill }
+        set { fill = newValue }
+    }
+
+    var body: some View {
+        let flat = Cushion.isFlat(fill)
+        ZStack {
+            FlatBookmark(progress: progress, armed: armed, size: size)
+                .opacity(flat ? 1 : 0)
+            CushionBookmark(hole: armed ? 1 : 0, fill: fill, progress: progress, size: size)
+                .animation(Cushion.opening, value: armed)
+                .opacity(flat ? 0 : 1)
+        }
+    }
+}
+
+struct CushionBookmark: View, Animatable {
+    var hole: Double
+    let fill: Double
+    let progress: Double
+    let size: CGFloat
+    @Environment(\.displayScale) private var displayScale
+
+    nonisolated var animatableData: Double {
+        get { hole }
+        set { hole = newValue }
+    }
+
+    var body: some View {
+        let canvas = size * Cushion.drawn
+        Rectangle()
+            .fill(.white)
+            .frame(width: canvas, height: canvas)
+            .colorEffect(Self.shader(size: canvas, fill: fill, hole: hole, grey: 1 - progress, pixel: 1 / displayScale))
+            .scaleEffect(1 / Cushion.drawn)
+            .frame(width: size, height: size)
+    }
+
+    static func shader(size: CGFloat, fill: Double, hole: Double, grey: Double, pixel: CGFloat) -> Shader {
+        let tones = Accent.graphite.motifTones
+        return ShaderLibrary.collectCushion(.float2(size / 2, size / 2), .float(Cushion.size(size, fill: fill)), .float(fill),
+                                            .float(hole), .float(min(1, max(0, grey))), .float(pixel),
+                                            .color(tones.top), .color(tones.bottom), .color(.ink3))
+    }
+}
+
+private struct FlatBookmark: View {
+    let progress: Double
+    let armed: Bool
+    let size: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -16,12 +99,11 @@ struct CollectMotif: View {
                 .scaleEffect(armed || reduceMotion ? 1 : 0.6, anchor: UnitPoint(x: 0.5, y: PlusShape.centre.y / 48))
                 .blur(radius: armed || reduceMotion ? 0 : 2 * size / 48)
                 .opacity(armed ? 1 : 0)
-                .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.32, bounce: 0.35), value: armed)
+                .animation(reduceMotion ? .easeOut(duration: 0.2) : Cushion.opening, value: armed)
                 .blendMode(.destinationOut)
         }
         .compositingGroup()
         .frame(width: size, height: size)
-        .accessibilityHidden(true)
     }
 }
 
