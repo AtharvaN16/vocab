@@ -27,9 +27,34 @@ enum CardSlide {
     static let liftedScale: CGFloat = 0.34
     static let hoverScale: CGFloat = 0.28
     static let ring: CGFloat = 1.5
+    static let heldUp: CGFloat = 2.2
+    static let leastRise: CGFloat = 24
+    static let edgeGap: CGFloat = 8
+    static let leaveSlop: CGFloat = 32
+    static let stay: CGFloat = 8
+    static let awaySpeed: CGFloat = 500
+    static let rollSpeed: CGFloat = 330
+    static let rollZone: CGFloat = 64
+    static let rollRest: Double = 0.12
+    static let listHead: CGFloat = 96
+    static let mostRows: CGFloat = 5.5
+    static let mostShare: CGFloat = 0.6
+    static let rowHeld: CGFloat = 0.97
+    static let rowTaken: CGFloat = 0.95
+    static let givesBack = 0.1
+    static let leaves = 0.15
+    static let pileAfter = 0.08
+    static let pileHome = 0.15
     static let catchUp = Animation.spring(duration: 0.3, bounce: 0.1)
     static let peek = Animation.spring(duration: 0.35, bounce: 0)
     static let reduced = Animation.easeOut(duration: 0.2)
+    static let take = Animation.spring(duration: 0.16, bounce: 0)
+    static let giveBack = Animation.spring(duration: 0.34, bounce: 0.35)
+
+    static func span(start: CGFloat, screen: CGFloat) -> CGFloat {
+        guard screen > 0 else { return riseSpan }
+        return min(riseSpan, max(leastRise, screen - 48 - start - liftAt))
+    }
 
     static func pull(_ raw: CGFloat, limit: CGFloat) -> CGFloat {
         guard raw > armAt else { return band(raw, limit: limit) }
@@ -57,9 +82,12 @@ final class CollectDrop {
     @ObservationIgnored var frames: [PersistentIdentifier: CGRect] = [:]
     @ObservationIgnored var viewport: CGRect = .zero
     var hover: PersistentIdentifier?
+    var taken: PersistentIdentifier?
+    var give: CGFloat = 1
 
-    func target(at point: CGPoint) -> PersistentIdentifier? {
+    func target(at point: CGPoint, holding: PersistentIdentifier? = nil) -> PersistentIdentifier? {
         guard viewport.insetBy(dx: 0, dy: -8).contains(point) else { return nil }
+        if let holding, let frame = frames[holding], frame.insetBy(dx: 0, dy: -4 - CardSlide.stay).contains(point) { return holding }
         return frames.first { $0.value.insetBy(dx: 0, dy: -4).contains(point) }?.key
     }
 }
@@ -98,22 +126,31 @@ final class LiftTracker {
     var finger: CGPoint = .zero
     var lift: CardLiftState?
     var hidden: PersistentIdentifier?
+    var pileAway = false
     var c: CGFloat = 0
     var f: CGFloat = 0
     var fx: CGFloat = 0
     var fy: CGFloat = 0
     var h: CGFloat = 0
+    var s: CGFloat = 0
     var ticks = 0
     var hovers = 0
     var lands = 0
     var touches = 0
+    @ObservationIgnored var pileWaits = 0.0
     @ObservationIgnored var broken = false
     @ObservationIgnored var catchUntil: CFTimeInterval = 0
     @ObservationIgnored var ticked: PersistentIdentifier?
     @ObservationIgnored var rowsSince: CFTimeInterval?
+    @ObservationIgnored var up = false
+    @ObservationIgnored var rise: CGFloat = 0
+    @ObservationIgnored var flick = Flick()
+    @ObservationIgnored var rolledAt: CFTimeInterval = 0
+    @ObservationIgnored var aimedAt: CFTimeInterval?
+    @ObservationIgnored var aiming: FrameLink?
 
     var center: CGPoint {
-        lift?.center(finger: finger, c: c, h: h) ?? finger
+        lift?.center(finger: finger, c: c, h: h, s: s) ?? finger
     }
 }
 
@@ -130,17 +167,19 @@ struct CardLiftState {
     let home: CGPoint
     let start: CGPoint
     var from: CGFloat = 1
+    var span: CGFloat = CardSlide.riseSpan
     var goal: LiftGoal?
     let id = UUID()
 
-    func shrink(finger: CGPoint, c: CGFloat) -> CGFloat {
+    func shrink(finger: CGPoint, c: CGFloat, s: CGFloat) -> CGFloat {
         let u = min(1, max(0, (finger.y - start.y - CardSlide.liftAt) / CardSlide.shrinkSpan))
-        return c * (1 - (1 - u) * (1 - u))
+        let pulled = c * (1 - (1 - u) * (1 - u))
+        return pulled + (c - pulled) * s
     }
 
-    func scale(finger: CGPoint, c: CGFloat, h: CGFloat) -> CGFloat {
+    func scale(finger: CGPoint, c: CGFloat, h: CGFloat, s: CGFloat) -> CGFloat {
         let lifted = CardSlide.liftedScale + (CardSlide.hoverScale - CardSlide.liftedScale) * h
-        return from + (lifted - from) * shrink(finger: finger, c: c)
+        return from + (lifted - from) * shrink(finger: finger, c: c, s: s)
     }
 
     func heldBottom(finger: CGPoint) -> CGFloat {
@@ -152,8 +191,8 @@ struct CardLiftState {
         CGPoint(x: home.x, y: home.y + CardSlide.pull(finger.y - start.y, limit: size.height * 0.6))
     }
 
-    func center(finger: CGPoint, c: CGFloat, h: CGFloat) -> CGPoint {
-        let s = scale(finger: finger, c: c, h: h)
+    func center(finger: CGPoint, c: CGFloat, h: CGFloat, s small: CGFloat) -> CGPoint {
+        let s = scale(finger: finger, c: c, h: h, s: small)
         let deck = deck(finger: finger)
         return CGPoint(x: deck.x + (finger.x - grab.width * s - deck.x) * c,
                        y: deck.y + (finger.y - grab.height * s - deck.y) * c)
@@ -164,24 +203,25 @@ struct LiftPlacement: ViewModifier, Animatable {
     var c: CGFloat
     var f: CGFloat
     var h: CGFloat
+    var s: CGFloat
     let lift: CardLiftState
     let finger: CGPoint
     let origin: CGPoint
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    nonisolated var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
-        get { AnimatablePair(AnimatablePair(c, f), h) }
-        set { c = newValue.first.first; f = newValue.first.second; h = newValue.second }
+    nonisolated var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(AnimatablePair(c, f), AnimatablePair(h, s)) }
+        set { c = newValue.first.first; f = newValue.first.second; h = newValue.second.first; s = newValue.second.second }
     }
 
     func body(content: Content) -> some View {
-        let held = lift.center(finger: finger, c: c, h: h)
-        let heldScale = lift.scale(finger: finger, c: c, h: h)
+        let held = lift.center(finger: finger, c: c, h: h, s: s)
+        let heldScale = lift.scale(finger: finger, c: c, h: h, s: s)
         let goal = lift.goal ?? LiftGoal(point: held, scale: heldScale, dissolves: false)
         let dissolves = goal.dissolves
         let center = CGPoint(x: held.x - origin.x, y: held.y - origin.y)
         let scale = dissolves ? heldScale * (1 - (reduceMotion ? 0 : 0.08) * f) : heldScale + (goal.scale - heldScale) * f
-        let ring = lift.shrink(finger: finger, c: c) * (dissolves ? 1 : 1 - f)
+        let ring = lift.shrink(finger: finger, c: c, s: s) * (dissolves ? 1 : 1 - f)
         return content
             .frame(width: lift.size.width, height: lift.size.height)
             .overlay {
@@ -207,12 +247,13 @@ struct LiftLayer<Face: View>: View {
                 LiftAxisView(tracker: tracker, lift: lift, vertical: true) {
                     LiftAxisView(tracker: tracker, lift: lift, vertical: false) {
                         face(lift.word)
-                            .modifier(LiftPlacement(c: tracker.c, f: tracker.f, h: tracker.h, lift: lift,
+                            .modifier(LiftPlacement(c: tracker.c, f: tracker.f, h: tracker.h, s: tracker.s, lift: lift,
                                                     finger: tracker.finger, origin: geo.frame(in: .global).origin))
                     }
                 }
                 .onAppear(perform: catchUp)
                 .id(lift.id)
+                .transition(.identity)
             }
         }
         .ignoresSafeArea()
@@ -220,7 +261,7 @@ struct LiftLayer<Face: View>: View {
         .accessibilityHidden(true)
         .sensoryFeedback(.impact(weight: .medium), trigger: tracker.ticks)
         .sensoryFeedback(.selection, trigger: tracker.hovers)
-        .sensoryFeedback(.impact(weight: .medium), trigger: tracker.lands)
+        .sensoryFeedback(.impact(weight: .heavy), trigger: tracker.lands)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: tracker.touches)
     }
 }
@@ -232,7 +273,7 @@ struct LiftAxisView<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        content.modifier(LiftAxis(p: vertical ? tracker.fy : tracker.fx, c: tracker.c, h: tracker.h,
+        content.modifier(LiftAxis(p: vertical ? tracker.fy : tracker.fx, c: tracker.c, h: tracker.h, s: tracker.s,
                                   lift: lift, finger: tracker.finger, vertical: vertical))
     }
 }
@@ -241,17 +282,18 @@ struct LiftAxis: ViewModifier, Animatable {
     var p: CGFloat
     var c: CGFloat
     var h: CGFloat
+    var s: CGFloat
     let lift: CardLiftState
     let finger: CGPoint
     let vertical: Bool
 
-    nonisolated var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
-        get { AnimatablePair(p, AnimatablePair(c, h)) }
-        set { p = newValue.first; c = newValue.second.first; h = newValue.second.second }
+    nonisolated var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(AnimatablePair(p, c), AnimatablePair(h, s)) }
+        set { p = newValue.first.first; c = newValue.first.second; h = newValue.second.first; s = newValue.second.second }
     }
 
     func body(content: Content) -> some View {
-        let held = lift.center(finger: finger, c: c, h: h)
+        let held = lift.center(finger: finger, c: c, h: h, s: s)
         let goal = lift.goal.flatMap { $0.dissolves ? nil : $0.point } ?? held
         let shift = vertical ? (goal.y - held.y) * p : (goal.x - held.x) * p
         #if DEBUG
@@ -274,10 +316,22 @@ struct LiftHidden: ViewModifier {
 
     func body(content: Content) -> some View {
         let hidden = tracker.hidden == word
-        content
-            .scaleEffect(hidden && !reduce ? 0.97 : 1)
-            .blur(radius: hidden && !reduce ? 4 : 0)
-            .opacity(hidden ? 0 : 1)
+        content.animation(hidden ? nil : .strongEaseOut(0.24)) {
+            $0.scaleEffect(hidden && !reduce ? 0.97 : 1)
+                .blur(radius: hidden && !reduce ? 4 : 0)
+                .opacity(hidden ? 0 : 1)
+        }
+    }
+}
+
+struct PileAway: ViewModifier {
+    let tracker: LiftTracker
+
+    func body(content: Content) -> some View {
+        let away = tracker.pileAway
+        content.animation(away ? nil : .strongEaseOut(0.2).delay(tracker.pileWaits)) {
+            $0.opacity(away ? 0 : 1)
+        }
     }
 }
 

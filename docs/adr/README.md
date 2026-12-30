@@ -8,7 +8,7 @@ Add or extend a record in the same commit as the code it explains.
 | --- | --- | --- |
 | 0001 | [No comments in source code](0001-no-comments-in-source.md) | — |
 | 0002 | [Bottom sheet, header, edge fade and confirmation card](0002-bottom-sheet.md) | 32 |
-| 0003 | [Fog backdrop](0003-fog-backdrop.md) | 29 |
+| 0003 | [Fog backdrop](0003-fog-backdrop.md) | 30 |
 | 0004 | [Motion timings and choreography](0004-motion-timings.md) | 37 |
 | 0005 | [Swipe card gestures](0005-swipe-card-gestures.md) | 17 |
 | 0006 | [Ask AI panel and streaming answer](0006-ask-ai-panel.md) | 48 |
@@ -17,7 +17,7 @@ Add or extend a record in the same commit as the code it explains.
 | 0009 | [Dictionary lookups, inflections and sense ranking](0009-dictionary-lookups.md) | 41 |
 | 0010 | [Island search, Search key and dictation](0010-search-and-dictation.md) | 39 |
 | 0011 | [Reordering, menu and editors](0011-reordering-and-editors.md) | 27 |
-| 0012 | [Pills, buttons, icons, sparkle and toasts](0012-pills-buttons-icons.md) | 31 |
+| 0012 | [Pills, buttons, icons, sparkle and toasts](0012-pills-buttons-icons.md) | 34 |
 | 0013 | [Forming card, dust and grain effects](0013-shaders.md) | 50 |
 | 0014 | [Debug tooling](0014-debug-tooling.md) | 16 |
 | 0015 | [Deck, delete, page close and study](0015-deck.md) | 73 |
@@ -66,3 +66,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0058 | [Word page: small pills in the pile, tiles on the open card](0058-plain-words-in-the-pile.md) | 12 |
 | 0059 | [Back Tap: search a word from any app](0059-back-tap-search.md) | 8 |
 | 0060 | [Word page: the cards go under the word](0060-cards-go-under-the-word.md) | 7 |
+| 0061 | [Pull to save: the row takes the card](0061-card-pull-landing.md) | 15 |

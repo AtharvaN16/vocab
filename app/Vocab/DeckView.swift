@@ -346,6 +346,7 @@ struct DeckView: View {
                                       hidden: hidden, reveal: reveal)
                         }
                             .frame(height: cardHeight(geo.size))
+                            .modifier(PileAway(tracker: liftTracker))
                             .modifier(DeckPileRides(opening: opening))
                         ObservedLeaf { behindCard(words: words, i: i, width: width) }
                             .frame(height: cardHeight(geo.size))
@@ -1216,7 +1217,6 @@ struct DeckView: View {
     private func collectHint(in size: CGSize) -> some View {
         let lift = liftTracker.lift
         let pull = lift.map { $0.deck(finger: liftTracker.finger).y - $0.home.y } ?? collectHold?.pull ?? offset.height
-        let fog = lift == nil ? 0 : collect.follow.fogNow
         let armed = collectHold?.armed ?? collectArmed
         let p = min(1, max(0, pull / collectPull(size)))
         return CollectMotif(progress: p, armed: armed, size: bookmarkSize)
@@ -1224,9 +1224,9 @@ struct DeckView: View {
                 $0.scaleEffect(armed && !reduceMotion ? 1.1 : 1)
             }
             .scaleEffect(reduceMotion ? 1 : 0.5 + 0.5 * p)
-            .blur(radius: 4 * max(1 - p, fog) + (collectGone ? 2 : 0))
-            .opacity(collectGone ? 0 : p * (1 - fog))
-            .offset(y: reduceMotion ? 0 : 18 * (1 - p) - 12 * fog)
+            .blur(radius: 4 * (1 - p) + (collectGone ? 2 : 0))
+            .opacity(collectGone ? 0 : p)
+            .offset(y: reduceMotion ? 0 : 18 * (1 - p))
             .padding(.top, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .allowsHitTesting(false)
@@ -1347,17 +1347,26 @@ struct DeckView: View {
                 lift.finger = finger
                 lift.lift = CardLiftState(word: word, grab: CGSize(width: start.x - home.x, height: start.y - home.y),
                                           size: rest.size, home: home, start: start,
-                                          from: CardSlide.chargedScale)
+                                          from: CardSlide.chargedScale,
+                                          span: CardSlide.span(start: start.y, screen: follow.screen))
                 lift.hidden = word.persistentModelID
+                lift.pileAway = true
                 lift.c = 0
                 lift.f = 0
                 lift.fx = 0
                 lift.fy = 0
                 lift.h = 0
+                lift.s = 0
                 lift.ticked = nil
                 lift.rowsSince = nil
                 lift.broken = true
+                lift.up = false
+                lift.rise = 0
+                lift.rolledAt = 0
+                lift.flick = Flick()
+                lift.flick.add(finger, at: CACurrentMediaTime())
                 collectDrop.hover = nil
+                collectDrop.taken = nil
                 collectHold = nil
             }
             withAnimation(reduceMotion ? CardSlide.reduced : .strongEaseOut(0.18)) { collectGone = true }
@@ -1367,10 +1376,28 @@ struct DeckView: View {
             withAnimation(reduceMotion ? CardSlide.reduced : CardSlide.peek) { follow.peek = 1 }
             collectHeld = chromeAway
             if collectWord == nil { collectWord = word }
+            lift.startAiming { [lift, drop = collectDrop, reduce = reduceMotion] now in
+                lift.aim(at: now, drop: drop, follow: follow, reduce: reduce)
+                return lift.lift?.goal == nil && lift.lift != nil
+            }
         case .moved(let finger):
             guard let state = lift.lift, state.goal == nil else { return }
+            let now = CACurrentMediaTime()
             lift.finger = finger
+            lift.flick.add(finger, at: now)
+            if lift.up {
+                if collectDrop.holds(finger) {
+                    lift.aim(at: now, drop: collectDrop, follow: follow, reduce: reduceMotion)
+                    touchPanel(state)
+                    return
+                }
+                lift.up = false
+                lift.catchUntil = now + 0.35
+                withAnimation(reduceMotion ? CardSlide.reduced : CardSlide.peek) { lift.s = 0 }
+            }
             let dy = finger.y - state.start.y
+            let pileAway = CardSlide.pull(dy, limit: state.size.height * 0.6) > DeckStack.fadeDistance
+            if lift.pileAway != pileAway { withTransaction(still) { lift.pileAway = pileAway } }
             if lift.broken, dy < CardSlide.dropAt {
                 lift.broken = false
                 withAnimation(reduceMotion ? CardSlide.reduced : CardSlide.catchUp) { lift.c = 0 }
@@ -1382,26 +1409,30 @@ struct DeckView: View {
                 withAnimation(reduceMotion ? CardSlide.reduced : CardSlide.catchUp) { lift.c = 1 }
                 withAnimation(reduceMotion ? CardSlide.reduced : CardSlide.peek) { follow.peek = 1 }
             }
-            let rise = lift.broken ? max(0, (dy - CardSlide.liftAt) / CardSlide.riseSpan) : 0
-            if CACurrentMediaTime() < lift.catchUntil, !reduceMotion {
+            var rise = lift.broken ? max(0, (dy - CardSlide.liftAt) / state.span) : 0
+            if lift.broken, reduceMotion || rise >= 1, collectDrop.holds(finger), finger.y > collectDrop.viewport.minY {
+                lift.up = true
+                rise = CardSlide.heldUp
+                withAnimation(reduceMotion ? CardSlide.reduced : CardSlide.peek) {
+                    follow.rise = rise
+                    lift.s = 1
+                }
+            } else if now < lift.catchUntil, !reduceMotion {
                 withAnimation(CardSlide.peek) { follow.rise = rise }
             } else {
                 withTransaction(still) { follow.rise = rise }
             }
-            let now = CACurrentMediaTime()
-            if rise <= CardSlide.rowsShowAt { lift.rowsSince = nil } else if lift.rowsSince == nil { lift.rowsSince = now }
-            let ready = lift.rowsSince.map { now - $0 >= CardSlide.rowsReady } ?? false
-            hover(at: finger, active: reduceMotion ? lift.broken : rise > CardSlide.rowsAt && ready,
-                  settled: reduceMotion || rise >= CardSlide.settled)
+            lift.rise = rise
+            lift.aim(at: now, drop: collectDrop, follow: follow, reduce: reduceMotion)
             touchPanel(state)
         case .ended(let finger, let velocity):
             guard let state = lift.lift, state.goal == nil else { return }
             lift.finger = finger
-            settleLift(state, at: finger, velocity: velocity)
+            settleLift(state, at: finger, velocity: velocity, flick: lift.flick.speed(at: CACurrentMediaTime()))
         case .cancelled:
             guard let state = lift.lift, state.goal == nil else { return }
             collectDrop.hover = nil
-            settleLift(state, at: lift.finger, velocity: .zero)
+            settleLift(state, at: lift.finger, velocity: .zero, flick: .zero)
         }
         #if DEBUG
         if CardSlide.log, case .moved = event {} else if CardSlide.log {
@@ -1423,23 +1454,65 @@ struct DeckView: View {
         }
     }
 
-    private func settleLift(_ state: CardLiftState, at finger: CGPoint, velocity: CGSize) {
+    private func settleLift(_ state: CardLiftState, at finger: CGPoint, velocity: CGSize, flick: CGSize) {
         let dy = finger.y - state.start.y
+        liftTracker.stopAiming()
         withAnimation(.strongEaseOut(0.18)) { collectGone = true }
-        if let row = collectDrop.hover {
-            dropLift(into: row)
-        } else if !LessonCards.contains(state.word) || dy <= CardSlide.armAt {
+        if let row = collectDrop.hover, !Flick.throwsBack(flick) {
+            takeLift(into: row)
+        } else if !LessonCards.contains(state.word) || dy <= CardSlide.armAt || Flick.throwsBack(flick) {
             let k = liftTracker.c + (1 - liftTracker.c) * CardSlide.pullSlope(dy, limit: state.size.height * 0.6)
             returnLift(velocity: CGSize(width: velocity.width * liftTracker.c, height: velocity.height * k))
         } else {
-            let riseSpeed = liftTracker.broken && !reduceMotion ? velocity.height / CardSlide.riseSpan : 0
+            let riseSpeed = liftTracker.broken && !reduceMotion ? velocity.height / state.span : 0
             collect.follow.open(riseSpeed: riseSpeed)
             lessonDid(.collect)
-            dropLift(into: nil)
+            dissolveLift()
         }
     }
 
-    private func dropLift(into row: PersistentIdentifier?) {
+    private func takeLift(into row: PersistentIdentifier) {
+        let tracker = liftTracker
+        let drop = collectDrop
+        guard let lift = tracker.lift else { return }
+        let id = lift.id
+        let collection = context.model(for: row) as? WordCollection
+        let already = lift.word.collections.contains { $0.persistentModelID == row }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            tracker.lift?.goal = LiftGoal(point: .zero, scale: 1, dissolves: true)
+        }
+        withAnimation(reduceMotion ? nil : CardSlide.take) {
+            drop.give = reduceMotion ? CardSlide.rowHeld : CardSlide.rowTaken
+            drop.taken = row
+            drop.hover = nil
+        }
+        if let collection, !already { lift.word.collections.append(collection) }
+        tracker.lands += 1
+        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .strongEaseOut(0.12)) { tracker.f = 1 }
+        #if DEBUG
+        if CardSlide.log { print("[slide] landed collection=\(collection?.name ?? "nil") already=\(already)") }
+        #endif
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(CardSlide.givesBack))
+            guard tracker.lift?.id == id else { return }
+            withAnimation(reduceMotion ? nil : CardSlide.giveBack) { drop.give = 1 }
+            try? await Task.sleep(for: .seconds(CardSlide.leaves - CardSlide.givesBack))
+            guard tracker.lift?.id == id else { return }
+            withAnimation(.drawerClose, completionCriteria: .removed) {
+                tracker.comeBack(pileAfter: CardSlide.pileAfter)
+                collectGone = false
+                collectHeld = nil
+                collectWord = nil
+            } completion: {
+                if tracker.lift == nil { drop.taken = nil }
+            }
+            if let collection { toaster.show(.pill(already ? "Already in" : "Added to", collection.name)) }
+        }
+    }
+
+    private func dissolveLift() {
         let tracker = liftTracker
         guard let lift = tracker.lift else { return }
         let id = lift.id
@@ -1449,30 +1522,13 @@ struct DeckView: View {
             tracker.lift?.goal = LiftGoal(point: .zero, scale: 1, dissolves: true)
             collectDrop.hover = nil
         }
-        let collection = row.flatMap { context.model(for: $0) as? WordCollection }
-        let already = row.map { r in lift.word.collections.contains { $0.persistentModelID == r } } ?? false
-        if let collection, !already { lift.word.collections.append(collection) }
-        if row != nil { tracker.lands += 1 }
         withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .strongEaseOut(0.12)) { tracker.f = 1 }
-        #if DEBUG
-        if CardSlide.log { print("[slide] landed collection=\(collection?.name ?? "nil") already=\(already)") }
-        #endif
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(150))
             guard tracker.lift?.id == id else { return }
-            if row != nil {
-                withAnimation(.drawerClose) {
-                    collectWord = nil
-                    collectHeld = nil
-                }
-            }
-            withTransaction(still) { collectGone = false }
             withAnimation(.strongEaseOut(0.25)) {
-                tracker.lift = nil
-                tracker.hidden = nil
-            }
-            if let collection {
-                toaster.show(.done(already ? "Already in" : "Added to", collection.name))
+                tracker.comeBack(pileAfter: CardSlide.pileAfter)
+                collectGone = false
             }
         }
     }
@@ -1491,6 +1547,7 @@ struct DeckView: View {
         let from = tracker.center
         let release = LiftRelease(velocity: velocity, from: from, to: goal.point)
         withAnimation(.drawerClose) {
+            tracker.showPile(after: reduceMotion ? 0 : CardSlide.pileHome)
             collectWord = nil
             collectHeld = nil
         }
@@ -1521,6 +1578,7 @@ struct DeckView: View {
         withTransaction(still) {
             tracker.lift = nil
             tracker.hidden = nil
+            tracker.pileAway = false
             collectGone = false
         }
     }
@@ -1534,20 +1592,6 @@ struct DeckView: View {
         guard now != follow.touched else { return }
         follow.touch(now, lean: reduceMotion ? 0 : CardSlide.lean)
         if now { lift.touches += 1 }
-    }
-
-    private func hover(at point: CGPoint, active: Bool, settled: Bool) {
-        let row = active ? collectDrop.target(at: point) : nil
-        if row != collectDrop.hover {
-            collectDrop.hover = row
-            withAnimation(.spring(duration: 0.25, bounce: 0)) { liftTracker.h = row == nil ? 0 : 1 }
-        }
-        if row == nil {
-            liftTracker.ticked = nil
-        } else if settled, liftTracker.ticked != row {
-            liftTracker.ticked = row
-            liftTracker.hovers += 1
-        }
     }
 
     private func collectPull(_ size: CGSize) -> CGFloat {
