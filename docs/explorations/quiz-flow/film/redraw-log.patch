@@ -1,0 +1,70 @@
+diff --git a/app/Vocab/HitchMonitor.swift b/app/Vocab/HitchMonitor.swift
+index f7ff6882..03125155 100644
+--- a/app/Vocab/HitchMonitor.swift
++++ b/app/Vocab/HitchMonitor.swift
+@@ -45,6 +45,7 @@ final class HitchMonitor: NSObject {
+             print(String(format: "FRAME t=%4.0fms cpu=%5.2fms gap=%5.2fms", (now - traceStart) * 1000, frame,
+                          (now - lastStamp) * 1000))
+         }
++        if LayerCensus.redraws, now < traceUntil { MainActor.assumeIsolated { LayerCensus.redrawn((now - traceStart) * 1000) } }
+         lastStamp = now
+         if windowStart == 0 { windowStart = now }
+         windowWorst = max(windowWorst, frame)
+@@ -77,6 +78,57 @@ final class HitchMonitor: NSObject {
+ import UIKit
+ 
+ enum LayerCensus {
++    @MainActor private static var seen: [ObjectIdentifier: UnsafeRawPointer] = [:]
++    static let redraws = ProcessInfo.processInfo.arguments.contains("-redrawLog")
++
++    @MainActor private static var hooked = false
++    @MainActor private static var draws: [String] = []
++
++    @MainActor private static func hook(_ cls: AnyClass) {
++        hooked = true
++        let sel = #selector(CALayer.draw(in:))
++        guard let m = class_getInstanceMethod(cls, sel) else { return }
++        typealias Fn = @convention(c) (AnyObject, Selector, CGContext) -> Void
++        let old = unsafeBitCast(method_getImplementation(m), to: Fn.self)
++        let new: @convention(block) (AnyObject, CGContext) -> Void = { me, ctx in
++            let a = CACurrentMediaTime()
++            old(me, sel, ctx)
++            let ms = (CACurrentMediaTime() - a) * 1000
++            let layer = me as! CALayer
++            let r = layer.bounds
++            let at = layer.convert(r, to: nil)
++            MainActor.assumeIsolated {
++                draws.append(String(format: "%.1fms %d,%d %dx%d ctx%dx%d", ms, Int(at.minX), Int(at.minY), Int(r.width), Int(r.height), ctx.width, ctx.height))
++            }
++        }
++        if !class_addMethod(cls, sel, imp_implementationWithBlock(new), method_getTypeEncoding(m)) {
++            method_setImplementation(m, imp_implementationWithBlock(new))
++        }
++    }
++
++    @MainActor static func redrawn(_ t: Double) {
++        guard let window = UIApplication.shared.connectedScenes
++            .compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return }
++        var out: [String] = []
++        func walk(_ layer: CALayer, _ path: String) {
++            let name = String(describing: type(of: layer))
++            if !hooked, name == "CGDrawingLayer" { hook(type(of: layer)) }
++            if let c = layer.contents as AnyObject? {
++                let now = UnsafeRawPointer(Unmanaged.passUnretained(c).toOpaque())
++                let id = ObjectIdentifier(layer)
++                if seen[id] != now {
++                    seen[id] = now
++                    let r = layer.convert(layer.bounds, to: window.layer)
++                    out.append("\(name) \(Int(r.minX)),\(Int(r.minY)) \(Int(r.width))x\(Int(r.height))")
++                }
++            }
++            layer.sublayers?.forEach { walk($0, name) }
++        }
++        walk(window.layer, "")
++        if !draws.isEmpty { print("DRAW \(Int(t)) " + draws.joined(separator: " | ")); draws = [] }
++        if !out.isEmpty { print("REDRAW \(Int(t)) " + out.joined(separator: " | ")); fflush(stdout) }
++    }
++
+     static func start() {
+         Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in
+             MainActor.assumeIsolated { dump() }

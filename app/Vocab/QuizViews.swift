@@ -24,7 +24,6 @@ struct QuizCard: View {
         }
         .padding(Self.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Theme.card, in: Theme.cardShape)
         .animation(reduceMotion ? nil : QuizMotion.move, value: question?.id)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)

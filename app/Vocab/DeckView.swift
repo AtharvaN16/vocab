@@ -170,8 +170,11 @@ struct DeckView: View {
     private var keyTarget: CGRect { IslandGeometry.current.closeFrame }
 
     private var words: [Word] {
-        let words = study?.queue ?? scopedWords.words(in: scope ?? .all, from: allWords, reuse: drag.movingNow)
-        return staying(words)
+        study.map { staying($0.queue) } ?? deckWords
+    }
+
+    private var deckWords: [Word] {
+        staying(scopedWords.words(in: scope ?? .all, from: allWords, reuse: drag.movingNow || study != nil))
     }
 
     private func staying(_ words: [Word]) -> [Word] {
@@ -503,7 +506,9 @@ struct DeckView: View {
     }
 
     private func stackLayer(words: [Word], i: Int) -> some View {
-        StackPage(zoom: stack, current: StackLead(scope), allWords: allWords, leaving: deleting, deck: words, index: i,
+        let own = study == nil ? words : deckWords
+        let at = min(study?.returnIndex ?? i, max(own.count - 1, 0))
+        return StackPage(zoom: stack, current: StackLead(scope), allWords: allWords, leaving: deleting, deck: own, index: at,
                   cardWidth: cardArea.width,
                   layers: stackHidden ? 0 : pileLayers(words), guide: guideShelved,
                   open: zoomIntoDeck,
@@ -512,7 +517,7 @@ struct DeckView: View {
                   described: { Task { await backfillDetails() } },
                   pinch: StackPinch(enabled: !stack.editing, began: { _ in stackPinchBegan() },
                                     changed: stack.change, ended: stackPinchEnded)) {
-            if words.isEmpty { emptyFace } else { face(words[i], flipped: flipped) }
+            if own.isEmpty { emptyFace } else { face(own[at], flipped: flipped, studying: false) }
         }
         .modifier(StackHaptics(zoom: stack))
     }
@@ -2134,16 +2139,17 @@ struct DeckView: View {
                     .transition(QuizSwap.page(delay: 0.04, reduce: reduceMotion))
             }
         }
+        .background { if !s.queue.isEmpty { Theme.cardShape.fill(Theme.card) } }
     }
 
     @ViewBuilder
-    private func face(_ word: Word, flipped: Bool) -> some View {
+    private func face(_ word: Word, flipped: Bool, studying: Bool = true) -> some View {
         if let lesson = LessonCards.gesture(for: word) {
             CardFace(title: lesson.title, definition: lesson.line, restingLight: true,
                      favorited: lessonHearts.contains(word.text),
                      heartHeld: heartHeld == word.persistentModelID,
                      heartArriving: heartArriving == word.persistentModelID)
-        } else if study != nil {
+        } else if studying, study != nil {
             StudyCard(word: word, flipped: flipped)
         } else {
             CardFace(word: word, heartHeld: heartHeld == word.persistentModelID,
