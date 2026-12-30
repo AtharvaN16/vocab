@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card opens into the word page, New beside Today</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { --fg: var(--foreground, #ededed); --dim: var(--muted-foreground, #9a9a9a); --line: rgba(127,127,127,.28); --phone: 200px; }
+:root.alone { color-scheme: dark; background: #111; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.alone body { padding: 24px; }
+[hidden] { display: none !important; }
+main { display: grid; gap: 22px; }
+.alone main { grid-template-columns: 252px 1fr; gap: 36px; align-items: start; }
+.panel { display: grid; gap: 22px; min-width: 0; align-content: start; }
+.alone .panel { position: sticky; top: 24px; }
+.list { display: grid; gap: 2px; }
+:root:not(.alone) .list { display: flex; flex-wrap: wrap; }
+.pick { display: flex; align-items: center; font: inherit; font-size: 16px; font-weight: 600; text-align: left; color: var(--dim); background: none; border: 0; border-radius: 12px; min-height: 40px; padding: 8px 12px; cursor: pointer; }
+.pick[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.2); }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.tg { font: inherit; font-size: 14px; font-weight: 500; color: var(--dim); background: none; border: 1px solid var(--line); border-radius: 999px; min-height: 36px; padding: 6px 13px; cursor: pointer; transition: transform .16s cubic-bezier(.23,1,.32,1); }
+.tg:active { transform: scale(.97); }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.2); }
+:is(.tg, .pick, #play, #range):focus-visible { outline: 2px solid #8f8f8f; outline-offset: 2px; }
+.lab { font-size: 13px; color: var(--dim); font-weight: 600; margin-bottom: 8px; }
+.scrub { display: grid; gap: 8px; }
+.scrub .lab { display: flex; justify-content: space-between; margin: 0; }
+#time { font-variant-numeric: tabular-nums; }
+.row { display: flex; align-items: center; gap: 10px; }
+#play { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; padding: 0; background: rgb(46,46,46); color: #e0e0e0; cursor: pointer; }
+#play svg { display: block; }
+.rail { position: relative; flex: 1; min-width: 0; padding-bottom: 14px; }
+.rail input { display: block; width: 100%; height: 44px; margin: 0; accent-color: #e0e0e0; cursor: pointer; }
+#marks { position: absolute; left: 8px; right: 8px; top: 36px; height: 16px; pointer-events: none; }
+#marks span { position: absolute; transform: translateX(-50%); font-size: 12px; line-height: 16px; color: var(--dim); white-space: nowrap; }
+.about { display: grid; gap: 10px; font-size: 15px; line-height: 1.45; }
+.about p { margin: 0; } .about ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; color: var(--dim); font-size: 14px; }
+.about b { color: var(--fg); font-weight: 600; }
+.stage { display: grid; grid-template-columns: repeat(var(--cols, 3), var(--phone)); gap: 18px 24px; justify-content: center; align-content: start; }
+figure { margin: 0; min-width: 0; }
+figcaption { height: 28px; text-align: center; }
+figcaption button { font: inherit; font-size: 15px; font-weight: 600; color: var(--dim); background: none; border: 0; padding: 0 10px; height: 26px; cursor: pointer; border-radius: 8px; }
+figcaption button:hover { color: var(--fg); }
+.pw { width: 100%; aspect-ratio: 375 / 812; position: relative; }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; transform-origin: 0 0; background: rgb(15,15,15); box-shadow: 0 0 0 1px #2a2a2a; touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.scr img { display: block; pointer-events: none; -webkit-user-drag: none; }
+.lay { position: absolute; left: 0; top: 0; width: 375px; height: 812px; pointer-events: none; }
+.lay > *, .scr > * { position: absolute; }
+.lay div > img { position: absolute; }
+.line { overflow: hidden; } .line img { position: absolute; }
+.word { left: 0; top: 0; width: 375px; height: 812px; overflow: visible; pointer-events: none; }
+.gl { left: 0; top: 0; width: 375px; height: 812px; pointer-events: none; }
+.veil { left: 24px; top: 220px; width: 327px; height: 470px; background: rgb(25,25,25); }
+.strip { left: 0; top: 0; width: 375px; height: 47px; mix-blend-mode: lighten; }
+.dot { left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.4); opacity: 0; pointer-events: none; }
+@media (max-width: 760px) { .alone main { grid-template-columns: 1fr; } .alone .panel { position: static; } .alone body { padding: 14px 12px; } .list { display: flex; flex-wrap: wrap; } }
+/* two clear areas: whole phones as large as the height allows, options and controls in the strip */
+html.strip main { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; } html.strip .stage { gap: 36px; } html.strip figure { display: grid; } html.strip figure[hidden] { display: none; } html.strip .about { order: 9; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="scrub">
+      <div class="lab"><span>Timeline</span><output id="time">0.00 s</output></div>
+      <div class="row"><button id="play" aria-label="Play"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor" aria-hidden="true"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" value="0" step="any" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div class="seg" role="group" aria-label="Speed" data-k="speed"><button class="tg" data-v="1">1×</button><button class="tg" data-v="0.25">¼×</button><button class="tg" data-v="0.1">⅒×</button></div>
+      <div class="seg" id="back" hidden><button class="tg" id="demo">Back to demo</button></div>
+    </div>
+    <div class="about"><p>The card you tap becomes the page. The word never leaves it.</p><ul><li><b>+</b> One edge moves. It pushes the deck’s keys out and uncovers the tabs.</li><li><b>+</b> Pull the page down and only the word and its meaning stay. Let go, and the card closes around them.</li><li><b>−</b> The definition still changes its line breaks on the way.</li></ul></div>
+    <div><button class="tg" id="moreBtn" aria-expanded="false" aria-controls="more">More</button>
+      <div id="more" hidden style="margin-top:16px;display:grid;gap:16px">
+        <div><div class="lab" id="l3">Show touches</div><div class="seg" role="group" aria-labelledby="l3" data-k="touch"><button class="tg" data-v="on">On</button><button class="tg" data-v="off">Off</button></div></div>
+        <div><div class="lab" id="l4">Reduce Motion</div><div class="seg" role="group" aria-labelledby="l4" data-k="calm"><button class="tg" data-v="off">Off</button><button class="tg" data-v="on">On</button></div></div>
+      </div></div>
+  </div>
+  <div class="stage" id="stage"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id), root = document.documentElement, url = new URLSearchParams(location.search), ready = [];
+const state = { speed: '1', touch: 'on', calm: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'on' : 'off' };
+const opt = { get calm() { return state.calm === 'on'; } };
+/*engine.js*/
+/*concepts.js*/
+/*panel.js*/
+</script>
+</body>
+</html>

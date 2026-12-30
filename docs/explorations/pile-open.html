@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page: a card out of the pile and back</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0c0c0c; } html { background: #0c0c0c; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 264px auto auto; gap: 36px; justify-content: center; align-items: center; padding: 20px 24px; }
+/*alone*/main { min-height: 100vh; }/*end*/
+.inline main { padding: 8px 6px; }
+.panel { display: grid; gap: 24px; min-width: 0; align-content: center; }
+button { font: inherit; border: 0; cursor: pointer; } button:focus-visible, input:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 3px; }
+.scrub { display: grid; gap: 8px; } .row { display: flex; align-items: center; gap: 12px; }
+#play { width: 44px; height: 44px; flex: none; padding: 0; border-radius: 50%; background: var(--secondary); color: var(--foreground); }
+.rail { position: relative; flex: 1; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--foreground); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; } #marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--muted-foreground); }
+#now { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.seg { display: flex; gap: 6px; } .seg button { background: var(--secondary); color: var(--foreground); flex: 1; font-size: 14px; font-weight: 600; height: 40px; border-radius: 20px; white-space: nowrap; padding: 0 10px; } .seg button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+#note { font-size: 15px; line-height: 21px; min-height: 366px; } #note h1 { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -.3px; margin: 0 0 8px; } #note p { margin: 0 0 14px; text-wrap: pretty; } #note h2 { font-size: 13px; line-height: 18px; font-weight: 600; margin: 0; color: var(--muted-foreground); } #note .t { color: var(--muted-foreground); font-size: 13px; font-variant-numeric: tabular-nums; margin: 0; }
+.plain { font-size: 14px; color: var(--muted-foreground); background: none; padding: 12px 0; } [hidden] { display: none !important; }
+.pw { position: relative; width: calc(375px * var(--k, 1)); height: calc(812px * var(--k, 1)); }
+.grid { display: grid; grid-template-columns: repeat(var(--cols, 5), auto); gap: 14px; justify-content: start; }
+.pick { padding: 0; background: none; color: var(--muted-foreground); display: grid; gap: 5px; justify-items: center; font-size: 13px; font-weight: 600; line-height: 18px; }
+.pick .sm { position: relative; display: block; overflow: hidden; width: calc(375px * var(--s, .4)); height: calc(610px * var(--s, .4)); border-radius: 12px; isolation: isolate; contain: strict; background: #191919; }
+.pick[aria-pressed="true"] { color: var(--foreground); } .pick[aria-pressed="true"] .sm { outline: 2px solid var(--foreground); outline-offset: 2px; }
+@media (max-width: 1119px) { main { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "panel phone" "grid grid"; gap: 24px 32px; justify-content: stretch; min-height: 0; } .panel { grid-area: panel; } .pw { grid-area: phone; } .grid { grid-area: grid; justify-content: space-between; } }
+@media (max-width: 639px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "phone" "grid" "panel"; justify-items: center; } .panel { width: 100%; } .grid { width: 100%; } }
+
+.pw { --tile: #333; --ink: #e0e0e0; --ink3: #8f8f8f; border-radius: calc(46px * var(--k, 1)); overflow: hidden; isolation: isolate; background: #191919; box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; touch-action: none; color: var(--ink); cursor: default; }
+.a { position: absolute; left: 0; top: 0; } canvas { display: block; } .wait canvas { opacity: .001; } .top { width: 375px; height: 214px; transform-origin: 0 0; transform: scale(var(--k, 1)); pointer-events: none; }
+.status { width: 375px; height: 44px; background: center / 100% no-repeat; opacity: .92; } .g { display: block; background: currentColor; -webkit-mask: var(--m) center / 100% no-repeat; mask: var(--m) center / 100% no-repeat; }
+.key { position: absolute; top: 52px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--tile); }
+.word { font-size: 40px; font-weight: 800; letter-spacing: -1px; line-height: 48px; white-space: nowrap; display: flex; gap: 12px; } .word .g { color: var(--ink3); margin-top: 4px; }
+/* two clear areas: small ones, big phone, words; the options and controls in the strip */
+html.strip #note { min-height: 0; align-self: start; padding-top: 12px; } html.strip #note h1 { font-size: 20px; line-height: 24px; } html.strip .grid { gap: 12px 18px; justify-content: center; }
+</style>
+</head>
+<body>
+<main class="wait">
+  <div class="panel">
+    <div class="scrub">
+      <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div id="now"><span id="at"></span><output id="time"></output></div>
+      <div class="seg" data-k="speed"></div>
+    </div>
+    <div id="note" aria-live="polite"></div>
+    <div><button class="plain" id="moreBtn" aria-expanded="false">More</button><div id="more" hidden><div class="seg" data-k="calm"></div></div></div>
+  </div>
+  <div class="pw" id="live"><div id="stage"></div><div class="a top" id="top"></div></div>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+window.clearArea?.place('live', 'grid', 'note');
+const IMG = {"s-ask": "data:image/webp;base64,UklGRsABAABXRUJQVlA4TLMBAAAvj8AjECcx//M//wojSTJTh7fNABwhwUAQPBgEhIGCxAajg4D4KJBgIBw0NBgTEh4OAQEMhAACgiTJpq37bF4bp/e/yGdNve8f0X9HbiQpUsTA8t4asuoFHo7//vN1RL9Pw3JJw25HQxTRUJYwjJ0bs7CRNixkUobCqJGaEQlbHdySkB/JQVjoxAUH8SkxBtP2lHZKQagzQwjm3TndnIFUF0wRWOmiKwCG1WWqoX0CXTEwz9pdw62NM6l11XpimkGhGywGhuklusmkZxdfN+qbZa+b3ds9UY6er7v0e/b+KNGdJtb+Z1Lobgtb49+61gOsDc0Qw8DpIbrAyqS+qvQwKxPLnnmqh5q+/Ep1GnZ6sF04e+n9XdzqCbbxq+4HR9tcTzPfvl6mMN5kjZ5qk21eJ5fqL3dR6fQCujLaLfs8oDyB+QjMD8GMw1OaeYpmHsdZ59CsA3HWyTj7CJx9Fs0+FGefjpNj8OQ8ODkYTk6Ik6Pi5Mw8OTxOnQKnjsNT58KpA/LUSXHqyDx1dpw+BJ4+DZ4+Fpw+H54+qI9Nn5hXlh+dPsPd7qPTp9rvezj++8+XER4A", "s-edit": "data:image/webp;base64,UklGRpoBAABXRUJQVlA4TI4BAAAvj8AjEKcx//M//4zbNnIcXdmb8919LxAOABBAxIcII8MwABCEFx0JHRkPMgCoAAPAyNgAxg8AIgRQYBgTIAIIIEEAENxIUiTlMjMzM+/2/z+3cN0lZR7fRfTfkSRJTtNdBciMuCHMDyCn//7nh3YSxXK5nIvISGzoHnprikjj6p57qAhIZOled8zvyr3ViQDfhl4fyPWDWl+I9YfWbbs+OvgxJnUaB1De+VGh9JTBvSU/DpQTGyCEJuOvbRDELUK4o1MmjBzjXqfJIMqUx7tJEGWqw68NZaZ/AyOKROdZViR4zrOsGPKcZ1lxjdGcZ5nRoDnPCqZ8eMyS5jzLgNFDVhEWLahzaUKbShPiWxk6N80AmalzaxU6d9psTkRa9RtGzNTYUmNejdGjGNFVI/ZqTKkRPTVir8aYGpFWI2pqxECNWKgRZzXG1Ii0GlFTIwZqxEKNOFuoY3IewT06JtugbM0/xwI40/HNvhcFaaqe76SYn+lfXue86NfSMXA3e/GdZd6sdu6zcvrvf36ABw==", "s-save": "data:image/webp;base64,UklGRgYBAABXRUJQVlA4TPkAAAAvj8AjEFU4kiS3bfz/T7dzQBE+JRCIcKpt25r8c5esfTj0NfwM3BrJJY7+Rw7A+/o6lba+M/gz+k1A/f3/RRHNUrV3ePJuFjodvocXePEefiY4dxDSvdIw9QNBa5Iw68CTAsk/0lQGIhBalIAKCL7XJ4kmWR8IvzxKPMrq5OPJr84gXq3OMd6szine/P33Mcp6vxdSXlXPGwEf0FX4XUCU6uYgb4Fb3T35eanVg9srOTG+Hh5xZv569dSetDyZ9eTdSVnXC3ci5rekvHppz629OqL/NfiAXg5fm726Evh2N6JUAQfp7i2o9WN0hNoHFFRbqNMH9Pf/F0QA", "s-speaker": "data:image/webp;base64,UklGRqQDAABXRUJQVlA4TJgDAAAvj8AjEHVQcCPJkSTN/z/NE+PRO5lRp0WsCEyEBAAAy0aq27Nt27Zt623btm37z7Zt27ZtNBMw//v/L+hMRWqzqMIncr8Z8EkB3rXk6G8Emvo3c/5N8MPSFvVj+g0g0PqWWT2fw7a27uzjubyven8CVprIvsAe78s+fBw5SVbXmgRsTUF9Bs4jqAf4tRp8LcGF7gXi933hHWGUtDfoDsu8nx/ygRsg1pM6aDd4VAFXjJy0DjdDRMteYkfBJM5WyOgFbsFoNK23nVAzClwzDhVskOyDoem9CKYprXttsLW4Nw3HggFoE7ysAifhss8tnt9fGBlpObQAtt/mnuS09d01QPMF6ugk/AYELUHuilCqrKoH+OBXBKD31xYp10Zesob7PGZa9/RXDO/7Ul+wJ62Tp2H3Fb13Yf4My6GG1VJSc5rYvfAFEps1wUrjX/rEdRa7vW6+pXW4xiYtp6MQWhpwtGAcSwlqMLl7FD+gAexm0vIrjeAk4yi3OxiXC4JrTiZzkJMEt4DRUDIDLzFIS+UkFS2Mg2lZl1DWkv0nme0BZTF5UxrlyZeTtocRn/TWvEsSnsehtHhKjiZFz0OsQLUkIGl9ntGf2JfYJRMPpCzZXaKTbIKfR3xypUQ6LY7n8TV5V8JZIPU87iWRJYitROd5PE/+lFCbqT6P/8njEsECoeeRlZwsUS6gnkdT4ltimizN48AtJCYlHkn/87DYTLpkb1LzPJ4mGxhLriZZz6M5yZ2ymCT8JCM9kN/sdM1wcu8k+T0ILpAqEd3M6STfW6BuK2mYMp+ExnWSSy1I2uxezfOkbU5m2QGNLdKpKUp+HTVSGvCuIHPKBG0mB88iZ+06lOlkk1rN+c1fzxr3ryOy2Zepa0zmoYeNIOOXQawE8/hqtDf7Pcfj8tPCVSMvuDx1bwvMz5sBE2HjuCeeVv00dxRBve+IR9WQJpNO8A1fkJLhk4ac/+bWoIfQN6juDJBdnR5J6TlpBoV7XsVhKtkk3MQQ1nLUF/Rss+RpE4/qm0hYLfDuY7ArvEjwZu2IRgaT9GvIogtcplWkmFs82CztDWoW5s8dYAPJBsVuBuL9FWM6eTMNe3iFqmASZ0fj8g3OB/vfoJ4dtXXefP0V2unp2g4b50HZ+6zAG7bTN0+rr3jzcf2ztfiCo883jM3WGP0GGJoGKqpgvwUGp6hkjer8RnTAwjvqab1BvxkRdJ303VVOn/O///+6Dg==", "s-x": "data:image/webp;base64,UklGRqIBAABXRUJQVlA4TJYBAAAvj8AjEAUkt20ESfX/T/PS05UE8dx2JwKqbW3LlG/cXaO7u0/TqGhzEo1EdIcLmIxLdXfuQKM79PkfSI4kKZKi3IYXTvyDQ77O+fm/v+fD5FCTIRsbtpiIIMXyoenyDQBgiWbmc9TkEQD8GsBZzSY8jy/JgRE7gOfxSLt4OuHz+JfscwGfR33vMHzBa3NAg2/t2ADeGwNgYu1U4NYYMLN20nBtCphbOxLUvSGgb+8LLcC9GW6x9o7aZ6EJoLT5C7G4v0IDjB5ySFgT4moycsghgXVF1hNaR2x1wVUlp1gTHZSkNSCvtsSaMmtJrSG3suRqoo98YY6yEbsozL9kNOcApbIVS1YuV6NUrTI1S9QunX1/hbIZrv0Kn+2QWtGqBasXq1OoXpGSI6pJDt1RyUDMi6e/ZCIbe4ftv2Im6bXjqRjK3Nppus3Q3K9fZtZO4m4sk2tHqHEzl7a9L1S/mMsN2t6Reno1F0pq8xdiOluPedc+8jkyWkU9bm//zilr0IJ5HWP/zJc0a9qkdrRDvs75+b9/L3YI", "status": "data:image/webp;base64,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"}, LATIN = "<g transform=\"scale(.05078125)\"><path fill=\"#f0bd45\" d=\"M0 0h256l51.7 254.7L256 512H0z\"/><path fill=\"#dadada\" d=\"M256 0h256v512H256z\"/><path fill=\"#7d7d7d\" d=\"m354 222.8 48.1 63.6A33.4 33.4 0 1 0 420 273l-75-99.2-17.7 13.4-26.7 20.2 26.9 35.5 26.6-20.1zm69.3 73.1a11.1 11.1 0 1 1 13.4 17.8 11.1 11.1 0 0 1-13.4-17.8z\"/><path fill=\"#f0bd45\" d=\"m436.6 242.9 26.8-35.5-26.6-20.2-17.8-13.4-75 99.2a33.4 33.4 0 1 0 17.8 13.4l48-63.6 26.8 20zm-93.8 68.6a11.1 11.1 0 1 1-17.8-13.4 11.1 11.1 0 0 1 17.8 13.4z\"/></g>";
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, sm = x => x * x * (3 - 2 * x), win = (x, a, b) => cl((x - a) / (b - a));
+const bez = (a, b, c, d) => { const f = (p, r, t) => 3 * (1 - t) * (1 - t) * t * p + 3 * (1 - t) * t * t * r + t * t * t; return x => { x = cl(x); if (x === 0 || x === 1) return x; let lo = 0, hi = 1; for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; f(a, c, m) < x ? lo = m : hi = m; } return f(b, d, (lo + hi) / 2); }; };
+const OUT = bez(.23, 1, .32, 1), IO = bez(.65, 0, .35, 1), FALL = bez(.36, 0, .85, .6), RISE = bez(.1, .45, .5, 1), LIN = x => cl(x);
+
+/* One value over time. Any moment can be rebuilt, so the timeline runs both ways and a new tap starts from where things are. */
+class Track {
+  constructor(x) { this.x0 = x; this.ev = []; }
+  state(t) { let x = this.x0, v = 0, on = null; for (const e of this.ev) { if (e.t > t) break; [x, v] = step(on, x, v, e.t); on = e; if (e.k === 'x') { x = e.x; v = 0; } else if (e.v) v = e.v; } return step(on, x, v, t); }
+  at(t) { return this.ev.length ? this.state(t)[0] : this.x0; }
+  goal(t) { let g = this.x0; for (const e of this.ev) { if (e.t > t) break; g = e.k === 'x' ? e.x : e.to; } return g; }
+  add(e) { this.ev = this.ev.filter(o => o.t < e.t); this.ev.push(e); }
+  go(t, to, r = .42, d = 1, v = 0) { this.add({ t, k: 's', to, r, d, v }); }
+  tween(t, to, r, f = OUT) { this.add({ t, k: 'e', to, r, f }); }
+  set(t, x) { this.add({ t, k: 'x', x }); }
+  cut(t) { this.ev = this.ev.filter(e => e.t <= t); }
+}
+function step(e, x, v, t) {
+  if (!e || e.k === 'x') return [x, 0]; const d = t - e.t; if (d <= 0) return [x, v];
+  if (e.k === 'e') { const f = u => mix(x, e.to, e.f(u / e.r)), h = .002; return [f(d), d >= e.r ? 0 : (f(d + h) - f(d)) / h]; }
+  const w = 2 * Math.PI / e.r, a = x - e.to; if (e.d >= 1) { const b = v + w * a, f = Math.exp(-w * d); return [e.to + (a + b * d) * f, (b - w * (a + b * d)) * f]; }
+  const z = e.d, o = w * Math.sqrt(1 - z * z), f = Math.exp(-z * w * d), c = Math.cos(o * d), s = Math.sin(o * d); return [e.to + f * (a * c + (v + z * w * a) / o * s), f * (v * c - (z * w * v + w * w * a) / o * s)];
+}
+
+const el = (cls, style = '', html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.style.cssText = style; e.innerHTML = html; return e; };
+const grey = v => { v = Math.round(v); return `rgb(${v},${v},${v})`; }, sym = (n, s) => `<i class="g" style="width:${s}px;height:${s}px;--m:url(${IMG[n]})"></i>`, bold = s => s.replace(/\*(.+?)\*/g, '<b>$1</b>');
+const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7.2 12h9.6M12 7.2v9.6"/></svg>';
+const chips = rows => `<div class="chips">${rows.map(w => w[0] === '*' ? `<div class="chip">${w.slice(1)}</div>` : `<div class="chip new">${PLUS}${w}</div>`).join('')}</div>`, says = l => l.map(x => `<div class="say i">${bold(x)}</div>`).join('');
+const LIST = [
+  ['', '<div class="def">Cheerfully hopeful, even when things look bad.</div>', says(['She stayed *sanguine* all through the trial.', 'He took a *sanguine* view of his debts.'])],
+  ['', '<div class="def">Of a deep blood red.</div>', says(['A *sanguine* light filled the hall at dusk.', 'The flag was a *sanguine* red, stitched with gold.'])],
+  ['', '<div class="def">Flushed with health; ruddy.</div>', says(['His *sanguine* face shone in the cold.'])],
+  ['Synonyms', chips(['*Hopeful', 'Buoyant', 'Optimistic', 'Assured', '*Ruddy', 'Florid', 'Rosy', '*Confident']), ''],
+  ['Antonyms', chips(['Despondent', '*Gloomy', 'Pallid', 'Wan']), ''],
+  ['', `<div class="org">From <span class="root"><svg viewBox="0 0 26 26" aria-hidden="true">${LATIN}</svg><b>Latin</b></span> sanguis, blood, which was once thought to make people cheerful.</div>`, `<div class="say" style="margin-bottom:12px">Same root</div>${chips(['*Sangfroid', 'Sangria', 'Consanguinity'])}`],
+];
+
+const SW = 244, SH = SW * 470 / 327, OW = 327, OH = 470, OX = 187.5, OY = 476, LEANS = [-3, 2.5, -2.5, 3, -3.5, 2.5];
+/* the numbers of one card: middle, size, lean, how open its text is, shade, blur, how much there is of it, how far it is over the others, page, words */
+const REST = { x: 0, y: 0, w: SW, h: SH, l: 0, o: 0, sh: 0, bl: 0, a: 1, up: 0, pg: 0, wd: 0, pr: 0, tx: 1 }, KEYS = Object.keys(REST);
+
+class Phone {
+  constructor(host, c, big = 0) {
+    host.innerHTML = ''; this.c = c; this.C = CON[c]; this.S = host; this.easel = new Easel(host, big); this.N = LIST.length; this.reset();
+  }
+  reset() {
+    const T = x => new Track(x); this.past = [{ t: -1, open: this.C.first ?? -1, order: LIST.map((_, n) => n), side: LIST.map((_, n) => n % 2), lean: [...LEANS] }]; this.s = T(0); this.pull = T(0); this.fx = T(187); this.fy = T(420); this.fo = T(0); this.z = LIST.map((_, n) => T(2 * n + 2));
+    this.p = LIST.map((_, n) => Object.fromEntries(KEYS.map(k => [k, T({ ...REST, ...this.home(n, this.past[0]) }[k])])));
+  }
+  was(t) { let w = this.past[0]; for (const x of this.past) if (x.t <= t) w = x; return w; }
+  isOpen(t) { return this.was(t).open >= 0; }
+  need(n) { return Math.max(104, PARTS[n].head + PARTS[n].top.h * SW / OW + 22); }
+  /* where a card lies when it is in the pile */
+  home(n, w) { if (this.C.home) return this.C.home(this, n, w); let top = 200; for (const k of w.order) { if (k === n) break; if (!(w.gone === k)) top += this.need(k); } return { x: w.side[n] ? 229 : 146, y: top + SH / 2, l: w.lean[n], w: SW, h: SH, o: 0 }; }
+  max(t) { const w = this.was(t); return this.C.home ? 0 : Math.max(0, this.home(w.order.at(-1), w).y + SH / 2 - 734); }
+  all() { return [this.s, this.pull, this.fx, this.fy, this.fo, ...this.z, ...this.p.flatMap(o => Object.values(o))]; }
+  cut(t) { this.all().forEach(x => x.cut(t)); this.past = this.past.filter(w => w.t <= t); }
+  mv(n, t, to, r, d = 1, push = 0) { for (const k in to) this.p[n][k].go(t, to[k], r, d, push ? push * (to[k] - this.p[n][k].at(t)) : 0); }
+  tw(n, t, to, r, f) { for (const k in to) this.p[n][k].tween(t, to[k], r, f); }
+  /* i = the card to open, -1 = put it back */
+  act(t, i) {
+    [...this.z, ...this.p.flatMap(o => Object.values(o))].forEach(x => x.cut(t)); const w = this.was(t), S = this.s.at(t), now = { ...w, t, open: i, from: w.open }; this.s.set(t, S); delete now.gone; this.past = this.past.filter(x => x.t < t); this.past.push(now); if (w.open >= 0) this.pull.go(t, 0, .34);
+    const lead = i >= 0 ? i : w.open, others = LIST.map((_, n) => n).filter(n => n !== lead); this.C.move(this, { t, i: lead, open: i >= 0, w: now, was: w, S, others, over: others.filter(n => n > lead), under: others.filter(n => n < lead), home: n => this.home(n, now), OPEN: { x: OX, y: OY + S, w: OW, h: OH, l: 0, o: 1 } });
+  }
+  draw(t, calm) {
+    const w = this.was(t), S = this.s.at(t), pull = this.pull.at(t), hint = (this.C.hint ?? .15) * cl(pull / 110), pose = this.p.map(o => Object.fromEntries(KEYS.map(k => [k, o[k].at(t)]))), busy = pose.map(P => P.up > .001);
+    pose.forEach((P, n) => {
+      if (hint > .001) { const H = this.home(n, w); for (const k of ['x', 'y', 'w', 'h', 'l', 'sh', 'bl']) P[k] = mix(P[k], H[k] ?? 0, hint); if (P.pg > .001) P.pg = mix(P.pg, 0, hint); } P.y -= S; if (pull && (w.open === n || w.from === n)) P.y += pull;
+    });
+    if (calm) return this.calm(t, w, S, pull);
+    this.C.look?.(this, pose, w); const all = [];
+    pose.forEach((P, n) => {
+      const z = this.z[n].at(t), up = P.up, add = (z, P, o = {}) => all.push([z, n, P, o]);
+      if (P.wd > .001) { const H = { ...REST, ...this.home(n, w), pr: P.pr }; H.y -= S; add(z, H, { text: 0, alpha: 1 - sm(win(P.wd, 0, .32)) }); add(100, P, { plate: sm(win(P.wd, .42, 1)) }); return; }
+      if (up <= .996 && !(this.C.fade && up > .24)) add(z, P); if (!busy[n]) return;
+      if (this.C.fade) add(100, P, { alpha: sm(win(up, 0, .24)) }); else add(100, P, { line: up > .996 ? undefined : mix(this.shown(n, w) * P.h / SH, P.h + 40, up) });
+    });
+    this.paint(all, this.C.foot ? 1 - Math.max(0, ...pose.map(P => cl(P.o))) : 1, t);
+  }
+  paint(all, foot, t) { const E = this.easel; E.clean(); all.sort((a, b) => a[0] - b[0]).forEach(([, n, P, o]) => E.card(n, P, o)); E.edges(foot, this.fx.at(t), this.fy.at(t), cl(this.fo.at(t))); }
+  /* the card under a finger */
+  hit(t, x, y) { const S = this.s.at(t), z = n => this.p[n].up.at(t) > .5 ? 100 : this.z[n].at(t); return LIST.map((_, n) => n).sort((a, b) => z(b) - z(a)).find(n => { const o = this.p[n], v = k => o[k].at(t), a = -v('l') * Math.PI / 180, X = x - v('x'), Y = y - v('y') + S - this.pull.at(t) * (this.was(t).open === n ? 1 : 0); return v('a') > .3 && Math.abs(X * Math.cos(a) - Y * Math.sin(a)) < v('w') / 2 && Math.abs(X * Math.sin(a) + Y * Math.cos(a)) < v('h') / 2; }) ?? -1; }
+  /* how much of a card the next one leaves free */
+  shown(n, w) { const k = w.order.indexOf(n); return k < 0 || k === w.order.length - 1 ? SH : this.need(n); }
+  calm(t, w, S, pull) { const e = win(t - w.t, 0, .2), p = w.t < 0 ? 0 : w.open >= 0 ? e : 1 - e, i = w.open >= 0 ? w.open : w.from, all = LIST.map((_, n) => { const P = { ...REST, ...this.home(n, w) }; P.y -= S; if (!this.C.home) P.sh = .8 * p; return [2 * n + 2, n, P, {}]; }); if (i >= 0 && !this.C.home && p > .004) all.push([100, i, { ...REST, x: OX, y: OY + pull, w: OW, h: OH, o: 1 }, { alpha: p }]); this.paint(all, 1, t); }
+  touch(t, x, y) { this.fx.set(t - .14, x); this.fy.set(t - .14, y); this.fo.tween(t - .14, 1, .12); this.fo.tween(t + .05, 0, .18); }
+  tap(t, n) { const P = this.p[n], y = P.y.at(t) - this.s.at(t); this.touch(t, P.x.at(t), y - SH / 2 + 46); P.pr.tween(t - .06, 1, .12); P.pr.tween(t + .04, 0, .25); this.act(t, n); }
+  drop(t) { const d = .26, m = 20; this.fx.set(t - .14, 187); this.fy.set(t - .14, 330); this.fo.tween(t - .14, 1, .12); for (let i = 1; i <= m; i++) { const y = 135 * (i / m) ** 1.4; this.fy.set(t + d * i / m, 330 + y); this.pull.set(t + d * i / m, y); } this.fo.tween(t + d, 0, .18); this.act(t + d + .001, -1); }
+  scene() {
+    this.reset(); const one = this.C.home, M = [[.7, 'Tap a card'], [2.2, one ? 'Tap the first card' : 'Pull down'], [3.9, 'Tap Synonyms'], [5.4, one ? 'Tap the first card' : 'Tap ✕']]; this.tap(.7, 1); if (one) this.tap(2.2, 0); else this.drop(2.2); this.tap(3.9, 3); if (one) this.tap(5.4, 0); else { this.touch(5.4, 42, 74); this.act(5.4, -1); } this.len = 7.2; this.C.again?.(this, 6.5); return M;
+  }
+  /* how long the card itself takes, and how long until everything is still */
+  time(t) { const w = this.was(t), i = w.open >= 0 ? w.open : w.from, last = n => { let L = 0; const P = this.p[n], G = ['x', 'y', 'w', 'a'].map(k => [k, P[k].at(t + 1.4), k === 'a' ? .04 : 2]); for (let s = 0; s < 1.3; s += .01) { const a = P.a.at(t + s), y = P.y.at(t + s); if (n !== i && (a < .03 || y > 1000)) continue; if (G.some(([k, g, e]) => Math.abs(P[k].at(t + s) - g) > e)) L = s + .01; } return L; }; return [last(i), Math.max(...LIST.map((_, n) => last(n)))]; }
+}
+
+/* The cards are painted once as pictures, sharp and in a few steps of blur. A frame only places and blends these pictures, so nothing can snap when a blur ends. */
+const INKCSS = `.ink { --tile: #333; --ink: #e0e0e0; --ink2: #bdbdbd; --ink3: #8f8f8f; color: var(--ink2); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; } .ink * { box-sizing: border-box; } .part { width: 291px; } .part.nm { font-size: 17px; font-weight: 600; letter-spacing: -.2px; line-height: 22px; color: var(--ink); }
+.def { width: 256px; font-size: 28px; font-weight: 600; letter-spacing: -.3px; line-height: 36px; text-wrap: pretty; } .org { width: 279px; font-size: 22px; font-weight: 600; letter-spacing: -.3px; line-height: 32px; text-wrap: pretty; }
+.say { font-size: 18px; font-weight: 500; letter-spacing: -.3px; line-height: 22px; color: var(--ink3); max-width: 262px; } .say.i { font-style: italic; } .say.i + .say.i { margin-top: 18px; } .say b { font-weight: inherit; color: var(--ink); }
+.root { display: inline-flex; align-items: center; gap: 5px; height: 26px; margin: -3px 0; padding: 0 8px 0 3px; border-radius: 13px; background: var(--tile); color: var(--ink); white-space: nowrap; font-size: 19px; vertical-align: baseline; } .root b { font-weight: inherit; line-height: 26px; } .root svg { width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 1.3px #fff; transform: scale(.9); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; width: 291px; } .chip { position: relative; height: 40px; border-radius: 13px; font-size: 15px; font-weight: 600; line-height: 40px; white-space: nowrap; padding: 0 12px; background: var(--tile); color: var(--ink); } .chip.new { padding-left: 31px; color: var(--ink3); } .chip svg { position: absolute; left: 6px; top: 8px; width: 24px; height: 24px; }`;
+const PAD = 6, ROOM = 56, SOFT = [0, 1, 2, 4, 8, 16], FSOFT = [0, 2, 4, 8], PAGE = '#191919', leaf = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; return [c, g]; };
+let PARTS = [];
+async function readParts() {
+  document.head.append(el('', '', INKCSS, 'style')); const box = el('ink', 'position:absolute;left:-9999px;top:0;visibility:hidden'); document.body.append(box);
+  const part = async (html, cls = '') => { if (!html) return null; const e = el('part ' + cls, '', html); box.append(e); const h = e.offsetHeight, W = 291 + 2 * PAD, H = h + 2 * PAD, svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="${W}" height="${H}"><div xmlns="http://www.w3.org/1999/xhtml" class="ink" style="padding:${PAD}px"><style>${INKCSS}</style>${new XMLSerializer().serializeToString(e)}</div></foreignObject></svg>`, i = new Image(); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await i.decode(); return { i, W, H, h }; };
+  PARTS = await Promise.all(LIST.map(async ([title, top, foot], n) => ({ title, top: await part(top), foot: await part(foot), nm: await part(title, 'nm'), head: title ? 49 : 23, last: n === LIST.length - 1 }))); box.remove();
+}
+/* one set of pictures for one size on the screen */
+function pictures(S) {
+  const flat = p => { if (!p) return null; const [c, g] = leaf(p.W * S, p.H * S); g.drawImage(p.i, 0, 0, p.W * S, p.H * S); return { c, W: p.W, H: p.H }; }, blur = (pic, r) => { if (!r) return pic; const m = 3 * r, [c, g] = leaf((pic.W + 2 * m) * S, (pic.H + 2 * m) * S); g.filter = `blur(${r * S}px)`; g.drawImage(pic.c, m * S, m * S); return { c, W: pic.W + 2 * m, H: pic.H + 2 * m, m }; };
+  const shadow = (y, r) => { const [c, g] = leaf((OW + 2 * ROOM) * S, (OH + 2 * ROOM) * S); g.scale(S, S); g.fillStyle = '#000'; const far = 2000; g.shadowOffsetX = far * S; for (const [dy, b, a] of [[1, 2, .35], [y, r, .5]]) { g.shadowColor = `rgba(0,0,0,${a})`; g.shadowBlur = b * S; g.shadowOffsetY = dy * S; g.beginPath(); g.roundRect(ROOM - far, ROOM, OW, OH, 28); g.fill(); } return c; };
+  const set = { S, low: shadow(8, 27), high: shadow(14, 40), cards: [] };
+  set.cards = PARTS.map(p => { const card = { ...p, top: flat(p.top), nm: flat(p.nm), foot: null, feet: null, soft: [null] }; if (p.foot) { const f = flat(p.foot); card.feet = FSOFT.map(r => blur(f, r)); } const [c, g] = leaf((SW + 2 * ROOM) * S, (SH + 2 * ROOM) * S); g.setTransform(S, 0, 0, S, ROOM * S, ROOM * S); sharp(g, set, card, { ...REST, w: SW, h: SH }, 1, 1); SOFT.slice(1).forEach(r => { const [d, q] = leaf(c.width, c.height); q.filter = `blur(${r * S}px)`; q.drawImage(c, 0, 0); card.soft.push(d); }); return card; }); return set;
+}
+const put = (g, p, x, y, k) => g.drawImage(p.c, x - ((p.m ?? 0) + PAD) * k, y - ((p.m ?? 0) + PAD) * k, p.W * k, p.H * k);
+/* a card with sharp edges, drawn from its own top left corner */
+function sharp(g, set, c, P, plate, text) {
+  const A = g.globalAlpha, o = cl(P.o), pg = cl(P.pg), k0 = P.w / OW, kh = P.h / OH, k = mix(k0, 32 / 28, pg), left = mix(24 * k0, 44, pg), top = mix(mix(c.head, c.title ? 64 : 28, o), c.title ? 262 : 226, pg);
+  if (plate > .004) { const cast = (s, a) => { if (a > .004) { g.globalAlpha = A * a; g.drawImage(s, -ROOM * k0, -ROOM * kh, P.w + 2 * ROOM * k0, P.h + 2 * ROOM * kh); } }; cast(set.low, plate * (1 - o)); cast(set.high, plate * o); g.globalAlpha = A * plate; g.fillStyle = grey(mix(38, 25, pg)); g.beginPath(); g.roundRect(0, 0, P.w, P.h, mix(mix(22, 28, o), 0, pg)); g.fill(); }
+  if (text > .004) {
+    g.globalAlpha = A * text; put(g, c.top, left, top, k); if (c.nm) put(g, c.nm, left, mix(mix(16, 26, o), 222, pg), k);
+    const f = c.last ? 1 : sm(win(o, .4, .96)); if (c.feet && f > .004) { const y = P.h - mix(mix(20, 30, o), 84, pg) - (c.feet[0].H - 2 * PAD) * k, b = c.last ? 0 : 8 * (1 - f), i = Math.min(FSOFT.length - 2, FSOFT.findLastIndex(r => r <= b)), u = (b - FSOFT[i]) / (FSOFT[i + 1] - FSOFT[i]); g.globalAlpha = A * text * f * (1 - u); put(g, c.feet[i], left, y, k); if (u > .004) { g.globalAlpha = A * text * f * u; put(g, c.feet[i + 1], left, y, k); } }
+  } g.globalAlpha = A;
+}
+class Easel {
+  constructor(host, big) { this.big = big; this.cv = el('a', '', '', 'canvas'); host.append(this.cv); this.g = this.cv.getContext('2d', { alpha: false }); this.from = big ? 0 : 196; this.H = big ? 812 : 610; [this.sc, this.q] = leaf(1, 1); }
+  size(css, set) { this.set = set; const S = this.S = set.S, w = Math.round(375 * S), h = Math.round(this.H * S); [this.cv, this.sc].forEach(c => { c.width = w; c.height = h; }); this.cv.style.width = 375 * css + 'px'; this.cv.style.height = this.H * css + 'px'; this.g.imageSmoothingQuality = this.q.imageSmoothingQuality = 'high'; }
+  base(g) { g.setTransform(this.S, 0, 0, this.S, 0, -this.from * this.S); }
+  clean() { const g = this.g; this.base(g); g.globalAlpha = 1; g.fillStyle = PAGE; g.fillRect(0, 0, 375, 812); }
+  card(n, P, { line, plate = 1, text = P.tx, alpha = P.a }) {
+    if (alpha < .004 || P.y - P.h / 2 > 870 || P.y + P.h / 2 < 60 || P.x + P.w / 2 < -40 || P.x - P.w / 2 > 415) return; const c = this.set.cards[n], apart = alpha < .996 || line !== undefined || P.sh > .004, g = apart ? this.q : this.g;
+    if (apart) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.sc.width, this.sc.height); } this.base(g); g.translate(P.x, P.y); g.rotate(P.l * Math.PI / 180); const z = 1 - .025 * P.pr; g.scale(z, z); g.translate(-P.w / 2, -P.h / 2);
+    const b = Math.min(P.bl, 16), i = Math.min(SOFT.length - 2, SOFT.findLastIndex(r => r <= Math.max(0, b))), u = b > .01 ? (b - SOFT[i]) / (SOFT[i + 1] - SOFT[i]) : 0, k = P.w / SW, veil = (j, a) => { g.globalAlpha = a; g.drawImage(c.soft[j], -ROOM * k, -ROOM * k, (SW + 2 * ROOM) * k, (SH + 2 * ROOM) * k); g.globalAlpha = 1; };
+    if (i) veil(i, 1); else sharp(g, this.set, c, P, plate, text); if (u > .004) veil(i + 1, u);
+    if (line !== undefined) { const m = g.createLinearGradient(0, line - 26, 0, line); m.addColorStop(0, '#000'); m.addColorStop(1, 'transparent'); g.globalCompositeOperation = 'destination-in'; g.fillStyle = m; g.fillRect(-200, -200, P.w + 400, P.h + 400); g.globalCompositeOperation = 'source-over'; }
+    if (P.sh > .004) { this.base(g); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = P.sh; g.fillStyle = PAGE; g.fillRect(0, 0, 375, 812); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+    if (apart) { const G = this.g; G.setTransform(1, 0, 0, 1, 0, 0); G.globalAlpha = alpha; G.drawImage(this.sc, 0, 0); G.globalAlpha = 1; }
+  }
+  /* the soft edges under the word and at the foot, and the finger */
+  edges(foot, fx, fy, fo) {
+    const g = this.g; this.base(g); const fade = (y0, y1, solid) => { const m = g.createLinearGradient(0, y0, 0, y1); for (let j = 0; j <= 10; j++) m.addColorStop(j / 10, `rgba(25,25,25,${1 - sm(j / 10)})`); g.fillStyle = m; g.fillRect(0, Math.min(y0, y1), 375, Math.abs(y1 - y0)); }; g.fillStyle = PAGE; g.fillRect(0, 0, 375, 163.5); fade(163, 214); if (foot > .004) { g.globalAlpha = foot; fade(812, 722); g.globalAlpha = 1; }
+    if (fo > .004) { g.fillStyle = `rgba(255,255,255,${.3 * fo})`; g.beginPath(); g.arc(fx, fy, 23 * mix(1.25, 1, fo), 0, 7); g.fill(); }
+  }
+}
+
+const dirOf = H => H.x < 187 ? -1 : 1, near = (n, i) => Math.abs(n - i);
+const CON = {
+  today: {
+    name: 'Today', who: 'The others stay', fade: 1, idea: 'The card goes straight to the middle. The rest only goes soft and dark.', bad: 'The card passes through the cards that lie on it. On the way back it fades in under them, and nothing makes room.',
+    move(P, { t, i, open, home, OPEN }) { P.mv(i, t, { ...(open ? OPEN : home(i)), up: open ? 1 : 0 }, open ? .38 : .34, 1, 4); },
+    look(P, pose) { const most = Math.max(...pose.map(x => x.up)), p = cl(most), i = pose.findIndex(x => x.up === most); pose.forEach((x, n) => { if (n !== i) { x.sh = .45 * sm(p); x.bl = 7 * sm(p); } }); },
+  },
+  out: {
+    name: 'Slide out', who: 'The others stay', idea: 'The card slides out at its free side, comes around and lands in front. The cards on it move over, then close up behind it. Back the same way.', good: 'This is how a hand takes a card from a pile. Nothing passes through.', bad: 'The longest way of all. The card almost leaves the screen.',
+    move(P, { t, i, open, home, OPEN, others, over, S }) {
+      const H = home(i), d = dirOf(H), far = OX + d * 330, turn = .13; P.p[i].x.go(t, far, open ? .28 : .26); P.p[i].x.go(t + turn, open ? OX : H.x, open ? .36 : .3);
+      if (open) { P.mv(i, t, { y: OPEN.y }, .42); P.mv(i, t + .05, { w: OW, h: OH }, .4); P.mv(i, t, { l: d * 1.5 }, .3); P.mv(i, t + turn, { l: 0, o: 1 }, .36); P.z[i].set(t + turn, 90); } else { P.mv(i, t, { y: H.y, w: SW, h: SH, o: 0 }, .28); P.mv(i, t, { l: d * 1.5 }, .28); P.mv(i, t + turn, { l: H.l }, .3); P.z[i].set(t + turn, 2 * i + 2); }
+      over.forEach(n => { const h = home(n); P.p[n].x.go(t, h.x - d * 32, .26); P.p[n].x.go(t + turn + (open ? .02 : .05), h.x, open ? .36 : .3, .95); }); others.forEach(n => P.mv(n, t + (open ? turn : 0), { sh: open ? .45 : 0, bl: open ? 6 : 0 }, open ? .36 : .28));
+    },
+  },
+  down: {
+    name: 'Set down', who: 'The others stay', idea: 'The closest to today. The card comes up over the edge of the next card. On the way back it lands with weight, and the two cards it touches give way a little.', good: 'The smallest change. You see and feel the landing.', bad: 'The two neighbours still move for a moment after the card is home.',
+    move(P, { t, i, open, home, OPEN, others }) {
+      const H = home(i); if (open) { P.tw(i, t, { up: 1 }, .17, IO); P.mv(i, t, OPEN, .4, .92); } else { P.mv(i, t, { x: H.x, y: H.y, l: H.l, o: 0 }, .32); P.mv(i, t, { w: SW, h: SH }, .36, .78); P.tw(i, t + .1, { up: 0 }, .13, IO); }
+      others.forEach(n => { P.mv(n, t, { sh: open ? .42 : 0, bl: open ? 5 : 0 }, open ? .4 : .24); if (open || near(n, i) > 1) return; const h = home(n), s = Math.sign(n - i); P.p[n].y.go(t + .16, h.y, .27, .6, s * 270); P.p[n].l.go(t + .16, h.l, .27, .6, -Math.sign(h.l) * 26); });
+    },
+  },
+  page: {
+    name: 'Full page', who: 'The others stay', hint: .3, idea: 'The card grows until it is the page. The pile does not move at all, it is only covered. On the way back the edges come in again.', good: 'The calmest one for the other cards: no blur, no dark. The text gets the most room.', bad: 'While you read there is no card, and nothing shows the pile.',
+    move(P, { t, i, open, home, S }) { const r = open ? .44 : .38; if (open) { P.tw(i, t, { up: 1 }, .15, IO); P.mv(i, t, { x: OX, y: 406 + S, w: 415, h: 852, l: 0, o: 1, pg: 1 }, r); } else { P.mv(i, t, { ...home(i), pg: 0 }, r); P.tw(i, t + .16, { up: 0 }, .13, IO); } },
+  },
+  lens: {
+    name: 'Lean in', who: 'The others stay', idea: 'You come closer, not the card. The cards on top pass by out of focus, the ones under it stay behind.', good: 'One move for the whole pile, so nothing has to wait for anything.', bad: 'Large, blurred cards for a moment. The heaviest one to draw on the phone.',
+    move(P, { t, i, open, home, OPEN, over, under, S }) {
+      const H = home(i), a = -H.l * Math.PI / 180, r = open ? .44 : .36; P.mv(i, t, open ? OPEN : H, r);
+      [...over, ...under].forEach(n => { const h = home(n), top = n > i, k = OW / SW * (top ? 1.3 : .93), X = h.x - H.x, Y = h.y - H.y; P.mv(n, t, open ? { x: OX + k * (X * Math.cos(a) - Y * Math.sin(a)) * (top ? 1.3 : .8), y: OPEN.y + k * (X * Math.sin(a) + Y * Math.cos(a)) + (top ? 170 : 0), w: SW * k, h: SH * k, l: h.l - H.l } : h, r); if (top) { P.tw(n, t + (open ? 0 : .08), { a: open ? 0 : 1 }, open ? .18 : .2, IO); P.mv(n, t, { bl: open ? 16 : 0 }, .34); } else P.mv(n, t, { bl: open ? 6 : 0, sh: open ? .5 : 0 }, r); });
+    },
+  },
+  uncover: {
+    name: 'Uncover', who: 'The others make room', idea: 'The card opens where it lies. The cards on top slide down together and show what they covered. Closing slides them back up.', good: 'No card changes its layer, so nothing can pass through. One move, and the next card stays in reach.', bad: 'The next card stays in view while you read.',
+    move(P, { t, i, open, home, OPEN, over, under, S }) {
+      const r = open ? .42 : .36, H = home(i), D = over.length ? 698 + S - (home(i + 1).y - SH / 2) : 0, U = Math.min(0, 241 + S - (H.y - SH / 2)) - 60; P.mv(i, t, open ? OPEN : H, r, .94);
+      over.forEach(n => { const h = home(n); P.mv(n, t, { ...h, y: h.y + (open ? D : 0), sh: open ? .3 : 0 }, r, .94); }); under.forEach(n => { const h = home(n); P.mv(n, t, { ...h, y: h.y + (open ? U : 0), sh: open ? .5 : 0 }, r, .94); });
+    },
+  },
+  row: {
+    name: 'Side by side', who: 'The others make room', idea: 'The pile straightens into a row. Earlier cards go left, later cards go right. Closing slides them back together.', good: 'You see at once that a swipe goes sideways, and what is next.', bad: 'Every card moves, and some of them far.',
+    move(P, { t, i, open, home, OPEN, others, S }) { P.mv(i, t, open ? OPEN : home(i), open ? .4 : .34); others.forEach(n => { const k = cl(n - i, -2, 2), H = open ? { ...OPEN, x: OX + k * 341, sh: .3 } : { ...home(n), sh: 0 }, { x, ...rest } = H; P.mv(n, t + (open ? 0 : .1), { x }, .3); P.mv(n, t + (open ? .08 : 0), rest, open ? .34 : .24); }); },
+  },
+  fall: {
+    name: 'Let go', who: 'The others make room', idea: 'You keep one card, the rest falls together. On the way back the pile comes up from below and lies on the card again.', good: 'You pull the card down to close, and the pile comes from there.', bad: 'The most playful one. Maybe too much when you open five cards in a row.',
+    move(P, { t, i, open, home, OPEN, others, over, S }) { P.mv(i, t, open ? OPEN : home(i), open ? .42 : .34, open ? .92 : 1); others.forEach(n => { const h = home(n), up = n > i; if (open) P.tw(n, t, { y: h.y + 760, l: h.l + Math.sign(h.l) * 5 }, .34, FALL); else P.tw(n, t + (up ? .07 : 0), { y: h.y, l: h.l }, .32, RISE); }); },
+  },
+  clear: {
+    name: 'Clear away', who: 'The others make room', idea: 'The cards on top dissolve quickly, because they are in the way. The rest goes softly behind the card. On the way back the card lands first, then the others come back over it.', good: 'Only blur and fade, and no card meets another one.', bad: 'While you read, nothing shows the pile.',
+    move(P, { t, i, open, home, OPEN, others }) { P.mv(i, t, open ? OPEN : home(i), open ? .42 : .34); others.forEach(n => { const top = n > i, a = t + (!open && top ? .13 : 0), r = open ? (top ? .16 : .26) : top ? .2 : .26; P.tw(n, a, { a: open ? 0 : 1, bl: open ? 12 : 0 }, r, IO); }); },
+  },
+  words: {
+    name: 'Only the words', who: 'The others make room', idea: 'The cards dissolve and only the text travels. A new card forms around it.', good: 'One small thing moves. The quietest travel of all.', bad: 'You lose the feeling of paper. A card is not taken, it is replaced.',
+    move(P, { t, i, open, home, OPEN, others }) { P.mv(i, t + (open ? .05 : 0), open ? OPEN : home(i), open ? .38 : .32); P.p[i].wd.tween(t, open ? 1 : 0, open ? .34 : .28, LIN); others.forEach(n => { P.tw(n, t + (open ? 0 : .16), { a: open ? 0 : 1, bl: open ? 8 : 0 }, open ? .14 : .18, IO); }); },
+  },
+  square: {
+    name: 'Square up', who: 'The others gather', idea: 'The pile squares up behind the card, like the deck on the main screen. Closing spreads it out again.', good: 'An open card looks like the deck you already know.', bad: 'You do not see the place the card goes back to.',
+    move(P, { t, i, open, home, OPEN, others, S }) { P.mv(i, t, open ? OPEN : home(i), open ? .4 : .34); P.tw(i, t + (open ? 0 : .11), { up: open ? 1 : 0 }, open ? .13 : .12, IO); [...others].reverse().forEach((n, k) => { const s = k ? .8 : .89, h = OH * s; P.mv(n, t, open ? { x: OX, y: OY + S + OH / 2 + (k ? 23 : 12) - h / 2, w: OW * s, h, l: 0, sh: k ? .6 : .3 } : { ...home(n), sh: 0 }, open ? .4 : .34); P.tw(n, t + (open ? 0 : .11), { tx: open ? 0 : 1 }, open ? .09 : .16, IO); }); },
+  },
+  stack: {
+    name: 'Stack below', who: 'The others gather', foot: 1, idea: 'The other cards slide down into a low stack at the bottom edge. Closing brings them back up together. Apple Wallet does this.', good: 'You always see the pile. A tap on it is the way back, right at the thumb.', bad: 'The stack takes the bottom of the screen while you read.',
+    move(P, { t, i, open, home, OPEN, others, S }) { P.mv(i, t, open ? OPEN : home(i), open ? .4 : .34); others.forEach((n, k) => { const w = 296, h = w * 470 / 327; P.mv(n, t, open ? { x: OX, y: 738 + 9 * k + h / 2 + S, w, h, l: 0, sh: .4 - .08 * k } : { ...home(n), sh: 0 }, open ? .4 : .34); P.tw(n, t + (open ? .02 : .04), { tx: open ? 0 : 1 }, open ? .16 : .2, IO); }); },
+  },
+  one: {
+    name: 'One always open', who: 'A new rule', first: 0, idea: 'One card is always open at the top. Tap another card and the two trade places, like your shuffle.', good: 'Nothing has to close, so nothing has to settle back.', bad: 'The page looks different at rest. The open card has 316 pt of height, today it has 470.',
+    home(P, n, w) { if (n === w.open) return { x: OX, y: 226 + 158, w: OW, h: 316, l: 0, o: 1 }; const k = w.order.filter(x => x !== w.open).indexOf(n); return { x: k % 2 ? 229 : 146, y: 562 + 56 * k + SH / 2, w: SW, h: SH, l: LEANS[k], o: 0 }; },
+    move(P, { t, home, was }) { LIST.forEach((_, n) => P.mv(n, t, home(n), .44, .92)); P.tw(was.open, t, { tx: 0 }, .09, IO); P.p[was.open].tx.tween(t + .16, 1, .2, IO); },
+  },
+  end: {
+    name: 'To the end', who: 'A new rule', idea: 'The pile closes the gap as soon as a card leaves it. A card you put back goes to the end of the pile.', good: 'The card never has to slip under others. You pull it down, and that is where it goes.', bad: 'The order changes, so Synonyms are not always in the same place.',
+    move(P, { t, i, open, w, others, OPEN }) {
+      if (open) { w.gone = i; P.tw(i, t, { up: 1 }, .16, IO); P.mv(i, t, OPEN, .4, .94); } else { const rest = w.order.filter(n => n !== i), side = [...w.side], lean = [...w.lean]; side[i] = 1 - side[rest.at(-1)]; lean[i] = side[i] ? 2.5 : -3; Object.assign(w, { order: [...rest, i], side, lean }); P.top = (P.top ?? 20) + 2; P.z[i].set(t, P.top); P.p[i].up.set(t + .001, 0); P.mv(i, t, P.home(i, w), .36); }
+      others.forEach(n => { P.mv(n, t + (open ? .03 : 0), P.home(n, w), open ? .38 : .34); P.mv(n, t, { sh: open ? .45 : 0, bl: open ? 6 : 0 }, open ? .4 : .28); });
+    },
+    again(P, t) { const w = { ...P.past[0], t }; P.past.push(w); LIST.forEach((_, n) => { P.z[n].set(t + .12, 2 * n + 2); P.mv(n, t, P.home(n, w), .4); }); P.top = 20; },
+  },
+};
+
+const $ = i => document.getElementById(i), css = document.documentElement.style, q = new URLSearchParams(location.search), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const opt = { c: q.get('c') || 'uncover', speed: q.get('speed') || '1', calm: still || q.has('calm') ? 'on' : 'off' }, SEG = { speed: [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']], calm: [['off', 'Full motion'], ['on', 'Reduced']] };
+let clock = 0, end = 7.2, playing = false, own = false, last = 0, marks = [], phone, wall = [];
+
+/* ---- hands on the large phone ---- */
+function hands(host) {
+  let g = null; const loc = ev => { const r = host.getBoundingClientRect(), k = r.width / 375; return [(ev.clientX - r.left) / k, (ev.clientY - r.top) / k]; }, P = () => phone;
+  host.addEventListener('wheel', ev => { if (P().isOpen(clock) || !P().max(clock)) return; ev.preventDefault(); mine(); P().s.set(clock, cl(P().s.at(clock) + ev.deltaY, 0, P().max(clock))); say('Scroll'); }, { passive: false });
+  host.addEventListener('pointerdown', ev => { if (g) return; const [x, y] = loc(ev); host.setPointerCapture(ev.pointerId); mine(); g = { x, y, lx: x, ly: y, lt: performance.now(), vy: 0, open: P().isOpen(clock), n: y > 200 ? P().hit(clock, x, y) : -1 }; g.s = P().s.at(clock); P().s.set(clock, g.s); if (g.n >= 0 && !(g.open && g.n === P().was(clock).open)) P().p[g.n].pr.tween(clock, 1, .12); });
+  host.addEventListener('pointermove', ev => {
+    if (!g) return; const [x, y] = loc(ev), n = performance.now(); if (n > g.lt) { g.vy = mix(g.vy, (y - g.ly) * 1000 / (n - g.lt), .6); g.lt = n; g.lx = x; g.ly = y; } const dy = y - g.y;
+    if (!g.m) { if (Math.hypot(x - g.x, dy) < 8) return; if (g.n >= 0) P().p[g.n].pr.tween(clock, 0, .2); g.o = dy; g.m = Math.abs(x - g.x) > Math.abs(dy) || P().C.home ? 'none' : g.open ? (dy > 0 ? 'pull' : 'none') : 'scroll'; if (g.m !== 'none') say(g.m === 'pull' ? 'Pull down' : 'Scroll'); }
+    mine(); if (g.m === 'pull') { const d = Math.max(0, dy - g.o); P().pull.set(clock, d < 160 ? d : 160 + (d - 160) * .35); } if (g.m === 'scroll') { const m = P().max(clock), v = g.s - (dy - g.o); P().s.set(clock, v < 0 ? v * .4 : v > m ? m + (v - m) * .4 : v); }
+  });
+  const done = ev => {
+    const o = g; g = null; if (!o) return; mine(); const vy = performance.now() - o.lt < 90 ? o.vy : 0, dy = o.ly - o.y - (o.o ?? 0), w = P().was(clock); if (o.n >= 0) P().p[o.n].pr.tween(clock, 0, .25);
+    if (o.m === 'pull') { if (dy > 110 ? vy > -300 : vy > 700 && dy > 24) { P().act(clock, -1); say('Back in the pile'); } else P().pull.go(clock, 0, .3); return; }
+    if (o.m === 'scroll') { const m = P().max(clock); P().s.go(clock, cl(P().s.at(clock) - vy * .3, 0, m), .6, 1); return; }
+    if (o.m || ev.type !== 'pointerup') return; const x0 = o.y > 48 && o.y < 100 && o.x < 70;
+    if (P().C.home) { if (o.n >= 0 && o.n !== w.open) { P().act(clock, o.n); say('Trade places'); } return; }
+    if (!o.open) { if (o.n >= 0) { P().act(clock, o.n); say('Tap a card'); } return; }
+    if (['uncover', 'row'].includes(P().c) && o.n >= 0 && o.n !== w.open) { P().act(clock, o.n); say('Tap the next card'); } else if (x0 || (o.y > 200 && o.n !== w.open)) { P().act(clock, -1); say('Back in the pile'); }
+  };
+  host.addEventListener('pointerup', done); host.addEventListener('pointercancel', done);
+}
+
+/* ---- the clock ---- */
+const say = name => { marks = marks.filter(m => m[0] < clock - 1e-6 && !(m[1] === name && clock - m[0] < .4)); marks.push([clock, name]); ui(); };
+function start() { own = false; marks = phone.scene(); end = phone.len; }
+function mine() { if (!own) { phone.cut(clock); phone.pull.go(clock, 0, .3); phone.fo.tween(clock, 0, .1); marks = marks.filter(m => m[0] <= clock); own = true; } playing = true; last = 0; end = Math.max(end, clock + 1.6); }
+function draw() { const calm = opt.calm === 'on'; phone.draw(clock, calm); wall.forEach(p => { p.draw(Math.min(clock, p.len - .001), calm); }); $('range').value = clock; $('time').textContent = clock.toFixed(2); $('at').textContent = [...marks].reverse().find(m => m[0] <= clock + 1e-6)?.[1] ?? 'The pile'; }
+function ui() { $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('range').max = end; $('range').value = clock; $('marks').innerHTML = marks.map(x => `<i style="left:${x[0] / end * 100}%"></i>`).join(''); }
+function tick(now) { if (playing) { if (last) clock += Math.min(.05, (now - last) / 1000) * +opt.speed; last = now; if (clock >= end) { if (own) end = clock + .4; else { clock = 0; start(); } ui(); } draw(); } else last = 0; requestAnimationFrame(tick); }
+const s2 = x => x.toFixed(2).replace(/0$/, '') + ' s';
+function note() { const c = CON[opt.c], [a, A] = phone.time(.7), [b, B] = phone.time(phone.C.home ? 2.2 : 2.461); $('note').innerHTML = `<h1>${c.name}</h1><p>${c.idea}</p>${c.good ? `<h2>For</h2><p>${c.good}</p>` : ''}<h2>${c.good ? 'Against' : 'What is wrong'}</h2><p>${c.bad}</p><p class="t">Card there: ${s2(a)} open, ${s2(b)} back<br>All still: ${s2(A)} open, ${s2(B)} back</p>`; }
+function show(c, keep) { opt.c = c; phone = new Phone($('stage'), c, 1); phone.easel.size(...big); if (!keep || own) clock = 0; start(); note(); press(); draw(); ui(); }
+function press() { document.querySelectorAll('[data-k] button').forEach(b => b.setAttribute('aria-pressed', opt[b.parentNode.dataset.k] === b.dataset.v)); document.querySelectorAll('.pick').forEach(b => b.setAttribute('aria-pressed', opt.c === b.dataset.c)); }
+function tiles() { $('grid').append(...Object.keys(CON).map(c => { const b = el('pick', '', '<span class="sm"></span>', 'button'); b.dataset.c = c; b.append(CON[c].name); return b; })); }
+function build() { wall = [...$('grid').children].map(b => { const c = b.dataset.c, p = new Phone(b.firstChild, c); p.easel.size(...small); p.scene(); b.onclick = () => { show(c); playing = !still; last = 0; ui(); }; return p; }); }
+document.querySelectorAll('[data-k]').forEach(s => { const k = s.dataset.k; SEG[k].forEach(([v, n]) => { const b = el('', '', n, 'button'); b.dataset.v = v; b.onclick = () => { opt[k] = v; press(); draw(); }; s.append(b); }); });
+let big, small, sizes = '';
+/* new pictures only when a size changes */
+function fit() {
+  if (window.clearArea) { const f = clearArea.fit(Object.keys(CON).length, 610, 230); css.setProperty('--k', f.k); css.setProperty('--s', f.s); css.setProperty('--cols', f.cols); return; } 
+  const inline = document.body.classList.contains('inline'), h = inline ? 760 : innerHeight, w = document.documentElement.clientWidth, n = Object.keys(CON).length;
+  if (w > 1119) { const k = cl(Math.min((h - 40) / 812, w * .235 / 375), .6, 1.05), W = w - 48 - 264 - 375 * k - 72; let best = [0, 5]; for (let c = 3; c < 8; c++) { const r = Math.ceil(n / c), s = Math.min((W - 14 * (c - 1)) / c / 375, (h - 40 - 14 * (r - 1) - 23 * r) / r / 610); if (s > best[0]) best = [s, c]; } css.setProperty('--k', k); css.setProperty('--s', cl(best[0], .3, .56)); css.setProperty('--cols', best[1]); }
+  else { const c = w > 639 ? 5 : 3; css.setProperty('--k', w > 639 ? cl((w - 60) * .47 / 375, .5, .95) : cl((w - 40) / 375, .5, 1)); css.setProperty('--cols', c); css.setProperty('--s', (w - (inline ? 32 : 48) - 14 * (c - 1)) / c / 375); }
+}
+$('play').onclick = () => { if (!playing && own) { start(); clock = 0; } playing = !playing; last = 0; ui(); draw(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; draw(); ui(); };
+$('moreBtn').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); };
+addEventListener('resize', () => { fit(); if (sizePics()) { phone.easel.size(...big); wall.forEach(p => p.easel.size(...small)); draw(); } });
+function sizePics() { const k = parseFloat(css.getPropertyValue('--k')), s = parseFloat(css.getPropertyValue('--s')), d = Math.max(1.5, Math.min(3, devicePixelRatio)), key = [k, s, d].join(); if (key === sizes) return false; sizes = key; big = [k, pictures(k * d)]; small = [s, pictures(s * d)]; return true; }
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key], all = Object.keys(CON); if (by) { e.preventDefault(); show(all[(all.indexOf(opt.c) + by + all.length) % all.length], 1); if (!still) playing = true; ui(); } if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+window.__P = { seek(t) { playing = false; clock = t; draw(); ui(); }, get phone() { return phone; }, get wall() { return wall; }, show, opt };
+$('top').innerHTML = `<div class="a status" style="background-image:url(${IMG.status})"></div>${[['s-x', 20], ['s-ask', 207], ['s-save', 259], ['s-edit', 311]].map(([g, x]) => `<div class="key" style="left:${x}px">${sym(g, 36)}</div>`).join('')}<div class="a word" style="left:34px;top:120px">Sanguine${sym('s-speaker', 40)}</div>`;
+fit(); tiles(); press(); ui(); document.fonts.ready.then(readParts).then(async () => { sizePics(); build(); hands($('live')); show(CON[opt.c] ? opt.c : 'today'); await warm(); draw(); document.querySelector('main').className = ''; if (q.has('t')) __P.seek(+q.get('t')); else playing = !still && !q.has('stop'); ui(); requestAnimationFrame(tick); });
+/* every picture goes to the graphics chip once before the first play, so the first tap is not late */
+async function warm() { for (const t of [.78, .86, .96, 1.2, 2.55, 2.62, 2.7, 3.98, 4.06, 4.2, 5.5, 5.6]) { wall.forEach(p => p.draw(t, false)); phone.draw(t, false); await new Promise(r => { requestAnimationFrame(r); setTimeout(r, 80); }); } }
+</script>
+</body>
+</html>

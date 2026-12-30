@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your two picks together</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { --page0: #0a0a0a; --panel: #141414; --tile: #242424; --ink: #e0e0e0; --ink2: #9a9a9a; --ink3: #757575; --on: #111; --ease: cubic-bezier(0.23, 1, 0.32, 1); }
+* { box-sizing: border-box; margin: 0; }
+body { color: var(--ink); font: 500 15px/1.4 -apple-system, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+button { all: unset; box-sizing: border-box; cursor: pointer; } :focus-visible { outline: 2px solid var(--ink2); outline-offset: 2px; }
+h1 { font-size: 17px; line-height: 22px; font-weight: 700; letter-spacing: -0.2px; padding: 0 12px; }
+nav { display: grid; gap: 2px; }
+nav button { padding: 6px 12px; border-radius: 12px; color: var(--ink2); font-weight: 600; transition: background-color 150ms ease, color 150ms ease; }
+nav button[aria-pressed=true] { background: var(--tile); color: var(--ink); }
+.player { padding: 0 10px; } .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+#play { width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: var(--on); display: grid; place-items: center; transition: transform 160ms var(--ease); } #play:active { transform: scale(0.96); } #play svg { width: 18px; height: 18px; fill: currentColor; }
+#time { font-variant-numeric: tabular-nums; color: var(--ink2); font-size: 14px; min-width: 48px; }
+.speeds { display: flex; gap: 4px; } .speeds button { min-width: 36px; text-align: center; padding: 7px 0; border-radius: 10px; color: var(--ink3); font-size: 13px; } .speeds button[aria-pressed=true] { background: var(--tile); color: var(--ink); }
+#track { position: relative; height: 36px; margin-top: 4px; cursor: pointer; touch-action: none; } #track::before, #part { content: ""; position: absolute; inset: 16px 0 auto; height: 4px; border-radius: 2px; background: var(--tile); } #part { background: var(--ink3); }
+#knob { position: absolute; top: 10px; left: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); }
+details { font-size: 13px; color: var(--ink2); padding: 0 12px; } summary { cursor: pointer; color: var(--ink3); padding: 4px 0; } details p { padding: 3px 0; } a { color: var(--ink); }
+main { display: flex; align-items: center; justify-content: center; gap: 36px; }
+figure { display: grid; gap: 6px; justify-items: center; } canvas { height: var(--h); width: calc(var(--h) / 2.1653); border-radius: calc(var(--h) * 0.054); background: #1a1a1a; box-shadow: 0 0 0 1px #2b2b2b; display: block; }
+figcaption { font-size: 14px; line-height: 20px; color: var(--ink3); } .new figcaption { color: var(--ink); }
+.words { width: 230px; align-self: start; padding-top: 20px; } .words h2 { font-size: 20px; line-height: 24px; margin-bottom: 8px; } .words p { color: #a6a6a6; font-size: 15px; line-height: 21px; margin-bottom: 8px; text-wrap: pretty; }
+video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+html:not(.strip) body { background: var(--page0); padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 20px; } html:not(.strip) main { flex-wrap: wrap; } html:not(.strip) aside { display: grid; gap: 14px; align-content: start; }
+figure { --h: min(calc(100vh - 80px), 760px); }
+html.strip body { background: var(--page0); } html.strip main { display: flex; } html.strip figure { --h: calc(100vh - 42px); }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; } }
+</style>
+</head>
+<body>
+<aside class="panel">
+  <h1>Your two picks together</h1>
+  <nav id="steps"></nav>
+  <div class="player">
+    <div class="row">
+      <button id="play" aria-label="Play or pause"><svg viewBox="0 0 18 18"><path d=""/></svg></button><span id="time"></span>
+      <div class="speeds"><button data-s="1" aria-pressed="true">1×</button><button data-s="0.5" aria-pressed="false">½×</button><button data-s="0.2" aria-pressed="false">⅕×</button></div>
+    </div>
+    <div id="track" role="slider" tabindex="0" aria-label="Time" aria-valuemin="0"><div id="part"></div><div id="knob"></div></div>
+  </div>
+  <details><summary>More</summary>
+    <p>Both are filmed from the app's own code.</p>
+    <p><a href="card-entry-3.html">The page before this one</a></p>
+  </details>
+</aside>
+<main>
+  <figure><canvas width="750" height="1624"></canvas><figcaption>Today</figcaption></figure>
+  <figure class="new"><canvas width="750" height="1624"></canvas><figcaption>New</figcaption></figure>
+  <div class="words"><h2>New</h2><p>Your definition stays on the card.</p><p>5 pt of the next card show, not 12.</p><p>A small card opens and goes back as today.</p></div>
+  <video id="v" src="card-entry-4/picks.mp4" muted playsinline preload="auto"></video>
+</main>
+<script>
+const STEPS = [['The whole way', 0, 6.08], ['Open the page', 0.35, 1.4], ['Open a card', 1.45, 2.45], ['Swipe', 2.55, 3.5], ['Pull it back', 3.6, 4.75], ['Close the page', 4.85, 6.08]];
+const $ = id => document.getElementById(id), v = $('v'), pens = [...document.querySelectorAll('canvas')].map(c => c.getContext('2d'));
+let now = 0, wants = true, held = false, target = null, rest = 0;
+$('steps').append(...STEPS.map(([name], i) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => pick(i); return b; }));
+const long = () => v.duration || 6.1;
+function pick(i) {
+  now = i; wants = true; rest = 0; icon();
+  [...$('steps').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+  $('part').style.left = STEPS[i][1] / long() * 100 + '%'; $('part').style.right = Math.max(0, 1 - STEPS[i][2] / long()) * 100 + '%';
+  if (v.readyState) seek(STEPS[i][1]);
+}
+function paint() { if (v.readyState < 2) return; const w = v.videoWidth / 2, h = v.videoHeight; pens.forEach((p, k) => p.drawImage(v, k * w, 0, w, h, 0, 0, 750, 1624)); }
+function icon() { $('play').querySelector('path').setAttribute('d', wants ? 'M4 2h3.6v14H4zM10.4 2H14v14h-3.6z' : 'M4.5 1.8v14.4L16 9z'); }
+function seek(t) { target = Math.max(0, Math.min(long() - 0.02, t)); if (!v.seeking) v.currentTime = target; }
+function loop() {
+  if (!v.paused || v.seeking) paint();
+  const t = target ?? v.currentTime;
+  if (wants && !held && target === null && t >= STEPS[now][2] - 0.02) { v.pause(); rest ||= performance.now(); if (performance.now() - rest > 450) { rest = 0; seek(STEPS[now][1]); } } else rest = 0;
+  $('knob').style.transform = `translateX(${t / long() * $('track').clientWidth}px)`; $('time').textContent = t.toFixed(2) + ' s';
+  $('track').setAttribute('aria-valuenow', t.toFixed(2)); $('track').setAttribute('aria-valuemax', long().toFixed(2));
+  requestAnimationFrame(loop);
+}
+v.onseeked = () => { paint(); if (target !== null && Math.abs(v.currentTime - target) > 0.008) v.currentTime = target; else { target = null; if (wants && !held) v.play(); } };
+v.onloadeddata = () => { paint(); pick(now); v.play().catch(() => { wants = false; icon(); }); };
+$('play').onclick = () => { wants = !wants; if (wants) v.play(); else v.pause(); icon(); };
+const at = e => { const r = $('track').getBoundingClientRect(); return (e.clientX - r.left) / r.width * long(); };
+const outside = () => { if (v.currentTime > STEPS[now][2] || v.currentTime < STEPS[now][1] - 0.05) { const keep = target ?? v.currentTime, w = wants; pick(0); wants = w; icon(); seek(keep); } };
+$('track').onpointerdown = e => { held = true; $('track').setPointerCapture(e.pointerId); v.pause(); seek(at(e)); };
+$('track').onpointermove = e => { if (held) seek(at(e)); };
+$('track').onpointerup = $('track').onpointercancel = () => { held = false; outside(); if (wants && target === null) v.play(); };
+document.querySelectorAll('.speeds button').forEach(b => b.onclick = () => { v.playbackRate = +b.dataset.s; document.querySelectorAll('.speeds button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+addEventListener('keydown', e => {
+  if (e.key === ' ' && !['BUTTON', 'SUMMARY'].includes(e.target.tagName)) { e.preventDefault(); $('play').click(); }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); wants = false; v.pause(); icon(); seek((target ?? v.currentTime) + (e.key === 'ArrowLeft' ? -1 : 1) / 60); }
+});
+pick(0); requestAnimationFrame(loop);
+</script>
+</body>
+</html>

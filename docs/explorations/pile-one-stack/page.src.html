@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page: one stack</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0c0c0c; } html { background: #0c0c0c; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 264px auto auto; gap: 36px; justify-content: center; align-items: center; padding: 20px 24px; }
+/*alone*/main { min-height: 100vh; }/*end*/
+.inline main { padding: 8px 6px; }
+.panel { display: grid; gap: 24px; min-width: 0; align-content: center; }
+button { font: inherit; border: 0; cursor: pointer; } button:focus-visible, input:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 3px; }
+.scrub { display: grid; gap: 8px; } .row { display: flex; align-items: center; gap: 12px; }
+#play { width: 44px; height: 44px; flex: none; padding: 0; border-radius: 50%; background: var(--secondary); color: var(--foreground); }
+.rail { position: relative; flex: 1; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--foreground); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; } #marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--muted-foreground); }
+#now { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.seg { display: flex; gap: 6px; } .seg button { background: var(--secondary); color: var(--foreground); flex: 1; font-size: 14px; font-weight: 600; height: 40px; border-radius: 20px; white-space: nowrap; padding: 0 10px; } .seg button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+#note { font-size: 15px; line-height: 21px; min-height: 320px; } #note h1 { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -.3px; margin: 0 0 8px; } #note p { margin: 0 0 14px; text-wrap: pretty; } #note h2 { font-size: 13px; line-height: 18px; font-weight: 600; margin: 0; color: var(--muted-foreground); } #note .t { color: var(--muted-foreground); font-size: 13px; font-variant-numeric: tabular-nums; margin: 0; }
+.plain { font-size: 14px; color: var(--muted-foreground); background: none; padding: 12px 0; } [hidden] { display: none !important; }
+.pw { position: relative; width: calc(375px * var(--k, 1)); height: calc(812px * var(--k, 1)); }
+.grid { display: grid; grid-template-columns: repeat(var(--cols, 5), auto); gap: 14px; justify-content: start; }
+.pick { padding: 0; background: none; color: var(--muted-foreground); display: grid; gap: 5px; justify-items: center; font-size: 13px; font-weight: 600; line-height: 18px; }
+.pick .sm { position: relative; display: block; overflow: hidden; width: calc(375px * var(--s, .4)); height: calc(616px * var(--s, .4)); border-radius: 12px; isolation: isolate; contain: strict; background: #1a1a1a; }
+.pick[aria-pressed="true"] { color: var(--foreground); } .pick[aria-pressed="true"] .sm { outline: 2px solid var(--foreground); outline-offset: 2px; }
+@media (max-width: 1119px) { main { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "panel phone" "grid grid"; gap: 24px 32px; justify-content: stretch; min-height: 0; } .panel { grid-area: panel; } .pw { grid-area: phone; } .grid { grid-area: grid; justify-content: space-between; } }
+@media (max-width: 639px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "phone" "grid" "panel"; justify-items: center; } .panel { width: 100%; } .grid { width: 100%; } }
+
+.pw { --tile: #333; --ink: #e0e0e0; --ink3: #8f8f8f; border-radius: calc(46px * var(--k, 1)); overflow: hidden; isolation: isolate; background: #1a1a1a; box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; touch-action: none; color: var(--ink); cursor: default; }
+.a { position: absolute; left: 0; top: 0; } canvas { display: block; } .wait canvas { opacity: .001; }
+/* two clear areas: small ones, big phone, words; the options and controls in the strip */
+html.strip #note { min-height: 0; align-self: start; padding-top: 12px; } html.strip #note h1 { font-size: 20px; line-height: 24px; } html.strip .grid { gap: 12px 18px; justify-content: center; }
+</style>
+</head>
+<body>
+<main class="wait">
+  <div class="panel">
+    <div class="scrub">
+      <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div id="now"><span id="at"></span><output id="time"></output></div>
+      <div class="seg" data-k="speed"></div>
+    </div>
+    <div id="note" aria-live="polite"></div>
+    <div><button class="plain" id="moreBtn" aria-expanded="false">More</button><div id="more" hidden><div class="seg" data-k="calm"></div></div></div>
+  </div>
+  <div class="pw" id="live"><div id="stage"></div></div>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+window.clearArea?.place('live', 'grid', 'note');
+const IMG = __IMG__;
+/*engine.js*/
+/*stack.js*/
+/*paint.js*/
+/*versions.js*/
+const $ = i => document.getElementById(i), css = document.documentElement.style, q = new URLSearchParams(location.search), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const opt = { c: q.get('c') || 'stack', speed: q.get('speed') || '1', calm: still || q.has('calm') ? 'on' : 'off' }, SEG = { speed: [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']], calm: [['off', 'Full motion'], ['on', 'Reduced']] };
+let clock = 0, end = 8, playing = false, own = false, last = 0, marks = [], phone, wall = [];
+
+/* ---- hands on the large phone ---- */
+function hands(host) {
+  let g = null; const loc = ev => { const r = host.getBoundingClientRect(), k = r.width / 375; return [(ev.clientX - r.left) / k, (ev.clientY - r.top) / k]; }, P = () => phone, wide = () => P().C.side || P().C.row;
+  host.addEventListener('wheel', ev => { if (P().isOpen(clock)) return; ev.preventDefault(); mine(); P().s.set(clock, cl(P().s.at(clock) + ev.deltaY, 0, REACH)); say('Scroll'); }, { passive: false });
+  host.addEventListener('pointerdown', ev => { if (g) return; const [x, y] = loc(ev); host.setPointerCapture(ev.pointerId); mine(); g = { x, y, lx: x, ly: y, lt: performance.now(), vx: 0, vy: 0, open: P().isOpen(clock), n: y > 205 ? P().hit(clock, x, y) : -1, base: P().at.at(clock), pulled: P().pull.at(clock) }; if (P().C.stack) g.caught = P().hold(clock); g.s = P().s.at(clock); P().s.set(clock, g.s); if (g.n >= 0 && !g.open) P().pr[g.n].tween(clock, 1, .12); });
+  host.addEventListener('pointermove', ev => {
+    if (!g) return; const [x, y] = loc(ev), n = performance.now(); if (n > g.lt) { const e = 1000 / (n - g.lt); g.vx = mix(g.vx, (x - g.lx) * e, .6); g.vy = mix(g.vy, (y - g.ly) * e, .6); g.lt = n; g.lx = x; g.ly = y; } const dx = x - g.x, dy = y - g.y;
+    if (!g.m) { if (Math.hypot(dx, dy) < 8) return; if (g.n >= 0) P().pr[g.n].tween(clock, 0, .2); const over = Math.abs(dx) > Math.abs(dy); g.o = over ? dx : dy; if (P().C.stack && g.open) { if (over) { g.m = 'none'; return; } g.m = 'stack'; g.home = P().was(clock).open; g.o -= g.pulled; g.base = P().at.at(clock); if (Math.abs(g.base - g.home) < .004) g.base = g.home; say(dy < 0 ? 'Push up: the next card' : 'Pull down'); } else g.m = g.open ? over ? 'across' : dy > 0 ? 'pull' : 'none' : over ? 'none' : 'scroll'; if (g.m === 'across') { g.home = P().was(clock).open; g.from = P().at.at(clock); P().at.set(clock, g.from); } if (g.m !== 'none') say({ across: 'Swipe', pull: 'Pull down', scroll: 'Scroll' }[g.m]); }
+    mine(); if (g.m === 'stack') { g.z = P().drag(clock, g.base, dy - g.o, x, y, g.home); return; } if (g.m === 'pull') { const d = Math.max(0, dy - g.o); P().pull.set(clock, d < 160 ? d : 160 + (d - 160) * .35); }
+    if (g.m === 'across') { const v = g.from - (dx - g.o) / (wide() ? SIDE : STEP), a = Math.max(0, g.home - 1), b = Math.min(N - 1, g.home + 1); P().at.set(clock, v < a ? a - (a - v) * .16 : v > b ? b + (v - b) * .16 : v); }
+    if (g.m === 'scroll') { const v = g.s - (dy - g.o); P().s.set(clock, v < 0 ? v * .16 : v > REACH ? REACH + (v - REACH) * .16 : v); }
+  });
+  const done = ev => {
+    const o = g; g = null; if (!o) return; mine(); const live = performance.now() - o.lt < 90, vy = live ? o.vy : 0, vx = live ? o.vx : 0, w = P().was(clock); if (o.n >= 0) P().pr[o.n].tween(clock, 0, .25);
+    if (o.m === 'stack') {
+      const off = ev.type === 'pointercancel', { lo, hi, down } = o.z ?? { lo: o.home, hi: o.home, down: 0 }; if (down) { if (!off && (down > 110 ? vy > -300 : vy > 700 && down > 24)) { P().close(clock, vy); say('Back in the pile'); } else { P().at.set(clock, lo); if (o.home !== lo) P().turn(clock, lo); P().pull.go(clock, 0, .3, cl(-vy / down, 0, 12)); } return; }
+      const x = P().at.at(clock), v = off ? 0 : -vy / RISE; let to = off ? o.home : Math.abs(v) > 1 ? v > 0 ? hi : lo : x > o.home + .28 ? hi : x < o.home - .28 ? lo : o.home; to = cl(to, lo, Math.max(lo, hi)); P().turn(clock, to, v); return;
+    }
+    if (o.m === 'pull') { const d = o.ly - o.y - o.o; if (d > 110 ? vy > -300 : vy > 700 && d > 24) { P().close(clock, vy); say('Back in the pile'); } else P().pull.go(clock, 0, .3); return; }
+    if (o.m === 'across') { const x = P().at.at(clock), v = -vx / STEP, f = Math.abs(v) > 1 ? Math.sign(v) : 0, to = f ? f * (x - o.from) > 0 ? o.home + f : o.home : x > o.home + .28 ? o.home + 1 : x < o.home - .28 ? o.home - 1 : o.home; P().turn(clock, to, v); return; }
+    if (o.m === 'scroll') { P().s.go(clock, cl(P().s.at(clock) - vy * .3, 0, REACH), .6); return; }
+    if (o.caught && (o.m || ev.type !== 'pointerup')) P().rest(clock); if (o.m || ev.type !== 'pointerup') return;
+    if (!w || w.open < 0) { if (o.n >= 0) { P().open(clock, o.n); say('Tap a card'); } return; }
+    if (P().C.stack) { const n = o.y > 206 && o.y < 246 && o.x > 24 && o.x < 351 && w.open > 0 ? w.open - 1 : o.y > 716 ? w.open + 1 : w.open; if (n !== w.open && REST[n]) { P().turn(clock, n); say(n > w.open ? 'Tap the next title' : 'Tap the edge above'); return; } if (o.caught) P().rest(clock); }
+    const x0 = o.y > 48 && o.y < 100 && o.x < 70, beside = wide() && o.y > 240 && o.y < 712 ? o.x > 351 ? 1 : o.x < 24 ? -1 : 0 : 0; if (beside && REST[w.open + beside]) { P().turn(clock, w.open + beside); say('Tap the card at the edge'); } else if (x0 || o.y > 712 || (o.y > 110 && o.y < 240) || o.x < 24 || o.x > 351) { P().close(clock); say('Back in the pile'); }
+  };
+  host.addEventListener('pointerup', done); host.addEventListener('pointercancel', done);
+}
+
+/* ---- the clock ---- */
+const say = name => { marks = marks.filter(m => m[0] < clock - 1e-6 && !(m[1] === name && clock - m[0] < .4)); marks.push([clock, name]); ui(); };
+function start() { own = false; marks = phone.scene(); end = phone.len; }
+function mine() { if (!own) { phone.cut(clock); phone.fo.tween(clock, 0, .1); marks = marks.filter(m => m[0] <= clock); own = true; } playing = true; last = 0; end = Math.max(end, clock + 1.6); }
+function draw() { const calm = opt.calm === 'on'; phone.draw(clock, calm); wall.forEach(p => p.draw(Math.min(clock, p.len - .001), calm)); $('range').value = clock; $('time').textContent = clock.toFixed(2); $('at').textContent = [...marks].reverse().find(m => m[0] <= clock + 1e-6)?.[1] ?? 'The pile'; }
+function ui() { $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('range').max = end; $('range').value = clock; $('marks').innerHTML = marks.map(x => `<i style="left:${x[0] / end * 100}%"></i>`).join(''); }
+function tick(now) { if (playing) { if (last) clock += Math.min(.05, (now - last) / 1000) * +opt.speed; last = now; if (clock >= end) { if (own) end = clock + .4; else { clock = 0; start(); } ui(); } draw(); } else last = 0; requestAnimationFrame(tick); }
+function note() { const c = CON[opt.c]; $('note').innerHTML = `<h1>${c.name}</h1><p>${c.idea}</p>${c.good ? `<h2>For</h2><p>${c.good}</p>` : ''}<h2>${c.good ? 'Against' : 'What is wrong'}</h2><p>${c.bad}</p>`; }
+function show(c, keep) { opt.c = c; phone = phoneFor($('stage'), c, 1); phone.easel.size(...big); if (!keep || own) clock = 0; start(); note(); press(); draw(); ui(); }
+function press() { document.querySelectorAll('[data-k] button').forEach(b => b.setAttribute('aria-pressed', opt[b.parentNode.dataset.k] === b.dataset.v)); document.querySelectorAll('.pick').forEach(b => b.setAttribute('aria-pressed', opt.c === b.dataset.c)); }
+function tiles() { $('grid').append(...Object.keys(CON).map(c => { const b = el('pick', '', '<span class="sm"></span>', 'button'); b.dataset.c = c; b.append(CON[c].name); return b; })); }
+function build() { wall = [...$('grid').children].map(b => { const c = b.dataset.c, p = phoneFor(b.firstChild, c); p.easel.size(...small); p.scene(); b.onclick = () => { show(c, 1); playing = !still; last = 0; ui(); }; return p; }); }
+document.querySelectorAll('[data-k]').forEach(s => { const k = s.dataset.k; SEG[k].forEach(([v, n]) => { const b = el('', '', n, 'button'); b.dataset.v = v; b.onclick = () => { opt[k] = v; press(); draw(); }; s.append(b); }); });
+let big, small, sizes = '';
+/* new pictures only when a size changes */
+function fit() {
+  if (window.clearArea) { const f = clearArea.fit(Object.keys(CON).length, 616, 230); css.setProperty('--k', f.k); css.setProperty('--s', f.s); css.setProperty('--cols', f.cols); return; } 
+  const inline = document.body.classList.contains('inline'), h = inline ? 760 : innerHeight, w = document.documentElement.clientWidth;
+  if (w > 1119) { const k = cl(Math.min((h - 40) / 812, w * .28 / 375), .6, 1.05), W = w - 48 - 264 - 375 * k - 72; let best = [0, 2]; for (const c of [2, 3, 5]) { const r = Math.ceil(5 / c), s = Math.min((W - 14 * (c - 1)) / c / 375, (h - 40 - 14 * (r - 1) - 23 * r) / r / 616); if (s > best[0]) best = [s, c]; } css.setProperty('--k', k); css.setProperty('--s', cl(best[0], .3, .7)); css.setProperty('--cols', best[1]); }
+  else { const c = w > 639 ? 5 : 2; css.setProperty('--k', w > 639 ? cl((w - 60) * .47 / 375, .5, .95) : cl((w - 40) / 375, .5, 1)); css.setProperty('--cols', c); css.setProperty('--s', (w - (inline ? 32 : 48) - 14 * (c - 1)) / c / 375); }
+}
+$('play').onclick = () => { if (!playing && own) { start(); clock = 0; } playing = !playing; last = 0; ui(); draw(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; draw(); ui(); };
+$('moreBtn').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); };
+addEventListener('resize', () => { fit(); if (sizes && sizePics()) { phone.easel.size(...big); wall.forEach(p => p.easel.size(...small)); draw(); } });
+function sizePics() { const k = parseFloat(css.getPropertyValue('--k')), s = parseFloat(css.getPropertyValue('--s')), d = Math.max(1.5, Math.min(3, devicePixelRatio)), key = [k, s, d].join(); if (key === sizes) return false; sizes = key; big = [k, pictures(k * d)]; small = [s, pictures(s * d)]; return true; }
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key], all = Object.keys(CON); if (by) { e.preventDefault(); show(all[(all.indexOf(opt.c) + by + all.length) % all.length], 1); if (!still) playing = true; ui(); } if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+window.__P = { seek(t) { playing = false; clock = t; draw(); ui(); }, get phone() { return phone; }, get wall() { return wall; }, show, opt };
+fit(); tiles(); press(); note(); ui(); document.fonts.ready.then(readArt).then(async () => { sizePics(); build(); hands($('live')); show(CON[opt.c] ? opt.c : 'stack'); await warm(); draw(); document.querySelector('main').className = ''; if (q.has('t')) __P.seek(+q.get('t')); else playing = !still && !q.has('stop'); ui(); requestAnimationFrame(tick); });
+/* every picture goes to the graphics chip once before the first play, so the first tap is not late */
+async function warm() { for (const t of [.74, .8, .9, 1.2, 2.3, 2.5, 3.7, 3.88, 3.95, 5.25, 5.3, 6.65, 6.7, 6.8]) { wall.forEach(p => p.draw(t, false)); phone.draw(t, false); await new Promise(r => { requestAnimationFrame(r); setTimeout(r, 80); }); } }
+</script>
+</body>
+</html>

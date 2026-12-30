@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card wall: six workflows</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { --fg: var(--foreground, #ededed); --dim: var(--muted-foreground, #9a9a9a); --btn: rgb(38,38,38); --ink: #e0e0e0; --ink2: #bdbdbd; --ink3: #8f8f8f; --ink4: #666; --page: #0f0f0f; --card: #212121; --key: #2e2e2e; --i-status: url(data:image/webp;base64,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); --i-x: url(data:image/webp;base64,UklGRqIBAABXRUJQVlA4TJYBAAAvj8AjEAUkt20ESfX/T/PS05UE8dx2JwKqbW3LlG/cXaO7u0/TqGhzEo1EdIcLmIxLdXfuQKM79PkfSI4kKZKi3IYXTvyDQ77O+fm/v+fD5FCTIRsbtpiIIMXyoenyDQBgiWbmc9TkEQD8GsBZzSY8jy/JgRE7gOfxSLt4OuHz+JfscwGfR33vMHzBa3NAg2/t2ADeGwNgYu1U4NYYMLN20nBtCphbOxLUvSGgb+8LLcC9GW6x9o7aZ6EJoLT5C7G4v0IDjB5ySFgT4moycsghgXVF1hNaR2x1wVUlp1gTHZSkNSCvtsSaMmtJrSG3suRqoo98YY6yEbsozL9kNOcApbIVS1YuV6NUrTI1S9QunX1/hbIZrv0Kn+2QWtGqBasXq1OoXpGSI6pJDt1RyUDMi6e/ZCIbe4ftv2Im6bXjqRjK3Nppus3Q3K9fZtZO4m4sk2tHqHEzl7a9L1S/mMsN2t6Reno1F0pq8xdiOluPedc+8jkyWkU9bm//zilr0IJ5HWP/zJc0a9qkdrRDvs75+b9/L3YI); --i-check: url(data:image/webp;base64,UklGRqoBAABXRUJQVlA4TJ4BAAAvj8AjEHVIkiRJkqL6/6eVpdJZI64dwIRMBBwBAAtJWdvodGht27bNB/ha27Ztm7VtG+0amYB5+P9hUN5GvHvQyakRQijB3aUQ1QYO5OAtFZ0mIP4Dj7KaoGzP5nvAgCLQ2wJo+xuKaoF0MHQN1QEaRAE1++mgVTDUeIEOitnQI3IHcPwF1Byng/o31Dwd5LahZ5QOIHkMqDlPB1WCodbpIGPKwAtqB6Ad7vk/1ykVR4g6eXwg30HWhjqmVM5E4O5awngTLeLAK1opLIn31hHyGyBsbMhjStW6R9OQmXgw1HWBWt2fVkmE6z/wjl6M32DFJoY25HWBYq0mpKxOPDbUM9WyoArWD+EdsufAB0Y5ozxZZyg3qjfkc4F6ocwnawFqZphSBvouUDGK42RVXmBgnIBnn5glDd5vspJG7ob8pmjGRAmZZJLA4JQtkCqIfWPVNbLfR8BUrvM9DE/pMLbe5ge7tsFw/SbBUz1t/28weoH62ZJGfnEaMGIjodNCBYGJ6SGE3oNz3CbMj3SKV/Ywpo/4QuVLow89D/8/0Ag=); --i-undo: url(data:image/webp;base64,UklGRn4DAABXRUJQVlA4WAoAAAAQAAAAawAAawAAQUxQSEMCAAARkATbtmk7+9zYeX6xbdu27Z5btm0nLdu2bdu27exw/fPe3r/7KyImgKKS3GbHy5PjckUOidbz328KRwaJj/C/X7v0S3yU/19TPdcxBsdo5zrOaF/l3CcYLqeb5yTDmx3VPKcYvuojzb2nGb6YlDT3nmH4XIA0951h+KSXNPefZfioizT3n2N4aXzSPHCe0e89DGkevMDoyxquFFkKlKkUwQq5A44SwYscll/vHRlf3BHnHOQwfjilhLB2HOarU4naEW78vnsMQS/Cjvl0QM5NAXzeL2a5BD7nk1LkhwQ+E08IjRbBw6SYGRFYte3QuVvP30bwh4XPGYWQmYbNik0WY2Wq0n7xN4w3SyEzBeIjyS38M9X4txDXkEJmEsSPilgiCp6GVoohMxHi92Vtkesg8iGuGDLjIf5YyRbFPwpwXTlEYyH+XMMWlUTmS6LREH+tb4u2Ak9F0UiIv5WxVRTg2KJoOMSPPJacT0AaWTQU4saW6CxQVBgNhsbbWg7Uk0YDke62xgLtxdEAoJCtRUBzedTvP3ui2zoBlFeAmrz4a298smzeAdk0oGCbyZ3zRSPb2Rl0qxDiJcBno16un8BB0j76Vga7ahd7LaPplUu4i9EzpLq710OG+6llgkWaTnvP+OPEypSbefrevz+wxZakqpn6k0O51+jSlkP6OQep6rwMyacqpGtGDuWnSqRs0VB8rEDaxv9hb3Mm0netrVt1SOOkz2x829UpDumcfP1P7Mud1a29pLirbMN/NyifzWMoCskAVlA4IBQBAABQCQCdASpsAGwAPjEWiUKiISEWhAAgAwS0htusQAAPFxmIDdY6VVzrJy1w6IEmoyvksH6UriGC1GkzbC+iM3RUkZP54d/tGPVY1c9Jgv35rqtikAD+6i1EL4Cnf/+itGu/ssdwGVzQ///6M/GwbVwbKHhCYEkEE3h84EHfwOctwpzE//qUOZw0dufnOkYePztn2YBHQZuYF67p8KGPYfwap+N8D+AHMb12T/J7//3imZl0//waAP/+i6//5/mf//QZPq6TMOoQD///ovgBjy+k9E7NxTI/NmlRMhSw74oSZNmnCLaVSQNwtP/IX831sKcwbhcRwTypd786rzRAuQLNh0XV///ovtdOCeMQAUd/91NAAAA=); --i-pencil: url(data:image/webp;base64,UklGRm4BAABXRUJQVlA4TGIBAAAvWUAWEDehqG0jycOf434Xwr1bGoraNpI8/DnudyHcu1XUtpHk4c9xvwvh3i3byLaVfDc8d+uCfimIjAqI3KL/XiThvff8vadgkqRJFEY0oMiQwiBDijQJgYfGhhMAjxcbfhzAJAioqhlTEo31/z/8/5f/f3TvvcYY2FoDOHAbSZGWjnGZGer/XzyaGU0d30kR/Wfktm2kWJo901P6CPwtZ2iakbPswD0lqvlqStyrLNnK8N0b2fB5EzYFcCmEyEPoCaGx6FClIpYs1x2AIRNRc3SEgAwRx9+8So6RY6F0kKIhWTWTotE+PyoMugdTha3uiVei1byVSJJe1ErzHiVL5Z3Kn/QqT3jS0Ks83YFR100rdAWnruuFB90q5VUUa15LXk1eseAVR15bXjHnFTGv2PEKYnteMeMVc14R84qdioyd60sZO0uQxBLWMa9Bk/2t2sXzFkxx9pe9sx6EsXr8Pwc=); --i-lens: url(data:image/png;base64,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KOoYAZmD9A/h9NhrSttPZxvQqK03f5dNokP0cX3R9XW7SSKgQPeCq6vHX6C89hcNPkTPoGUhNylficpsiVqXRK0/CwsFdLwyAqynF/V+Hs1P19x7SZ813VgzYY+NkI6n9B+bM88kVRLRRo/h5rpgSf1h05irGfPA8BdedoxAgi3RIH0s6Rg2r+5IAr0kOsWyqDmJRgLt4mcyR8dEZZLoY9pP6yI7r3OPAAmwqmQSPWWYHSdQMol0odLWdQIlkkivDE76UFzXY9Ha9S+YRPpXDp273NLaIE+24wWS6P3J9sn9t4wASXQnynp29njLVs/uVkEgYxLpMdpR99yq8M1jtIQAyXEz0n228WwLX17R9FXxwVnNESJJtIXRrFU9UamnK/ej3dwL28PSZgImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAImYAIm0GgC/wAVq7Hg8XamegAAAABJRU5ErkJggg==); --i-cards: url(data:image/webp;base64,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); --i-shuffle: url(data:image/webp;base64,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); --i-dumb: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAYAAADnRuK4AAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAkKADAAQAAAABAAAAkAAAAAA/PwqIAAAGiUlEQVR4Ae2dW6hUVRjHO2l0BaEQQrOgUrELar70kAQhEfQoBF0EKayIIOgheo4gfakeoggjqAiih6J6kKhIur50IxO6WKZBYCmWBuYlT79VHDhs58zstfeeNWvN/Bb8mbP3/tZa//X7vpnZs885e047zSYBCUhAAhKQgAQkIAEJSEACEpCABCQgAQlIQAISkIAEJCABCUhAAhKQgAQkIAEJSEACEpCABCQgAQlIQAISkIAEJCABCUhAAhKQgAQkIAEJSEACEpCABCQgAQlIQAISkIAEJCABCUhAAhKQgAQkIAEJSEACEpCABCQgAQlIQAISkIAEJCABCUigAAJTBXg8xeL09PRydt6DVqBl6EL0M/oefYmenpqa2s9jVg3fSzF0L7oCVX1/xb7g+3cebcMgQAKWoBfQCdSvHeLgo+jcYfiIHRMfi9Hz6Djq1w5z8DF0Xuwcxg8gANRQPLtRTHuX4LMGDD3Uw8y/CO2KMU3sdnT2UI1N0uDAXIi+Q03am3SaNwpezHsB2tnENH22ofmj8D12cwLyiYZJmOl2yyigMPmWGQMNHzeMwvdYzQn481E4N2jTPksNBbML0B9tTNP3a5T1B53TU4NtMN9G+rQ9qVxDIq5tMHebLnfQeUGbAeh7Nbq+5RhD7V5CAV3VEYGQjJStK99djTOUtSc/SeOV4BJWEp5Vq9FR9AV6v8/1j8s43kW7tItBIsboyvec48AyXE+6Dq1E4fpRuAb2Hiz/4nG8Goudhx5CR1C1HWBHzxNG9u+pBjfcfiUlUTz+0NBntdvrVd8EnIOeRP9Ug9nejdZV+xS/zaKeQoPa/dWF0mHfoE41j5+SiOpcXW7jaW9NX4PCts32RfAUentAp5Mcv2l2v2H9nOQciMXcwALuq7GIzcSmfqupYSurkLtwc+MAR+GT21ZYLhgQ1/pwkgLC5SZU5+No+NXD7a1XNd4D3F1zeRcRd3PN2MZhqQromgiHMbERw5YfyivKGawi5tPk0FmmKqDLI9IXExsx7FiELmYVMb/bGzrLVAUUM0+dt7qxqIYGi4jhGIaPjY+2NPQJoh3ZoSgCFlBR6crP7Pz8LKVxxAnpGmbq8gl0mCvA36Zxn88sE1tApOBD1OUfbX3EeGvzSW0aJ10+A9M4dpasCFhAWaWjPDMWUHk5y8qxBZRVOsozYwGVl7OsHFtAWaWjPDMWUHk5y8qxBZRVOsozYwGVl7OsHFtAWaWjPDMWUHk5y8qxBZRVOsozYwGVl7OsHFtAWaWjPDOT/Occn5CuMztM2Y4OxypmqIktIP74a10xWcrYqG9hGSenBGsWUAlZytijBZRxckqwlqqAYm43EhNbAuMuPcayiY2P9pqqgMJ9a+q2cL9kWw8CnPj/xu5fexyaa1cM97nG6Ls/VQGF/1io2z6uGzihcTEsY2Ib4UxVQJtxt7eGw1A8L9eIm+SQh1l8nbeml3jF+nTYoJIUEAs5xELCbVv29VlQ+JqCjcSe7BMz8YfgsxsI4R5B/YooFM4DKWAlKaCwEBYeXk6vRM+hX1Bo02gX2oJWERN+rrYD1R0Nt7sap+70Xc23vzohnF5l30r0Ggr3RgztBPoGPYjWEnOQx6G3+UOfYdYELCpA3RR28a/FC3k4xr4/w3af9iPHVvQ5XvdQGCdlC/Ot6mDCn3qNAbewf304BstFPBxk35GwnbIlLaDZC2OxM8+c2bt7/dxV4nsmoteEHe3ryvfAcWAZ88mso+X9P0yyt7AWrt9p0Xema7id8AczG4keu/B9HK/bE/kdz2l4eQ53Jd2B2rSto6CD4c/bmKbvi6PwPXZzAvK2Fok4St/lo4DCvOtb+D5G36zvUj8Kpo3nBGa4BXBsC1/w9t+JZuOJW3Zk/kdiTRMfvlDv1pZT271KAKiPo3AT7Trtb4I2VMcYxTY+wtc+1fUdXjHvHIXPiZgTuOGbd95Cc7WQgGfQkpyA4Gc1egPNVUjhLetZFL5LpJhW7B1RAX0xlMP1oaUofOnuHhSuZu/kY+0pF9/Yn0XDdyjs4HsZKsZ3FvA0IQEJSEACEpCABCQgAQlIQAISkIAEJCABCUhAAhKQgAQkIAEJSEACEpCABCQgAQlIQAISkIAEJCABCUhAAhKQgAQkIAEJSEACEpCABCQgAQlIQAISkIAEJCABCUhAAhKQgAQkIAEJSEACEpCABCQgAQlIQAISkIAEJCABCUhAAhKQgAQkIAEJSKApgX8BuwH5Nhny17YAAAAASUVORK5CYII=); --i-plus: url(data:image/webp;base64,UklGRgABAABXRUJQVlA4TPMAAAAvj8AjEFU4ciNJivj/pz1rdwNF3YBSEwHHtrXjWWzbrpM+K7VtzSFTyBRUWmOwbf1mZ6vyOwF1+/8aMYyIoXf7ksR5oHAEfHvnzAK4CfDbB0kSBOZ/hSRINDhPglaDf+gc6DVMuDM4cEEJLb1OoNXi6ZQXxoiPwgTYtjvm6GAcAVv3RRmcyNy+SXCGO/CHHJv3HUzq2OzvgSA2qR24qtiJfWxPMLji9rkx/2IVPpmSy2c7nlTp6xBhETutW7CrHWGBHLReC1yl8HxKocH9AsmhcINyEjDc/fFPm4Ri8fVLtNJIZeZ/TjdCCySTKDREdfv/MjEA); }
+:root.alone { color-scheme: dark; background: #0a0a0a; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 208px auto; grid-template-areas: "panel stage" "note stage"; grid-template-rows: auto 1fr; gap: 24px 36px; justify-content: center; }
+.panel { grid-area: panel; display: grid; gap: 18px; align-content: start; } #stage { grid-area: stage; } #note { grid-area: note; }
+.alone main { padding: 24px; min-height: var(--full, 0); align-content: center; }
+@media (min-width: 1000px) { .alone main { grid-template-columns: 208px auto 248px; grid-template-areas: "panel stage note"; grid-template-rows: auto; align-items: center; gap: 44px; } }
+@media (max-width: 600px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "panel" "stage" "note"; justify-items: center; } .panel, #note { width: 100%; } }
+.list { display: grid; gap: 6px; } .seg { display: flex; gap: 6px; }
+.list button, .seg button { font: inherit; font-size: 15px; font-weight: 600; border: 0; background: var(--btn); color: #b5b5b5; cursor: pointer; height: 40px; border-radius: 14px; }
+.list button { padding: 0 14px; text-align: left; } .list button:first-child { margin-bottom: 8px; } .seg button { flex: 1; font-size: 14px; white-space: nowrap; }
+.list button span { color: #777; margin-right: 8px; font-variant-numeric: tabular-nums; }
+.panel button[aria-pressed="true"] { background: #dadada; color: #191919; }
+button:focus-visible, input:focus-visible { outline: 2px solid #8c8c8c; outline-offset: 3px; }
+.row { display: flex; align-items: center; gap: 12px; }
+#play { width: 44px; height: 44px; flex: none; border: 0; padding: 0; border-radius: 50%; background: var(--btn); color: #dadada; cursor: pointer; }
+.rail { position: relative; flex: 1; min-width: 0; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: #dadada; }
+#marks { position: absolute; left: 8px; right: 8px; top: 35px; height: 7px; pointer-events: none; } #marks i { position: absolute; width: 2px; height: 7px; margin-left: -1px; background: #777; border-radius: 1px; }
+#now { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.plain { font: inherit; font-size: 14px; color: var(--dim); background: none; border: 0; padding: 8px 0; cursor: pointer; } #more { margin-top: 4px; }
+#note h2 { margin: 0 0 4px; font-size: 20px; font-weight: 650; letter-spacing: -.2px; } #note p { margin: 0; font-size: 15px; line-height: 1.4; color: var(--dim); text-wrap: pretty; }
+#note h3 { margin: 18px 0 5px; font-size: 14px; font-weight: 600; } #note ul { margin: 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.4; color: var(--dim); display: grid; gap: 5px; text-wrap: pretty; }
+#stage.six { display: grid; align-content: start; grid-template-columns: repeat(3, auto); gap: 16px 26px; } @media (max-width: 600px) { #stage.six { grid-template-columns: repeat(2, auto); gap: 16px; } }
+.cell { display: grid; gap: 7px; justify-items: center; } .cell.pick { cursor: pointer; } .cap2 { font-size: 13px; font-weight: 600; color: var(--dim); } .cell.pick:hover .cap2 { color: var(--fg); }
+.pw { position: relative; width: calc(375px * var(--k, 1)); height: calc(812px * var(--k, 1)); } .pw .scr { scale: var(--k, 1); }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; transform-origin: 0 0; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; cursor: default; }
+.live .scr { touch-action: none; }
+.scr > div { position: absolute; left: 0; top: 0; } .wall, .edges, .veil, .over, .cards { width: 375px; height: 812px; }
+.cards { z-index: 2; } .edges, .veil { position: absolute; left: 0; top: 0; } .edges { z-index: 50; pointer-events: none; } .veil { z-index: 90; background: #000; opacity: 0; pointer-events: none; } .over { z-index: 5; pointer-events: none; }
+.status { z-index: 8; width: 375px; height: 44px; background: var(--i-status) center / 100% no-repeat; opacity: .92; }
+.finger { z-index: 9; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.28); pointer-events: none; opacity: 0; }
+.g { display: block; background: currentColor; -webkit-mask: var(--m) center / 100% no-repeat; mask: var(--m) center / 100% no-repeat; flex: none; }
+.key.x { position: absolute; left: 20px; top: 50px; width: 48px; height: 48px; border-radius: 50%; background: var(--key); } .key.x .g { width: 48px; height: 48px; }
+.ttl { position: absolute; left: 0; width: 375px; top: 62px; text-align: center; font-size: 20px; font-weight: 700; letter-spacing: -.3px; line-height: 24px; }
+.c { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform-origin: 0 0; }
+.f, .sh { position: absolute; } .f { inset: 0; } .sh { box-shadow: 0 6px 30px rgba(0,0,0,.6), 0 1px 5px rgba(0,0,0,.4); }
+.w { position: absolute; left: 34px; top: 118px; font-size: 40px; font-weight: 800; letter-spacing: -1.1px; line-height: 52px; white-space: nowrap; color: var(--ink); }
+.d { position: absolute; left: 34px; top: 186px; width: 284px; font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 36px; color: var(--ink3); text-wrap: pretty; }
+.foot { position: absolute; left: 34px; right: 40px; }
+.lb { margin-top: 30px; font-size: 18px; font-weight: 700; color: var(--ink3); } .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .tags span { height: 42px; padding: 0 16px; border-radius: 14px; background: #333; font-size: 18px; font-weight: 600; line-height: 42px; }
+.pic { position: absolute; background: center / 100% 100% no-repeat; }
+.say { margin: 0; font-size: 20px; font-weight: 500; font-style: italic; letter-spacing: -.2px; line-height: 27px; color: var(--ink3); } .say + .say { margin-top: 14px; } .say b { font-weight: 500; color: var(--ink); }
+.say.big { font-size: 26px; line-height: 34px; font-style: normal; font-weight: 600; } .say em { font-style: normal; color: rgb(48,209,88); } .you { margin: 14px 0 0; font-size: 18px; font-weight: 600; color: var(--ink4); }
+.tick { position: absolute; left: 0; top: 0; width: 46px; height: 46px; border-radius: 50%; background: var(--ink); color: #191919; display: grid; place-items: center; opacity: 0; } .tick .g { width: 46px; height: 46px; }
+.fade { position: absolute; left: 0; width: 375px; background: linear-gradient(rgba(15,15,15,0), rgba(15,15,15,.16) 14%, rgba(15,15,15,.5) 32%, rgba(15,15,15,.84) 48%, var(--page) 62%); } .fade.up { background: linear-gradient(var(--page) 74%, rgba(15,15,15,.84) 80%, rgba(15,15,15,.5) 88%, rgba(15,15,15,.16) 95%, rgba(15,15,15,0)); }
+.hint { position: absolute; left: 0; width: 375px; top: 676px; text-align: center; font-size: 16px; font-weight: 600; color: var(--ink3); }
+.round { position: absolute; width: 56px; height: 56px; border-radius: 50%; background: var(--key); display: grid; place-items: center; }
+.cap { position: absolute; height: 56px; border-radius: 32px; background: var(--key); display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; } .white { background: var(--ink); color: #191919; }
+.go { left: 24px; top: 712px; width: 327px; gap: 2px; } .go .g { width: 36px; height: 36px; margin-left: -10px; }
+.stats { position: absolute; left: 24px; width: 327px; top: 122px; display: flex; } .stats div { flex: 1; display: grid; justify-items: center; gap: 3px; } .stats span { font-size: 12px; font-weight: 700; color: var(--ink3); } .stats b { font-size: 30px; font-weight: 800; }
+.rows { position: absolute; left: 24px; width: 327px; top: 584px; display: grid; gap: 8px; } .rows div { height: 56px; border-radius: 18px; background: var(--card); display: flex; align-items: center; justify-content: space-between; padding: 0 16px 0 20px; } .rows b { font-size: 20px; font-weight: 700; letter-spacing: -.3px; } .rows .g { color: rgb(48,209,88); }
+.q { position: absolute; left: 34px; top: 124px; width: 300px; font-size: 30px; font-weight: 700; letter-spacing: -.5px; line-height: 36px; text-wrap: balance; }
+.plate { position: absolute; left: 24px; top: 194px; width: 327px; height: 470px; border-radius: 28px; background: #262626; } .plate span { position: absolute; left: 24px; font-size: 18px; font-weight: 700; color: var(--ink3); }
+.bar, .deck { position: absolute; left: 0; top: 0; width: 375px; height: 812px; } .deck { opacity: 0; }
+/* two clear areas: whole phones as large as the height allows, options and controls in the strip */
+html.strip #note { display: none; } html.strip .list button:first-child { margin-bottom: 0; } html.strip .clear-words h3 { margin: 14px 0 4px; font-size: 14px; font-weight: 600; } html.strip .clear-words ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; line-height: 19px; color: #a6a6a6; }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="list" id="flows"></div>
+    <div>
+      <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor" aria-hidden="true"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div id="now"><span id="at"></span><output id="time"></output></div>
+    </div>
+    <div class="seg" id="speed" role="group" aria-label="Speed"></div>
+    <div><button class="plain" id="moreBtn" aria-expanded="false" aria-controls="more">More</button><div id="more" hidden><div class="seg" id="calm" role="group" aria-label="Motion"></div></div></div>
+  </div>
+  <div id="stage"></div>
+  <aside id="note"></aside>
+</main>
+<script>
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, sm = x => x * x * (3 - 2 * x), win = (x, a, b) => cl((x - a) / (b - a));
+const LIN = x => cl(x), SWEEP = x => Math.pow(cl(x), 1.5);
+
+/* One value over time. Any moment can be rebuilt, so the timeline runs both ways and a new touch starts from where things are. */
+class Track {
+  constructor(x = 0) { this.x0 = x; this.ev = []; }
+  state(t) { let x = this.x0, v = 0, on = null; for (const e of this.ev) { if (e.t > t) break; [x, v] = step(on, x, v, e.t); on = e; if (e.k === 'x') { x = e.x; v = 0; } else if (e.v) v = e.v; } return step(on, x, v, t); }
+  at(t) { return this.ev.length ? this.state(t)[0] : this.x0; }
+  goal(t) { let g = this.x0; for (const e of this.ev) { if (e.t > t) break; g = e.k === 'x' ? e.x : e.to; } return g; }
+  add(e) { this.ev = this.ev.filter(o => o.t < e.t); this.ev.push(e); }
+  go(t, to, r, v = 0) { this.add({ t, k: 's', to, r, v }); }
+  tween(t, to, r, f) { this.add({ t, k: 'e', to, r, f }); }
+  set(t, x) { this.add({ t, k: 'x', x }); }
+  cut(t) { this.ev = this.ev.filter(e => e.t <= t); }
+}
+/* springs never bounce here: response r in seconds, damping 1 */
+function step(e, x, v, t) {
+  if (!e || e.k === 'x') return [x, 0]; const d = t - e.t; if (d <= 0) return [x, v];
+  if (e.k === 'e') { const f = u => mix(x, e.to, e.f(cl(u / e.r))), h = .002; return [f(d), d >= e.r ? 0 : (f(d + h) - f(d)) / h]; }
+  const w = 2 * Math.PI / e.r, a = x - e.to, b = v + w * a, f = Math.exp(-w * d); return [e.to + (a + b * d) * f, (b - w * (a + b * d)) * f];
+}
+
+const OPEN = .34, SHUT = .30, PUSH = 3.2, LINE = 110, FLICK = 500;
+const FULL = { cx: 187.5, cy: 406, s: 1, l: 0, x0: 0, y0: 0, x1: 375, y1: 812, r: 46, g: 25 };
+const DECK = { cx: 187.5, cy: 403, s: 1, l: 0, x0: 2, y0: 86, x1: 329, y1: 544, r: 28, g: 33 };
+const el = (cls, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
+const put = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; e.style[k] = v; } };
+
+/* One phone. Every card is one page, seen through a window: small on the wall, the whole screen when it is open. */
+class Phone {
+  constructor(host, flow) {
+    this.F = flow; this.scr = el('scr'); host.replaceChildren(this.scr);
+    this.wall = el('wall', flow.wall()); this.veil = el('veil'); this.cards = el('cards');
+    this.over = el('over', flow.over?.() ?? ''); this.dot = el('finger');
+    this.scr.append(this.wall, this.cards, this.over, el('status'), this.dot);
+    this.roll = this.wall.querySelector('.roll'); this.edges = el('edges', flow.edges?.() ?? ''); this.cards.append(this.edges, this.veil);
+    this.C = flow.cards.map(c => {
+      const box = el('c'), sh = el('sh'), face = el('f', `<div class="w">${c.word}</div><div class="d">${c.def}</div><div class="foot" style="top:${flow.foot ?? 432}px">${c.more ?? ''}</div>${flow.act ? '<div class="cap white go">Add</div>' : ''}${flow.bare ? '' : '<div class="key x"><i class="g" style="--m:var(--i-x)"></i></div>'}`), tick = el('tick', '<i class="g" style="--m:var(--i-check)"></i>');
+      box.append(sh, face, tick); this.cards.append(box); return { c, box, sh, face, tick, x: face.querySelector('.key.x'), w: face.firstChild, d: face.children[1] };
+    });
+    this.homes = flow.homes(this); this.to = flow.open ?? FULL; this.most = flow.most ?? 0; this.reset();
+  }
+  reset() {
+    const T = x => new Track(x); this.t = this.C.map(() => ({ p: T(), dx: T(), dy: T(), gx: T(187), gy: T(300), z: T(), pr: T(), seen: T(), key: T() })); this.s = T(); this.fx = T(187); this.fy = T(420); this.fo = T(); this.top = 0; this.lead = T(-1);
+  }
+  all() { return [this.s, this.fx, this.fy, this.fo, this.lead, ...this.t.flatMap(o => Object.values(o))]; }
+  cut(t) { this.all().forEach(x => x.cut(t)); }
+
+  /* ---- what a touch does; the script and the reader use the same calls ---- */
+  open(t, i) {
+    const T = this.t[i]; if (T.p.at(t) < .002) { T.dx.set(t, 0); T.dy.set(t, 0); } else { T.dx.go(t, 0, OPEN); T.dy.go(t, 0, OPEN); }
+    T.z.set(t, 100 + ++this.top); this.lead.set(t, i); T.pr.go(t, 0, .2); T.p.go(t, 1, OPEN, PUSH);
+  }
+  shut(t, i, vx = 0, vy = 0) {
+    const T = this.t[i], x = T.dx.at(t), y = T.dy.at(t); T.p.go(t, 0, SHUT, -PUSH); T.dx.go(t, x + vx * .05, SHUT, vx); T.dy.go(t, y + vy * .05, SHUT, vy); T.seen.set(t, 1); this.lead.set(t, -1);
+  }
+  grab(t, i, x, y) {
+    const T = this.t[i], p = T.p.at(t), d = T.dy.at(t), h = T.dx.at(t); T.p.set(t, p); T.dx.set(t, h); T.dy.set(t, d); if (Math.abs(d) < .5) { T.gx.set(t, x); T.gy.set(t, y); } return { i, p: Math.max(.25, p), x, y, h, d };
+  }
+  pull(t, g, x, y) { const T = this.t[g.i], d = g.d + (y - g.y) / g.p; T.dx.set(t, g.h + (x - g.x) / g.p * cl((d + 30) / 60)); T.dy.set(t, d < 0 ? d * .15 : d); }
+  drop(t, g, vx, vy) {
+    const T = this.t[g.i], d = T.dy.at(t); if (vy > -200 && (d > LINE || (vy > FLICK && d > 16))) return this.shut(t, g.i, vx, vy), true;
+    T.p.go(t, 1, OPEN); T.dx.go(t, 0, OPEN, vx); T.dy.go(t, 0, OPEN, vy); return false;
+  }
+  lit(t) { const i = this.lead.at(t); return i >= 0 ? i : -1; }
+
+  /* ---- the script ---- */
+  tapAt(t, x, y) { this.fx.set(t - .1, x); this.fy.set(t - .1, y); this.fo.go(t - .1, 1, .12); this.fo.go(t + .02, 0, .2); }
+  demoTap(t, i) { const h = this.homes[i]; this.tapAt(t, h.cx + 14, h.cy + 10); this.t[i].pr.go(t - .1, 1, .14); this.open(t, i); }
+  demoPull(t, i, [x, y], [x2, y2], r) {
+    const T = this.t[i]; this.fx.set(t - .12, x); this.fy.set(t - .12, y); this.fo.go(t - .12, 1, .14); this.grab(t, i, x, y);
+    this.fx.tween(t, x2, r, SWEEP); this.fy.tween(t, y2, r, SWEEP); T.dx.tween(t, x2 - x, r, SWEEP); T.dy.tween(t, y2 - y, r, SWEEP);
+    const e = t + r, [, vx] = T.dx.state(e - .001), [, vy] = T.dy.state(e - .001); this.drop(e, { i }, vx, vy); this.fo.go(e, 0, .2);
+  }
+
+  /* ---- drawing ---- */
+  home(i, t) { const h = this.homes[i]; return this.most ? { ...h, cy: h.cy - this.s.at(t) } : h; }
+  pose(i, t) {
+    const T = this.t[i], p = T.p.at(t), H = this.home(i, t), O = this.to, pr = T.pr.at(t); if (p < .0005) return [{ ...H, s: H.s * (1 - .03 * pr) }, 0];
+    const dx = T.dx.at(t), dy = T.dy.at(t), q = 1 - Math.exp(-Math.max(0, dy) / 260), k = 1 - .42 * q, gx = T.gx.at(t), gy = T.gy.at(t), P = { ...O };
+    if (dy || dx) { P.s = O.s * k; P.y1 = mix(O.y1, O.y1 - 150, q); P.r = mix(O.r, 34, cl(q * 3)); P.g = mix(O.g, H.g, q); P.l = H.l * .4 * q;
+      /* the point that was touched stays under the finger */
+      P.cx = gx + dx + (O.cx - gx) * k; P.cy = gy + dy + (O.cy - gy) * k - (O.y1 - P.y1) / 2 * P.s; }
+    const R = {}; for (const n in P) R[n] = mix(H[n], P[n], p); R.r = mix(H.r / H.s, P.r, p); R.r0 = 1; R.s *= 1 - .03 * pr * (1 - cl(p)); return [R, p];
+  }
+  draw(t, calm) {
+    const all = this.C.map((_, i) => this.pose(i, t)), deep = Math.max(...all.map(x => x[1])); this.C.forEach((C, i) => {
+      const T = this.t[i]; let [R, p] = all[i], a = this.F.leave && p < .001 ? 1 - sm(win(deep, 0, .7)) : 1; if (calm && p > .0005) { a = Math.abs(2 * cl(p) - 1); R = p > .5 ? { ...this.to, r0: 1 } : this.home(i, t); }
+      const r = R.r0 ? R.r : R.r / R.s, mx = (R.x0 + R.x1) / 2, my = (R.y0 + R.y1) / 2, f = n => +n.toFixed(3);
+      put(C.box, 'transform', `translate(${f(R.cx)}px,${f(R.cy)}px) rotate(${f(R.l)}deg) scale(${f(R.s)}) translate(${f(-mx)}px,${f(-my)}px)`); put(C.box, 'zIndex', p > .001 ? String(T.z.at(t)) : '0'); put(C.box, 'opacity', String(f(a)));
+      put(C.face, 'clipPath', `inset(${f(R.y0)}px ${f(375 - R.x1)}px ${f(812 - R.y1)}px ${f(R.x0)}px round ${f(r)}px)`); put(C.face, 'background', `rgb(${Math.round(R.g)},${Math.round(R.g)},${Math.round(R.g)})`);
+      for (const [n, v] of [['left', R.x0], ['top', R.y0], ['width', R.x1 - R.x0], ['height', R.y1 - R.y0], ['borderRadius', r]]) put(C.sh, n, f(v) + 'px'); put(C.sh, 'opacity', String(f(mix(this.F.shade ?? .4, 1, cl(p * 4)))));
+      if (C.x) put(C.x, 'opacity', String(f(sm(win(p, .72, 1)) * cl(1 - T.dy.at(t) / 70))));
+      const seen = this.F.fades ? T.seen.at(t) * (1 - cl(p * 2)) : 0; put(C.w, 'opacity', String(f(1 - .5 * seen))); put(C.d, 'opacity', String(f(1 - .5 * seen)));
+      const ok = this.F.ticks ? T.key.at(t) * (1 - cl(p * 3)) : 0; put(C.tick, 'opacity', String(f(ok))); if (ok) put(C.tick, 'transform', `translate(${f(R.x1 - 62)}px,${f(R.y1 - 62)}px)`);
+      if (this.F.ticks) { const b = C.face.querySelector('.go'); if (b) { const on = T.key.at(t) > .5; if (b._on !== on) { b._on = on; b.innerHTML = on ? '<i class="g" style="--m:var(--i-check)"></i>Added' : 'Add'; } } }
+    });
+    const p = cl(deep); this.F.dress?.(this, p, t); put(this.veil, 'opacity', String((.45 * p).toFixed(3))); if (this.most) { const y = `translateY(${(-this.s.at(t)).toFixed(2)}px)`; this.roll && put(this.roll, 'transform', y); }
+    put(this.dot, 'opacity', String(cl(this.fo.at(t)).toFixed(3))); put(this.dot, 'transform', `translate(${this.fx.at(t).toFixed(1)}px,${this.fy.at(t).toFixed(1)}px)`);
+  }
+  hit(x, y, t) { for (let i = this.C.length - 1; i >= 0; i--) { const h = this.home(i, t), a = -h.l * Math.PI / 180, u = x - h.cx, v = y - h.cy; if (Math.abs(u * Math.cos(a) - v * Math.sin(a)) <= (h.x1 - h.x0) * h.s / 2 && Math.abs(u * Math.sin(a) + v * Math.cos(a)) <= (h.y1 - h.y0) * h.s / 2) return i; } return -1; }
+  /* the card that is on its way, under the finger */
+  flying(x, y, t) { let best = -1, z = 0; this.t.forEach((T, i) => { const [R, p] = this.pose(i, t); if (p < .02) return; const w = (R.x1 - R.x0) * R.s / 2, h = (R.y1 - R.y0) * R.s / 2, k = T.z.at(t); if (Math.abs(x - R.cx) < w && Math.abs(y - R.cy) < h && k > z) { best = i; z = k; } }); return best; }
+}
+
+const pen = document.createElement('canvas').getContext('2d'), wide = w => { pen.font = '800 40px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui'; pen.letterSpacing = '-1.1px'; return pen.measureText(w).width; };
+const ico = (n, s) => `<i class="g" style="width:${s}px;height:${s}px;--m:var(--i-${n})"></i>`;
+const say = (...l) => l.map(x => `<p class="say">${x.replace(/\*(.+?)\*/g, '<b>$1</b>')}</p>`).join('');
+/* a card on the wall: w and h on the screen, in a window that starts at the page's word */
+const small = (cx, cy, w, h, l, o = {}) => { const x0 = 4, x1 = 330, s = w / (x1 - x0), y0 = o.y0 ?? 99; return { cx, cy, s, l, x0, x1, y0, y1: y0 + h / s, r: o.r ?? 18, g: o.g ?? 33 }; };
+const like = (...l) => `<div class="lb">Similar</div><div class="tags">${l.map(x => `<span>${x}</span>`).join('')}</div>`;
+const top_ = t => `<div class="ttl">${t}</div><div class="key x">${ico('x', 48)}</div>`;
+
+const FLOWS = {
+  choose: {
+    name: 'Choose words', foot: 484, where: 'Describe a collection, before Save', shade: .5,
+    today: 'The cards already lie like this. A tap only makes a card lean.',
+    why: ['You do not know these words yet, so you open many, one after another.', 'Each card goes back to its own place, so you never lose where you were.', 'Swipe away stays the same.'],
+    cost: ['The cards get shorter, so none lies under another.', 'Each word needs an example before you save.'],
+    cards: [
+      { word: 'Gobsmacked', def: 'Very surprised.', more: say('I was *gobsmacked* when she won.', 'He just stood there, *gobsmacked*.') + like('Astonished', 'Stunned') },
+      { word: 'Faff', def: 'To waste time on small things.', more: say('Stop *faffing* about and get in the car.') + like('Dither', 'Dawdle', 'Fiddle') },
+      { word: 'Chuffed', def: 'Very pleased.', more: say('She was *chuffed* with her results.', 'I’m dead *chuffed* for you.') + like('Delighted', 'Proud') },
+      { word: 'Dodgy', def: 'Not honest, or not safe.', more: say('That ladder looks a bit *dodgy*.') + like('Shady', 'Risky') },
+      { word: 'Knackered', def: 'Very tired.', more: say('I’m *knackered* after that walk.') + like('Exhausted', 'Spent') },
+      { word: 'Telly', def: 'A television.', more: say('What’s on the *telly* tonight?') + like('Television', 'Box') }],
+    homes: () => [[-3, 96, 226], [2.4, 280, 288], [2, 95, 428], [-2.6, 281, 490], [-2.2, 96, 630], [3, 280, 692]].map(([l, x, y]) => small(x, y, 172, 190, l)),
+    wall: () => top_('British slang'),
+    edges: () => `<div class="fade" style="top:560px;height:252px"></div><div class="hint">Swipe to remove from collection</div><div class="round" style="left:26px;top:716px">${ico('undo', 34)}</div><div class="cap white" style="left:94px;top:716px;width:187px">Save 20</div><div class="round" style="left:293px;top:716px">${ico('pencil', 32)}</div>`,
+    demo(p) { p.demoTap(.6, 1); p.demoPull(2, 1, [214, 300], [250, 500], .5); p.demoTap(3.15, 2); p.demoPull(4.3, 2, [190, 330], [160, 470], .24); }
+  },
+  quiz: {
+    name: 'Quiz results', where: 'After a quiz', fades: true, shade: .5,
+    today: 'A list of names with a check or a cross. A tap does nothing.',
+    why: ['You just got a word wrong, so you want to see why.', 'A word you looked at goes dim, so you see what is left.', 'There are only a few cards, so the page stays calm.'],
+    cost: ['A perfect quiz has no cards, so that page needs its own look.'],
+    cards: [
+      { word: 'Garrulous', def: 'Talking too much about small things.', more: `<p class="say big">The <em>garrulous</em> driver told us his whole life story.</p><p class="you">You chose Taciturn</p>${like('Chatty', 'Talkative')}` },
+      { word: 'Mendacious', def: 'Often telling lies.', more: `<p class="say big">Nobody believed the <em>mendacious</em> salesman.</p><p class="you">You chose Candid</p>${like('Untruthful', 'Dishonest')}` },
+      { word: 'Laconic', def: 'Using very few words.', more: `<p class="say big">His <em>laconic</em> reply was a single “no”.</p><p class="you">You chose Verbose</p>${like('Terse', 'Brief')}` },
+      { word: 'Limpid', def: 'Clear and easy to see through.', more: `<p class="say big">We could see the stones in the <em>limpid</em> water.</p><p class="you">You chose Turbid</p>${like('Clear', 'Lucid')}` }],
+    homes: () => [[-3, 98, 298], [2.6, 278, 314], [2.4, 97, 468], [-2.4, 279, 484]].map(([l, x, y]) => small(x, y, 164, 154, l)),
+    wall: () => `<div class="ttl" style="top:62px;font-size:26px;font-weight:800">Quiz done</div><div class="stats"><div><span>Right</span><b>6</b></div><div><span>Missed</span><b>4</b></div><div><span>Best run</span><b>3</b></div></div><div class="rows">${['Lucid', 'Stoic', 'Terse', 'Wry'].map(w => `<div><b>${w}</b>${ico('check', 26)}</div>`).join('')}</div>`,
+    edges: () => '<div class="fade" style="top:700px;height:112px"></div>',
+    demo(p) { p.demoTap(.6, 0); p.demoPull(2, 0, [200, 260], [226, 450], .5); p.demoTap(3.15, 1); p.demoPull(4.3, 1, [180, 330], [200, 470], .24); }
+  },
+  ask: {
+    name: 'Ask AI answer', where: 'When you ask for a word', shade: .5,
+    today: 'The words come as rows of names in the answer.',
+    why: ['You compare a few close words, back and forth.', 'The question stays behind the card, so you compare against it.'],
+    cost: ['Only for “find a word” questions. The other answers stay as text.'],
+    cards: [
+      { word: 'Garrulous', def: 'Talking too much about small things.', more: say('My *garrulous* aunt kept us at the door.') + '<p class="you">Sounds a little rude</p>' + like('Chatty', 'Talkative') },
+      { word: 'Loquacious', def: 'Liking to talk, and doing it a lot.', more: say('He grew *loquacious* after dinner.') + '<p class="you">Sounds more polite</p>' + like('Chatty', 'Expansive') },
+      { word: 'Voluble', def: 'Talking fast and easily.', more: say('She was *voluble* on the subject of trains.') + '<p class="you">About speed, not only amount</p>' + like('Fluent', 'Glib') }],
+    homes: () => [small(130, 350, 212, 200, -3, { r: 20 }), small(278, 560, 164, 154, 2.6), small(98, 576, 164, 154, -2)],
+    wall: () => `<div class="key x">${ico('x', 48)}</div><div class="q">A word for someone who never stops talking</div>`,
+    edges: () => `<div class="cap" style="left:24px;top:716px;width:327px;justify-content:flex-start;padding-left:22px;color:var(--ink4)">Ask anything</div>`,
+    demo(p) { p.demoTap(.6, 0); p.demoPull(2, 0, [200, 260], [190, 450], .5); p.demoTap(3.15, 1); p.demoPull(4.3, 1, [180, 330], [200, 470], .24); }
+  },
+  related: {
+    name: 'Related words', foot: 340, where: 'Word page, a tap on a similar word', shade: 0,
+    today: 'The tile opens the other word’s page with the iPhone’s own zoom.',
+    why: ['The word itself grows from the tile into the title. Nothing is swapped.', 'You see which tile you came from when you go back.'],
+    cost: ['There is no wall of cards here, only small tiles. You get the way in and out, not the look.', 'A tile, a page, then its tiles again: you can get lost.'],
+    cards: [['Hopeful', 'Expecting good things.', 'We are *hopeful* that the rain will stop.'], ['Buoyant', 'Cheerful, and hard to bring down.', 'The team was in a *buoyant* mood.'], ['Optimistic', 'Expecting the best.', 'She is *optimistic* about the move.'], ['Assured', 'Calm and sure of yourself.', 'He gave an *assured* speech.'], ['Ruddy', 'Red and healthy in the face.', 'The *ruddy* farmer waved.'], ['Florid', 'Red in the face; also, too fancy.', 'His *florid* style tired the readers.'], ['Gloomy', 'Sad and without hope.', 'It was a *gloomy* morning.'], ['Pallid', 'Pale, as if ill.', 'Her face was *pallid*.']].map(([word, def, s], i) => ({ word, def, more: say(s) + like(...[['Trusting', 'Positive'], ['Cheerful', 'Upbeat', 'Lively'], ['Positive', 'Bright'], ['Confident', 'Poised'], ['Rosy', 'Flushed'], ['Ornate', 'Flowery'], ['Bleak', 'Dismal'], ['Wan', 'Ashen']][i]) })),
+    homes(p) {
+      const s = .45, W = p.F.cards.map(c => wide(c.word)), tile = w => w * s + 30, out = []; let x = 48, y = 278;
+      W.forEach((w, i) => { if (i === 6) { x = 48; y = 598; } const b = tile(w); if (x + b > 330) { x = 48; y += 50; } out.push({ cx: x + b / 2, cy: y, s, l: 0, x0: 34 - 15 / s, x1: 34 + w + 15 / s, y0: 144 - 21 / s, y1: 144 + 21 / s, r: 14, g: 51 }); x += b + 8; }); return out;
+    },
+    wall: () => `<div class="key x">${ico('x', 48)}</div><div class="w" style="left:34px">Sanguine</div><div class="plate"><span style="top:30px">Similar</span><span style="top:350px">Opposite</span></div>`,
+    demo(p) { p.demoTap(.6, 1); p.demoPull(2, 1, [200, 260], [190, 450], .5); p.demoTap(3.15, 3); p.demoPull(4.3, 3, [180, 330], [200, 470], .24); }
+  },
+  list: {
+    name: 'Word list', where: 'Behind the cards key on the deck', open: DECK, most: 520, shade: .3,
+    today: 'A list of plain names. A tap jumps the deck to that word.',
+    why: ['You see the meaning too, not only the name.', 'The key shows cards, and now you get cards.'],
+    cost: ['Fewer words on the screen than in the list of names.', 'You cannot pull a card back: on the deck a pull down saves the word. The cards key takes you back.', 'With 500 words it is a long way to scroll, so search has to stay.'],
+    cards: [['Petrichor', 'The smell of rain on dry ground.'], ['Aplomb', 'Calm confidence under pressure.'], ['Limerence', 'A strong, helpless crush.'], ['Sonder', 'Strangers have full lives too.'], ['Halcyon', 'Calm, happy and long gone.'], ['Quixotic', 'Full of ideals, but not practical.'], ['Sanguine', 'Hopeful, even when things look bad.'], ['Laconic', 'Using very few words.'], ['Susurrus', 'A soft whispering sound.'], ['Ennui', 'A tired, empty boredom.'], ['Mellifluous', 'Sweet and smooth to hear.'], ['Obdurate', 'Refusing to change your mind.'], ['Ephemeral', 'Lasting a very short time.'], ['Gossamer', 'Very light and thin.'], ['Acumen', 'Quick, good judgement.'], ['Reverie', 'A pleasant daydream.'], ['Vestige', 'A last small trace.'], ['Lithe', 'Thin, strong and graceful.']].map(([word, def]) => ({ word, def })), bare: true,
+    homes: p => p.F.cards.map((c, i) => small(i % 2 ? 275.5 : 99.5, 178 + (i >> 1) * 120 + (i % 2 ? 14 : 0), 164, 108, [-1.6, 1.4, 1.2, -1.5][i % 4])),
+    wall: () => '', edges: () => `<div class="fade up" style="top:0;height:128px"></div><div class="fade" style="top:640px;height:172px"></div>`,
+    over: () => `<div class="ttl">All words</div><div class="bar"><div class="round" style="left:24px;top:722px"><i class="g" style="width:56px;height:56px;--m:var(--i-x)"></i></div><div class="cap" style="left:92px;top:722px;width:259px;justify-content:flex-start;padding-left:14px;color:var(--ink4)">${ico('lens', 34)}&nbsp;Search 18 words</div></div><div class="deck"><i class="pic" style="left:44px;top:722px;width:56px;height:56px;background-image:var(--i-cards)"></i><i class="pic" style="left:123.5px;top:718px;width:128px;height:64px;background-image:var(--i-shuffle)"></i><div class="round" style="left:275px;top:722px">${ico('dumb', 42)}</div></div>`,
+    leave: true, dress(p, o) { put(p.over.children[1], 'opacity', String(1 - sm(win(o, .1, .55)))); put(p.over.children[2], 'opacity', String(sm(win(o, .45, .95)))); },
+    back: [44, 722, 56, 56],
+    demo(p) { p.demoTap(.6, 5); p.tapAt(2.4, 72, 750); p.shut(2.4, 5); p.demoTap(3.3, 6); p.tapAt(4.6, 72, 750); p.shut(4.6, 6); }
+  },
+  first: {
+    name: 'First words', where: 'The first start, when the app is empty', ticks: true, shade: .5,
+    today: '“No words yet”, and a plus key that swells.',
+    why: ['You start with words, not with an empty card.', 'It happens once, so the motion may take a little room.', 'You learn “tap opens, pull closes” before the lessons.'],
+    cost: ['We must choose the six words.', 'You see it one time only, so it does little for daily use.'],
+    cards: [['Petrichor', 'The smell of rain on dry ground.', 'The *petrichor* rose from the hot street.'], ['Aplomb', 'Calm confidence under pressure.', 'She handled it with *aplomb*.'], ['Limerence', 'A strong, helpless crush.', 'It was *limerence*, not love.'], ['Sonder', 'Strangers have full lives too.', '*Sonder* hit me on the night train.'], ['Halcyon', 'Calm, happy and long gone.', 'Those *halcyon* summers by the sea.'], ['Quixotic', 'Full of ideals, but not practical.', 'A *quixotic* plan to walk to Rome.']].map(([word, def, s], i) => ({ word, def, more: say(s) + like(...[['Earthiness'], ['Poise', 'Composure'], ['Infatuation', 'Crush'], ['Empathy', 'Wonder'], ['Peaceful', 'Golden'], ['Idealistic', 'Dreamy']][i]) })),
+    homes: () => [[-3, 98, 258], [2.4, 278, 280], [2, 97, 420], [-2.6, 279, 442], [-2.2, 98, 582], [3, 278, 604]].map(([l, x, y]) => small(x, y, 164, 148, l)),
+    wall: () => `<div class="ttl" style="top:92px;font-size:26px;font-weight:800">Pick your first words</div>`,
+    edges: () => `<div class="round white" style="left:155.5px;top:722px;width:64px;height:64px">${ico('plus', 44)}</div>`,
+    act: [24, 712, 327, 56],
+    demo(p) { p.demoTap(.6, 0); p.tapAt(2.2, 200, 740); p.t[0].key.set(2.2, 1); p.shut(2.5, 0); p.demoTap(3.3, 3); p.demoPull(4.4, 3, [190, 330], [180, 470], .24); }
+  }
+};
+
+const $ = id => document.getElementById(id), KEYS = Object.keys(FLOWS), LEN = 5.7, root = document.documentElement;
+const opt = { flow: 'all', speed: '1', calm: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'on' : 'off' };
+if (window.clearArea) opt.flow = KEYS[0];
+let phones = [], clock = 0, last = 0, playing = true, mine = false, end = LEN, hand = null, marks = [];
+if (!getComputedStyle(root).getPropertyValue('--background').trim()) root.classList.add('alone');
+
+const list = l => `<ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
+function note() {
+  const f = FLOWS[opt.flow];
+  $('note').innerHTML = f ? `<h2>${f.name}</h2><p>${f.where}</p><h3>Today</h3><p>${f.today}</p><h3>Why here</h3>${list(f.why)}<h3>Cost</h3>${list(f.cost)}`
+    : `<h2>One motion, six places</h2><p>In order, best first. Pick one to try it with your own finger.</p><h3>What the pin does</h3>${list(['The small card is already the page. You see only its top.', 'A tap makes the window bigger. The other cards stay still.', 'Pull down and the page gets small under your finger.', 'Let go and it lies down in its own place, at its own angle.'])}<h3>Where it works</h3><p>Where you open many cards and put each one back.</p>`;
+}
+function build() {
+  const all = opt.flow === 'all', S = $('stage'); S.className = all ? 'six' : 'one'; S.replaceChildren(); mine = false; end = LEN;
+  if (window.clearArea) {
+    const f = FLOWS[opt.flow], words = () => el('', `<p>${f.where}</p><h3>Today</h3><p>${f.today}</p><h3>Why here</h3>${list(f.why)}<h3>Cost</h3>${list(f.cost)}`); phones = [];
+    clearArea.show(S, { ids: KEYS, pick: opt.flow, name: k => FLOWS[k].name, words, choose: pick, put: (h, k, s, big) => { h.className = 'pw'; const p = new Phone(h, FLOWS[k]); FLOWS[k].demo(p); if (big) { h.parentNode.classList.add('live'); touch(h, p); } phones.push(p); return p; } });
+  } else phones = (all ? KEYS : [opt.flow]).map((k, n) => {
+    const cell = el('cell' + (all ? ' pick' : ' live'), '<div class="pw"></div>' + (all ? `<div class="cap2">${n + 1}. ${FLOWS[k].name}</div>` : '')); S.append(cell);
+    const p = new Phone(cell.firstChild, FLOWS[k]); FLOWS[k].demo(p); if (all) cell.onclick = () => pick(k); else touch(cell.firstChild, p); return p;
+  });
+  marks = all || !FLOWS[opt.flow].act && !FLOWS[opt.flow].back ? [[.6, 'Open'], [2, all ? 'Back' : 'Pull'], [2.5, 'Back'], [3.15, 'Open'], [4.3, all ? 'Back' : 'Flick back']] : FLOWS[opt.flow].back ? [[.6, 'Open'], [2.4, 'Cards key'], [3.3, 'Open'], [4.6, 'Cards key']] : [[.6, 'Open'], [2.2, 'Add'], [2.5, 'Back'], [3.3, 'Open'], [4.4, 'Pull']];
+  if (all) marks = [[.6, 'Open'], [2, 'Back'], [3.15, 'Open again'], [4.3, 'Back']]; note(); fit(); ui(); paint();
+}
+function pick(k) { opt.flow = k; clock = 0; playing = true; last = 0; build(); press(); }
+function press() { for (const [id, k] of [['flows', 'flow'], ['speed', 'speed'], ['calm', 'calm']]) $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === opt[k])); }
+function paint() { phones.forEach(p => p.draw(clock, opt.calm === 'on')); $('range').max = end; $('range').value = clock; $('time').textContent = clock.toFixed(2); $('at').textContent = mine ? 'Your touch' : [...marks].reverse().find(m => m[0] <= clock + 1e-6)?.[1] ?? ''; }
+function ui() { $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('marks').innerHTML = mine ? '' : marks.map(m => `<i style="left:${m[0] / end * 100}%"></i>`).join(''); }
+function tick(now) {
+  if (playing) { if (last) clock += Math.min(.05, (now - last) / 1000) * +opt.speed; last = now; if (mine) { if (clock > end) { if (hand || clock < quiet) end = clock; else { clock = end; playing = false; ui(); } } } else if (clock >= LEN) clock = 0; paint(); } else last = 0;
+  requestAnimationFrame(tick);
+}
+
+/* the reader's finger: same calls as the script, written on the same timeline */
+let quiet = 0;
+function touch(box, P) {
+  const loc = e => { const r = box.getBoundingClientRect(), k = r.width / 375; return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; }, on = (r, x, y) => r && x > r[0] && y > r[1] && x < r[0] + r[2] && y < r[1] + r[3];
+  const wake = () => { quiet = clock + .9; if (!playing) { playing = true; last = 0; ui(); } };
+  box.addEventListener('pointerdown', e => {
+    if (hand) return; box.setPointerCapture(e.pointerId); const [x, y] = loc(e), t = clock; if (!mine) { mine = true; $('at').textContent = 'Your touch'; } P.cut(t); P.fo.set(t, 0); end = t; phones.forEach(p => p !== P && p.cut(t));
+    hand = { id: e.pointerId, x, y, sx: x, sy: y, t, vx: 0, vy: 0, at: t, i: -1, k: '' }; const f = P.flying(x, y, t);
+    if (f >= 0) { hand.i = f; hand.k = 'page'; hand.p = P.t[f].p.at(t); if (!P.F.back) hand.g = P.grab(t, f, x, y); }
+    else { hand.i = P.hit(x, y, t); hand.k = 'wall'; hand.s = P.s.at(t); P.s.set(t, hand.s); if (hand.i >= 0) P.t[hand.i].pr.go(t, 1, .14); }
+    wake(); ui();
+  });
+  box.addEventListener('pointermove', e => {
+    if (!hand || e.pointerId !== hand.id) return; const [x, y] = loc(e), t = clock, h = hand, n = performance.now(), d = Math.max(6, n - (h.n ?? n - 16)) / 1000; h.vx = (x - h.x) / d; h.vy = (y - h.y) / d; h.n = n; h.x = x; h.y = y;
+    if (!h.go && Math.hypot(x - h.sx, y - h.sy) > 6) { h.go = true; h.ox = x; h.oy = y; if (h.k === 'wall' && h.i >= 0) P.t[h.i].pr.go(t, 0, .2); if (h.g) { h.g.x = x; h.g.y = y; } }
+    if (h.go) { if (h.g) P.pull(t, h.g, x, y); else if (h.k === 'wall' && P.most) { const s = h.s - (y - h.oy); P.s.set(t, s < 0 ? s * .35 : s > P.most ? P.most + (s - P.most) * .35 : s); } } wake();
+  });
+  const up = (e, off) => {
+    if (!hand || e.pointerId !== hand.id) return; const h = hand, t = clock, rest = performance.now() - (h.n ?? 0) > 50, vx = off || rest ? 0 : h.vx, vy = off || rest ? 0 : h.vy; hand = null; const F = P.F;
+    if (h.k === 'page') {
+      const done = h.p > .9; if (h.go && h.g) { off ? P.drop(t, { i: h.i }, 0, -999) : P.drop(t, h.g, vx, vy); }
+      else if (!off && done && (on([14, 44, 60, 60], h.x, h.y) && !F.bare || on(F.back, h.x, h.y))) P.shut(t, h.i);
+      else if (!off && done && on(F.act, h.x, h.y)) { P.t[h.i].key.set(t, 1); P.shut(t + .28, h.i); }
+      else if (h.g) P.open(t, h.i);
+    } else if (!off && !h.go && P.lit(t) >= 0 && on(F.back, h.x, h.y)) P.shut(t, P.lit(t));
+    else if (h.i >= 0 && !h.go && !off) { const l = P.lit(t); if (l >= 0) P.shut(t, l); P.open(t, h.i); }
+    else { if (h.i >= 0) P.t[h.i].pr.go(t, 0, .2); if (P.most && h.go) { const s = P.s.at(t); P.s.go(t, cl(s - vy * .25, 0, P.most), .6, -vy); } }
+    wake(); quiet = clock + 1.1;
+  };
+  box.addEventListener('pointerup', e => up(e)); box.addEventListener('pointercancel', e => up(e, true));
+}
+
+const fit = () => { if (window.clearArea) return; const alone = root.classList.contains('alone'), w = innerWidth, six = opt.flow === 'all', cols = w <= 600 ? 2 : 3, room = w <= 600 ? w - (alone ? 48 : 8) : w - 208 - 36 - (alone ? 48 : 8) - (alone && w >= 1000 ? 248 + 52 : 0); const h = alone && w > 600 ? innerHeight - 48 : six ? 860 : 812;
+  root.style.setProperty('--full', alone ? innerHeight + 'px' : '0'); root.style.setProperty('--k', Math.max(.3, six ? Math.min((room - (cols - 1) * 26) / cols / 375, ((h - 16) / 2 - 24) / 812) : Math.min(1, room / 375, h / 812))); };
+addEventListener('resize', fit);
+const chip = (id, k, rows, fn) => rows.forEach(([v, n]) => { const b = document.createElement('button'); b.innerHTML = n; b.dataset.v = v; b.onclick = () => { opt[k] = v; fn?.(v); press(); paint(); }; $(id).append(b); });
+chip('flows', 'flow', [...(window.clearArea ? [] : [['all', 'All six']]), ...KEYS.map((k, i) => [k, `<span>${i + 1}</span>${FLOWS[k].name}`])], pick); chip('speed', 'speed', [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']]); chip('calm', 'calm', [['off', 'Full motion'], ['on', 'Reduced']]);
+$('play').onclick = () => { if (!playing && mine) { const keep = opt.flow; clock = 0; opt.flow = keep; build(); } playing = !playing; last = 0; ui(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; paint(); ui(); };
+$('moreBtn').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); };
+addEventListener('keydown', e => { if (e.key === ' ' && !/BUTTON|INPUT/.test(e.target.tagName)) { e.preventDefault(); $('play').click(); } });
+window.__P = { to(t) { playing = false; clock = t; paint(); ui(); }, pick, get phones() { return phones; } };
+document.fonts.ready.then(() => { build(); press(); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

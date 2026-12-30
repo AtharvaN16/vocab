@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a card opens, second version</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { --page0: #0a0a0a; --panel: #141414; --tile: #242424; --ink: #e0e0e0; --ink2: #9a9a9a; --ink3: #757575; --ease: cubic-bezier(0.23, 1, 0.32, 1); }
+* { box-sizing: border-box; margin: 0; }
+body { color: var(--ink); font: 500 15px/1.4 -apple-system, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; padding: 0 12px 16px; }
+nav { display: grid; gap: 2px; align-content: start; }
+nav button { all: unset; box-sizing: border-box; cursor: pointer; padding: 10px 12px; border-radius: 13px; color: var(--ink2); transition: background-color 150ms ease, color 150ms ease; }
+nav button b { display: block; font-weight: 600; font-size: 16px; letter-spacing: -0.2px; }
+nav button span { display: block; font-size: 13px; line-height: 1.4; color: var(--ink3); margin-top: 2px; }
+nav button[aria-current=true] { background: var(--tile); color: var(--ink); }
+nav button[aria-current=true] span { color: var(--ink2); }
+@media (hover: hover) { nav button:hover { color: var(--ink); } }
+:focus-visible { outline: 2px solid var(--ink2); outline-offset: 2px; }
+.row { display: flex; align-items: center; gap: 12px; }
+#play { all: unset; cursor: pointer; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: #111; display: grid; place-items: center; flex: none; transition: transform 160ms var(--ease); }
+#play:active { transform: scale(0.96); }
+#play svg { width: 18px; height: 18px; fill: currentColor; }
+#time { font-variant-numeric: tabular-nums; color: var(--ink2); font-size: 14px; }
+.speeds { display: flex; gap: 4px; margin-left: auto; }
+.speeds button { all: unset; cursor: pointer; min-width: 36px; text-align: center; padding: 7px 0; border-radius: 10px; color: var(--ink3); font-size: 13px; }
+.speeds button[aria-pressed=true] { background: var(--tile); color: var(--ink); }
+#track { position: relative; height: 52px; margin-top: 4px; cursor: pointer; touch-action: none; }
+#track::before { content: ""; position: absolute; inset: 16px 0 auto; height: 4px; border-radius: 2px; background: #333; }
+#done { position: absolute; left: 0; top: 16px; height: 4px; border-radius: 2px; background: var(--ink2); width: 100%; transform-origin: left; transform: scaleX(0); }
+#knob { position: absolute; top: 10px; left: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); }
+#marks i { position: absolute; top: 30px; font: 500 12px/1 inherit; font-style: normal; font-size: 12px; line-height: 1; color: var(--ink3); transform: translateX(-50%); white-space: nowrap; }
+#marks i + i + i { transform: translateX(-15%); }
+details { margin-top: 8px; font-size: 13px; color: var(--ink2); }
+summary { cursor: pointer; color: var(--ink3); padding: 6px 0; }
+details p { padding: 4px 0; }
+a { color: var(--ink); }
+figure { display: grid; gap: 10px; justify-items: center; }
+canvas { height: var(--h); width: calc(var(--h) / 2.1653); border-radius: calc(var(--h) * 0.054); background: #1a1a1a; box-shadow: 0 0 0 1px #2b2b2b; display: block; }
+figcaption { font-size: 14px; color: var(--ink3); }
+figure:last-of-type figcaption { color: var(--ink); }
+video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+main { display: flex; align-items: center; justify-content: center; position: relative; }
+html, body { height: 100%; }
+body { background: var(--page0); display: grid; grid-template-columns: 312px 1fr; overflow: hidden; }
+aside { background: var(--panel); padding: 28px 16px 20px; display: flex; flex-direction: column; height: 100vh; overflow-y: auto; }
+@media (max-height: 560px) { aside { padding-top: 18px; } main { padding: 8px 24px; } }
+.player { padding: 16px 12px 0; }
+main { min-width: 0; gap: clamp(20px, 4vw, 64px); padding: 16px 24px; }
+figure { --h: min(calc(100vh - 62px), calc((100vw - 312px - 112px) / 2 * 2.1653)); }
+@media (max-width: 820px) {
+  body { grid-template-columns: 1fr; overflow: auto; height: auto; }
+  aside { height: auto; } .player { padding: 12px; }
+  main { order: -1; gap: 12px; padding: 12px; }
+  figure { --h: calc((100vw - 36px) / 2 * 2.1653); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; } }
+/* two clear areas: whole phones as large as the height allows, options and controls in the strip */
+html.strip body { display: block; } html.strip main { display: flex; gap: 36px; } html.strip figure { gap: 6px; --h: calc(100vh - 16px - 26px); }
+html.strip .panel h1 { font-size: 17px; padding: 0 12px 0; } html.strip .panel nav { overflow: visible; } html.strip .panel nav button { padding: 6px 12px; } html.strip .panel nav button b { font-size: 15px; } html.strip .panel nav button:not([aria-current=true]) span { display: none; } html.strip .panel .player { padding: 0 10px; } html.strip .panel .row { flex-wrap: wrap; } html.strip .panel .speeds { margin-left: 0; }
+</style>
+</head>
+<body>
+<aside class="panel">
+  <h1>Small card to open card</h1>
+  <nav id="nav"></nav>
+  <div class="player">
+    <div class="row">
+      <button id="play" aria-label="Play or pause"><svg viewBox="0 0 18 18"><path d=""/></svg></button>
+      <span id="time"></span>
+      <div class="speeds"><button data-s="1" aria-pressed="true">1×</button><button data-s="0.5" aria-pressed="false">½×</button><button data-s="0.2" aria-pressed="false">⅕×</button></div>
+    </div>
+    <div id="track" role="slider" tabindex="0" aria-label="Time" aria-valuemin="0"><div id="done"></div><div id="marks"></div><div id="knob"></div></div>
+    <details><summary>More</summary>
+      <p>All versions are filmed from the app's own code, with the newest small pills. Only the opening is different.</p>
+      <p><a href="card-entry.html">First version, with the deck card</a></p>
+      <p>Reference: <a href="https://in.pinterest.com/pin/411305378490047634/" target="_blank" rel="noopener">the journal app pin</a></p>
+    </details>
+  </div>
+</aside>
+<main>
+  <figure><canvas id="a" width="750" height="1624"></canvas><figcaption id="left">Today</figcaption></figure>
+  <figure><canvas id="b" width="750" height="1624"></canvas><figcaption>New</figcaption></figure>
+  <video id="v" muted playsinline preload="auto"></video>
+</main>
+<script>
+const marks = [[0.62, 'Tap'], [1.95, 'Pull'], [2.42, 'Let go']];
+const films = [
+  { left: 'Today', name: 'New beside today', line: 'Today the other cards fly away. In New the pile stays still.', src: 'card-entry-2/today.mp4', marks },
+  { left: 'First version', name: 'New beside the first version', line: 'The pile is gone sooner. The next and the previous card slide in.', src: 'card-entry-2/first.mp4', marks }
+];
+const $ = id => document.getElementById(id), v = $('v'), A = $('a').getContext('2d'), B = $('b').getContext('2d');
+let now = 0, speed = 1, wants = true, held = false, target = null, rest = 0, from = 0;
+$('nav').append(...films.map((x, i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `<b>${x.name}</b><span>${x.line}</span>`;
+  b.onclick = () => pick(i);
+  return b;
+}));
+function pick(i) {
+  from = v.duration ? v.currentTime : 0; now = i; target = null; rest = 0; $('left').textContent = films[i].left;
+  [...$('nav').children].forEach((b, k) => b.setAttribute('aria-current', k === i));
+  v.src = films[i].src;
+}
+function paint() {
+  if (v.readyState < 2) return;
+  const w = v.videoWidth / 2, h = v.videoHeight;
+  A.drawImage(v, 0, 0, w, h, 0, 0, 750, 1624);
+  B.drawImage(v, w, 0, w, h, 0, 0, 750, 1624);
+}
+function show() {
+  const d = v.duration || 1, t = target ?? v.currentTime, w = $('track').clientWidth;
+  $('done').style.transform = `scaleX(${t / d})`;
+  $('knob').style.transform = `translateX(${t / d * w}px)`;
+  $('time').textContent = t.toFixed(2) + ' s';
+  $('track').setAttribute('aria-valuenow', t.toFixed(2)); $('track').setAttribute('aria-valuemax', d.toFixed(2));
+}
+function icon() { $('play').querySelector('path').setAttribute('d', wants ? 'M4 2h3.6v14H4zM10.4 2H14v14h-3.6z' : 'M4.5 1.8v14.4L16 9z'); }
+function loop() {
+  if (!v.paused || v.seeking) paint();
+  if (v.ended && wants && !held && target === null) { rest ||= performance.now(); if (performance.now() - rest > 500) { rest = 0; v.currentTime = 0; v.play(); } } else rest = 0;
+  show(); requestAnimationFrame(loop);
+}
+function seek(t) { target = Math.max(0, Math.min(v.duration - 0.02, t)); if (!v.seeking) v.currentTime = target; }
+v.onseeked = () => { paint(); if (target !== null && Math.abs(v.currentTime - target) > 0.008) v.currentTime = target; else { target = null; if (wants && !held) v.play(); } };
+v.onloadeddata = () => {
+  v.playbackRate = speed; paint(); if (from) { target = from; v.currentTime = from; from = 0; }
+  $('marks').innerHTML = films[now].marks.map(m => `<i style="left:${m[0] / v.duration * 100}%">${m[1]}</i>`).join('');
+  if (wants && target === null) v.play().catch(() => { wants = false; icon(); });
+  icon();
+};
+function toggle() { wants = !wants; if (wants) { if (v.ended) v.currentTime = 0; v.play(); } else v.pause(); icon(); }
+$('play').onclick = toggle;
+const at = e => { const r = $('track').getBoundingClientRect(); return (e.clientX - r.left) / r.width * v.duration; };
+$('track').onpointerdown = e => { held = true; $('track').setPointerCapture(e.pointerId); v.pause(); seek(at(e)); };
+$('track').onpointermove = e => { if (held) seek(at(e)); };
+$('track').onpointerup = $('track').onpointercancel = () => { held = false; if (wants && target === null) v.play(); };
+document.querySelectorAll('.speeds button').forEach(b => b.onclick = () => { speed = +b.dataset.s; v.playbackRate = speed; document.querySelectorAll('.speeds button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+addEventListener('keydown', e => {
+  if (e.key === ' ' && !['BUTTON', 'SUMMARY'].includes(e.target.tagName)) { e.preventDefault(); toggle(); }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); wants = false; v.pause(); icon(); seek((target ?? v.currentTime) + (e.key === 'ArrowLeft' ? -1 : 1) / 60); }
+});
+pick(0);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

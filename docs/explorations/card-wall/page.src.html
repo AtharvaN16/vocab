@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card wall: six workflows</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { --fg: var(--foreground, #ededed); --dim: var(--muted-foreground, #9a9a9a); --btn: rgb(38,38,38); --ink: #e0e0e0; --ink2: #bdbdbd; --ink3: #8f8f8f; --ink4: #666; --page: #0f0f0f; --card: #212121; --key: #2e2e2e; __ICONS__ }
+:root.alone { color-scheme: dark; background: #0a0a0a; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 208px auto; grid-template-areas: "panel stage" "note stage"; grid-template-rows: auto 1fr; gap: 24px 36px; justify-content: center; }
+.panel { grid-area: panel; display: grid; gap: 18px; align-content: start; } #stage { grid-area: stage; } #note { grid-area: note; }
+.alone main { padding: 24px; min-height: var(--full, 0); align-content: center; }
+@media (min-width: 1000px) { .alone main { grid-template-columns: 208px auto 248px; grid-template-areas: "panel stage note"; grid-template-rows: auto; align-items: center; gap: 44px; } }
+@media (max-width: 600px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "panel" "stage" "note"; justify-items: center; } .panel, #note { width: 100%; } }
+.list { display: grid; gap: 6px; } .seg { display: flex; gap: 6px; }
+.list button, .seg button { font: inherit; font-size: 15px; font-weight: 600; border: 0; background: var(--btn); color: #b5b5b5; cursor: pointer; height: 40px; border-radius: 14px; }
+.list button { padding: 0 14px; text-align: left; } .list button:first-child { margin-bottom: 8px; } .seg button { flex: 1; font-size: 14px; white-space: nowrap; }
+.list button span { color: #777; margin-right: 8px; font-variant-numeric: tabular-nums; }
+.panel button[aria-pressed="true"] { background: #dadada; color: #191919; }
+button:focus-visible, input:focus-visible { outline: 2px solid #8c8c8c; outline-offset: 3px; }
+.row { display: flex; align-items: center; gap: 12px; }
+#play { width: 44px; height: 44px; flex: none; border: 0; padding: 0; border-radius: 50%; background: var(--btn); color: #dadada; cursor: pointer; }
+.rail { position: relative; flex: 1; min-width: 0; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: #dadada; }
+#marks { position: absolute; left: 8px; right: 8px; top: 35px; height: 7px; pointer-events: none; } #marks i { position: absolute; width: 2px; height: 7px; margin-left: -1px; background: #777; border-radius: 1px; }
+#now { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.plain { font: inherit; font-size: 14px; color: var(--dim); background: none; border: 0; padding: 8px 0; cursor: pointer; } #more { margin-top: 4px; }
+#note h2 { margin: 0 0 4px; font-size: 20px; font-weight: 650; letter-spacing: -.2px; } #note p { margin: 0; font-size: 15px; line-height: 1.4; color: var(--dim); text-wrap: pretty; }
+#note h3 { margin: 18px 0 5px; font-size: 14px; font-weight: 600; } #note ul { margin: 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.4; color: var(--dim); display: grid; gap: 5px; text-wrap: pretty; }
+#stage.six { display: grid; align-content: start; grid-template-columns: repeat(3, auto); gap: 16px 26px; } @media (max-width: 600px) { #stage.six { grid-template-columns: repeat(2, auto); gap: 16px; } }
+.cell { display: grid; gap: 7px; justify-items: center; } .cell.pick { cursor: pointer; } .cap2 { font-size: 13px; font-weight: 600; color: var(--dim); } .cell.pick:hover .cap2 { color: var(--fg); }
+.pw { position: relative; width: calc(375px * var(--k, 1)); height: calc(812px * var(--k, 1)); } .pw .scr { scale: var(--k, 1); }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; transform-origin: 0 0; background: var(--page); color: var(--ink); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; cursor: default; }
+.live .scr { touch-action: none; }
+.scr > div { position: absolute; left: 0; top: 0; } .wall, .edges, .veil, .over, .cards { width: 375px; height: 812px; }
+.cards { z-index: 2; } .edges, .veil { position: absolute; left: 0; top: 0; } .edges { z-index: 50; pointer-events: none; } .veil { z-index: 90; background: #000; opacity: 0; pointer-events: none; } .over { z-index: 5; pointer-events: none; }
+.status { z-index: 8; width: 375px; height: 44px; background: var(--i-status) center / 100% no-repeat; opacity: .92; }
+.finger { z-index: 9; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.28); pointer-events: none; opacity: 0; }
+.g { display: block; background: currentColor; -webkit-mask: var(--m) center / 100% no-repeat; mask: var(--m) center / 100% no-repeat; flex: none; }
+.key.x { position: absolute; left: 20px; top: 50px; width: 48px; height: 48px; border-radius: 50%; background: var(--key); } .key.x .g { width: 48px; height: 48px; }
+.ttl { position: absolute; left: 0; width: 375px; top: 62px; text-align: center; font-size: 20px; font-weight: 700; letter-spacing: -.3px; line-height: 24px; }
+.c { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform-origin: 0 0; }
+.f, .sh { position: absolute; } .f { inset: 0; } .sh { box-shadow: 0 6px 30px rgba(0,0,0,.6), 0 1px 5px rgba(0,0,0,.4); }
+.w { position: absolute; left: 34px; top: 118px; font-size: 40px; font-weight: 800; letter-spacing: -1.1px; line-height: 52px; white-space: nowrap; color: var(--ink); }
+.d { position: absolute; left: 34px; top: 186px; width: 284px; font-size: 30px; font-weight: 600; letter-spacing: -.3px; line-height: 36px; color: var(--ink3); text-wrap: pretty; }
+.foot { position: absolute; left: 34px; right: 40px; }
+.lb { margin-top: 30px; font-size: 18px; font-weight: 700; color: var(--ink3); } .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .tags span { height: 42px; padding: 0 16px; border-radius: 14px; background: #333; font-size: 18px; font-weight: 600; line-height: 42px; }
+.pic { position: absolute; background: center / 100% 100% no-repeat; }
+.say { margin: 0; font-size: 20px; font-weight: 500; font-style: italic; letter-spacing: -.2px; line-height: 27px; color: var(--ink3); } .say + .say { margin-top: 14px; } .say b { font-weight: 500; color: var(--ink); }
+.say.big { font-size: 26px; line-height: 34px; font-style: normal; font-weight: 600; } .say em { font-style: normal; color: rgb(48,209,88); } .you { margin: 14px 0 0; font-size: 18px; font-weight: 600; color: var(--ink4); }
+.tick { position: absolute; left: 0; top: 0; width: 46px; height: 46px; border-radius: 50%; background: var(--ink); color: #191919; display: grid; place-items: center; opacity: 0; } .tick .g { width: 46px; height: 46px; }
+.fade { position: absolute; left: 0; width: 375px; background: linear-gradient(rgba(15,15,15,0), rgba(15,15,15,.16) 14%, rgba(15,15,15,.5) 32%, rgba(15,15,15,.84) 48%, var(--page) 62%); } .fade.up { background: linear-gradient(var(--page) 74%, rgba(15,15,15,.84) 80%, rgba(15,15,15,.5) 88%, rgba(15,15,15,.16) 95%, rgba(15,15,15,0)); }
+.hint { position: absolute; left: 0; width: 375px; top: 676px; text-align: center; font-size: 16px; font-weight: 600; color: var(--ink3); }
+.round { position: absolute; width: 56px; height: 56px; border-radius: 50%; background: var(--key); display: grid; place-items: center; }
+.cap { position: absolute; height: 56px; border-radius: 32px; background: var(--key); display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; } .white { background: var(--ink); color: #191919; }
+.go { left: 24px; top: 712px; width: 327px; gap: 2px; } .go .g { width: 36px; height: 36px; margin-left: -10px; }
+.stats { position: absolute; left: 24px; width: 327px; top: 122px; display: flex; } .stats div { flex: 1; display: grid; justify-items: center; gap: 3px; } .stats span { font-size: 12px; font-weight: 700; color: var(--ink3); } .stats b { font-size: 30px; font-weight: 800; }
+.rows { position: absolute; left: 24px; width: 327px; top: 584px; display: grid; gap: 8px; } .rows div { height: 56px; border-radius: 18px; background: var(--card); display: flex; align-items: center; justify-content: space-between; padding: 0 16px 0 20px; } .rows b { font-size: 20px; font-weight: 700; letter-spacing: -.3px; } .rows .g { color: rgb(48,209,88); }
+.q { position: absolute; left: 34px; top: 124px; width: 300px; font-size: 30px; font-weight: 700; letter-spacing: -.5px; line-height: 36px; text-wrap: balance; }
+.plate { position: absolute; left: 24px; top: 194px; width: 327px; height: 470px; border-radius: 28px; background: #262626; } .plate span { position: absolute; left: 24px; font-size: 18px; font-weight: 700; color: var(--ink3); }
+.bar, .deck { position: absolute; left: 0; top: 0; width: 375px; height: 812px; } .deck { opacity: 0; }
+/* two clear areas: whole phones as large as the height allows, options and controls in the strip */
+html.strip #note { display: none; } html.strip .list button:first-child { margin-bottom: 0; } html.strip .clear-words h3 { margin: 14px 0 4px; font-size: 14px; font-weight: 600; } html.strip .clear-words ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; line-height: 19px; color: #a6a6a6; }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="list" id="flows"></div>
+    <div>
+      <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor" aria-hidden="true"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div id="now"><span id="at"></span><output id="time"></output></div>
+    </div>
+    <div class="seg" id="speed" role="group" aria-label="Speed"></div>
+    <div><button class="plain" id="moreBtn" aria-expanded="false" aria-controls="more">More</button><div id="more" hidden><div class="seg" id="calm" role="group" aria-label="Motion"></div></div></div>
+  </div>
+  <div id="stage"></div>
+  <aside id="note"></aside>
+</main>
+<script>
+/*engine.js*/
+/*flows.js*/
+const $ = id => document.getElementById(id), KEYS = Object.keys(FLOWS), LEN = 5.7, root = document.documentElement;
+const opt = { flow: 'all', speed: '1', calm: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'on' : 'off' };
+if (window.clearArea) opt.flow = KEYS[0];
+let phones = [], clock = 0, last = 0, playing = true, mine = false, end = LEN, hand = null, marks = [];
+if (!getComputedStyle(root).getPropertyValue('--background').trim()) root.classList.add('alone');
+
+const list = l => `<ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
+function note() {
+  const f = FLOWS[opt.flow];
+  $('note').innerHTML = f ? `<h2>${f.name}</h2><p>${f.where}</p><h3>Today</h3><p>${f.today}</p><h3>Why here</h3>${list(f.why)}<h3>Cost</h3>${list(f.cost)}`
+    : `<h2>One motion, six places</h2><p>In order, best first. Pick one to try it with your own finger.</p><h3>What the pin does</h3>${list(['The small card is already the page. You see only its top.', 'A tap makes the window bigger. The other cards stay still.', 'Pull down and the page gets small under your finger.', 'Let go and it lies down in its own place, at its own angle.'])}<h3>Where it works</h3><p>Where you open many cards and put each one back.</p>`;
+}
+function build() {
+  const all = opt.flow === 'all', S = $('stage'); S.className = all ? 'six' : 'one'; S.replaceChildren(); mine = false; end = LEN;
+  if (window.clearArea) {
+    const f = FLOWS[opt.flow], words = () => el('', `<p>${f.where}</p><h3>Today</h3><p>${f.today}</p><h3>Why here</h3>${list(f.why)}<h3>Cost</h3>${list(f.cost)}`); phones = [];
+    clearArea.show(S, { ids: KEYS, pick: opt.flow, name: k => FLOWS[k].name, words, choose: pick, put: (h, k, s, big) => { h.className = 'pw'; const p = new Phone(h, FLOWS[k]); FLOWS[k].demo(p); if (big) { h.parentNode.classList.add('live'); touch(h, p); } phones.push(p); return p; } });
+  } else phones = (all ? KEYS : [opt.flow]).map((k, n) => {
+    const cell = el('cell' + (all ? ' pick' : ' live'), '<div class="pw"></div>' + (all ? `<div class="cap2">${n + 1}. ${FLOWS[k].name}</div>` : '')); S.append(cell);
+    const p = new Phone(cell.firstChild, FLOWS[k]); FLOWS[k].demo(p); if (all) cell.onclick = () => pick(k); else touch(cell.firstChild, p); return p;
+  });
+  marks = all || !FLOWS[opt.flow].act && !FLOWS[opt.flow].back ? [[.6, 'Open'], [2, all ? 'Back' : 'Pull'], [2.5, 'Back'], [3.15, 'Open'], [4.3, all ? 'Back' : 'Flick back']] : FLOWS[opt.flow].back ? [[.6, 'Open'], [2.4, 'Cards key'], [3.3, 'Open'], [4.6, 'Cards key']] : [[.6, 'Open'], [2.2, 'Add'], [2.5, 'Back'], [3.3, 'Open'], [4.4, 'Pull']];
+  if (all) marks = [[.6, 'Open'], [2, 'Back'], [3.15, 'Open again'], [4.3, 'Back']]; note(); fit(); ui(); paint();
+}
+function pick(k) { opt.flow = k; clock = 0; playing = true; last = 0; build(); press(); }
+function press() { for (const [id, k] of [['flows', 'flow'], ['speed', 'speed'], ['calm', 'calm']]) $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === opt[k])); }
+function paint() { phones.forEach(p => p.draw(clock, opt.calm === 'on')); $('range').max = end; $('range').value = clock; $('time').textContent = clock.toFixed(2); $('at').textContent = mine ? 'Your touch' : [...marks].reverse().find(m => m[0] <= clock + 1e-6)?.[1] ?? ''; }
+function ui() { $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('marks').innerHTML = mine ? '' : marks.map(m => `<i style="left:${m[0] / end * 100}%"></i>`).join(''); }
+function tick(now) {
+  if (playing) { if (last) clock += Math.min(.05, (now - last) / 1000) * +opt.speed; last = now; if (mine) { if (clock > end) { if (hand || clock < quiet) end = clock; else { clock = end; playing = false; ui(); } } } else if (clock >= LEN) clock = 0; paint(); } else last = 0;
+  requestAnimationFrame(tick);
+}
+
+/* the reader's finger: same calls as the script, written on the same timeline */
+let quiet = 0;
+function touch(box, P) {
+  const loc = e => { const r = box.getBoundingClientRect(), k = r.width / 375; return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; }, on = (r, x, y) => r && x > r[0] && y > r[1] && x < r[0] + r[2] && y < r[1] + r[3];
+  const wake = () => { quiet = clock + .9; if (!playing) { playing = true; last = 0; ui(); } };
+  box.addEventListener('pointerdown', e => {
+    if (hand) return; box.setPointerCapture(e.pointerId); const [x, y] = loc(e), t = clock; if (!mine) { mine = true; $('at').textContent = 'Your touch'; } P.cut(t); P.fo.set(t, 0); end = t; phones.forEach(p => p !== P && p.cut(t));
+    hand = { id: e.pointerId, x, y, sx: x, sy: y, t, vx: 0, vy: 0, at: t, i: -1, k: '' }; const f = P.flying(x, y, t);
+    if (f >= 0) { hand.i = f; hand.k = 'page'; hand.p = P.t[f].p.at(t); if (!P.F.back) hand.g = P.grab(t, f, x, y); }
+    else { hand.i = P.hit(x, y, t); hand.k = 'wall'; hand.s = P.s.at(t); P.s.set(t, hand.s); if (hand.i >= 0) P.t[hand.i].pr.go(t, 1, .14); }
+    wake(); ui();
+  });
+  box.addEventListener('pointermove', e => {
+    if (!hand || e.pointerId !== hand.id) return; const [x, y] = loc(e), t = clock, h = hand, n = performance.now(), d = Math.max(6, n - (h.n ?? n - 16)) / 1000; h.vx = (x - h.x) / d; h.vy = (y - h.y) / d; h.n = n; h.x = x; h.y = y;
+    if (!h.go && Math.hypot(x - h.sx, y - h.sy) > 6) { h.go = true; h.ox = x; h.oy = y; if (h.k === 'wall' && h.i >= 0) P.t[h.i].pr.go(t, 0, .2); if (h.g) { h.g.x = x; h.g.y = y; } }
+    if (h.go) { if (h.g) P.pull(t, h.g, x, y); else if (h.k === 'wall' && P.most) { const s = h.s - (y - h.oy); P.s.set(t, s < 0 ? s * .35 : s > P.most ? P.most + (s - P.most) * .35 : s); } } wake();
+  });
+  const up = (e, off) => {
+    if (!hand || e.pointerId !== hand.id) return; const h = hand, t = clock, rest = performance.now() - (h.n ?? 0) > 50, vx = off || rest ? 0 : h.vx, vy = off || rest ? 0 : h.vy; hand = null; const F = P.F;
+    if (h.k === 'page') {
+      const done = h.p > .9; if (h.go && h.g) { off ? P.drop(t, { i: h.i }, 0, -999) : P.drop(t, h.g, vx, vy); }
+      else if (!off && done && (on([14, 44, 60, 60], h.x, h.y) && !F.bare || on(F.back, h.x, h.y))) P.shut(t, h.i);
+      else if (!off && done && on(F.act, h.x, h.y)) { P.t[h.i].key.set(t, 1); P.shut(t + .28, h.i); }
+      else if (h.g) P.open(t, h.i);
+    } else if (!off && !h.go && P.lit(t) >= 0 && on(F.back, h.x, h.y)) P.shut(t, P.lit(t));
+    else if (h.i >= 0 && !h.go && !off) { const l = P.lit(t); if (l >= 0) P.shut(t, l); P.open(t, h.i); }
+    else { if (h.i >= 0) P.t[h.i].pr.go(t, 0, .2); if (P.most && h.go) { const s = P.s.at(t); P.s.go(t, cl(s - vy * .25, 0, P.most), .6, -vy); } }
+    wake(); quiet = clock + 1.1;
+  };
+  box.addEventListener('pointerup', e => up(e)); box.addEventListener('pointercancel', e => up(e, true));
+}
+
+const fit = () => { if (window.clearArea) return; const alone = root.classList.contains('alone'), w = innerWidth, six = opt.flow === 'all', cols = w <= 600 ? 2 : 3, room = w <= 600 ? w - (alone ? 48 : 8) : w - 208 - 36 - (alone ? 48 : 8) - (alone && w >= 1000 ? 248 + 52 : 0); const h = alone && w > 600 ? innerHeight - 48 : six ? 860 : 812;
+  root.style.setProperty('--full', alone ? innerHeight + 'px' : '0'); root.style.setProperty('--k', Math.max(.3, six ? Math.min((room - (cols - 1) * 26) / cols / 375, ((h - 16) / 2 - 24) / 812) : Math.min(1, room / 375, h / 812))); };
+addEventListener('resize', fit);
+const chip = (id, k, rows, fn) => rows.forEach(([v, n]) => { const b = document.createElement('button'); b.innerHTML = n; b.dataset.v = v; b.onclick = () => { opt[k] = v; fn?.(v); press(); paint(); }; $(id).append(b); });
+chip('flows', 'flow', [...(window.clearArea ? [] : [['all', 'All six']]), ...KEYS.map((k, i) => [k, `<span>${i + 1}</span>${FLOWS[k].name}`])], pick); chip('speed', 'speed', [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']]); chip('calm', 'calm', [['off', 'Full motion'], ['on', 'Reduced']]);
+$('play').onclick = () => { if (!playing && mine) { const keep = opt.flow; clock = 0; opt.flow = keep; build(); } playing = !playing; last = 0; ui(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; paint(); ui(); };
+$('moreBtn').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); };
+addEventListener('keydown', e => { if (e.key === ' ' && !/BUTTON|INPUT/.test(e.target.tagName)) { e.preventDefault(); $('play').click(); } });
+window.__P = { to(t) { playing = false; clock = t; paint(); ui(); }, pick, get phones() { return phones; } };
+document.fonts.ready.then(() => { build(); press(); requestAnimationFrame(tick); });
+</script>
+</body>
+</html>

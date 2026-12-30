@@ -1,0 +1,6 @@
+const CON = {
+  now: { app: 1, name: 'In the app now', idea: 'The card goes to the middle. The pile stays behind it, soft and dark.', bad: 'On the way back the cards on top fade through the card when it is almost home. Then the shadows on it jump in, about half a second after you let go.' },
+  fix: { name: 'Repaired', idea: 'The same move. The card goes under the others at the start, while it is still fast. So you see it slide in, and the shadows are on it all the way.', good: 'It is the motion you already like, without the two faults.', bad: 'Nothing new to look at. Nothing shows that you can swipe.' },
+  side: { side: 1, name: 'Neighbours', idea: 'Repaired, and the cards before and after leave the pile too. They wait at the left and right edge.', good: 'The use of Side by side: you see that a swipe goes on. The pile stays, and only two more cards move.', bad: 'Three cards move, not one. Two slivers stay at the edge while you read.' },
+  row: { row: 1, name: 'Side by side', idea: 'The whole pile becomes a row, and goes back into a pile.', good: 'The clearest way to say: these cards are next to each other.', bad: 'Every card travels far each time, and the pile is gone while you read.' },
+};

@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card light</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { --fg: var(--foreground, #ededed); --dim: var(--muted-foreground, #9a9a9a); --line: rgba(127,127,127,.28); --control: rgb(46,46,46); --ink: rgb(224,224,224); --ink3: rgb(143,143,143); }
+:root.alone { color-scheme: dark; background: #111; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.alone body { padding: 24px; }
+main { display: grid; grid-template-columns: minmax(150px, 176px) repeat(2, minmax(0, 262px)); gap: 20px; justify-content: center; align-items: start; }
+.alone main { grid-template-columns: 270px repeat(2, var(--phone)); column-gap: clamp(20px, 3vw, 44px); }
+.panel { display: grid; gap: 22px; min-width: 0; }
+.lab { font-size: 13px; color: var(--dim); font-weight: 600; margin-bottom: 8px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.tg { font: inherit; font-size: 14px; font-weight: 500; color: var(--dim); background: none; border: 1px solid var(--line); border-radius: 999px; min-height: 36px; padding: 6px 13px; cursor: pointer; transition: transform .16s cubic-bezier(.23,1,.32,1); }
+.tg:active { transform: scale(.97); }
+.tg[aria-pressed="true"] { color: var(--fg); background: rgba(127,127,127,.2); }
+.tg:focus-visible, #play:focus-visible, #range:focus-visible { outline: 2px solid var(--ink3); outline-offset: 3px; }
+[hidden] { display: none !important; }
+.scrub { display: grid; gap: 8px; }
+.scrub .lab { display: flex; justify-content: space-between; margin: 0; }
+.row { display: flex; align-items: center; gap: 10px; }
+#play { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; padding: 0; background: var(--control); color: var(--ink); cursor: pointer; }
+#play svg { display: block; }
+.rail { position: relative; flex: 1; min-width: 0; padding-bottom: 14px; }
+.rail input { display: block; width: 100%; height: 44px; margin: 0; accent-color: #e0e0e0; cursor: pointer; }
+#marks { position: absolute; left: 8px; right: 8px; top: 36px; height: 16px; pointer-events: none; }
+#marks span { position: absolute; transform: translateX(-50%); font-size: 12px; line-height: 16px; color: var(--dim); white-space: nowrap; }
+#time { font-variant-numeric: tabular-nums; }
+figure { margin: 0; min-width: 0; }
+figcaption { font-size: 15px; font-weight: 600; text-align: center; color: var(--dim); height: 26px; }
+.pw { width: 100%; aspect-ratio: 375 / 812; position: relative; }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; transform-origin: 0 0; background: rgb(15,15,15); box-shadow: 0 0 0 1px #2a2a2a; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.scr:active { cursor: grabbing; }
+.scr img { display: block; pointer-events: none; -webkit-user-drag: none; }
+.bg, .strip { position: absolute; left: 0; top: 0; width: 375px; }
+.bg { height: 812px; } .strip { height: 47px; }
+.plate, .card { position: absolute; left: 24px; top: 174px; width: 327px; height: 457.8px; }
+.plate { transform-origin: 50% 100%; }
+.shadowed { position: absolute; left: -12px; top: -12px; width: 351px; height: 481.8px; }
+.flat { position: absolute; inset: 0; }
+.press { position: absolute; inset: 0; transform-origin: 50% 50%; }
+.slot { position: absolute; inset: 0; transform-origin: 50% 100%; }
+.soft { position: absolute; inset: 0; }
+.lit { position: absolute; inset: 0; overflow: hidden; }
+.wash { position: absolute; border-radius: 50%; }
+.rim { position: absolute; left: 0; top: 0; width: 327px; height: 457.8px; }
+.text { position: absolute; left: 0; top: 0; width: 327px; height: 457.8px; }
+.veil { position: absolute; inset: 0; background: rgb(33,33,33); }
+.dot { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.4); z-index: 90; opacity: 0; pointer-events: none; }
+@media (max-width: 640px) { main, .alone main { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; } .panel { grid-column: 1 / -1; } .alone body { padding: 14px 10px; } }
+/* two clear areas: whole phones as large as the height allows, options and controls in the strip */
+html.strip main { display: flex; justify-content: center; align-items: center; gap: 36px; } html.strip main figure { width: var(--phone); }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div><div class="lab" id="l1">Light during a swipe</div><div class="seg" role="group" aria-labelledby="l1" data-k="boost"><button class="tg" data-v="1">Same</button><button class="tg" data-v="2">2×</button><button class="tg" data-v="3">3×</button></div></div>
+    <div class="scrub">
+      <div class="lab"><span>Timeline</span><output id="time">0.00 s</output></div>
+      <div class="row"><button id="play" aria-label="Play"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor" aria-hidden="true"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" value="0" step="any" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div class="seg" role="group" aria-label="Speed" data-k="speed"><button class="tg" data-v="1">1×</button><button class="tg" data-v="0.25">¼×</button><button class="tg" data-v="0.1">⅒×</button></div>
+      <div class="seg" id="back" hidden><button class="tg" id="demo">Back to demo</button></div>
+    </div>
+    <div><button class="tg" id="moreBtn" aria-expanded="false" aria-controls="more">More</button>
+      <div id="more" hidden style="margin-top:16px;display:grid;gap:16px">
+        <div><div class="lab" id="l2">Swipe</div><div class="seg" role="group" aria-labelledby="l2" data-k="sc"><button class="tg" data-v="swipe">Slow</button><button class="tg" data-v="flick">Flicks</button><button class="tg" data-v="mind">Change your mind</button></div></div>
+        <div><div class="lab" id="l3">Show touches</div><div class="seg" role="group" aria-labelledby="l3" data-k="touch"><button class="tg" data-v="on">On</button><button class="tg" data-v="off">Off</button></div></div>
+        <div><div class="lab" id="l4">Reduce Motion</div><div class="seg" role="group" aria-labelledby="l4" data-k="calm"><button class="tg" data-v="off">Off</button><button class="tg" data-v="on">On</button></div></div>
+      </div></div>
+  </div>
+  <figure><figcaption>Today</figcaption><div class="pw" data-mode="today"></div></figure>
+  <figure><figcaption>Light stays still</figcaption><div class="pw" data-mode="still"></div></figure>
+</main>
+<script>
+const IMG = __IMG__;
+const PATHS = __PATHS__;
+const $ = id => document.getElementById(id), root = document.documentElement, url = new URLSearchParams(location.search);
+if (!getComputedStyle(root).getPropertyValue('--background').trim()) {
+  root.classList.add('alone');
+  const fit = () => root.style.setProperty('--phone', window.clearArea ? (clearArea.height - 16 - 26) * 375 / 812 + 'px' : Math.max(180, Math.min(400, (innerHeight - 74) * 375 / 812, (innerWidth - 390) / 2)) + 'px');
+  fit(); addEventListener('resize', fit);
+}
+
+/* values from CardPile.swift, SwipeCard.swift, DeckView.flip and CardLightPool */
+const N = 7, W = 327, H = 457.8, T = W + 32, LINE = .35, SLACK = 15, GLIDE = .099, FLICK = 700, SLOP = 8, STEP = 1 / 1200;
+const REST = -.3, PEAK = .05, RIM = .08, RAD = .95 * Math.hypot(W, H), TOP = 3;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = u => { u = clamp(u); return u * u * (3 - 2 * u); };
+const wrap = i => ((i % N) + N) % N;
+
+class Spring {
+  constructor(x, to, v, d = .3, b = 0) { Object.assign(this, { x, to, v, k: (2 * Math.PI / d) ** 2, c: 4 * Math.PI * (1 - b) / d }); }
+  step(h) { this.v += (-this.k * (this.x - this.to) - this.c * this.v) * h; this.x += this.v * h; return Math.abs(this.x - this.to) < .1 && Math.abs(this.v) < 3; }
+}
+const state = { boost: url.get('boost') || '2', speed: '1', sc: url.get('sc') || 'swipe', touch: 'on', calm: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'on' : 'off' };
+const calm = () => state.calm === 'on';
+
+/* one deck drives both phones, so the only difference between them is the light */
+class Deck {
+  constructor(i) { this.i = i; this.t = 0; this.x = 0; this.side = 0; this.home = null; this.fly = []; this.rise = null; this.down = null; this.armed = false; this.press = new Spring(1, 1, 0, .2); }
+  touch(fx) { this.down = { fx, caught: Math.abs(this.x) > 8 && !!this.home }; if (this.down.caught) this.home = null; else this.press.to = .98; }
+  move(fx) {
+    const d = this.down; if (!d) return; const raw = fx - d.fx;
+    if (!d.locked) { if (Math.abs(raw) < SLOP) return; d.locked = true; d.slop = clamp(raw, -SLOP, SLOP); d.base = this.x; this.home = null; this.press.to = 1; }
+    d.raw = raw; this.x = d.base + raw - d.slop; this.side = Math.sign(this.x) || this.side;
+    this.armed = Math.abs(d.base + raw) > W * LINE - (this.armed ? SLACK : 0);
+  }
+  lift(v) {
+    const d = this.down; this.down = null; this.press.to = 1; if (!d) return;
+    const reach = d.locked ? d.base + d.raw : 0, dir = Math.sign(reach), along = v * dir, armed = this.armed; this.armed = false;
+    const past = Math.max(0, Math.abs(reach) + along * GLIDE) > W * LINE - (armed ? SLACK : 0);
+    if (!d.locked || Math.abs(reach) < SLOP || !(along > FLICK || past)) { if (this.x) this.home = new Spring(this.x, 0, d.locked ? v : 0, .3, calm() ? 0 : .2); return; }
+    const f = { word: this.i, x0: this.x, t0: this.t, s: new Spring(this.x, dir * T, v) };
+    this.fly.push(f); this.rise = f; this.i = wrap(this.i - dir); this.x = 0; this.side = 0; this.home = null;
+  }
+  step(h) {
+    this.t += h; this.press.step(h);
+    if (this.home) { if (this.home.step(h)) { this.home = null; this.x = 0; this.side = 0; } else this.x = this.home.x; }
+    for (const f of this.fly) f.done = f.s.step(h) || (calm() && this.t - f.t0 > .2);
+    if (this.rise?.done) this.rise = null;
+    this.fly = this.fly.filter(f => !f.done);
+  }
+  get drag() { return this.side ? clamp(this.x * this.side / T) : 0; }
+  get risen() { return this.rise ? clamp(Math.abs(this.rise.s.x) / T) : 1; }
+}
+const depth = p => (1 - clamp(p)) ** 2;
+
+const STOPS = Array.from({ length: 9 }, (_, i) => { const s = 1 - i / 8; return `rgba(255,255,255,${(PEAK * TOP * s * s * (3 - 2 * s)).toFixed(5)}) ${i * 12.5}%`; }).join(',');
+const CLIP = `path("${PATHS.card}")`, EDGE = new Path2D(PATHS.rim), DPR = Math.max(2, devicePixelRatio || 1);
+
+class Phone {
+  constructor(box) {
+    this.mode = box.dataset.mode; this.box = box;
+    const plate = c => `<div class="plate ${c}"><img class="shadowed" src="${IMG[c === 'p1' ? 'near' : 'far']}" alt=""><div class="flat" style="clip-path:${CLIP.replace(/"/g, '&quot;')};background:rgb(33,33,33);opacity:0"></div></div>`;
+    box.innerHTML = `<div class="scr"><img class="bg" src="${IMG.screen}" alt=""><img class="strip" src="${IMG.strip}" alt="">${plate('p3')}${plate('p2')}${plate('p1')}`
+      + Array.from({ length: N * 2 }, (_, k) => `<div class="card"><div class="press"><div class="slot"><img class="shadowed" src="${IMG.base}" alt=""><div class="soft"><div class="lit"><div class="wash"></div></div><canvas class="rim"></canvas><img class="text" src="${IMG['text-' + k % N]}" alt=""></div><div class="veil"></div></div></div></div>`).join('') + '<div class="dot"></div></div>';
+    this.scr = box.querySelector('.scr'); this.dot = box.querySelector('.dot'); this.plates = [1, 2, 3].map(n => box.querySelector('.p' + n));
+    this.cards = [...box.querySelectorAll('.card')].map(e => {
+      const q = s => e.querySelector(s), c = { e, press: q('.press'), slot: q('.slot'), soft: q('.soft'), wash: q('.wash'), rim: q('.rim'), veil: q('.veil') };
+      q('.lit').style.clipPath = c.veil.style.clipPath = CLIP;
+      Object.assign(c.wash.style, { width: 2 * RAD + 'px', height: 2 * RAD + 'px', left: W / 2 - RAD + 'px', top: H / 2 - RAD + REST * H + 'px', background: `radial-gradient(circle closest-side, ${STOPS})` });
+      c.rim.width = W * DPR; c.rim.height = Math.round(H * DPR); c.g = c.rim.getContext('2d'); return c;
+    });
+    new ResizeObserver(() => { this.scr.style.transform = `scale(${box.clientWidth / 375})`; }).observe(box);
+  }
+  light(c, x) {
+    const still = this.mode === 'still' && !calm(), cx = REST - (still ? x / W : 0), gain = still ? 1 + (state.boost - 1) * smooth(Math.abs(x) / (W * LINE)) : 1, key = cx.toFixed(4) + gain.toFixed(3);
+    if (c.key === key) return; c.key = key;
+    c.wash.style.transform = `translate(${cx * W}px,0)`; c.wash.style.opacity = gain / TOP;
+    const l = Math.max(Math.hypot(cx, REST), .001), fx = cx / l / 2, fy = REST / l / 2, g = c.g;
+    const grad = g.createLinearGradient((.5 + fx) * W, (.5 + fy) * H, (.5 - fx) * W, (.5 - fy) * H);
+    grad.addColorStop(0, `rgba(255,255,255,${RIM * gain})`); grad.addColorStop(.4, 'rgba(255,255,255,0)');
+    g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, W, H); g.strokeStyle = grad; g.lineWidth = 1; g.stroke(EDGE);
+  }
+  card(k, z, x, deep = 0, press = 1, o = 1) {
+    const c = this.cards[k], out = Math.min(1, (1 - deep) / .01), blur = 2 * deep * out;
+    c.e.style.display = 'block'; c.e.style.zIndex = z; c.e.style.opacity = o; c.e.style.transform = `translate(${x}px,0)`; c.press.style.transform = `scale(${press})`;
+    c.slot.style.transform = `translateY(${11 * deep}px) scale(${1 - 36 / W * deep})`; c.soft.style.filter = blur >= .1 ? `blur(${blur}px)` : 'none';
+    c.veil.style.opacity = deep > 0 ? 1 - out * (1 - .42 * deep) : 0; this.light(c, x);
+  }
+  plate(k, inset, drop, near, o) { const e = this.plates[k]; e.style.transform = `translateY(${drop}px) scale(${1 - 2 * inset / W})`; e.style.opacity = o; e.lastChild.style.opacity = near; }
+  draw(d, finger) {
+    for (const c of this.cards) c.e.style.display = 'none';
+    const p = calm() ? 0 : d.side ? d.drag : d.rise ? d.risen : 0, q = depth(p), moving = p > 0;
+    this.plates.forEach((e, k) => e.style.zIndex = 3 - k);
+    this.plate(2, 36, 22, 0, 1); this.plate(1, 18 + 18 * q, 11 + 11 * q, 1 - q, moving ? 1 : 0); this.plate(0, 18, 11, 1, moving ? 0 : 1);
+    if (d.side && d.x * d.side > 0) this.card(wrap(d.i - d.side), 10, 0, calm() ? 0 : depth(d.drag));
+    this.card(d.i, 20, d.x, calm() ? 0 : depth(d.risen), d.press.x);
+    d.fly.forEach((f, j) => this.card(f.word + N, 30 + j, calm() ? f.x0 : f.s.x, 0, 1, calm() ? 1 - smooth((d.t - f.t0) / .2) : 1));
+    this.dot.style.opacity = finger && state.touch === 'on' ? 1 : 0; if (finger) this.dot.style.transform = `translate(${finger.x}px,${finger.y}px)`;
+  }
+}
+
+/* a take is a list of finger events, so every moment can be rebuilt in both directions */
+const ease = smooth, flickIn = x => x * x;
+const drag = (t, x, legs, v) => { const out = [{ t, k: 'down', x, y: 540 }]; for (const [d, dx, e] of legs) { for (let u = 1 / 120; u < d; u += 1 / 120) out.push({ t: t + u, k: 'move', x: x + dx * e(u / d), y: 540 }); t += d; x += dx; out.push({ t, k: 'move', x, y: 540 }); } out.push({ t: t + .001, k: 'up', v }); return out; };
+const DEMOS = {
+  swipe: { len: 6.2, i: 1, marks: [[.5, 'Left'], [3.4, 'Right']], ev: [...drag(.5, 292, [[1.25, -200, ease], [.3, 0, ease]], -260), ...drag(3.4, 84, [[1.25, 200, ease], [.3, 0, ease]], 260)] },
+  flick: { len: 3.6, i: 1, marks: [[.5, 'Left'], [2, 'Right']], ev: [...drag(.5, 270, [[.1, -85, flickIn]], -1300), ...drag(1.1, 270, [[.1, -85, flickIn]], -1300), ...drag(2, 105, [[.1, 85, flickIn]], 1300), ...drag(2.6, 105, [[.1, 85, flickIn]], 1300)] },
+  mind: { len: 3.4, i: 1, marks: [[.5, 'Left'], [2.2, 'Back']], ev: drag(.5, 296, [[1.1, -200, ease], [.6, 0, ease], [.07, 50, flickIn]], 1200) },
+};
+const phones = [...document.querySelectorAll('.pw')].map(b => new Phone(b));
+let take = DEMOS[state.sc], own = false, live = null, deck, at = 0, clock = 0, head = 0, finger = null, playing = !calm() && !url.has('t');
+const reset = () => { deck = new Deck(take.i); at = 0; clock = 0; head = 0; finger = null; };
+function run(to) {
+  if (to < clock) reset(); head = to;
+  for (let n = Math.round(clock / STEP); (n + 1) * STEP <= to + 1e-9; n++) {
+    clock = (n + 1) * STEP;
+    while (at < take.ev.length && take.ev[at].t <= clock) { const e = take.ev[at++]; if (e.k === 'down') { deck.touch(e.x); finger = e; } else if (e.k === 'move') { deck.move(e.x); finger = e; } else { deck.lift(e.v); finger = null; } }
+    deck.step(STEP);
+  }
+}
+const range = $('range');
+function show() { phones.forEach(p => p.draw(deck, finger)); if (!live) range.value = clamp(clock / take.len); $('time').textContent = clock.toFixed(2) + ' s'; }
+function panel() {
+  document.querySelectorAll('[data-k]').forEach(s => s.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state[s.dataset.k] && !(own && s.dataset.k === 'sc'))));
+  $('glyph').setAttribute('d', playing ? 'M15 14h5v16h-5zM24 14h5v16h-5z' : 'M17 13.5v17l14-8.5z'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('back').hidden = !own;
+  $('marks').innerHTML = own ? '' : take.marks.map(([t, n]) => `<span style="left:${100 * t / take.len}%">${n}</span>`).join('');
+}
+let last = 0, idle = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (live) { run(head + dt); take.len = Math.max(take.len, clock); if (live.up && clock > live.up + .8) { live = null; take.len = clock; panel(); } show(); }
+  else if (playing) { const to = head + dt * state.speed; if (to >= take.len) { if ((idle += dt) > .35) { idle = 0; reset(); } } else run(to); show(); }
+  requestAnimationFrame(frame);
+}
+$('play').onclick = () => { playing = !playing; if (playing && clock >= take.len - .01) reset(); panel(); };
+range.oninput = () => { live = null; playing = false; run(range.value * take.len); show(); panel(); };
+$('demo').onclick = () => { own = false; live = null; take = DEMOS[state.sc]; reset(); playing = true; panel(); show(); };
+$('moreBtn').onclick = e => { const open = $('more').hidden; $('more').hidden = !open; e.currentTarget.setAttribute('aria-expanded', open); };
+document.querySelectorAll('[data-k]').forEach(s => s.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; state[s.dataset.k] = b.dataset.v;
+  if (s.dataset.k === 'sc') { own = false; live = null; take = DEMOS[state.sc]; reset(); playing = true; }
+  phones.forEach(p => p.cards.forEach(c => c.key = '')); panel(); show();
+}));
+phones.forEach(p => {
+  const spot = e => { const r = p.scr.getBoundingClientRect(), k = r.width / 375; return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; };
+  let id = null, hist = [];
+  p.scr.addEventListener('pointerdown', e => {
+    if (id !== null || e.button) return; id = e.pointerId; p.scr.setPointerCapture(id); const s = spot(e);
+    if (!own || clock > 20 || (!live && clock < take.len - .05)) { const i = deck.i; own = true; take = { len: .1, i, marks: [], ev: [] }; reset(); }
+    playing = false; live = { up: 0 }; hist = [{ x: s.x, t: e.timeStamp }]; take.ev.push({ t: clock + STEP / 2, k: 'down', ...s }); panel();
+  });
+  p.scr.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const s = spot(e); hist.push({ x: s.x, t: e.timeStamp }); take.ev.push({ t: clock + STEP / 2, k: 'move', ...s }); });
+  const up = e => { if (e.pointerId !== id) return; id = null; const h = hist.filter(q => e.timeStamp - q.t < 80), a = h[0], b = h[h.length - 1]; const v = h.length > 1 && e.type === 'pointerup' ? (b.x - a.x) / Math.max(8, b.t - a.t) * 1000 : 0; take.ev.push({ t: clock + STEP / 2, k: 'up', v }); if (live) live.up = clock; };
+  p.scr.addEventListener('pointerup', up); p.scr.addEventListener('pointercancel', up);
+});
+reset(); if (url.has('t')) run(+url.get('t')); panel(); show();
+window.__at = (sc, t, boost) => { state.sc = sc; if (boost) state.boost = String(boost); own = false; live = null; playing = false; take = DEMOS[sc]; reset(); run(t); phones.forEach(p => p.cards.forEach(c => c.key = '')); panel(); show(); return deck.x; };
+requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
+</script>
+</body>
+</html>
