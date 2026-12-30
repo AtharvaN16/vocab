@@ -288,21 +288,31 @@ struct ShuffleKey: View {
     let touch: WordFanTouch
     let enabled: Bool
     let action: () -> Bool
+    let takeBack: () -> Bool
     @State private var shuffles = 0
+    @State private var undos = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let undoing = touch.undo.shown
         Button {
-            if action() { shuffles += 1 }
+            if touch.undo.resting { return }
+            if touch.undo.word != nil {
+                if takeBack() { undos += 1 }
+            } else if enabled, action() {
+                shuffles += 1
+            }
         } label: {
             ShuffleArrows(taps: reduceMotion ? 0 : shuffles)
                 .foregroundStyle(enabled ? Color.ink : Color.ink5)
+                .modifier(UndoLabel(undo: touch.undo))
         }
         .buttonStyle(ShufflePillStyle(touch: touch))
         .sensoryFeedback(.impact(weight: .light), trigger: shuffles)
-        .allowsHitTesting(enabled)
-        .accessibilityLabel("Shuffle")
-        .accessibilityHint("Jumps to a random word")
+        .sensoryFeedback(.impact(weight: .medium), trigger: undos)
+        .allowsHitTesting(enabled || undoing)
+        .accessibilityLabel(undoing ? "Undo" : "Shuffle")
+        .accessibilityHint(undoing ? "Brings the deleted word back" : "Jumps to a random word")
     }
 }
 

@@ -44,6 +44,7 @@ final class Toaster {
 
     private let hold: Duration = .seconds(1.8)
     private static let entrance: Duration = .seconds(0.35)
+    static var undoHold: Duration { UIAccessibility.isVoiceOverRunning ? .seconds(10) : .seconds(4) }
 
     var takesTouches: Bool { (shown || pillShown) && ContinuousClock.now - arrived >= Self.entrance }
 
@@ -57,8 +58,7 @@ final class Toaster {
             ToastWindow.shared.show(self)
             place(toast, undo: undo)
             AccessibilityNotification.Announcement(toast.spoken).post()
-            let undoHold: Duration = UIAccessibility.isVoiceOverRunning ? .seconds(10) : .seconds(4)
-            try? await Task.sleep(for: undo == nil ? hold : undoHold)
+            try? await Task.sleep(for: undo == nil ? hold : Self.undoHold)
             guard !Task.isCancelled else { return }
             dismiss()
         }

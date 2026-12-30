@@ -988,10 +988,10 @@ struct OpeningPull: ViewModifier {
 }
 
 enum CardFacePart {
-    case whole, text, meaning, marks
+    case whole, text, meaning, marks, blank
 
     var title: Double { self == .whole || self == .text ? 1 : 0 }
-    var meaning: Double { self == .marks ? 0 : 1 }
+    var meaning: Double { self == .marks || self == .blank ? 0 : 1 }
     var marks: Double { self == .whole || self == .marks ? 1 : 0 }
 }
 

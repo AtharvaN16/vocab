@@ -536,6 +536,7 @@ struct StackPage<Face: View>: View {
     let zoom: StackZoom
     let current: StackLead
     let allWords: [Word]
+    let leaving: Set<PersistentIdentifier>
     let deck: [Word]
     let index: Int
     let cardWidth: CGFloat
@@ -553,7 +554,12 @@ struct StackPage<Face: View>: View {
     @State private var actions = StackActions()
     @State private var memory = StackMiniMemory()
 
+    private func staying(_ words: [Word]) -> [Word] {
+        leaving.isEmpty ? words : words.filter { !leaving.contains($0.persistentModelID) }
+    }
+
     private var tiles: [StackTile] {
+        let allWords = staying(allWords)
         let shelves = Dictionary(grouping: allWords, by: \.language)
         let english = shelves[.english] ?? []
         var list = [StackTile(lead: .all, name: DeckScope.all.title, count: english.count, icon: .motif(.allWords),
@@ -565,15 +571,17 @@ struct StackPage<Face: View>: View {
                                   fan: 1 + i))
         }
         if let favorites = collections.first(where: \.isFavorites) {
+            let words = staying(favorites.words)
             list.append(StackTile(lead: .collection(favorites.persistentModelID), name: favorites.name,
-                                  count: favorites.words.count, icon: .motif(.favorites),
-                                  minis: memory.first(of: .collection(favorites), in: favorites.words),
+                                  count: words.count, icon: .motif(.favorites),
+                                  minis: memory.first(of: .collection(favorites), in: words),
                                   fan: MiniFan.fan(for: favorites.createdAt)))
         }
         let custom = editor.order.isEmpty ? collections.filter { !$0.isFavorites } : editor.order
         for c in custom where c.modelContext != nil {
-            list.append(StackTile(lead: .collection(c.persistentModelID), name: c.name, count: c.words.count,
-                                  icon: .mark(c.color), minis: memory.first(of: .collection(c), in: c.words), collection: c,
+            let words = staying(c.words)
+            list.append(StackTile(lead: .collection(c.persistentModelID), name: c.name, count: words.count,
+                                  icon: .mark(c.color), minis: memory.first(of: .collection(c), in: words), collection: c,
                                   fan: MiniFan.fan(for: c.createdAt)))
         }
         if guide {

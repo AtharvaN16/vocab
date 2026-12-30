@@ -146,6 +146,7 @@ struct DustBurstView: UIViewRepresentable {
             guard let burst, let queue = engine.queue, let card = engine.cardPipeline,
                   let grain = engine.grainPipeline, let window = view.window
             else { view.clear(); return }
+            view.showFull()
             let scale = window.screen.scale
             let origin = view.convert(burst.cardRect.origin, from: nil)
             let cols = Int((burst.cardRect.width / DustBurst.cell).rounded(.up))
@@ -175,6 +176,18 @@ struct DustBurstView: UIViewRepresentable {
             self.player = player
             player.start()
         }
+
+        func fadeAway(in view: DustLayerView) {
+            guard let leaving = player else { return }
+            UIView.animate(withDuration: DustLayerView.fade, delay: 0, options: .curveEaseOut) {
+                view.alpha = 0
+            } completion: { [weak self] _ in
+                guard let self, self.player === leaving else { return }
+                leaving.stop()
+                self.player = nil
+                view.clear()
+            }
+        }
     }
 }
 
@@ -188,6 +201,18 @@ final class DustLayerView: UIView {
         guard let view = mounted, view.window != nil, let c = view.coordinator else { return false }
         c.play(burst, in: view)
         return c.player != nil
+    }
+
+    static let fade = 0.08
+
+    static func fadeAway() {
+        guard let view = mounted else { return }
+        view.coordinator?.fadeAway(in: view)
+    }
+
+    fileprivate func showFull() {
+        layer.removeAnimation(forKey: "opacity")
+        alpha = 1
     }
 
     init() {

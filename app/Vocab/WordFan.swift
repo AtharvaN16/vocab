@@ -32,6 +32,7 @@ final class WordFanTouch {
     var fan: WordFan?
     var holding = false
     var editing = false
+    @ObservationIgnored let undo = DeckUndo()
     @ObservationIgnored var keyboard: CGFloat = 0
     var editSeed: String?
     var renaming = false
@@ -445,6 +446,7 @@ struct WordFanOverlay: View {
             .foregroundStyle(.ink)
             .lineLimit(1)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { titleWidth = $0 }
+            .modifier(UndoTitle(undo: touch.undo))
             .frame(maxWidth: maxWidth)
             .opacity(touch.renaming ? 0 : 1)
             .allowsHitTesting(false)
@@ -538,6 +540,7 @@ struct WordFanOverlay: View {
             if fan.pill != nil, !reduceMotion {
                 ShuffleGlyph()
                     .foregroundStyle(.ink)
+                    .modifier(UndoLabel(undo: touch.undo))
                     .blur(radius: visible ? 4 : 0)
                     .opacity(visible ? 0 : 1)
                     .animation(visible ? .easeOut(duration: 0.1) : .strongEaseOut(0.2).delay(0.04), value: visible)
