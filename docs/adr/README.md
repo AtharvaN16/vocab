@@ -8,7 +8,7 @@ Add or extend a record in the same commit as the code it explains.
 | --- | --- | --- |
 | 0001 | [No comments in source code](0001-no-comments-in-source.md) | — |
 | 0002 | [Bottom sheet, header, edge fade and confirmation card](0002-bottom-sheet.md) | 32 |
-| 0003 | [Fog backdrop](0003-fog-backdrop.md) | 28 |
+| 0003 | [Fog backdrop](0003-fog-backdrop.md) | 29 |
 | 0004 | [Motion timings and choreography](0004-motion-timings.md) | 37 |
 | 0005 | [Swipe card gestures](0005-swipe-card-gestures.md) | 17 |
 | 0006 | [Ask AI panel and streaming answer](0006-ask-ai-panel.md) | 48 |

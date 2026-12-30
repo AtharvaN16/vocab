@@ -5,6 +5,9 @@ struct PageBlur: View, Animatable {
     var radius: CGFloat
 
     static let wanted = !PerfProbe.on("-fogRealBlur")
+    static let least: CGFloat = 0.15
+
+    static func shows(_ radius: CGFloat) -> Bool { radius >= least }
 
     nonisolated var animatableData: CGFloat {
         get { radius }
@@ -13,7 +16,7 @@ struct PageBlur: View, Animatable {
 
     var body: some View {
         ZStack {
-            if radius > 0 {
+            if Self.shows(radius) {
                 BlurPane(radius: radius).transition(.identity)
             }
         }
@@ -46,7 +49,7 @@ final class BlurPaneView: UIVisualEffectView {
     init() {
         super.init(effect: nil)
         isUserInteractionEnabled = false
-        NotificationCenter.default.addObserver(self, selector: #selector(start),
+        NotificationCenter.default.addObserver(self, selector: #selector(comeBack),
                                                name: UIApplication.willEnterForegroundNotification, object: nil)
     }
 
@@ -59,18 +62,27 @@ final class BlurPaneView: UIVisualEffectView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        window == nil ? rest() : start()
+        window == nil ? rest() : hold()
     }
 
-    @objc private func start() {
+    @objc private func comeBack() {
+        if window != nil { hold() }
+    }
+
+    func hold() {
         rest()
-        guard window != nil else { return }
+        let animates = UIView.areAnimationsEnabled
+        UIView.setAnimationsEnabled(true)
+        CATransaction.begin()
+        CATransaction.setDisableActions(false)
         let blurring = UIViewPropertyAnimator(duration: 1, curve: .linear) { [weak self] in
             self?.effect = UIBlurEffect(style: .dark)
         }
         blurring.pausesOnCompletion = true
         blurring.fractionComplete = Self.share(radius)
         amount = blurring
+        CATransaction.commit()
+        UIView.setAnimationsEnabled(animates)
     }
 
     func rest() {
