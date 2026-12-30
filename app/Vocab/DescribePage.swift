@@ -133,7 +133,7 @@ private struct DescribeMore: View {
         TimelineView(.animation(paused: !on || reduceMotion)) { ctx in
             Text("Finding \(DescribeRequest.more) more")
                 .foregroundStyle(reduceMotion ? AnyShapeStyle(Color.ink)
-                    : AnyShapeStyle(AIPacing.shimmer(since: ctx.date.timeIntervalSince(began), base: Theme.aiShimmer, peak: Theme.aiShimmerPeak)))
+                    : AnyShapeStyle(AIPacing.shimmer(since: ctx.date.timeIntervalSince(began))))
         }
         .onChange(of: on) { _, now in if now { began = .now } }
         .accessibilityHidden(!on)

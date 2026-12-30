@@ -2,8 +2,9 @@ import SwiftUI
 
 enum AIPacing {
     static let minimumWait: TimeInterval = 2.4
+    nonisolated static let half = 0.3
 
-    enum Pace {
+    nonisolated enum Pace {
         case work, voice
 
         var period: TimeInterval { self == .work ? 2.4 : 0.9 }
@@ -15,9 +16,9 @@ enum AIPacing {
         let x = center(since: since, pace: pace)
         return LinearGradient(stops: [
             .init(color: base, location: 0),
-            .init(color: base, location: min(1, max(0, x - 0.3))),
+            .init(color: base, location: min(1, max(0, x - half))),
             .init(color: peak, location: min(1, max(0, x))),
-            .init(color: base, location: min(1, max(0, x + 0.3))),
+            .init(color: base, location: min(1, max(0, x + half))),
             .init(color: base, location: 1)
         ], startPoint: .leading, endPoint: .trailing)
     }
