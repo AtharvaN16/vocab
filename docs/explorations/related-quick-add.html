@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quick add signifier</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { --page0: #0a0a0a; --panel: #141414; --tile: #242424; --ink: #e0e0e0; --ink2: #9a9a9a; --ink3: #757575; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { color: var(--ink); background: var(--page0); font: 500 15px/1.4 -apple-system, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; display: grid; grid-template-columns: 1fr 240px; overflow: hidden; }
+main { min-width: 0; height: 100vh; padding: 12px; }
+.panel { background: var(--panel); padding: 20px 14px; display: flex; flex-direction: column; gap: 10px; }
+.panel h1 { font-size: 17px; font-weight: 700; padding: 0 2px; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#play { all: unset; cursor: pointer; width: 40px; height: 40px; border-radius: 50%; background: var(--ink); color: #111; display: grid; place-items: center; flex: none; }
+#play:active { transform: scale(0.96); }
+#play svg { width: 16px; height: 16px; fill: currentColor; }
+#time { font-variant-numeric: tabular-nums; color: var(--ink2); font-size: 14px; }
+.speeds { display: flex; gap: 4px; }
+.speeds button { all: unset; cursor: pointer; min-width: 34px; text-align: center; padding: 6px 0; border-radius: 10px; color: var(--ink3); font-size: 13px; }
+.speeds button[aria-pressed=true] { background: var(--tile); color: var(--ink); }
+#track { position: relative; height: 34px; cursor: pointer; touch-action: none; }
+#track::before { content: ""; position: absolute; inset: 14px 0 auto; height: 4px; border-radius: 2px; background: #333; }
+#done { position: absolute; left: 0; top: 14px; height: 4px; border-radius: 2px; background: var(--ink2); width: 100%; transform-origin: left; transform: scaleX(0); }
+#knob { position: absolute; top: 8px; left: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); }
+details { font-size: 13px; color: var(--ink2); } summary { cursor: pointer; color: var(--ink3); padding: 4px 0; } details p { padding: 3px 0; }
+.mine { font-size: 13px; color: var(--ink2); padding: 0 2px; }
+/* fallback layout (no clear areas): big phone left, small grid right */
+.fall { display: grid; grid-template-columns: auto 1fr; gap: 20px; height: 100%; align-items: start; }
+.fall .ph { position: relative; }
+.fall-big { display: grid; gap: 8px; }
+.fall-big h2 { font-size: 17px; } .fall-big p { font-size: 14px; color: var(--ink2); max-width: 360px; }
+.fall-small { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px; overflow: auto; max-height: 100%; }
+.fall-small button { all: unset; cursor: pointer; display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--ink3); text-align: center; }
+.fall-small button[aria-pressed=true] { color: var(--ink); } .fall-small button[aria-pressed=true] .ph { box-shadow: 0 0 0 2px #dadada; }
+/* the phone: 375 x 812 points, scaled */
+.ph { width: calc(375px * var(--k)); height: calc(812px * var(--k)); border-radius: calc(44px * var(--k)); overflow: hidden; background: #191919; box-shadow: 0 0 0 1px #2b2b2b; position: relative; }
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform-origin: 0 0; transform: scale(var(--k)); overflow: hidden; font-family: -apple-system, "SF Pro Text", system-ui, sans-serif; color: #e6e6e6; }
+.scr * { position: absolute; }
+.scr .t { white-space: nowrap; }
+.key { width: 36px; height: 36px; border-radius: 18px; background: #2a2a2a; }
+.card { background: #262626; border-radius: 28px; }
+.lbl { font: 700 17px/22px -apple-system, system-ui; color: #e6e6e6; }
+.pl { height: 36px; border-radius: 10px; background: #303030; overflow: hidden; }
+.pl .fl { left: 0; top: 0; bottom: 0; width: 0; background: #555; }
+.pl .pg { left: 11px; top: 8px; font: 600 15px/20px -apple-system, system-ui; color: #8f8f8f; }
+.pl .tx { top: 8px; font: 600 15px/20px -apple-system, system-ui; color: #8f8f8f; white-space: nowrap; }
+.pl .ex { top: 8px; font: 500 14px/20px -apple-system, system-ui; color: #6f6f6f; white-space: nowrap; }
+.pl.saved .tx { color: #ececec; }
+.fing { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,255,255,.30); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); opacity: 0; z-index: 50; }
+.body { font: 600 20px/26px -apple-system, system-ui; color: #8a8a8a; white-space: normal; }
+.small { font: 500 13px/17px -apple-system, system-ui; color: #7a7a7a; white-space: nowrap; }
+.wkey { height: 44px; border-radius: 22px; background: #e6e6e6; color: #111; font: 600 16px/44px -apple-system, system-ui; text-align: center; }
+.gkey { height: 44px; border-radius: 22px; background: #303030; color: #e6e6e6; font: 600 16px/44px -apple-system, system-ui; text-align: center; }
+.bub { border-radius: 16px; background: #3a3a3a; padding: 12px 14px; width: 240px; box-shadow: 0 10px 30px rgba(0,0,0,.4); z-index: 40; }
+.bub * { position: static; }
+.bub b { display: block; font: 700 16px/20px -apple-system, system-ui; color: #f0f0f0; }
+.bub span { display: block; font: 500 14px/19px -apple-system, system-ui; color: #b0b0b0; margin-top: 3px; white-space: normal; }
+.bub i { display: block; font: 500 12px/16px -apple-system, system-ui; color: #808080; font-style: normal; margin-top: 6px; }
+</style>
+</head>
+<body>
+<main id="main"></main>
+<aside class="panel">
+  <h1>Quick add · lo-fi</h1>
+  <div class="row">
+    <button id="play" aria-label="Play or pause"><svg viewBox="0 0 18 18"><path d=""/></svg></button>
+    <span id="time"></span>
+  </div>
+  <div id="track" role="slider" tabindex="0" aria-label="Time"><div id="done"></div><div id="knob"></div></div>
+  <div class="speeds"><button data-s="1" aria-pressed="true">1×</button><button data-s="0.5" aria-pressed="false">½×</button><button data-s="0.2" aria-pressed="false">⅕×</button></div>
+  <p class="mine">My pick: A, Plus is a key</p>
+  <details><summary>More</summary>
+    <p>Lo-fi: shapes, order and timing only. The grey dot is the finger.</p>
+    <p>Tap on the word still opens the lookup sheet in every version.</p>
+    <p>Space plays, ← → step one frame, tap a small phone to see it big.</p>
+  </details>
+</aside>
+<script>
+const L = 4.4;
+const bez = (x1, y1, x2, y2) => p => {
+  if (p <= 0) return 0; if (p >= 1) return 1;
+  let lo = 0, hi = 1, s = p;
+  for (let i = 0; i < 20; i++) { s = (lo + hi) / 2; const x = 3 * (1 - s) ** 2 * s * x1 + 3 * (1 - s) * s * s * x2 + s ** 3; if (x < p) lo = s; else hi = s; }
+  return 3 * (1 - s) ** 2 * s * y1 + 3 * (1 - s) * s * s * y2 + s ** 3;
+};
+const strong = bez(0.23, 1, 0.32, 1), drawer = bez(0.32, 0.72, 0, 1), inOut = bez(0.42, 0, 0.58, 1);
+const cl = v => Math.max(0, Math.min(1, v)), mix = (a, b, p) => a + (b - a) * p;
+const ramp = (t, a, d) => cl((t - a) / d), E = (t, a, d) => strong(ramp(t, a, d)), S = (t, a, d) => inOut(ramp(t, a, d));
+const both = (t, a, d, b) => E(t, a, d) * (1 - E(t, b, d));
+
+const meas = document.createElement('canvas').getContext('2d');
+const tw = (s, f = '600 15px -apple-system, system-ui') => { meas.font = f; return Math.ceil(meas.measureText(s).width); };
+
+const SYN = ['Hopeful', 'Buoyant', 'Optimistic', 'Assured', 'Ruddy', 'Florid', 'Rosy', 'Confident'];
+const GIST = { Hopeful: 'expects good', Buoyant: 'cheerful after setbacks', Optimistic: 'expects the best', Assured: 'sure of oneself', Ruddy: 'healthy red', Florid: 'flushed; ornate', Rosy: 'pink; promising', Confident: 'sure it will go well' };
+const REG = { Hopeful: 'everyday', Buoyant: 'formal', Optimistic: 'everyday', Assured: 'formal', Ruddy: 'literary', Florid: 'literary', Rosy: 'everyday', Confident: 'everyday' };
+const RARE = ['Florid', 'Ruddy', 'Buoyant', 'Assured', 'Rosy', 'Optimistic', 'Confident', 'Hopeful'];
+const COMMON = ['Hopeful', 'Optimistic', 'Confident'];
+const DEF = { Buoyant: 'Cheerful and optimistic, even after a setback.', Assured: 'Confident in oneself; sure.', Florid: 'Having a red or flushed face; too ornate.' };
+const CARD = { x: 24, y: 236, w: 327, h: 474 }, X0 = 44, MAXW = 287, Y0 = 306;
+
+function mk(parent, cls, text, css) { const e = document.createElement('div'); if (cls) e.className = cls; if (text != null) e.textContent = text; if (css) e.style.cssText = css; parent.append(e); return e; }
+function flow(items, y0 = Y0, rowH = 46, gap = 8) {
+  const out = {}; let x = X0, y = y0;
+  for (const it of items) {
+    const w = it.block ? MAXW : it.w, h = it.h ?? 36;
+    if (x > X0 && x + w > X0 + MAXW) { x = X0; y += rowH; }
+    out[it.key] = { x, y, w, h };
+    if (it.block) { y += h + 10; x = X0; } else x += w + gap;
+  }
+  return out;
+}
+const lerpBox = (a, b, p) => ({ x: mix(a.x, b.x, p), y: mix(a.y, b.y, p), w: mix(a.w, b.w, p), h: mix(a.h, b.h, p) });
+
+class Scene {
+  constructor(host) {
+    this.root = mk(host, 'scr');
+    this.page = mk(this.root, '', null, 'left:0;top:0;width:375px;height:812px');
+    const p = this.page;
+    mk(p, 'key', null, 'left:16px;top:52px');
+    [247, 291, 335].forEach(x => mk(p, 'key', null, `left:${x}px;top:52px`));
+    this.title = mk(p, 't', 'Sanguine', 'left:24px;top:110px;font:800 34px/40px -apple-system,system-ui;color:#e6e6e6');
+    mk(p, 't', '🔈', 'left:182px;top:118px;font:20px/24px system-ui;opacity:.55;filter:grayscale(1)');
+    mk(p, '', null, `left:6px;top:${CARD.y + 14}px;width:6px;height:${CARD.h - 28}px;border-radius:3px;background:#222`);
+    mk(p, '', null, `left:363px;top:${CARD.y + 14}px;width:6px;height:${CARD.h - 28}px;border-radius:3px;background:#222`);
+    this.card = mk(p, 'card', null, `left:${CARD.x}px;top:${CARD.y}px;width:${CARD.w}px;height:${CARD.h}px`);
+    this.label = mk(p, 't lbl', '≋  Synonyms', `left:44px;top:${CARD.y + 26}px`);
+    this.pills = {};
+    this.fing = mk(this.root, 'fing');
+  }
+  pill(word, o = {}) {
+    const e = mk(this.page, 'pl'); e.fill = mk(e, 'fl'); e.pg = mk(e, 'pg', '+'); e.tx = mk(e, 'tx', word); e.word = word;
+    if (o.extra) { e.ex = mk(e, 'ex', o.extra); }
+    e.nameW = tw(word); e.exW = o.extra ? tw(o.extra, '500 14px -apple-system, system-ui') : 0;
+    this.pills[word] = e; return e;
+  }
+  pillW(word, saved, extraP = 0) { const e = this.pills[word]; return (saved ? 24 : 40) + e.nameW + (e.ex ? (e.exW + 8) * extraP : 0); }
+  set(word, b, o = {}) {
+    const e = this.pills[word]; const saved = o.saved ?? false;
+    e.style.transform = `translate(${b.x}px,${b.y}px) scale(${o.scale ?? 1})`; e.style.width = b.w + 'px'; e.style.height = (b.h ?? 36) + 'px';
+    e.style.opacity = o.o ?? 1; e.classList.toggle('saved', saved);
+    e.style.background = o.bg ?? (saved ? '#2f2f2f' : '#303030');
+    e.pg.style.opacity = saved ? 0 : 1 - (o.plusOut ?? 0);
+    e.tx.style.left = (saved ? 12 : 28) + 'px';
+    if (o.ink) e.tx.style.color = o.ink; else e.tx.style.color = '';
+    e.fill.style.width = ((o.fill ?? 0) * 100) + '%';
+    if (e.ex) { e.ex.style.left = (saved ? 12 : 28) + e.nameW + 8 + 'px'; e.ex.style.opacity = o.exO ?? 0; }
+    e.style.zIndex = o.z ?? 1;
+  }
+  base(words = SYN, saved = ['Ruddy']) {
+    words.forEach(w => this.pill(w));
+    this.saved = new Set(saved);
+    return flow(words.map(w => ({ key: w, w: this.pillW(w, this.saved.has(w)) })));
+  }
+  at(word, lay) { const b = lay[word]; return { x: b.x + b.w / 2, y: b.y + 18 }; }
+  finger(t, presses) {
+    let o = 0, s = 1, x = 0, y = 0;
+    for (const p of presses) {
+      const d = t - p.at, hold = p.hold ?? 0.12, move = p.to ? p.move ?? 0.8 : 0;
+      if (d < -0.12 || d > hold + move + 0.25) continue;
+      const k = d < 0 ? strong(cl((d + 0.12) / 0.1)) : d <= hold + move ? 1 : 1 - strong(cl((d - hold - move) / 0.18));
+      o = k; s = 1.25 - 0.25 * k;
+      const m = p.to ? inOut(cl((d - hold) / move)) : 0;
+      x = mix(p.x, p.to?.x ?? p.x, m); y = mix(p.y, p.to?.y ?? p.y, m);
+    }
+    this.fing.style.opacity = o; this.fing.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+  }
+}
+
+const scenes = [];
+const add = (name, line, build) => scenes.push({ name, line, build });
+
+function sheet(sc) {
+  const fog = mk(sc.root, '', null, 'left:0;top:0;width:375px;height:812px;background:#191919;opacity:0;z-index:20');
+  const sh = mk(sc.root, '', null, 'left:8px;top:0;width:359px;height:556px;border-radius:32px;background:#232323;z-index:21;transform:translateY(812px)');
+  mk(sh, 't small', '2 definitions', 'left:0;width:359px;text-align:center;top:30px;font-size:15px;color:#999');
+  const c = mk(sh, '', null, 'left:50px;top:80px;width:259px;height:330px;border-radius:22px;background:#333');
+  const word = mk(c, 't', 'Buoyant', 'left:18px;top:18px;font:800 24px/30px -apple-system,system-ui');
+  const def = mk(c, 'body', '', 'left:18px;top:56px;width:220px;font-size:17px;line-height:22px;color:#a8a8a8');
+  mk(sh, 'gkey', '✦ Ask AI', 'left:16px;top:470px;width:157px');
+  const addK = mk(sh, 'wkey', '+ Add', 'left:186px;top:470px;width:157px');
+  return (t, open, close, name = 'Buoyant') => {
+    word.textContent = name; def.textContent = DEF[name];
+    const up = drawer(ramp(t, open, 0.5)) * (1 - drawer(ramp(t, close, 0.4)));
+    fog.style.opacity = 0.7 * S(t, open, 0.4) * (1 - S(t, close, 0.6));
+    sh.style.transform = `translateY(${mix(812, 248, up)}px)`;
+    addK.textContent = t > close - 0.5 && t < close + 0.6 ? '✓ Added' : '+ Add';
+  };
+}
+
+add('Today', 'Plus inside the pill, hold 1 s to add. Nothing says so.', T => {
+  const a = T.base(), f = T.at('Buoyant', a);
+  return t => {
+    const done = t > 1.75;
+    SYN.forEach(w => T.set(w, a[w], { saved: T.saved.has(w) || (w === 'Buoyant' && done), fill: w === 'Buoyant' && !done ? ramp(t, 0.9, 0.85) : 0 }));
+    T.finger(t, [{ at: 0.75, ...f, hold: 1.0 }]);
+  };
+});
+
+add('A · Plus is a key', 'The plus sits on its own small key. Tap it to add. Tap the word to look it up.', A => {
+  const a = A.base();
+  SYN.forEach(w => { const e = A.pills[w]; e.pg.style.cssText = 'left:5px;top:5px;width:26px;height:26px;border-radius:9px;background:#424242;color:#d6d6d6;text-align:center;font:600 16px/26px -apple-system,system-ui'; });
+  const lay = flow(SYN.map(w => ({ key: w, w: (A.saved.has(w) ? 24 : 48) + A.pills[w].nameW })));
+  const run = sheet(A);
+  return t => {
+    const done = t > 1.15;
+    SYN.forEach(w => {
+      A.set(w, lay[w], { saved: A.saved.has(w) || (w === 'Buoyant' && done), fill: w === 'Buoyant' && !done ? E(t, 0.85, 0.3) : 0 });
+      const e = A.pills[w]; e.tx.style.left = (A.saved.has(w) || (w === 'Buoyant' && done) ? 12 : 38) + 'px';
+      e.pg.style.transform = w === 'Buoyant' ? `scale(${t > 0.7 && t < 0.9 ? 0.88 : 1})` : '';
+    });
+    run(t, 2.35, 3.8, 'Florid');
+    const b = lay.Buoyant, fl = lay.Florid;
+    A.finger(t, [{ at: 0.75, x: b.x + 18, y: b.y + 18 }, { at: 2.2, x: fl.x + fl.w - 30, y: fl.y + 18 }]);
+  };
+});
+
+add('B · Split pill', 'Plus and word are two joined parts. The plus part adds.', B => {
+  const a = B.base();
+  SYN.forEach(w => { const e = B.pills[w]; e.seg = mk(e, '', null, 'left:0;top:0;width:34px;height:36px;background:#3a3a3a'); e.insertBefore(e.seg, e.fill); e.pg.style.cssText = 'left:11px;top:8px;font:600 16px/20px -apple-system,system-ui;color:#d0d0d0;z-index:2'; e.gap = mk(e, '', null, 'left:34px;top:0;width:2px;height:36px;background:#262626;z-index:2'); });
+  const lay = flow(SYN.map(w => ({ key: w, w: (B.saved.has(w) ? 24 : 48) + B.pills[w].nameW })));
+  const run = sheet(B);
+  return t => {
+    const done = t > 1.2, m = E(t, 1.2, 0.3);
+    SYN.forEach(w => {
+      const saved = B.saved.has(w) || (w === 'Buoyant' && done);
+      B.set(w, lay[w], { saved, fill: w === 'Buoyant' && !done ? E(t, 0.85, 0.3) * 0.0 : 0 });
+      const e = B.pills[w];
+      if (B.saved.has(w)) { e.seg.style.display = e.gap.style.display = 'none'; return; }
+      e.tx.style.left = (w === 'Buoyant' && done ? mix(46, 12, m) : 46) + 'px';
+      e.seg.style.width = (w === 'Buoyant' && done ? 34 * (1 - m) : 34) + 'px';
+      e.seg.style.background = w === 'Buoyant' && t > 0.8 && !done ? '#6a6a6a' : '#3a3a3a';
+      e.gap.style.opacity = w === 'Buoyant' && done ? 1 - m : 1;
+      e.pg.style.opacity = w === 'Buoyant' && done ? 1 - m : 1;
+    });
+    run(t, 2.35, 3.8, 'Florid');
+    const b = lay.Buoyant, fl = lay.Florid;
+    B.finger(t, [{ at: 0.75, x: b.x + 17, y: b.y + 18 }, { at: 2.2, x: fl.x + fl.w - 30, y: fl.y + 18 }]);
+  };
+});
+
+add('C · Says it while you press', 'A press starts the fill at once and a small label says "Hold to add".', C => {
+  const a = C.base(), f = C.at('Buoyant', a), b = a.Buoyant;
+  const lab = mk(C.root, 't', 'Hold to add', `left:${b.x + b.w / 2 - 50}px;top:${b.y - 40}px;width:100px;height:30px;text-align:center;border-radius:15px;background:#e6e6e6;color:#111;font:600 14px/30px -apple-system,system-ui;opacity:0;z-index:30`);
+  return t => {
+    const done = t > 1.8;
+    SYN.forEach(w => C.set(w, a[w], { saved: C.saved.has(w) || (w === 'Buoyant' && done), fill: w === 'Buoyant' && !done ? ramp(t, 0.8, 1.0) : 0 }));
+    lab.style.opacity = both(t, 0.8, 0.15, 2.3); lab.style.transform = `translateY(${(1 - E(t, 0.8, 0.2)) * 6}px)`;
+    lab.textContent = done ? '✓ Added' : 'Hold to add';
+    C.finger(t, [{ at: 0.75, ...f, hold: 1.1 }]);
+  };
+});
+
+add('D · Shows itself once', 'The first time, one pill fills a little by itself, with a line under the label.', D => {
+  const a = D.base(), f = D.at('Florid', a);
+  const cap = mk(D.page, 't small', 'Hold a word to add it', `left:44px;top:${CARD.y + 52}px;opacity:0`);
+  return t => {
+    const ghost = 0.55 * S(t, 0.7, 0.6) * (1 - S(t, 1.6, 0.6)), done = t > 3.35;
+    SYN.forEach(w => D.set(w, a[w], { saved: D.saved.has(w) || (w === 'Florid' && done), fill: w === 'Buoyant' ? ghost : (w === 'Florid' && !done ? ramp(t, 2.5, 0.85) : 0) }));
+    cap.style.opacity = E(t, 0.7, 0.4) * (1 - E(t, 3.5, 0.4));
+    D.finger(t, [{ at: 2.35, ...f, hold: 1.0 }]);
+  };
+});
+
+add('E · Quiet line', 'A faint "Hold to add" beside the label, until the first quick add.', E2 => {
+  const a = E2.base(), f = E2.at('Buoyant', a);
+  const cap = mk(E2.page, 't small', 'Hold to add', `left:250px;top:${CARD.y + 29}px`);
+  return t => {
+    const done = t > 1.75;
+    SYN.forEach(w => E2.set(w, a[w], { saved: E2.saved.has(w) || (w === 'Buoyant' && done), fill: w === 'Buoyant' && !done ? ramp(t, 0.9, 0.85) : 0 }));
+    cap.style.opacity = 1 - E(t, 2.0, 0.5);
+    E2.finger(t, [{ at: 0.75, ...f, hold: 1.0 }]);
+  };
+});
+
+add('F · Taught by the sheet', 'After you add the slow way, the message says you can hold next time.', F => {
+  const a = F.base(), f = F.at('Buoyant', a), run = sheet(F);
+  const msg = mk(F.root, 't', 'Next time, hold a word to add it', 'left:52px;top:60px;width:271px;height:40px;text-align:center;border-radius:20px;background:#e6e6e6;color:#111;font:600 14px/40px -apple-system,system-ui;opacity:0;z-index:40');
+  return t => {
+    const done = t > 2.3;
+    SYN.forEach(w => F.set(w, a[w], { saved: F.saved.has(w) || (w === 'Buoyant' && done) }));
+    run(t, 0.8, 2.2);
+    const p = E(t, 2.5, 0.3) * (1 - E(t, 4.1, 0.25)); msg.style.opacity = p; msg.style.transform = `translateY(${(1 - p) * -30}px)`;
+    F.finger(t, [{ at: 0.65, ...f }, { at: 1.75, x: 272, y: 248 + 492 }]);
+  };
+});
+
+/* ---------- page ---------- */
+const $ = id => document.getElementById(id), main = $('main');
+let pick = Math.max(0, Math.min(scenes.length - 1, (parseInt(new URLSearchParams(location.search).get('v'), 10) || 1) - 1));
+let ticks = [], t = 0, playing = true, speed = 1, held = false, last = null, rest = 0;
+function put(host, i) { const s = new Scene(host); ticks.push(scenes[i].build(s)); return host; }
+function choose(i) { pick = i; const u = new URL(location); u.searchParams.set('v', i + 1); history.replaceState(null, '', u); render(); }
+function render() {
+  main.replaceChildren(); ticks = [];
+  const ids = scenes.map((_, i) => i);
+  if (window.clearArea) {
+    clearArea.show(main, { ids, pick, name: i => scenes[i].name, line: i => scenes[i].line, choose, put: (host, i) => put(host, i) });
+  } else {
+    const box = mk(main, 'fall'), big = mk(box, 'fall-big'), small = mk(box, 'fall-small');
+    const k = Math.min((innerHeight - 110) / 812, 0.62), ph = mk(big, 'ph'); ph.style.setProperty('--k', k); put(ph, pick);
+    const h = document.createElement('h2'); h.textContent = scenes[pick].name; const p = document.createElement('p'); p.textContent = scenes[pick].line; big.append(h, p);
+    ids.forEach(i => { const b = document.createElement('button'); b.setAttribute('aria-pressed', i === pick); const s = mk(b, 'ph'); s.style.setProperty('--k', 0.2); put(s, i); const n = document.createElement('span'); n.textContent = scenes[i].name; b.append(n); b.onclick = () => choose(i); small.append(b); });
+  }
+  draw();
+}
+function draw() {
+  ticks.forEach(f => f(t));
+  const w = $('track').clientWidth;
+  $('done').style.transform = `scaleX(${t / L})`; $('knob').style.transform = `translateX(${t / L * w}px)`;
+  $('time').textContent = t.toFixed(2) + ' s';
+}
+function icon() { $('play').querySelector('path').setAttribute('d', playing ? 'M4 2h3.6v14H4zM10.4 2H14v14h-3.6z' : 'M4.5 1.8v14.4L16 9z'); }
+function loop(now) {
+  if (last != null && playing && !held) {
+    const dt = Math.min(0.05, (now - last) / 1000) * speed;
+    if (t >= L) { rest += dt / speed; if (rest > 0.6) { rest = 0; t = 0; } } else t = Math.min(L, t + dt);
+    draw();
+  }
+  last = now; requestAnimationFrame(loop);
+}
+$('play').onclick = () => { playing = !playing; if (playing && t >= L) t = 0; icon(); };
+const at = e => { const r = $('track').getBoundingClientRect(); return cl((e.clientX - r.left) / r.width) * L; };
+$('track').onpointerdown = e => { held = true; $('track').setPointerCapture(e.pointerId); t = at(e); draw(); };
+$('track').onpointermove = e => { if (held) { t = at(e); draw(); } };
+$('track').onpointerup = $('track').onpointercancel = () => { held = false; };
+document.querySelectorAll('.speeds button').forEach(b => b.onclick = () => { speed = +b.dataset.s; document.querySelectorAll('.speeds button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); playing = false; icon(); t = Math.max(0, Math.min(L, t + (e.key === 'ArrowLeft' ? -1 : 1) / 60)); draw(); }
+});
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 150); });
+const still = parseFloat(new URLSearchParams(location.search).get('t'));
+render();
+if (still >= 0) { playing = false; t = still; draw(); }
+icon(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>

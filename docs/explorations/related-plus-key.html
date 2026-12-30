@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plus is a key</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { --page0: #0a0a0a; --panel: #141414; --tile: #242424; --ink: #e0e0e0; --ink2: #9a9a9a; --ink3: #757575; --ease: cubic-bezier(0.23, 1, 0.32, 1); }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { color: var(--ink); background: var(--page0); font: 500 15px/1.4 -apple-system, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+  display: grid; grid-template-columns: 312px 1fr; overflow: hidden; }
+aside { background: var(--panel); padding: 28px 16px 20px; display: flex; flex-direction: column; height: 100vh; overflow-y: auto; }
+h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; padding: 0 12px 16px; }
+nav { display: grid; gap: 2px; align-content: start; }
+nav button { all: unset; box-sizing: border-box; cursor: pointer; padding: 10px 12px; border-radius: 13px; color: var(--ink2); transition: background-color 150ms ease, color 150ms ease; }
+nav button b { display: block; font-weight: 600; font-size: 16px; letter-spacing: -0.2px; }
+nav button span { display: block; font-size: 13px; line-height: 1.4; color: var(--ink3); margin-top: 2px; }
+nav button[aria-current=true] { background: var(--tile); color: var(--ink); }
+nav button[aria-current=true] span { color: var(--ink2); }
+@media (hover: hover) { nav button:hover { color: var(--ink); } }
+:focus-visible { outline: 2px solid var(--ink2); outline-offset: 2px; }
+.player { padding: 16px 12px 0; }
+.row { display: flex; align-items: center; gap: 12px; }
+#play { all: unset; cursor: pointer; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: #111; display: grid; place-items: center; flex: none; transition: transform 160ms var(--ease); }
+#play:active { transform: scale(0.96); }
+#play svg { width: 18px; height: 18px; fill: currentColor; }
+#time { font-variant-numeric: tabular-nums; color: var(--ink2); font-size: 14px; }
+.speeds { display: flex; gap: 4px; margin-left: auto; }
+.speeds button { all: unset; cursor: pointer; min-width: 36px; text-align: center; padding: 7px 0; border-radius: 10px; color: var(--ink3); font-size: 13px; }
+.speeds button[aria-pressed=true] { background: var(--tile); color: var(--ink); }
+#track { position: relative; height: 52px; margin-top: 4px; cursor: pointer; touch-action: none; }
+#track::before { content: ""; position: absolute; inset: 16px 0 auto; height: 4px; border-radius: 2px; background: #333; }
+#done { position: absolute; left: 0; top: 16px; height: 4px; border-radius: 2px; background: var(--ink2); width: 100%; transform-origin: left; transform: scaleX(0); }
+#knob { position: absolute; top: 10px; left: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); }
+#marks i { position: absolute; top: 30px; font-style: normal; font-size: 12px; line-height: 1; color: var(--ink3); transform: translateX(-50%); white-space: nowrap; }
+#marks i::before { content: ""; position: absolute; left: 50%; top: -12px; width: 1px; height: 6px; background: #555; }
+details { margin-top: 8px; font-size: 13px; color: var(--ink2); }
+summary { cursor: pointer; color: var(--ink3); padding: 6px 0; }
+details p { padding: 4px 0; }
+main { display: flex; align-items: center; justify-content: center; gap: clamp(20px, 4vw, 64px); padding: 16px 24px; min-width: 0; }
+figure { --h: min(calc(100vh - 62px), calc((100vw - 312px - 112px) / 2 * 2.1653)); display: grid; gap: 10px; justify-items: center; }
+canvas { height: var(--h); width: calc(var(--h) / 2.1653); border-radius: calc(var(--h) * 0.054); background: #191919; box-shadow: 0 0 0 1px #2b2b2b; display: block; }
+figcaption { font-size: 14px; color: var(--ink3); }
+figure:last-of-type figcaption { color: var(--ink); }
+@media (max-width: 820px) {
+  body { grid-template-columns: 1fr; overflow: auto; height: auto; }
+  aside { height: auto; } .player { padding: 12px; }
+  main { order: -1; gap: 12px; padding: 12px; }
+  figure { --h: calc((100vw - 36px) / 2 * 2.1653); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; } }
+html.strip body { display: block; } html.strip main { display: flex; gap: 36px; } html.strip figure { gap: 6px; --h: calc(100vh - 16px - 26px); }
+html.strip .panel h1 { font-size: 17px; padding: 0 12px 0; } html.strip .panel nav button { padding: 6px 12px; } html.strip .panel nav button b { font-size: 15px; }
+html.strip .panel nav button:not([aria-current=true]) span { display: none; } html.strip .panel .player { padding: 0 10px; } html.strip .panel .row { flex-wrap: wrap; } html.strip .panel .speeds { margin-left: 0; }
+</style>
+</head>
+<body>
+<aside class="panel">
+  <h1>Plus is a key</h1>
+  <nav id="nav"></nav>
+  <div class="player">
+    <div class="row">
+      <button id="play" aria-label="Play or pause"><svg viewBox="0 0 18 18"><path d=""/></svg></button>
+      <span id="time"></span>
+      <div class="speeds"><button data-s="1" aria-pressed="true">1×</button><button data-s="0.5" aria-pressed="false">½×</button><button data-s="0.2" aria-pressed="false">⅕×</button></div>
+    </div>
+    <div id="track" role="slider" tabindex="0" aria-label="Time" aria-valuemin="0"><div id="done"></div><div id="marks"></div><div id="knob"></div></div>
+    <details><summary>More</summary>
+      <p>Every frame is drawn from the app's own SwiftUI. Only the tile was changed, in a copy.</p>
+      <p>The key: 30 × 30 pt, 8 pt corners (the tile's 13 pt minus the 5 pt inset), grey 0.267 on the tile's 0.20, plus in near-white. The tile grows 13 pt.</p>
+      <p>Tap the key: it presses to 0.88. On lift, the plus turns into a tick (spring 0.35 s, bounce 0.2, as on the hold-to-add key) and the word turns white with it (0.3 s). At 0.4 s the key leaves and the word slides 16 pt to the middle, together (0.3 s). Done in 0.7 s. No fill.</p><p>Tap the word: the same sheet as today.</p>
+      <p>Hold to add can stay as a second way. The key's touch area should reach the tile's full height (40 pt).</p>
+      <p>Keys: 1 and 2 pick a moment, space plays, ← → step one frame.</p>
+    </details>
+  </div>
+</aside>
+<main>
+  <figure><canvas id="a" width="750" height="1624"></canvas><figcaption id="todayname"></figcaption></figure>
+  <figure><canvas id="b" width="750" height="1624"></canvas><figcaption id="newname"></figcaption></figure>
+</main>
+<script>
+const scenes = [
+  { name: 'Add a word', line: 'Today you hold the tile for 1 s. New: tap the plus key, it turns into a tick.', length: 2.6,
+    today: 'Today · hold 1 s', fresh: 'New · tap the plus' },
+  { name: 'Look a word up', line: 'Tapping the word still opens the sheet, as today.', length: 3.4,
+    today: 'Today · tap the tile', fresh: 'New · tap the word' },
+  { name: 'First tick timing', line: 'The last version: the word turns white late, after the tick waits 0.6 s.', length: 2.6, slow: true,
+    today: 'Today · hold 1 s', fresh: 'First tick · 1.2 s' }
+];
+
+const bez = (x1, y1, x2, y2) => p => {
+  if (p <= 0) return 0; if (p >= 1) return 1;
+  let lo = 0, hi = 1, s = p;
+  for (let i = 0; i < 24; i++) { s = (lo + hi) / 2; const x = 3 * (1 - s) ** 2 * s * x1 + 3 * (1 - s) * s * s * x2 + s ** 3; if (x < p) lo = s; else hi = s; }
+  return 3 * (1 - s) ** 2 * s * y1 + 3 * (1 - s) * s * s * y2 + s ** 3;
+};
+const strong = bez(0.23, 1, 0.32, 1), drawer = bez(0.32, 0.72, 0, 1), inOut = bez(0.42, 0, 0.58, 1);
+const spring = (d, b) => t => {
+  if (t <= 0) return 0;
+  const w = 2 * Math.PI / d, z = 1 - b;
+  if (z >= 1) return 1 - (1 + w * t) * Math.exp(-w * t);
+  const wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t));
+};
+const clamp = v => Math.max(0, Math.min(1, v));
+
+const files = { tPage: 'related-plus-key/today-page.jpg', tHole: 'related-plus-key/today-hole.png', tSweep: 'related-plus-key/today-sweep.png', tSettle: 'related-plus-key/today-settle.png',
+  nPage: 'related-plus-key/page.jpg', nHole: 'related-plus-key/hole.png', nTap: 'related-plus-key/tap.png', nTapV1: 'related-plus-key/tap-v1.png',
+  sheet: 'related-plus-key/sheet.webp' };
+const img = {};
+const look = {
+  today: { page: 'tPage', hole: 'tHole', sweep: 'tSweep', settle: 'tSettle', tile: { x: 312, y: 620, w: 222, h: 92 }, add: [422, 666], word: [422, 666] },
+  fresh: { page: 'nPage', hole: 'nHole', sweep: 'nTap', tap: 'nTap', tile: { x: 338, y: 620, w: 248, h: 92 }, add: [384, 666], word: [492, 666] }
+};
+const TRAVEL = 1208, DOWN = 0.4;
+
+function touch(down, up) {
+  return t => t < down - 0.1 || t > up + 0.2 ? 0 : t < down ? strong((t - down + 0.1) / 0.1) : t < up ? 1 : 1 - strong((t - up) / 0.2);
+}
+
+function state(k, scene, t) {
+  const L = look[k], out = { strip: [L.sweep, 0], scale: 1, sheetY: TRAVEL * 2, fog: 0 };
+  const pressAt = (down, up) => t < down ? 0 : t < up ? spring(0.12, 0)(t - down) : 1 - spring(0.2, 0)(t - up);
+  if (scene !== 1) {
+    if (k === 'today') {
+      const up = DOWN + 1.0;
+      out.finger = { at: L.add, k: touch(DOWN, up)(t) };
+      out.scale = 1 - 0.03 * (t < up ? pressAt(DOWN, up) : 0);
+      const kept = Math.min(1, spring(0.35, 0)(t - up - 0.15));
+      out.strip = kept > 0 ? [L.settle, kept] : [L.sweep, clamp((t - DOWN - 0.15) / 0.85)];
+    } else {
+      const up = DOWN + 0.1;
+      out.finger = { at: L.add, k: touch(DOWN, up)(t) };
+      const strip = scenes[scene].slow ? 'nTapV1' : L.tap, n = img[strip].height / L.tile.h - 1;
+      out.strip = [strip, clamp((t - DOWN) * 60 / n)];
+    }
+  } else {
+    const up = DOWN + 0.1, close = up + 1.7;
+    out.finger = { at: k === 'today' ? L.word : L.word, k: touch(DOWN, up)(t) };
+    out.scale = 1 - 0.03 * (t < up + 0.2 ? pressAt(DOWN, up) : 0);
+    if (t >= up && t < close) { const p = drawer((t - up) / 0.5); out.sheetY = TRAVEL * (1 - p); out.fog = p; }
+    else if (t >= close) { out.sheetY = TRAVEL * drawer((t - close) / 0.4); out.fog = 1 - inOut(clamp((t - close) / 0.7)); }
+  }
+  return out;
+}
+
+const under = Object.assign(document.createElement('canvas'), { width: 750, height: 1624 }), U = under.getContext('2d');
+function paint(ctx, k, scene, t) {
+  const L = look[k], st = state(k, scene, t), T = L.tile;
+  U.drawImage(img[L.page], 0, 0);
+  U.drawImage(img[L.hole], T.x, T.y);
+  const [strip, p] = st.strip, frames = img[strip].height / T.h - 1, i = Math.round(clamp(p) * frames);
+  U.save(); U.translate(T.x + T.w / 2, T.y + T.h / 2); U.scale(st.scale, st.scale);
+  U.drawImage(img[strip], 0, i * T.h, T.w, T.h, -T.w / 2, -T.h / 2, T.w, T.h); U.restore();
+  ctx.clearRect(0, 0, 750, 1624);
+  ctx.filter = st.fog > 0.02 ? `blur(${16 * st.fog}px)` : 'none';
+  ctx.drawImage(under, 0, 0);
+  ctx.filter = 'none';
+  if (st.fog > 0) { ctx.fillStyle = `rgba(25,25,25,${0.7 * st.fog})`; ctx.fillRect(0, 0, 750, 1624); }
+  if (st.sheetY < 1624) ctx.drawImage(img.sheet, 0, st.sheetY);
+  const f = st.finger;
+  if (f && f.k > 0) {
+    const r = 40 * (1.25 - 0.25 * f.k);
+    ctx.save(); ctx.globalAlpha = f.k; ctx.beginPath(); ctx.arc(f.at[0], f.at[1], r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.30)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.stroke(); ctx.restore();
+  }
+}
+
+const $ = id => document.getElementById(id), A = $('a').getContext('2d'), B = $('b').getContext('2d');
+let pickIndex = 0, t = 0, playing = true, speed = 1, held = false, last = null, rest = 0;
+const LEN = () => scenes[pickIndex].length;
+$('nav').append(...scenes.map((x, i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `<b>${x.name}</b><span>${x.line}</span>`;
+  b.onclick = () => pick(i);
+  return b;
+}));
+function marks() {
+  const m = pickIndex !== 1 ? [[DOWN, 'Touch'], [DOWN + (pickIndex ? 0.7 : 0.5), 'New: settles'], [DOWN + 1.0, 'Today: added']] : [[DOWN + 0.1, 'Sheet'], [DOWN + 1.8, 'Close']];
+  $('marks').innerHTML = m.map(x => `<i style="left:${x[0] / LEN() * 100}%">${x[1]}</i>`).join('');
+}
+function pick(i) {
+  pickIndex = i;
+  [...$('nav').children].forEach((b, k) => b.setAttribute('aria-current', k === i));
+  $('todayname').textContent = scenes[i].today; $('newname').textContent = scenes[i].fresh;
+  const url = new URL(location); url.searchParams.set('v', i + 1); history.replaceState(null, '', url);
+  t = 0; rest = 0; marks(); draw();
+}
+function draw() {
+  paint(A, 'today', pickIndex, t); paint(B, 'fresh', pickIndex, t);
+  const w = $('track').clientWidth;
+  $('done').style.transform = `scaleX(${t / LEN()})`;
+  $('knob').style.transform = `translateX(${t / LEN() * w}px)`;
+  $('time').textContent = t.toFixed(2) + ' s';
+  $('track').setAttribute('aria-valuenow', t.toFixed(2)); $('track').setAttribute('aria-valuemax', LEN());
+}
+function icon() { $('play').querySelector('path').setAttribute('d', playing ? 'M4 2h3.6v14H4zM10.4 2H14v14h-3.6z' : 'M4.5 1.8v14.4L16 9z'); }
+function loop(now) {
+  if (last != null && playing && !held) {
+    const dt = Math.min(0.05, (now - last) / 1000) * speed;
+    if (t >= LEN()) { rest += dt / speed; if (rest > 0.6) { rest = 0; t = 0; } }
+    else t = Math.min(LEN(), t + dt);
+    draw();
+  }
+  last = now; requestAnimationFrame(loop);
+}
+function toggle() { playing = !playing; if (playing && t >= LEN()) t = 0; icon(); }
+$('play').onclick = toggle;
+const at = e => { const r = $('track').getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width) * LEN(); };
+$('track').onpointerdown = e => { held = true; $('track').setPointerCapture(e.pointerId); t = at(e); draw(); };
+$('track').onpointermove = e => { if (held) { t = at(e); draw(); } };
+$('track').onpointerup = $('track').onpointercancel = () => { held = false; };
+document.querySelectorAll('.speeds button').forEach(b => b.onclick = () => { speed = +b.dataset.s; document.querySelectorAll('.speeds button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === ' ' && !['BUTTON', 'SUMMARY'].includes(e.target.tagName)) { e.preventDefault(); toggle(); }
+  const n = parseInt(e.key, 10); if (n >= 1 && n <= scenes.length) pick(n - 1);
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); playing = false; icon(); t = Math.max(0, Math.min(LEN(), t + (e.key === 'ArrowLeft' ? -1 : 1) / 60)); draw(); }
+});
+addEventListener('resize', draw);
+Promise.all(Object.entries(files).map(([k, src]) => new Promise((ok, no) => { const i = new Image(); i.onload = () => { img[k] = i; ok(); }; i.onerror = no; i.src = src; }))).then(() => {
+  const q = parseInt(new URLSearchParams(location.search).get('v'), 10);
+  pick(q >= 1 && q <= scenes.length ? q - 1 : 0);
+  const still = parseFloat(new URLSearchParams(location.search).get('t'));
+  if (still >= 0) { playing = false; t = still; draw(); }
+  icon(); requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>
