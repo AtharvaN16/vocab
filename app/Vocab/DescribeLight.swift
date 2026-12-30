@@ -1,13 +1,13 @@
 import SwiftUI
 
 nonisolated struct DescribeLight {
-    static let period = 2.4
+    static let period = AIPacing.Pace.work.period
     static let run = 0.75
     static let catchUp = 0.4
     static let base = 0.54
     static let peak = 0.94
     static let kept = 0.88
-    static let half = 0.3
+    static let half = AIPacing.half
 
     private static let speed = 1.6 / period
     private static let start = -0.3

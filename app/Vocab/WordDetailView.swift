@@ -3809,8 +3809,7 @@ private struct InlineGenerate: View {
         if working {
             let label = Text(verbatim: self.working)
             if reduceMotion { return label.foregroundStyle(.inkAction) }
-            return label.foregroundStyle(AIPacing.shimmer(since: now.timeIntervalSince(workingAt),
-                                                          base: Theme.aiShimmer, peak: Theme.aiShimmerPeak))
+            return label.foregroundStyle(AIPacing.shimmer(since: now.timeIntervalSince(workingAt)))
         }
         let addTail = onAdd == nil ? [] : [plain(" or "), action("add", "add"), plain(" your own")]
         guard state == .failed else {

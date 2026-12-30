@@ -439,8 +439,7 @@ struct SearchWordStage: View {
                 .opacity(1 - sentenceOut)
                 .blur(radius: reduceMotion ? 0 : 4 * sentenceOut)
             TimelineView(.animation(paused: step != .looking || reduceMotion)) { ctx in
-                Rectangle().fill(AIPacing.shimmer(since: ctx.date.timeIntervalSince(lookedAt),
-                                                  base: Theme.aiShimmer, peak: Theme.aiShimmerPeak))
+                Rectangle().fill(AIPacing.shimmer(since: ctx.date.timeIntervalSince(lookedAt)))
             }
             .mask { CardFace(title: pick.title, nameIn: 0, definition: LookUp.looking, surface: false, definitionInk: .white) }
             .opacity(lookingIn)
@@ -535,8 +534,7 @@ struct SearchWordStage: View {
         TimelineView(.animation(paused: landed || reduceMotion)) { ctx in
             Text("Searching")
                 .font(.headline)
-                .foregroundStyle(AIPacing.shimmer(since: ctx.date.timeIntervalSince(start),
-                                                  base: Theme.aiShimmer, peak: Theme.aiShimmerPeak))
+                .foregroundStyle(AIPacing.shimmer(since: ctx.date.timeIntervalSince(start)))
         }
         .opacity(landed ? 0 : 1)
         .blur(radius: landed && !reduceMotion ? 4 : 0)
