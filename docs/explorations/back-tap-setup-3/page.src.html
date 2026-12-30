@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knock: the double tap setup</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; } html { background: #0a0a0a; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: flex; flex-wrap: wrap; gap: 24px; padding: 4px; justify-content: center; }
+#view:empty { display: none; }
+button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; background: none; } button:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 4px; }
+.panel { display: none; } html.strip .panel { display: flex; }
+.list { display: grid; }
+.wall { display: grid; grid-template-columns: repeat(3, auto); gap: 14px 16px; align-content: space-between; }
+.wall button { display: grid; gap: 7px; justify-items: center; font-size: 13px; font-weight: 600; line-height: 16px; color: var(--muted-foreground); } .wall button[aria-pressed="true"] { color: var(--foreground); } .wall button[aria-pressed="true"] .ph { box-shadow: 0 0 0 2px var(--foreground); }
+.say p { margin: 0; font-size: 14px; line-height: 20px; text-wrap: pretty; } .wall .say { width: calc(375px * .3); align-self: start; padding-top: 4px; }
+.ph { position: relative; width: calc(375px * var(--k)); height: calc(812px * var(--k)); border-radius: calc(46px * var(--k)); overflow: hidden; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; }
+.ph img { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<main>
+  <div id="view"></div>
+  <div class="panel"><div class="list" id="list"></div></div>
+</main>
+<script>
+const IMG = __IMG__;
+const LOOKS = {
+  rest: ['Knock', 'No key and no steps. You tap your own phone.'],
+  one: ['First tap', 'Rune feels it, and the mark lights up.'],
+  answer: ['Second tap', 'The phone turns over with the answer.'],
+  settings: ['In Settings', 'A small Rune window names the next thing to press.'],
+  on: ['For real', 'Same phone, same place. Only the sentence is new.'],
+};
+const ids = Object.keys(LOOKS), $ = id => document.getElementById(id), main = document.querySelector('main'), view = $('view'), list = $('list');
+let pick = ids.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'rest';
+const put = (host, id) => { const i = new Image(); i.src = IMG[id]; i.alt = LOOKS[id][0]; host.append(i); };
+const say = id => { const d = document.createElement('div'), p = document.createElement('p'); d.className = 'say'; p.textContent = LOOKS[id][1]; d.append(p); return d; };
+const phone = (host, id, k) => { const h = document.createElement('div'); h.className = 'ph'; h.style.setProperty('--k', k); host.append(h); put(h, id); };
+const choose = id => { pick = id; draw(); };
+const button = (host, id, picture) => { const b = document.createElement('button'); if (picture) phone(b, id, .3); b.append(LOOKS[id][0]); b.setAttribute('aria-pressed', id === pick); b.onclick = () => choose(id); host.append(b); };
+function draw() {
+  view.replaceChildren(); list.replaceChildren(); main.querySelector('.wall')?.remove();
+  if (window.clearArea) { ids.forEach(id => button(list, id)); return clearArea.show(view, { ids, pick, name: id => LOOKS[id][0], words: say, put, choose }); }
+  phone(view, pick, .66);
+  const wall = document.createElement('div'); wall.className = 'wall'; ids.forEach(id => button(wall, id, true)); wall.append(say(pick)); main.append(wall);
+}
+addEventListener('keydown', e => { const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (by) choose(ids[(ids.indexOf(pick) + by + ids.length) % ids.length]); });
+addEventListener('resize', draw); draw();
+</script>
+</body>
+</html>

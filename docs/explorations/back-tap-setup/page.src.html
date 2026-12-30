@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Double tap: the setup page in Rune</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0c0c0c; } html { background: #0c0c0c; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: auto minmax(0, 260px); gap: 28px; padding: 12px 4px; justify-content: center; }
+#view { min-width: 0; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; background: none; } button:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 2px; }
+.panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.list { display: grid; margin: 0 -10px; } .list button { text-align: left; font-size: 15px; font-weight: 600; line-height: 20px; padding: 7px 10px; border-radius: 10px; color: var(--muted-foreground); } .list button[aria-pressed="true"] { color: var(--foreground); background: var(--secondary); }
+.words p { margin: 0 0 10px; font-size: 14px; line-height: 20px; color: var(--muted-foreground); text-wrap: pretty; } .words p:first-child { color: var(--foreground); }
+html.strip .panel .words { display: none; }
+.ph { position: relative; width: calc(375px * var(--k)); height: calc(812px * var(--k)); border-radius: calc(46px * var(--k)); overflow: hidden; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; }
+.ph img { display: block; width: 100%; height: 100%; }
+@media (max-width: 479px) { main { grid-template-columns: minmax(0, 1fr); justify-items: center; } .panel { width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="view"></div>
+  <div class="panel"><div class="list" id="list"></div><div class="words" id="words"></div></div>
+</main>
+<script>
+const IMG = __IMG__;
+const LOOKS = {
+  row: ['The way in', 'One new row in Settings, under the gesture guide.', 'It opens the guide. The guide has three looks.'],
+  path: ['Path', 'The names to tap in Apple’s Settings, in the right order.', 'Everything is on one page, so it is easy to remember when Rune is gone from the screen. My pick.'],
+  phone: ['Phone', 'A picture says what the gesture is. The way is one small line.', 'The most beautiful one, but the way is harder to remember.'],
+  steps: ['Step by step', 'Apple’s real page with the right row lit. You swipe through four pages.', 'The clearest picture, but you must remember four pages, and it gets old when Apple moves a row.'],
+};
+const ids = Object.keys(LOOKS), view = document.getElementById('view'), list = document.getElementById('list'), words = document.getElementById('words');
+let pick = ids.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'path';
+const put = (host, id) => { const i = new Image(); i.src = IMG[id]; i.alt = LOOKS[id][0]; host.append(i); };
+const say = id => { const d = document.createElement('div'); LOOKS[id].slice(1).forEach(t => { const p = document.createElement('p'); p.textContent = t; d.append(p); }); return d; };
+const choose = id => { pick = id; draw(); };
+function draw() {
+  view.replaceChildren(); list.replaceChildren(); words.replaceChildren(say(pick));
+  ids.forEach(id => { const b = document.createElement('button'); b.textContent = LOOKS[id][0]; b.setAttribute('aria-pressed', id === pick); b.onclick = () => choose(id); list.append(b); });
+  if (window.clearArea) return clearArea.show(view, { ids, pick, name: id => LOOKS[id][0], words: say, put, choose });
+  const h = document.createElement('div'); h.className = 'ph'; h.style.setProperty('--k', document.body.classList.contains('inline') ? .62 : Math.min(.9, (innerHeight - 24) / 812)); view.append(h); put(h, pick);
+}
+addEventListener('resize', draw); draw();
+</script>
+</body>
+</html>

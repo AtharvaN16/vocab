@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Double tap to type a word: how it looks</title>
+<script src="top-two-thirds.js"></script>
+<style>
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0c0c0c; } html { background: #0c0c0c; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 36px; padding: 16px 20px; align-items: start; max-width: 1240px; margin: 0 auto; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; background: none; } button:focus-visible, input:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 2px; }
+.panel { display: grid; gap: 10px; min-width: 0; }
+.row { display: flex; align-items: center; gap: 10px; } #play { width: 40px; height: 40px; flex: none; padding: 0; border-radius: 50%; background: var(--secondary); } #play svg { display: block; width: 40px; height: 40px; }
+.rail { position: relative; flex: 1; min-width: 0; height: 40px; } #range { width: 100%; margin: 0; height: 40px; accent-color: var(--foreground); }
+#marks { position: absolute; left: 8px; right: 8px; top: 31px; height: 6px; pointer-events: none; } #marks i { position: absolute; top: 0; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--muted-foreground); }
+.foot { display: flex; justify-content: space-between; align-items: center; } #time { font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.list { display: grid; margin: 0 -10px; } .list button { text-align: left; font-size: 15px; font-weight: 600; line-height: 20px; padding: 6px 10px; border-radius: 10px; color: var(--muted-foreground); } .list button[aria-pressed="true"] { color: var(--foreground); background: var(--secondary); }
+.list .head { color: var(--foreground); font-size: 17px; font-weight: 700; line-height: 22px; } .list .head:nth-of-type(n+2) { margin-top: 10px; }
+.seg { display: flex; gap: 4px; } .seg button { font-size: 13px; font-weight: 600; width: 38px; height: 30px; padding: 0; border-radius: 15px; background: var(--secondary); color: var(--muted-foreground); } .seg button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+.wall { display: grid; grid-template-columns: repeat(3, auto); gap: 14px 24px; justify-content: start; } .crop { overflow: hidden; border-radius: calc(46px * var(--k)); } .crop .ph { border-radius: 0; box-shadow: none; } .crop .ring { display: none; } .stage { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 36px; } .side { display: flex; flex-direction: column; gap: 18px; min-width: 0; } .stills { display: flex; gap: 16px; }
+.cell { display: grid; gap: 8px; padding: 0; justify-items: start; align-content: start; text-align: left; font-size: 14px; font-weight: 600; line-height: 18px; } .cell em { display: block; font-style: normal; font-weight: 500; color: var(--muted-foreground); } .stills .cell { font-size: 12px; line-height: 15px; }
+#about { font-size: 16px; line-height: 22px; text-wrap: pretty; } #about p { margin: 0 0 12px; } #about .line { font-size: 18px; line-height: 24px; font-weight: 600; } #about .how { font-size: 14px; line-height: 20px; color: var(--muted-foreground); } #about .how b { font-weight: 600; color: var(--foreground); }
+#about ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; line-height: 20px; } #about li { padding-left: 18px; position: relative; } #about li::before { content: '+'; position: absolute; left: 1px; font-weight: 700; } #about li.c::before { content: '–'; }
+.body { position: relative; width: calc(375px * var(--k)); height: calc(812px * var(--k)); } .ph { position: absolute; inset: 0; border-radius: calc(46px * var(--k)); overflow: hidden; isolation: isolate; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; }
+.ring { position: absolute; inset: 0; border-radius: calc(46px * var(--k)); border: 2px solid var(--foreground); opacity: 0; visibility: hidden; }
+.in { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform: scale(var(--k)); transform-origin: 0 0; } .l, .cover, .dot, .hit, .caret, .tile, .bar, .home, .glass, .veil { position: absolute; } .cover, .veil { inset: 0; } .l { background: center / 100% 100% no-repeat; }
+.glass { left: 8px; top: 48px; width: 359px; border-radius: 38px; overflow: hidden; background: #f3f2ef; box-shadow: 0 10px 34px rgba(0,0,0,.2), 0 0 0 .7px rgba(0,0,0,.1); } .glass.note { border-radius: 28px; } .veil { background: rgba(246,246,248,.62); border-radius: inherit; box-shadow: inset 0 0 0 1.2px rgba(255,255,255,.85); }
+.tick { position: absolute; left: 319px; top: 705px; width: 14px; height: 8px; border: solid #fff; border-width: 0 0 2.4px 2.4px; transform: rotate(-45deg); } .home { left: 120.5px; top: 799px; width: 134px; height: 5px; border-radius: 2.5px; } .hit { height: 42px; border-radius: 6px; background: rgba(255,255,255,.3); } .caret { border-radius: 1px; } .dot { width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(128,128,128,.5); box-shadow: 0 0 0 1px rgba(255,255,255,.25); opacity: 0; visibility: hidden; }
+.tile { border-radius: 8px; background-color: #f3f2ef; background-repeat: no-repeat; } .bar { top: 722px; width: 7px; height: 44px; border-radius: 3.5px; background: #e0e0e0; }
+.tight main { grid-template-columns: 178px minmax(0, 1fr); gap: 20px; padding: 6px 4px; } .tight .stage { gap: 18px; } .tight .wall { gap: 14px; } .tight .wall.many { grid-auto-flow: row; grid-template-columns: repeat(4, auto); } .tight #about .line { font-size: 16px; line-height: 21px; } .tight .list button { font-size: 14px; } .tight .list .head { font-size: 15px; } .tight .cell { font-size: 12px; line-height: 15px; } .tight .stills { gap: 12px; } .tight .seg button { width: 32px; }
+@media (max-width: 559px) { .tight main { grid-template-columns: minmax(0, 1fr); } .tight .wall { grid-auto-flow: row; grid-template-columns: repeat(2, auto); } }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+    <div class="foot"><output id="time"></output><div class="seg" id="speed"></div></div>
+    <div class="list" id="list"></div>
+  </div>
+  <div id="view"></div>
+</main>
+<script>
+const IMG = __IMG__, SIZE = __SIZE__, WIDTHS = __WIDTHS__;
+/*engine.js*/
+/*looks.js*/
+const $ = i => document.getElementById(i), inline = document.body.classList.contains('inline'), Q = new URLSearchParams(location.search), IDS = Object.keys(CON);
+let END = 1, pick = Q.get('c') || 'card', speed = 1, clock = +(Q.get('t') || NaN), playing = false, last = 0, live = []; const first = () => CON[GROUPS[pick] ? GROUPS[pick][1][0] : pick], TOP = 430;
+function cell(to, id, k, tag = 'div') { const c = node(to, 'cell', '', tag), b = node(c, 'body'), t = node(c, 'cap', '', 'span'); c.style.width = 375 * k + 'px'; return { c, t, p: new Phone(b, CON[id], k) }; }
+const about = c => `<p class="line">${c.line}</p><ul>${c.good.map(x => `<li>${x}</li>`).join('')}${c.cost.map(x => `<li class="c">${x}</li>`).join('')}</ul>`;
+function crop(to, id, k, tag) { const c = node(to, 'cell', `width:${375 * k}px`, tag), w = node(c, 'crop', `--k:${k};width:${375 * k}px;height:${TOP * k}px`), b = node(w, 'body'), t = node(c, 'cap', '', 'span'); return { c, t, p: new Phone(b, CON[id], k) }; }
+function show() {
+  const tight = inline || innerWidth < 860; document.body.classList.toggle('tight', tight); const v = $('view'), W = v.clientWidth, H = inline ? 500 : Math.max(420, Math.min(innerHeight, 860) - 32); v.innerHTML = ''; live = [];
+  END = first().end; if (Number.isNaN(clock)) clock = first().rest;
+  if (GROUPS[pick]) {
+    const ids = GROUPS[pick][1], n = innerWidth < 560 ? 2 : 3, rows = Math.ceil(ids.length / n), gap = tight ? 14 : 24, k = Math.min((W - gap * (n - 1)) / n / 375, n === 2 ? 1 : (H - 30 * rows - 14 * (rows - 1)) / rows / TOP, .8), box = node(v, 'wall', n === 2 ? 'grid-template-columns:repeat(2,auto)' : '');
+    ids.forEach(id => { const x = crop(box, id, k, 'button'); x.t.textContent = CON[id].name; x.c.onclick = () => choose(id); live.push({ p: x.p }); });
+  } else {
+    const k = Math.min((H - 28) / 812, .9, W * .5 / 375), box = node(v, 'stage'), x = cell(box, pick, k), side = node(box, 'side'), a = node(side, ''); a.id = 'about'; a.innerHTML = about(CON[pick]); x.t.innerHTML = '<em></em>'; live.push({ p: x.p, cap: x.t.firstChild });
+    const kk = Math.min(side.clientWidth / 375, (812 * k - a.offsetHeight - 18) / TOP, 1); live.push({ p: crop(side, pick, kk).p });
+  }
+  $('list').innerHTML = Object.entries(GROUPS).map(([g, [n, ids]]) => `<button class="head" data-i="${g}" aria-pressed="${g === pick}">${n}</button>` + ids.map(i => `<button data-i="${i}" aria-pressed="${i === pick}">${CON[i].name}</button>`).join('')).join(''); ui(); draw();
+}
+function choose(i) { pick = i; clock = NaN; playing = false; last = 0; show(); }
+$('list').onclick = e => { const b = e.target.closest('button'); if (b) choose(b.dataset.i); };
+$('speed').onclick = e => { const b = e.target.closest('button'); if (b) { speed = +b.dataset.s; ui(); } };
+$('play').onclick = () => { playing = !playing; if (playing && clock >= END - .02) clock = 0; last = 0; ui(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; ui(); draw(); };
+function draw() { live.forEach(x => { x.p.draw(clock); const n = x.p.now(clock)[1]; if (x.cap && x.n !== n) { x.n = n; x.cap.textContent = n; } }); $('range').value = clock; $('time').textContent = clock.toFixed(2) + ' s'; }
+function ui() { $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); $('range').max = END; $('marks').innerHTML = first().marks.map(([t]) => `<i style="left:${t / END * 100}%"></i>`).join(''); $('speed').innerHTML = [[1, '1×'], [.5, '½×'], [.2, '⅕×']].map(([s, n]) => `<button data-s="${s}" aria-pressed="${s === speed}">${n}</button>`).join(''); }
+function tick(now) { if (playing) { if (last) clock += Math.min(.05, (now - last) / 1000) * speed; last = now; if (clock >= END) clock = 0; draw(); } requestAnimationFrame(tick); }
+let was = ''; addEventListener('resize', () => { clearTimeout(show.w); show.w = setTimeout(() => { const n = innerWidth + (inline ? '' : 'x' + innerHeight); if (n !== was) { was = n; show(); } }, 120); });
+addEventListener('keydown', e => { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+show(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>

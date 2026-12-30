@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Double tap setup in the Sudoku language</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0c0c0c; } html { background: #0c0c0c; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: auto minmax(0, 270px); gap: 28px; padding: 12px 4px; justify-content: center; }
+#view { min-width: 0; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; background: none; } button:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 2px; }
+.panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.list { display: grid; margin: 0 -10px; } .list button { text-align: left; font-size: 15px; font-weight: 600; line-height: 20px; padding: 6px 10px; border-radius: 10px; color: var(--muted-foreground); } .list button[aria-pressed="true"] { color: var(--foreground); background: var(--secondary); }
+.seg { display: flex; gap: 4px; } .seg button { font-size: 13px; font-weight: 600; height: 32px; padding: 0 13px; border-radius: 16px; background: var(--secondary); color: var(--muted-foreground); } .seg button[aria-pressed="true"] { background: var(--foreground); color: var(--background); } .seg button:disabled { opacity: .35; cursor: default; }
+.words p, .clear-words .say p { margin: 0 0 10px; font-size: 14px; line-height: 20px; color: var(--muted-foreground); text-wrap: pretty; } .words p:first-child, .clear-words .say p:first-child { color: var(--foreground); }
+html.strip .panel .words { display: none; }
+.ph { position: relative; width: calc(375px * var(--k)); height: calc(812px * var(--k)); border-radius: calc(46px * var(--k)); overflow: hidden; background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; }
+.ph img { display: block; width: 100%; height: 100%; }
+@media (max-width: 479px) { main { grid-template-columns: minmax(0, 1fr); justify-items: center; } .panel { width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="view"></div>
+  <div class="panel"><div class="list" id="list"></div><div class="seg" id="seg"></div><div class="words" id="words"></div></div>
+</main>
+<script>
+const IMG = __IMG__;
+const LOOKS = {
+  row: ['Settings', 'The one thing to do is the only colour. When it is done, the block is gone.', 'From Sudoku: the violet support block above plain rows. Rune’s long page becomes five rows.'],
+  path: ['Path', 'The names to tap, as tiles. The one to select is blue, with a tick. My pick for the guide.', 'From Sudoku: the Difficulty page, with Easy in blue and the others grey.'],
+  phone: ['Phone', 'The gesture as a picture, with the key on it.', 'From Sudoku: the home card, with its faint line above the title and Play on the tilted board.'],
+  steps: ['Step by step', 'One of Apple’s pages at a time, with the right row in blue.', 'From Sudoku: the sheet tabs, and the count in two greys.'],
+  try: ['Try it', 'New. When you come back from Settings, Rune asks for one real double tap.', 'From Sudoku: dotted rings for what is not done yet. The idea is from Wispr Flow, which ends its setup with a try.'],
+  works: ['It works', 'New. Rune cannot see the setting, but it knows when its search has run. Then the rings fill.', 'From Sudoku: the filled mark in the block colour.'],
+  after: ['Settings, after', 'The blue block is now a normal row with a tick.', 'From Sudoku: the rows under the block.'],
+};
+const ids = Object.keys(LOOKS), $ = id => document.getElementById(id), view = $('view'), list = $('list'), words = $('words'), seg = $('seg');
+let pick = ids.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'path', before = false;
+const put = (host, id) => { const i = new Image(); i.src = IMG[before && IMG['old-' + id] ? 'old-' + id : id]; i.alt = LOOKS[id][0]; host.append(i); };
+const say = id => { const d = document.createElement('div'); d.className = 'say'; LOOKS[id].slice(1).forEach(t => { const p = document.createElement('p'); p.textContent = t; d.append(p); }); return d; };
+const choose = id => { pick = id; draw(); };
+const button = (host, text, on, act, off) => { const b = document.createElement('button'); b.textContent = text; b.setAttribute('aria-pressed', on); b.disabled = !!off; b.onclick = act; host.append(b); };
+function draw() {
+  view.replaceChildren(); list.replaceChildren(); seg.replaceChildren(); words.replaceChildren(say(pick));
+  const old = !!IMG['old-' + pick];
+  ids.forEach(id => button(list, LOOKS[id][0], id === pick, () => choose(id)));
+  button(seg, 'Before', before && old, () => { before = true; draw(); }, !old); button(seg, 'Sudoku', !before || !old, () => { before = false; draw(); });
+  if (window.clearArea) return clearArea.show(view, { ids, pick, name: id => LOOKS[id][0], words: say, put, choose });
+  const h = document.createElement('div'); h.className = 'ph'; h.style.setProperty('--k', document.body.classList.contains('inline') ? .62 : Math.min(.9, (innerHeight - 24) / 812)); view.append(h); put(h, pick);
+}
+addEventListener('resize', draw); draw();
+</script>
+</body>
+</html>
