@@ -2,7 +2,7 @@
 
 - Status: Accepted, the feel on the phone is not judged yet
 - Date: 2026-12-29
-- Code: `PileWords.swift` (`PileGrow`, `PileTiles`, `TileFlow`, `TileFit`, `PilePill`, `RootsPlace`, `MeaningRoom`, `MeaningFit`, `LiftHaptics`), `TitleFit.swift`, `PileTrack.swift` (`PilePose.grown`, `PileTrack.lifts`, `lands`, `rootsDrop`, `arrived`), `WordDetailView.swift` (`groupWords`, `sameRoot`, `sheetMeaning`, `GroupRoom`), `WordTile.swift`, `CardSurface.Paper`, `PageOpening.swift` (`OpeningWord`)
+- Code: `PileWords.swift` (`PileGrow`, `PileTiles`, `TileFlow`, `TileFit`, `PilePill`, `RootsPlace`, `MeaningRoom`, `MeaningFit`, `LiftHaptics`), `TitleFit.swift`, `PileTrack.swift` (`PilePose.grown`, `PileTrack.lifts`, `lands`, `rootsDrop`, `arrived`), `WordDetailView.swift` (`groupWords`, `sameRoot`, `sheetMeaning`, `GroupRoom`), `WordTile.swift` (`TileKey`, `KeyPress`, `tapAdd`), `CardEntry.swift` (`EntryTile`), `Theme.WordTone.key`, `CardSurface.Paper`, `PageOpening.swift` (`OpeningWord`)
 - Tests: `PlainPileTests`, `TitleFitTests`, `MeaningFitTests`
 
 ## Context
@@ -32,8 +32,22 @@ The pile ([0048](0048-word-page-pile.md)) showed Synonyms, Antonyms and Same roo
 - **A tap that opens or closes a card is felt twice:** soft when the card lifts, firmer when it lands (at 0.95 of the way). It was silent. A pull keeps its light tick at the line and gets only the landing. A card that springs back from a short pull is silent.
 - **The mark of Antonyms is drawn 1.15 times bigger.** Its shape is 17 pt wide in a frame of 22, the others 20 to 21, so it looked smaller and further in.
 
+### Quick add: the plus is a key (2026-12-30)
+
+A tap on a related word opens the sheet, and the user calls that "perfect". The quick add had no sign: the plus looked like a picture, a tap on it opened the sheet too, and only a hold of 1 s added the word. Explorations: `related-quick-add.html` (six ways, the user picked "Plus is a key"), then `related-plus-key.html` in real pictures.
+
+- **On the open card the plus stands on its own key** (`TileKey`): 30 pt square, 5 pt in from the tile's edge, corners of 8 pt (the tile's 13 minus the inset), one grey step lighter than the tile (`WordTone.key`), plus in the tile's bright ink. A new tile is 13 pt wider (`WordTile.plusRoom` is 44). The field for a typed word shows the same key, so nothing moves when Return turns it into a tile.
+- **A tap on the key adds, a tap on the word opens the sheet.** The key's touch area is the whole left part of the tile, 44 pt wide and 48 pt high with `WordTile.reach`. Hold to add still works on the rest of the tile, but a touch that starts on the key only does the tap add, so one touch never adds twice.
+- **There is no fill for a tap.** The key presses to 0.88 (0.12 s down, 0.2 s up). When the finger lifts, the plus turns into a tick (`MorphGlyph`, spring 0.35 s with bounce 0.2, as on the hold-to-add key) and the word turns white with it. The first try waited 0.6 s on the tick and turned the word white only then; that read as three steps.
+- **0.4 s later the key leaves and the tile shrinks to the size of a saved word,** in one spring of 0.3 s: the key gets small and blurred, the word moves in by 32 pt, and the words after it on the same row slide up to it. Rows are broken by the width of a new tile (see above), so no word changes row. Before, an added tile kept its wide size and the word sat in the middle with 21.5 pt on each side, wider than every other saved word. Hold to add and an add from the sheet end in the same size.
+- **The older word pages keep the width after an add,** because their rows are broken by the real widths and a shrinking tile would move words to another row.
+- **The quick add shows no message.** "Added to All words · Undo" and "Already in" are gone, on the user's word ("we don't need the square toast"); the tick is the answer. "Couldn't add" stays. To take a word back, open it and delete it.
+- **Reduce Motion:** the plus fades into the tick, there is no press, no shrink of the key and no blur.
+
 ## Consequences
 
 - `VStack`s inside the last card are measured twice, once in the pile and once on the open card. Both must use `RollLayout.space`.
 - A pill still looks a little like a key, and a tap on it opens the card. Without the plus this was accepted.
-- Pictures: `docs/explorations/word-page-plain-pile/`.
+- Pictures: `docs/explorations/word-page-plain-pile/`, `docs/explorations/related-plus-key/`.
+- An open card with many new words can have one row more than before, because a new tile is 13 pt wider.
+- The feel of the tap add was checked on the phone ("the motion is alright"); its frame rate was not measured.

@@ -260,9 +260,8 @@ struct EntryTile: View {
         let draft = writer.drafts[kind] ?? "", width = Self.width(draft)
         ZStack(alignment: .leading) {
             tone.dim
-            TilePlus()
-                .foregroundStyle(tone.ink(0))
-                .offset(x: TilePlus.lead)
+            TileKey(tone: tone)
+                .offset(x: TileKey.inset)
             WordField(text: draft, prompt: Self.prompt, tone: tone, focused: writer.focus == kind && !copy,
                       label: tone == .plain ? kind == .antonyms ? "Add an antonym" : "Add a synonym"
                           : kind == .antonyms ? "Add an opposite" : "Add a similar word",

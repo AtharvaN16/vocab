@@ -202,6 +202,7 @@ nonisolated struct WordTone: Equatable {
     var deep: Color { Color(uiColor: hex(on)) }
     var dim: Color { Color(uiColor: hex(off)) }
     var quietInk: UIColor { hex(offInk) }
+    var key: Color { Color(uiColor: hex(blend(off, 0xFFFFFF, 1.0 / 12))) }
 
     func filling(_ kept: CGFloat) -> Color { Color(uiColor: hex(blend(full ?? on, on, kept))) }
 
