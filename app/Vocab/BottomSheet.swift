@@ -40,11 +40,14 @@ final class SheetFollow {
     var opening = false
     var lean: CGFloat = 0
     var touched = false
+    var scroll: CGFloat = 0
+    var list: CGFloat = 0
     let peekHeight: CGFloat
     let midShare: CGFloat
     let formingTop: CGFloat
     let rowsAt: CGFloat
     @ObservationIgnored var screen: CGFloat = 0
+    @ObservationIgnored private var most: CGFloat = 0
     @ObservationIgnored var reduce = false
     @ObservationIgnored var handoff: ((CGFloat) -> Void)?
     @ObservationIgnored private(set) var round = 0
@@ -72,7 +75,22 @@ final class SheetFollow {
             opening = false
             lean = 0
             touched = false
+            scroll = 0
         }
+    }
+
+    func fit(rows count: Int, step: CGFloat) {
+        let full = CardSlide.listHead + step * CGFloat(count)
+        if abs(full - list) > 0.5 { list = full }
+        most = CardSlide.listHead + step * min(CGFloat(count), CardSlide.mostRows)
+    }
+
+    func height(screen: CGFloat) -> CGFloat {
+        max(screen * midShare, min(most, screen * CardSlide.mostShare))
+    }
+
+    func below(seen: CGFloat) -> CGFloat {
+        min(1, max(0, (list - scroll - seen) / 24))
     }
 
     func touch(_ on: Bool, lean height: CGFloat) {
@@ -90,6 +108,7 @@ final class SheetFollow {
         opening = false
         settle = 0
         goal = 0
+        if scroll != 0 { withAnimation(.spring(duration: 0.3, bounce: 0)) { scroll = 0 } }
     }
 
     func open(riseSpeed: CGFloat) {
@@ -97,17 +116,15 @@ final class SheetFollow {
     }
 
     var fogNow: CGFloat {
-        guard on else { return 0 }
-        let follow = reduce ? peek : fog(visible: visible(screen: screen, peek: peek, rise: rise), screen: screen)
-        return follow * (1 - settle) + (opening ? 1 : 0) * settle
+        on && opening ? settle : 0
     }
 
     func visible(screen: CGFloat, peek: CGFloat, rise: CGFloat) -> CGFloat {
-        peek * peekHeight + Self.eased(rise) * (screen * midShare - peekHeight)
+        peek * peekHeight + Self.eased(rise) * (height(screen: screen) - peekHeight)
     }
 
     func fog(visible: CGFloat, screen: CGFloat) -> CGFloat {
-        let span = max(1, screen * midShare - peekHeight)
+        let span = max(1, height(screen: screen) - peekHeight)
         return min(1, max(0, (visible - peekHeight) / span))
     }
 
@@ -240,7 +257,7 @@ private struct FollowOffset: ViewModifier, Animatable {
                         .frame(height: 36)
                         .padding(.horizontal, inset)
                         .offset(y: max(follow.formingTop, travel - inset - y) - 36)
-                        .opacity(rise > follow.rowsAt ? 1 - settle : 0)
+                        .opacity(rise > follow.rowsAt ? follow.below(seen: travel - y) * (1 - settle) : 0)
                         .allowsHitTesting(false)
                 }
             }
@@ -609,6 +626,7 @@ private struct SheetEdgeFade<Header: View>: ViewModifier {
     @State private var scrolled: CGFloat = 0
     @State private var below = false
     @State private var headerHeight: CGFloat = 0
+    @Environment(SheetFollow.self) private var follow: SheetFollow?
 
     func body(content: Content) -> some View {
         content
@@ -645,7 +663,7 @@ private struct SheetEdgeFade<Header: View>: ViewModifier {
     private var veil: some View {
         let height = (header == nil ? 0 : headerHeight) + (header == nil ? length : 48)
         let peak = header == nil ? 1 : Self.veil
-        let t = scrolled / length
+        let t = min(1, max(scrolled, follow?.scroll ?? 0) / length)
         let amount = t * t * (3 - 2 * t)
         return Theme.sheet
             .mask(LinearGradient(stops: EasedFade.stops { EasedFade.veil($0) * peak }, startPoint: .top, endPoint: .bottom))
@@ -939,13 +957,14 @@ private struct BottomSheet<Sheet: View, Under: View>: ViewModifier {
             let travel = max(1, height.wrappedValue > 0 ? height.wrappedValue + inset : screen.wrappedValue.height)
             let tall = screen.wrappedValue.height
             let now = travel - follow.visible(screen: tall, peek: follow.peek, rise: follow.rise)
-            let speed = -SheetFollow.slope(follow.rise) * (tall * follow.midShare - follow.peekHeight) * riseSpeed
+            let speed = -SheetFollow.slope(follow.rise) * (follow.height(screen: tall) - follow.peekHeight) * riseSpeed
             let v = now > 1 && !follow.reduce ? min(20, max(-10, speed / -now)) : 0
             let round = follow.round
             withAnimation(follow.reduce ? .easeOut(duration: 0.2)
                           : .interpolatingSpring(duration: 0.5, bounce: 0, initialVelocity: v),
                           completionCriteria: .removed) {
                 follow.opening = true
+                follow.scroll = 0
                 follow.goal = 0
                 follow.settle = 1
             } completion: {

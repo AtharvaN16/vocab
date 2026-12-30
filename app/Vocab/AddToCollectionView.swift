@@ -83,19 +83,25 @@ struct AddToCollectionView: View {
                                 .foregroundStyle(selected ? AnyShapeStyle(Color.ink) : AnyShapeStyle(Color.ink4))
                                 .contentTransition(.identity)
                         }
-                        .background(drop?.hover == c.persistentModelID ? Theme.highlight : Theme.row, in: Self.rowShape)
+                        .background(lit(c) ? Theme.highlight : Theme.row, in: Self.rowShape)
                         .transaction { $0.animation = nil }
                     }
-                    .buttonStyle(PressStyle(held: drop?.hover == c.persistentModelID, pressedScale: 0.97))
+                    .buttonStyle(PressStyle(pressedScale: CardSlide.rowHeld))
+                    .modifier(RowTaken(drop: drop, id: c.persistentModelID))
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [drop, id = c.persistentModelID] in
                         drop?.frames[id] = $0
                     }
+                    .onDisappear { [drop, id = c.persistentModelID] in drop?.frames[id] = nil }
                     .modifier(SheetFormingRow(follow: follow, index: index))
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [follow, count = collections.count] in
+                if count > 0 { follow?.fit(rows: count, step: ($0 + 8) / CGFloat(count)) }
+            }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
+            .modifier(RollingRows(follow: follow))
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
@@ -107,7 +113,7 @@ struct AddToCollectionView: View {
     static let rowShape = CollectionEditor.rowShape
 
     @ViewBuilder private var doneBar: some View {
-        if isSaved {
+        if isSaved, follow?.forming != true {
             Button { dismiss() } label: {
                 Text("Done")
                     .font(.headline)
@@ -121,6 +127,10 @@ struct AddToCollectionView: View {
             .padding(.top, 8)
             .transition(.blurFade)
         }
+    }
+
+    private func lit(_ c: WordCollection) -> Bool {
+        drop?.hover == c.persistentModelID || drop?.taken == c.persistentModelID
     }
 
     private func contains(_ c: WordCollection) -> Bool {
