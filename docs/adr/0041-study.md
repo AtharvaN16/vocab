@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-24
-- Code: `StudyPlan`, `MeaningQuiz`, `QuizFeed.start(queue:pool:explainer:save:)`, `QuizRowPlan`, `StudyFanOverlay`, `DeckView.openStudyFan`, `DeckView.chooseQuiz(_:all:)`, `DeckView.studyDoneText(_:)`
+- Code: `StudyPlan`, `MeaningQuiz`, `QuizFeed.start(queue:pool:explainer:save:)`, `QuizRowPlan`, `StudyLiftOverlay`, `DeckView.openStudyLift(on:)`, `DeckView.chooseQuiz(_:all:)`, `DeckView.studyDoneText(_:)`
 
 ## Context
 
@@ -14,7 +14,7 @@ Study put every new word in one session, so a big import gave a session nobody c
 - **The limit is counted per language.** Ten new English words do not use up the day for Spanish.
 - **A new word counts when it is first graded, in either mode.** The count sits in `UserDefaults` for the current day only, so it needs no change to the word model. It is not in the backup and does not sync.
 - **"Study everything anyway" ignores the limit,** but the words it starts still count.
-- **The number of due words shows beside both names in the study fan, not on the deck.** The deck stays as it was. The number sits left of the name in 17 pt regular `ink3`, or `ink5` while the name is dim.
+- **The number of due words is not shown before a session.** Until 2026-12-30 it stood beside both names in the study fan. Study now opens as a card from a collection row ([ADR 0063](0063-word-cards.md)), and that card has the title, the name and two keys only. The deck never had the number.
 - **When only the limit is in the way, the done card says so.** "Every word is scheduled for later" would be false.
 - **Without an AI key the quiz asks for the word that fits a meaning.** The card shows the meaning; the options are the reader's own words in the same language. Same part of speech first, then any, then antonyms. Synonyms, linked words and words with a meaning that shares half its longer words are left out, because they could also be right. (`MeaningQuiz`)
 - **The meaning never shows the answer.** The first use of the word becomes the blank and any other use becomes "…". (`MeaningQuiz.masked(_:word:)`)

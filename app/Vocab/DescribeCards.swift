@@ -182,7 +182,7 @@ private struct DescribeScrolled: ViewModifier {
     }
 }
 
-private struct DescribeShadow: View {
+struct DescribeShadow: View {
     let size: CGSize
     let corner: CGFloat
 

@@ -23,7 +23,7 @@ The deck has many gestures and no signifiers at rest. `docs/explorations/gesture
 - **No auto-advance.** The deck stays on a lesson until the user moves.
 - **Progress:** doing a lesson's gesture adds it to `lessonsDone`. The Study progress bar (`progressBar`) sits 14 pt under the "Gestures" title and fills by lessons done. It resets with the hearts.
 - **Finger hints (`LessonFingers.swift`):** a 44 pt white circle (0.16 alpha, 0.32 while pressed, no stroke) demonstrates the current card's gesture. It loops every 3.4 s after a 0.8 s lead: appear 0.25 s, press 0.15 s, travel 0.65 s on the strong ease-in-out, release 0.25 s, then rest. Pinch uses two circles on the top-right to bottom-left diagonal, the natural right-hand pinch, moving inwards. Hold presses in place on the card; Tap the cards taps the cards key (the dot lifts after 0.5 s). Hints play only while the deck is idle. Once a card's lesson is done, its hint switches to the sideways Swipe so the user knows to move on; the last card shows nothing once done. Reduce Motion swaps the travel for a fade between the start and end points.
-- **While on Lessons:** the Study pill is hidden, and `openStudyFan`/`startStudy` refuse Lessons. The edit key gives way to search. VoiceOver gets "Next gesture" and "Favorite or delete" only on lesson cards. Back leaves the lessons for the deck they came from.
+- **While on Lessons:** the row has no Study mark, and `openStudyLift`/`startStudy` refuse Lessons. The edit key gives way to search. VoiceOver gets "Next gesture" and "Favorite or delete" only on lesson cards. Back leaves the lessons for the deck they came from.
 
 ## Consequences
 

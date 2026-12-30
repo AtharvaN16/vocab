@@ -8,6 +8,8 @@ struct WordFan: Identifiable, Equatable {
     let titleFrame: CGRect
     let keyX: CGFloat
     let pill: CGRect?
+    let card: CGRect
+    let layers: Int
     var words: [String]
     var names: [String: String] = [:]
     var current: Int
@@ -18,6 +20,12 @@ struct WordFan: Identifiable, Equatable {
         var names: [String: String] = [:]
         for word in words where word.language.isForeign { names[word.token] = word.title }
         return names
+    }
+
+    @MainActor
+    func wall(in box: CGRect = CGRect(origin: .zero, size: KeyWindow.metrics.size), lift: CGFloat = 0, count: Int) -> WordWall {
+        WordWall(page: box.size, deck: card.offsetBy(dx: -box.minX, dy: -box.minY), head: titleFrame.midY - box.minY,
+                 bar: anchor.midY - box.minY + lift, count: count)
     }
 }
 
@@ -38,6 +46,8 @@ final class WordFanTouch {
     var renaming = false
     @ObservationIgnored var editStart: CGFloat?
     @ObservationIgnored var editEnd: CGFloat?
+    @ObservationIgnored let zoom = WordZoom()
+    @ObservationIgnored let shelf = WordShelf()
 }
 
 private struct ScrollSpan: Equatable {
@@ -57,6 +67,7 @@ private final class FanScroll {
 }
 
 private struct FanResults {
+    let count: Int
     let shown: [Int]
     let display: [Int]
     let slot: [Int: Int]?
@@ -113,15 +124,21 @@ struct WordFanOverlay: View {
     let fan: WordFan
     let touch: WordFanTouch
     let scope: DeckScope?
+    let stack: StackZoom
+    let pinch: StackPinch
     let close: () -> Void
     let pick: (Int) -> Void
     let refresh: () -> Void
     let deleted: (Set<PersistentIdentifier>) -> Void
     @State private var appeared = false
+    @State private var showsList: Bool
+    @State private var showsCards: Bool
+    @State private var eye: WallEye
+    @State private var wallPosition: ScrollPosition
     @State private var query = ""
     @State private var scroll: FanScroll
     @State private var geo = FanGeometry()
-    @State private var results: FanResults
+    @State private var matched: FanResults
     @State private var keyboard: CGFloat = 0
     @State private var fieldReady = false
     @State private var titleWidth: CGFloat = 0
@@ -140,24 +157,33 @@ struct WordFanOverlay: View {
     static let titleSize: CGFloat = 24
     private static let gap: CGFloat = 8
 
-    init(fan: WordFan, touch: WordFanTouch, scope: DeckScope?, close: @escaping () -> Void,
+    private var zoom: WordZoom { touch.zoom }
+
+    init(fan: WordFan, touch: WordFanTouch, scope: DeckScope?, stack: StackZoom, pinch: StackPinch, close: @escaping () -> Void,
          pick: @escaping (Int) -> Void, refresh: @escaping () -> Void,
          deleted: @escaping (Set<PersistentIdentifier>) -> Void) {
         self.fan = fan
         self.touch = touch
         self.scope = scope
+        self.stack = stack
+        self.pinch = pinch
         self.close = close
         self.pick = pick
         self.refresh = refresh
         self.deleted = deleted
         _scroll = State(initialValue: FanScroll(ScrollPosition(id: fan.current, anchor: UnitPoint(x: 0, y: 0.55))))
-        _results = State(initialValue: Self.match(fan.words, "", names: fan.names))
+        _matched = State(initialValue: Self.match(fan.words, "", names: fan.names))
+        _showsList = State(initialValue: !touch.zoom.cards)
+        _showsCards = State(initialValue: touch.zoom.cards)
+        let wall = fan.wall(count: fan.words.count), start = wall.scroll(for: fan.current)
+        _eye = State(initialValue: WallEye(scroll: start, band: wall.band(start)))
+        _wallPosition = State(initialValue: ScrollPosition(y: start))
     }
 
     private static func match(_ words: [String], _ q: String, names: [String: String]) -> FanResults {
         guard !q.isEmpty else {
             let all = Array(words.indices)
-            return FanResults(shown: all, display: all, slot: nil)
+            return FanResults(count: words.count, shown: all, display: all, slot: nil)
         }
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
         var starts: [Int] = [], rest: [Int] = []
@@ -171,7 +197,7 @@ struct WordFanOverlay: View {
         let shown = starts + rest
         let display = Array(shown.reversed())
         let slot = Dictionary(uniqueKeysWithValues: display.enumerated().map { ($1, $0) })
-        return FanResults(shown: shown, display: display, slot: slot)
+        return FanResults(count: words.count, shown: shown, display: display, slot: slot)
     }
 
     private var visible: Bool { appeared && fan.shown }
@@ -192,6 +218,9 @@ struct WordFanOverlay: View {
         return i
     }
 
+    private var results: FanResults {
+        matched.count == words.count ? matched : Self.match(words, trimmed, names: fan.names)
+    }
     private var shown: [Int] { results.shown }
     private var display: [Int] { results.display }
 
@@ -211,35 +240,59 @@ struct WordFanOverlay: View {
             let listHeight = max(Self.rowHeight, rowMid + lift + Self.key / 2 + FanListMask.below - listTop)
             let left = fan.anchor.minX - box.minX
             let barLeft = left + Self.key + Self.gap
-            let barWidth = box.width - left - barLeft
+            let barWidth = box.width - left - barLeft - Self.key - Self.gap
             let pillMid = (fan.pill?.midX ?? box.midX) - box.minX - barLeft
             let pill = CGRect(x: pillMid - DeckKeys.shuffle.width / 2, y: 0,
                               width: DeckKeys.shuffle.width, height: DeckKeys.shuffle.height)
+            let wall = fan.wall(in: box, lift: lift, count: shown.count)
+            let seat = shown.firstIndex(of: current)
             ZStack(alignment: .topLeading) {
+                WordFog(zoom: zoom, stack: stack)
                 ZStack {
                     if visible {
                         StandInFog()
                             .contentShape(Rectangle())
-                            .onTapGesture(perform: close)
+                            .onTapGesture(perform: leave)
                             .accessibilityHidden(true)
                             .transition(.opacity)
                     }
                 }
                 .animation(.strongEaseOut(0.35), value: visible)
-                list(first: shown.first, height: listHeight)
-                    .frame(width: box.width, height: listHeight)
-                    .offset(x: editing && !reduceMotion && slot ? -Self.handleWidth : 0, y: listTop)
-                    .opacity(editing ? 0 : 1)
-                    .animation(Self.swap, value: editing)
-                title(maxWidth: fieldWidth - 40)
-                    .position(titleMid)
-                sortKey
-                    .position(x: leftX, y: titleMid.y)
-                editKey
-                    .position(x: keyX, y: titleMid.y)
-                bottomRow(width: barWidth, pill: pill)
-                    .offset(x: left, y: rowMid - DeckKeys.shuffle.height / 2 + lift)
-                    .animation(.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500), value: lift)
+                if showsCards {
+                    WordWallView(wall: wall, order: shown.map { words[$0] }, current: seat, layers: fan.layers, shelf: touch.shelf,
+                                 zoom: zoom, stack: stack, eye: eye, usable: choosing,
+                                 pick: { choose(shown[$0]) }, hold: { startEdit($0) }, position: $wallPosition)
+                        .opacity(editing ? 0 : 1)
+                        .animation(Self.swap, value: editing)
+                }
+                if showsList {
+                    list(first: shown.first, height: listHeight)
+                        .frame(width: box.width, height: listHeight)
+                        .offset(x: editing && !reduceMotion && slot ? -Self.handleWidth : 0, y: listTop)
+                        .opacity(editing ? 0 : 1)
+                        .animation(Self.swap, value: editing)
+                        .modifier(WordListSide(cards: zoom.cards))
+                        .modifier(WordListFade(zoom: zoom, stack: stack))
+                        .allowsHitTesting(!zoom.cards)
+                        .accessibilityHidden(zoom.cards)
+                }
+                if showsCards, showsList, !reduceMotion, words.indices.contains(current), let seat, wall.sees(seat, scroll: eye.scroll),
+                   !WallTitle.wraps(touch.shelf.mini(words[current]).word, card: wall.card.width) {
+                    WordTravel(title: touch.shelf.mini(words[current]).word.capitalizedFirst, cards: zoom.cards,
+                               card: titleSpot(wall, seat)) { rowSpot(current, in: box) }
+                }
+                ZStack(alignment: .topLeading) {
+                    title(maxWidth: fieldWidth - 40)
+                        .position(titleMid)
+                    ObservedLeaf { sortKey }
+                        .position(x: leftX, y: titleMid.y)
+                    ObservedLeaf { editKey }
+                        .position(x: keyX, y: titleMid.y)
+                    ObservedLeaf { bottomRow(width: barWidth, pill: pill) }
+                        .offset(x: left, y: rowMid - DeckKeys.shuffle.height / 2 + lift)
+                        .animation(.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500), value: lift)
+                }
+                .modifier(WordChromeFade(stack: stack))
                 FanSortMenu(scope: scope ?? .all, open: $sortOpen, size: box.size,
                             top: titleMid.y + Self.headerKey / 2 + 8, leading: leftX - Self.headerKey / 2, picked: refresh)
                 ZStack(alignment: .topLeading) {
@@ -259,24 +312,31 @@ struct WordFanOverlay: View {
             }
         }
         .ignoresSafeArea()
-        .onAppear { appeared = true }
+        .gesture(pinch)
+        .modifier(WordFanGate(open: fan.shown, zoom: zoom, stack: stack))
+        .onAppear {
+            appeared = true
+            zoom.mounted = true
+        }
         .task {
             try? await Task.sleep(for: .seconds(0.5))
             fieldReady = true
         }
+        .modifier(ObservedChange(value: { zoom.pinching }) { _, on in if on { clearSearch() } })
         .onChange(of: visible, initial: true) { _, v in
-            withAnimation(.strongEaseOut(0.35)) { pageCover?(v ? .dim : nil) }
+            if !zoom.driving { withAnimation(.strongEaseOut(0.35)) { pageCover?(v ? .dim : nil) } }
             if v { rewind() } else { focused = false; sortOpen = false; commitOrder() }
         }
         .onDisappear(perform: commitOrder)
         .onChange(of: touch.focusRequests) { focusField() }
         .onChange(of: fan.words) {
             if !pending { order = nil }
-            results = Self.match(words, trimmed, names: fan.names)
+            matched = Self.match(words, trimmed, names: fan.names)
         }
         .onChange(of: trimmed) { _, q in
-            results = Self.match(words, q, names: fan.names)
+            matched = Self.match(words, q, names: fan.names)
             touch.hovered = nil
+            seatWall(on: q.isEmpty ? current : 0)
             if q.isEmpty { scroll.position.scrollTo(id: current, anchor: UnitPoint(x: 0, y: 0.55)) }
             else { scroll.position.scrollTo(edge: .bottom) }
         }
@@ -301,6 +361,58 @@ struct WordFanOverlay: View {
         .accessibilityAddTraits(.isModal)
     }
 
+    private func seatWall(on slot: Int?) {
+        let wall = fan.wall(count: shown.count), goal = wall.scroll(for: slot ?? 0)
+        eye.scroll = goal
+        eye.band = wall.band(goal)
+        wallPosition.scrollTo(y: goal)
+    }
+
+    private func titleSpot(_ wall: WordWall, _ seat: Int) -> CGPoint {
+        let home = wall.home(seat, scrolled: eye.scroll)
+        return CGPoint(x: home.x - wall.card.width / 2 + WallTitle.side, y: home.y - wall.card.height / 2 + 19)
+    }
+
+    private func rowSpot(_ j: Int, in box: CGRect) -> CGPoint? {
+        let list = geo.listFrame, scroll = geo.scroll
+        guard let k = results.index(of: j), list.height > 0, scroll.container > 0 else { return nil }
+        let content = max(scroll.content, scroll.container)
+        let top = max(FanListMask.padTop, content - FanListMask.padBottom - CGFloat(max(display.count, 1)) * Self.rowHeight)
+        let y = list.minY - box.minY + top - scroll.offset + (CGFloat(k) + 0.5) * Self.rowHeight
+        guard y > list.minY - box.minY + 24, y < list.maxY - box.minY - FanListMask.under else { return nil }
+        return CGPoint(x: 24 + (slot ? Self.handleWidth : 0), y: y)
+    }
+
+    private func turnView() {
+        commitOrder()
+        focused = false
+        let toCards = !zoom.cards
+        zoom.take()
+        if toCards {
+            seatWall(on: shown.firstIndex(of: current))
+            showsCards = true
+        } else {
+            showsList = true
+        }
+        Task { @MainActor in
+            await Task.yield()
+            if !toCards { scroll.position.scrollTo(id: current, anchor: UnitPoint(x: 0, y: 0.55)) }
+            withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .linear(duration: WordZoom.turn)) { zoom.show(cards: toCards) }
+        }
+    }
+
+    private func clearSearch() {
+        focused = false
+        if !query.isEmpty { query = "" }
+    }
+
+    private func leave() {
+        if zoom.leaving { return zoom.settle(to: 1) }
+        focused = false
+        if zoom.cards, results.index(of: current) == nil { query = "" }
+        close()
+    }
+
     private static let swap = Animation.strongEaseOut(0.2)
     static let handleWidth: CGFloat = 28
 
@@ -311,7 +423,7 @@ struct WordFanOverlay: View {
     private func startEdit(_ seed: String?) {
         guard choosing else { return }
         commitOrder()
-        touch.editStart = trimmed.isEmpty ? geo.scroll.offset : nil
+        touch.editStart = trimmed.isEmpty && !zoom.cards ? geo.scroll.offset : nil
         touch.editEnd = nil
         focused = false
         query = ""
@@ -417,6 +529,7 @@ struct WordFanOverlay: View {
     }
 
     private func choose(_ j: Int) {
+        if zoom.cards { focused = false }
         commitOrder()
         pick(j)
     }
@@ -432,7 +545,8 @@ struct WordFanOverlay: View {
     }
 
     private var prompt: String {
-        "Search \(fan.words.count.formatted()) \(fan.words.count == 1 ? "word" : "words")"
+        let count = fan.words.count
+        return "Search \(count.formatted())" + (count < 1000 ? count == 1 ? " word" : " words" : "")
     }
 
     private func focusField() {
@@ -463,8 +577,8 @@ struct WordFanOverlay: View {
             }
         }
         .buttonStyle(PressStyle())
-        .scaleEffect(keyOn || reduceMotion ? 1 : 0.9)
-        .opacity(keyOn ? 1 : 0)
+        .scaleEffect(reduceMotion ? 1 : 0.9 + 0.1 * zoom.shown(Self.keysIn, otherwise: keyOn))
+        .opacity(zoom.shown(Self.keysIn, otherwise: keyOn))
         .animation(keyOn ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.12)
                    : .easeOut(duration: 0.12).delay(reduceMotion ? 0 : 0.04), value: keyOn)
         .allowsHitTesting(choosing && !sortOpen)
@@ -485,8 +599,8 @@ struct WordFanOverlay: View {
             }
         }
         .buttonStyle(PressStyle())
-        .scaleEffect(visible || reduceMotion ? 1 : 0.9)
-        .opacity(visible ? 1 : 0)
+        .scaleEffect(reduceMotion ? 1 : 0.9 + 0.1 * zoom.shown(Self.keysIn, otherwise: visible))
+        .opacity(zoom.shown(Self.keysIn, otherwise: visible))
         .animation(visible ? .strongEaseOut(0.3).delay(reduceMotion ? 0 : 0.12)
                    : .easeOut(duration: 0.12).delay(reduceMotion ? 0 : 0.04), value: visible)
         .allowsHitTesting(choosing)
@@ -497,11 +611,11 @@ struct WordFanOverlay: View {
 
     private func bottomRow(width: CGFloat, pill: CGRect) -> some View {
         HStack(spacing: Self.gap) {
-            Button(action: close) {
+            Button(action: leave) {
                 DeckKey { closeGlyph }
             }
             .buttonStyle(PressStyle())
-            .scaleEffect(appeared && !touch.holding ? 1 : 0.94)
+            .scaleEffect((appeared || zoom.driving) && !touch.holding ? 1 : 0.94)
             .animation(.spring(duration: 0.2, bounce: 0), value: appeared && !touch.holding)
             .scaleEffect(editing && !reduceMotion ? 0.9 : 1)
             .opacity(editing ? 0 : 1)
@@ -510,16 +624,50 @@ struct WordFanOverlay: View {
             .accessibilityHidden(editing)
             .accessibilityLabel("Close")
             searchBar(width: width, pill: pill)
+            viewKey
         }
     }
 
+    private var viewKey: some View {
+        let on = zoom.shown(Self.signIn, otherwise: visible)
+        return Button(action: turnView) {
+            DeckKey {
+                ZStack {
+                    if fan.pill != nil {
+                        CollectionsGlyph()
+                            .modifier(GlyphSwapLook(t: 1 - zoom.shown(Self.signOut, otherwise: visible), reduce: reduceMotion))
+                    }
+                    ZStack {
+                        WordViewGlyph(cards: false).modifier(GlyphSwap(on: zoom.cards, reduce: reduceMotion))
+                        WordViewGlyph(cards: true).modifier(GlyphSwap(on: !zoom.cards, reduce: reduceMotion))
+                    }
+                    .modifier(GlyphSwapLook(t: on, reduce: reduceMotion))
+                }
+            }
+        }
+        .buttonStyle(PressStyle())
+        .opacity(editing ? 0 : fan.pill == nil ? on : 1)
+        .animation(editing ? Self.swap : .strongEaseOut(0.3), value: editing)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .strongEaseOut(0.25), value: visible)
+        .allowsHitTesting(choosing)
+        .accessibilityHidden(editing)
+        .accessibilityLabel(zoom.cards ? "Show as a list" : "Show as cards")
+    }
+
+    private static let keysIn: ClosedRange<CGFloat> = 0.35...0.75
+    private static let signOut: ClosedRange<CGFloat> = 0...0.45
+    private static let signIn: ClosedRange<CGFloat> = 0.4...0.85
+    private static let shuffleOut: ClosedRange<CGFloat> = 0...0.35
+    private static let fieldIn: ClosedRange<CGFloat> = 0.5...0.95
+
     private var closeGlyph: some View {
-        ZStack {
+        let cross = zoom.shown(0...1, otherwise: visible)
+        return ZStack {
             if reduceMotion {
-                CardsCrossGlyph(cross: 0).compositingGroup().opacity(visible ? 0 : 1)
-                CardsCrossGlyph(cross: 1).compositingGroup().opacity(visible ? 1 : 0)
+                CardsCrossGlyph(cross: 0).compositingGroup().opacity(1 - cross)
+                CardsCrossGlyph(cross: 1).compositingGroup().opacity(cross)
             } else {
-                CardsCrossGlyph(cross: visible ? 1 : 0)
+                CardsCrossGlyph(cross: cross)
             }
         }
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.36, bounce: 0), value: visible)
@@ -528,21 +676,22 @@ struct WordFanOverlay: View {
     private func searchBar(width: CGFloat, pill: CGRect) -> some View {
         let height = DeckKeys.shuffle.height
         let bar = CGRect(x: 0, y: (height - Self.key) / 2, width: width, height: Self.key)
-        let grown = visible || reduceMotion
+        let grown = reduceMotion ? 1 : zoom.shown(0...1, otherwise: visible)
+        let field = zoom.shown(Self.fieldIn, otherwise: visible), gone = zoom.shown(Self.shuffleOut, otherwise: visible)
         return ZStack(alignment: .leading) {
             (touch.fieldLit ? Theme.highlight : Theme.control)
                 .animation(.linear(duration: 0.12), value: touch.fieldLit)
             searchField
                 .frame(width: width, alignment: .leading)
-                .opacity(visible ? 1 : 0)
+                .opacity(field)
                 .animation(visible ? .strongEaseOut(0.25).delay(reduceMotion ? 0 : 0.08) : .easeOut(duration: 0.1), value: visible)
-                .offset(x: grown ? 0 : pill.minX)
+                .offset(x: pill.minX * (1 - grown))
             if fan.pill != nil, !reduceMotion {
                 ShuffleGlyph()
                     .foregroundStyle(.ink)
                     .modifier(UndoLabel(undo: touch.undo))
-                    .blur(radius: visible ? 4 : 0)
-                    .opacity(visible ? 0 : 1)
+                    .blur(radius: 4 * gone)
+                    .opacity(1 - gone)
                     .animation(visible ? .easeOut(duration: 0.1) : .strongEaseOut(0.2).delay(0.04), value: visible)
                     .position(x: pill.midX, y: height / 2)
                     .allowsHitTesting(false)
@@ -550,7 +699,7 @@ struct WordFanOverlay: View {
             }
         }
         .frame(width: width, height: height)
-        .clipShape(PillToBar(progress: grown ? 1 : 0, pill: pill, bar: bar))
+        .clipShape(PillToBar(progress: grown, pill: pill, bar: bar))
         .animation(.strongEaseOut(visible ? 0.42 : 0.34), value: visible)
         .opacity(barShown ? 1 : 0)
         .animation(barShown ? .strongEaseOut(0.2) : .easeOut(duration: 0.15), value: barShown)
@@ -561,7 +710,7 @@ struct WordFanOverlay: View {
                     .frame(width: pill.width, height: pill.height)
                     .background(Theme.control, in: Capsule())
                     .compositingGroup()
-                    .opacity(visible ? 0 : 1)
+                    .opacity(1 - gone)
                     .animation(.easeOut(duration: 0.15), value: visible)
                     .position(x: pill.midX, y: height / 2)
             }
@@ -953,10 +1102,14 @@ struct FanListMask: View {
     static let padBottom = under + rest
     static let fadeBottom = padBottom + 8
 
-    static let light: [Gradient.Stop] = EasedFade.stops { u in
-        let cut = 1 - below / fadeBottom
-        func smooth(_ t: Double) -> Double { let t = min(max(t, 0), 1); return t * t * (3 - 2 * t) }
-        return u <= cut ? 1 - 0.7 * smooth(u / cut) : 0.3 * (1 - smooth((u - cut) / (1 - cut)))
+    static let light: [Gradient.Stop] = light(1)
+
+    static func light(_ low: CGFloat) -> [Gradient.Stop] {
+        EasedFade.stops { u in
+            let cut = 1 - below / fadeBottom, left = max(0, 1 - 0.7 * low)
+            func smooth(_ t: Double) -> Double { let t = min(max(t, 0), 1); return t * t * (3 - 2 * t) }
+            return u <= cut ? max(0, 1 - 0.7 * low * smooth(u / cut)) : left * (1 - smooth((u - cut) / (1 - cut)))
+        }
     }
 
     var body: some View {
@@ -977,7 +1130,7 @@ struct GlyphSwap: ViewModifier {
     }
 }
 
-private struct GlyphSwapLook: ViewModifier, Animatable {
+struct GlyphSwapLook: ViewModifier, Animatable {
     var t: CGFloat
     let reduce: Bool
 
@@ -999,10 +1152,10 @@ struct FanKeyHidden: ViewModifier {
     let early: Bool
 
     func body(content: Content) -> some View {
-        let hidden = early ? touch.fan?.shown == true : touch.fan != nil
+        let hidden = early ? touch.fan?.shown == true : touch.fan != nil, zoom = touch.zoom
         content
-            .opacity(hidden ? 0 : 1)
-            .animation(early ? .easeOut(duration: 0.15) : nil, value: hidden)
+            .opacity(1 - zoom.shown(WordZoom.chromeOut, otherwise: hidden))
+            .animation(early && !zoom.driving ? .easeOut(duration: 0.15) : nil, value: hidden)
     }
 }
 
@@ -1010,7 +1163,7 @@ struct FanHidden: ViewModifier {
     let touch: WordFanTouch
 
     func body(content: Content) -> some View {
-        content.opacity(touch.fan == nil ? 1 : 0)
+        content.opacity(touch.fan.map { $0.shown ? 0 : StackMetrics.hiddenButTappable } ?? 1)
     }
 }
 
@@ -1025,18 +1178,113 @@ struct ListKeyLook: ViewModifier {
     }
 }
 
+private struct WordFanGate: ViewModifier {
+    let open: Bool
+    let zoom: WordZoom
+    let stack: StackZoom
+
+    func body(content: Content) -> some View {
+        content.allowsHitTesting(open && !(zoom.leaving && zoom.progress < 0.15) && !stack.takesTouches)
+    }
+}
+
+private struct WordChromeFade: ViewModifier {
+    let stack: StackZoom
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.modifier(StackFade(progress: stack.progress, reduceMotion: reduceMotion))
+    }
+}
+
+private struct WordListFade: ViewModifier {
+    let zoom: WordZoom
+    let stack: StackZoom
+
+    func body(content: Content) -> some View {
+        let there = zoom.shown(WordZoom.rowsIn, otherwise: true)
+        content
+            .opacity(there * (1 - StackZoom.window(WordZoom.chromeOut, stack.clamped)))
+            .offset(y: 12 * (1 - there))
+    }
+}
+
+private struct WordListSide: ViewModifier, Animatable {
+    var side: CGFloat
+
+    init(cards: Bool) {
+        side = cards ? 0 : 1
+    }
+
+    nonisolated var animatableData: CGFloat {
+        get { side }
+        set { side = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.opacity(WordWall.window(0.55, 1, side))
+    }
+}
+
+private struct WordFog: View {
+    let zoom: WordZoom
+    let stack: StackZoom
+    @Environment(\.pageCover) private var pageCover
+    @Environment(\.pageCoverAmount) private var pageCoverAmount
+
+    var body: some View {
+        let amount = Double(zoom.shown(WordZoom.fogIn, otherwise: true) * (1 - StackZoom.window(WordZoom.fogOut, stack.clamped)))
+        Color.clear
+            .frame(width: 0, height: 0)
+            .onChange(of: amount, initial: true) { _, now in
+                guard zoom.driving || stack.active else { return }
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) {
+                    pageCover?(.dim)
+                    pageCoverAmount?(now)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+struct WordCardHost: ViewModifier {
+    let zoom: WordZoom
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.opacity(zoom.holdsCard && !reduceMotion ? 0 : 1)
+    }
+}
+
+struct PinchedCard: ViewModifier {
+    let stack: StackZoom
+    let words: WordZoom
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(StackFadeHost(zoom: stack, card: true))
+            .modifier(WordCardHost(zoom: words))
+    }
+}
+
 struct WordFanHost: ViewModifier {
     let touch: WordFanTouch
     let scope: DeckScope?
+    let stack: StackZoom
+    let pinch: StackPinch
     let close: () -> Void
     let pick: (Int) -> Void
     let refresh: () -> Void
     let deleted: (Set<PersistentIdentifier>) -> Void
+    let passed: () -> Void
 
     func body(content: Content) -> some View {
         content
+            .modifier(ObservedChange(value: { stack.settledOnStack && stack.origin != .deck }) { _, there in if there { passed() } })
             .pageOverlay(item: touch.fan) { fan in
-                WordFanOverlay(fan: fan, touch: touch, scope: scope, close: close, pick: pick,
+                WordFanOverlay(fan: fan, touch: touch, scope: scope, stack: stack, pinch: pinch, close: close, pick: pick,
                                refresh: refresh, deleted: deleted)
             }
     }

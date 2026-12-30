@@ -21,7 +21,7 @@ nonisolated enum DeckGesture: String, CaseIterable, Sendable {
         case .collect: "On a card to add it to a collection."
         case .hold: "To favorite or delete it."
         case .count: "To search through the collection."
-        case .collections: "To see your collections."
+        case .collections: "Once for your words, twice for your collections."
         }
     }
 

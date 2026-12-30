@@ -27,7 +27,7 @@ Add or extend a record in the same commit as the code it explains.
 | 0019 | [Theme, colour and type](0019-theme-and-type.md) | 26 |
 | 0020 | [Section motifs](0020-section-motifs.md) | 26 |
 | 0021 | [Pronunciation and respelling](0021-pronunciation.md) | 19 |
-| 0022 | [Quiz: "which word fits" from your own words](0022-quiz.md) | 41 |
+| 0022 | [Quiz: "which word fits" from your own words](0022-quiz.md) | 40 |
 | 0023 | [Examples linked to meanings](0023-examples-linked-to-meanings.md) | 13 |
 | 0024 | [Backup file, SchemaV1 and the road to iCloud sync](0024-icloud-sync-and-backup.md) | 32 |
 | 0025 | [Privacy manifest](0025-privacy-manifest.md) | 5 |
@@ -68,3 +68,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0060 | [Word page: the cards go under the word](0060-cards-go-under-the-word.md) | 7 |
 | 0061 | [Pull to save: the row takes the card](0061-card-pull-landing.md) | 15 |
 | 0062 | [Word page: the word stands in a grey light and goes into the header](0062-word-in-the-light.md) | 23 |
+| 0063 | [The word list as small cards, and Collections two pinches away](0063-word-cards.md) | 24 |

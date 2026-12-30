@@ -31,12 +31,12 @@ struct DeckView: View {
     @State private var titleHolds = 0
     @State private var askOpen = false
     @State private var study: StudySession?
-    @State private var studyFan: StudyFan?
-    @State private var studyFanRemoval: Task<Void, Never>?
+    @State private var studyLift: StudyLift?
+    @State private var studyLiftRemoval: Task<Void, Never>?
     @State private var marks = DeckMarks()
-    @State private var studyPress: StudyPress?
     @State private var wordFanRemoval: Task<Void, Never>?
     @State private var wordTouch = WordFanTouch()
+    @State private var pinchHold = PinchHold.none
     @State private var listPress: ListPress?
     @State private var listHold: Task<Void, Never>?
     @State private var shuffleBag = ShuffleBag()
@@ -265,12 +265,11 @@ struct DeckView: View {
         .bottomSheet(isPresented: $showCollections, size: .tall) {
             menuSheet
         }
-        .modifier(StudyFanHost(fan: studyFan, feed: quizFeed, close: closeStudyFan,
-                               pick: pickStudy, frames: { [marks] in marks.studyRows = $0 },
-                               dropFailed: dropFailedQuizWords,
-                               problem: { if study?.mode == .quiz { toaster.show(.failed($0)) } }))
-        .modifier(WordFanHost(touch: wordTouch, scope: scope, close: closeWordFan, pick: pickWord,
-                               refresh: refreshWordFan, deleted: wordFanDeleted))
+        .modifier(StudyLiftHost(lift: studyLift, zoom: stack, feed: quizFeed, close: closeStudyLift,
+                                pick: pickStudy,
+                                dropFailed: dropFailedQuizWords,
+                                problem: { if study?.mode == .quiz { toaster.show(.failed($0)) } }))
+        .modifier(wordFanHost)
         .modifier(QuizLoadingHost(loading: quizLoading, ready: quizLoadingReady, failures: quizFeed.failed.count,
                                   cancel: cancelQuizLoading, finish: finishQuizLoading, failed: failQuizLoadingIfEmpty))
         .fullScreenCover(item: $detailWord, onDismiss: {
@@ -370,60 +369,7 @@ struct DeckView: View {
                             coveredCard(height: cardHeight(geo.size))
                             deleteRow(words[i], height: cardHeight(geo.size))
                                 .zIndex(rowsLeaving ? 1 : 0)
-                            SwipeCard(drag: drag, allowed: allowed(words: words, i: i),
-                                      handOff: [.left, .right],
-                                      park: [.up: askParkDistance],
-                                      armHaptic: [.down],
-                                      quietPark: [.up],
-                                      parkHeld: { askCrossed },
-                                      onArmChange: { armChanged($0, word: words[i]) },
-                                      parked: askOpen || deleteOpen,
-                                      onUnpark: unpark,
-                                      onTap: { tapCard(words[i]) },
-                                      onLongPress: longPress,
-                                      onHandOff: { dir, v in flip(dir, velocity: v, words: words, i: i, width: width) },
-                                      probe: cardProbe,
-                                      suspended: { [stack] in stack.pinching },
-                                      downArm: study == nil ? CardSlide.armAt : 110,
-                                      liftAt: slides ? CardSlide.liftAt : nil,
-                                      onLift: slides ? { liftChanged($0, word: words[i]) } : nil,
-                                      onTouch: slides ? { handOverLift() } : nil) { dir in
-                                handle(dir, words: words, i: i)
-                            } content: {
-                                face(words[i], flipped: flipped)
-                                .modifier(AskCardShade())
-                                .matchedTransitionSource(id: words[i].token, in: cardZoom) {
-                                    $0.background(study == nil ? Theme.card : .clear).clipShape(Theme.cardShape)
-                                }
-                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [box = cardFrame] in
-                                    box.rect = $0
-                                }
-                                .background { ObservedLeaf { if piled { CardCast(lift: offset.height) } } }
-                                .modifier(CardTilt(on: study == nil && !askOpen && !deleteOpen))
-                                .modifier(LiftObscured(tracker: liftTracker, pulled: offset.height > 4))
-                            }
-                            .accessibilityHint(askOpen ? "Closes Ask AI" : deleteOpen ? "Hides delete"
-                                               : study != nil ? "Turns the card over"
-                                               : LessonCards.contains(words[i]) ? "" : "Shows all definitions")
-                            .accessibilityActions {
-                                if LessonCards.contains(words[i]) {
-                                    if i < words.count - 1 { Button("Next gesture") { jump(to: i + 1) } }
-                                    Button("Favorite or delete") { openDelete() }
-                                } else if study == nil {
-                                    Button("Delete") { openDelete() }
-                                }
-                            }
-                            .accessibilityAction(named: "Collections") { if canStackPinch(words) { zoomOutToStack() } }
-                            .frame(height: cardHeight(geo.size))
-                            .opacity(dustHidden == words[i].persistentModelID || searchCardOut ? 0 : 1)
-                            .modifier(DeckCardLent(opening: opening))
-                            .modifier(LiftHidden(tracker: liftTracker, word: words[i].persistentModelID, reduce: reduceMotion))
-                            .id(cardID(words[i]))
-                            .transition(.asymmetric(insertion: arrivalTransition(width: width), removal: .identity))
-                            .modifier(CardSwapStage(swap, width: width, peeks: pileLayers(words) > 0,
-                                                    drag: { [drag] in drag.offset }, probe: swapProbe) {
-                                swapFace($0, height: cardHeight(geo.size))
-                            })
+                            topCard(words: words, i: i, size: geo.size, width: width)
                             ObservedLeaf { ForEach(flying) { card in
                                 face(card.word, flipped: card.flipped)
                                     .background { if piled { CardCast() } }
@@ -457,11 +403,12 @@ struct DeckView: View {
                     }
                 }
             }
-            .modifier(StackFadeHost(zoom: stack, card: true))
+            .modifier(PinchedCard(stack: stack, words: wordTouch.zoom))
             .environment(\.cardTitleHint, max(0, cardArea.width - 64))
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardArea = $0 }
             .modifier(ObservedChange(value: { offset }) { _, new in
                 if new.width != 0 { pile.clear() }
+                if new != .zero { landWords() }
                 if new != .zero, covered != nil { dropCovered() }
                 if new != .zero, swap.landed(at: swapProbe.turn) {
                     var still = Transaction()
@@ -492,9 +439,80 @@ struct DeckView: View {
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { safeTop = $0 }
     }
 
+    private func topCard(words: [Word], i: Int, size: CGSize, width: CGFloat) -> some View {
+        SwipeCard(drag: drag, allowed: allowed(words: words, i: i),
+                  handOff: [.left, .right],
+                  park: [.up: askParkDistance],
+                  armHaptic: [.down],
+                  quietPark: [.up],
+                  parkHeld: { askCrossed },
+                  onArmChange: { armChanged($0, word: words[i]) },
+                  parked: askOpen || deleteOpen,
+                  onUnpark: unpark,
+                  onTap: { tapCard(words[i]) },
+                  onLongPress: longPress,
+                  onHandOff: { dir, v in flip(dir, velocity: v, words: words, i: i, width: width) },
+                  probe: cardProbe,
+                  suspended: pinchTest,
+                  downArm: study == nil ? CardSlide.armAt : 110,
+                  liftAt: slides ? CardSlide.liftAt : nil,
+                  onLift: slides ? { liftChanged($0, word: words[i]) } : nil,
+                  onTouch: slides ? { handOverLift() } : nil) { dir in
+            handle(dir, words: words, i: i)
+        } content: {
+            face(words[i], flipped: flipped)
+            .modifier(AskCardShade())
+            .matchedTransitionSource(id: words[i].token, in: cardZoom) {
+                $0.background(study == nil ? Theme.card : .clear).clipShape(Theme.cardShape)
+            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [box = cardFrame] in
+                box.rect = $0
+            }
+            .background { ObservedLeaf { if piled { CardCast(lift: offset.height) } } }
+            .modifier(CardTilt(on: study == nil && !askOpen && !deleteOpen))
+            .modifier(LiftObscured(tracker: liftTracker, pulled: offset.height > 4))
+        }
+        .accessibilityHint(askOpen ? "Closes Ask AI" : deleteOpen ? "Hides delete"
+                           : study != nil ? "Turns the card over"
+                           : LessonCards.contains(words[i]) ? "" : "Shows all definitions")
+        .accessibilityActions {
+            if LessonCards.contains(words[i]) {
+                if i < words.count - 1 { Button("Next gesture") { jump(to: i + 1) } }
+                Button("Favorite or delete") { openDelete() }
+            } else if study == nil {
+                Button("Delete") { openDelete() }
+            }
+        }
+        .accessibilityAction(named: "Collections") { if canStackPinch(words) { zoomOutToStack() } }
+        .frame(height: cardHeight(size))
+        .opacity(dustHidden == words[i].persistentModelID || searchCardOut ? 0 : 1)
+        .modifier(DeckCardLent(opening: opening))
+        .modifier(LiftHidden(tracker: liftTracker, word: words[i].persistentModelID, reduce: reduceMotion))
+        .id(cardID(words[i]))
+        .transition(.asymmetric(insertion: arrivalTransition(width: width), removal: .identity))
+        .modifier(CardSwapStage(swap, width: width, peeks: pileLayers(words) > 0,
+                                drag: { [drag] in drag.offset }, probe: swapProbe) {
+            swapFace($0, height: cardHeight(size))
+        })
+    }
+
+    private var wordFanHost: WordFanHost {
+        WordFanHost(touch: wordTouch, scope: scope, stack: stack,
+                    pinch: StackPinch(enabled: true, began: { _ in wordPinchBegan() }, changed: pinchChanged, ended: pinchEnded),
+                    close: closeWordFan, pick: pickWord, refresh: refreshWordFan, deleted: wordFanDeleted, passed: wordsLeftBehind)
+    }
+
+    private var pinchTest: () -> Bool {
+        { [stack, zoom = wordTouch.zoom] in stack.pinching || zoom.pinching }
+    }
+
+    private func landWords() {
+        if wordTouch.zoom.leaving { wordTouch.zoom.finish() }
+    }
+
     private func pinchGate(_ words: [Word]) -> StackPinchGate {
-        StackPinchGate(pinch: StackPinch(enabled: canStackPinch(words), began: { _ in stackPinchBegan() },
-                                         changed: stack.change, ended: stackPinchEnded))
+        StackPinchGate(pinch: StackPinch(enabled: wordTouch.zoom.pinching || canStackPinch(words), began: { _ in stackPinchBegan() },
+                                         changed: pinchChanged, ended: pinchEnded))
     }
 
     private var menuSheet: some View {
@@ -515,14 +533,17 @@ struct DeckView: View {
                   cardWidth: cardArea.width,
                   layers: stackHidden ? 0 : pileLayers(words), guide: guideShelved,
                   open: zoomIntoDeck,
-                  close: { if stack.settledOnStack || stack.settlingToStack { zoomIntoDeck(StackLead(scope)) } },
+                  study: openStudyLift(on:),
+                  close: {
+                      if stack.settledOnStack || stack.settlingToStack && wordTouch.fan == nil { zoomIntoDeck(StackLead(scope)) }
+                  },
                   deleted: collectionsDeleted,
                   described: { Task { await backfillDetails() } },
                   pinch: StackPinch(enabled: !stack.editing, began: { _ in stackPinchBegan() },
-                                    changed: stack.change, ended: stackPinchEnded)) {
+                                    changed: pinchChanged, ended: pinchEnded)) {
             if own.isEmpty { emptyFace } else { face(own[at], flipped: flipped, studying: false) }
         }
-        .modifier(StackHaptics(zoom: stack))
+        .modifier(StackHaptics(zoom: stack, words: wordTouch.zoom))
     }
 
     private func scopeChanged(_ old: DeckScope?, _ new: DeckScope?) {
@@ -541,30 +562,85 @@ struct DeckView: View {
             && flying.isEmpty && !swap.moving && detailWord == nil
             && !showCollections && collectWord == nil
             && searchPick == nil && pageGhost == nil && quizLoading == nil && vanishing == nil
-            && wordTouch.fan == nil && !stack.editing
+            && wordTouch.fan?.shown != true && !stack.editing
     }
+
+    private enum PinchHold { case none, stack, words, both }
 
     private func stackPinchBegan() {
         endUndo()
-        studyPress = nil
-        if studyFan?.shown == true { closeStudyFan() }
+        closeStudyLift()
         listHold?.cancel()
         listPress = nil
         wordTouch.holding = false
         titleHolding = false
+        if wordTouch.fan?.shown == false { dropWordFan() }
+        pinchHold = .stack
         if !stack.active {
             let nudge = cardProbe.value
             if offset != .zero { withAnimation(.spring(duration: StackZoom.nudgeSpring, bounce: 0)) { offset = .zero } }
-            stack.prepare(lead: StackLead(scope), card: deckRestFrame, nudge: nudge)
+            let onStack = stack.settledOnStack
+            if showWordCards(at: onStack ? 1 : 0, nudge: nudge), !onStack {
+                pinchHold = .words
+                return wordTouch.zoom.begin()
+            }
+            stack.prepare(lead: StackLead(scope), card: deckRestFrame, nudge: nudge, from: wordTouch.fan == nil ? .deck : .cards)
         }
         stack.begin()
     }
 
-    private func stackPinchEnded() {
-        guard stack.isPinching else { return }
-        let end = stack.end()
-        if end.target >= 1 { lessonDid(.collections) }
-        stack.settle(to: end.target, velocity: end.velocity)
+    private func wordPinchBegan() {
+        guard let fan = wordTouch.fan, fan.shown, fan.picked == nil, !wordTouch.editing else { return pinchHold = .none }
+        let zoom = wordTouch.zoom
+        if stack.active {
+            pinchHold = .stack
+            return stack.begin()
+        }
+        zoom.take()
+        pinchHold = zoom.progress > 0.98 && !zoom.leaving ? .both : .words
+        zoom.begin()
+    }
+
+    private func pinchChanged(_ magnification: CGFloat) {
+        switch pinchHold {
+        case .none: break
+        case .stack: stack.change(magnification)
+        case .words: wordTouch.zoom.change(magnification)
+        case .both:
+            StillWrite.all { pinchBoth(magnification) }
+        }
+    }
+
+    private func pinchBoth(_ magnification: CGFloat) {
+        if magnification < 1 {
+            if !stack.isPinching {
+                stack.prepare(lead: StackLead(scope), card: deckRestFrame, from: wordTouch.zoom.cards ? .cards : .list)
+                stack.begin()
+            }
+            stack.change(magnification)
+        } else {
+            stack.drop()
+        }
+        wordTouch.zoom.change(max(1, magnification))
+    }
+
+    private func pinchEnded() {
+        pinchHold = .none
+        if stack.isPinching {
+            let end = stack.end()
+            if end.target >= 1 { lessonDid(.collections) }
+            stack.settle(to: end.target, velocity: end.velocity)
+        }
+        let fromDeck = wordTouch.zoom.pinchedFromDeck
+        if let end = wordTouch.zoom.end() {
+            if fromDeck, end.target >= 1 { lessonDid(.collections) }
+            wordTouch.zoom.settle(to: end.target, velocity: end.velocity, then: end.target < 1 ? dropWordFan : {})
+        }
+    }
+
+    private func wordsLeftBehind() {
+        dropWordFan()
+        stack.origin = .deck
     }
 
     private func keepPlace(_ old: DeckPlace, _ new: DeckPlace) {
@@ -602,6 +678,7 @@ struct DeckView: View {
     }
 
     private func openStack() {
+        landWords()
         if canStackPinch(words) { return zoomOutToStack() }
         Task { @MainActor in
             for _ in 0..<Self.stackTapFrames {
@@ -619,6 +696,7 @@ struct DeckView: View {
 
     private func zoomOutToStack() {
         endUndo()
+        if wordTouch.fan?.shown == false { dropWordFan() }
         lessonDid(.collections)
         stack.prepare(lead: StackLead(scope), card: deckRestFrame)
         stack.settle(to: 1)
@@ -626,6 +704,10 @@ struct DeckView: View {
 
     private func zoomIntoDeck(_ lead: StackLead) {
         stack.editing = false
+        if wordTouch.fan?.shown == true {
+            stack.finish()
+            wordsLeftBehind()
+        }
         if lead != stack.lead { stack.finish() }
         guard lead != StackLead(scope) else {
             stack.prepare(lead: lead, card: deckRestFrame)
@@ -638,20 +720,21 @@ struct DeckView: View {
         Task { @MainActor in stack.settle(to: 0) }
     }
 
-    private func setScopeQuietly(_ lead: StackLead) {
-        let next: DeckScope?
+    private func scopeOf(_ lead: StackLead) -> DeckScope? {
         switch lead {
-        case .all: next = nil
-        case .lessons: next = .lessons
-        case .language(let language): next = .language(language)
-        case .collection(let id):
-            guard let c = context.model(for: id) as? WordCollection else { return }
-            next = .collection(c)
+        case .all: .all
+        case .lessons: .lessons
+        case .language(let language): .language(language)
+        case .collection(let id): (context.model(for: id) as? WordCollection).map { .collection($0) }
         }
+    }
+
+    private func setScopeQuietly(_ lead: StackLead) {
+        guard let next = scopeOf(lead) else { return }
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
-            scope = next
+            scope = lead == .all ? nil : next
             index = 0
         }
     }
@@ -2072,21 +2155,14 @@ struct DeckView: View {
                 .opacity(lessons ? 0 : 1)
                 .accessibilityHidden(lessons)
             Spacer(minLength: 0)
-            PracticeKey()
-                .foregroundStyle(count == 0 ? Color.ink5 : Color.ink)
-                .scaleEffect(studyPress != nil && studyFan == nil ? 0.94 : 1)
-                .animation(.spring(duration: 0.12, bounce: 0), value: studyPress != nil)
+            Button(action: openStack) { DeckKey { CollectionsGlyph() } }
+                .buttonStyle(PressStyle())
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [marks] in marks.study = $0 }
-                .gesture(studyDrag)
-                .modifier(FanKeyHidden(touch: wordTouch, early: true))
-                .modifier(ObservedModifier { UndoQuiet(quiet: undo.shown && studyPress == nil, taken: undo.taken, lift: liftProgress) })
+                .modifier(FanHidden(touch: wordTouch))
+                .modifier(ObservedModifier { UndoQuiet(quiet: undo.shown, taken: undo.taken, lift: liftProgress) })
                 .opacity(lessons ? 0 : 1)
-                .allowsHitTesting(count > 0 && !lessons)
-                .sensoryFeedback(.selection, trigger: studyFan?.hovered) { _, now in now != nil }
-                .accessibilityElement()
-                .accessibilityLabel("Study")
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { openStudyFan(scope ?? .all) }
+                .allowsHitTesting(!lessons)
+                .accessibilityLabel("Collections")
                 .accessibilityHidden(lessons)
         }
         .frame(height: DeckKeys.shuffle.height)
@@ -2317,39 +2393,6 @@ struct DeckView: View {
         }
     }
 
-    private struct StudyPress {
-        let ignore: Bool
-        var moved = false
-    }
-
-    private var studyDrag: some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .global)
-            .onChanged { v in
-                if stack.pinching { return }
-                if studyPress == nil {
-                    let open = studyFan?.shown == true
-                    studyPress = StudyPress(ignore: open)
-                    if open { closeStudyFan() } else { openStudyFan(scope ?? .all) }
-                }
-                guard var press = studyPress, !press.ignore, studyFan?.shown == true, studyFan?.picked == nil else { return }
-                if !press.moved, abs(v.translation.height) > 8 || abs(v.translation.width) > 8 {
-                    press.moved = true
-                    studyPress = press
-                }
-                let hit = marks.studyRows.first { _, f in
-                    v.location.y >= f.minY && v.location.y <= f.maxY && v.location.x >= f.minX - 40
-                }?.key
-                if studyFan?.hovered != hit { studyFan?.hovered = hit }
-            }
-            .onEnded { _ in
-                guard let press = studyPress else { return }
-                studyPress = nil
-                guard !press.ignore, studyFan?.shown == true, studyFan?.picked == nil else { return }
-                if let mode = studyFan?.hovered { pickStudy(mode); return }
-                if press.moved { closeStudyFan() }
-            }
-    }
-
     private struct ListPress {
         let start: CGPoint
         var held = false
@@ -2360,7 +2403,7 @@ struct DeckView: View {
     private var listDrag: some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .onChanged { v in
-                if stack.pinching { return }
+                if stack.pinching || wordTouch.zoom.pinching { return }
                 if listPress == nil {
                     let ignore = wordTouch.fan?.shown == true
                     listPress = ListPress(start: v.location, ignore: ignore)
@@ -2414,6 +2457,7 @@ struct DeckView: View {
     private func openWordFan() {
         let words = self.words
         guard study == nil, !words.isEmpty, !askOpen, !deleteOpen else { return }
+        if wordTouch.zoom.cards { dropWordFan() }
         wordFanRemoval?.cancel()
         if undo.word != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { endUndo() } }
         wordTouch.hovered = nil
@@ -2423,8 +2467,9 @@ struct DeckView: View {
         wordTouch.editSeed = nil
         wordTouch.editStart = nil
         wordTouch.editEnd = nil
-        let lessons = scope?.isLessons == true
-        if lessons { lessonDid(.count) }
+        wordTouch.shelf.fill(words)
+        wordTouch.zoom.leave()
+        if scope?.isLessons == true { lessonDid(.count) }
         let current = min(index, words.count - 1)
         if var closing = wordTouch.fan {
             closing.words = words.map(\.token)
@@ -2433,15 +2478,67 @@ struct DeckView: View {
             closing.picked = nil
             closing.shown = true
             wordTouch.fan = closing
+            wordTouch.zoom.mounted = true
             return
         }
-        wordTouch.fan = WordFan(anchor: listKeyFrame, title: (scope ?? .all).title, titleFrame: marks.title,
-                          keyX: keySlotX == 0 ? 0 : keyTarget.midX, pill: lessons ? nil : marks.shuffle,
-                          words: words.map(\.token), names: WordFan.names(of: words), current: current)
+        wordTouch.fan = wordFan(of: words, current: current)
+    }
+
+    private func wordFan(of words: [Word], current: Int) -> WordFan {
+        WordFan(anchor: listKeyFrame, title: (scope ?? .all).title, titleFrame: marks.title,
+                keyX: keySlotX == 0 ? 0 : keyTarget.midX, pill: scope?.isLessons == true ? nil : marks.shuffle,
+                card: deckRestFrame, layers: pileLayers(words),
+                words: words.map(\.token), names: WordFan.names(of: words), current: current)
+    }
+
+    private func showWordCards(at progress: CGFloat, nudge: CGSize = .zero) -> Bool {
+        endUndo()
+        let words = self.words
+        guard study == nil, !words.isEmpty, wordTouch.fan == nil else { return false }
+        toaster.clearUndo()
+        wordFanRemoval?.cancel()
+        wordTouch.hovered = nil
+        wordTouch.fieldLit = false
+        wordTouch.moved = false
+        wordTouch.editing = false
+        wordTouch.editSeed = nil
+        wordTouch.shelf.fill(words)
+        wordTouch.zoom.leave()
+        wordTouch.zoom.enter(at: progress, nudge: nudge)
+        wordTouch.fan = wordFan(of: words, current: min(index, words.count - 1))
+        return true
+    }
+
+    private func dropWordFan() {
+        wordFanRemoval?.cancel()
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            wordTouch.fan = nil
+            wordTouch.zoom.leave()
+        }
+    }
+
+    private func openCard(_ j: Int, of fan: WordFan) {
+        let words = self.words
+        guard fan.words.indices.contains(j), let target = words.firstIndex(where: { $0.token == fan.words[j] }) else { return }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            offset = .zero
+            arrival = .still
+            underSide = nil
+            flipped = false
+            index = target
+            wordTouch.fan?.current = j
+        }
+        closeWordFan()
     }
 
     private func pickWord(_ j: Int) {
-        guard let fan = wordTouch.fan, fan.shown, fan.picked == nil else { return }
+        guard let fan = wordTouch.fan, fan.shown, fan.picked == nil, !wordTouch.zoom.leaving else { return }
+        if backToWords({ pickWord(j) }) { return }
+        if wordTouch.zoom.cards { return openCard(j, of: fan) }
         wordTouch.fan?.picked = j
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(0.16))
@@ -2458,18 +2555,30 @@ struct DeckView: View {
     private func refreshWordFan() {
         let shown = wordTouch.fan.flatMap { f in f.words.indices.contains(f.current) ? f.words[f.current] : nil }
         let words = self.words
-        guard !words.isEmpty else { closeWordFan(); return }
+        guard !words.isEmpty else {
+            if wordTouch.zoom.cards { emptyWordCards() }
+            return closeWordFan()
+        }
         if let shown, let i = words.firstIndex(where: { $0.token == shown }), i != index {
             var still = Transaction()
             still.disablesAnimations = true
             withTransaction(still) { index = i }
         }
+        wordTouch.shelf.fill(words)
         wordTouch.fan?.words = words.map(\.token)
         wordTouch.fan?.names = WordFan.names(of: words)
         wordTouch.fan?.current = min(index, words.count - 1)
     }
 
+    private func emptyWordCards() {
+        wordTouch.shelf.fill([])
+        wordTouch.fan?.words = []
+        wordTouch.fan?.names = [:]
+        wordTouch.zoom.mounted = false
+    }
+
     private func wordFanDeleted(_ ids: Set<PersistentIdentifier>) {
+        wordTouch.shelf.forget(ids)
         if let held = panelHold, ids.contains(held.persistentModelID) { panelHold = nil }
     }
 
@@ -2493,7 +2602,7 @@ struct DeckView: View {
         while !Task.isCancelled {
             let step = 0.1
             guard (try? await Task.sleep(for: .seconds(step))) != nil else { return }
-            let idle = lessonIdle && canStackPinch(words) && studyFan == nil && !toaster.shown
+            let idle = lessonIdle && canStackPinch(words) && studyLift == nil && !toaster.shown
                 && scope?.isLessons != true && UIApplication.shared.applicationState == .active
             guard firstStart.passed(step, idle: idle) else { continue }
             FirstStart.remember()
@@ -2560,54 +2669,86 @@ struct DeckView: View {
             && detailWord == nil && pageGhost == nil && vanishing == nil
     }
 
+    private func backToWords(_ next: @escaping () -> Void) -> Bool {
+        guard stack.active, stack.origin != .deck else { return false }
+        stack.turnBack(then: next)
+        return true
+    }
+
     private func closeWordFan() {
         guard wordTouch.fan?.shown == true else { return }
-        wordTouch.fan?.shown = false
+        if backToWords(closeWordFan) { return }
         wordTouch.editing = false
         wordTouch.editSeed = nil
         wordTouch.renaming = false
         wordTouch.hovered = nil
         wordTouch.fieldLit = false
+        if wordTouch.zoom.cards { return wordTouch.zoom.settle(to: 0, then: dropWordFan) }
+        wordTouch.zoom.release()
+        wordTouch.fan?.shown = false
         wordFanRemoval = Task {
             try? await Task.sleep(for: .seconds(0.5))
             if !Task.isCancelled { wordTouch.fan = nil }
         }
     }
 
-    private func openStudyFan(_ scope: DeckScope) {
-        guard !scope.isLessons else { return }
+    private func openStudyLift(on lead: StackLead) {
+        if studyLift?.phase == .closing { dropStudyLift() }
+        guard studyLift == nil, let scope = scopeOf(lead), let tile = stack.slots.tiles.first(where: { $0.lead == lead }), tile.studies else { return }
         toaster.clearUndo()
         endUndo()
-        studyFanRemoval?.cancel()
-        marks.studyRows = [:]
-        studyFan = StudyFan(scope: scope, anchor: marks.study, last: studyLastQuiz ? .quiz : .cards,
-                            due: StudyPlan.queue(from: scope.words(from: staying(allWords)), all: false).count)
+        let card = deckRestFrame
+        let row = stack.slots.frames[lead]
+            ?? CGRect(x: card.minX, y: card.midY - StackMetrics.browseHeight / 2, width: card.width, height: StackMetrics.browseHeight)
+        studyLift = StudyLift(scope: scope, tile: tile, row: row, card: card, last: studyLastQuiz ? .quiz : .cards)
     }
 
     private func pickStudy(_ mode: StudyMode) {
-        guard let fan = studyFan, fan.shown, fan.picked == nil else { return }
+        guard let lift = studyLift, lift.phase == .open else { return }
         studyLastQuiz = mode == .quiz
-        studyFan?.picked = mode
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(0.16))
-            guard studyFan?.id == fan.id else { return }
-            switch mode {
-            case .cards:
-                closeStudyFan()
-                startStudy(fan.scope, all: false, mode: .cards)
-            case .quiz:
-                chooseQuiz(fan.scope)
-            }
+        switch mode {
+        case .cards: enterStudy(lift.scope, all: false, mode: .cards)
+        case .quiz: chooseQuiz(lift.scope)
         }
     }
 
-    private func closeStudyFan() {
-        guard studyFan?.shown == true else { return }
-        studyFan?.shown = false
-        studyFanRemoval = Task {
-            try? await Task.sleep(for: .seconds(0.45))
-            if !Task.isCancelled { studyFan = nil }
+    private func enterStudy(_ scope: DeckScope, all: Bool, mode: StudyMode) {
+        guard let lift = studyLift, lift.phase == .open else { return startStudy(scope, all: all, mode: mode) }
+        studyLift?.phase = .leaving
+        studyLiftRemoval = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(StudyLiftMotion.clearFor))
+            guard studyLift?.id == lift.id else { return }
+            leaveStackUnseen(for: scope)
+            startStudy(scope, all: all, mode: mode, animated: false)
+            studyLift?.phase = .landed
+            try? await Task.sleep(for: .seconds(StudyLiftMotion.revealFor))
+            if studyLift?.id == lift.id { dropStudyLift() }
         }
+    }
+
+    private func closeStudyLift() {
+        guard let lift = studyLift, lift.phase == .open || lift.phase == .loading else { return }
+        if lift.phase == .loading { stack.lifted = nil }
+        studyLift?.phase = .closing
+        studyLiftRemoval = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(StudyLiftMotion.closeFor))
+            if studyLift?.id == lift.id { dropStudyLift() }
+        }
+    }
+
+    private func dropStudyLift() {
+        studyLiftRemoval?.cancel()
+        stack.lifted = nil
+        studyLift = nil
+    }
+
+    private func leaveStackUnseen(for scope: DeckScope) {
+        guard stack.settledOnStack else { return }
+        let lead = StackLead(scope)
+        if lead != StackLead(self.scope) { setScopeQuietly(lead) }
+        stack.prepare(lead: lead, card: deckRestFrame)
+        stack.settle(to: 0)
+        stack.finish()
     }
 
     private func quizEngine() -> (any Explainer)? {
@@ -2622,19 +2763,19 @@ struct DeckView: View {
         guard quizLoading == nil else { return }
         let queue = StudyPlan.queue(from: scope.words(from: staying(allWords)), all: all)
         guard !queue.isEmpty, let explainer = quizEngine() else {
-            closeStudyFan()
             let meanings = MeaningQuiz(pool: staying(allWords))
             if !queue.isEmpty, !queue.contains(where: { $0.unseenQuestion != nil || meanings.question(for: $0) != nil }) {
+                closeStudyLift()
                 toaster.show(.note("Quiz needs more words"))
                 return
             }
-            startStudy(scope, all: all, mode: .quiz)
+            enterStudy(scope, all: all, mode: .quiz)
             return
         }
         quizFeed.start(queue: queue, pool: staying(allWords), explainer: explainer) { try? context.save() }
         quizPending = (scope, queue)
         quizLoadingStart = .now
-        studyFan?.hazy = true
+        studyLift?.phase = .loading
         quizLoading = QuizLoading()
     }
 
@@ -2654,11 +2795,11 @@ struct DeckView: View {
             if waited < floor { try? await Task.sleep(for: .seconds(floor - waited)) }
             guard !Task.isCancelled, quizLoading?.phase == .waiting else { return }
             quizLoading?.phase = .filling
-            studyFanRemoval?.cancel()
-            withAnimation(.strongEaseOut(0.12)) { studyFan = nil }
+            withAnimation(.strongEaseOut(0.12)) { dropStudyLift() }
             try? await Task.sleep(for: .seconds(0.08))
             guard !Task.isCancelled else { return }
             let failed = Set(quizFeed.failed)
+            leaveStackUnseen(for: pending.scope)
             startStudy(pending.scope, all: false, mode: .quiz, queue: pending.queue.filter { !failed.contains($0.token) }, animated: false)
             quizPending = nil
             try? await Task.sleep(for: .seconds(0.55))
@@ -2673,7 +2814,7 @@ struct DeckView: View {
         quizFeed.stop()
         quizPending = nil
         quizLoading?.phase = .cancelled
-        closeStudyFan()
+        closeStudyLift()
         quizLoadingTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(0.4))
             guard !Task.isCancelled else { return }
@@ -2901,16 +3042,16 @@ struct DeckView: View {
 
     #if DEBUG
     private func demoPinch(from: CGFloat, to: CGFloat) async {
-        stackPinchBegan()
+        if wordTouch.fan?.shown != true { stackPinchBegan() } else { wordPinchBegan() }
         let steps = 24
         let end = 0.5 - cos(Double.pi * 0.85) / 2
         for step in 1...steps {
             let t = Double(step) / Double(steps)
             let e = (0.5 - cos(Double.pi * t * 0.85) / 2) / end
-            stack.change(from + (to - from) * CGFloat(e))
+            pinchChanged(from + (to - from) * CGFloat(e))
             try? await Task.sleep(for: .milliseconds(16))
         }
-        stackPinchEnded()
+        pinchEnded()
     }
     #endif
 
@@ -2975,11 +3116,22 @@ struct DeckView: View {
         if let i = args.firstIndex(of: "-demo"), let screen = args[safe: i + 1] {
             try? await Task.sleep(for: .milliseconds(600))
             switch screen {
+            case "words": await demoPinch(from: 1, to: 0.42)
+            case "wordslist": openWordFan()
+            case "ladder":
+                for _ in 0..<3 {
+                    for to in [0.42, 0.42, 2.3, 2.3] {
+                        try? await Task.sleep(for: .seconds(1.2))
+                        HitchMonitor.shared.trace(1.1)
+                        await demoPinch(from: 1, to: to)
+                        print("LADDER words=\(wordTouch.zoom.progress) stack=\(stack.progress) fan=\(wordTouch.fan != nil)")
+                    }
+                }
             case "stack":
                 for _ in 0..<2 {
                     try? await Task.sleep(for: .seconds(1))
                     HitchMonitor.shared.trace(1.2)
-                    await demoPinch(from: 1, to: 0.42)
+                    zoomOutToStack()
                     try? await Task.sleep(for: .seconds(1.6))
                     let all = (try? context.fetch(FetchDescriptor<WordCollection>(sortBy: WordCollection.userOrder))) ?? []
                     let pick = all.first { !$0.words.isEmpty && StackLead(.collection($0)) != StackLead(scope) }
@@ -2989,7 +3141,7 @@ struct DeckView: View {
                 }
             case "stackout":
                 try? await Task.sleep(for: .seconds(1))
-                await demoPinch(from: 1, to: 0.42)
+                zoomOutToStack()
                 try? await Task.sleep(for: .seconds(1.4))
                 await demoPinch(from: 1, to: 2.3)
                 try? await Task.sleep(for: .seconds(1.4))
@@ -3003,7 +3155,7 @@ struct DeckView: View {
                 let all = (try? context.fetch(FetchDescriptor<WordCollection>(sortBy: WordCollection.userOrder))) ?? []
                 if let last = all.last(where: { !$0.words.isEmpty && !$0.isFavorites }) { scope = .collection(last) }
                 try? await Task.sleep(for: .seconds(2))
-                await demoPinch(from: 1, to: 0.42)
+                zoomOutToStack()
             case "interrupt":
                 let all = (try? context.fetch(FetchDescriptor<WordCollection>(sortBy: WordCollection.userOrder))) ?? []
                 let picks = all.filter { !$0.words.isEmpty }.map { StackLead(.collection($0)) }
@@ -3013,8 +3165,8 @@ struct DeckView: View {
                     if ok { zoomIntoDeck(lead) }
                 }
                 try? await Task.sleep(for: .seconds(1))
-                await demoPinch(from: 1, to: 0.42)
-                try? await Task.sleep(for: .milliseconds(140))
+                zoomOutToStack()
+                try? await Task.sleep(for: .milliseconds(320))
                 if let a = picks.first { tap(a, "tail tap other card") }
                 try? await Task.sleep(for: .milliseconds(120))
                 print("[interrupt] pinch while growing probe=\(stack.progress)")
@@ -3085,13 +3237,14 @@ struct DeckView: View {
                     try? await Task.sleep(for: .seconds(1))
                     print("WORDFAN round=\(round) hovered=\(hovered.map(String.init) ?? "nil") open=\(wordTouch.fan != nil) index=\(index) count=\(words.count)")
                 }
-            case "studyfanloop":
+            case "studyliftloop":
+                zoomOutToStack()
                 for _ in 0..<3 {
                     try? await Task.sleep(for: .seconds(1))
                     HitchMonitor.shared.trace(2.8)
-                    openStudyFan(scope ?? .all)
+                    openStudyLift(on: StackLead(scope))
                     try? await Task.sleep(for: .seconds(1.95))
-                    closeStudyFan()
+                    closeStudyLift()
                     try? await Task.sleep(for: .seconds(1))
                     print("WORDFAN studyround")
                 }
@@ -3196,7 +3349,9 @@ struct DeckView: View {
                 if let c = all.first(where: { !$0.words.isEmpty }) {
                     scope = .collection(c)
                     try? await Task.sleep(for: .milliseconds(500))
-                    openStudyFan(.collection(c))
+                    zoomOutToStack()
+                    try? await Task.sleep(for: .seconds(1))
+                    openStudyLift(on: StackLead(.collection(c)))
                     try? await Task.sleep(for: .milliseconds(900))
                     chooseQuiz(.collection(c))
                 }
@@ -3209,7 +3364,9 @@ struct DeckView: View {
                 if let c = all.first(where: { !$0.words.isEmpty }) {
                     scope = .collection(c)
                     try? await Task.sleep(for: .milliseconds(500))
-                    openStudyFan(.collection(c))
+                    zoomOutToStack()
+                    try? await Task.sleep(for: .seconds(1))
+                    openStudyLift(on: StackLead(.collection(c)))
                 }
             case "menu": showCollections = true
             case "collections": zoomOutToStack()
@@ -3780,7 +3937,6 @@ private final class DeckMarks {
     @ObservationIgnored var title: CGRect = .zero
     @ObservationIgnored var shuffle: CGRect = .zero
     @ObservationIgnored var study: CGRect = .zero
-    @ObservationIgnored var studyRows: [StudyMode: CGRect] = [:]
 }
 
 private struct ChromeFade: ViewModifier {
@@ -3797,9 +3953,12 @@ private struct ChromeFade: ViewModifier {
 
 private struct StackHaptics: ViewModifier {
     let zoom: StackZoom
+    let words: WordZoom
 
     func body(content: Content) -> some View {
-        content.sensoryFeedback(.impact(weight: .medium), trigger: zoom.arms)
+        content
+            .sensoryFeedback(.impact(weight: .medium), trigger: zoom.arms)
+            .sensoryFeedback(.impact(weight: .medium), trigger: words.arms)
     }
 }
 
@@ -3962,7 +4121,7 @@ extension DeckView {
         guard let s = study else { return "study=nil loading=\(quizLoading.map { "\($0.phase)" } ?? "nil")" }
         let w = s.queue.indices.contains(index) ? s.queue[index] : nil
         let q = w.flatMap { quizFeed.question(for: $0) }
-        return "mode=\(s.mode) index=\(index) queue=\(s.queue.count) total=\(s.total) reviewed=\(s.reviewed) word=\(w?.text ?? "-") q=\(q == nil ? "nil" : "ready") picked=\(quizPicked ?? "-") failed=\(quizFeed.failed) problem=\(quizFeed.problem ?? "-") fan=\(studyFan == nil ? "nil" : "on") loading=\(quizLoading.map { "\($0.phase)" } ?? "nil")"
+        return "mode=\(s.mode) index=\(index) queue=\(s.queue.count) total=\(s.total) reviewed=\(s.reviewed) word=\(w?.text ?? "-") q=\(q == nil ? "nil" : "ready") picked=\(quizPicked ?? "-") failed=\(quizFeed.failed) problem=\(quizFeed.problem ?? "-") lift=\(studyLift.map { "\($0.phase)" } ?? "nil") loading=\(quizLoading.map { "\($0.phase)" } ?? "nil")"
     }
 
     func demoQuizShots() async {
@@ -3972,7 +4131,9 @@ extension DeckView {
         guard let c = usable.min(by: { $0.words.count < $1.words.count }) else { demoLog("no collection"); return }
         scope = .collection(c)
         try? await Task.sleep(for: .milliseconds(500))
-        openStudyFan(.collection(c))
+        zoomOutToStack()
+        try? await Task.sleep(for: .seconds(1))
+        openStudyLift(on: StackLead(.collection(c)))
         try? await Task.sleep(for: .milliseconds(900))
         demoLog("choose \(c.name) words=\(c.words.count)")
         chooseQuiz(.collection(c), all: true)
@@ -4017,7 +4178,9 @@ extension DeckView {
         guard let c = all.max(by: { $0.words.count < $1.words.count }), !c.words.isEmpty else { demoLog("no collection"); return }
         scope = .collection(c)
         try? await Task.sleep(for: .milliseconds(500))
-        openStudyFan(.collection(c))
+        zoomOutToStack()
+        try? await Task.sleep(for: .seconds(1))
+        openStudyLift(on: StackLead(.collection(c)))
         try? await Task.sleep(for: .milliseconds(900))
         demoLog("choose \(c.name) words=\(c.words.count)")
         chooseQuiz(.collection(c))

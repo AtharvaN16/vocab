@@ -28,7 +28,8 @@ enum Theme {
     static let highlight = grey(0.23)
     static let stackNear = grey(0.13)
     static let stackFar = grey(0.11)
-    static let stackTray = grey(0.105)
+    nonisolated static let stackTrayGrey: CGFloat = 0.105
+    static let stackTray = grey(stackTrayGrey)
     static let cardControl = grey(0.24)
     static let cardOutline = grey(0.271)
     static let smallMeaning = grey(0.60)

@@ -19,15 +19,24 @@ struct DeckKey<Glyph: View>: View {
     }
 }
 
-struct PracticeKey: View {
+struct StudyMark: View {
+    static let side: CGFloat = 44
+    static let inset: CGFloat = 12
+    private static let glyph: CGFloat = 34
+
     var body: some View {
-        DeckKey { QuestionCardGlyph() }
+        QuestionCardGlyph(size: Self.glyph)
+            .foregroundStyle(.ink4)
+            .frame(width: Self.side, height: Self.side)
+            .contentShape(Rectangle())
     }
 }
 
-struct QuestionCardGlyph: View {
+private struct QuestionCardGlyph: View {
+    let size: CGFloat
+
     var body: some View {
-        let unit = DeckKeys.glyph / 36
+        let unit = size / 36
         ZStack {
             RoundedRectangle(cornerRadius: 3.7 * unit, style: .circular)
                 .frame(width: 16 * unit, height: 20.8 * unit)
@@ -39,6 +48,51 @@ struct QuestionCardGlyph: View {
         }
         .compositingGroup()
         .rotationEffect(.degrees(8))
+        .frame(width: size, height: size)
+    }
+}
+
+struct CollectionsGlyph: View {
+    var adds = false
+    var size: CGFloat = 24.7
+    var line: CGFloat = 2.6
+
+    var body: some View {
+        let unit = size / 24
+        FilledIcon(glyph: BookmarkIcon(), lineWidth: line)
+            .overlay {
+                if adds {
+                    Group {
+                        Capsule().frame(width: 8.6 * unit, height: 2.5 * unit)
+                        Capsule().frame(width: 2.5 * unit, height: 8.6 * unit)
+                    }
+                    .offset(y: -2.2 * unit)
+                    .blendMode(.destinationOut)
+                }
+            }
+            .compositingGroup()
+            .frame(width: size, height: size)
+    }
+}
+
+struct WordViewGlyph: View {
+    let cards: Bool
+
+    var body: some View {
+        let unit = DeckKeys.glyph / 36
+        ZStack {
+            if cards {
+                ForEach(0..<4) { i in
+                    RoundedRectangle(cornerRadius: 2 * unit, style: .circular)
+                        .frame(width: 7 * unit, height: 9 * unit)
+                        .offset(x: (i % 2 == 0 ? -4.6 : 4.6) * unit, y: (i < 2 ? -5.6 : 5.6) * unit)
+                }
+            } else {
+                ForEach(0..<3) { i in
+                    Capsule().frame(width: 18 * unit, height: 3 * unit).offset(y: CGFloat(i - 1) * 6.4 * unit)
+                }
+            }
+        }
         .frame(width: DeckKeys.glyph, height: DeckKeys.glyph)
     }
 }

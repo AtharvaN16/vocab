@@ -351,8 +351,7 @@ struct WordDetailView: View {
                         .transition(soft)
                         .modifier(OpeningKeyFades(opening: opening))
                         saveKey {
-                            FilledIcon(glyph: BookmarkIcon(), lineWidth: 2)
-                                .frame(width: 19, height: 19)
+                            CollectionsGlyph(adds: true, size: 20, line: 2)
                                 .foregroundStyle(.ink)
                                 .frame(width: Theme.headerButton, height: Theme.headerButton)
                                 .background(Theme.film(style.keyFilm), in: Circle())
@@ -415,7 +414,7 @@ struct WordDetailView: View {
         return HStack {
             saveKey {
                 PageKey(opening: opening, slot: .list) {
-                    FilledIcon(glyph: BookmarkIcon(), lineWidth: 2.6).frame(width: 24.7, height: 24.7)
+                    CollectionsGlyph(adds: true)
                 } deck: {
                     CardsCrossGlyph(cross: 0)
                 }
@@ -426,7 +425,7 @@ struct WordDetailView: View {
                 PageKey(opening: opening, slot: .study) {
                     AISparkle(size: 28.6, tint: .ink)
                 } deck: {
-                    QuestionCardGlyph()
+                    CollectionsGlyph()
                 }
             }
             .modifier(OpeningKey(opening: opening, slot: .study))

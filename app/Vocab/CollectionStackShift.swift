@@ -8,7 +8,7 @@ struct StackScrollSpot: Equatable {
 
 struct StackSpring {
     private(set) var x: CGFloat
-    private var velocity: CGFloat = 0
+    var velocity: CGFloat = 0
     private(set) var goal: CGFloat
     private var omega: CGFloat = 1
 

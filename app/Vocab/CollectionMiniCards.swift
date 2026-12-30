@@ -104,23 +104,53 @@ struct StackTileFace: View {
 
 struct StackTileTitle: View {
     let tile: StackTile
+    var lift: CGFloat?
+
+    static let space = "stack-title"
+    private static let side: CGFloat = 24
 
     var body: some View {
+        let mark = tile.studies ? StudyMark.side + StudyMark.inset : Self.side
+        ViewThatFits(in: .horizontal) {
+            row.padding(.horizontal, mark)
+            row.padding(.leading, Self.side).padding(.trailing, mark)
+        }
+        .padding(.top, StackMetrics.titleTop)
+    }
+
+    private var row: some View {
         HStack(spacing: 8) {
             StackTileIcon(icon: tile.icon, size: StackMetrics.titleIconSize)
+                .opacity(rest)
             HStack(spacing: 6) {
-                Text(tile.name)
-                    .foregroundStyle(Color.ink)
-                    .lineLimit(1)
+                name
                 Text(tile.count.formatted())
                     .monospacedDigit()
                     .foregroundStyle(Color.ink4)
                     .fixedSize()
+                    .opacity(rest)
             }
             .font(StackMetrics.titleFont)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, StackMetrics.titleTop)
+    }
+
+    private var rest: CGFloat { lift.map { 1 - StackZoom.window(StudyLiftMotion.rowPartsOut, $0) } ?? 1 }
+
+    @ViewBuilder
+    private var name: some View {
+        if let lift {
+            Text(tile.name)
+                .foregroundStyle(Theme.grey(StudyLiftMotion.mix(Theme.inkGrey, Theme.ink3Grey, lift)))
+                .lineLimit(1)
+                .visualEffect { content, proxy in
+                    let title = proxy.bounds(of: .named(Self.space)) ?? .zero
+                    return content.offset(x: (title.midX - proxy.size.width / 2) * lift)
+                }
+        } else {
+            Text(tile.name)
+                .foregroundStyle(Color.ink)
+                .lineLimit(1)
+        }
     }
 }
 
@@ -180,11 +210,13 @@ struct MiniFanView: View {
 
 struct MiniCard: View {
     let mini: StackMini?
+    var width = MiniFan.width
 
     @Environment(\.miniCardWidth) private var cardWidth
 
     var body: some View {
-        let s = MiniFan.width / cardWidth
+        let s = width / cardWidth
+        let k = width / MiniFan.width
         ZStack(alignment: .topLeading) {
             CardSurface()
             Color.white.opacity(MiniFan.lift)
@@ -192,13 +224,13 @@ struct MiniCard: View {
                 CardFace(title: mini.word, definition: mini.meaning, surface: false, favorited: mini.favorite)
             }
         }
-        .frame(width: cardWidth, height: MiniFan.height / s, alignment: .topLeading)
+        .frame(width: cardWidth, height: MiniFan.height * k / s, alignment: .topLeading)
         .scaleEffect(s, anchor: .topLeading)
-        .frame(width: MiniFan.width, height: MiniFan.height, alignment: .topLeading)
+        .frame(width: width, height: MiniFan.height * k, alignment: .topLeading)
         .clipShape(RoundedRectangle(cornerRadius: 28 * s, style: .continuous))
         .compositingGroup()
-        .shadow(color: .black.opacity(0.35), radius: 1, y: 0.5)
-        .shadow(color: .black.opacity(0.5), radius: 7, y: 4)
+        .shadow(color: .black.opacity(0.35), radius: k, y: 0.5 * k)
+        .shadow(color: .black.opacity(0.5), radius: 7 * k, y: 4 * k)
     }
 }
 

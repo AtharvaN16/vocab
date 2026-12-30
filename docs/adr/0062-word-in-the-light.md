@@ -40,7 +40,7 @@ It replaces the top of [0060](0060-cards-go-under-the-word.md) and the bottom fa
 ### The keys
 
 - **✕ and Edit at the top, Save and Ask AI at the bottom left and right.** The bottom keys are 56 pt like the deck's, solid, 20 pt from the sides and at the same height as the deck's keys.
-- **Each key grows out of the deck's key in its place** (`PageKey`, `OpeningKey.Slot`): Save out of the cards key, Ask AI out of the study key. A page opened from Study or from Search has no such keys, so they fade in.
+- **Each key grows out of the deck's key in its place** (`PageKey`, `OpeningKey.Slot`): Save out of the cards key, Ask AI out of the key on the right (Collections since [ADR 0063](0063-word-cards.md)). A page opened from Study or from Search has no such keys, so they fade in.
 - **The bottom keys are away in edit mode, while you type and while a card is being written,** and go into the fog while the voice plays.
 
 ### Opening and closing

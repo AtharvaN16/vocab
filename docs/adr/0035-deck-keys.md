@@ -10,7 +10,7 @@ The deck's bottom row held a counter on the left and a Study pill on the right. 
 
 ## Decisions
 
-- **Cards, shuffle, question card.** The left key shows two cards and opens the word list, the middle key shuffles, the right key opens the Study fan. The cards replaced the iOS stack icon and a dumbbell replaced the word Study, both picked by the user. The dumbbell became a leaning card with a question mark later on 2026-12-24, picked from `docs/explorations/deck-icons.html`; the two cards were kept after eight other list icons (`deck-icons-2.html`).
+- **Cards, shuffle, question card.** Since 2026-12-30 the right key opens Collections, with a bookmark on it, and Study sits in the collection rows ([ADR 0063](0063-word-cards.md)). Before that: the left key shows two cards and opens the word list, the middle key shuffles, the right key opens the Study fan. The cards replaced the iOS stack icon and a dumbbell replaced the word Study, both picked by the user. The dumbbell became a leaning card with a question mark later on 2026-12-24, picked from `docs/explorations/deck-icons.html`; the two cards were kept after eight other list icons (`deck-icons-2.html`).
 - **Shuffle is the largest thing in the row** (128 × 64 pt; the side keys are 56 pt circles) and stays grey like them. Coloured fills were offered and turned down.
 - **The side keys sit on the header keys' column.** `keyEdge` comes from the measured island key, so all four corner keys line up.
 - **Glyphs are drawn at the header's weight.** The cards and the shuffle arrows are shapes on a 36-unit grid, not SF Symbols, so they can morph.
