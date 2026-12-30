@@ -146,9 +146,12 @@ struct PileDusk: View {
     let track: PileTrack
 
     var body: some View {
-        Theme.grey(Theme.tabPageGrey)
-            .opacity(OpeningCurve.smooth(track.lift.value, 0, 0.62))
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        ZStack {
+            Theme.grey(Theme.tabPageGrey)
+            WordLight()
+        }
+        .opacity(OpeningCurve.smooth(track.lift.value, 0, 0.62))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

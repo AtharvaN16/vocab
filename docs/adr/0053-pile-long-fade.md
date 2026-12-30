@@ -1,6 +1,6 @@
 # 0053. Word page: a long fade under the word and at the bottom
 
-- Status: Partly replaced by [0060](0060-cards-go-under-the-word.md) on 2026-12-30: at the top the cards now go under the word. The fade at the bottom, and the way both fades leave for an open card, still hold.
+- Status: Partly replaced by [0060](0060-cards-go-under-the-word.md) on 2026-12-30: at the top the cards now go under the word. The fade at the bottom went the same day, with [0062](0062-word-in-the-light.md). `PilePlan.follow` still holds.
 - Date: 2026-12-28
 - Code: `PileTrack.swift` (`PileEdge`, `PilePlan.follow`), `WordPile.swift` (`PileVeil`, `VeilGrows`, `VeilLeaves`), `EasedFade.stops(of:)`
 - Tests: `WordPileTests` (`aCardThatWasSwipedToGoesBackBelowTheFade`, `theFadesLeaveOnlyWhenNoOtherCardIsUnderTheWord`, `theFadeAtTheBottomLeavesTheLastCardAndTheOpenCardClear`)

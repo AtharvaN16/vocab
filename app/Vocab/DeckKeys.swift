@@ -25,7 +25,7 @@ struct PracticeKey: View {
     }
 }
 
-private struct QuestionCardGlyph: View {
+struct QuestionCardGlyph: View {
     var body: some View {
         let unit = DeckKeys.glyph / 36
         ZStack {

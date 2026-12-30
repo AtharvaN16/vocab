@@ -179,7 +179,7 @@ import Testing
         let opening = PageOpening()
         opening.prepare(from: PageOpening.Origin(card: CGRect(x: 24, y: 174, width: 327, height: 458), titleSize: 40), calm: false, style: .pile)
         opening.settle(PageOpening.Landing(card: CGRect(x: -18, y: 163, width: 327, height: 471), scale: PilePlan.small, lean: -3, holds: holds))
-        opening.settle(word: CGRect(x: 34, y: 120, width: 180, height: 47))
+        opening.settle(head: HeadPose(left: 59, baseline: 160, size: 48))
         return opening
     }
 

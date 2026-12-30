@@ -1014,6 +1014,8 @@ struct DeckView: View {
             card: card,
             leadKey: key == .zero ? .zero : CGPoint(x: window.size.width - key.midX, y: key.midY),
             trailKey: key == .zero ? .zero : CGPoint(x: key.midX, y: key.midY),
+            listKey: study == nil ? CGPoint(x: marks.listKey.midX, y: marks.listKey.midY) : .zero,
+            studyKey: study == nil ? CGPoint(x: marks.study.midX, y: marks.study.midY) : .zero,
             leadsBack: scope != nil,
             titleSize: CardTitle.oneLineSize(for: word.title, width: card.width - 64)
         ), calm: reduceMotion || style == .row || card.isEmpty, style: style)

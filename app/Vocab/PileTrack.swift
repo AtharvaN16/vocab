@@ -11,11 +11,12 @@ nonisolated struct PilePlan: Equatable {
     let texts: [CGFloat]
 
     static let small: CGFloat = 244.0 / 327
-    static let drop: CGFloat = 21
+    static let drop: CGFloat = 14
+    static let keys: CGFloat = 86
     static let top: CGFloat = 4
     static let gap: CGFloat = 22
     static let least: CGFloat = 104
-    static let foot: CGFloat = 44
+    static let foot: CGFloat = 88
     static let leans: [Double] = [-3, 2.5, -2.5, 3, -3.5, 2.5, -2.5]
     static let between: CGFloat = 19
     static let behind: CGFloat = 0.04
@@ -52,44 +53,50 @@ nonisolated struct PilePlan: Equatable {
 }
 
 nonisolated enum PileEdge {
-    static let near: CGFloat = 20
-    static let far: CGFloat = 130
-    static let grown: CGFloat = 110
+    struct Words: Equatable {
+        var gone: CGFloat
+        var clear: CGFloat
+
+        static let rest = Words(gone: -178, clear: -64)
+        static let lifted = Words(gone: -36, clear: -8)
+        static let away: CGFloat = -208
+
+        func below(_ other: Words) -> Words { Words(gone: max(gone, other.gone), clear: max(clear, other.clear)) }
+
+        func share(_ t: CGFloat) -> Words {
+            Words(gone: OpeningCurve.mix(Self.away, gone, t), clear: OpeningCurve.mix(Self.away, clear, t))
+        }
+    }
+
     static let clear: CGFloat = 20
-    static let end: CGFloat = 10
-    static let wordsGone: CGFloat = -26
-    static let wordsClear: CGFloat = 30
     static let inset: CGFloat = 10
+    static let shade: CGFloat = 138
+    static let shadeEnds: CGFloat = 110
 
-    static func soft(near: CGFloat, hidden: CGFloat, lift: CGFloat) -> CGFloat {
-        OpeningCurve.mix(near, far, OpeningCurve.smooth(hidden, 0, grown) * words(lift: lift))
+    static func words(lift: CGFloat, say: CGFloat, rise: CGFloat) -> Words {
+        let line = HeadPlan.line(at: rise) - HeadPlan.height
+        return Words.rest
+            .below(Words(gone: line + 6, clear: line + 50).share(OpeningCurve.smooth(say, 0, 1)))
+            .below(Words.lifted.share(OpeningCurve.smooth(lift, 0, 0.1)))
     }
 
-    static func words(lift: CGFloat, beside: Bool = false) -> CGFloat {
-        1 - (beside ? OpeningCurve.smooth(lift, 0.6, 0.95) : OpeningCurve.smooth(lift, 0, 0.7))
+    static func shade(hidden: CGFloat, lift: CGFloat) -> CGFloat {
+        OpeningCurve.smooth(hidden, 0, shadeEnds) * (1 - OpeningCurve.smooth(lift, 0, 0.7))
     }
 
-    static func words(at y: CGFloat) -> CGFloat { OpeningCurve.smooth(y, wordsGone, wordsClear) }
-
-    static func reaches(_ pose: PilePose, box: CGSize) -> Bool {
+    static func reaches(_ pose: PilePose, box: CGSize, words: Words) -> Bool {
         let lean = abs(pose.lean) * .pi / 180
-        return pose.middle.y - (box.height * cos(lean) + box.width * sin(lean)) * pose.scale / 2 < wordsClear
+        return pose.middle.y - (box.height * cos(lean) + box.width * sin(lean)) * pose.scale / 2 < words.clear
     }
 
-    static func band(on pose: PilePose, box: CGSize) -> (start: UnitPoint, end: UnitPoint) {
+    static func band(on pose: PilePose, box: CGSize, words: Words) -> (start: UnitPoint, end: UnitPoint) {
         let lean = pose.lean * .pi / 180, wide = box.width - 2 * inset, tall = box.height - 2 * inset
         func point(_ y: CGFloat) -> UnitPoint {
             let away = (y - pose.middle.y) / max(0.01, pose.scale)
             return UnitPoint(x: 0.5 + away * sin(lean) / wide, y: 0.5 + away * cos(lean) / tall)
         }
-        return (point(wordsGone), point(wordsClear))
+        return (point(words.gone), point(words.clear))
     }
-
-    static func covers(lift: CGFloat) -> CGFloat { 1 - OpeningCurve.smooth(lift, 0.8, 1) }
-
-    static func bar(under: CGFloat) -> CGFloat { (under * 0.6).rounded() }
-
-    static func foot(under: CGFloat) -> CGFloat { max(near, under + PilePlan.foot - 6) }
 }
 
 nonisolated struct PileMove: Equatable {
@@ -123,6 +130,29 @@ nonisolated struct PilePose: Equatable {
     var shown: CGFloat
 
     static let gone: CGFloat = 0.82
+
+    struct Deal: Equatable {
+        var open: CGFloat
+        var grip: CGFloat
+        var slide: CGFloat
+        var rise: CGFloat
+        var growth: CGFloat
+        var carried: Bool
+
+        static let done = Deal(open: 1, grip: 0, slide: 0, rise: 0, growth: 0, carried: false)
+    }
+
+    static func dealt(_ index: Int, to rest: PilePlan.Rest, _ deal: Deal) -> PilePose {
+        let back = OpeningCurve.arrives(deal.open), left = (1 - deal.open) * (1 - deal.grip)
+        guard deal.carried else {
+            let below = min(108, 24 + 28 * CGFloat(index)) * (1 - back)
+            return PilePose(middle: CGPoint(x: rest.middle.x, y: rest.middle.y + below), scale: PilePlan.small, lean: rest.lean, shown: back)
+        }
+        let scale = OpeningCurve.mix(1, PilePlan.small, deal.open)
+        return PilePose(middle: CGPoint(x: rest.middle.x - deal.slide * left,
+                                        y: rest.middle.y - deal.rise * left - deal.growth * (1 - deal.open) / 2 * (1 - scale)),
+                        scale: scale, lean: rest.lean * Double(deal.open), shown: back)
+    }
 
     static func front(_ index: Int, of plan: PilePlan, lift p: CGFloat, at: CGFloat, chosen: Int, scroll: CGFloat,
                       pull: CGFloat, calm: Bool, left: PileMove = .still) -> PilePose {
@@ -176,6 +206,7 @@ final class PileTrack {
     let lift = Glide(grain: 0.0001)
     let settle = Glide()
     let pull = Glide(grain: 0.2)
+    let voice = Glide()
     let cards: CardTrack
     private(set) var isOpen = false
     private(set) var atTop = true
@@ -188,6 +219,8 @@ final class PileTrack {
     @ObservationIgnored private var examples: [Int: ExampleTrack] = [:]
     @ObservationIgnored var first = CGRect.zero
     @ObservationIgnored var front = CGRect.zero
+    @ObservationIgnored var head: HeadPlan?
+    @ObservationIgnored var headTop: CGFloat?
     @ObservationIgnored private var reach: CGFloat = 0
     @ObservationIgnored private var from: CGFloat?
     @ObservationIgnored private var armed = false
@@ -202,6 +235,7 @@ final class PileTrack {
     static let closing: CGFloat = 0.34
     static let touch: CGFloat = 0.95
     private static let farthest: CGFloat = 560
+    private static let swaps: CGFloat = 0.4
 
     init(cards: CardTrack) { self.cards = cards }
 
@@ -233,9 +267,36 @@ final class PileTrack {
 
     var landing: PageOpening.Landing? {
         guard !first.isEmpty else { return nil }
-        guard !isOpen else { return PageOpening.Landing(card: front) }
+        guard !isOpen else { return PageOpening.Landing(card: front, head: headPose) }
         return PageOpening.Landing(card: first.offsetBy(dx: 0, dy: -min(scroll.value, Self.farthest)), scale: PilePlan.small,
-                                   lean: PilePlan.leans[0], holds: scroll.value < 0.5)
+                                   lean: PilePlan.leans[0], holds: scroll.value < 0.5, head: headPose)
+    }
+
+    var headPose: HeadPose? {
+        guard let head, let headTop else { return nil }
+        var pose = head.pose(rise: rise(calm: false), over: over)
+        pose.baseline += headTop
+        return pose
+    }
+
+    var over: CGFloat { max(0, -scroll.value) }
+
+    func rise(calm: Bool) -> CGFloat {
+        guard calm else { return HeadPlan.rise(scroll: scroll.value, lift: lift.value) }
+        return lift.value < Self.swaps ? HeadPlan.rise(scroll: scroll.value, lift: 0) : 0
+    }
+
+    func headShown(calm: Bool) -> CGFloat {
+        guard calm, lift.value > 0, scroll.value > 0 else { return 1 }
+        return min(1, abs(lift.value / Self.swaps - 1))
+    }
+
+    var words: PileEdge.Words {
+        PileEdge.words(lift: lift.value, say: voice.value, rise: HeadPlan.rise(scroll: scroll.value, lift: lift.value))
+    }
+
+    func say(_ on: Bool, calm: Bool) {
+        if calm { voice.jump(to: on ? 1 : 0) } else { voice.go(to: on ? 1 : 0, response: on ? 0.3 : 0.35) }
     }
 
     func note(_ height: CGFloat, of index: Int) {

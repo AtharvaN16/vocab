@@ -1,6 +1,6 @@
 # 0060. Word page: the cards go under the word
 
-- Status: Accepted, the feel on the phone is not judged yet
+- Status: Partly replaced by [0062](0062-word-in-the-light.md) on the same day: the cards stay solid up to the edge of the screen, and `TopVeil` is gone. The text that is painted over, the level band and the paint 10 pt inside the card still hold, with new distances.
 - Date: 2026-12-30
 - Code: `PileTrack.swift` (`PileEdge.words`, `band`, `reaches`, `PileTrack.smallPose`, `frontPose`), `WordPile.swift` (`WordsGo`, `SmallWordsGo`, `FrontWordsGo`, `TopVeil`), `EasedFade.smooth`
 - Tests: `WordPileTests` (`theTextOfACardGoesBeforeTheCardReachesTheWord`, `atRestNoTextIsFadedAndNoOpenCardIsCovered`, `aCardHasAllItsTextBackBeforeItIsOpen`, `theTextOfTheCardBesideStaysAwayUntilTheCardIsAtTheEdge`, `aTappedCardStartsWhereTheSmallCardIs`)

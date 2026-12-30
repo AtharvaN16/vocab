@@ -67,3 +67,4 @@ Add or extend a record in the same commit as the code it explains.
 | 0059 | [Back Tap: search a word from any app](0059-back-tap-search.md) | 8 |
 | 0060 | [Word page: the cards go under the word](0060-cards-go-under-the-word.md) | 7 |
 | 0061 | [Pull to save: the row takes the card](0061-card-pull-landing.md) | 15 |
+| 0062 | [Word page: the word stands in a grey light and goes into the header](0062-word-in-the-light.md) | 23 |

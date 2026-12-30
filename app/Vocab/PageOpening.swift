@@ -8,8 +8,19 @@ final class PageOpening {
         var card: CGRect = .zero
         var leadKey: CGPoint = .zero
         var trailKey: CGPoint = .zero
+        var listKey: CGPoint = .zero
+        var studyKey: CGPoint = .zero
         var leadsBack = false
         var titleSize: CGFloat?
+
+        func key(_ slot: OpeningKey.Slot) -> CGPoint {
+            switch slot {
+            case .lead: leadKey
+            case .trail: trailKey
+            case .list: listKey
+            case .study: studyKey
+            }
+        }
     }
 
     struct Landing: Equatable {
@@ -17,6 +28,7 @@ final class PageOpening {
         var scale: CGFloat = 1
         var lean: Double = 0
         var holds = false
+        var head: HeadPose?
     }
 
     private(set) var stage = Stage.deck
@@ -27,10 +39,12 @@ final class PageOpening {
     private(set) var calm = false
     private(set) var flies = false
     private(set) var stays = false
+    private(set) var late = false
     private(set) var origin = Origin()
     private(set) var style = WordPageStyle.tabs
     private(set) var card: CGRect = .zero
     private(set) var word: CGRect = .zero
+    private(set) var head: HeadPose?
     private(set) var scale: CGFloat = 1
     private(set) var lean: Double = 0
 
@@ -61,6 +75,7 @@ final class PageOpening {
     static let hint: CGFloat = 0.15
     static let landing: CGFloat = 0.005
     static let earlyLanding: CGFloat = 0.03
+    static let deckInset: CGFloat = 32
     static let opening = Animation.interpolatingSpring(duration: 0.3, bounce: 0, initialVelocity: 12)
     static let closing = Animation.interpolatingSpring(duration: 0.28, bounce: 0, initialVelocity: 12)
     static let fade = Animation.strongEaseOut(0.16)
@@ -68,6 +83,7 @@ final class PageOpening {
     var slide: CGFloat { card.isEmpty ? 0 : card.midX - origin.card.midX }
     var rise: CGFloat { card.isEmpty ? 0 : card.minY - origin.card.minY }
     var growth: CGFloat { card.isEmpty ? 0 : card.height - origin.card.height }
+    private var knowsWord: Bool { style == .pile ? head != nil : !word.isEmpty }
     var inFlight: Bool { stage != .page && !calm }
     var deckCardGone: Bool { !calm && (stage == .flying || stage == .page) }
     var leaving: Bool { stage == .flying && target == 0 }
@@ -81,12 +97,14 @@ final class PageOpening {
         self.calm = calm
         card = .zero
         word = .zero
+        head = nil
         scale = 1
         lean = 0
         landing = nil
         sameText = nil
         holds = false
         stays = false
+        late = false
         still {
             open = 0
             grip = 0
@@ -111,11 +129,26 @@ final class PageOpening {
         if scale != rest.scale { scale = rest.scale }
         if lean != rest.lean { lean = rest.lean }
         holds = rest.holds
+        if let head = rest.head { settle(head: head) }
+    }
+
+    func settle(head rest: HeadPose) {
+        if stage != .flying, rest != head { head = rest }
+    }
+
+    func wordPose(open: CGFloat, grip: CGFloat) -> HeadPose? {
+        guard let head, let size = origin.titleSize else { return nil }
+        let lead = OpeningCurve.lead(open), top = origin.card.minY + Self.deckInset + HeadPlan.ascent(at: size)
+        var pose = HeadPose.mix(HeadPose(left: origin.card.minX + Self.deckInset, baseline: top, size: size), head, lead)
+        pose.baseline += grip * rise * (1 - lead)
+        return pose
     }
 
     private func settleText() {
         let same = flies && holds && sameText?() == true
         if stays != same { stays = same }
+        let after = style == .pile && !holds
+        if late != after { late = after }
     }
 
     func settle(word rest: CGRect) {
@@ -127,10 +160,10 @@ final class PageOpening {
         self.sameText = sameText
         let token = run
         flies = wordFits && origin.titleSize != nil
-        for _ in 0..<12 where card.isEmpty || (flies && word.isEmpty) { await DisplayFrames.wait(1) }
+        for _ in 0..<12 where card.isEmpty || (flies && !knowsWord) { await DisplayFrames.wait(1) }
         guard token == run, stage == .waiting else { return }
         if card.isEmpty { calm = true }
-        if word.isEmpty { flies = false }
+        if !knowsWord { flies = false }
         settleText()
         still { stage = .flying }
         CATransaction.flush()
@@ -571,13 +604,16 @@ struct OpeningKeyFades: ViewModifier {
 }
 
 struct OpeningKey: ViewModifier {
+    enum Slot { case lead, trail, list, study }
+
     let opening: PageOpening?
-    let trailing: Bool
+    let slot: Slot
     @State private var rest: CGPoint = .zero
 
     func body(content: Content) -> some View {
         content
-            .modifier(KeyPose(open: opening.map { $0.calm ? 1 : $0.open } ?? 1, from: from))
+            .modifier(KeyPose(open: opening.map { $0.calm ? 1 : $0.open } ?? 1, from: from,
+                              size: slot == .lead || slot == .trail ? Theme.headerKey / Theme.headerButton : 1))
             .onGeometryChange(for: CGPoint.self) { g in
                 let r = g.frame(in: .global)
                 return CGPoint(x: r.midX, y: r.midY)
@@ -586,13 +622,14 @@ struct OpeningKey: ViewModifier {
 
     private var from: CGSize {
         guard let opening, rest != .zero else { return .zero }
-        let key = trailing ? opening.origin.trailKey : opening.origin.leadKey
+        let key = opening.origin.key(slot)
         return key == .zero ? .zero : CGSize(width: key.x - rest.x, height: key.y - rest.y)
     }
 
     private struct KeyPose: ViewModifier, Animatable {
         var open: CGFloat
         let from: CGSize
+        let size: CGFloat
 
         nonisolated var animatableData: CGFloat {
             get { open }
@@ -601,7 +638,7 @@ struct OpeningKey: ViewModifier {
 
         func body(content: Content) -> some View {
             content
-                .scaleEffect(OpeningCurve.mix(Theme.headerKey / Theme.headerButton, 1, open))
+                .scaleEffect(OpeningCurve.mix(size, 1, open))
                 .offset(x: from.width * (1 - open), y: from.height * (1 - open))
         }
     }
@@ -652,6 +689,44 @@ struct OpeningGlyph<Page: View, Deck: View>: View {
                         .opacity(1 - OpeningCurve.smooth(open, 0, 0.5))
                 }
             }
+        }
+    }
+}
+
+struct PageKey<Page: View, Deck: View>: View {
+    let opening: PageOpening?
+    let slot: OpeningKey.Slot
+    @ViewBuilder let page: Page
+    @ViewBuilder let deck: Deck
+
+    var body: some View {
+        let swaps = opening?.calm == false && opening?.origin.key(slot) != .zero
+        Swap(open: swaps ? opening?.open ?? 1 : 1, swaps: swaps, page: page, deck: deck)
+            .frame(width: DeckKeys.side, height: DeckKeys.side)
+            .contentShape(Circle())
+            .modifier(OpeningKeyFades(opening: swaps ? nil : opening))
+    }
+
+    private struct Swap: View, Animatable {
+        var open: CGFloat
+        let swaps: Bool
+        let page: Page
+        let deck: Deck
+
+        nonisolated var animatableData: CGFloat {
+            get { open }
+            set { open = newValue }
+        }
+
+        var body: some View {
+            ZStack {
+                Circle()
+                    .fill(Theme.grey(OpeningCurve.mix(Theme.controlGrey, Theme.tileGrey, open)))
+                    .shadow(color: .black.opacity(0.28 * open), radius: 7, y: 3)
+                page.opacity(OpeningCurve.smooth(open, 0.4, 0.95))
+                if swaps { deck.compositingGroup().opacity(1 - OpeningCurve.smooth(open, 0, 0.45)) }
+            }
+            .foregroundStyle(.ink)
         }
     }
 }
@@ -712,7 +787,7 @@ struct OpeningPlate: View {
 
         var body: some View {
             opening.track(open: open, grip: grip)
-            let out = stays ? 1 : OpeningCurve.leaves(open), away = open + grip * (1 - open)
+            let out = stays ? 1 : opening.late ? 1 - OpeningCurve.smooth(open, 0.02, 0.1) : OpeningCurve.leaves(open), away = open + grip * (1 - open)
             let middle = UnitPoint(x: 0.5, y: (deck.height + growth * open) / 2 / max(1, deck.height))
             return ZStack(alignment: .topLeading) {
                 surface
@@ -757,13 +832,50 @@ struct OpeningWord: View {
     let opening: PageOpening
     let text: String
     let size: CGFloat
+    let plan: HeadPlan
 
     var body: some View {
-        if opening.inFlight, opening.flies, let from = opening.origin.titleSize {
+        if opening.inFlight, opening.flies, opening.style == .pile {
+            HeadFlight(open: opening.open, grip: opening.grip, opening: opening, text: text, plan: plan)
+                .modifier(PulledBy(pull: opening.pull))
+                .modifier(OpeningLayer())
+        } else if opening.inFlight, opening.flies, let from = opening.origin.titleSize {
             Flight(open: opening.open, grip: opening.grip, text: text, from: from, to: size, deck: opening.origin.card,
                    rest: opening.word, rise: opening.rise)
                 .modifier(PulledBy(pull: opening.pull))
                 .modifier(OpeningLayer())
+        }
+    }
+
+    private struct HeadFlight: View, Animatable {
+        var open: CGFloat
+        var grip: CGFloat
+        let opening: PageOpening
+        let text: String
+        let plan: HeadPlan
+
+        nonisolated var animatableData: AnimatablePair<CGFloat, CGFloat> {
+            get { AnimatablePair(open, grip) }
+            set { open = newValue.first; grip = newValue.second }
+        }
+
+        var body: some View {
+            let deck = opening.origin.card, lead = OpeningCurve.lead(open), top = opening.rise * (open + grip * (1 - open))
+            var pose = opening.wordPose(open: open, grip: grip) ?? plan.pose(rise: 0)
+            pose.left -= deck.minX
+            pose.baseline -= deck.minY + top
+            return ZStack(alignment: .topLeading) {
+                HeadText(text: text, plan: plan)
+                    .foregroundStyle(Color.primary.mix(with: .ink, by: Double(lead)))
+                    .modifier(HeadPlaced(pose: pose, plan: plan))
+                HeadSpeaker(plan: plan)
+                    .modifier(SpeakerZoomed(size: pose.size, plan: plan))
+                    .modifier(SpeakerPlaced(pose: pose, plan: plan))
+                    .opacity(OpeningCurve.smooth(lead, 0.55, 1))
+            }
+            .frame(width: deck.width, height: deck.height, alignment: .topLeading)
+            .modifier(OpeningLean(open: open))
+            .offset(x: deck.minX, y: deck.minY + top)
         }
     }
 

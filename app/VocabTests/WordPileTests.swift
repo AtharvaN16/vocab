@@ -3,7 +3,7 @@ import Testing
 @testable import Vocab
 
 @MainActor struct WordPileTests {
-    private let plan = PilePlan(page: CGSize(width: 375, height: 558), box: CGSize(width: 327, height: 470), texts: [137, 200, 113, 160, 160, 260])
+    private let plan = PilePlan(page: CGSize(width: 375, height: 570), box: CGSize(width: 327, height: 470), texts: [137, 200, 113, 160, 160, 260])
 
     @Test func eachCardShowsItsTextAndThenTheNextOneLiesOnIt() {
         let tops = plan.texts.indices.map { plan.rest($0).middle.y - 470 * PilePlan.small / 2 }
@@ -29,7 +29,7 @@ import Testing
 
     @Test func theLastCardCanBeScrolledFree() {
         let last = plan.rest(5).middle.y + 470 * PilePlan.small / 2 - plan.reach
-        #expect(abs(last - (558 - PilePlan.foot)) < 0.01)
+        #expect(abs(last - (plan.page.height - PilePlan.foot)) < 0.01)
         #expect(PilePlan(page: plan.page, box: plan.box, texts: [100]).reach == 0)
     }
 
@@ -152,43 +152,50 @@ import Testing
         }
     }
 
-    @Test func theTextOfACardGoesBeforeTheCardReachesTheWord() {
+    @Test func theTextOfACardFadesInOneLevelBandAlsoOnALeaningCard() {
         let track = PileTrack(cards: CardTrack())
         track.cards.fit(count: 6, pages: 0)
         track.fit(plan.reach)
         for i in plan.texts.indices {
             for scroll in stride(from: CGFloat(0), through: plan.reach, by: 37) {
                 track.scroll.jump(to: scroll)
-                let pose = track.smallPose(i, on: plan, calm: false), band = PileEdge.band(on: pose, box: plan.box)
+                let pose = track.smallPose(i, on: plan, calm: false), words = track.words
+                let band = PileEdge.band(on: pose, box: plan.box, words: words)
                 func page(_ p: UnitPoint) -> CGPoint {
                     let x = (p.x - 0.5) * (plan.box.width - 2 * PileEdge.inset), y = (p.y - 0.5) * (plan.box.height - 2 * PileEdge.inset)
                     let a = pose.lean * .pi / 180
                     return CGPoint(x: pose.middle.x + pose.scale * (x * cos(a) - y * sin(a)), y: pose.middle.y + pose.scale * (x * sin(a) + y * cos(a)))
                 }
-                #expect(abs(page(band.start).y - PileEdge.wordsGone) < 0.01 && abs(page(band.end).y - PileEdge.wordsClear) < 0.01)
+                #expect(words == .rest)
+                #expect(abs(page(band.start).y - words.gone) < 0.01 && abs(page(band.end).y - words.clear) < 0.01)
                 #expect(abs(page(band.start).x - page(band.end).x) < 0.01)
             }
         }
     }
 
-    @Test func atRestNoTextIsFadedAndNoOpenCardIsCovered() {
-        #expect(PileEdge.words(at: PilePlan.top + WordCards.notePad * PilePlan.small) > 0.98)
-        #expect(PileEdge.end <= PilePlan.drop)
-        #expect(PileEdge.reaches(PilePose(middle: plan.rest(0).middle, scale: PilePlan.small, lean: -3, shown: 1), box: plan.box))
-        #expect(!PileEdge.reaches(PilePose(middle: plan.rest(1).middle, scale: PilePlan.small, lean: 2.5, shown: 1), box: plan.box))
-    }
-
-    @Test func aCardHasAllItsTextBackBeforeItIsOpen() {
-        #expect(PileEdge.words(lift: 0) == 1 && PileEdge.words(lift: 1 - PileTrack.hint) == 0)
-        #expect(PileEdge.words(lift: 0, beside: true) == 1 && PileEdge.words(lift: 1, beside: true) == 0)
-    }
-
-    @Test func theTextOfTheCardBesideStaysAwayUntilTheCardIsAtTheEdge() {
-        for lift in stride(from: CGFloat(0.01), through: 1, by: 0.01) where PileEdge.words(lift: lift, beside: true) < 0.95 {
-            let card = PilePose.front(1, of: plan, lift: lift, at: 2, chosen: 2, scroll: 200, pull: 0, calm: false)
-            let textEnds = card.middle.x + (WordCards.sideLead + WordCards.readingWidth - plan.box.width / 2) * card.scale
-            #expect(textEnds < 20)
+    @Test func atRestNoTextIsFaded() {
+        for i in plan.texts.indices {
+            let rest = plan.rest(i)
+            #expect(!PileEdge.reaches(PilePose(middle: rest.middle, scale: PilePlan.small, lean: rest.lean, shown: 1), box: plan.box, words: .rest))
         }
+    }
+
+    @Test func noTextIsUnderThePronunciationWhileItShows() {
+        for rise in stride(from: CGFloat(0), through: 1, by: 0.1) {
+            let words = PileEdge.words(lift: 0, say: 1, rise: rise)
+            #expect(words.gone >= HeadPlan.line(at: rise) - HeadPlan.height + 6)
+        }
+        #expect(PileEdge.words(lift: 0, say: 0, rise: 0) == .rest && PileEdge.words(lift: 0, say: 0, rise: 1) == .rest)
+    }
+
+    @Test func noTextIsUnderTheLargeWordWhileACardOpensAndTheOpenCardKeepsItsText() {
+        let feet = HeadPlan.base + 0.2 * HeadPlan.size - HeadPlan.height
+        for lift in stride(from: CGFloat(0.1), through: 1, by: 0.05) {
+            let words = PileEdge.words(lift: lift, say: 0, rise: 0)
+            #expect(words == .lifted && words.gone > feet)
+        }
+        let open = PilePose(middle: plan.open, scale: 1, lean: 0, shown: 1)
+        #expect(!PileEdge.reaches(open, box: plan.box, words: .lifted))
     }
 
     @Test func aTappedCardStartsWhereTheSmallCardIs() {
@@ -203,26 +210,15 @@ import Testing
         #expect(abs(small.scale - front.scale) < 0.001 && abs(small.lean - front.lean) < 0.001)
     }
 
-    @Test func theFadesLeaveOnlyWhenNoOtherCardIsUnderTheWord() {
-        #expect(PileEdge.covers(lift: 0) == 1 && PileEdge.covers(lift: 1) == 0)
-        for lift in stride(from: CGFloat(0), through: 1, by: 0.01) where PileEdge.covers(lift: lift) < 1 {
-            #expect(PileMove.aside(0, from: 2, lift: lift, lean: 3).gone > 0.999)
-            for (index, side) in [(1, CGFloat(-1)), (3, 1)] {
-                let card = PilePose.front(index, of: plan, lift: lift, at: 2, chosen: 2, scroll: 0, pull: 0, calm: false)
-                let inner = card.middle.x - side * plan.box.width * card.scale / 2
-                #expect((side < 0 ? inner : plan.page.width - inner) < WordCards.margin + 8)
-            }
-        }
-        #expect(PileEdge.covers(lift: 1 - PileTrack.hint) > 0.8)
+    @Test func theShadeAtTheBottomIsGoneAtTheEndOfTheListAndForAnOpenCard() {
+        #expect(PileEdge.shade(hidden: plan.reach, lift: 0) == 1)
+        #expect(PileEdge.shade(hidden: 0, lift: 0) == 0 && PileEdge.shade(hidden: plan.reach, lift: 1) == 0)
     }
 
-    @Test(arguments: [CGFloat(0), 34]) func theFadeAtTheBottomLeavesTheLastCardAndTheOpenCardClear(under: CGFloat) {
-        let bar = PileEdge.bar(under: under), near = PileEdge.foot(under: under) - bar, last = plan.rest(5), half = plan.box.width * PilePlan.small / 2
+    @Test func theLastCardAndTheOpenCardEndAboveTheKeys() {
+        let keys = plan.page.height - 12 - DeckKeys.side, last = plan.rest(5), half = plan.box.width * PilePlan.small / 2
         let edge = last.middle.y + 470 * PilePlan.small / 2 - plan.reach + half * sin(abs(last.lean) * .pi / 180)
-        let bottom = plan.page.height + under - bar
-        #expect(bottom - PileEdge.soft(near: near, hidden: 0, lift: 0) >= edge - 2)
-        #expect(bottom - PileEdge.soft(near: near, hidden: 400, lift: 1) >= plan.open.y + plan.box.height / 2)
-        #expect(PileEdge.soft(near: near, hidden: 400, lift: 0) == PileEdge.far)
+        #expect(edge < keys - 10 && plan.open.y + plan.box.height / 2 < keys - 10)
     }
 
     @Test func aPulledCardGoesBackAndAShortPullDoesNot() {

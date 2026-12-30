@@ -91,8 +91,8 @@ enum Theme {
     static let headerButton: CGFloat = 44
     static let headerKey: CGFloat = 48
     static let wordFont = Font.system(size: 44, weight: titleWeight)
-    static let cardWordSize: CGFloat = 40
-    static let wordTracking: CGFloat = -1.1
+    nonisolated static let cardWordSize: CGFloat = 40
+    nonisolated static let wordTracking: CGFloat = -1.1
     static let cardWordMinScale: CGFloat = 32.0 / 40.0
     static let cardDefinitionSize: CGFloat = 30
     nonisolated static let definitionTracking: CGFloat = -0.3
