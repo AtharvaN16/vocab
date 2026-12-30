@@ -18,7 +18,7 @@ nonisolated struct WordDetails: Codable, Hashable {
 }
 
 extension WordDetails {
-    static func isTerm(_ text: String) -> Bool { text.contains(where: \.isLetter) }
+    nonisolated static func isTerm(_ text: String) -> Bool { text.contains(where: \.isLetter) }
 
     mutating func dropNonTerms() -> Bool {
         let before = (synonyms, antonyms, family)
@@ -182,7 +182,7 @@ extension Wiktionary {
     }
 }
 
-struct WikitextEntry {
+nonisolated struct WikitextEntry {
     let sections: [(heading: String, body: String)]
     let full: String
     let language: Language

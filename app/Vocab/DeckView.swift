@@ -482,6 +482,7 @@ struct DeckView: View {
                   open: zoomIntoDeck,
                   close: { if stack.settledOnStack || stack.settlingToStack { zoomIntoDeck(StackLead(scope)) } },
                   deleted: collectionsDeleted,
+                  described: { Task { await backfillDetails() } },
                   pinch: StackPinch(enabled: !stack.editing, began: { _ in stackPinchBegan() },
                                     changed: stack.change, ended: stackPinchEnded)) {
             if words.isEmpty { emptyFace } else { face(words[i], flipped: flipped) }

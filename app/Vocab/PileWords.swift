@@ -136,10 +136,17 @@ struct RootsPlace: ViewModifier {
 struct MeaningRoom<Content: View>: View {
     let text: String
     let examples: [WordDetailView.Example]
+    let translated: Bool
     @ViewBuilder let content: (Bool) -> Content
     @Environment(\.cardRoom) private var room
+    @Environment(\.cardColumn) private var column
 
-    var body: some View { content(room > 0 && !MeaningFit.fits(text, with: examples, in: room)) }
+    var body: some View {
+        let column = translated ? WordCards.readingWidth : column
+        let small = room > 0 && !MeaningFit.fits(text, with: examples, in: room, column: column)
+        content(small)
+            .frame(maxWidth: small ? WordCards.readingWidth : column, alignment: .leading)
+    }
 }
 
 @MainActor enum MeaningFit {
@@ -149,9 +156,39 @@ struct MeaningRoom<Content: View>: View {
     private static let plain = UIFont.systemFont(ofSize: 18, weight: .medium)
     private static let latin = UIFont.systemFont(ofSize: 17)
 
-    static func fits(_ text: String, with examples: [WordDetailView.Example], in room: CGFloat) -> Bool {
+    static func column(of card: CGFloat) -> CGFloat {
+        (card - CardTitle.sides) * Theme.sheetMeaningSize / Theme.cardDefinitionSize
+    }
+
+    static func gap(from size: CGFloat) -> CGFloat {
+        let deck = UIFont.systemFont(ofSize: size, weight: .semibold).lineHeight
+        return (meaning.lineHeight + Theme.sheetMeaningSpacing) * size / Theme.sheetMeaningSize - deck
+    }
+
+    static func sameLines(_ text: String, titled title: String, on card: CGFloat) -> Bool {
+        let room = card - CardTitle.sides, text = text.capitalizedFirst
+        let size = CardTitle.definitionSize(beside: CardTitle.scale(for: title, width: room))
+        return breaks(text, size, in: room) == breaks(text, Theme.sheetMeaningSize, in: column(of: card))
+    }
+
+    private static func breaks(_ text: String, _ size: CGFloat, in width: CGFloat) -> [Int] {
+        let typed = CTTypesetterCreateWithAttributedString(NSAttributedString(string: text, attributes: [
+            .font: UIFont.systemFont(ofSize: size, weight: .semibold), .kern: Theme.definitionTracking
+        ]))
+        let end = (text as NSString).length
+        var out: [Int] = [], from = 0
+        while from < end {
+            let count = CTTypesetterSuggestLineBreak(typed, from, Double(width))
+            guard count > 0 else { break }
+            from += count
+            out.append(from)
+        }
+        return out
+    }
+
+    static func fits(_ text: String, with examples: [WordDetailView.Example], in room: CGFloat, column: CGFloat = WordCards.readingWidth) -> Bool {
         let foot = examples.map(height).max() ?? 0
-        let top = WordCards.notePad + CardPose.label + CardPose.titleGap + tall(text.capitalizedFirst, meaning, spacing: Theme.sheetMeaningSpacing)
+        let top = WordCards.notePad + CardPose.label + CardPose.titleGap + tall(text.capitalizedFirst, meaning, in: column, spacing: Theme.sheetMeaningSpacing)
         return top + RollLayout.gap + max(leastFoot, foot) + WordCards.notePad <= room
     }
 
@@ -161,10 +198,10 @@ struct MeaningRoom<Content: View>: View {
             + (example.lines?.english.map { 10 + tall($0, plain) } ?? 0)
     }
 
-    private static func tall(_ text: String, _ font: UIFont, spacing: CGFloat = 0) -> CGFloat {
+    private static func tall(_ text: String, _ font: UIFont, in width: CGFloat = WordCards.readingWidth, spacing: CGFloat = 0) -> CGFloat {
         let style = NSMutableParagraphStyle()
         style.lineSpacing = spacing
-        return ceil((text as NSString).boundingRect(with: CGSize(width: WordCards.readingWidth, height: .greatestFiniteMagnitude),
+        return ceil((text as NSString).boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
                                                     options: [.usesLineFragmentOrigin, .usesFontLeading],
                                                     attributes: [.font: font, .kern: Theme.definitionTracking, .paragraphStyle: style],
                                                     context: nil).height)

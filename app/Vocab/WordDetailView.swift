@@ -174,7 +174,7 @@ struct WordDetailView: View {
         }
         .modifier(OpeningPage(opening: opening))
         .modifier(OpeningTicks(opening: opening))
-        .task { await opening?.takeOff(wordFits: titleFit.fits) }
+        .task { await opening?.takeOff(wordFits: titleFit.fits) { deckTextMatches } }
         .sensoryFeedback(.selection, trigger: currentID) { _, _ in !editing && !usesSheet }
         .sensoryFeedback(.impact(weight: .light), trigger: removeCount)
         .onChange(of: saved.map(\.persistentModelID), initial: true) {
@@ -2561,7 +2561,7 @@ struct WordDetailView: View {
                     let count = pages.count > 1 ? "\(i + 1) of \(pages.count)" : nil
                     let title = [name, count].compactMap(\.self).joined(separator: " ")
                     out.append(WordCard(id: chunk.id + "\(i)", title: title, mark: .definitions,
-                                        pages: [titled(page, PileTitle(text: name, mark: .definitions, count: count))],
+                                        pages: [titled(page, PileTitle(text: name, mark: .definitions, count: count), lent: i == 0)],
                                         spoken: "\(title). \(defs[safe: i] ?? "None yet")"))
                 }
             case .related(let words, let kind):
@@ -2581,11 +2581,21 @@ struct WordDetailView: View {
         return out
     }
 
-    private func titled(_ page: WordCard.Page, _ title: PileTitle) -> WordCard.Page {
+    private var deckTextMatches: Bool {
+        let card = pile.first.size, all = chunks
+        guard !translated, writer.pose == nil, !light.open.contains(.definitions), card.width > 0,
+              let text = word.primaryDefinition, case .definitions(let shown)? = all.first?.kind, shown.first == text else { return false }
+        var examples: [Example] = []
+        for case .usage(let list, _) in all.map(\.kind) { examples = list.filter { ($0.index ?? 0) == 0 } }
+        return MeaningFit.fits(text, with: examples, in: card.height, column: MeaningFit.column(of: card.width))
+            && MeaningFit.sameLines(text, titled: word.title, on: card.width)
+    }
+
+    private func titled(_ page: WordCard.Page, _ title: PileTitle, lent: Bool = false) -> WordCard.Page {
         var page = page
         page.top = AnyView(VStack(alignment: .leading, spacing: CardPose.titleGap) {
             title
-            page.top
+            page.top.modifier(TextLent(opening: lent ? opening : nil))
         })
         page.padTop = WordCards.notePad
         return page
@@ -2678,7 +2688,7 @@ struct WordDetailView: View {
     }
 
     private func sheetMeaning(_ text: String, with examples: [Example]) -> some View {
-        MeaningRoom(text: text, examples: examples) { small in
+        MeaningRoom(text: text, examples: examples, translated: translated) { small in
             let font = small ? Theme.sheetOriginFont : Theme.sheetMeaningFont
             Group {
                 if translated {
@@ -2693,7 +2703,6 @@ struct WordDetailView: View {
             }
             .lineSpacing(small ? Theme.sheetOriginSpacing : Theme.sheetMeaningSpacing)
         }
-        .frame(maxWidth: WordCards.readingWidth, alignment: .leading)
         .padding(.trailing, WordCards.textTrail)
     }
 

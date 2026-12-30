@@ -109,7 +109,8 @@ final class StackEditShift {
     private func sit(edit: Bool, tiles: [StackLead], calm: Bool) -> StackEditSeat {
         let spot = slots.scroll
         let pitch = StackMetrics.browseHeight + StackMetrics.tileGap
-        let longest = StackMetrics.listTop + CGFloat(tiles.count) * pitch - StackMetrics.tileGap + StackMetrics.listBottom - spot.visible
+        let listTop = StackMetrics.listTop + slots.lead
+        let longest = listTop + CGFloat(tiles.count) * pitch - StackMetrics.tileGap + StackMetrics.listBottom - spot.visible
         browseAt = min(max(0, edit ? spot.offset : browseAt), max(0, longest))
         travel = StackSpring(at: edit ? 0 : 1)
         swap = travel
@@ -120,7 +121,7 @@ final class StackEditShift {
         next.reach = slots.page.height
         next.calm = calm
         for (i, lead) in tiles.enumerated() {
-            let top = StackMetrics.listTop + CGFloat(i) * pitch - browseAt
+            let top = listTop + CGFloat(i) * pitch - browseAt
             if top + StackMetrics.browseHeight < -StackEditMove.rise || top - StackEditMove.rise > slots.page.height { next.unseen.insert(lead) }
         }
         return next

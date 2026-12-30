@@ -17,7 +17,7 @@ nonisolated struct PilePlan: Equatable {
     static let least: CGFloat = 104
     static let foot: CGFloat = 44
     static let leans: [Double] = [-3, 2.5, -2.5, 3, -3.5, 2.5, -2.5]
-    static let between: CGFloat = 12
+    static let between: CGFloat = 19
     static let behind: CGFloat = 0.04
 
     private var face: CGSize { CGSize(width: box.width * Self.small, height: box.height * Self.small) }
@@ -235,7 +235,7 @@ final class PileTrack {
         guard !first.isEmpty else { return nil }
         guard !isOpen else { return PageOpening.Landing(card: front) }
         return PageOpening.Landing(card: first.offsetBy(dx: 0, dy: -min(scroll.value, Self.farthest)), scale: PilePlan.small,
-                                   lean: PilePlan.leans[0])
+                                   lean: PilePlan.leans[0], holds: scroll.value < 0.5)
     }
 
     func note(_ height: CGFloat, of index: Int) {
