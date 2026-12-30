@@ -26,6 +26,7 @@ struct VocabApp: App {
             }
         }
         .background { if TouchSpots.enabled { TouchSpotsHost().allowsHitTesting(false) } }
+        .task { await QuickSearchDemo.runFromArguments() }
         #else
         DeckView()
         #endif

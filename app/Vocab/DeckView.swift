@@ -171,6 +171,12 @@ struct DeckView: View {
     }
 
     var body: some View {
+        page
+            .modifier(ArrivalHost(open: arrive))
+            .pageOverlayHost()
+    }
+
+    @ViewBuilder private var page: some View {
         let words = self.words
         let i = min(index, max(words.count - 1, 0))
         AskStage(motion: AskMotion(progress: { askProgress }, lift: { askParkDistance + offset.height }), open: askOpen,
@@ -297,7 +303,14 @@ struct DeckView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { commitDeletes(now: true) } else { Task { await MeaningSorter.sweep(context) } }
         }
-        .pageOverlayHost()
+    }
+
+    private func arrive(_ pick: SearchPick) {
+        dismissKeyboard()
+        if detailWord != nil { pageLanded() }
+        if askOpen { closeAsk() }
+        showCollections = false
+        searchPick = pick
     }
 
     private func deck(words: [Word], i: Int) -> some View {
