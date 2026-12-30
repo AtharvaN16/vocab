@@ -264,8 +264,7 @@ private func described(_ range: Range<Int>) -> [DescribedWord] {
         let at = grid.cards[3].pose
         grid.pull()
         #expect(grid.cards[3].pose.x == at.x + 72)
-        try await Task.sleep(for: .seconds(0.7))
-        #expect(grid.cards[3].pose == at)
+        try await until { grid.cards[3].pose == at }
         grid.touch(at: CGPoint(x: 100, y: 240))
         grid.release(by: .zero, velocity: .zero)
         grid.pull()
@@ -295,7 +294,7 @@ private func described(_ range: Range<Int>) -> [DescribedWord] {
         grid.undo()
         #expect(grid.shelf == before)
         #expect(grid.run?.description == "words")
-        try await Task.sleep(for: .milliseconds(500))
+        try await until { grid.kept.allSatisfy { $0.alpha == 1 } && grid.cards.suffix(20).allSatisfy(\.parked) }
         #expect(grid.kept.allSatisfy { $0.alpha == 1 && !$0.parked })
         #expect(grid.cards.suffix(20).allSatisfy { $0.alpha == 0 && $0.parked })
     }
@@ -445,11 +444,6 @@ private func described(_ range: Range<Int>) -> [DescribedWord] {
         return session
     }
 
-    private func until(_ ready: () -> Bool) async throws {
-        for _ in 0..<400 where !ready() { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(ready())
-    }
-
     private func arrive(_ session: DescribeSession, at step: DescribeSession.Step) async throws {
         for _ in 0..<600 where session.step != step {
             session.wait.step(to: CACurrentMediaTime())
@@ -545,4 +539,10 @@ private func described(_ range: Range<Int>) -> [DescribedWord] {
         #expect(!session.grid.canFindMore)
         #expect(session.count == 28)
     }
+}
+
+@MainActor
+private func until(_ ready: () -> Bool) async throws {
+    for _ in 0..<400 where !ready() { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(ready())
 }
