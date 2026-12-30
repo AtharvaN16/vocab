@@ -350,11 +350,8 @@ struct DeckView: View {
                             .modifier(DeckPileRides(opening: opening))
                         ObservedLeaf { behindCard(words: words, i: i, width: width) }
                             .frame(height: cardHeight(geo.size))
-                        if deleteShown {
-                            deleteButton(words[i])
-                                .frame(height: cardHeight(geo.size), alignment: .bottom)
-                                .zIndex(rowsLeaving ? 1 : 0)
-                        }
+                        deleteRow(words[i], height: cardHeight(geo.size))
+                            .zIndex(rowsLeaving ? 1 : 0)
                         SwipeCard(drag: drag, allowed: allowed(words: words, i: i),
                                   handOff: [.left, .right],
                                   park: [.up: askParkDistance],
@@ -721,6 +718,16 @@ struct DeckView: View {
         }
     }
 
+    private func deleteRow(_ word: Word, height: CGFloat) -> some View {
+        ZStack {
+            if deleteShown {
+                deleteButton(word)
+                    .transition(.rowReveal(reduce: reduceMotion))
+            }
+        }
+        .frame(height: height, alignment: .bottom)
+    }
+
     private func deleteButton(_ word: Word) -> some View {
         let favorite = isFavorite(word)
         let id = word.persistentModelID
@@ -857,18 +864,16 @@ struct DeckView: View {
 
     private func openDelete() {
         guard !askOpen, !deleteOpen else { return }
-        if let word = currentWord, LessonCards.contains(word) { lessonDid(.hold) }
-        underSide = nil
-        unfavorited = nil
-        var still = Transaction()
-        still.disablesAnimations = true
-        withTransaction(still) {
+        withAnimation(.spring(duration: 0.3, bounce: 0)) {
+            underSide = nil
+            unfavorited = nil
             rowsLeaving = false
             rowsGone = false
+            deleteShown = true
+            deleteOpen = true
+            offset = CGSize(width: 0, height: -deleteLift)
         }
-        deleteShown = true
-        deleteOpen = true
-        withAnimation(.spring(duration: 0.3, bounce: 0)) { offset = CGSize(width: 0, height: -deleteLift) }
+        if let word = currentWord, LessonCards.contains(word) { lessonDid(.hold) }
         prepareDust()
     }
 
@@ -876,8 +881,10 @@ struct DeckView: View {
 
     private func closeDelete(gentle: Bool) {
         guard deleteOpen else { return }
-        deleteOpen = false
-        withAnimation(.spring(duration: gentle ? 0.45 : 0.3, bounce: 0)) { offset = .zero }
+        withAnimation(.spring(duration: gentle ? 0.45 : 0.3, bounce: 0)) {
+            deleteOpen = false
+            offset = .zero
+        }
     }
 
     private func delete(_ word: Word, keep: Bool = false) {
@@ -3470,6 +3477,11 @@ private struct HoldToDelete: View {
 }
 
 private extension AnyTransition {
+    static func rowReveal(reduce: Bool) -> AnyTransition {
+        .asymmetric(insertion: .modifier(active: RowReveal(p: 0, reduce: reduce), identity: RowReveal(p: 1, reduce: reduce)),
+                    removal: .opacity)
+    }
+
     static var fadeInPlace: AnyTransition { vanishFading.animation(.strongEaseOut(0.2)) }
 
     static func thrown(from offset: CGFloat, fades: Bool) -> AnyTransition {
