@@ -52,15 +52,37 @@ nonisolated struct PilePlan: Equatable {
 }
 
 nonisolated enum PileEdge {
-    static let line: CGFloat = 28
-    static let calm: CGFloat = 10
     static let near: CGFloat = 20
     static let far: CGFloat = 130
     static let grown: CGFloat = 110
-    static let clear: CGFloat = 60
+    static let clear: CGFloat = 20
+    static let end: CGFloat = 10
+    static let wordsGone: CGFloat = -26
+    static let wordsClear: CGFloat = 30
+    static let inset: CGFloat = 10
 
-    static func soft(near: CGFloat = near, hidden: CGFloat, lift: CGFloat) -> CGFloat {
-        OpeningCurve.mix(near, far, OpeningCurve.smooth(hidden, 0, grown) * (1 - OpeningCurve.smooth(lift, 0, 0.7)))
+    static func soft(near: CGFloat, hidden: CGFloat, lift: CGFloat) -> CGFloat {
+        OpeningCurve.mix(near, far, OpeningCurve.smooth(hidden, 0, grown) * words(lift: lift))
+    }
+
+    static func words(lift: CGFloat, beside: Bool = false) -> CGFloat {
+        1 - (beside ? OpeningCurve.smooth(lift, 0.6, 0.95) : OpeningCurve.smooth(lift, 0, 0.7))
+    }
+
+    static func words(at y: CGFloat) -> CGFloat { OpeningCurve.smooth(y, wordsGone, wordsClear) }
+
+    static func reaches(_ pose: PilePose, box: CGSize) -> Bool {
+        let lean = abs(pose.lean) * .pi / 180
+        return pose.middle.y - (box.height * cos(lean) + box.width * sin(lean)) * pose.scale / 2 < wordsClear
+    }
+
+    static func band(on pose: PilePose, box: CGSize) -> (start: UnitPoint, end: UnitPoint) {
+        let lean = pose.lean * .pi / 180, wide = box.width - 2 * inset, tall = box.height - 2 * inset
+        func point(_ y: CGFloat) -> UnitPoint {
+            let away = (y - pose.middle.y) / max(0.01, pose.scale)
+            return UnitPoint(x: 0.5 + away * sin(lean) / wide, y: 0.5 + away * cos(lean) / tall)
+        }
+        return (point(wordsGone), point(wordsClear))
     }
 
     static func covers(lift: CGFloat) -> CGFloat { 1 - OpeningCurve.smooth(lift, 0.8, 1) }
@@ -190,6 +212,19 @@ final class PileTrack {
 
     func move(_ index: Int, lean: Double) -> PileMove {
         PileMove.aside(index, from: cards.section, lift: lift.value, lean: lean).plus(left(of: index), 1)
+    }
+
+    func smallPose(_ index: Int, on plan: PilePlan, calm: Bool) -> PilePose {
+        let rest = plan.rest(index), move = calm ? .still : move(index, lean: rest.lean)
+        return PilePose(middle: CGPoint(x: rest.middle.x + move.across, y: rest.middle.y - scroll.value + move.down),
+                        scale: PilePlan.small * (1 + move.grow), lean: rest.lean + move.lean, shown: 1 - move.gone)
+    }
+
+    func frontPose(_ index: Int, on plan: PilePlan, calm: Bool) -> PilePose {
+        let p = lift.value, chosen = cards.section
+        guard p > 0 else { return PilePose(middle: plan.open, scale: 1, lean: 0, shown: 0) }
+        return PilePose.front(index, of: plan, lift: p, at: cards.at, chosen: chosen, scroll: p == 1 ? 0 : scroll.value,
+                              pull: index == chosen ? pull.value : 0, calm: calm, left: left(of: index))
     }
 
     var landed: Bool { isOpen && lift.value > 0.999 && pull.value < 1 }

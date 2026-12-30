@@ -84,7 +84,7 @@ struct WordPile: View {
                         .offset(y: -above)
                 }
                 pile(plan, above: above, screen: screen)
-                PileVeil(track: track, near: PileEdge.near, solid: max(0, above - PileEdge.line + PileEdge.calm))
+                TopVeil(solid: KeyWindow.metrics.insets.top, end: above + PileEdge.end)
                     .offset(y: -above)
                     .modifier(VeilLeaves(track: track))
                     .opacity(pose == nil ? 1 : 0)
@@ -206,6 +206,7 @@ struct WordPile: View {
             .overlay {
                 SoftCard(soft: soft, track: track, index: i, page: page, last: last, box: plan.box)
             }
+            .overlay { SmallWordsGo(track: track, plan: plan, index: i) }
             .modifier(PilePress(space: Self.space) { place in
                 guard place.y > Self.underHeader, !busy, !track.isOpen else { return }
                 open(i, plan)
@@ -253,6 +254,7 @@ struct WordPile: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(card.title)
                 .modifier(OpeningBody(opening: opening, on: on))
+            FrontWordsGo(track: track, plan: plan, index: i)
         }
         .frame(width: box.width, height: box.height)
         .coordinateSpace(.named(GenerateLight.card))
@@ -534,18 +536,60 @@ private struct PileFront: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let p = track.lift.value, chosen = track.cards.section
-        let left = track.left(of: index)
-        let pose = p > 0 ? PilePose.front(index, of: plan, lift: p, at: track.cards.at, chosen: chosen,
-                                          scroll: p == 1 ? 0 : track.scroll.value, pull: index == chosen ? track.pull.value : 0,
-                                          calm: reduceMotion, left: left)
-            : PilePose(middle: plan.open, scale: 1, lean: 0, shown: 0)
+        let pose = track.frontPose(index, on: plan, calm: reduceMotion)
         content
-            .blur(radius: SoftPile.blur * left.haze)
+            .blur(radius: SoftPile.blur * track.left(of: index).haze)
             .scaleEffect(pose.scale)
             .rotationEffect(.degrees(pose.lean))
             .offset(x: pose.middle.x - plan.box.width / 2, y: pose.middle.y - plan.box.height / 2)
             .opacity(pose.shown)
+    }
+}
+
+private struct WordsGo: View {
+    let pose: PilePose?
+    let box: CGSize
+    var strength: CGFloat = 1
+
+    private static let stops = EasedFade.stops(of: Theme.tabCard) { 1 - EasedFade.smooth($0) }
+
+    var body: some View {
+        let band = pose.map { PileEdge.band(on: $0, box: box) }
+        Rectangle()
+            .fill(LinearGradient(stops: Self.stops, startPoint: band?.start ?? .top, endPoint: band?.end ?? .bottom))
+            .padding(PileEdge.inset)
+            .opacity(band == nil ? 0 : strength)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct SmallWordsGo: View {
+    let track: PileTrack
+    let plan: PilePlan
+    let index: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let pose = track.smallPose(index, on: plan, calm: reduceMotion)
+        WordsGo(pose: PileEdge.reaches(pose, box: plan.box) ? pose : nil, box: plan.box)
+    }
+}
+
+private struct FrontWordsGo: View {
+    let track: PileTrack
+    let plan: PilePlan
+    let index: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let p = track.lift.value, strength = PileEdge.words(lift: p, beside: index != track.cards.section)
+        WordsGo(pose: !reduceMotion && p > 0 && strength > 0 ? pose : nil, box: plan.box, strength: strength)
+    }
+
+    private var pose: PilePose? {
+        let pose = track.frontPose(index, on: plan, calm: false)
+        return pose.shown > 0 && PileEdge.reaches(pose, box: plan.box) ? pose : nil
     }
 }
 
@@ -620,11 +664,29 @@ private struct VeilLeaves: ViewModifier {
     }
 }
 
+private struct TopVeil: View {
+    let solid: CGFloat
+    let end: CGFloat
+
+    private static let stops = EasedFade.stops(of: Theme.grey(Theme.tabPageGrey)) { pow(1 - EasedFade.smooth($0), 0.85) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Theme.grey(Theme.tabPageGrey).frame(height: solid)
+            LinearGradient(stops: Self.stops, startPoint: .top, endPoint: .bottom)
+                .frame(height: max(0, end - solid))
+        }
+        .frame(maxWidth: .infinity)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct PileVeil: View {
     let track: PileTrack
     let near: CGFloat
-    var solid: CGFloat = 0
-    var reach: CGFloat? = nil
+    let solid: CGFloat
+    let reach: CGFloat
 
     private static let stops = EasedFade.stops(of: Theme.grey(Theme.tabPageGrey)) { EasedFade.veil($0) }
 
@@ -644,10 +706,9 @@ private struct PileVeil: View {
 private struct VeilGrows: ViewModifier {
     let track: PileTrack
     let near: CGFloat
-    let reach: CGFloat?
+    let reach: CGFloat
 
     func body(content: Content) -> some View {
-        let scroll = track.scroll.value, hidden = reach.map { $0 - scroll } ?? scroll
-        content.scaleEffect(y: PileEdge.soft(near: near, hidden: hidden, lift: track.lift.value) / PileEdge.far, anchor: .top)
+        content.scaleEffect(y: PileEdge.soft(near: near, hidden: reach - track.scroll.value, lift: track.lift.value) / PileEdge.far, anchor: .top)
     }
 }

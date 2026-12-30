@@ -1,9 +1,9 @@
 # 0053. Word page: a long fade under the word and at the bottom
 
-- Status: Accepted, the feel on the phone is not judged yet
+- Status: Partly replaced by [0060](0060-cards-go-under-the-word.md) on 2026-12-30: at the top the cards now go under the word. The fade at the bottom, and the way both fades leave for an open card, still hold.
 - Date: 2026-12-28
 - Code: `PileTrack.swift` (`PileEdge`, `PilePlan.follow`), `WordPile.swift` (`PileVeil`, `VeilGrows`, `VeilLeaves`), `EasedFade.stops(of:)`
-- Tests: `WordPileTests` (`theFadeUnderTheWordIsShortAtRestAndLongInAScroll`, `theFadeUnderTheWordNeverCoversAnOpenCard`, `aCardThatWasSwipedToGoesBackBelowTheFade`, `theFadeAtTheBottomLeavesTheLastCardAndTheOpenCardClear`)
+- Tests: `WordPileTests` (`aCardThatWasSwipedToGoesBackBelowTheFade`, `theFadesLeaveOnlyWhenNoOtherCardIsUnderTheWord`, `theFadeAtTheBottomLeavesTheLastCardAndTheOpenCardClear`)
 
 ## Context
 
@@ -31,5 +31,5 @@ The cards at the top and at the bottom are partly dim in a scroll. The graphics 
 
 - **Out of focus:** cards go soft before they go dark. Heavier in a scroll. The next step if an edge still shows.
 - **Sinks back, Stacks up:** the card stops while the finger moves on.
-- **Under the word:** there is always a faint card behind the word.
+- **Under the word:** there is always a faint card behind the word. Picked after all on 2026-12-30 ([0060](0060-cards-go-under-the-word.md)).
 - **Word goes up:** the speaker and the pronunciation are gone in a scroll.
