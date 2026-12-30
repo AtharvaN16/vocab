@@ -45,6 +45,8 @@ struct DeckView: View {
     @AppStorage("studyLastQuiz") private var studyLastQuiz = false
     @State private var quizFeed = QuizFeed()
     @State private var quizPicked: String?
+    @State private var quizPickedAt = 0.0
+    @State private var deckExit = DeckExit()
     @State private var quizLoading: QuizLoading?
     @State private var quizPending: (scope: DeckScope, queue: [Word])?
     @State private var quizLoadingStart = Date.distantPast
@@ -328,7 +330,10 @@ struct DeckView: View {
                         .onTapGesture(perform: closeDelete)
                         .allowsHitTesting(deleteOpen)
                         .accessibilityHidden(true)
-                    if let study, study.queue.isEmpty {
+                    if let study, study.mode == .quiz {
+                        quizStage(study, words: words, i: i, height: cardHeight(geo.size))
+                            .transition(quizSwap(0.04, from: CGSize(width: 0, height: max(0, deckRestFrame.minY - cardArea.minY))))
+                    } else if let study, study.queue.isEmpty {
                         studyDoneCard(study)
                             .frame(height: cardHeight(geo.size))
                             .transition(.rise(reduce: reduceMotion))
@@ -337,102 +342,105 @@ struct DeckView: View {
                             .transition(.asymmetric(insertion: .rise(delay: riseDelay, reduce: reduceMotion),
                                                     removal: .identity))
                     } else {
-                        let width = geo.size.width
-                        let hidden = stackHidden
-                        let reveal: Animation = riseDelay > 0 ? .strongEaseOut(0.18).delay(riseDelay) : .strongEaseOut(0.25)
-                        ObservedLeaf {
-                            DeckStack(turn: pileTurn(words: words, i: i, width: width), swapping: swap.moving,
-                                      width: width, lift: offset.height,
-                                      hidden: hidden, reveal: reveal)
-                        }
-                            .frame(height: cardHeight(geo.size))
-                            .modifier(PileAway(tracker: liftTracker))
-                            .modifier(DeckPileRides(opening: opening))
-                        ObservedLeaf { behindCard(words: words, i: i, width: width) }
-                            .frame(height: cardHeight(geo.size))
-                        deleteRow(words[i], height: cardHeight(geo.size))
-                            .zIndex(rowsLeaving ? 1 : 0)
-                        SwipeCard(drag: drag, allowed: allowed(words: words, i: i),
-                                  handOff: [.left, .right],
-                                  park: [.up: askParkDistance],
-                                  armHaptic: [.down],
-                                  quietPark: [.up],
-                                  onArmChange: { armChanged($0, word: words[i]) },
-                                  parked: askOpen || deleteOpen,
-                                  onUnpark: unpark,
-                                  onTap: { tapCard(words[i]) },
-                                  onLongPress: longPress,
-                                  onHandOff: { dir, v in flip(dir, velocity: v, words: words, i: i, width: width) },
-                                  probe: cardProbe,
-                                  suspended: { [stack] in stack.pinching },
-                                  downArm: study == nil ? CardSlide.armAt : 110,
-                                  liftAt: slides ? CardSlide.liftAt : nil,
-                                  onLift: slides ? { liftChanged($0, word: words[i]) } : nil,
-                                  onTouch: slides ? { handOverLift() } : nil) { dir in
-                            handle(dir, words: words, i: i)
-                        } content: {
-                            face(words[i], flipped: flipped)
-                            .modifier(AskCardShade())
-                            .matchedTransitionSource(id: words[i].token, in: cardZoom) {
-                                $0.background(study == nil ? Theme.card : .clear).clipShape(Theme.cardShape)
-                            }
-                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [box = cardFrame] in
-                                box.rect = $0
-                            }
-                            .background { ObservedLeaf { if piled { CardCast(lift: offset.height) } } }
-                            .modifier(CardTilt(on: study == nil && !askOpen && !deleteOpen))
-                            .modifier(LiftObscured(tracker: liftTracker, pulled: offset.height > 4))
-                        }
-                        .accessibilityHint(askOpen ? "Closes Ask AI" : deleteOpen ? "Hides delete"
-                                           : study != nil ? "Turns the card over"
-                                           : LessonCards.contains(words[i]) ? "" : "Shows all definitions")
-                        .accessibilityActions {
-                            if LessonCards.contains(words[i]) {
-                                if i < words.count - 1 { Button("Next gesture") { jump(to: i + 1) } }
-                                Button("Favorite or delete") { openDelete() }
-                            } else if study == nil {
-                                Button("Delete") { openDelete() }
-                            }
-                        }
-                        .accessibilityAction(named: "Collections") { if canStackPinch(words) { zoomOutToStack() } }
-                        .frame(height: cardHeight(geo.size))
-                        .opacity(dustHidden == words[i].persistentModelID || searchCardOut ? 0 : 1)
-                        .modifier(DeckCardLent(opening: opening))
-                        .modifier(LiftHidden(tracker: liftTracker, word: words[i].persistentModelID, reduce: reduceMotion))
-                        .id(cardID(words[i]))
-                        .transition(.asymmetric(insertion: arrivalTransition(width: width), removal: .identity))
-                        .modifier(CardSwapStage(swap, width: width, peeks: pileLayers(words) > 0,
-                                                drag: { [drag] in drag.offset }, probe: swapProbe) {
-                            swapFace($0, height: cardHeight(geo.size))
-                        })
-                        ObservedLeaf { ForEach(flying) { card in
-                            face(card.word, flipped: card.flipped)
-                                .background { if piled { CardCast() } }
-                                .modifier(CardTilt(on: study == nil))
-                                .frame(height: cardHeight(geo.size))
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
-                                .offset(x: reduceMotion ? card.from : card.to)
-                                .transition(.asymmetric(insertion: reduceMotion ? .fadeInPlace
-                                                            : .thrown(from: card.from - card.to, fades: card.fades),
-                                                        removal: .identity))
-                        } }
-                        vanishingCard(height: cardHeight(geo.size))
-                        let travel = cardArea.maxY + 120
-                        ZStack {
+                        Group {
+                            let width = geo.size.width
+                            let hidden = stackHidden
+                            let reveal: Animation = riseDelay > 0 ? .strongEaseOut(0.18).delay(riseDelay) : .strongEaseOut(0.25)
                             ObservedLeaf {
-                                let iconX = bursts.isEmpty ? 0 : marks.heartIconMidX - marks.rowWidth / 2
-                                ForEach(bursts, id: \.self) { _ in
-                                    HeartBurst(iconX: iconX, travel: travel, lead: heartHold)
-                                        .transition(.identity)
+                                DeckStack(turn: pileTurn(words: words, i: i, width: width), swapping: swap.moving,
+                                          width: width, lift: offset.height,
+                                          hidden: hidden, reveal: reveal)
+                            }
+                                .frame(height: cardHeight(geo.size))
+                                .modifier(PileAway(tracker: liftTracker))
+                                .modifier(DeckPileRides(opening: opening))
+                            ObservedLeaf { behindCard(words: words, i: i, width: width) }
+                                .frame(height: cardHeight(geo.size))
+                            deleteRow(words[i], height: cardHeight(geo.size))
+                                .zIndex(rowsLeaving ? 1 : 0)
+                            SwipeCard(drag: drag, allowed: allowed(words: words, i: i),
+                                      handOff: [.left, .right],
+                                      park: [.up: askParkDistance],
+                                      armHaptic: [.down],
+                                      quietPark: [.up],
+                                      onArmChange: { armChanged($0, word: words[i]) },
+                                      parked: askOpen || deleteOpen,
+                                      onUnpark: unpark,
+                                      onTap: { tapCard(words[i]) },
+                                      onLongPress: longPress,
+                                      onHandOff: { dir, v in flip(dir, velocity: v, words: words, i: i, width: width) },
+                                      probe: cardProbe,
+                                      suspended: { [stack] in stack.pinching },
+                                      downArm: study == nil ? CardSlide.armAt : 110,
+                                      liftAt: slides ? CardSlide.liftAt : nil,
+                                      onLift: slides ? { liftChanged($0, word: words[i]) } : nil,
+                                      onTouch: slides ? { handOverLift() } : nil) { dir in
+                                handle(dir, words: words, i: i)
+                            } content: {
+                                face(words[i], flipped: flipped)
+                                .modifier(AskCardShade())
+                                .matchedTransitionSource(id: words[i].token, in: cardZoom) {
+                                    $0.background(study == nil ? Theme.card : .clear).clipShape(Theme.cardShape)
+                                }
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [box = cardFrame] in
+                                    box.rect = $0
+                                }
+                                .background { ObservedLeaf { if piled { CardCast(lift: offset.height) } } }
+                                .modifier(CardTilt(on: study == nil && !askOpen && !deleteOpen))
+                                .modifier(LiftObscured(tracker: liftTracker, pulled: offset.height > 4))
+                            }
+                            .accessibilityHint(askOpen ? "Closes Ask AI" : deleteOpen ? "Hides delete"
+                                               : study != nil ? "Turns the card over"
+                                               : LessonCards.contains(words[i]) ? "" : "Shows all definitions")
+                            .accessibilityActions {
+                                if LessonCards.contains(words[i]) {
+                                    if i < words.count - 1 { Button("Next gesture") { jump(to: i + 1) } }
+                                    Button("Favorite or delete") { openDelete() }
+                                } else if study == nil {
+                                    Button("Delete") { openDelete() }
                                 }
                             }
+                            .accessibilityAction(named: "Collections") { if canStackPinch(words) { zoomOutToStack() } }
+                            .frame(height: cardHeight(geo.size))
+                            .opacity(dustHidden == words[i].persistentModelID || searchCardOut ? 0 : 1)
+                            .modifier(DeckCardLent(opening: opening))
+                            .modifier(LiftHidden(tracker: liftTracker, word: words[i].persistentModelID, reduce: reduceMotion))
+                            .id(cardID(words[i]))
+                            .transition(.asymmetric(insertion: arrivalTransition(width: width), removal: .identity))
+                            .modifier(CardSwapStage(swap, width: width, peeks: pileLayers(words) > 0,
+                                                    drag: { [drag] in drag.offset }, probe: swapProbe) {
+                                swapFace($0, height: cardHeight(geo.size))
+                            })
+                            ObservedLeaf { ForEach(flying) { card in
+                                face(card.word, flipped: card.flipped)
+                                    .background { if piled { CardCast() } }
+                                    .modifier(CardTilt(on: study == nil))
+                                    .frame(height: cardHeight(geo.size))
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
+                                    .offset(x: reduceMotion ? card.from : card.to)
+                                    .transition(.asymmetric(insertion: reduceMotion ? .fadeInPlace
+                                                                : .thrown(from: card.from - card.to),
+                                                            removal: .identity))
+                            } }
+                            vanishingCard(height: cardHeight(geo.size))
+                            let travel = cardArea.maxY + 120
+                            ZStack {
+                                ObservedLeaf {
+                                    let iconX = bursts.isEmpty ? 0 : marks.heartIconMidX - marks.rowWidth / 2
+                                    ForEach(bursts, id: \.self) { _ in
+                                        HeartBurst(iconX: iconX, travel: travel, lead: heartHold)
+                                            .transition(.identity)
+                                    }
+                                }
+                            }
+                                .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: hearts)
+                                .frame(height: deleteHeight)
+                                .frame(height: cardHeight(geo.size), alignment: .bottom)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
                         }
-                            .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: hearts)
-                            .frame(height: deleteHeight)
-                            .frame(height: cardHeight(geo.size), alignment: .bottom)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
+                        .transition(deckSwap(0.05, other: OpacityTransition()))
                     }
                 }
             }
@@ -462,7 +470,7 @@ struct DeckView: View {
         .modifier(StackDeckGate(zoom: stack))
         .background {
             Color.clear.contentShape(Rectangle()).ignoresSafeArea()
-                .onTapGesture { advanceQuiz() }
+                .onTapGesture { tapQuiz() }
                 .allowsHitTesting(study?.mode == .quiz && quizPicked != nil)
                 .accessibilityHidden(true)
         }
@@ -847,9 +855,6 @@ struct DeckView: View {
     private func tapCard(_ word: Word) {
         if LessonCards.contains(word), !askOpen, !deleteOpen { return }
         if askOpen { closeAsk() } else if deleteOpen { closeDelete() }
-        else if study?.mode == .quiz {
-            if quizPicked != nil { advanceQuiz() }
-        }
         else if study != nil {
             withAnimation(.spring(duration: 0.3, bounce: 0)) { flipped.toggle() }
         }
@@ -1626,7 +1631,6 @@ struct DeckView: View {
         let word: Word
         let from: CGFloat
         let to: CGFloat
-        var fades = false
         var flipped = false
     }
 
@@ -1920,8 +1924,8 @@ struct DeckView: View {
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { topBarFrame = $0 }
     }
 
-    private func studyCounterText(i: Int, count: Int) -> Text {
-        Text("\(Text(verbatim: (i + 1).formatted()).foregroundStyle(.ink))\(Text(verbatim: "/" + count.formatted()).foregroundStyle(.ink3))")
+    private func studyCounterText(_ n: Int, of count: Int) -> Text {
+        Text("\(Text(verbatim: n.formatted()).foregroundStyle(.ink))\(Text(verbatim: "/" + count.formatted()).foregroundStyle(.ink3))")
     }
 
     private var keyEdge: CGFloat {
@@ -1976,23 +1980,56 @@ struct DeckView: View {
     @ViewBuilder
     private func topChrome(count: Int, i: Int) -> some View {
         if let study {
-            studyTopBar(study).transition(.blurReplace)
+            studyTopBar(study).transition(deckSwap(0.08))
         } else {
-            topBar(count: count, i: i).transition(.blurReplace)
+            topBar(count: count, i: i).transition(deckSwap(0.07))
         }
     }
 
     @ViewBuilder
     private func bottomChrome(count: Int, i: Int) -> some View {
-        if let study {
+        if let study, study.mode == .quiz {
+            if study.queue.isEmpty {
+                studyEndBar.transition(quizSwap(0.14))
+            } else {
+                quizTiles(study, i: i).transition(QuizTilesSwap(exit: deckExit, delay: 0.09, reduce: reduceMotion))
+            }
+        } else if let study {
             Group {
-                if study.queue.isEmpty { studyEndBar }
-                else if study.mode == .quiz { quizTiles(study, i: i) }
-                else { gradeBar }
+                if study.queue.isEmpty { studyEndBar } else { gradeBar }
             }
             .transition(.blurReplace)
         } else {
-            bottomBar(count: count).transition(.blurReplace)
+            bottomBar(count: count).transition(deckSwap(0.09))
+        }
+    }
+
+    private func quizSwap(_ delay: Double, from: CGSize = .zero) -> QuizSwap {
+        QuizSwap(delay: delay, from: from, reduce: reduceMotion)
+    }
+
+    private func deckSwap(_ delay: Double) -> DeckSwap<BlurReplaceTransition> {
+        deckSwap(delay, other: BlurReplaceTransition(configuration: .downUp))
+    }
+
+    private func deckSwap<Other: Transition>(_ delay: Double, other: Other) -> DeckSwap<Other> {
+        DeckSwap(exit: deckExit, quiz: quizSwap(delay), other: other)
+    }
+
+    private func quizStage(_ s: StudySession, words: [Word], i: Int, height: CGFloat) -> some View {
+        ZStack {
+            if s.queue.isEmpty {
+                studyDoneCard(s)
+                    .frame(height: height)
+                    .transition(s.results.isEmpty ? AnyTransition(QuizSwap.page(delay: 0.04, reduce: reduceMotion)) : .identity)
+            } else {
+                QuizCard(question: quizFeed.question(for: words[i]), answered: quizPicked != nil, width: cardArea.width)
+                    .contentShape(Rectangle())
+                    .onTapGesture { tapQuiz() }
+                    .frame(height: height)
+                    .id(words[i].token)
+                    .transition(QuizSwap.page(delay: 0.04, reduce: reduceMotion))
+            }
         }
     }
 
@@ -2003,8 +2040,6 @@ struct DeckView: View {
                      favorited: lessonHearts.contains(word.text),
                      heartHeld: heartHeld == word.persistentModelID,
                      heartArriving: heartArriving == word.persistentModelID)
-        } else if study?.mode == .quiz {
-            QuizCard(question: quizFeed.question(for: word), answered: flipped)
         } else if study != nil {
             StudyCard(word: word, flipped: flipped)
         } else {
@@ -2023,11 +2058,14 @@ struct DeckView: View {
         return ZStack {
             VStack(spacing: 8) {
                 if count > 0 {
-                    studyCounterText(i: i, count: count)
+                    let quiz = s.mode == .quiz
+                    studyCounterText(quiz ? s.question : i + 1, of: quiz ? s.total : count)
                         .font(.system(size: 22, weight: Theme.titleWeight).monospacedDigit())
-                        .contentTransition(.identity)
+                        .contentTransition(quiz ? .opacity : .identity)
+                        .animation(quiz ? .strongEaseOut(0.16).delay(0.04) : nil, value: quiz ? s.question : 0)
                         .lineLimit(1)
-                        .accessibilityLabel("Card \(i + 1) of \(count) left")
+                        .accessibilityLabel(quiz ? "Question \(s.question) of \(s.total)" : "Card \(i + 1) of \(count) left")
+                        .transition(quiz ? .opacity.animation(.strongEaseOut(0.12)) : .opacity)
                 }
                 studyProgress(s)
             }
@@ -2541,6 +2579,8 @@ struct DeckView: View {
         withTransaction(still) {
             offset = .zero
             arrival = .rise
+            deckExit.quiz = mode == .quiz || study?.mode == .quiz
+            deckExit.turns = false
             underSide = nil
             flipped = false
             quizPicked = nil
@@ -2554,8 +2594,8 @@ struct DeckView: View {
 
     private func quizTiles(_ s: StudySession, i: Int) -> some View {
         let word = s.queue[min(max(i, 0), s.queue.count - 1)]
-        return QuizTiles(question: quizFeed.question(for: word), meaning: word.primaryDefinition?.capitalizedFirst,
-                         picked: quizPicked, pick: { answerQuiz($0, word: word) }, next: advanceQuiz)
+        return QuizTiles(page: word.token, question: quizFeed.question(for: word), meaning: word.primaryDefinition?.capitalizedFirst,
+                         picked: quizPicked, pick: { answerQuiz($0, word: word) }, next: advanceQuiz, tap: tapQuiz)
     }
 
     private func answerQuiz(_ choice: String, word: Word) {
@@ -2564,8 +2604,13 @@ struct DeckView: View {
         try? context.save()
         withAnimation(.spring(duration: 0.3, bounce: 0)) {
             quizPicked = choice
-            flipped = true
+            quizPickedAt = CACurrentMediaTime()
         }
+    }
+
+    private func tapQuiz() {
+        guard CACurrentMediaTime() - quizPickedAt > QuizMotion.settle else { return }
+        advanceQuiz()
     }
 
     private func advanceQuiz() {
@@ -2598,12 +2643,15 @@ struct DeckView: View {
         withTransaction(still) {
             offset = .zero
             arrival = .rise
+            deckExit.quiz = s.mode == .quiz
+            deckExit.turns = false
             underSide = nil
             flipped = false
         }
         withAnimation(.snappy(duration: 0.3)) {
             study = nil
             index = s.returnIndex
+            quizPicked = nil
         }
     }
 
@@ -2620,16 +2668,23 @@ struct DeckView: View {
         s.queue.remove(at: i)
         if g == .again && s.mode == .cards { s.queue.append(word) }
         s.reviewed += 1
-        let quiz = s.mode == .quiz
-        let card = FlyingCard(word: word, from: 0, to: -travel(cardArea.width), fades: quiz, flipped: flipped)
+        if s.mode == .quiz {
+            deckExit.turns = true
+            withAnimation(QuizMotion.move) {
+                study = s
+                index = i < s.queue.count ? i : 0
+                quizPicked = nil
+            }
+            return
+        }
+        let card = FlyingCard(word: word, from: 0, to: -travel(cardArea.width), flipped: flipped)
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
             offset = .zero
-            arrival = quiz ? .rise : .turn(from: 0, peeks: false)
+            arrival = .turn(from: 0, peeks: false)
             underSide = nil
             flipped = false
-            quizPicked = nil
         }
         withAnimation(.spring(duration: 0.3, bounce: 0), completionCriteria: .logicallyComplete) {
             study = s
@@ -2641,7 +2696,6 @@ struct DeckView: View {
     }
 
     private func allowed(words: [Word], i: Int) -> Set<SwipeDirection> {
-        if study?.mode == .quiz { return [] }
         var set: Set<SwipeDirection> = [.up, .down]
         for side in [SwipeDirection.left, .right] where neighbor(side, of: i, in: words) != nil { set.insert(side) }
         return set
@@ -3484,14 +3538,8 @@ private extension AnyTransition {
 
     static var fadeInPlace: AnyTransition { vanishFading.animation(.strongEaseOut(0.2)) }
 
-    static func thrown(from offset: CGFloat, fades: Bool) -> AnyTransition {
-        let travel = AnyTransition.modifier(active: _OffsetEffect(offset: CGSize(width: offset, height: 0)),
-                                            identity: _OffsetEffect(offset: .zero))
-        guard fades else { return travel }
-        return travel
-            .combined(with: AnyTransition.modifier(active: _OpacityEffect(opacity: 1),
-                                                   identity: _OpacityEffect(opacity: 0))
-                .animation(.strongEaseOut(0.15)))
+    static func thrown(from offset: CGFloat) -> AnyTransition {
+        .modifier(active: _OffsetEffect(offset: CGSize(width: offset, height: 0)), identity: _OffsetEffect(offset: .zero))
     }
 
     static var vanishFading: AnyTransition {
@@ -3756,11 +3804,11 @@ private struct QuizSurface: View {
 
     private func close() {
         if reduceMotion {
-            withAnimation(.strongEaseOut(0.2)) { shown = false } completion: { if !on { grown = false } }
+            withAnimation(.strongEaseOut(0.2)) { shown = false } completion: { if !shown { grown = false } }
             return
         }
         withAnimation(Self.shrink) { grown = false } completion: {
-            guard !on else { return }
+            guard !grown else { return }
             var still = Transaction()
             still.disablesAnimations = true
             withTransaction(still) { shown = false }

@@ -3,67 +3,31 @@ import SwiftUI
 struct QuizCard: View {
     let question: QuizQuestion?
     let answered: Bool
+    let width: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let size = Theme.cardDefinitionSize
+    static let padding: CGFloat = 24
+    private static let sizes: [CGFloat] = [30, 28, 26, 24, 22, 20, 18]
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             if let question {
-                sentence(question)
-                    .transition(.opacity)
+                ViewThatFits(in: .vertical) {
+                    ForEach(Self.sizes, id: \.self) {
+                        QuizSentence(question: question, answered: answered, size: $0, width: width - Self.padding * 2)
+                    }
+                }
+                .transition(.opacity)
             } else {
                 QuizSkeleton().transition(.opacity)
             }
         }
-        .padding(24)
+        .padding(Self.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.card, in: Theme.cardShape)
-        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: question?.id)
-        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: answered)
+        .animation(reduceMotion ? nil : QuizMotion.move, value: question?.id)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
-    }
-
-    private func sentence(_ q: QuizQuestion) -> some View {
-        let (before, after) = q.parts
-        let room = Self.room(for: q.options)
-        let gap: Text
-        if !q.sentence.contains(QuizQuestion.blank) {
-            gap = Text(verbatim: "")
-        } else if answered {
-            let word = Text(q.answer).foregroundStyle(Color(uiColor: .systemGreen)).fontWeight(.bold)
-            gap = Text("\(word)\(Text(Self.spacer(max(0, room - Self.width(of: q.answer)))))")
-        } else {
-            gap = Text(Self.blank(room))
-        }
-        return Text("\(Text(before))\(gap)\(Text(after))")
-            .font(.system(size: Self.size, weight: .semibold))
-            .tracking(Theme.definitionTracking)
-            .foregroundStyle(.ink)
-            .minimumScaleFactor(Theme.cardDefinitionMinScale)
-    }
-
-    private static let answerFont = UIFont.systemFont(ofSize: size, weight: .bold)
-
-    private static func width(of word: String) -> CGFloat {
-        (word as NSString).size(withAttributes: [.font: answerFont, .kern: Theme.definitionTracking]).width.rounded(.up)
-    }
-
-    private static func room(for options: [String]) -> CGFloat {
-        max((size * 2).rounded(), options.map(width(of:)).max() ?? 0)
-    }
-
-    private static func blank(_ width: CGFloat) -> Image {
-        let height = max(3, (size / 9).rounded())
-        return Image(size: CGSize(width: width, height: height), label: Text("blank")) { ctx in
-            ctx.fill(Path(roundedRect: CGRect(x: 0, y: 0, width: width, height: height), cornerRadius: height / 2),
-                     with: .color(.ink4))
-        }
-    }
-
-    private static func spacer(_ width: CGFloat) -> Image {
-        Image(size: CGSize(width: max(width, 0.01), height: 1)) { _ in }
     }
 
     private var label: String {
@@ -71,6 +35,132 @@ struct QuizCard: View {
         let (before, after) = question.parts
         guard question.sentence.contains(QuizQuestion.blank) else { return before }
         return before + (answered ? question.answer : "blank") + after
+    }
+}
+
+struct QuizSentence: View {
+    let question: QuizQuestion
+    let answered: Bool
+    let size: CGFloat
+    let width: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static let boxWidth: CGFloat = 5
+    private static let focusBlur: CGFloat = 9
+
+    var body: some View {
+        let (before, after) = question.parts
+        let word = before.isEmpty ? question.answer.capitalizedFirst : question.answer
+        let column = max(1, width)
+        let natural = Self.width(of: word, size: size)
+        let full = min(natural, column)
+        let box = min(Self.boxWidth * size, column)
+        let gap = Text(Image(size: CGSize(width: max(box, full), height: 1), label: Text(verbatim: "")) { _ in })
+            .customAttribute(QuizGap())
+        let blank = question.sentence.contains(QuizQuestion.blank)
+        (blank ? Text("\(Text(verbatim: before))\(gap)\(Text(verbatim: after))") : Text(verbatim: before))
+            .font(.system(size: size, weight: .semibold))
+            .tracking(Theme.definitionTracking)
+            .foregroundStyle(.ink)
+            .textRenderer(QuizBlank(elapsed: answered && blank ? QuizBlank.length : 0, size: size, box: box, full: full,
+                                    still: reduceMotion))
+            .animation(.linear(duration: QuizBlank.length), value: answered)
+            .overlayPreferenceValue(Text.LayoutKey.self) { layouts in
+                GeometryReader { proxy in
+                    if blank, let at = Self.gapOrigin(layouts, in: proxy) {
+                        filled(word, scale: full / natural, at: at)
+                    }
+                }
+            }
+    }
+
+    private func filled(_ word: String, scale: CGFloat, at: CGPoint) -> some View {
+        Text(verbatim: word)
+            .font(.system(size: size, weight: .bold))
+            .tracking(Theme.definitionTracking)
+            .foregroundStyle(Theme.quizAnswer)
+            .fixedSize()
+            .scaleEffect(scale, anchor: UnitPoint(x: 0, y: 0.8))
+            .animation(.smoothStep(0.24)) { $0.opacity(answered ? 1 : 0) }
+            .animation(.strongEaseOut(0.42)) { $0.blur(radius: answered || reduceMotion ? 0 : Self.focusBlur) }
+            .alignmentGuide(.top) { $0[.firstTextBaseline] }
+            .frame(width: 0, height: 0, alignment: .topLeading)
+            .offset(x: at.x, y: at.y)
+    }
+
+    private static func gapOrigin(_ layouts: Text.LayoutKey.Value, in proxy: GeometryProxy) -> CGPoint? {
+        for anchored in layouts {
+            let origin = proxy[anchored.origin]
+            for line in anchored.layout {
+                for run in line where run[QuizGap.self] != nil {
+                    return CGPoint(x: origin.x + run.typographicBounds.rect.minX, y: origin.y + line.typographicBounds.origin.y)
+                }
+            }
+        }
+        return nil
+    }
+
+    static func width(of word: String, size: CGFloat) -> CGFloat {
+        (word as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: .bold),
+                                                 .kern: Theme.definitionTracking]).width.rounded(.up)
+    }
+}
+
+nonisolated struct QuizGap: TextAttribute {}
+
+nonisolated struct QuizBlank: TextRenderer {
+    static let length: Double = 0.6
+    static let read: Double = 1
+    static let answered = (Theme.ink3Grey - Theme.cardGrey) / (Theme.inkGrey - Theme.cardGrey)
+
+    var elapsed: Double
+    let size: CGFloat
+    let box: CGFloat
+    let full: CGFloat
+    let still: Bool
+
+    var animatableData: Double {
+        get { elapsed }
+        set { elapsed = newValue }
+    }
+
+    static func closed(at elapsed: Double) -> Double {
+        guard elapsed > 0 else { return 0 }
+        let w = 2 * Double.pi / 0.3
+        return 1 - (1 + w * elapsed) * exp(-w * elapsed)
+    }
+
+    static func dim(at elapsed: Double) -> Double {
+        read + (answered - read) * OpeningCurve.smooth(elapsed, 0, 0.4)
+    }
+
+    func width(at elapsed: Double) -> CGFloat {
+        box + (full - box) * (still ? (elapsed > 0 ? 1 : 0) : Self.closed(at: elapsed))
+    }
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        let wide = width(at: elapsed)
+        let gone = UnitCurve.strongEaseOut.value(at: min(1, max(0, elapsed / 0.2)))
+        var text = context
+        text.opacity = Self.dim(at: elapsed)
+        for line in layout {
+            var shift: CGFloat = 0
+            for run in line {
+                guard run[QuizGap.self] != nil else {
+                    var moved = text
+                    moved.translateBy(x: shift, y: 0)
+                    moved.draw(run)
+                    continue
+                }
+                let slot = run.typographicBounds.rect
+                shift = wide - slot.width
+                guard gone < 1 else { continue }
+                var fading = context
+                fading.opacity = 1 - gone
+                let shape = CGRect(x: slot.minX, y: line.typographicBounds.origin.y - size * 0.853, width: wide, height: size * 1.033)
+                fading.fill(Path(roundedRect: shape, cornerRadius: size * 0.3, style: .continuous), with: .color(Theme.grey(Theme.controlGrey)))
+            }
+        }
     }
 }
 
@@ -138,22 +228,70 @@ struct QuizRowPlan: Equatable {
 }
 
 struct QuizTiles: View {
+    let page: String
     let question: QuizQuestion?
     let meaning: String?
     let picked: String?
     let pick: (String) -> Void
     let next: () -> Void
+    let tap: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let rowHeight: CGFloat = 64
     static let gap: CGFloat = 10
     static let height = CGFloat(QuizRowPlan.slots) * rowHeight + CGFloat(QuizRowPlan.slots - 1) * gap
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            QuizRows(question: question, meaning: meaning, picked: picked, pick: pick, tap: tap)
+                .id(page)
+                .transition(QuizSwap.page(delay: 0.05, reduce: reduceMotion))
+            nextKey.zIndex(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(height: Self.height, alignment: .top)
+        .sensoryFeedback(trigger: picked) { _, new in
+            guard let new, let question else { return nil }
+            return new == question.answer ? .success : .error
+        }
+        .padding(.bottom, 8)
+    }
+
+    static func top(_ slot: Int) -> CGFloat { CGFloat(slot) * (rowHeight + gap) }
+
+    private var nextKey: some View {
+        let on = picked != nil
+        return Button(action: next) {
+            CircleKey(inked: 1) {
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 18, weight: Theme.glyphWeight))
+            }
+        }
+        .buttonStyle(PressStyle())
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .offset(y: Self.top(QuizRowPlan.slots - 1) + (Self.rowHeight - Theme.headerKey) / 2)
+        .animation(on ? QuizMotion.come(0.11) : QuizMotion.leave) {
+            $0.opacity(on ? 1 : 0).blur(radius: on || reduceMotion ? 0 : QuizMotion.blur)
+        }
+        .allowsHitTesting(on)
+        .accessibilityLabel("Next question")
+        .accessibilityHidden(!on)
+    }
+}
+
+private struct QuizRows: View {
+    let question: QuizQuestion?
+    let meaning: String?
+    let picked: String?
+    let pick: (String) -> Void
+    let tap: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private static let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
     private static let fontSize: CGFloat = 26
     private static let tracking: CGFloat = -0.4
     private static let inset: CGFloat = 22
     private static let meaningFont = Font.system(size: 20, weight: .semibold)
-    private static let settle: Duration = .milliseconds(300)
     @State private var width: CGFloat = 0
     @State private var armed = false
 
@@ -167,12 +305,6 @@ struct QuizTiles: View {
         q.options.enumerated().map { Slot(id: "\(q.id)|\($0.element)", index: $0.offset, word: $0.element) }
     }
 
-    private var rowTransition: AnyTransition {
-        let fade = AnyTransition.modifier(active: QuizRowFade(shown: false, reduceMotion: reduceMotion),
-                                          identity: QuizRowFade(shown: true, reduceMotion: reduceMotion))
-        return .asymmetric(insertion: fade.animation(.strongEaseOut(0.2)), removal: fade.animation(.strongEaseOut(0.15)))
-    }
-
     var body: some View {
         ZStack(alignment: .topLeading) {
             if let question {
@@ -183,34 +315,28 @@ struct QuizTiles: View {
                     let place = plan.places[slot.index]
                     row(slot.word, answer: question.answer, note: note(question), place: place, size: size)
                         .zIndex(place.shown ? 1 : 0)
-                        .transition(rowTransition)
+                        .transition(QuizSwap(delay: 0, reduce: reduceMotion))
                 }
             } else {
                 ForEach(0..<QuizRowPlan.slots, id: \.self) { i in
                     Self.shape.fill(Theme.control)
-                        .frame(height: Self.rowHeight)
-                        .offset(y: Self.top(i))
-                        .transition(rowTransition)
+                        .frame(height: QuizTiles.rowHeight)
+                        .offset(y: QuizTiles.top(i))
+                        .transition(QuizSwap(delay: 0, reduce: reduceMotion))
                 }
                 .accessibilityHidden(true)
             }
-            nextKey.zIndex(2)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .frame(height: Self.height, alignment: .top)
-        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: question?.id)
-        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: picked)
+        .frame(height: QuizTiles.height, alignment: .top)
+        .animation(reduceMotion ? nil : QuizMotion.move, value: question?.id)
+        .animation(reduceMotion ? nil : QuizMotion.move, value: picked)
         .task(id: question?.id) {
             armed = false
-            guard (try? await Task.sleep(for: Self.settle)) != nil else { return }
+            guard (try? await Task.sleep(for: .seconds(QuizMotion.settle))) != nil else { return }
             armed = true
         }
-        .sensoryFeedback(trigger: picked) { _, new in
-            guard let new, let question else { return nil }
-            return new == question.answer ? .success : .error
-        }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .padding(.bottom, 8)
     }
 
     private func note(_ q: QuizQuestion) -> String? {
@@ -223,28 +349,7 @@ struct QuizTiles: View {
         return trimmed.isEmpty ? meaning : trimmed
     }
 
-    private static func top(_ slot: Int) -> CGFloat { CGFloat(slot) * (rowHeight + gap) }
-
-    private static func span(_ n: Int) -> CGFloat { CGFloat(n) * rowHeight + CGFloat(n - 1) * gap }
-
-    private var nextKey: some View {
-        let on = picked != nil
-        return Button(action: next) {
-            CircleKey(inked: 1) {
-                Image(systemName: "arrow.right")
-                    .font(.system(size: 18, weight: Theme.glyphWeight))
-            }
-        }
-        .buttonStyle(PressStyle())
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .offset(y: Self.top(QuizRowPlan.slots - 1) + (Self.rowHeight - Theme.headerKey) / 2)
-        .opacity(on ? 1 : 0)
-        .blur(radius: on || reduceMotion ? 0 : 8)
-        .animation(.strongEaseOut(0.2), value: on)
-        .allowsHitTesting(on)
-        .accessibilityLabel("Next question")
-        .accessibilityHidden(!on)
-    }
+    private static func span(_ n: Int) -> CGFloat { CGFloat(n) * QuizTiles.rowHeight + CGFloat(n - 1) * QuizTiles.gap }
 
     private func sharedSize(_ options: [String]) -> CGFloat {
         guard width > 0 else { return Self.fontSize }
@@ -257,6 +362,15 @@ struct QuizTiles: View {
         return max(Self.fontSize * 0.6, Self.fontSize * room / widest)
     }
 
+    private var noteArrival: AnyTransition {
+        let fade = AnyTransition.opacity.animation(.smoothStep(0.18).delay(0.05))
+        guard !reduceMotion else { return fade }
+        return .asymmetric(insertion: fade.combined(with: AnyTransition.modifier(active: _BlurEffect(radius: 5, opaque: false),
+                                                                                 identity: _BlurEffect(radius: 0, opaque: false))
+                                .animation(.strongEaseOut(0.26).delay(0.05))),
+                           removal: .identity)
+    }
+
     private func row(_ word: String, answer: String, note: String?, place: QuizRowPlan.Place, size: CGFloat) -> some View {
         let state = picked.map { p in word == answer ? 1 : word == p ? -1 : 0 }
         let fill: Color = state == 1 ? Theme.quizRight : state == -1 ? Theme.quizWrong : Theme.control
@@ -266,14 +380,14 @@ struct QuizTiles: View {
             if picked == nil {
                 if armed { pick(word) }
             } else {
-                next()
+                tap()
             }
         } label: {
             VStack(alignment: .leading, spacing: 10) {
                 Text(word.capitalizedFirst)
                     .font(.system(size: size, weight: .bold))
                     .tracking(Self.tracking * size / Self.fontSize)
-                    .foregroundStyle(ink)
+                    .animation(QuizMotion.verdict) { $0.foregroundStyle(ink) }
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .frame(height: 32)
@@ -284,37 +398,26 @@ struct QuizTiles: View {
                         .lineLimit(3)
                         .minimumScaleFactor(0.75)
                         .fixedSize(horizontal: false, vertical: true)
-                        .transition(.identity)
+                        .transition(noteArrival)
                 }
             }
             .padding(.horizontal, Self.inset)
             .padding(.top, 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .frame(height: Self.span(place.span))
-            .background(fill, in: Self.shape)
+            .background { Self.shape.animation(QuizMotion.verdict) { $0.foregroundStyle(fill) } }
             .clipShape(Self.shape)
             .contentShape(Self.shape)
         }
         .buttonStyle(PressStyle(pressedScale: 0.97))
-        .opacity(place.shown ? 1 : 0)
-        .blur(radius: place.shown || reduceMotion ? 0 : 8)
-        .animation(.strongEaseOut(0.2), value: place.shown)
+        .animation(QuizMotion.leave) {
+            $0.opacity(place.shown ? 1 : 0).blur(radius: place.shown || reduceMotion ? 0 : 8)
+        }
         .allowsHitTesting(place.shown)
-        .offset(y: Self.top(place.slot))
+        .offset(y: QuizTiles.top(place.slot))
         .accessibilityHidden(!place.shown)
         .accessibilityLabel(word)
         .accessibilityValue(state == 1 ? "Right answer" + (grown ? ", " + (note ?? "") : "") : state == -1 ? "Your answer, wrong" : "")
-    }
-}
-
-private struct QuizRowFade: ViewModifier {
-    let shown: Bool
-    let reduceMotion: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(shown ? 1 : 0)
-            .blur(radius: shown || reduceMotion ? 0 : 8)
     }
 }
 
@@ -347,13 +450,13 @@ struct QuizResultsCard: View {
             }
             .foregroundStyle(.ink)
             .accessibilityElement(children: .combine)
-            .modifier(ArrivesOnAppear(delay: 0.08, enabled: true))
+            .modifier(QuizArrives(delay: 0.04))
             HStack(spacing: 0) {
                 stat("checkmark", "Right", right)
                 stat("xmark", "Missed", results.count - right)
                 stat("flame.fill", "Best run", bestRun)
             }
-            .modifier(ArrivesOnAppear(delay: 0.13, enabled: true, rise: 6))
+            .modifier(QuizArrives(delay: 0.07))
             ScrollView {
                 LazyVStack(spacing: 8) {
                     ForEach(Array(results.enumerated()), id: \.offset) { _, r in item(r) }
@@ -362,7 +465,7 @@ struct QuizResultsCard: View {
             }
             .scrollIndicators(.hidden)
             .mask(BottomFade())
-            .modifier(ArrivesOnAppear(delay: 0.16, enabled: true, rise: 4))
+            .modifier(QuizArrives(delay: 0.1))
         }
         .padding(.top, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
