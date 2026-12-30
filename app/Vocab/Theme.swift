@@ -29,6 +29,7 @@ enum Theme {
     static let stackTray = grey(0.105)
     static let cardControl = grey(0.24)
     static let cardOutline = grey(0.271)
+    static let smallMeaning = grey(0.60)
     static let islandInk = grey(0.9)
     static let islandShimmer = grey(0.54)
     static let islandShimmerPeak = grey(0.94)
@@ -922,7 +923,7 @@ struct PressStyle: ButtonStyle {
 }
 
 
-enum TextLimit {
+nonisolated enum TextLimit {
     static let collectionName = 60
     static let relatedWord = 40
     static let entry = 500

@@ -20,6 +20,7 @@ enum StackLead: Hashable {
 @MainActor
 final class StackSlots {
     var frames: [StackLead: CGRect] = [:]
+    var lead: CGFloat = 0
     var rows: [PersistentIdentifier: CGRect] = [:]
     var page: CGRect = .zero
     var scroll = StackScrollSpot()
@@ -59,6 +60,10 @@ final class StackZoom {
     var lead: StackLead = .all
     var nudge: CGSize = .zero
     var editing = false
+    var incoming: StackLead?
+    var arrival: CGRect?
+    var arrived: CGFloat = 1
+    var barBack: Double = 1
     var rows: [CGFloat] = [0, 0, 0]
     var dealt: CGFloat = 0
     private(set) var pinching = false
@@ -480,8 +485,31 @@ final class StackActions {
 extension StackZoom {
     var clamped: CGFloat { min(1, max(0, progress)) }
 
+    func arrivalShift(at frame: CGRect) -> CGFloat {
+        guard let arrival, arrived < 1 else { return 0 }
+        return (1 - arrived) * (frame.minY < arrival.minY ? -arrival.minY : slots.page.maxY - arrival.maxY)
+    }
+
+    func hang(on tile: CGRect) {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            arrival = tile
+            arrived = 0
+            barBack = 0
+        }
+    }
+
+    func arrive() {
+        withAnimation(DescribeSession.shrink) { arrived = 1 }
+        withAnimation(.linear(duration: 0.25).delay(0.2)) { barBack = 1 }
+    }
+
     func tileShift(_ lead: StackLead) -> CGFloat {
-        guard let frame = slots.frames[lead] else { return 0 }
+        slots.frames[lead].map(tileShift(at:)) ?? 0
+    }
+
+    func tileShift(at frame: CGRect) -> CGFloat {
         let dy = frame.midY - leadSlot.midY
         let x = follower(dy)
         let pitch = StackMetrics.browseHeight + StackMetrics.tileGap
@@ -490,8 +518,11 @@ extension StackZoom {
     }
 
     func tileScale(_ lead: StackLead) -> CGFloat {
-        guard let frame = slots.frames[lead] else { return 1 }
-        return StackZoom.squeeze(follower(frame.midY - leadSlot.midY))
+        slots.frames[lead].map(tileScale(at:)) ?? 1
+    }
+
+    func tileScale(at frame: CGRect) -> CGFloat {
+        StackZoom.squeeze(follower(frame.midY - leadSlot.midY))
     }
 
     private func follower(_ dy: CGFloat) -> CGFloat {
@@ -513,6 +544,7 @@ struct StackPage<Face: View>: View {
     let open: (StackLead) -> Void
     let close: () -> Void
     let deleted: (Set<PersistentIdentifier>) -> Void
+    let described: () -> Void
     let pinch: StackPinch
     @ViewBuilder var face: () -> Face
 
@@ -567,7 +599,7 @@ struct StackPage<Face: View>: View {
     var body: some View {
         actions.open = open
         return StackPageBody(zoom: zoom, current: current, tiles: tiles, layers: layers, actions: actions,
-                             close: close, deleted: deleted, editor: editor, face: face)
+                             close: close, deleted: deleted, described: described, editor: editor, face: face)
             .environment(\.miniCardWidth, cardWidth > 0 ? cardWidth : MiniFan.fullCard.width)
             .onChange(of: collections.map(\.persistentModelID), initial: true) { editor.sync(collections) }
             .modifier(StackEditorReset(zoom: zoom, editor: editor))
@@ -625,12 +657,19 @@ private struct StackPageBody<Face: View>: View {
     let actions: StackActions
     let close: () -> Void
     let deleted: (Set<PersistentIdentifier>) -> Void
+    let described: () -> Void
     let editor: StackEditor
     let face: () -> Face
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.modelContext) private var context
+    @Environment(\.miniCardWidth) private var cardWidth
     @FocusState private var field: StackEditor.Field?
     @State private var holds = 0
+    @State private var describing: DescribeSession?
+    @State private var describes = false
+    @State private var line = DescribeLine()
+    @AppStorage("engine") private var engine = Engine.automatic.rawValue
+    @AppStorage(AIConfig.revisionKey) private var revision = 0
 
     private static var ghostID: String { "stack-new-collection" }
 
@@ -639,10 +678,12 @@ private struct StackPageBody<Face: View>: View {
         actions.hold = { holdToEdit() }
         actions.toggle = { toggleEditing() }
         @Bindable var shift = zoom.shift
+        let arrived = zoom.incoming.flatMap { lead in tiles.contains { $0.lead == lead } ? lead : nil }
         return ZStack(alignment: .top) {
             ScrollViewReader { proxy in
                 ScrollView {
                     StackListsHost(zoom: zoom) {
+                        if describes { DescribeRow(line: line, zoom: zoom, act: describe) }
                         ForEach(tiles) { tile in
                             StackTileRow(tile: tile, zoom: zoom, actions: actions)
                                 .equatable()
@@ -664,6 +705,13 @@ private struct StackPageBody<Face: View>: View {
                 .task(id: current) {
                     await Task.yield()
                     reveal(current, with: proxy)
+                }
+                .onChange(of: arrived) { _, lead in
+                    guard let lead else { return }
+                    Task {
+                        for _ in 0..<10 where zoom.slots.frames[lead] == nil { try? await Task.sleep(for: .milliseconds(16)) }
+                        reveal(lead, with: proxy, arriving: true)
+                    }
                 }
                 .onChange(of: editor.field) { _, f in
                     field = f
@@ -723,14 +771,21 @@ private struct StackPageBody<Face: View>: View {
         .modifier(StackRowsReady(zoom: zoom, own: own))
         .onChange(of: editor.typing || editor.dragging != nil) { _, on in if on { zoom.shift.finish() } }
         .sensoryFeedback(.impact(weight: .medium), trigger: holds)
+        .pageOverlay(item: describing) { DescribeFlow(session: $0, shelf: shelf) }
+        .onChange(of: [engine, revision.formatted()], initial: true) { readyToDescribe() }
+        .onChange(of: zoom.shown) { _, shown in
+            guard !shown else { return }
+            line.leave()
+            readyToDescribe()
+        }
         .modifier(StackPageGate(zoom: zoom))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [slots = zoom.slots] in
             slots.page = $0
         }
     }
 
-    private func reveal(_ lead: StackLead, with proxy: ScrollViewProxy) {
-        guard !zoom.active, zoom.progress < 0.5, let frame = zoom.slots.frames[lead] else { return }
+    private func reveal(_ lead: StackLead, with proxy: ScrollViewProxy, arriving: Bool = false) {
+        guard !zoom.active, arriving || zoom.progress < 0.5, let frame = zoom.slots.frames[lead] else { return }
         let page = zoom.slots.page
         guard frame.minY < page.minY + StackMetrics.listTop || frame.maxY > page.maxY - 24 else { return }
         var still = Transaction()
@@ -742,6 +797,32 @@ private struct StackPageBody<Face: View>: View {
 
     private var leadTile: StackTile? {
         tiles.first { $0.lead == zoom.lead }
+    }
+
+    private var shelf: DescribeShelf {
+        DescribeShelf(show: { zoom.incoming = .collection($0.persistentModelID) },
+                      frame: { made in
+                          zoom.slots.frames[.collection(made.persistentModelID)].flatMap { zoom.slots.page.contains($0) ? $0 : nil }
+                      },
+                      hang: zoom.hang,
+                      arrive: zoom.arrive,
+                      land: {
+                          zoom.incoming = nil
+                          zoom.arrival = nil
+                          described()
+                      },
+                      done: { describing = nil })
+    }
+
+    private func readyToDescribe() {
+        describes = Engine.forClosestWord() != nil
+        zoom.slots.lead = describes ? DescribeType.height + StackMetrics.tileGap : 0
+    }
+
+    private func describe() {
+        guard describing == nil, !zoom.editing, !zoom.pinching, !editor.typing else { return }
+        zoom.finish()
+        describing = DescribeSession(line: line, grid: DescribeGrid(layout: .current(cardWidth: cardWidth)))
     }
 
     private func holdToEdit() {
@@ -871,10 +952,11 @@ private struct StackTileZoom: ViewModifier {
     func body(content: Content) -> some View {
         let moving = zoom.active && !reduceMotion
         let isLead = lead == zoom.lead
+        let arrival = zoom.incoming == lead ? 0 : zoom.arrivalShift(at: zoom.slots.frames[lead] ?? .zero)
         content
             .scaleEffect(moving && !isLead ? zoom.tileScale(lead) : 1)
-            .offset(y: moving && !isLead ? zoom.tileShift(lead) : 0)
-            .opacity(moving && isLead ? StackMetrics.hiddenButTappable : 1)
+            .offset(y: moving ? (isLead ? 0 : zoom.tileShift(lead)) : arrival)
+            .opacity(moving && isLead || zoom.incoming == lead ? StackMetrics.hiddenButTappable : 1)
     }
 }
 
@@ -910,7 +992,7 @@ private struct StackPageLook: ViewModifier {
         case .bar:
             let bar = barShown(pc)
             content
-                .opacity(bar)
+                .opacity(bar * zoom.barBack)
                 .blur(radius: reduceMotion ? 0 : StackBlur.radius(Backdrop.blur * (1 - bar), shown: bar))
         case .editBar:
             content.opacity(barShown(pc))
