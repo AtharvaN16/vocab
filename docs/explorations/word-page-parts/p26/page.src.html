@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The card is the pad</title>
+<style>
+:root { --page: #191919; --card: #262626; --tile: #333; --ink: #e0e0e0; --ink2: #bdbdbd; --ink3: #8f8f8f; --ink4: #666; --red: #ff7b72; }
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0c0c0c; } html { background: #0c0c0c; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 272px auto auto; grid-template-areas: "panel phone grid"; gap: 52px; justify-content: center; align-items: center; padding: 20px 24px; }
+/*alone*/main { min-height: 100vh; }/*end*/
+.panel { grid-area: panel; display: grid; gap: 28px; min-width: 0; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 3px; }
+.seg { display: flex; gap: 6px; } .seg button { font: inherit; border: 0; background: var(--secondary); color: var(--foreground); cursor: pointer; flex: 1; font-size: 14px; font-weight: 600; height: 40px; border-radius: 14px; white-space: nowrap; padding: 0 12px; }
+.seg button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+
+.scrub { display: grid; gap: 4px; } .row { display: flex; align-items: center; gap: 12px; }
+#play { width: 44px; height: 44px; flex: none; border: 0; padding: 0; border-radius: 50%; background: var(--secondary); color: var(--foreground); cursor: pointer; }
+.rail { position: relative; flex: 1; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--foreground); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; } #marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--muted-foreground); }
+#now { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; margin-bottom: 8px; }
+.plain { font: inherit; font-size: 14px; color: var(--muted-foreground); background: none; border: 0; padding: 12px 0; cursor: pointer; } #more { display: grid; gap: 8px; } #more[hidden] { display: none; }
+#note { font-size: 15px; line-height: 22px; min-height: 236px; } #note h1 { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -.3px; margin: 0 0 8px; } #note p, #note dd { margin: 0; text-wrap: pretty; opacity: .86; } #note dl { margin: 18px 0 0; display: grid; gap: 12px; } #note dt { font-size: 13px; font-weight: 600; color: var(--muted-foreground); }
+.pw { grid-area: phone; position: relative; width: calc(375px * var(--k, 1)); height: calc(812px * var(--k, 1)); } .pw .scr { transform: scale(var(--k, 1)); }
+.grid { grid-area: grid; display: grid; grid-template-columns: repeat(3, auto); gap: 14px 20px; }
+.pick[hidden] { display: none; }
+.pick span, .pick b { white-space: nowrap; }
+.pick { white-space: nowrap; font: inherit; border: 0; padding: 0; background: none; color: var(--muted-foreground); cursor: pointer; display: grid; justify-items: center; align-content: start; width: calc(375px * var(--s, .4)); font-size: 13px; line-height: 18px; text-wrap: balance; } .pick > b { font-size: 14px; line-height: 20px; font-weight: 600; margin: 8px 0 0; }
+.pick .sm { position: relative; display: block; width: calc(375px * var(--s, .4)); height: calc(812px * var(--s, .4)); border-radius: calc(46px * var(--s, .4)); } .pick .scr { transform: scale(var(--s, .4)); pointer-events: none; }
+.pick[aria-pressed="true"] > b { color: var(--foreground); } .pick[aria-pressed="true"] .sm { box-shadow: 0 0 0 2px var(--foreground); }
+@media (max-width: 1159px) { main { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "panel phone" "grid grid"; gap: 32px 40px; justify-content: stretch; min-height: 0; padding: 8px 0; } .grid { gap: 20px 12px; justify-content: space-between; justify-self: stretch; } }
+@media (max-width: 639px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "phone" "panel" "grid"; justify-items: center; } .panel { width: 100%; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; transform-origin: 0 0; background: var(--page); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; touch-action: none; color: var(--ink); text-align: left; font-weight: 400; font-size: 17px; line-height: 22px; cursor: default; }
+.a { position: absolute; left: 0; top: 0; } .back { position: absolute; inset: 0; }
+.status { position: absolute; left: 0; top: 0; width: 375px; height: 44px; background: center / 100% no-repeat; opacity: .92; }
+.g { display: block; background: currentColor; -webkit-mask: var(--m) center / 100% no-repeat; mask: var(--m) center / 100% no-repeat; }
+.key { position: absolute; top: 52px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--tile); color: var(--ink); }
+.word { font-size: 40px; font-weight: 800; letter-spacing: -1px; line-height: 48px; white-space: nowrap; display: flex; gap: 12px; } .word .g { color: var(--ink3); margin-top: 4px; }
+.plate { width: 327px; border-radius: 28px; background: var(--card); box-shadow: 0 10px 20px rgba(0,0,0,.3); } canvas { width: 375px; height: 812px; }
+.t { width: 256px; text-wrap: pretty; } .t.d { color: var(--ink2); font-size: 28px; font-weight: 600; letter-spacing: -.3px; line-height: 36px; } .t.e { font-size: 18px; font-weight: 500; font-style: italic; letter-spacing: -.3px; line-height: 22px; color: var(--ink3); } .t b { font-weight: inherit; color: var(--ink); } .t .w { display: inline-block; white-space: pre; } .t .ph { color: var(--ink4); }
+.caret { display: inline-block; width: 0; position: relative; } .caret::after { content: ""; position: absolute; left: 1px; width: 2px; border-radius: 1px; background: var(--ink); height: 21px; bottom: -4px; } .d .caret::after { height: 32px; bottom: -7px; }
+.dots i { display: block; width: 6px; height: 6px; border-radius: 50%; } .dots i + i { margin-top: 10px; }
+.tabs { width: 375px; height: 48px; } .slab { height: 48px; border-radius: 16px; background: var(--tile); }
+.tab { display: flex; align-items: center; gap: 7.6px; height: 48px; font-size: 16px; font-weight: 600; letter-spacing: -.1px; white-space: nowrap; color: var(--ink3); } .tab svg { width: 16px; height: 16px; } .tab.on { gap: 9px; font-size: 19px; color: var(--ink); } .tab.on svg { width: 19px; height: 19px; }
+.k { border-radius: 16px; height: 52px; background: var(--tile); color: var(--ink); font-size: 17px; font-weight: 600; letter-spacing: -.2px; overflow: hidden; } .f { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; } .f svg { flex: none; }
+.c { position: absolute; left: 0; top: 0; height: 52px; display: grid; place-items: center; } .n { font-size: 16px; font-weight: 600; letter-spacing: -.2px; line-height: 52px; white-space: nowrap; }
+.shim { font-size: 16px; background: linear-gradient(90deg, #8a8a8a 0 38%, #f0f0f0 50%, #8a8a8a 62% 100%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fld { position: absolute; left: 44px; top: 15px; width: 226px; line-height: 22px; font-weight: 500; white-space: pre-wrap; } .fld .ph { color: var(--ink4); }
+.i { font-size: 16px; font-weight: 600; letter-spacing: -.2px; line-height: 52px; white-space: nowrap; } .s { font-size: 16px; font-weight: 500; letter-spacing: -.2px; line-height: 44px; white-space: nowrap; } .strip { position: absolute; left: 100px; top: 6px; width: 175px; height: 38px; background: #1b1b1b; } .name { font-size: 26px; font-weight: 600; letter-spacing: -.3px; line-height: 44px; white-space: nowrap; }
+.go { position: absolute; right: 8px; bottom: 8px; width: 36px; height: 36px; border-radius: 50%; }
+.kb { top: 0; width: 375px; height: 335px; background: center / 100% 100% no-repeat; } .car { width: 2px; border-radius: 1px; background: var(--ink); z-index: 6; } .hl { border-radius: 8px; background: #a89acc; z-index: 3; } .tile { height: 52px; border-radius: 16px; background: var(--tile); color: var(--ink); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; } .disc { width: 48px; height: 48px; border-radius: 50%; background: var(--tile); color: var(--ink); display: grid; place-items: center; } .plain19 { font-size: 19px; font-weight: 600; letter-spacing: -.1px; line-height: 52px; white-space: nowrap; color: var(--ink2); } .lb { font-size: 15px; font-weight: 600; line-height: 20px; color: var(--ink3); white-space: nowrap; } .padbox { width: 327px; height: 301px; border-radius: 28px; background: var(--card); } .padbox canvas { position: absolute; left: 0; top: 0; width: 327px; height: 301px; } .padbox span { position: absolute; font-size: 15px; font-weight: 600; letter-spacing: -.2px; line-height: 20px; white-space: nowrap; } .pill { height: 44px; border-radius: 22px; padding: 0 18px; background: #f5f5f5; color: #000; font-size: 15px; font-weight: 600; line-height: 44px; white-space: nowrap; }
+.t.o { width: 285px; font-size: 22px; font-weight: 600; letter-spacing: -.3px; line-height: 32px; color: var(--ink2); }
+.root { display: inline-flex; align-items: center; gap: 5px; height: 26px; margin: -3px 0; padding: 0 8px 0 3px; border-radius: 13px; background: var(--tile); color: var(--ink); white-space: nowrap; font-size: 19px; vertical-align: baseline; } .root b, .t .root b { font-weight: inherit; line-height: 26px; align-self: baseline; } .root svg { width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 1.3px #fff; transform: scale(.9); flex: none; }
+.cap { font-size: 18px; font-weight: 700; letter-spacing: -.3px; line-height: 22px; color: var(--ink3); white-space: nowrap; }
+.wm, .wt { font-size: 15px; font-weight: 600; line-height: 40px; white-space: nowrap; } .wt { height: 40px; border-radius: 13px; overflow: hidden; background: var(--on); color: var(--onInk); padding: 0 12px; } .wt.new { padding-left: 31px; background: var(--off); color: var(--offInk); } .wt svg { position: absolute; left: 6px; top: 8px; width: 24px; height: 24px; } .wt .mk { position: absolute; inset: 0; padding: inherit; background: #e0e0e0; color: #000; }
+.wt.entry { color: var(--ink); } .wt.entry svg { color: var(--offInk); } .wt.entry em { font-style: normal; color: var(--offInk); opacity: .62; } .wt .caret::after { height: 20px; bottom: -5px; left: 0; } .wt .caret + em { margin-left: 2px; }
+.seat { font-size: 16px; font-weight: 600; letter-spacing: -.2px; line-height: 52px; white-space: nowrap; display: flex; align-items: center; gap: 7px; } .seat svg { flex: none; } .hint { left: 44px; top: 15px; font-size: 16px; font-weight: 500; letter-spacing: -.2px; line-height: 22px; white-space: normal; }
+.pad span { position: absolute; font-size: 13px; font-weight: 600; letter-spacing: -.1px; line-height: 16px; white-space: nowrap; } .pad canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; } .pad .dot { position: absolute; left: 0; top: 0; border-radius: 50%; background: #a89acc; display: grid; place-items: center; }
+.kb .ret { position: absolute; left: 282.5px; top: 214px; width: 86px; height: 42px; border-radius: 8px; background: #007aff; color: #fff; display: grid; place-items: center; } .kb .ret > * { grid-area: 1 / 1; }
+.finger { width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.26); pointer-events: none; z-index: 20; }
+.red { color: var(--red); }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="scrub">
+      <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div id="now"><span id="at"></span><output id="time"></output></div>
+      <div class="seg" data-k="speed"></div>
+    </div>
+    <div id="note" aria-live="polite"></div>
+    <div><button class="plain" id="moreBtn" aria-expanded="false">More</button><div id="more" hidden><div class="seg" data-k="light"></div><div class="seg" data-k="calm"></div></div></div>
+  </div>
+  <div class="pw" id="live"></div>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+const IMG = __IMG__, FRAG = __FRAG__, LATIN = __LATIN__;
+const $ = i => document.getElementById(i), css = document.documentElement.style, q = new URLSearchParams(location.search), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const opt = { v: q.get('v') || 'def', speed: q.get('speed') || '1', light: 'on', calm: still ? 'on' : 'off' };
+
+/* ---- six things you can do: the first row is a definition, the second an example ---- */
+const SCENES = [
+  ['def', 'def', 'Rewrite a definition', 'Hold it, then tap Rewrite. The card is now the pad: pull the ball to a word, or tap the word.', 'Way back', 'Undo gives you your text again. In the middle, nothing is sent.'],
+  ['say', 'def', 'Say what to change', 'Type in the line under the card. The pad leaves with the first letter and your text comes back.', 'Why both', 'The pad is fast. Your own words are exact.'],
+  ['del', 'def', 'Delete', 'The trash can is alone at the top right. The text goes, but the card waits.', 'Way back', 'Undo, until you tap Done. Then its examples go too, and the next definition takes its place.'],
+  ['ex', 'def', 'Rewrite an example', 'The same hold, the same row, the same pad. A short text gets a taller card while you pull.', 'Why taller', 'On two lines there is no room to pull up or down.'],
+  ['add', 'def', 'Add an example', 'Hold the definition, then tap + Example. The card grows by one line and the cursor goes there.', 'Way back', 'Cancel takes the empty line away.'],
+  ['gen', 'def', 'Generate an example', 'The same empty line. Now the sparkle says Generate, and one tap writes the sentence.', 'After it', 'Again writes another one. Tap the sentence to change it yourself.'],
+];
+const DEFS = [['Cheerfully hopeful, even when things look bad.', 'She stayed sanguine all through the trial.', 'He took a sanguine view of his debts.'], ['Of a deep blood red.', 'A sanguine light filled the hall at dusk.', 'The flag was a sanguine red, stitched with gold.'], ['Flushed with health; ruddy.', 'His sanguine face shone in the cold.']];
+const TONE = { syn: { on: '#2e405d', onInk: '#f5c6a4', off: '#2a313c', offInk: '#c29c80' }, ant: { on: '#6d4030', onInk: '#f4e1cc', off: '#3d2c25', offInk: '#b5a18a' }, rel: { on: '#5b4b28', onInk: '#efdda9', off: '#363023', offInk: '#b2a47a' } }, LABEL = { syn: 'Similar', ant: 'Opposite', rel: 'Same root' };
+const LIST = { syn: [['Hopeful', 1], ['Buoyant'], ['Optimistic'], ['Ruddy', 1], ['Florid'], ['Confident', 1]], ant: [['Gloomy', 1]], rel: [['Sangfroid', 1], ['Sangria'], ['Consanguinity']] };
+const GEN = { syn: ['Upbeat', 'Cheerful', 'Assured', 'Rosy', 'Sunny', 'Positive'], ant: ['Despondent', 'Pallid', 'Wan', 'Downcast', 'Hopeless', 'Bleak'], rel: ['Sanguinary', 'Exsanguinate', 'Sanguineous', 'Sang', 'Sanguinely', 'Ensanguine'] };
+const ORIGIN = 'From Latin sanguis, blood, which was once thought to make people cheerful.';
+const SAY = [
+  { d: { hard: ['Happy and hopeful, even in hard times.', 'Always thinking that things will go well.'], long: ['Hopeful in bad times.', 'Full of hope.'], sp: ['Always hopeful.', 'Full of hope.'], sr: ['Buoyant in adversity.', 'Undaunted, whatever comes.'], lp: ['Happy and full of hope, even when many things go wrong.'], lr: ['Buoyantly confident of a good end, however grim things look.'], custom: ['Calmly sure that things will work out.', 'Quietly hopeful, even in trouble.'] },
+    e: { one: ['Even the rain left her sanguine about the picnic.', 'The coach was sanguine about their chances.', 'Few investors are still sanguine about the plan.'], hard: ['She was sanguine about the test.'], long: ['He felt sanguine.'], sp: ['We are sanguine.', 'He felt sanguine.'], sr: ['Sanguine, she signed.'], lp: ['Our team lost three times, but the coach is still sanguine about the next game.'], lr: ['He walked, sanguine, into the longest winter of his life.'], custom: ['The dentist was sanguine about my tooth. I was not.', 'Mum’s weirdly sanguine about the move.'] },
+    o: { hard: ['From Latin sanguis, blood. People thought that blood made you cheerful.'], long: ['From Latin sanguis, blood.'], sp: ['From Latin sanguis, blood.', 'Latin for blood.'], sr: ['From Latin sanguis, blood, the old seat of good cheer.'], lp: ['From Latin sanguis, blood. Long ago, people thought that a lot of blood made you happy.'], lr: ['From Latin sanguis, blood. Old doctors held that a rush of it made people warm, brave and cheerful.'], custom: ['From Latin sanguis, blood, because blood was thought to bring good cheer.', 'From Latin sanguis. Doctors once tied blood to good cheer.'] } },
+  { d: { custom: ['Dark red.', 'Red like blood.', 'Red as the setting sun.'] }, e: { one: ['The curtains were a heavy, sanguine velvet.', 'The sky turned sanguine.'], custom: ['The sky turned sanguine.', 'She chose the sanguine chair by the window.'] } },
+  { d: { custom: ['Pink and healthy.', 'Red-cheeked and full of health.', 'With cheeks as red as apples.'] }, e: { one: ['The skier was sanguine from the wind.', 'The baby has a sanguine face.'], custom: ['The baby has a sanguine face.', 'You look so sanguine after that run.'] } },
+];
+const REST = 'What should change?', MID = { example: ['plus', 'Example'], word: ['plus', 'Word'], undo: ['', 'Undo'], cancel: ['', 'Cancel'] }, AI = { rewrite: 'Rewrite', generate: 'Generate', again: 'Again' }, WORK = { syn: 'Generating similar words…', ant: 'Generating opposites…', rel: 'Generating words…' };
+
+/* ---- maths ---- */
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, sm = x => x * x * (3 - 2 * x), win = (x, a, b) => cl((x - a) / (b - a)), rgb = v => { v = Math.round(v); return `rgb(${v},${v},${v})`; };
+const bez = (x1, y1, x2, y2) => x => { if (x <= 0) return 0; if (x >= 1) return 1; let a = 0, b = 1, u = x; const f = (p, r, s) => 3 * (1 - s) ** 2 * s * p + 3 * (1 - s) * s * s * r + s ** 3; for (let i = 0; i < 24; i++) { u = (a + b) / 2; if (f(x1, x2, u) < x) a = u; else b = u; } return f(y1, y2, u); }, OUT = bez(.23, 1, .32, 1), INOUT = bez(.77, 0, .175, 1);
+/* One value over time. A spring, an ease or a finger can move it, and any moment can be rebuilt for the timeline. */
+class Track {
+  constructor(x) { this.x0 = x; this.ev = []; }
+  at(t) { let x = this.x0, v = 0, on = null; for (const e of this.ev) { if (e.t > t) break; [x, v] = step(on, x, v, e.t); on = e; if (e.k === 'x') { x = e.x; v = 0; } } return step(on, x, v, t)[0]; }
+  goal(t) { let g = this.x0; for (const e of this.ev) { if (e.t > t) break; g = e.k === 'x' ? e.x : e.to; } return g; }
+  add(e) { this.ev = this.ev.filter(o => o.t < e.t); this.ev.push(e); return this; }
+  go(t, to, r) { return this.add({ t, k: 's', to, r }); }
+  ramp(t, to, r) { return this.add({ t, k: 'r', to, r }); }
+  ease(t, to, r) { return this.add({ t, k: 'e', to, r }); }
+  set(t, x) { return this.add({ t, k: 'x', x }); }
+  cut(t) { this.ev = this.ev.filter(e => e.t <= t); }
+}
+function step(e, x, v, t) {
+  if (!e || e.k === 'x') return [x, 0]; const d = t - e.t;
+  if (e.k === 'e') return [mix(x, e.to, sm(cl(d / e.r))), 0]; if (e.k === 'r') return [x + Math.sign(e.to - x) * Math.min(Math.abs(e.to - x), d / e.r), 0];
+  const w = 2 * Math.PI / e.r, a = x - e.to, b = v + w * a, f = Math.exp(-w * d); return [e.to + (a + b * d) * f, (b - w * (a + b * d)) * f];
+}
+const el = (cls, style = '', html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.style.cssText = style; e.innerHTML = html; return e; };
+const sym = (n, s, extra = '') => `<i class="g" style="width:${s}px;height:${s}px;--m:url(${IMG[n]});${extra}"></i>`;
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'), lit = s => esc(s).replace(/sanguine/gi, m => `<b>${m}</b>`);
+/* the app's sparkle: four points, the sides are arcs of 1.2 x the reach */
+const star = (s, flat) => `<svg width="${s}" height="${s}" viewBox="0 0 48 48"><path fill="${flat || 'url(#lilac)'}" d="M24 3A25.2 25.2 0 0 0 45 24A25.2 25.2 0 0 0 24 45A25.2 25.2 0 0 0 3 24A25.2 25.2 0 0 0 24 3Z"/></svg>`;
+
+/* ---- sizes, from the app: card 24 / 220 / 327 x 470, text at x 48 ---- */
+const CARD = { x: 24, y: 220, w: 327, h: 470 }, TX = 48, FOOT = 660, KT = 477, SAFE = 778, HOLD = .35, FOG = .7, BLUR = 8, ROW = 714, PAD = { d: 28, e: 22, o: 28 }, DONE = 88, TRAYX = 120, WAIT = 1.8, ROOM = 291, PADH = 188, SP = { x: 187, y: 8, w: 156, h: 88 }, BP = { x: 183, w: 168, h: 128 };
+let ruler; const seen = new Map(), memo = (key, f) => { if (!seen.has(key)) seen.set(key, f()); return seen.get(key); };
+const TILE = `<span class="root"><svg viewBox="0 0 26 26" aria-hidden="true">${LATIN}</svg><b>Latin</b></span>`, piece = (k, x) => k === 'e' ? lit(x) : k === 'o' ? esc(x).replace(/\bLatin\b/, TILE) : esc(x);
+const inside = (k, x) => (piece(k, x) || 'x').replace(/ $/, '\u00a0'), lay = (k, x) => { ruler.className = 't a ' + k; ruler.innerHTML = inside(k, x); };
+const tall = (k, x) => memo('h' + k + x, () => { lay(k, x); return ruler.offsetHeight; }), wide = (cls, x) => memo(cls + '|' + x, () => { ruler.className = 'a ' + cls; ruler.innerHTML = x; return ruler.getBoundingClientRect().width; });
+const letters = (k, x) => memo('l' + k + x, () => { lay(k, x); const o = ruler.getBoundingClientRect(), r = document.createRange(), out = [], walk = document.createTreeWalker(ruler, 4); let n; if (x) while (n = walk.nextNode()) for (let i = 0; i < n.length; i++) { r.setStart(n, i); r.setEnd(n, i + 1); const b = r.getBoundingClientRect(); out.push({ x: b.left - o.left, y: b.top - o.top, w: b.width, h: b.height }); } return out; });
+const caretAt = (k, x, i) => { const L = letters(k, x), h = { d: 32, e: 21, o: 26 }[k]; if (!L.length) return { x: 0, y: .5, h }; const end = i >= L.length || x[i] === ' ' && i > 0, l = L[end ? Math.min(i, L.length) - 1 : i]; return { x: l.x + (end ? l.w : 0), y: l.y + l.h / 2 - h / 2, h }; };
+const near = (k, x, px, py) => { let best = 0, d = 1e9; letters(k, x).forEach((l, i) => { const v = Math.abs(l.y + l.h / 2 - py) * 100; [[l.x, i], [l.x + l.w, i + 1]].forEach(([e, n]) => { const c = v + Math.abs(e - px); if (c < d) { d = c; best = n; } }); }); return best; };
+const wordAt = (x, i) => { for (const m of x.matchAll(/[A-Za-z’'-]+/g)) if (i >= m.index && i <= m.index + m[0].length) return { a: m.index, b: m.index + m[0].length }; return null; }, snap = (x, i) => { const w = wordAt(x, i); return !w ? i : i - w.a < 2 && i - w.a < w.b - i ? w.a : w.b; };
+const lineH = d => 30 + 22 * cl(Math.round(tallOf(d) / 22), 1, 3), tallOf = d => memo('fld' + d, () => { ruler.className = 'fld'; ruler.innerHTML = esc(d) || 'x'; return ruler.offsetHeight; });
+/* the word tiles of a group, row by row */
+const tileW = w => Math.ceil(wide('wm', w.w)) + (w.on ? 24 : 43), entryW = x => Math.ceil(wide('wm', x || 'Add word')) + 43, flow = ws => { let x = 0, y = 0; const at = ws.map(w => { if (x && x + w > ROOM) { x = 0; y += 48; } const p = { x, y, w }; x += w + 8; return p; }); return { at, h: ws.length ? y + 40 : 0 }; };
+/* the pad: which way you pull */
+const padName = (x, y) => [Math.abs(y) > .25 ? y < 0 ? 'Shorter' : 'Longer' : '', Math.abs(x) > .25 ? x < 0 ? 'Simpler' : 'Richer' : ''].filter(Boolean).map((w, i) => i ? w.toLowerCase() : w).join(' and '), padStyle = (x, y) => { const v = Math.abs(y) > .25 ? y < 0 ? 's' : 'l' : '', h = Math.abs(x) > .25 ? x < 0 ? 'p' : 'r' : ''; return { s: 'long', l: 'lp', p: 'hard', r: 'lr' }[v + h] ?? v + h; };
+
+/* ---- one page over time ---- */
+class Sim {
+  constructor(scene, pad) {
+    const [id, sec] = SCENES.find(s => s[0] === scene), T = x => new Track(x), F = this.F = { py: T(CARD.y), ph: T(CARD.h), H: T(52), fx: T(200), fy: T(300) }; this.id = id; this.sec = sec; this.pad = pad; this.n = 0; this.A = {}; this.W = {}; this.E = {}; this.Y = {}; this.U = {}; this.tried = new Set(); this.marks = [[0, 'Word page']];
+    'fog kb wrap R W line work seats bin small card pull hint go px py2 te solo cut mids fo'.split(' ').forEach(n => F[n] = T(0)); Object.keys(MID).forEach(n => F['m_' + n] = T(0)); Object.keys(AI).forEach(n => F['a_' + n] = T(0));
+    const groups = {}; (sec === 'rel' ? ['syn', 'ant'] : sec === 'ori' ? ['rel'] : []).forEach(g => { groups[g] = LIST[g].map(([w, on]) => ({ id: 'w' + this.n++, w, on: !!on })); this.E[g] = { x: T(0), y: T(0), o: T(0) }; });
+    this.log = [{ t: -1, s: { mode: 'rest', held: null, sub: null, items: sec === 'def' ? this.fill(0) : sec === 'ori' ? [{ id: 'o0', k: 'o', text: ORIGIN }] : [], groups, page: 0, left: 3, cur: 0, draft: '', entry: '', mark: null, past: [], base: 0, run: null } }];
+    const s = this.s(0), y = this.restY(s); for (const id in y) { this.Y[id] = T(y[id]); this.U[id] = T(y[id]); } for (const g in groups) this.tiles(-1, s, g, 1);
+  }
+  fill(p) { return DEFS[p].map((text, i) => ({ id: (i ? 'e' : 'd') + this.n++, k: i ? 'e' : 'd', text })); }
+  act(id) { return this.A[id] ??= { own: new Track(0), hi: new Track(0), show: new Track(1), think: new Track(0) }; }
+  s(t) { let s = this.log[0].s; for (const l of this.log) { if (l.t > t) break; s = l.s; } return s; }
+  put(t, patch) { const s = { ...this.s(t), ...patch }; this.log = this.log.filter(l => l.t < t); this.log.push({ t, s }); return s; }
+  edit(t, id, patch) { this.put(t, { items: this.s(t).items.map(i => i.id === id ? { ...i, ...patch } : i) }); }
+  cut(t) { const all = [this.F, ...Object.values(this.A), ...Object.values(this.W), ...Object.values(this.E), this.Y, this.U]; all.forEach(o => { for (const k in o) o[k].cut(t); }); this.log = this.log.filter(l => l.t <= t); this.marks = this.marks.filter(m => m[0] <= t); this.F.fo.set(t, 0); }
+  mark(t, name) { this.marks.push([t, name]); }
+  item(s, id) { return s.items.find(i => i.id === id); }
+  live(s, g) { return s.groups[g].filter(w => !w.gone); }
+  aim(s) { return s.sub ?? s.held; }
+  /* a group with its label and rows. While you write there, an empty word stands at the end */
+  rows(s, g) { const open = s.mode === 'edit' && this.aim(s) === g; return flow([...this.live(s, g).map(tileW), ...(open ? [entryW(s.entry)] : [])]); }
+  blockH(s, id) { if (id in TONE) return 34 + this.rows(s, id).h; const i = this.item(s, id); return tall(i.k, i.text || 'Your example'); }
+  /* where everything stands when nothing is held */
+  restY(s) {
+    const out = {}, base = 690 - 36; if (this.sec === 'rel') { out.syn = 251; out.ant = base - 34 - Math.max(88, this.rows(s, 'ant').h); } if (this.sec === 'ori') { if (s.items[0]) out.o0 = 249; out.rel = base - this.blockH(s, 'rel'); }
+    if (this.sec === 'def') { let y = FOOT; for (const i of [...s.items].reverse()) { if (i.gone) continue; if (i.k === 'd') { out[i.id] = 248; continue; } if (i.id === s.sub) continue; y -= tall('e', i.text); out[i.id] = y; y -= 20; } } return out;
+  }
+
+  /* what the screen must show now, from the state alone */
+  want(t) {
+    const s = this.s(t), m = s.mode, ed = m === 'edit' || m === 'pull', look = m === 'look', cut = m === 'cut', aim = this.aim(s), grp = aim in TONE ? aim : null, it = aim && !grp ? this.item(s, aim) : null, txt = it?.text ?? '', empty = !!s.sub && s.past.length <= s.base && !txt, line = m === 'line', small = line && this.pad === 'small' && !s.draft;
+    return { s, m, ed, look, line, cut, tall: line || m === 'wait' && s.from?.mode === 'line', wait: m === 'wait', aim, grp, it, small, mid: look || cut ? 'undo' : !ed ? '' : empty ? 'cancel' : s.past.length ? 'undo' : grp ? '' : it.k === 'o' ? 'word' : 'example', ai: cut ? '' : look ? 'again' : grp || !txt ? 'generate' : 'rewrite', bin: (ed || look || line) && (grp ? !!s.mark : !s.sub), kb: ed || line, H: small ? 104 : line ? lineH(s.draft) : 52, card: line && this.pad === 'card' && !s.draft, pull: m === 'pull' };
+  }
+  refresh(t, r = .42) {
+    const F = this.F, o = this.want(t), on = o.m !== 'rest', to = (n, x, up = .2, dn = .12, late = .06) => { x = +!!x; const k = F[n]; if (k.goal(t + late) === x) return; x > k.goal(t) ? k.ramp(t + late, x, up) : k.ramp(t, x, dn); }, sp = (n, x, r) => { if (Math.abs(F[n].goal(t) - x) > .01) F[n].go(t, x, r); };
+    if (on) { sp('W', +(o.line || o.wait), .36); to('line', o.line); to('work', o.wait); to('seats', o.ed || o.look || o.cut); if (o.ed || o.look || o.cut) { Object.keys(MID).forEach(n => to('m_' + n, n === o.mid)); Object.keys(AI).forEach(n => to('a_' + n, n === o.ai)); sp('solo', +!o.mid, .32); sp('mids', +o.cut, .32); } } to('cut', o.cut, .25, .12, .12);
+    to('R', on, .22, .16, .1); to('bin', o.bin, .18, .12, .04); to('small', o.small, .2, .1); to('card', o.card, .2, .12); to('pull', o.pull, .14, .12, 0); to('hint', o.line && !s0(o)); to('go', o.line && !!o.s.draft); sp('kb', +o.kb, .42); sp('H', o.H, .3); this.settle(t, r);
+  }
+  /* the card hugs what you hold, and stays clear of the keyboard and the end of the screen */
+  settle(t, r = .42) {
+    const o = this.want(t), s = o.s, F = this.F, y = this.restY(s), go = (k, x) => { if (Math.abs(k.goal(t) - x) > .01) k.go(t, x, r); }; let py = CARD.y, ph = CARD.h; for (const id in y) if (this.U[id]) go(this.U[id], y[id]); else this.U[id] = new Track(y[id]);
+    if (s.held) {
+      const g = s.held in TONE, top = g ? 24 : PAD[this.item(s, s.held).k], h1 = this.blockH(s, s.held), gap = s.sub in TONE ? 26 : 20, h2 = s.sub ? gap + this.blockH(s, s.sub) : 0, foot = (s.sub ?? s.held) in TONE ? 26 : top; ph = top + h1 + h2 + foot; const more = o.tall ? Math.max(0, PADH - ph) : 0; ph += more; py = Math.min(y[s.held] - top, KT - 24 - o.H - ph); y[s.held] = py + top + more / 2; if (s.sub) y[s.sub] = y[s.held] + h1 + gap;
+    }
+    go(F.py, py); go(F.ph, ph); for (const id in y) { const k = this.Y[id], away = s.held && id !== s.held && id !== s.sub; if (!k) this.Y[id] = new Track(y[id]); else if (!away) go(k, y[id]); else if (Math.abs(k.goal(t + .3) - y[id]) > .01) k.set(t + .3, y[id]); } for (const g in s.groups) this.tiles(t, s, g);
+  }
+  tiles(t, s, g, now) { const f = this.rows(s, g), live = this.live(s, g); live.forEach((w, i) => { const p = f.at[i], k = this.W[w.id] ??= { x: new Track(p.x), y: new Track(p.y), o: new Track(1), m: new Track(0) }; if (now) return; if (Math.abs(k.x.goal(t) - p.x) > .01) k.x.go(t, p.x, .32); if (Math.abs(k.y.goal(t) - p.y) > .01) k.y.go(t, p.y, .32); }); const e = f.at[live.length], E = this.E[g]; if (e) { if (E.o.goal(t) < 1) { E.x.set(t, e.x); E.y.set(t, e.y); E.o.ramp(t + .06, 1, .2); } else { if (Math.abs(E.x.goal(t) - e.x) > .01) E.x.go(t, e.x, .25); if (Math.abs(E.y.goal(t) - e.y) > .01) E.y.go(t, e.y, .25); } } else if (!now && E.o.goal(t + .1)) E.o.ramp(t, 0, .12); }
+
+  own(t, r = .25) { const s = this.s(t); for (const id in this.Y) this.act(id).own.ease(t, +(id === s.held || id === s.sub), r); }
+  down(t, id) { for (const k in this.Y) this.act(k).own.ease(t, +(k === id), .1); this.F.fog.ramp(t + .08, .18, 1.5); }
+  cancel(t) { this.F.fog.ease(t, 0, .2); }
+  /* the hold: the card closes in, and the cursor is at the word under the finger */
+  open(t, id, cur) { const F = this.F, i = this.item(this.s(t), id); this.put(t, { mode: 'edit', held: id, sub: null, cur: i ? snap(i.text, cur ?? i.text.length) : 0, draft: '', entry: '', mark: null, past: [], base: 0, burst: 0, keyAt: t }); this.own(t); F.fog.ease(t, 1, .45); this.act(id).hi.ease(t, 1, .3); F.wrap.ease(t, 1, .3); F.solo.set(t, +!this.want(t).mid); F.mids.set(t, 0); F.W.set(t, 0); F.px.set(t, 0); F.py2.set(t, 0); this.refresh(t); }
+  /* one step you can take back */
+  keep(t) { const s = this.s(t); this.put(t, { past: [...s.past, { items: s.items, groups: s.groups, sub: s.sub, cur: s.cur, mark: null }] }); }
+  type(t, c) {
+    const s = this.s(t), o = this.want(t), back = c === 'back'; if (o.line) { const d = back ? s.draft.slice(0, -1) : s.draft.length < 120 ? s.draft + c : s.draft; this.put(t, { draft: d, keyAt: t }); return this.refresh(t, .3); }
+    if (!s.burst) this.keep(t); if (o.grp) { if (back && !s.entry) { const l = this.live(s, o.grp); if (l.length) { this.put(t, { mark: l[l.length - 1].id }); return this.bin(t); } return; } const e = back ? s.entry.slice(0, -1) : s.entry.length < 18 ? s.entry + (s.entry ? c : c.toUpperCase()) : s.entry; this.put(t, { entry: e, mark: null, burst: 1, keyAt: t }); this.paint(t); return this.refresh(t, .3); }
+    const x = o.it.text, i = s.cur; if (back && !i) return; this.edit(t, o.aim, { text: back ? x.slice(0, i - 1) + x.slice(i) : x.slice(0, i) + (x ? c : c.toUpperCase()) + x.slice(i), wrote: undefined }); this.put(t, { cur: back ? i - 1 : i + c.length, burst: 1, keyAt: t }); this.refresh(t, .3);
+  }
+  caret(t, i) { this.put(t, { cur: i, keyAt: t, burst: 0 }); }
+  /* return: the word becomes a tile and the next empty one is ready */
+  enter(t) { const s = this.s(t), g = this.aim(s), w = s.entry.trim(); if (!w) return this.rest(t); const e = this.E[g], dup = this.live(s, g).some(o => o.w.toLowerCase() === w.toLowerCase()); if (!dup) { const id = 'w' + this.n++; this.W[id] = { x: new Track(e.x.goal(t)), y: new Track(e.y.goal(t)), o: new Track(0).set(t, 1), m: new Track(0) }; this.put(t, { groups: { ...s.groups, [g]: [...s.groups[g], { id, w, on: false }] } }); } e.o.set(t, 0); this.put(t, { entry: '', burst: 0, keyAt: t }); this.refresh(t, .3); }
+  /* tap a word: it is marked, and the bin comes. Tap it again: it is not */
+  tapWord(t, id) { const s = this.s(t); this.put(t, { mark: s.mark === id ? null : id, keyAt: t }); this.paint(t); this.refresh(t); }
+  paint(t) { const s = this.s(t); for (const id in this.W) { const x = +(s.mark === id), k = this.W[id].m; if (k.goal(t) !== x) k.ramp(t, x, .12); } }
+  /* a new line under what you hold: an example, or a word with the same root */
+  add(t) {
+    const s = this.s(t); this.keep(t); this.act(s.held).hi.ease(t, 0, .3); if (this.sec === 'ori') { this.put(t, { sub: 'rel', base: s.past.length + 1, burst: 0, entry: '', keyAt: t }); this.act('rel').hi.ease(t, 1, .3); this.own(t); this.refresh(t); const y = this.Y.rel, to = y.goal(t); y.set(t, to + 10).go(t + .001, to, .42); return; }
+    const id = 'e' + this.n++, top = this.Y[s.held].goal(t) + this.blockH(s, s.held); this.act(id).show = new Track(0).ease(t + .08, 1, .25); this.act(id).hi.set(t, 1); this.act(id).own.set(t, 1); this.Y[id] = new Track(top); this.put(t, { items: [...s.items, { id, k: 'e', text: '' }], sub: id, base: s.past.length + 1, cur: 0, burst: 0, keyAt: t }); this.refresh(t);
+  }
+  undo(t) {
+    const s = this.s(t), p = s.past[s.past.length - 1]; if (!p) return; const items = p.items.concat(s.items.filter(i => !p.items.some(o => o.id === i.id)).map(i => ({ ...i, gone: 1 }))), groups = {}; for (const g in s.groups) groups[g] = p.groups[g].concat(s.groups[g].filter(w => !p.groups[g].some(o => o.id === w.id)).map(w => ({ ...w, gone: 1 })));
+    items.forEach(i => { const k = this.act(i.id).show, x = +!i.gone; if (k.goal(t) !== x) k.ease(t, x, .2); }); for (const g in groups) groups[g].forEach(w => { const k = this.W[w.id].o, x = +!w.gone; if (k.goal(t + .7) !== x) k.ramp(t, x, .16); }); const aim = this.aim(s), i = this.item({ items }, aim); if (i && !i.gone && i.text !== this.item(s, aim).text) this.act(aim).think.set(t, 1).ease(t + .001, 0, .3);
+    const left = s.sub && !p.sub; this.put(t, { mode: 'edit', items: items.map(i => ({ ...i, wrote: undefined })), groups, sub: p.sub, cur: p.cur, past: s.past.slice(0, -1), entry: '', mark: null, burst: 0, keyAt: t }); if (left) { this.act(s.held).hi.ease(t, 1, .3); this.own(t); } this.paint(t); this.refresh(t);
+  }
+  /* the bin: the marked word, or the text you hold */
+  bin(t) {
+    const s = this.s(t), g = this.aim(s); if (s.mode !== 'cut') { this.keep(t); this.act(s.held).show.ease(t, 0, .25); this.put(t, { mode: 'cut', burst: 0 }); return this.refresh(t); } if (g in TONE) { if (!s.mark) return; this.keep(t); this.W[s.mark].o.ramp(t, 0, .16); this.put(t, { groups: { ...s.groups, [g]: s.groups[g].map(w => w.id === s.mark ? { ...w, gone: 1 } : w) }, mark: null, burst: 0 }); this.paint(t); return this.refresh(t, .32); }
+    const drop = i => { this.act(i.id).show.ease(t, 0, .28); }, gone = f => this.put(t, { items: this.s(t).items.map(i => f(i) ? { ...i, gone: 1 } : i) }); drop(this.item(s, s.held)); if (this.sec !== 'def' || s.held[0] === 'e') gone(i => i.id === s.held); else { s.items.forEach(drop); gone(() => 1); const page = (s.page + 1) % 3, next = this.fill(page); next.forEach(i => { this.act(i.id).show = new Track(0).ease(t + .18, 1, .4); }); this.put(t, { items: [...this.s(t).items, ...next], page, left: Math.max(1, s.left - 1) }); } this.put(t, { mode: 'gone' }); this.rest(t);
+  }
+  /* Done, or a tap next to the card: what you see is what you keep */
+  rest(t) {
+    let s = this.s(t); if (s.mode === 'cut') return this.bin(t); const F = this.F, id = s.held; if (s.entry.trim()) { this.enter(t); s = this.s(t); } if (s.sub && this.item(s, s.sub) && !this.item(s, s.sub).text.trim()) { this.edit(t, s.sub, { gone: 1 }); this.act(s.sub).show.ease(t, 0, .16); } const i = this.item(this.s(t), id); if (i && !i.gone && !i.text.trim() && s.past[0]) this.edit(t, id, { text: this.item(s.past[0], id).text });
+    F.wrap.ease(t + .12, 0, .3); F.fog.ease(t, 0, .5); [id, s.sub].forEach(k => { if (k) { this.act(k).hi.ease(t, 0, .45); this.act(k).think.ease(t, 0, .2); } }); this.dark(t); this.put(t, { mode: 'rest', held: null, sub: null, last: id, lastSub: s.sub, mark: null, past: [], burst: 0 }); this.paint(t); this.refresh(t);
+  }
+
+  /* ---- AI ---- */
+  line(t) { this.F.px.set(t, 0); this.F.py2.set(t, 0); this.put(t, { mode: 'line', keyAt: t, burst: 0 }); this.refresh(t); }
+  leave(t) { this.put(t, { mode: 'edit', keyAt: t }); this.refresh(t); }
+  /* let go of the pad. In the middle nothing happens */
+  drop(t) { const F = this.F, x = F.px.goal(t), y = F.py2.goal(t), n = padName(x, y); if (n) return this.send(t, padStyle(x, y), `Making it ${n.toLowerCase()}…`); F.px.go(t, 0, .3); F.py2.go(t, 0, .3); if (this.s(t).mode === 'pull') this.leave(t); }
+  send(t, style, busy, again) {
+    let s = this.s(t); const aim = this.aim(s), grp = aim in TONE, l = t + WAIT; if (s.entry) { this.enter(t); s = this.s(t); } if (!again) this.keep(t); this.own(t); const from = { mode: s.mode === 'pull' ? 'edit' : s.mode, draft: s.draft, past: s.past }; this.put(t, { mode: 'wait', busy, last: { style, busy }, from, run: { a: t }, mark: null, burst: 0, wish: s.draft || s.wish }); this.paint(t); if (!grp && this.item(s, aim).text) this.act(aim).think.ease(t, 1, .4); this.refresh(t);
+    if (grp) {
+      const now = this.s(t), old = again ? s.batch ?? [] : [], stay = now.groups[aim].map(w => old.includes(w.id) ? { ...w, gone: 1 } : w), have = now.groups[aim].filter(w => !w.gone).map(w => w.w), room = aim === 'ant' ? Math.max(1, 4 - stay.filter(w => !w.gone).length) : 3, fresh = GEN[aim].filter(w => !have.includes(w) && !this.tried.has(w)).concat(GEN[aim].filter(w => !have.includes(w))).slice(0, room).map(w => ({ id: 'w' + this.n++, w, on: false })); fresh.forEach(w => this.tried.add(w.w)); old.forEach(id => this.W[id]?.o.ramp(l, 0, .16));
+      this.put(l, { mode: 'look', groups: { ...now.groups, [aim]: [...stay, ...fresh] }, run: { a: t, b: l }, batch: fresh.map(w => w.id), draft: '' }); this.refresh(l); fresh.forEach((w, i) => { this.W[w.id].o = new Track(0).ramp(l + .12 + i * .07, 1, .35); }); return;
+    }
+    const i = this.item(s, aim), said = SAY[s.page][i.k], used = s.items.filter(i => !i.gone).map(i => i.text).concat([...this.tried], s.past.flatMap(p => p.items.map(i => i.text))), text = [...(said[style] ?? []), ...said.custom, ...Object.values(said).flat()].find(x => !used.includes(x)) ?? said.custom.find(x => x !== i.text); this.tried.add(text);
+    this.act(aim).think.set(l, 0); this.edit(l, aim, { text, wrote: l }); this.put(l, { mode: 'look', draft: '', cur: text.length, run: { a: t, b: l } }); this.refresh(l);
+  }
+  dark(t) { const r = this.s(t).run; if (r && r.b === undefined) this.put(t, { run: { ...r, b: t, bad: 1 } }); }
+  stop(t) { this.dark(t); const s = this.s(t), aim = this.aim(s); this.act(aim).think.ease(t, 0, .2); this.put(t, { ...s.from, keyAt: t }); this.refresh(t); }
+
+  /* what can be touched now */
+  padBox(t) { const F = this.F, py = F.py.goal(t), ph = F.ph.goal(t), ky = py + ph + 12; return this.pad === 'card' ? { x: 24, y: py, w: 327, h: ph, rx: 69, ry: ph / 2 - 52 } : { x: SP.x, y: ky + SP.y, w: SP.w, h: SP.h, rx: 52, ry: 26 }; }
+  padAt(t, x, y) { const b = this.padBox(t); return [cl((x - b.x - b.w / 2) / b.rx, -1, 1), cl((y - b.y - b.h / 2) / b.ry, -1, 1)]; }
+  spots(t) {
+    const o = this.want(t), s = o.s, F = this.F, out = [], add = (n, x, y, w, h, id) => out.push({ n, x, y, w, h, id }), py = F.py.goal(t), ph = F.ph.goal(t), ky = py + ph + 12;
+    if (o.m === 'rest') { const y = this.restY(s); s.items.forEach(i => { if (!i.gone) add('hold', 36, y[i.id] - 8, 290, tall(i.k, i.text) + 16, i.id); }); for (const g in s.groups) add('hold', 36, y[g] - 10, 303, 40, g); return out; } if (o.wait) return out;
+    if (o.line) { if (s.draft) add('send', 291, ky + o.H - 52, 60, 52); if (o.small || o.card) { const b = this.padBox(t); add('pad', b.x, b.y, b.w, b.h); } add('field', 24, ky, 327, o.H); }
+    else { add('done', 24, ky, DONE, 52); if (o.mid) add('mid', TRAYX, ky, o.cut ? 231 : 115.5, 52); if (o.ai) add('ai', o.mid ? 235.5 : TRAYX, ky, o.mid ? 115.5 : 231, 52); if (o.bin) add('bin', 305, 46, 56, 56); }
+    if (!o.line && o.grp) { const gy = this.Y[o.aim].goal(t) + 34; this.live(s, o.aim).forEach(w => { const k = this.W[w.id]; add('word', TX + k.x.goal(t), gy + k.y.goal(t) - 4, tileW(w), 48, w.id); }); if (o.look) add('text', 24, py, 327, ph); } else if (!o.line && !o.cut) add('text', 28, this.Y[o.aim].goal(t) - 10, 300, this.blockH(s, o.aim) + 20);
+    add('inside', 24, py, 327, ph); if (o.kb) { add('return', 282, KT + 212, 88, 46); add('kb', 0, KT, 375, 335); } return out;
+  }
+  hit(t, x, y) { return this.spots(t).find(s => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h); }
+  touch(t, sp, x, y) {
+    const o = this.want(t), s = o.s, n = sp.n; if (n === 'send' || n === 'return' && o.line) return s.draft.trim() ? this.send(t, 'custom', 'Writing your change…') : 0; if (n === 'return') return o.grp ? this.enter(t) : this.rest(t); if (n === 'done') return this.rest(t); if (n === 'bin') return this.bin(t); if (n === 'mid') return o.mid === 'example' || o.mid === 'word' ? this.add(t) : this.undo(t);
+    if (n === 'ai') { if (o.ai === 'again') return this.send(t, s.last.style, s.last.busy, 1); if (o.ai === 'rewrite') return this.line(t); return this.send(t, 'one', o.grp ? WORK[o.grp] : 'Generating an example…'); }
+    if (n === 'word') { if (o.look) this.put(t, { mode: 'edit' }); return this.tapWord(t, sp.id); } if (n === 'text') { const i = o.it; this.put(t, { mode: 'edit', cur: i ? snap(i.text, near(i.k, i.text, x - TX, y - this.Y[o.aim].goal(t))) : 0, keyAt: t, burst: 0, mark: null }); this.paint(t); this.refresh(t); }
+    if (n === 'inside' && o.line) this.leave(t); if (n === 'inside' && s.mark) { this.put(t, { mark: null }); this.paint(t); this.refresh(t); }
+  }
+  aside(t) { const s = this.s(t); if (s.mode === 'wait') this.stop(t); else if (s.mode === 'line') this.leave(t); else if (s.mode !== 'rest') this.rest(t); }
+
+  /* ---- the played scenes ---- */
+  finger(t, x, y) { const F = this.F; F.fx.set(t - .16, x); F.fy.set(t - .16, y); F.fo.ramp(t - .16, 1, .12); }
+  press(t, name, say, id) { const sp = this.spots(t).find(s => s.n === name && (!id || s.id === id)); if (!sp) throw Error(`${this.id} ${this.pad}: no ${name} at ${t.toFixed(2)}`); this.finger(t, sp.x + sp.w / 2, sp.y + sp.h / 2); this.F.fo.ramp(t + .05, 0, .16); this.mark(t, say); this.touch(t, sp); return t; }
+  hold(t, id, w) { const s = this.s(t), i = this.item(s, id), y = this.restY(s)[id]; let at = [TX + 44, y + 11], cur; if (i) { const a = i.text.indexOf(w), L = letters(i.k, i.text), p = L[a], e = L[a + w.length - 1]; at = [TX + (p.x + e.x + e.w) / 2, y + p.y + p.h / 2]; cur = a + w.length; } this.finger(t, ...at); this.mark(t, 'Hold'); this.down(t, id); this.open(t + HOLD, id, cur); this.F.fo.ramp(t + HOLD + .3, 0, .16); }
+  slide(t, [x0, y0], [x1, y1], r, f) { const F = this.F; for (let k = 1; k <= 60; k++) { const p = sm(k / 60), at = t + r * k / 60, x = mix(x0, x1, p), y = mix(y0, y1, p); F.fx.set(at, x); F.fy.set(at, y); f(at, x, y); } return t + r; }
+  write(t, x) { this.mark(t, 'Type'); for (const c of x) this.type(t += .055, c); return t; }
+  scene() {
+    const S = this.id, F = this.F, land = WAIT + 1.9, ex = S === 'ex'; let t = 2.3; this.hold(.8, ex ? 'e1' : 'd0', { def: 'Cheerfully', say: 'Cheerfully', ex: 'stayed' }[S] ?? 'bad');
+    if (S === 'def' || ex) { this.press(t, 'ai', 'Rewrite'); t += 1.2; const b = this.padBox(t), c = [b.x + b.w / 2, b.y + b.h / 2], [u, v] = ex ? [.85, .9] : [-.85, -.9]; this.finger(t, ...c); this.mark(t, 'Pull'); t = this.slide(t, c, [c[0] + b.rx * u, c[1] + b.ry * v], .7, (at, x, y) => { const [a, d] = this.padAt(at, x, y); F.px.set(at, a); F.py2.set(at, d); }) + .35; F.fo.ramp(t, 0, .16); this.mark(t, 'Let go'); this.drop(t); t += land; }
+    if (S === 'say') { this.press(t, 'ai', 'Rewrite'); t = this.write(t + 1.1, 'Less cheerful, more calm') + .5; this.press(t, 'send', 'Send'); t += land; }
+    if (S === 'del') { this.press(t, 'bin', 'Trash'); t += 1.5; }
+    if (S === 'add') { this.press(t, 'mid', '+ Example'); t = this.write(t + .9, 'I feel sanguine about today.') + 1; }
+    if (S === 'gen') { this.press(t, 'mid', '+ Example'); this.press(t += 1.3, 'ai', 'Generate'); t += land + .2; }
+    this.press(t, 'done', 'Done'); this.end = t + 1.6; return this;
+  }
+  pullOn(t) { this.F.px.set(t, 0); this.F.py2.set(t, 0); this.put(t, { mode: 'pull', keyAt: t }); this.refresh(t); }
+}
+const s0 = o => !!o.s.draft;
+
+/* ---- the marks of the tabs ---- */
+const burst = 'M' + Array.from({ length: 16 }, (_, k) => { const a = Math.PI * k / 8 - Math.PI / 2, r = k % 2 ? 13.5 : 21; return (24 + Math.cos(a) * r).toFixed(2) + ' ' + (24 + Math.sin(a) * r).toFixed(2); }).join('L') + 'Z', wave = y => `<path fill="none" stroke="currentColor" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round" d="M8 ${y}L16 ${y - 8}L24 ${y}L32 ${y - 8}L40 ${y}"/>`;
+const drop = (x, y) => `<path d="M${x} ${y + 7.875}l9.5-15.75h-19z"/>`;
+const svg = p => `<svg viewBox="3 3 42 42" fill="currentColor">${p}</svg>`, TABS = [['Definition', svg(`<path d="${burst}"/>`)], ['Related', svg(wave(20.5) + wave(35.5))], ['Origin', svg(drop(24, 15.13) + drop(34.5, 32.87) + drop(13.5, 32.87))]];
+
+/* ---- the light. One drawing surface for all phones ---- */
+const LAMP = (() => {
+  const c = document.createElement('canvas'), gl = c.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }); if (!gl) return null;
+  const p = gl.createProgram(), sh = (k, src) => { const s = gl.createShader(k); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); }; sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1), 0., 1.); }'); sh(gl.FRAGMENT_SHADER, FRAG); gl.linkProgram(p); gl.useProgram(p);
+  const u = Object.fromEntries(['uSize', 'uBase', 'uHeight', 'uSway', 'uAlpha'].map(n => [n, gl.getUniformLocation(p, n)]));
+  return (to, b) => { const w = to.canvas.width, h = to.canvas.height; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform2f(u.uSize, w, h); gl.uniform1f(u.uBase, b.base); gl.uniform1f(u.uHeight, b.height); gl.uniform1f(u.uSway, b.sway); gl.uniform1f(u.uAlpha, b.alpha); gl.drawArrays(gl.TRIANGLES, 0, 3); to.clearRect(0, 0, w, h); to.drawImage(c, 0, 0); };
+})();
+/* GenerateGlow.swift: rises for 1.1 s, sways, then runs up through the card when the words land, or sinks when they do not */
+function band(run, t, top, foot, calm) {
+  if (!run) return null; const on = t - run.a, off = run.b === undefined ? -1 : t - run.b; if (on < 0 || off > .9) return null;
+  if (calm) return { base: foot - 30, height: 210, sway: 0, alpha: OUT(cl(on / .3)) * (off < 0 ? 1 : 1 - OUT(cl(off / .25))) };
+  const x = sm(cl((on - .05) / 1.1)), b = { base: foot - 30 + (1 - x) * 90, height: 210, sway: Math.sin(on * 1.05) * 70, alpha: x }; if (off < 0) return b;
+  if (run.bad) { b.base += OUT(cl(off / .35)) * 60; b.alpha = x * (1 - cl(off / .35)) ** 1.4; return b; }
+  const k = INOUT(cl(off / .55)); b.base = mix(foot - 30, top - 60, k); b.alpha = x * (1 - cl((off - .35) / .5)) ** 1.4; b.sway *= 1 - k; b.height *= 1 + .3 * Math.sin(Math.PI * cl(off / .55)); return b;
+}
+
+/* ---- the phone ---- */
+const show = (e, p) => { p = cl(p); e.style.opacity = p; e.style.visibility = p < .004 ? 'hidden' : 'inherit'; }, soft = (e, r) => { e.style.filter = r > .05 ? `blur(${r.toFixed(2)}px)` : 'none'; }, fogged = (e, f, a = 1) => { show(e, a * (1 - FOG * f)); soft(e, BLUR * f); }, move = (e, x, y, k = 1) => { e.style.transform = `translate(${x}px,${y}px)` + (k === 1 ? '' : ` scale(${k})`); }, text = (e, html) => { if (e.last !== html) e.innerHTML = e.last = html; };
+const CARET = o => `<i class="caret"${o ? '' : ' style="opacity:0"'}></i>`, PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7.2 12h9.6M12 7.2v9.6"/></svg>', tone = g => Object.entries(TONE[g]).map(([k, v]) => `--${k}:${v}`).join(';');
+class Phone {
+  constructor(host, sec, px) {
+    const S = this.S = el('scr'), mk = (cls, html = '', z = 6) => { const e = el('a ' + cls, `z-index:${z}`, html); S.append(e); return e; }; host.innerHTML = ''; host.append(S); this.mk = mk; this.sec = sec;
+    this.back = el('back', 'z-index:0'); S.append(this.back); [['s-x', 20], ['s-ask', 207], ['s-save', 259], ['s-edit', 311]].forEach(([g, x]) => this.back.append(el('key', `left:${x}px`, sym(g, 36)))); this.back.append(el('a word', 'left:34px;top:120px', 'Sanguine' + sym('s-speaker', 40))); this.dots = el('a dots', 'left:361px;top:394px', '<i></i>'.repeat(3)); this.back.append(this.dots);
+    const n = { def: 0, rel: 1, ori: 2 }[sec], names = TABS.map(([w, m]) => m + w), w = wide('tab on', names[n]) + 36, x0 = (375 - w) / 2; this.tabs = mk('tabs', '', 1); this.tabs.append(el('a slab', `left:${x0}px;width:${w}px`), el('a tab on', `left:${x0 + 18}px`, names[n])); let x = x0 + w + 24; for (let i = n + 1; i < 3; i++) { this.tabs.append(el('a tab', `left:${x}px`, names[i])); x += wide('tab', names[i]) + 28; } x = x0 - 24; for (let i = n - 1; i >= 0; i--) { x -= wide('tab', names[i]); this.tabs.append(el('a tab', `left:${x}px`, names[i])); x -= 28; }
+    const c = el('a', 'z-index:2', '', 'canvas'); c.width = Math.round(375 * px); c.height = Math.round(812 * px); S.append(c); this.lamp = c.getContext('2d'); this.plate = mk('plate', '', 2); this.car = mk('car', '', 6); this.txt = {}; this.und = {}; this.grp = {};
+    const box = (e, n) => { const f = el('f'); e.append(f); return this.f[n] = f; }; this.f = {}; this.cut = ['d', 'e'].map(k => { const e = mk('t ' + k, 'Deleted', 5); e.style.color = 'var(--ink4)'; return e; }); this.done = mk('k'); this.done.style.width = DONE + 'px'; this.done.style.background = '#f5f5f5'; this.done.style.color = '#000'; box(this.done, 'done').textContent = 'Done';
+    const T = this.tray = mk('k'); ['line', 'work', 'seats'].forEach(n => box(T, n)); this.f.work.innerHTML = star(15) + '<span class="shim"></span>'; [this.spark, this.busy] = this.f.work.children;
+    this.mid = {}; for (const n in MID) this.f.seats.append(this.mid[n] = el('a seat', '', (MID[n][0] ? sym(MID[n][0], 30, 'margin:0 -8px 0 -7px') : '') + `<span>${MID[n][1]}</span>`)); this.ai = {}; for (const n in AI) this.f.seats.append(this.ai[n] = el('a seat', '', star(15) + `<span>${AI[n]}</span>`));
+    this.sw = {}; for (const [k, o] of [['mid', this.mid], ['ai', this.ai]]) for (const n in o) this.sw[k + n] = wide('seat', o[n].innerHTML);
+    this.f.line.innerHTML = `<div class="a" style="left:16px;top:17px;line-height:0">${star(18)}</div><div class="fld"></div><div class="a hint"></div><div class="go" style="background:#a89acc;color:#000">${sym('send', 36)}</div>`; [, this.fld, this.hint, this.go] = this.f.line.children;
+    const pad = (host, z, dot, star2) => { const e = el('a pad', `z-index:${z}`, `<canvas></canvas><span>Shorter</span><span>Longer</span><span>Simpler</span><span>Richer</span><div class="dot" style="width:${dot}px;height:${dot}px">${star(star2, '#000')}</div>`); host.append(e); return { e, dot, c: e.children[0], s: [...e.querySelectorAll('span')], d: e.lastChild }; };
+    this.p1 = pad(T, 1, 28, 12); this.p1.e.style.cssText += `;width:${SP.w}px;height:${SP.h}px;border-radius:12px;background:var(--card);overflow:hidden`; this.p2 = pad(S, 6, 40, 17); this.p2.e.style.width = '327px'; this.p2.in = [18, 12]; this.p2.s.forEach(e => e.style.fontSize = '15px'); this.p3 = pad(S, 7, 32, 14); this.p3.e.style.cssText += `;width:${BP.w}px;height:${BP.h}px;border-radius:20px;background:var(--tile);box-shadow:0 10px 24px rgba(0,0,0,.4);transform-origin:70% 100%`;
+    this.bin = mk('disc', sym('trash', 36)); this.bin.style.width = this.bin.style.height = '44px';
+    this.kb = mk('kb', `<div class="ret">${sym('tick', 34)}${sym('send', 34)}${sym('plus', 34)}</div>`, 8); this.kb.style.backgroundImage = `url(${IMG.keyboard})`; S.append(el('status', `background-image:url(${IMG.status})`)); this.finger = mk('finger', '', 20);
+  }
+  node(id, k) { if (!this.txt[id]) { this.txt[id] = this.mk('t ' + k, '', 5); this.und[id] = this.mk('t ' + k, '', 1); this.S.insertBefore(this.und[id], this.lamp.canvas); } return this.txt[id]; }
+  group(g) { if (this.grp[g]) return this.grp[g]; const make = z => { const e = this.mk('', `<div class="cap">${LABEL[g]}</div>`, z); e.style.cssText += ';' + tone(g); return { e, t: {} }; }, o = this.grp[g] = { a: make(5), b: make(1) }; this.S.insertBefore(o.b.e, this.lamp.canvas); o.entry = el('a wt new entry', '', PLUS + '<span></span>'); o.a.e.append(o.entry); return o; }
+  /* new words come in one after the other */
+  words(e, k, x, t, calm, wrote) {
+    if (wrote === undefined || t - wrote > 1.3) return text(e, x ? inside(k, x) : '<span class="ph">Your example</span>');
+    text(e, x.split(' ').map((w, n) => { const d = n * .04, p = 1 - (1 - win(t - wrote, d, d + .5)) ** 3; return `<span class="w" style="opacity:${p.toFixed(3)};${calm ? '' : `transform:translateY(${(6 * (1 - p)).toFixed(2)}px);filter:blur(${(5 * (1 - p)).toFixed(2)}px)`}">${piece(k, w)}</span>`; }).join(' '));
+  }
+  tiles(box, list, m, t, calm) {
+    const live = new Set(); for (const w of list) { live.add(w.id); const k = m.W[w.id]; let e = box.t[w.id]; if (!e) { const body = (w.on ? '' : PLUS) + `<span>${esc(w.w)}</span>`; e = box.t[w.id] = el('a wt' + (w.on ? '' : ' new'), '', body + `<div class="mk">${body}</div>`); box.e.append(e); } const o = cl(k.o.at(t)); show(e, o); if (o < .004) continue; move(e, k.x.at(t), 34 + k.y.at(t) + (calm || w.gone ? 0 : 6 * (1 - o))); soft(e, calm ? 0 : 4 * (1 - o)); show(e.lastChild, k.m.at(t)); }
+    for (const id in box.t) if (!live.has(id)) show(box.t[id], 0);
+  }
+  /* a dot that you pull, on a field of small dots */
+  field(p, w, h, rx, ry, x, y, grid) {
+    const [U, V] = p.in ?? [10, 8];
+    move(p.d, w / 2 + x * rx - p.dot / 2, h / 2 + y * ry - p.dot / 2); [[w / 2, V, -50, -y], [w / 2, h - 16 - V, -50, y], [U, h / 2 - 8, 0, -x], [w - U, h / 2 - 8, -100, x]].forEach(([a, b, c, v], i) => { const e = p.s[i]; e.style.transform = `translate(${a}px,${b}px) translateX(${c}%)`; e.style.color = rgb(mix(143, 230, cl((v - .1) * 3))); });
+    if (!grid) return; if (p.c.width !== w * 2) { p.c.width = w * 2; p.c.height = h * 2; } const g = p.c.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, w, h); const nx = Math.floor((w - 16) / 12), ny = Math.floor((h - 12) / 12); for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { const a = w / 2 + (i - nx / 2) * 12, b = h / 2 + (j - ny / 2) * 12; if (Math.abs(a - w / 2) < 32 && Math.abs(b - h / 2) > h / 2 - 26 || Math.abs(b - h / 2) < 11 && Math.abs(a - w / 2) > w / 2 - 62) continue; const n = cl(1 - Math.hypot(a - w / 2 - x * rx, b - h / 2 - y * ry) / 46); g.fillStyle = `rgb(${mix(78, 168, n) | 0},${mix(78, 154, n) | 0},${mix(78, 204, n) | 0})`; g.beginPath(); g.arc(a, b, .9 + .8 * n, 0, 7); g.fill(); }
+  }
+  draw(m, t, calm, light) {
+    const F = m.F, o = m.want(t), s = o.s, f = cl(F.fog.at(t)), kb = F.kb.at(t), wrap = cl(F.wrap.at(t)), f1 = n => sm(cl(F[n].at(t))), blink = t - s.keyAt < .5 || (t - s.keyAt) % 1.06 < .53, blur = p => calm ? 0 : 3 * (1 - p), py = F.py.at(t), ph = F.ph.at(t), red = this.pressed === 'bin';
+    fogged(this.back, f); fogged(this.tabs, f); move(this.tabs, 0, ROW); [...this.dots.children].forEach((d, i) => { d.style.background = rgb(i ? 77 : 224); d.style.visibility = m.sec === 'def' && i < s.left && s.left > 1 ? 'inherit' : 'hidden'; }); move(this.plate, CARD.x, py); this.plate.style.height = ph + 'px';
+    const b = light && band(s.run, t, py, py + ph, calm), C = this.lamp.canvas; if (b && b.alpha > .004 && LAMP) { LAMP(this.lamp, b); C.style.visibility = 'inherit'; } else C.style.visibility = 'hidden';
+    const live = new Set(s.items.map(i => i.id)), card = f1('card'); for (const id in this.txt) if (!live.has(id)) { show(this.txt[id], 0); show(this.und[id], 0); }
+    for (const i of s.items) {
+      const a = m.act(i.id), sh = sm(cl(a.show.at(t))), e = this.node(i.id, i.k), u = this.und[i.id], hi = cl(a.hi.at(t)), own = cl(a.own.at(t)), th = cl(a.think.at(t)), y = m.Y[i.id].at(t), fresh = i.id === s.held || i.id === s.last ? 0 : i.k === 'e' ? 6 * (1 - sh) : i.gone || calm ? 0 : 40 * (1 - sh);
+      this.words(e, i.k, i.text, t, calm, i.wrote); move(e, TX, y + (calm || i.gone ? 0 : i.k === 'e' && s.sub === i.id ? -8 * (1 - sh) : fresh)); e.style.color = rgb(i.k === 'e' ? mix(143, 200, hi) : mix(189, 224, hi)); e.style.zIndex = own > .5 ? 5 : 4;
+      show(e, (o.wait && !i.text ? 0 : 1) * sh * (1 - .6 * th) * (1 - .9 * card * own) * (1 - FOG * f * (1 - own)) * (1 - sm(wrap) * (1 - own))); soft(e, calm ? 0 : BLUR * f * (1 - own) + 1.5 * th + 5 * card * own + 6 * (1 - sh)); this.words(u, i.k, i.text, t, calm); move(u, TX, m.U[i.id]?.at(t) ?? y); fogged(u, f, sh * sm(wrap) * (1 - own));
+    }
+    for (const g in s.groups) { const G = this.group(g), a = m.act(g), own = cl(a.own.at(t)), y = m.Y[g].at(t), th = cl(a.think.at(t)); [[G.a, (1 - FOG * f * (1 - own)) * (1 - sm(wrap) * (1 - own)), calm ? 0 : BLUR * f * (1 - own)], [G.b, sm(wrap) * (1 - own) * (1 - FOG * f), BLUR * f]].forEach(([box, p, r]) => { show(box.e, p); if (p < .004) return; soft(box.e, r); move(box.e, TX, box === G.b ? m.U[g].at(t) : y); this.tiles(box, s.groups[g], m, t, calm); }); const E = m.E[g], eo = cl(E.o.at(t)), en = G.entry; show(en, eo); move(en, E.x.at(t), 34 + E.y.at(t)); if (eo > .004) text(en.lastChild, (s.entry && o.aim === g ? esc(s.entry).replace(/ $/, '\u00a0') : '') + (o.aim === g && o.ed && !s.mark ? CARET(blink) : '') + (s.entry && o.aim === g ? '' : '<em>Add word</em>')); }
+    if (o.it && o.ed) { const c = caretAt(o.it.k, o.it.text, s.cur); move(this.car, TX + c.x - 1, m.Y[o.aim].at(t) + c.y); this.car.style.height = c.h + 'px'; show(this.car, blink || this.drag ? cl(wrap * 2) * cl(m.act(o.aim).show.at(t)) : 0); } else show(this.car, 0);
+    /* three seats that stay: Done, one step, AI. The line grows over them and gives them back */
+    const R = f1('R'), W = F.W.at(t), H = F.H.at(t), ky = py + ph + 12 + (calm ? 0 : -8 * (1 - R)), x = mix(TRAYX, 24, W), solo = F.solo.at(t); move(this.done, 24, ky); show(this.done, R * (1 - win(W, .6, .97))); show(this.f.done, 1); move(this.tray, x, ky); this.tray.style.width = 351 - x + 'px'; this.tray.style.height = H + 'px'; show(this.tray, R); ['line', 'work', 'seats'].forEach(n => { const p = f1(n); show(this.f[n], p); if (n !== 'seats') soft(this.f[n], blur(p)); });
+    for (const n in this.mid) { const p = f1('m_' + n); show(this.mid[n], p); soft(this.mid[n], blur(p)); move(this.mid[n], TRAYX - x + mix(57.75, 115.5, F.mids.at(t)) - this.sw['mid' + n] / 2, 0); } for (const n in this.ai) { const p = f1('a_' + n); show(this.ai[n], p); soft(this.ai[n], blur(p)); move(this.ai[n], TRAYX - x + mix(173.25, 115.5, solo) - this.sw['ai' + n] / 2, 0); }
+    const px = F.px.at(t), qy = F.py2.at(t), small = f1('small'), say = o.line && !s.draft || o.wait ? padName(px, qy) : ''; text(this.fld, (s.draft ? esc(s.draft) : '') + (o.line && !say ? CARET(blink) : '')); text(this.hint, say || REST); this.hint.style.color = say ? 'var(--ink)' : 'var(--ink4)';  show(this.hint, s.draft ? 0 : f1('hint')); show(this.go, f1('go'));
+    move(this.p1.e, SP.x - x, SP.y); show(this.p1.e, small); if (small > .004) this.field(this.p1, SP.w, SP.h, 52, 26, px, qy, 1); move(this.p2.e, CARD.x, py); this.p2.e.style.height = ph + 'px'; show(this.p2.e, card); if (card > .004) this.field(this.p2, 327, ph, 69, ph / 2 - 52, px, qy); const pu = f1('pull'); show(this.p3.e, pu); if (pu > .004) { move(this.p3.e, BP.x, ky - 10 - BP.h, calm ? 1 : .92 + .08 * pu); this.field(this.p3, BP.w, BP.h, 58, 40, px, qy, 1); }
+    text(this.busy, esc(s.busy ?? '')); this.busy.style.backgroundPosition = calm ? '50% 0' : `${(100 - 100 * ((t % 2.4) / 2.4)).toFixed(2)}% 0`; this.spark.style.opacity = calm ? 1 : .7 + .3 * Math.cos(Math.PI * t / .7);
+    const cu = f1('cut'), ch = s.held ?? s.last; this.cut.forEach((e, i) => { const on = ch && 'de'[i] === ch[0] ? cu : 0; show(e, on); if (on > .004) { move(e, TX, m.Y[ch].at(t)); soft(e, blur(cu)); } }); const bn = f1('bin'); move(this.bin, 311, 52, calm ? 1 : .9 + .1 * bn); show(this.bin, bn); this.bin.style.color = red ? 'var(--red)' : 'var(--ink)';
+    move(this.kb, 0, mix(812, KT, kb)); show(this.kb, kb > .003 ? 1 : 0); const r = this.kb.firstChild.children, now = o.line ? 1 : o.grp && s.entry ? 2 : 0; [0, 1, 2].forEach(i => show(r[i], i === now ? 1 : 0)); const fo = cl(F.fo.at(t)); move(this.finger, F.fx.at(t), F.fy.at(t), mix(1.25, 1, fo)); show(this.finger, fo);
+  }
+}
+
+/* ---- the clock ---- */
+let clock = 0, end = 9, playing = false, own = false, last = 0, big, sims = [], small = [], lead, bigSec;
+const main = () => lead, list = () => SCENES, now = () => opt.v, build = v => new Sim(v, 'card');
+function start() { own = false; clock = 0; lead = build(now()).scene(); sims = list().map(([v]) => build(v).scene()); end = Math.max(...sims.map(s => s.end)); if (big) { big = new Phone($('live'), lead.sec, Math.min(2, devicePixelRatio || 1)); } else big = new Phone($('live'), lead.sec, Math.min(2, devicePixelRatio || 1)); small = sims.map((s, i) => new Phone($('grid').children[i].firstChild, s.sec, 1)); hands(big.S); }
+function again() { own = false; clock = 0; lead = build(now()).scene(); end = Math.max(...sims.map(s => s.end)); }
+function mine() { own = true; main().cut(clock); playing = true; last = 0; more(); }
+const more = () => { end = Math.max(main().end ?? 9, clock + 5); };
+
+/* ---- the reader's own hand ---- */
+let g = null, wired = null;
+function hands(S) {
+  if (wired === S) return; wired = S; const loc = ev => { const r = S.getBoundingClientRect(), k = r.width / 375; return [(ev.clientX - r.left) / k, (ev.clientY - r.top) / k]; }, pad = (x, y) => { const m = main(), [a, b] = m.padAt(clock, x, y); m.F.px.go(clock, a, .12); m.F.py2.go(clock, b, .12); more(); };
+  S.addEventListener('pointerdown', ev => {
+    const [x, y] = loc(ev), m = main(), o = m.want(clock); mine(); if (o.m !== 'rest') m.refresh(clock); const sp = m.hit(clock, x, y); g = { x, y, mode: o.m, sp, n: sp?.n }; big.pressed = g.n; S.setPointerCapture(ev.pointerId);
+    if (o.m === 'rest' && sp) { m.down(clock, sp.id); m.mark(clock, 'Your hold'); g.wait = setTimeout(() => { if (!g) return; mine(); g.open = 1; const s = m.s(clock), i = m.item(s, sp.id); g.it = i; g.top = m.restY(s)[sp.id]; m.open(clock, sp.id, i ? near(i.k, i.text, x - TX, y - g.top) : 0); if (navigator.vibrate) navigator.vibrate(8); ui(); }, HOLD * 1000); }
+    if (g.n === 'pad') pad(x, y); if (g.n === 'text' && o.ed && o.it) { g.it = o.it; g.top = m.Y[o.aim].goal(clock); } if (g.n === 'ai' && o.ai === 'rewrite' && m.pad === 'pull') g.wait = setTimeout(() => { if (!g) return; mine(); g.pull = 1; m.pullOn(clock); ui(); }, 220); ui();
+  });
+  S.addEventListener('pointermove', ev => {
+    if (!g) return; const [x, y] = loc(ev), m = main(), far = Math.hypot(x - g.x, y - g.y) > 8; if (g.mode === 'rest' && !g.open) { if (g.wait && far) { clearTimeout(g.wait); g.wait = 0; mine(); m.cancel(clock); } return; } g.moved ||= far;
+    if (g.pull) { m.F.px.go(clock, cl((x - g.x) / 58, -1, 1), .1); m.F.py2.go(clock, cl((y - g.y) / 40, -1, 1), .1); more(); } if (!g.moved) return; if (g.it) { const s = m.s(clock), i = near(g.it.k, g.it.text, x - TX, y - g.top); big.drag = true; if (s.mode === 'edit' && i !== s.cur) { m.caret(clock, i); more(); } } if (g.n === 'pad') pad(x, y); own = true; if (!playing) { playing = true; last = 0; }
+  });
+  S.addEventListener('pointerup', ev => {
+    const c = g, m = main(), [x, y] = loc(ev); g = null; big.pressed = null; big.drag = false; if (!c) return; clearTimeout(c.wait); if (c.mode === 'rest') { if (!c.open && c.wait) { mine(); m.cancel(clock); } return; } mine();
+    if (c.n === 'pad' || c.pull) { m.mark(clock, 'Let go'); if (c.pull && !c.moved) { m.leave(clock); m.line(clock); } else m.drop(clock); } else if (c.moved && c.it) { /* the cursor is there already */ } else { m.mark(clock, 'Tap'); const sp = m.hit(clock, x, y); if (sp?.n === 'kb') return letter(x, y - KT); if (sp) m.touch(clock, sp, x, y); else m.aside(clock); } more(); ui();
+  });
+  S.addEventListener('pointercancel', () => { if (g) clearTimeout(g.wait); g = null; big.pressed = null; big.drag = false; });
+}
+const put = c => { mine(); main().type(clock, c); more(); };
+function letter(x, y) { const r = y < 100 ? ['qwertyuiop', 6.5] : y < 154 ? ['asdfghjkl', 25] : y < 208 ? ['zxcvbnm', 61.5] : null; if (!r) return x > 98 && x < 277 && y < 262 ? put(' ') : 0; if (y > 154 && x > 322) return put('back'); const c = r[0][Math.floor((x - r[1] + 3) / 36.8)]; if (c && y > 46) put(c); }
+addEventListener('keydown', e => {
+  const m = main(), o = m.want(clock); if (own && (o.m === 'edit' || o.line) && !e.metaKey && !e.ctrlKey) { const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (e.key === 'Enter') { mine(); m.touch(clock, { n: 'return' }); more(); } else if (e.key === 'Escape') { mine(); if (o.line) m.leave(clock); else m.rest(clock); } else if (e.key === 'Backspace') put('back'); else if (by && o.it) { mine(); m.caret(clock, cl(o.s.cur + by, 0, o.it.text.length)); } else if (e.key.length === 1) put(e.key); else return; e.preventDefault(); return; }
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return; if (e.key === ' ') { e.preventDefault(); $('play').click(); } const go = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (go) { e.preventDefault(); const l = list(); choose(l[(l.findIndex(c => c[0] === now()) + go + l.length) % l.length][0]); }
+});
+
+/* ---- the page ---- */
+const SEG = { speed: [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']], light: [['on', 'Light'], ['off', 'No light']], calm: [['off', 'Full motion'], ['on', 'Reduced']] };
+function draw() { const calm = opt.calm === 'on', light = opt.light === 'on'; big.draw(main(), clock, calm, light); if (!own) small.forEach((p, i) => p.draw(sims[i], clock, calm, light)); $('range').value = clock; $('time').textContent = clock.toFixed(2); $('at').textContent = [...main().marks].reverse().find(m => m[0] <= clock + 1e-6)?.[1] ?? ''; }
+function ui() { $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('range').max = end; $('range').value = clock; $('marks').innerHTML = main().marks.map(x => `<i style="left:${x[0] / end * 100}%"></i>`).join(''); }
+function note() { const [, , a, b, c, d] = SCENES.find(w => w[0] === now()); $('note').innerHTML = `<h1>${a}</h1><p>${b}</p><dl><div><dt>${c}</dt><dd>${d}</dd></div></dl>`; [...$('grid').children].forEach((p, i) => { const l = list()[i]; p.dataset.v = l[0]; p.lastChild.textContent = l[2]; p.setAttribute('aria-pressed', l[0] === now()); }); }
+function choose(v) { opt.v = v; start(); note(); press(); draw(); if (!still) playing = true; last = 0; ui(); }
+function tick(at) { if (playing) { if (last) clock += Math.min(.05, (at - last) / 1000) * +opt.speed; last = at; if (clock >= end) { if (own) { clock = end; playing = false; } else again(); ui(); } draw(); } else last = 0; requestAnimationFrame(tick); }
+function press() { document.querySelectorAll('[data-k] button').forEach(b => b.setAttribute('aria-pressed', opt[b.parentNode.dataset.k] === b.dataset.v)); }
+document.querySelectorAll('[data-k]').forEach(s => { const k = s.dataset.k; SEG[k].forEach(([v, n]) => { const b = el('', '', n, 'button'); b.dataset.v = v; b.onclick = () => { opt[k] = v; press(); draw(); }; s.append(b); }); });
+function fit() { const h = innerHeight, w = document.documentElement.clientWidth; let k, s; if (w > 1159) { k = cl(Math.min((h - 40) / 812, (w - 48 - 272 - 104 - 40) / (375 * (1 + 3 * .43))), .5, 1); s = (812 * k - 14 - 56) / 2 / 812; } else if (w > 639) { k = cl((w - 340) / 375, .5, 1); s = Math.min(.5, (w - 24) / 1125); } else { k = cl((w - 16) / 375, .5, 1); s = (w - 24) / 1125; } css.setProperty('--k', k); css.setProperty('--s', s); }
+$('play').onclick = () => { if (!playing && clock >= end - .01) start(); playing = !playing; last = 0; ui(); draw(); };
+$('range').oninput = e => { playing = false; if (own) again(); clock = +e.target.value; draw(); ui(); };
+$('moreBtn').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); };
+addEventListener('resize', fit);
+window.__P = { seek(t) { playing = false; clock = t; draw(); ui(); }, choose(v) { choose(v); playing = false; }, get sim() { return main(); }, get clock() { return clock; } };
+const pic = new Image(); pic.src = IMG.keyboard;
+Promise.all([document.fonts.ready, pic.decode().catch(() => 0)]).then(() => {
+  document.body.append(el('', 'position:absolute;width:0;height:0;overflow:hidden', '<svg width="0" height="0"><linearGradient id="lilac" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e0dbf0"/><stop offset="1" stop-color="#8677b4"/></linearGradient></svg>'));
+  ruler = el('t', 'visibility:hidden;left:-999px;top:0;transform:none'); const box = el('', 'position:absolute;width:0;height:0;overflow:hidden;font-size:17px;line-height:22px'); box.append(ruler); document.body.append(box); ruler.style.width = '';
+  fit(); for (let i = 0; i < 6; i++) { const b = el('pick', '', '', 'button'); b.append(el('sm', '', '', 'span'), el('', '', '', 'b')); b.onclick = () => choose(b.dataset.v); $('grid').append(b); }
+  start(); press(); note(); if (q.has('t')) clock = +q.get('t'); draw(); playing = !still && !q.has('stop'); ui(); requestAnimationFrame(tick);
+});
+</script>
+</body>
+</html>

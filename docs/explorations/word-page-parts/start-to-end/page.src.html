@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editing, start to end</title>
+/*FRAME*/<script src="../top-two-thirds.js" data-strip></script>/*END*/
+<style>
+:root { --page: #191919; --card: #262626; --tile: #333; --ink: #e0e0e0; --ink2: #bdbdbd; --ink3: #8f8f8f; --ink4: #666; --body: #a6a6a6; }
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0c0c0c; } html { background: var(--background); }/*end*/
+* { box-sizing: border-box; } [hidden] { display: none !important; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 256px auto; gap: 32px; justify-content: start; align-items: start; padding: 12px 24px; }
+.panel { display: grid; gap: 10px; min-width: 0; } button { font: inherit; border: 0; cursor: pointer; } button:focus-visible, input:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 2px; }
+.list { display: grid; margin: 0 -10px; } .list button { text-align: left; font-size: 14px; font-weight: 600; line-height: 18px; padding: 3px 10px; border-radius: 10px; background: none; color: var(--muted-foreground); } .list button[aria-pressed="true"] { background: var(--secondary); color: var(--foreground); }
+.seg { display: flex; gap: 4px; } .seg button { flex: 1; background: var(--secondary); color: var(--foreground); font-size: 13px; font-weight: 600; height: 34px; border-radius: 11px; white-space: nowrap; padding: 0 8px; } .seg button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+.line { display: flex; align-items: center; gap: 12px; } #play { width: 40px; height: 40px; flex: none; padding: 0; border-radius: 50%; background: var(--secondary); color: var(--foreground); }
+.rail { position: relative; flex: 1; height: 40px; } #range { width: 100%; margin: 0; height: 40px; accent-color: var(--foreground); } #marks { position: absolute; left: 8px; right: 8px; top: 31px; height: 6px; } #marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--muted-foreground); }
+#now { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; line-height: 17px; height: 20px; margin: 2px 0 6px; font-variant-numeric: tabular-nums; } #time { color: var(--muted-foreground); }
+.more { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; } #moreBtn { font-size: 13px; color: var(--muted-foreground); background: none; padding: 6px 0; } .more .seg button { flex: none; padding: 0 12px; }
+.say h2 { margin: 0 0 6px; font-size: 17px; line-height: 22px; font-weight: 700; letter-spacing: -.2px; } .say p { margin: 0; font-size: 14px; line-height: 19px; color: var(--muted-foreground); text-wrap: pretty; } .say .try { margin-top: 10px; color: var(--foreground); } .say .try b { display: block; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--muted-foreground); } .panel .say { min-height: 118px; }
+.pw { position: relative; flex: none; width: calc(375px * var(--k)); height: calc(812px * var(--k)); } .pw .scr { transform: scale(var(--k)); }
+html.strip .panel .say { display: none; } html.strip #stage { display: block; height: 100%; } .clear-small .scr { pointer-events: none; } .clear-small button[aria-pressed="true"] > :first-child { border-radius: calc(46px * var(--k)); } html.strip .clear-words .say h2 { font-size: 20px; line-height: 25px; } html.strip .clear-words .say p { font-size: 15px; line-height: 21px; } html.strip .panel .list button { font-size: 14px; line-height: 18px; padding: 5px 12px; }
+@media (max-width: 559px) { main { grid-template-columns: minmax(0, 1fr); padding: 12px 16px; } #stage { order: -1; display: grid; justify-content: center; } }
+/*INLINE*/
+.edit { width: 375px; height: 812px; background: var(--page); overflow: hidden; } .edin { width: 375px; height: 812px; } .etitle { top: 52px; width: 375px; text-align: center; font-size: 20px; font-weight: 700; letter-spacing: -.3px; line-height: 44px; } .edone { left: auto; right: 20px; top: 52px; height: 44px; padding: 0 18px; border-radius: 22px; background: #f5f5f5; color: #000; font-size: 15px; font-weight: 600; letter-spacing: -.2px; line-height: 44px; }
+.ecard { width: 335px; height: 656px; border-radius: 28px; background: var(--card); overflow: hidden; } .ebody { width: 335px; height: 582px; overflow: hidden; } .ehead { height: 32px; display: flex; align-items: center; gap: 11px; font-size: 26px; font-weight: 600; letter-spacing: -.4px; line-height: 32px; color: var(--ink2); white-space: nowrap; }
+.efoot { left: auto; top: auto; right: 16px; bottom: 16px; display: flex; gap: 8px; } .epill { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 16px; border-radius: 22px; background: #3d3d3d; font-size: 17px; font-weight: 600; letter-spacing: -.3px; white-space: nowrap; }
+.erow { width: 303px; } .eplate { left: -14px; right: -14px; top: -6px; bottom: -6px; border-radius: 16px; background: #3d3d3d; box-shadow: 0 8px 22px rgba(0,0,0,.3); opacity: 0; } .egrip { top: 13px; line-height: 0; color: var(--ink4); }
+.t.r, .t.h { width: 271px; font-size: 18px; font-weight: 500; letter-spacing: -.3px; line-height: 22px; color: var(--body); } .t.r.wide { width: 303px; } .t.h { width: 223px; color: var(--ink2); } .t.h.one { width: 251px; } .t.q2 { width: 275px; font-size: 16px; font-weight: 500; letter-spacing: -.2px; line-height: 20px; color: var(--body); } .t.q2.one { width: 303px; } .edit .t b { font-weight: inherit; color: var(--ink); }
+.erow > .t { top: 9px; } .k-row > .t { left: 32px; } .k-mean > .t { left: 28px; } .k-mean > .t.one { left: 0; } .emark { top: 9px; font-size: 15px; line-height: 22px; color: var(--ink4); } .eplus { left: auto; right: 0; width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink3); }
+.eicons { top: auto; bottom: 0; display: flex; color: var(--ink3); } .eicons span { width: 48px; height: 48px; display: grid; place-items: center; }
+.k-word { display: flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 22px; background: #3d3d3d; font-size: 15px; white-space: nowrap; } .k-word b { font-weight: 600; letter-spacing: -.2px; line-height: 44px; } .k-word svg { flex: none; color: var(--ink3); } .k-word.new { background: none; box-shadow: inset 0 0 0 1.5px #454545; color: var(--ink3); }
+.k-tag { width: auto; font-size: 15px; font-weight: 600; letter-spacing: -.2px; line-height: 20px; white-space: nowrap; } .k-same { font-size: 15px; font-weight: 600; letter-spacing: -.2px; line-height: 20px; color: var(--ink4); } .k-none { font-size: 16px; line-height: 20px; color: var(--ink4); }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="seg" data-k="mode"></div>
+    <div class="list" id="steps" aria-label="One flow in eight steps"></div>
+    <div>
+      <div class="line"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="40" height="40" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div id="now"><span id="at"></span><output id="time"></output></div>
+      <div class="seg" data-k="speed"></div>
+    </div>
+    <div class="say" aria-live="polite"></div>
+    <div class="more"><button id="moreBtn" aria-expanded="false">More</button><div id="more" hidden><div class="seg" data-k="calm"></div></div></div>
+  </div>
+  <div id="stage"></div>
+</main>
+<script>
+const IMG = __IMG__;
+__JS__
+</script>
+</body>
+</html>

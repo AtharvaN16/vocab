@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word page: tab motion</title>
+<style>
+:root { --page: #191919; --card: #262626; --tile: #333; --ink: #dadada; --ink2: #b5b5b5; --ink3: #8c8c8c; --ink4: #666; }
+/*alone*/:root { color-scheme: dark; --foreground: #dadada; --muted-foreground: #8c8c8c; --secondary: #1e1e1e; --background: #0c0c0c; } html { background: #0c0c0c; }/*end*/
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 256px auto auto; grid-template-areas: "panel strips phone"; gap: 56px; justify-content: center; align-items: center; padding: 20px 24px; }
+/*alone*/main { min-height: 100vh; }/*end*/
+.panel { grid-area: panel; display: grid; gap: 32px; }
+.seg { display: flex; gap: 6px; } .seg button { font: inherit; border: 0; background: var(--secondary); color: var(--foreground); cursor: pointer; flex: 1; font-size: 14px; font-weight: 600; height: 40px; border-radius: 14px; white-space: nowrap; padding: 0 12px; }
+.seg button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--ink3); outline-offset: 3px; }
+.scrub { display: grid; gap: 4px; } .row { display: flex; align-items: center; gap: 12px; }
+#play { width: 44px; height: 44px; flex: none; border: 0; padding: 0; border-radius: 50%; background: var(--secondary); color: var(--foreground); cursor: pointer; }
+.rail { position: relative; flex: 1; height: 44px; } #range { width: 100%; margin: 0; height: 44px; accent-color: var(--foreground); }
+#marks { position: absolute; left: 8px; right: 8px; top: 34px; height: 8px; } #marks i { position: absolute; width: 2px; height: 6px; border-radius: 1px; margin-left: -1px; background: var(--muted-foreground); }
+#now { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; margin-bottom: 8px; }
+.plain { font: inherit; font-size: 14px; color: var(--muted-foreground); background: none; border: 0; padding: 12px 0; cursor: pointer; }
+#more[hidden] { display: none; }
+#note { font-size: 15px; line-height: 22px; color: var(--muted-foreground); min-height: 400px; } #note h1 { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -.3px; margin: 0 0 8px; color: var(--foreground); } #note p, #note dd { margin: 0; text-wrap: pretty; color: var(--foreground); opacity: .86; } #note dl { margin: 20px 0 0; display: grid; gap: 14px; } #note dt { font-size: 13px; font-weight: 600; }
+.strips { grid-area: strips; display: grid; gap: calc(16px * var(--k, 1)); width: calc(375px * var(--k, 1)); }
+.strip .name { font: inherit; width: 100%; border: 0; background: none; padding: 0 0 calc(6px * var(--k, 1)); display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--muted-foreground); cursor: pointer; text-align: left; font-size: 15px; font-weight: 600; } .strip .name span { font-size: 13px; font-weight: 400; white-space: nowrap; }
+.strip[aria-current="true"] .name b { color: var(--foreground); } .strip .name b { font-weight: 600; }
+.crop { position: relative; height: calc(72px * var(--k, 1)); border-radius: calc(20px * var(--k, 1)); overflow: hidden; background: var(--page); isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; } .strip[aria-current="true"] .crop { box-shadow: 0 0 0 2px #4a4a4a; } .crop .in812 { position: absolute; left: 0; top: 0; width: 375px; height: 812px; transform-origin: 0 0; transform: scale(var(--k, 1)) translateY(-702px); }
+.pw { grid-area: phone; position: relative; width: calc(375px * var(--k, 1)); height: calc(812px * var(--k, 1)); }
+@media (max-width: 1179px) { main { grid-template-columns: auto auto; grid-template-areas: "panel panel" "strips phone"; gap: 20px 32px; align-items: start; min-height: 0; padding: 8px 0; } .panel { display: contents; } .scrub { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; gap: 20px; } .scrub .row { flex: 1; } #now { width: 150px; margin: 0; } .scrub .seg { width: 190px; } #note { grid-column: 1 / -1; grid-row: 3; min-height: 0; } #note dl { grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 14px; } .tail { display: none; } }
+@media (max-width: 639px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "panel" "strips" "phone"; justify-items: center; } .scrub { flex-wrap: wrap; width: 100%; } .scrub .row { flex: 1 0 100%; } #note { grid-row: 4; } #note dl { grid-template-columns: 1fr; } .strip .name span { white-space: normal; text-align: right; } }
+
+.scr { position: absolute; left: 0; top: 0; width: 375px; height: 812px; border-radius: 46px; overflow: hidden; isolation: isolate; transform-origin: 0 0; transform: scale(var(--k, 1)); background: var(--page); box-shadow: 0 0 0 1px #2a2a2a; user-select: none; -webkit-user-select: none; touch-action: none; color: var(--ink); }
+.scr button, .crop button { font: inherit; border: 0; padding: 0; color: inherit; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: left; }
+.a { position: absolute; left: 0; top: 0; }
+.status { position: absolute; left: 0; top: 0; width: 375px; height: 44px; background: center / 100% no-repeat; opacity: .92; }
+.g { display: block; background: currentColor; -webkit-mask: var(--m) center / 100% no-repeat; mask: var(--m) center / 100% no-repeat; }
+.key { position: absolute; top: 52px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--tile); color: var(--ink); }
+.word { font-size: 40px; font-weight: 800; letter-spacing: -1px; line-height: 48px; white-space: nowrap; display: flex; gap: 12px; } .word .g { color: var(--ink3); margin-top: 4px; }
+.plate { width: 327px; height: 470px; border-radius: 28px; background: var(--card); box-shadow: 0 10px 20px rgba(0,0,0,.3); }
+.body { width: 327px; height: 470px; border-radius: 28px; overflow: hidden; }
+.def, .exs, .foot { position: absolute; left: 24px; width: 285px; } .def { text-wrap: pretty; color: var(--ink2); font-size: 28px; font-weight: 600; letter-spacing: -.3px; line-height: 36px; }
+.ori { line-height: 40px; margin-top: -2px; } .root { display: inline-flex; align-items: center; gap: 6px; height: 32px; margin: -4px 0; padding: 0 10px 0 4px; border-radius: 16px; background: var(--tile); color: var(--ink); white-space: nowrap; font-size: 24px; } .root b { font-weight: inherit; line-height: 32px; align-self: baseline; } .root svg { width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff; transform: scale(.875); }
+.say { font-size: 22px; font-weight: 500; letter-spacing: -.3px; line-height: 26px; color: var(--ink3); } .exs .say { font-style: italic; } .exs .say + .say { margin-top: 20px; } .say b { font-weight: 500; color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-right: -6px; } .chip { position: relative; height: 48px; border-radius: 16px; background: var(--tile); font-size: 17px; font-weight: 600; line-height: 48px; padding: 0 14px; white-space: nowrap; } .chip.add { padding-left: 35px; color: var(--ink3); } .chip svg { position: absolute; left: 8.5px; top: 12px; width: 24px; height: 24px; }
+.dots i { display: block; width: 6px; height: 6px; border-radius: 50%; } .dots i + i { margin-top: 10px; }
+.tabs { top: 714px; width: 375px; height: 48px; } .layer { position: absolute; inset: 0; } .bright { pointer-events: none; background: var(--tile); }
+.tab { position: absolute; left: 0; top: 0; height: 48px; display: block; } .tab svg { flex: none; overflow: visible; } .tab .in { display: flex; align-items: center; gap: 9px; height: 48px; transform-origin: 0 50%; font-size: 19px; font-weight: 600; letter-spacing: -.1px; white-space: nowrap; width: max-content; }
+.slab { position: absolute; left: 0; top: 0; height: 48px; border-radius: 16px; background: var(--tile); }
+.finger { width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.26); pointer-events: none; z-index: 9; }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div class="scrub">
+      <div class="row"><button id="play" aria-label="Play or pause"><svg viewBox="0 0 44 44" width="44" height="44" fill="currentColor"><path id="glyph"/></svg></button><div class="rail"><input type="range" id="range" min="0" max="1" step="any" value="0" aria-label="Timeline"><div id="marks" aria-hidden="true"></div></div></div>
+      <div id="now"><span id="at"></span><output id="time"></output></div>
+      <div class="seg" data-k="speed"></div>
+    </div>
+    <div id="note" aria-live="polite"></div>
+    <div class="tail"><button class="plain" id="moreBtn" aria-expanded="false">More</button><div id="more" hidden><div class="seg" data-k="calm"></div></div></div>
+  </div>
+  <div class="strips" id="strips"></div>
+  <div class="pw" id="live"></div>
+</main>
+<script>
+const IMG = __IMG__, LATIN = __LATIN__;
+const $ = i => document.getElementById(i), css = document.documentElement.style, q = new URLSearchParams(location.search), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const opt = { c: q.get('c') || 'stretch', speed: q.get('speed') || '1', calm: still ? 'on' : 'off' };
+
+/* ---- the concepts: every one rests exactly like today, except Still tile ---- */
+const CONCEPTS = [
+  ['today', 'Today', 'The tile slides, the names change size', {}],
+  ['stretch', 'Stretch', 'Front edge first, back edge follows', { why: 'You see which way you go, and in a slow swipe how far you are.', cost: 'For a moment the tile covers two names.', from: 'The stretch you chose for the shuffle arrows.' }],
+  ['lens', 'Lens', 'A name lights up where the tile covers it', { why: 'Tile and colour can never be out of step. A far tap lights each name on its way.', cost: 'The smallest change here. It shows most in a slow swipe.', from: 'Emil’s tab recipe: a bright copy of the row, cut to the tile.' }],
+  ['turn', 'One turn', 'The mark turns once as its tab opens', { why: 'Only Vocab has these marks. The star rolls, the waves run, the halves slip past each other, the three drops trade places.', cost: 'The mark ends a little after the card. Many times a day, that may be too much.', from: 'Your section marks.' }],
+  ['still', 'Still tile', 'The tile stays, the names move through it', { why: 'The open tab is always in the same place.', cost: 'On Definition the tile no longer lines up with the card, and at both ends you see one tab less.', from: 'Photo, Video and Portrait in the iPhone camera.' }],
+  ['hold', 'Pick it up', 'Hold the tile, slide it along the row', { why: 'From Definition you cannot see Origin, so today it takes two taps. Here it is one slide.', cost: 'Nothing on the screen tells you about the hold. Tap and swipe stay as today.', from: 'The iOS 26 tab bar, and the hold and slide you liked on the old Next key.' }],
+  ['sink', 'Sink and rise', 'One tile sinks, the next one rises', { why: 'No tile runs across names you did not ask for. The calmest one.', cost: 'The row no longer shows which way the card goes.', from: 'Your rule that a choice changes at once.' }],
+];
+const TABS = ['Definition', 'Synonyms', 'Antonyms', 'Origin'];
+const DEFS = [['Cheerfully hopeful, even when things look bad.', 'She stayed *sanguine* all through the trial.', 'He took a *sanguine* view of his debts.'], ['Of a deep blood red.', 'A *sanguine* light filled the hall at dusk.', 'The flag was a *sanguine* red, stitched with gold.'], ['Flushed with health; ruddy.', 'His *sanguine* face shone in the cold.']];
+const SYN = [['Hopeful', 1], ['Buoyant'], ['Optimistic'], ['Assured'], ['Ruddy', 1], ['Florid'], ['Rosy'], ['Confident', 1]], ANT = [['Despondent'], ['Gloomy', 1], ['Pallid'], ['Wan'], ['Pessimistic']], REL = [['Sangfroid', 1], ['Sangria'], ['Consanguinity']];
+
+/* ---- maths ---- */
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, sm = x => x * x * (3 - 2 * x), win = (x, a, b) => cl((x - a) / (b - a)), grey = v => { v = Math.round(v); return `rgb(${v},${v},${v})`; }, unit = i => TABS.map((_, j) => +(i === j)), dot = (a, b) => a.reduce((t, x, i) => t + x * b[i], 0);
+/* One value over time. A spring, an ease or a finger can move it, and any moment can be rebuilt for the timeline. */
+class Track {
+  constructor(x) { this.x0 = x; this.ev = []; }
+  at(t) { let x = this.x0, v = 0, on = null; for (const e of this.ev) { if (e.t > t) break; [x, v] = step(on, x, v, e.t); on = e; if (e.k === 'x') { x = e.x; v = 0; } else if (e.b) v += e.b * (e.to - x); } return step(on, x, v, t)[0]; }
+  goal(t) { let g = this.x0; for (const e of this.ev) { if (e.t > t) break; g = e.k === 'x' ? e.x : e.to; } return g; }
+  add(e) { this.ev = this.ev.filter(o => o.t < e.t); this.ev.push(e); }
+  go(t, to, r, b = 0) { this.add({ t, k: 's', to, r, b }); }
+  ramp(t, to, r) { this.add({ t, k: 'r', to, r }); }
+  ease(t, to, r) { this.add({ t, k: 'e', to, r }); }
+  set(t, x) { this.add({ t, k: 'x', x }); }
+  cut(t) { this.ev = this.ev.filter(e => e.t <= t); }
+}
+function step(e, x, v, t) {
+  if (!e || e.k === 'x') return [x, 0]; const d = t - e.t;
+  if (e.k === 'e') return [mix(x, e.to, sm(cl(d / e.r))), 0]; if (e.k === 'r') return [x + Math.sign(e.to - x) * Math.min(Math.abs(e.to - x), d / e.r), 0];
+  const w = 2 * Math.PI / e.r, a = x - e.to, b = v + w * a, f = Math.exp(-w * d); return [e.to + (a + b * d) * f, (b - w * (a + b * d)) * f];
+}
+const el = (cls, style = '', html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.style.cssText = style; e.innerHTML = html; return e; };
+
+/* ---- the marks. p is how far the tab is from being open, with its side: 1, 0 and -1 all look the same ---- */
+const burst = 'M' + Array.from({ length: 16 }, (_, k) => { const a = Math.PI * k / 8 - Math.PI / 2, r = k % 2 ? 13.5 : 21; return (24 + Math.cos(a) * r).toFixed(2) + ' ' + (24 + Math.sin(a) * r).toFixed(2); }).join('L') + 'Z';
+const drop = '<path d="M0 7.875l9.5-15.75h-19z"/>', line = '<path fill="none" stroke="currentColor" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round"/>';
+const MARK = [`<path d="${burst}"/>`, line + line, '<path d="M22.5 9A15 15 0 0 0 22.5 39Z"/><path d="M25.5 9A15 15 0 0 1 25.5 39Z"/>', drop.repeat(3)].map(p => `<svg width="19" height="19" viewBox="3 3 42 42" fill="currentColor">${p}</svg>`);
+const wave = (y, p) => { const h = x => { const u = (((x - 8 - 16 * p) % 16) + 16) % 16; return y - 8 * (1 - Math.abs(u / 8 - 1)); }, xs = [8, 40]; for (let n = -4; n < 9; n++) { const x = 8 + 16 * p + 8 * n; if (x > 8.01 && x < 39.99) xs.push(x); } return 'M' + xs.sort((a, b) => a - b).map(x => x.toFixed(2) + ' ' + h(x).toFixed(2)).join('L'); };
+const HUB = [24, 26.96], RING = [[-90, 11.83], [29.4, 12.05], [150.6, 12.05], [270, 11.83]];
+const orbit = j => { const u = ((j % 3) + 3) % 3, i = Math.min(2, Math.floor(u)), a = mix(RING[i][0], RING[i + 1][0], u - i) * Math.PI / 180, r = mix(RING[i][1], RING[i + 1][1], u - i); return [HUB[0] + Math.cos(a) * r, HUB[1] + Math.sin(a) * r]; };
+const pose = [
+  (e, p) => e[0].setAttribute('transform', `rotate(${90 * p} 24 24)`),
+  (e, p) => [20.5, 35.5].forEach((y, i) => e[i].setAttribute('d', wave(y, p))),
+  (e, p) => e.forEach((x, i) => x.setAttribute('transform', `translate(0 ${(i ? -1 : 1) * 8 * Math.sin(Math.PI * p)})`)),
+  (e, p) => e.forEach((x, i) => x.setAttribute('transform', `translate(${orbit(i + p).map(n => n.toFixed(3)).join(' ')})`)),
+];
+
+/* ---- the row of tabs ---- */
+const SMALL = 16 / 19, EDGE = 24, GAP = 20;
+class Row {
+  constructor(id) {
+    this.id = id; this.e = el('a tabs'); this.e.setAttribute('role', 'tablist'); this.slabs = [0, 1].map(() => { const s = el('slab'); this.e.append(s); return s; }); const make = (host, live) => TABS.map((t, i) => { const b = el('tab', '', `<span class="in">${MARK[i]}<span>${t}</span></span>`, live ? 'button' : 'div'); if (live) { b.dataset.tab = i; b.setAttribute('role', 'tab'); b.setAttribute('aria-label', t); } else b.setAttribute('aria-hidden', 'true'); host.append(b); const m = [...b.querySelectorAll('path')]; pose[i](m, 0); return { b, in: b.firstChild, m }; });
+    const base = el('layer'); this.e.append(base); this.tabs = make(base, 1); if (id === 'lens') { this.top = el('layer bright'); this.e.append(this.top); this.lit = make(this.top); }
+  }
+  measure() { this.n = this.tabs.map(t => t.in.offsetWidth); this.rest = TABS.map((_, i) => { const { x, w, all } = this.lay(unit(i)), mid = 187.5 - x[i] - w[i] / 2; return this.id === 'still' ? mid : cl(mid, 375 - EDGE - all, EDGE); }); this.mid = TABS.map((_, i) => { const { x, w } = this.lay(unit(i)); return this.rest[i] + x[i] + w[i] / 2; }); }
+  lay(on) { let at = 0; const x = [], w = []; this.n.forEach((n, i) => { x[i] = at; w[i] = mix(n * SMALL + 8, n + 36, on[i]); at += w[i] + GAP; }); return { x, w, all: at - GAP }; }
+  /* where the middle of a held tile stands when it is q tabs along; it starts under the finger and reaches both ends */
+  held(q, p) { return q <= p.q ? mix(this.mid[0], p.at, p.q ? q / p.q : 1) : mix(p.at, this.mid[3], (q - p.q) / (3 - p.q)); }
+  put(set, on, x, w, off, ink, grow = 0) { set.forEach((t, i) => { t.b.style.transform = `translateX(${off + x[i]}px)`; t.b.style.width = w[i] + 'px'; const k = mix(SMALL, 1, on[i]) * (1 + grow * on[i]); t.in.style.transform = `translateX(${mix(4, 18, on[i]) - grow * on[i] * this.n[i] / 2}px) scale(${k})`; t.b.style.color = grey(ink(i)); }); }
+  slab(i, x, w, o = {}) { const { h = 48, a = 1, s = 1, g = 51 } = o, e = this.slabs[i].style; e.visibility = a < .004 ? 'hidden' : 'inherit'; e.opacity = a; e.width = w + 'px'; e.height = h + 'px'; e.background = grey(g); e.transform = `translate(${x}px,${(48 - h) / 2}px) scale(${s})`; }
+  draw(s, calm) {
+    let { on } = s, id = calm && this.id !== 'still' && this.id !== 'hold' ? 'sink' : this.id, off, grow = 0; const A = s.pair[0], B = s.pair[1], far = this.n.map(n => n + 36);
+    if (id === 'lens' && B) { const z = mix(A[0], B[0], -A[1]); on = TABS.map((_, i) => Math.max(0, 1 - Math.abs(z - i))); }
+    if (id === 'hold' && s.lift > .0005) { const l = cl(s.lift), by = TABS.map((_, i) => Math.max(0, 1 - Math.abs(s.q - i))); on = on.map((o, i) => mix(o, by[i], l)); const { x, w } = this.lay(on), c = TABS.reduce((t, _, i) => t + on[i] * (x[i] + far[i] / 2), 0); off = mix(dot(on, this.rest), this.held(s.q, s.pick) - c, l); grow = .06 * s.lift; }
+    const { x, w } = this.lay(on), W = dot(on, far); off ??= id === 'still' ? 187.5 - W / 2 - dot(on, x) : dot(on, this.rest); const X = off + dot(on, x), ink = i => mix(140, 218, on[i]);
+    if (id === 'stretch' && B) { /* both edges come from the one value that moves the card */
+      const [lo, hi, r] = A[0] < B[0] ? [A[0], B[0], -A[1]] : [B[0], A[0], 1 + A[1]], P = 2.2, L = mix(x[lo], x[hi], r ** P), R = mix(x[lo] + far[lo], x[hi] + far[hi], 1 - (1 - r) ** P); this.slab(0, off + L, R - L, { h: 48 - 5 * 4 * r * (1 - r) }); this.slab(1, 0, 0, { a: 0 });
+    } else if (id === 'sink') { let n = 0; on.forEach((o, i) => { const a = sm(win(o, .12, .88)); if (a > .004 && n < 2) this.slab(n++, off + x[i], w[i], { a, s: calm ? 1 : mix(.9, 1, a) }); }); while (n < 2) this.slab(n++, 0, 0, { a: 0 });
+    } else if (id === 'lens') { this.slab(0, 0, 0, { a: 0 }); this.slab(1, 0, 0, { a: 0 }); this.top.style.clipPath = `inset(0 ${375 - X - W}px 0 ${X}px round 16px)`; this.put(this.lit, on, x, w, off, () => 218);
+    } else { this.slab(0, X, W, { s: 1 + grow, g: mix(51, 68, cl(s.lift || 0)) }); this.slab(1, 0, 0, { a: 0 }); }
+    if (this.top) this.top.style.visibility = id === 'lens' ? 'inherit' : 'hidden';
+    this.put(this.tabs, on, x, w, off, id === 'lens' ? () => 140 : ink, grow); if (this.id === 'turn') this.tabs.forEach((t, i) => pose[i](t.m, calm ? 0 : s.m[i]));
+    this.tabs.forEach((t, i) => t.b.setAttribute('aria-selected', s.sec === i));
+  }
+}
+
+/* ---- one timeline for each concept: the same taps and swipes, except where the concept needs its own ---- */
+const Rs = .32, PUSH = 9, STEP = 351, pull = (x, lo, hi) => x < lo ? lo - (lo - x) * .16 : x > hi ? hi + (x - hi) * .16 : x;
+class Time {
+  constructor(id, row) { this.id = id; this.row = row; this.fresh(); }
+  fresh() { const t = x => new Track(x); this.T = { k: t(0), lift: t(0), q: t(0), fx: t(187), fy: t(470), fo: t(0), m0: t(0), m1: t(0), m2: t(0), m3: t(0) }; this.slots = [{ t: -1, slot: 0, sec: 0 }]; this.picks = []; this.h = null; }
+  cut(t) { for (const k in this.T) this.T[k].cut(t); this.slots = this.slots.filter(s => s.t <= t); this.picks = this.picks.filter(p => p.t <= t); this.T.fo.set(t, 0); if (this.T.lift.goal(t)) this.drop(t); if (this.h) this.h = null; const j = Math.round(this.T.k.goal(t)); if (Math.abs(this.T.k.goal(t) - j) > .001 || this.who(j, t) == null) this.T.k.go(t, this.who(j, t) == null ? Math.round(this.T.k.at(t)) : j, Rs); }
+  /* the cards stand in a row of places; which section stands in a place can change while it is out of sight, so a far tap still moves one card */
+  who(slot, t) { let r; for (const s of this.slots) if (s.slot === slot && s.t <= t) r = s.sec; return r; }
+  put(t, slot, sec) { this.slots = this.slots.filter(s => s.t <= t); this.slots.push({ t, slot, sec }); }
+  sec(t) { return this.who(Math.round(this.T.k.goal(t)), t) ?? 0; }
+  off(t) { const k = this.T.k.at(t), f = Math.floor(k + 1e-6), r = Math.max(0, k - f), A = this.who(f, t), B = this.who(f + 1, t), pair = []; if (A != null) pair.push([A, -r]); if (B != null && r > 1e-5) pair.push([B, 1 - r]); return pair; }
+  go(t, sec) {
+    const K = this.T.k, j = Math.round(K.goal(t)), c = this.who(j, t); if (sec === c || !TABS[sec]) return; const d = Math.sign(sec - c); let s = j + d; if (Math.abs(s - K.at(t)) < .999 && this.who(s, t) !== sec) s = j - d; if (this.who(s, t) !== sec) this.put(t, s, sec); K.go(t, s, Rs, PUSH);
+    const M = this.T['m' + sec], now = M.at(t); if (Math.abs(now - Math.round(now)) < .01) M.set(t, d); M.go(t + .001, 0, .6); const old = this.T['m' + c], o = old.at(t); if (Math.abs(o) > .01) old.go(t, 0, .4);
+  }
+  grab(t) { const K = this.T.k, k = K.at(t), j = Math.round(K.goal(t)), c = this.who(j, t); [-1, 1].forEach(d => { if (Math.abs(j + d - k) >= .999 || this.who(j + d, t) === undefined) this.put(t, j + d, TABS[c + d] ? c + d : null); }); const lo = this.who(j - 1, t) == null ? j : j - 1, hi = this.who(j + 1, t) == null ? j : j + 1; this.h = { j, lo, hi, from: k, rest: {} }; this.off(t).forEach(([i, p]) => { const r = this.T['m' + i].at(t) - p; this.h.rest[i] = r - Math.round(r); }); }
+  drag(t, d) { if (!this.h) return; this.T.k.set(t, pull(this.h.from - d / STEP, this.h.lo, this.h.hi)); this.off(t).forEach(([i, p]) => this.T['m' + i].set(t, p + (this.h.rest[i] || 0))); }
+  letGo(t, v) { const h = this.h; this.h = null; if (!h) return; const K = this.T.k, x = K.at(t), s = -v / STEP, flick = Math.abs(s) > 1 ? Math.sign(s) : 0, to = cl(flick ? flick * (x - h.from) > 0 ? h.j + flick : h.j : x > h.j + .28 ? h.j + 1 : x < h.j - .28 ? h.j - 1 : h.j, h.lo, h.hi), b = Math.abs(to - x) > .001 ? cl(s / (to - x), 0, 17) : 0; K.go(t, to, Rs, b); TABS.forEach((_, i) => { const M = this.T['m' + i], m = M.at(t); if (Math.abs(m) > .001) M.go(t, i === this.who(to, t) ? 0 : Math.sign(m), .4, b / 2); }); }
+  /* Pick it up */
+  lift(t, sec, fx) { const p = { t, q: sec, at: this.row.mid[sec], fx }; this.picks.push(p); this.T.q.set(t, sec); this.T.lift.go(t, 1, .26); return p; }
+  drop(t) { const Q = this.T.q; Q.go(t, cl(Math.round(Q.at(t)), 0, 3), Rs); this.T.lift.go(t, 0, .34); }
+  pick(t) { return [...this.picks].reverse().find(p => p.t <= t); }
+  along(p, x) { const c = p.at + x - p.fx, lo = this.row.mid[0], hi = this.row.mid[3], u = c <= p.at ? p.q ? p.q * (c - lo) / (p.at - lo) : (c - lo) / 90 : p.q < 3 ? p.q + (3 - p.q) * (c - p.at) / (hi - p.at) : 3 + (c - hi) / 90; return pull(u, 0, 3); }
+  state(t) { const pair = this.off(t); let on = TABS.map((_, i) => pair.reduce((a, [x, o]) => a + (x === i ? 1 - Math.abs(o) : 0), 0)); const sum = on.reduce((a, b) => a + b, 0) || 1; on = on.map(x => x / sum); return { pair, on, sec: this.sec(t), lift: this.T.lift.at(t), q: this.T.q.at(t), pick: this.pick(t), m: [0, 1, 2, 3].map(i => this.T['m' + i].at(t)), fx: this.T.fx.at(t), fy: this.T.fy.at(t), fo: cl(this.T.fo.at(t)) }; }
+  /* a finger for the played scene */
+  tap(t, sec) { const c = this.sec(t), { x, w } = this.row.lay(unit(c)), a = this.row.rest[c] + x[sec]; const F = this.T; F.fx.set(t - .16, (Math.max(a, 8) + Math.min(a + w[sec], 367)) / 2); F.fy.set(t - .16, 738); F.fo.ramp(t - .16, 1, .12); F.fo.ramp(t + .05, 0, .16); this.go(t, sec); }
+  slide(t, plan, end) { const F = this.T, c = this.sec(t), x0 = this.row.mid[c]; F.fx.set(t - .16, x0); F.fy.set(t - .16, 738); F.fo.ramp(t - .16, 1, .12); const p = this.lift(t + .15, c, x0); plan.forEach(([at, to, d]) => { F.q.ease(at, to, d); F.fx.ease(at, x0 + this.row.held(to, p) - p.at, d); let was = Math.round(F.q.at(at)); for (let u = at; u <= at + d + .001; u += 1 / 120) { const n = Math.round(F.q.at(u)); if (n !== was) { this.go(u, n); was = n; } } }); this.drop(end); F.fo.ramp(end, 0, .16); }
+  /* a slow swipe that changes its mind on the way */
+  swipe(t, way) { const F = this.T, x0 = 110; F.fx.set(t - .16, x0); F.fy.set(t - .16, 470); F.fo.ramp(t - .16, 1, .12); this.grab(t); const d = u => u < .9 ? 215 * sm(u / .9) : u < 1.15 ? 215 : u < 1.6 ? mix(215, 70, sm((u - 1.15) / .45)) : u < 1.75 ? 70 : mix(70, 230, ((u - 1.75) / .2) ** 1.4), n = 117; for (let i = 1; i <= n; i++) { const u = 1.95 * i / n; F.fx.set(t + u, x0 + d(u)); this.drag(t + u, way * d(u)); } this.letGo(t + 1.95, way * 900); F.fo.ramp(t + 1.95, 0, .14); }
+}
+const ACTS = [[0, 'Definition'], [.9, 'Synonyms'], [2, 'Antonyms'], [3.1, 'Origin'], [4.3, 'Back to Synonyms'], [5.7, 'Slow swipe'], [6.85, 'Changes its mind'], [7.65, 'Lets go']];
+function scene(tl) {
+  tl.fresh();
+  if (tl.id === 'hold') { tl.slide(.75, [[1.0, 1, .45], [1.95, 2, .4], [3, 3, .4]], 3.6); tl.slide(4.15, [[4.4, 1, .55]], 5.15); }
+  else { tl.tap(.9, 1); tl.tap(2, 2); tl.tap(3.1, 3); if (tl.id === 'still') { tl.tap(4.3, 2); tl.tap(4.95, 1); } else tl.tap(4.3, 1); }
+  tl.swipe(5.7, 1);
+}
+
+/* ---- the phone ---- */
+const sym = (n, s) => `<i class="g" style="width:${s}px;height:${s}px;--m:url(${IMG[n]})"></i>`, bold = s => s.replace(/\*(.+?)\*/g, '<b>$1</b>'), fade = (e, p) => { p = cl(p); e.style.opacity = p; e.style.visibility = p < .004 ? 'hidden' : 'inherit'; }, soft = (e, p, r) => { e.style.filter = p < .99 && p > .004 ? `blur(${(r * (1 - p)).toFixed(2)}px)` : 'none'; };
+const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6.6 12h10.8M12 6.6v10.8"/></svg>', chips = r => `<div class="chips">${r.map(([w, on]) => `<div class="chip${on ? '' : ' add'}">${on ? '' : PLUS}${w}</div>`).join('')}</div>`;
+let V = new Track(0);
+class Phone {
+  constructor(host, id) {
+    host.innerHTML = ''; const S = this.S = el('scr'); host.append(S); S.append(el('status', `background-image:url(${IMG.status})`)); [['s-x', 20], ['s-ask', 207], ['s-save', 259], ['s-edit', 311]].forEach(([g, x]) => S.append(el('key', `left:${x}px`, sym(g, 36)))); S.append(el('a word', 'left:34px;top:120px', 'Sanguine' + sym('s-speaker', 40)));
+    this.plates = TABS.map(() => { const e = el('a plate', 'top:220px'); S.append(e); return e; });
+    this.bodies = [DEFS.map(([d, ...ex]) => `<div class="def" style="top:28px">${d}</div><div class="exs" style="bottom:30px">${ex.map(x => `<div class="say">${bold(x)}</div>`).join('')}</div>`).join(''), `<div class="def" style="top:36px">${chips(SYN)}</div>`, `<div class="def" style="top:36px">${chips(ANT)}</div>`, `<div class="def ori" style="top:28px">From <span class="root"><svg viewBox="0 0 26 26" aria-hidden="true">${LATIN}</svg><b>Latin</b></span> sanguis, blood, which was once thought to make people cheerful.</div><div class="foot" style="bottom:36px"><div class="say" style="margin-bottom:14px">Same root</div>${chips(REL)}</div>`].map(h => { const e = el('a body', 'top:220px', h); S.append(e); return e; });
+    this.defs = [...this.bodies[0].querySelectorAll('.def')]; this.exs = [...this.bodies[0].querySelectorAll('.exs')]; this.dots = el('a dots', 'left:361px;top:394px', '<i></i>'.repeat(3)); S.append(this.dots); this.row = new Row(id); S.append(this.row.e); this.row.measure(); this.finger = el('a finger'); S.append(this.finger); hands(S, 0);
+  }
+  draw(s, v, calm) {
+    TABS.forEach((_, i) => { const p = s.pair.find(([x]) => x === i); [this.plates[i], this.bodies[i]].forEach(e => { if (!p) { e.style.visibility = 'hidden'; return; } fade(e, calm ? 1 - Math.abs(p[1]) : 1); e.style.transform = `translateX(${24 + (calm ? 0 : p[1] * STEP)}px) scale(${calm ? 1 : 1 - .04 * Math.min(1, Math.abs(p[1]))})`; }); });
+    const roll = (e, k, far) => { const a = sm(1 - win(Math.abs(k), .06, .72)); e.style.transform = `translateY(${calm ? 0 : cl(k, -1, 1) * far}px)`; fade(e, a); soft(e, calm ? 1 : a, 6); }; this.defs.forEach((e, i) => roll(e, i - v, 76)); this.exs.forEach((e, i) => roll(e, i - v, 48));
+    fade(this.dots, 1 - win(1 - s.on[0], .03, .3)); [...this.dots.children].forEach((e, i) => { e.style.background = grey(mix(77, 218, 1 - Math.min(1, Math.abs(i - v)))); }); this.row.draw(s, calm); point(this.finger, s);
+  }
+}
+const point = (e, s) => { e.style.transform = `translate(${s.fx}px,${s.fy}px) scale(${mix(1.25, 1, s.fo)})`; fade(e, s.fo); };
+
+/* ---- the clock ---- */
+let clock = 0, end = 8.9, playing = false, own = false, last = 0, marks = [], phone, strips = [], idle = 0; const all = f => strips.forEach(s => f(s.tl)), mine1 = () => strips.find(s => s.id === opt.c).tl;
+const mark = name => { marks = marks.filter(m => m[0] < clock - 1e-6); marks.push([clock, name]); }, more = () => { end = Math.max(8.9, clock + 1.4); };
+function start() { own = false; V = new Track(0); marks = ACTS.slice(); end = 8.9; strips.forEach(s => scene(s.tl)); }
+/* the reader takes over: what the scene had planned after this moment is dropped */
+function mine() { if (!own) { all(tl => tl.cut(clock)); V.cut(clock); marks = marks.filter(m => m[0] <= clock); own = true; } playing = true; last = 0; more(); }
+const flipDef = (t, by) => V.go(t, cl(Math.round(V.goal(t)) + by, 0, 2), Rs, PUSH);
+
+/* ---- the reader's own hand, on the phone and on every strip ---- */
+function hands(S, top) {
+  let g = null, skip = false; const loc = ev => { const r = S.getBoundingClientRect(), k = r.width / 375; return [(ev.clientX - r.left) / k, (ev.clientY - r.top) / k + top]; }, idOf = () => top ? S.dataset.id : opt.c;
+  S.addEventListener('pointerdown', ev => { const [x, y] = loc(ev); skip = false; g = { x, y, lx: x, ly: y, lt: performance.now(), vx: 0, vy: 0, id: ev.pointerId }; const tab = ev.target.closest('[data-tab]'); if (tab && idOf() === 'hold') g.wait = setTimeout(() => { if (!g || g.m) return; mine(); S.setPointerCapture(g.id); const tl = strips.find(s => s.id === 'hold').tl, sec = +tab.dataset.tab; all(o => o.go(clock, sec)); g.m = 'q'; g.sec = sec; g.p = tl.lift(clock, sec, g.lx); g.tl = tl; skip = true; mark('Hold'); ui(); }, 160); });
+  S.addEventListener('pointermove', ev => {
+    if (!g) return; const [x, y] = loc(ev), n = performance.now(); if (n > g.lt) { const f = 1000 / (n - g.lt); g.vx = mix(g.vx, (x - g.lx) * f, .6); g.vy = mix(g.vy, (y - g.ly) * f, .6); g.lt = n; g.lx = x; g.ly = y; }
+    if (!g.m) { const dx = x - g.x, dy = y - g.y; if (Math.hypot(dx, dy) < 8) return; clearTimeout(g.wait); skip = true; const side = Math.abs(dx) > Math.abs(dy); if ((!side && (top || g.y > 702 || mine1().sec(clock) !== 0)) || g.y < 214) { g = null; return; } S.setPointerCapture(g.id); mine(); g.m = side ? 'k' : 'v'; g.o = side ? dx : dy; if (side) all(tl => tl.grab(clock)); else g.v = V.at(clock); mark('Swipe'); }
+    more(); if (g.m === 'k') all(tl => tl.drag(clock, x - g.x - g.o)); else if (g.m === 'v') { const j = Math.round(g.v); V.set(clock, pull(g.v - (y - g.y - g.o) / 150, Math.max(0, j - 1), Math.min(2, j + 1))); } else { g.tl.T.q.set(clock, g.tl.along(g.p, x)); const sec = cl(Math.round(g.tl.T.q.at(clock)), 0, 3); if (sec !== g.sec) { g.sec = sec; all(o => o.go(clock, sec)); mark(TABS[sec]); } } ui();
+  });
+  const done = () => { const o = g; g = null; if (!o) return; clearTimeout(o.wait); if (!o.m) return; mine(); const hot = performance.now() - o.lt < 90; if (o.m === 'k') all(tl => tl.letGo(clock, hot ? o.vx : 0)); else if (o.m === 'q') o.tl.drop(clock); else { const x = V.at(clock), j = Math.round(o.v), s = hot ? -o.vy / 150 : 0; V.go(clock, cl(Math.abs(s) > 1 ? j + Math.sign(s) : x > j + .28 ? j + 1 : x < j - .28 ? j - 1 : j, 0, 2), Rs); } ui(); };
+  S.addEventListener('pointerup', done); S.addEventListener('pointercancel', done);
+  S.addEventListener('click', ev => { if (skip) { skip = false; return; } const tab = ev.target.closest('[data-tab]'); if (!tab) return; mine(); all(tl => tl.go(clock, +tab.dataset.tab)); mark(TABS[+tab.dataset.tab]); ui(); });
+}
+
+/* ---- the page ---- */
+const SEG = { speed: [['1', '1×'], ['0.5', '½×'], ['0.2', '⅕×']], calm: [['off', 'Full motion'], ['on', 'Reduced']] };
+function draw() { const calm = opt.calm === 'on'; strips.forEach(s => { const o = s.tl.state(clock); s.row.draw(o, calm); point(s.finger, o); if (s.id === opt.c) phone.draw(o, V.at(clock), calm); }); $('range').value = clock; $('time').textContent = clock.toFixed(2); $('at').textContent = [...marks].reverse().find(m => m[0] <= clock + 1e-6)?.[1] ?? ''; }
+function ui() { $('glyph').setAttribute('d', playing ? 'M16 14h4v16h-4zM24 14h4v16h-4z' : 'M17 13.5v17l14-8.5z'); $('range').max = end; $('range').value = clock; $('marks').innerHTML = marks.map(x => `<i style="left:${x[0] / end * 100}%"></i>`).join(''); }
+function tick(now) { if (playing) { if (last) clock += Math.min(.05, (now - last) / 1000) * +opt.speed; last = now; if (clock >= end) { if (own) { clock = end; playing = false; } else { clock = 0; start(); } ui(); } draw(); } else last = 0; requestAnimationFrame(tick); }
+function pick(c) { opt.c = c; phone = new Phone($('live'), c); const [, name, line, n] = CONCEPTS.find(x => x[0] === c); $('note').innerHTML = `<h1>${name}</h1><p>${line}.</p>` + (n.why ? `<dl><div><dt>Why</dt><dd>${n.why}</dd></div><div><dt>Cost</dt><dd>${n.cost}</dd></div><div><dt>From</dt><dd>${n.from}</dd></div></dl>` : ''); strips.forEach(s => s.e.setAttribute('aria-current', s.id === c)); draw(); }
+function press() { document.querySelectorAll('[data-k] button').forEach(b => b.setAttribute('aria-pressed', opt[b.parentNode.dataset.k] === b.dataset.v)); }
+document.querySelectorAll('[data-k]').forEach(s => { const k = s.dataset.k; SEG[k].forEach(([v, n]) => { const b = el('', '', n, 'button'); b.dataset.v = v; b.onclick = () => { opt[k] = v; press(); draw(); }; s.append(b); }); });
+function fit() { const h = innerHeight, w = document.documentElement.clientWidth, inline = document.body.classList.contains('inline'); css.setProperty('--k', w > 1179 ? cl(Math.min((h - 40) / 812, (w - 48 - 256 - 112) / 750), .6, 1.12) : w > 639 ? cl((w - 32 - (inline ? 0 : 32)) / 750, .5, 1) : cl((w - (inline ? 0 : 32)) / 375, .5, 1)); }
+$('play').onclick = () => { if (!playing && clock >= end - .01) { start(); clock = 0; } playing = !playing; last = 0; ui(); draw(); };
+$('range').oninput = e => { playing = false; clock = +e.target.value; draw(); ui(); };
+$('moreBtn').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', !m.hidden); };
+addEventListener('resize', fit);
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const go = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (go) { e.preventDefault(); mine(); all(tl => tl.go(clock, cl(mine1().sec(clock) + go, 0, 3))); mark(TABS[mine1().sec(clock)]); ui(); } if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mine(); flipDef(clock, e.key === 'ArrowDown' ? 1 : -1); mark('Definition'); ui(); } if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+window.__P = { seek(t) { playing = false; clock = t; draw(); ui(); }, pick, get strips() { return strips; }, get clock() { return clock; }, get marks() { return marks; } };
+document.fonts.ready.then(() => {
+  fit(); CONCEPTS.forEach(([id, name, line]) => { const e = el('strip', '', `<button class="name"><b>${name}</b><span>${line}</span></button><div class="crop" data-id="${id}"><div class="in812"></div></div>`), box = e.querySelector('.in812'), row = new Row(id), finger = el('a finger'); $('strips').append(e); box.append(row.e, finger); row.measure(); e.firstChild.onclick = () => pick(id); hands(e.querySelector('.crop'), 702); strips.push({ id, e, row, finger, tl: new Time(id, row) }); });
+  start(); press(); pick(opt.c); playing = !still && !q.has('stop'); ui(); requestAnimationFrame(tick);
+});
+</script>
+</body>
+</html>
