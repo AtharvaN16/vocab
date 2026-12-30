@@ -66,7 +66,7 @@ import Testing
     @Test(arguments: [false, true]) func theNextAndThePreviousCardWaitAtTheEdges(calm: Bool) {
         for chosen in 1...4 {
             let left = front(chosen - 1, chosen: chosen, calm: calm), right = front(chosen + 1, chosen: chosen, calm: calm)
-            #expect(abs(sides(left).right - 12) < 0.01 && abs(sides(right).left - 363) < 0.01)
+            #expect(abs(sides(left).right - 5) < 0.01 && abs(sides(right).left - 370) < 0.01)
             #expect(left.shown == 1 && right.shown == 1 && left.lean == 0 && right.middle.y == plan.open.y)
         }
         let seen = { chosen in (0..<6).filter { front($0, chosen: chosen, calm: calm).shown > 0 } }

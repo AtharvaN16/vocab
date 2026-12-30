@@ -11,8 +11,8 @@ With "Make room" ([0052](0052-pile-make-room.md)) an open card stood alone on th
 
 ## Decisions
 
-- **12 pt of each neighbour show, 12 pt from the open card** (`between`). The open card keeps its 24 pt margins and its size, so nothing in it wraps anew. The first and the last card have one neighbour.
-- **A neighbour is 4 percent smaller** (`behind`), and `step` counts with that. The gap is 12 pt at every point of a swipe.
+- **5 pt of each neighbour show, 19 pt from the open card** (`between`; 12 and 12 until 2026-12-30). The user found 12 pt too visible: the edge only has to say that a swipe goes on. On the phone, 5 pt was enough for that. The open card keeps its 24 pt margins and its size, so nothing in it wraps anew. The first and the last card have one neighbour.
+- **A neighbour is 4 percent smaller** (`behind`), and `step` counts with that. The gap is 19 pt at every point of a swipe.
 - **The card at the edge is the card that comes in.** It follows the finger 1:1, at full strength. Before, the next card came from nothing, with fade and blur. That fade is gone from the swipe.
 - **Past the first and the last card the finger gets 16 percent of its way** (`CardTrack.stretch`), as before.
 - **A tap on a waiting card goes to it** (`beside`): the 24 pt beside the open card, over its height. Where no card waits, a tap closes, as before.

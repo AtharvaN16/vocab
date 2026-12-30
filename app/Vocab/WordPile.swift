@@ -4,6 +4,7 @@ extension EnvironmentValues {
     @Entry var pileCopy = false
     @Entry var onPile = false
     @Entry var cardRoom: CGFloat = 0
+    @Entry var cardColumn: CGFloat = WordCards.readingWidth
 }
 
 struct PileInk: ViewModifier {
@@ -112,6 +113,7 @@ struct WordPile: View {
             .onChange(of: track.cards.clicks) { track.follow(plan) }
             .accessibilityScrollAction { edge in scrolled(edge, by: geo.size.height * 0.7) }
             .environment(\.cardRoom, box.height)
+            .environment(\.cardColumn, MeaningFit.column(of: box.width))
         }
         .sensoryFeedback(.selection, trigger: track.cards.clicks)
         .sensoryFeedback(.impact(weight: .light), trigger: track.ticks)
@@ -158,7 +160,7 @@ struct WordPile: View {
                 .frame(width: box.width, height: box.height)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
                     track.first = $0
-                    opening?.settle(PageOpening.Landing(card: $0, scale: PilePlan.small, lean: PilePlan.leans[0]))
+                    opening?.settle(PageOpening.Landing(card: $0, scale: PilePlan.small, lean: PilePlan.leans[0], holds: true))
                 }
                 .offset(x: first.x - box.width / 2, y: first.y - box.height / 2)
             Color.clear
@@ -209,7 +211,7 @@ struct WordPile: View {
                 open(i, plan)
             })
             .modifier(PileDeal(open: live?.open ?? 1, grip: live?.grip ?? 0, index: i, rest: plan.rest(i), box: plan.box,
-                               carried: carried, slide: live?.slide ?? 0, rise: live?.rise ?? 0, growth: live?.growth ?? 0))
+                               carried: carried, stays: live?.stays == true, slide: live?.slide ?? 0, rise: live?.rise ?? 0, growth: live?.growth ?? 0))
             .modifier(PileAside(track: track, soft: soft, plan: plan, index: i))
             .allowsHitTesting(!track.isOpen)
             .accessibilityElement(children: .ignore)
@@ -501,6 +503,7 @@ private struct PileDeal: ViewModifier, Animatable {
     let rest: PilePlan.Rest
     let box: CGSize
     let carried: Bool
+    let stays: Bool
     let slide: CGFloat
     let rise: CGFloat
     let growth: CGFloat
@@ -515,7 +518,7 @@ private struct PileDeal: ViewModifier, Animatable {
         let scale = carried ? OpeningCurve.mix(1, PilePlan.small, open) : PilePlan.small
         let below = min(108, 24 + 28 * CGFloat(index)) * (1 - back)
         content
-            .blur(radius: carried && back < 0.99 && back > 0 ? 3 * (1 - back) : 0)
+            .blur(radius: carried && !stays && back < 0.99 && back > 0 ? 3 * (1 - back) : 0)
             .opacity(index == 0 ? back : 1)
             .scaleEffect(scale)
             .rotationEffect(.degrees(carried ? rest.lean * Double(open) : rest.lean))

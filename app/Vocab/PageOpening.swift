@@ -16,6 +16,7 @@ final class PageOpening {
         var card: CGRect
         var scale: CGFloat = 1
         var lean: Double = 0
+        var holds = false
     }
 
     private(set) var stage = Stage.deck
@@ -25,6 +26,7 @@ final class PageOpening {
     private(set) var ticks = 0
     private(set) var calm = false
     private(set) var flies = false
+    private(set) var stays = false
     private(set) var origin = Origin()
     private(set) var style = WordPageStyle.tabs
     private(set) var card: CGRect = .zero
@@ -33,6 +35,8 @@ final class PageOpening {
     private(set) var lean: Double = 0
 
     @ObservationIgnored var landing: (() -> Landing?)?
+    @ObservationIgnored private var sameText: (() -> Bool)?
+    @ObservationIgnored private var holds = false
 
     @ObservationIgnored private var shown: CGFloat = 0
     @ObservationIgnored private var shownGrip: CGFloat = 0
@@ -80,6 +84,9 @@ final class PageOpening {
         scale = 1
         lean = 0
         landing = nil
+        sameText = nil
+        holds = false
+        stays = false
         still {
             open = 0
             grip = 0
@@ -103,20 +110,28 @@ final class PageOpening {
         guard stage != .flying else { return }
         if scale != rest.scale { scale = rest.scale }
         if lean != rest.lean { lean = rest.lean }
+        holds = rest.holds
+    }
+
+    private func settleText() {
+        let same = flies && holds && sameText?() == true
+        if stays != same { stays = same }
     }
 
     func settle(word rest: CGRect) {
         if stage != .flying, rest != word { word = rest }
     }
 
-    func takeOff(wordFits: Bool) async {
+    func takeOff(wordFits: Bool, sameText: @escaping () -> Bool = { false }) async {
         guard stage == .waiting else { return }
+        self.sameText = sameText
         let token = run
         flies = wordFits && origin.titleSize != nil
         for _ in 0..<12 where card.isEmpty || (flies && word.isEmpty) { await DisplayFrames.wait(1) }
         guard token == run, stage == .waiting else { return }
         if card.isEmpty { calm = true }
         if word.isEmpty { flies = false }
+        settleText()
         still { stage = .flying }
         CATransaction.flush()
         fly(to: 1, calm ? Self.fade : Self.opening)
@@ -201,7 +216,10 @@ final class PageOpening {
 
     private func grab(_ dy: CGFloat) {
         run += 1
-        if stage == .page, let rest = landing?() { settle(rest) }
+        if stage == .page, let rest = landing?() {
+            settle(rest)
+            settleText()
+        }
         held = true
         slack = dy
         movedAt = CACurrentMediaTime()
@@ -235,7 +253,10 @@ final class PageOpening {
             fly(to: 0, animation)
             return
         }
-        if let rest = landing?() { settle(rest) }
+        if let rest = landing?() {
+            settle(rest)
+            settleText()
+        }
         still { stage = .flying }
         CATransaction.flush()
         fly(to: 0, animation)
@@ -356,7 +377,7 @@ struct DeckPileRides: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .modifier(OpeningFade(open: opening.chrome, from: 0.7, to: 0.85, out: true))
+            .modifier(OpeningFade(open: opening.chrome, from: 0, to: 0.35, out: true))
             .modifier(NearCard(away: opening.away))
             .offset(y: opening.rise * opening.chrome)
     }
@@ -428,6 +449,41 @@ struct OpeningLanded: ViewModifier {
 
     func body(content: Content) -> some View {
         content.opacity(on && opening?.inFlight == true ? 0 : 1)
+    }
+}
+
+struct TextLent: ViewModifier {
+    let opening: PageOpening?
+    @Environment(\.pileCopy) private var copy
+
+    func body(content: Content) -> some View {
+        content.opacity(copy && opening?.stays == true && opening?.inFlight == true ? 0 : 1)
+    }
+}
+
+struct LinesApart: ViewModifier {
+    @Environment(\.cardLineGap) private var gap
+
+    func body(content: Content) -> some View {
+        if let gap {
+            content.textRenderer(Spread(gap: gap))
+        } else {
+            content
+        }
+    }
+
+    private nonisolated struct Spread: TextRenderer {
+        let gap: CGFloat
+
+        var displayPadding: EdgeInsets { EdgeInsets(top: 0, leading: 0, bottom: 40, trailing: 0) }
+
+        func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+            for (i, line) in layout.enumerated() {
+                var c = context
+                c.translateBy(x: 0, y: gap * CGFloat(i))
+                c.draw(line)
+            }
+        }
     }
 }
 
@@ -607,8 +663,8 @@ struct OpeningPlate: View {
     var body: some View {
         if opening.inFlight {
             Plate(open: opening.open, grip: opening.grip, opening: opening, word: word,
-                  deck: opening.origin.card, rise: opening.rise, growth: opening.growth, flies: opening.flies,
-                  slide: opening.slide, scale: opening.scale, lean: opening.lean, cardGrey: opening.style.cardGrey, lands: Lands(style: opening.style, title: opening.origin.titleSize))
+                  deck: opening.origin.card, rise: opening.rise, growth: opening.growth, flies: opening.flies, stays: opening.stays,
+                  slide: opening.slide, scale: opening.scale, lean: opening.lean, cardGrey: opening.style.cardGrey, lands: Lands(style: opening.style, title: opening.origin.titleSize, stays: opening.stays))
                 .modifier(PulledBy(pull: opening.pull, opening: opening))
                 .modifier(OpeningLayer())
         }
@@ -617,13 +673,19 @@ struct OpeningPlate: View {
     private struct Lands {
         var scale: CGFloat = 22.0 / 30.0
         var shift = CGSize(width: 0, height: -23.5)
+        var top = CardTitle.definitionTop
+        var gap: CGFloat = 0
 
-        init(style: WordPageStyle, title: CGFloat?) {
+        init(style: WordPageStyle, title: CGFloat?, stays: Bool) {
             guard style.isSheet else { return }
             let size = max(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale,
                            Theme.cardDefinitionSize * (title ?? Theme.cardWordSize) / Theme.cardWordSize)
             scale = Theme.sheetMeaningSize / size
             shift = CGSize(width: WordCards.sideLead - 32, height: WordCards.meaningPad - CardTitle.definitionTop)
+            guard stays else { return }
+            top = CardTitle.definitionTop(under: title ?? Theme.cardWordSize)
+            shift.height = WordCards.notePad + CardPose.label + CardPose.titleGap - top
+            gap = MeaningFit.gap(from: size)
         }
     }
 
@@ -636,6 +698,7 @@ struct OpeningPlate: View {
         let rise: CGFloat
         let growth: CGFloat
         let flies: Bool
+        let stays: Bool
         let slide: CGFloat
         let scale: CGFloat
         let lean: Double
@@ -649,14 +712,15 @@ struct OpeningPlate: View {
 
         var body: some View {
             opening.track(open: open, grip: grip)
-            let out = OpeningCurve.leaves(open), stays = open + grip * (1 - open)
+            let out = stays ? 1 : OpeningCurve.leaves(open), away = open + grip * (1 - open)
             let middle = UnitPoint(x: 0.5, y: (deck.height + growth * open) / 2 / max(1, deck.height))
             return ZStack(alignment: .topLeading) {
                 surface
                 CardFace(word: word, surface: false)
                     .environment(\.cardFacePart, flies ? .meaning : .text)
                     .scaleEffect(OpeningCurve.mix(1, lands.scale, flies ? open : 0),
-                                 anchor: UnitPoint(x: 32 / max(1, deck.width), y: CardTitle.definitionTop / max(1, deck.height)))
+                                 anchor: UnitPoint(x: 32 / max(1, deck.width), y: lands.top / max(1, deck.height)))
+                    .environment(\.cardLineGap, lands.gap * open)
                     .offset(x: flies ? lands.shift.width * open : 0, y: flies ? lands.shift.height * open : 0)
                     .blur(radius: out < 0.99 && out > 0 ? 3 * (1 - out) : 0)
                     .opacity(out)
@@ -668,7 +732,7 @@ struct OpeningPlate: View {
             .modifier(OpeningLean(open: open))
             .scaleEffect(OpeningCurve.mix(1, scale, open), anchor: middle)
             .rotationEffect(.degrees(lean * Double(open)), anchor: middle)
-            .offset(x: deck.minX + slide * stays, y: deck.minY + rise * stays)
+            .offset(x: deck.minX + slide * away, y: deck.minY + rise * away)
         }
 
         private var surface: some View {
@@ -822,4 +886,5 @@ enum CardFacePart {
 extension EnvironmentValues {
     @Entry var cardFacePart = CardFacePart.whole
     @Entry var cardTitleHint: CGFloat = 0
+    @Entry var cardLineGap: CGFloat?
 }

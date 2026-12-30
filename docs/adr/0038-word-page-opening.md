@@ -2,7 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-24
-- Code: `app/Vocab/PageOpening.swift`, `DeckView.openDetail`, `DeckView.closeDetail`, `DeckView.askFromDetail`, `CardStack.swipe`
+- Code: `app/Vocab/PageOpening.swift` (`stays`, `settleText`, `TextLent`, `LinesApart`), `MeaningFit` (`column`, `gap`, `sameLines`), `WordDetailView.deckTextMatches`, `DeckView.openDetail`, `DeckView.closeDetail`, `DeckView.askFromDetail`, `CardStack.swipe`
+- Tests: `TextStaysTests`
 
 ## Context
 
@@ -21,6 +22,12 @@ This replaces the zoom in and the closes described in [0015](0015-deck.md) and [
 - **A finger that has stopped is not a flick.** The gesture keeps reporting its last speed after the finger rests, so a speed older than 0.1 s counts as zero.
 - **The pull is kept apart from the opening.** One animated vector loses its running animation when any part of it is set without animation, so `pull` lives in its own modifier (`PulledBy`). The plate, the word, the header and the card stack all move by that same modifier, and the stack moves as a whole (`StackPull`); as a plain offset on each card, the text started back about 0.1 s after its card.
 - **The stack's swipe reads the finger in global space,** because the stack itself moves during a pull.
+- **The definition stays on the card (2026-12-30).** Before, the deck's definition faded out with a blur and the page's one faded in over it. Now the deck's text rides on the card all the way and lands as the text of the first small card, and closing is the same way back. The user picked it from the motions in `docs/explorations/card-entry-3.html`; `card-entry-4.html` shows it beside the old one.
+  - **Both texts have to break into the same lines.** The first card's text column is the deck's column at the smaller type: (card width − 64) × 28 / 30, so 245.5 pt on a 375 pt screen, where it was 256 pt. With 256 pt, about 36 percent of 345 sample definitions broke in other places; with this column none did.
+  - **The lines move apart on the way.** The page's 28 pt text has 2.6 pt line spacing and the deck's 30 pt text has none, so a plain scale lands the lines too close. `LinesApart` moves line n down by n times the missing part, computed from the fonts' line heights (`MeaningFit.gap`), because these are rounded on the Mac and may not be on the phone.
+  - **The small copy hides its own text while the moving one is out** (`TextLent`), so nothing is shown twice.
+  - **When the texts cannot match, the old fade stays.** That is so for a word in another language, a word on two lines, a definition too long for 28 pt, lines that break in other places (a long word makes the deck's definition smaller), a pile that is scrolled, a close while a card is open, an entry in progress, and Reduce Motion. `settleText` asks at take-off and again when a close starts.
+  - **The next deck cards leave in the first 35 percent** (`DeckPileRides`; before, between 70 and 85 percent). The page's pile comes in over the same place, and the deck's cards showed under it.
 - **The pile fades with distance.** The cards under the top card fade while the held card is far away and return as it lands; at full strength they looked like blank plates left behind.
 - **Ask AI closes a little early.** The deck lifts the card into Ask as soon as it is nearly home (`earlyLanding`), so there is no stop between the two.
 - **Other ways in keep the system zoom.** A page opened from Search or from a related word's pill has no deck card to come from. If the page has moved to a word the deck does not show, ✕ uses the older shrink (`closePageIntoCard`).

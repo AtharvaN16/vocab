@@ -462,7 +462,7 @@ struct CardFace: View, Equatable {
         let meaning = word.map { $0.primaryDefinition } ?? definition
         let favorite = word?.collections.contains { $0.isFavorites } ?? favorited
         let wordScale = CardTitle.scale(for: text, width: titleSpan)
-        let definitionSize = max(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale, Theme.cardDefinitionSize * wordScale)
+        let definitionSize = CardTitle.definitionSize(beside: wordScale)
         let letteredMode = meaning != nil && !alsoMeans.isEmpty
         let fit = letteredMode ? letteredFit : nil
         let fitScale = fit.map { $0 > 0 ? CardTitle.scale(wordScale, beside: $0) : wordScale } ?? wordScale
@@ -623,6 +623,7 @@ struct CardFace: View, Equatable {
             .foregroundStyle(definitionInk)
             .minimumScaleFactor(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale / size)
             .modifier(LineByLine(elapsed: linesIn))
+            .modifier(LinesApart())
     }
 
     private func linked(_ meaning: String) -> AttributedString {
@@ -813,7 +814,16 @@ struct CardTitle: View {
             }
     }
 
-    static let definitionTop = 32 + UIFont.systemFont(ofSize: Theme.cardWordSize, weight: Theme.titleUIWeight).lineHeight + 20
+    static let sides: CGFloat = 64
+    static let definitionTop = definitionTop(under: Theme.cardWordSize)
+
+    static func definitionTop(under title: CGFloat) -> CGFloat {
+        32 + UIFont.systemFont(ofSize: title, weight: Theme.titleUIWeight).lineHeight + 20
+    }
+
+    static func definitionSize(beside scale: CGFloat) -> CGFloat {
+        max(Theme.cardDefinitionSize * Theme.cardDefinitionMinScale, Theme.cardDefinitionSize * scale)
+    }
 
     static func scale(_ wordScale: CGFloat, beside definition: CGFloat) -> CGFloat {
         max(Theme.cardWordMinScale, min(wordScale, definition / Theme.cardDefinitionSize))

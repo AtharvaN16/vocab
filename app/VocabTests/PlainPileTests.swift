@@ -140,3 +140,70 @@ import Testing
         }
     }
 }
+
+@MainActor struct TextStaysTests {
+    private static let meanings = [
+        "Cheerfully hopeful, even when things look bad.", "Using very few words.", "Lasting for a very short time.",
+        "Having or showing a ready insight into and understanding of things.", "Of a deep blood red.",
+        "A strong feeling of wanting to travel and see the world.", "Noisy and difficult to control.",
+        "Very generous or forgiving, especially towards a rival or less powerful person.",
+        "The use of many words where fewer would do, especially in a deliberate attempt to be vague or evasive.",
+        "To make someone feel less worried, angry or unhappy about something."
+    ]
+
+    @Test(arguments: [327, 345, 354, 382] as [CGFloat]) func aDefinitionHasTheSameLinesOnBothCards(card: CGFloat) {
+        for text in Self.meanings { #expect(MeaningFit.sameLines(text, titled: "Sanguine", on: card), "\(text)") }
+    }
+
+    @Test func aLongWordMakesTheDeckTextSmallerSoItsLinesCanDiffer() {
+        let same = (Self.meanings + ["Pale."]).filter { MeaningFit.sameLines($0, titled: "Incomprehensibilities", on: 327) }
+        #expect(same.count < Self.meanings.count && same.contains("Pale."))
+    }
+
+    private func page(holds: Bool) -> PageOpening {
+        let opening = PageOpening()
+        opening.prepare(from: PageOpening.Origin(card: CGRect(x: 24, y: 174, width: 327, height: 458), titleSize: 40), calm: false, style: .pile)
+        opening.settle(PageOpening.Landing(card: CGRect(x: -18, y: 163, width: 327, height: 471), scale: PilePlan.small, lean: -3, holds: holds))
+        opening.settle(word: CGRect(x: 34, y: 120, width: 180, height: 47))
+        return opening
+    }
+
+    @Test(arguments: [(true, true), (true, false), (false, true)]) func theTextStaysOnlyWhenTheSameTextWaitsOnThePage(holds: Bool, same: Bool) async {
+        let opening = page(holds: holds)
+        await opening.takeOff(wordFits: true) { same }
+        #expect(opening.flies && opening.stays == (holds && same))
+    }
+
+    @Test func theTextFadesWhenTheWordCannotFly() async {
+        let opening = page(holds: true)
+        await opening.takeOff(wordFits: false) { true }
+        #expect(!opening.stays)
+    }
+
+    @Test func closingFromAnOpenCardFadesTheText() async {
+        let opening = page(holds: true)
+        await opening.takeOff(wordFits: true) { true }
+        for _ in 0..<100 where opening.stage != .page {
+            opening.finish()
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(opening.stage == .page && opening.stays)
+        opening.landing = { PageOpening.Landing(card: CGRect(x: 24, y: 195, width: 327, height: 471)) }
+        opening.close {}
+        #expect(opening.leaving || opening.stage == .deck)
+        #expect(!opening.stays)
+    }
+
+    @Test func onlyAPileAtItsTopHoldsTheText() {
+        let track = PileTrack(cards: CardTrack())
+        track.cards.fit(count: 5, pages: 0)
+        track.first = CGRect(x: -18, y: 163, width: 327, height: 471)
+        track.front = CGRect(x: 24, y: 195, width: 327, height: 471)
+        #expect(track.landing?.holds == true)
+        track.scroll.set(60)
+        #expect(track.landing?.holds == false)
+        track.scroll.set(0)
+        track.open(0)
+        #expect(track.landing?.holds == false)
+    }
+}
