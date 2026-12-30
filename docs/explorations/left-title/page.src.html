@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deck: the title on the left</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { color-scheme: dark; --ink: #dadada; --soft: #8c8c8c; --row: #1e1e1e; } /*alone*/html { background: #0c0c0c; }/*end*/
+* { box-sizing: border-box; } body { margin: 0; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 172px auto; gap: 24px; padding: 8px; justify-content: center; align-items: start; }
+button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; background: none; } button:focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; }
+.lab { margin: 0 0 6px; padding-left: 12px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.panel { display: grid; gap: 18px; } .list { display: grid; }
+.list button { text-align: left; font-size: 15px; line-height: 20px; font-weight: 600; padding: 7px 12px; border-radius: 12px; color: var(--soft); } .list button[aria-pressed="true"] { background: var(--row); color: var(--ink); }
+.pair { display: flex; gap: 20px; } .pair figure { margin: 0; } .pair figcaption { margin-top: 8px; font-size: 13px; font-weight: 600; text-align: center; color: var(--soft); }
+#line { margin: 12px 0 0; font-size: 15px; line-height: 21px; color: #a6a6a6; text-wrap: pretty; }
+.ph { position: relative; display: block; overflow: hidden; border-radius: calc(44px * var(--k)); width: calc(375px * var(--k)); height: calc(812px * var(--k)); background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; }
+.ph img { position: absolute; left: 0; top: 0; width: 100%; display: block; }
+.clear-small .ph { height: calc(262px * var(--k)) !important; border-radius: calc(44px * var(--k)) calc(44px * var(--k)) 10px 10px; }
+html.strip .panel .lab { padding-left: 12px; }
+@media (max-width: 599px) { main { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div><p class="lab">Title</p><div class="list" id="kinds"></div></div>
+    <div><p class="lab">Collection name</p><div class="list" id="names"></div></div>
+  </div>
+  <div id="view"></div>
+</main>
+<script>
+const IMG = __IMG__;
+const KINDS = {
+  today: ['Today', 'The name in the middle, 24 pt. No word count.'],
+  beside: ['Beside the gear', 'Both keys stay where they are. The name starts after the gear, at today’s size.'],
+  same: ['Small', 'Today’s size, 24 pt. The gear moves next to plus.'],
+  line: ['One line', 'The count follows the name, as on the collection tiles. Long names get cut first here.'],
+  big: ['Big', '32 pt. A long name shrinks to 20 pt before it gets cut.'],
+  own: ['Own row', '36 pt, under the keys. The whole width for the name. The card sits lower.'],
+  one: ['Big, one key', '32 pt, with only plus beside it. The gear moves to the Collections page.'],
+};
+const NAMES = ['All words', 'Rhetoric and style', 'Words from Middlemarch'];
+const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search);
+let kind = KINDS[Q.get('v')] ? Q.get('v') : 'same', name = NAMES[Q.get('n')] ? +Q.get('n') : 0;
+const strip = () => window.clearArea && document.documentElement.classList.contains('strip');
+function fill(host, id) { for (const n of [`${id}-${name}`, 'status']) { const i = new Image(); i.src = IMG[n]; i.alt = n === 'status' ? '' : `Deck, ${KINDS[id][0]}, ${NAMES[name]}`; host.append(i); } return host; }
+function list(host, all, now, go) { host.replaceChildren(...all.map(([id, text]) => { const b = document.createElement('button'); b.textContent = text; b.setAttribute('aria-pressed', id === now); b.onclick = () => { go(id); draw(); }; return b; })); }
+function draw() {
+  const view = $('view'), wide = strip(), focus = document.activeElement?.textContent; view.replaceChildren();
+  if (!wide && kind === 'today') kind = 'same';
+  list($('kinds'), Object.entries(KINDS).filter(([id]) => wide || id !== 'today').map(([id, k]) => [id, k[0]]), kind, id => kind = id);
+  list($('names'), NAMES.map((n, i) => [i, n]), name, i => name = i);
+  if (wide) {
+    const fit = clearArea.fit.bind(clearArea); clearArea.fit = n => fit(n, 262, 170, .62);
+    clearArea.show(view, { ids: Object.keys(KINDS), pick: kind, put: (h, id) => fill(h, id), name: id => KINDS[id][0], line: id => KINDS[id][1], choose: id => { kind = id; draw(); } });
+    clearArea.fit = fit;
+  } else {
+    const pair = document.createElement('div'), k = Math.min(.54, (innerWidth < 600 ? innerWidth - 36 : innerWidth - 16 - 172 - 24 - 20) / 2 / 375); pair.className = 'pair';
+    for (const id of ['today', kind]) { const f = document.createElement('figure'), p = document.createElement('div'), c = document.createElement('figcaption'); p.className = 'ph'; p.style.setProperty('--k', k); c.textContent = KINDS[id][0]; f.append(fill(p, id), c); pair.append(f); }
+    const t = document.createElement('p'); t.id = 'line'; t.style.maxWidth = 750 * k + 20 + 'px'; t.textContent = KINDS[kind][1]; view.append(pair, t);
+  }
+  if (focus) [...document.querySelectorAll('.list button')].find(b => b.textContent === focus)?.focus({ focusVisible: false });
+}
+addEventListener('resize', () => { clearTimeout(draw.w); draw.w = setTimeout(draw, 100); }); draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deck: the title on the left, round 2</title>
+<script src="top-two-thirds.js" data-strip></script>
+<style>
+:root { color-scheme: dark; --ink: #dadada; --soft: #8c8c8c; --row: #1e1e1e; } /*alone*/html { background: #0c0c0c; }/*end*/
+* { box-sizing: border-box; } body { margin: 0; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; grid-template-columns: 172px auto; gap: 24px; padding: 8px; justify-content: center; align-items: start; }
+button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; background: none; } button:focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; }
+.lab { margin: 0 0 6px; padding-left: 12px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.panel { display: grid; gap: 18px; } .list { display: grid; }
+.list button { text-align: left; font-size: 15px; line-height: 20px; font-weight: 600; padding: 7px 12px; border-radius: 12px; color: var(--soft); } .list button[aria-pressed="true"] { background: var(--row); color: var(--ink); }
+.pair { display: flex; gap: 20px; } .pair figure { margin: 0; } .pair figcaption { margin-top: 8px; font-size: 13px; font-weight: 600; text-align: center; color: var(--soft); }
+#line { margin: 12px 0 0; font-size: 15px; line-height: 21px; color: #a6a6a6; text-wrap: pretty; }
+.ph { position: relative; display: block; overflow: hidden; border-radius: calc(44px * var(--k)); width: calc(375px * var(--k)); height: calc(812px * var(--k)); background: #0f0f0f; box-shadow: 0 0 0 1px #2a2a2a; }
+.ph img { position: absolute; left: 0; top: 0; width: calc(375px * var(--k)); display: block; }
+.ph .part { position: absolute; left: 0; width: 100%; overflow: hidden; } .ph .card { top: calc((120px + var(--dy) * 1px) * var(--k)); height: calc(585px * var(--k)); } .ph .card img { top: calc(-120px * var(--k)); }
+.ph .keys { top: calc(708px * var(--k)); bottom: 0; } .ph .keys img { top: calc(-708px * var(--k)); } .ph img.head { top: calc(52px * var(--k)); }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; } .seg button { font-size: 14px; font-weight: 600; height: 34px; padding: 0 10px; border-radius: 17px; background: var(--row); color: var(--soft); } .seg button[aria-pressed="true"] { background: var(--ink); color: #0c0c0c; }
+.clear-small .ph { height: calc(262px * var(--k)) !important; border-radius: calc(44px * var(--k)) calc(44px * var(--k)) 10px 10px; }
+html.strip .panel .lab { padding-left: 12px; }
+html:not(.strip) .panel { gap: 12px; } html:not(.strip) .list button { padding: 5px 12px; } html:not(.strip) .seg { gap: 4px; } html:not(.strip) .seg button { font-size: 13px; height: 32px; padding: 0 9px; }
+@media (max-width: 599px) { main { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <div><p class="lab">Keys</p><div class="list" id="places"></div></div>
+    <div><p class="lab">Title size</p><div class="seg" id="sizes"></div></div>
+    <div><p class="lab">Word count</p><div class="seg" id="counts"></div></div>
+    <div><p class="lab">Collection name</p><div class="list" id="names"></div></div>
+  </div>
+  <div id="view"></div>
+</main>
+<script>
+const IMG = __IMG__, HIGH = __HIGH__;
+const PLACES = {
+  today: ['Today', 'The title in the middle, 24 pt, no word count. Size and count do not change this one.'],
+  plus: ['Gear by plus', 'The title gets the left edge. The gear moves next to plus.'],
+  beside: ['Beside the gear', 'Both keys stay where they are. The title starts after the gear.'],
+  own: ['Own row', 'The title gets its own row under the keys, with the whole width.'],
+  one: ['One key', 'Only plus stays. The gear moves to the Collections page.'],
+};
+const SIZES = { 24: '24', 28: '28', 32: '32', 36: '36' }, COUNTS = { off: 'Off', below: 'Below', beside: 'Beside' }, NAMES = ['All words', 'Rhetoric and style', 'Words from Middlemarch'];
+const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), from = (all, v, or) => all[v] ? v : or;
+let place = from(PLACES, Q.get('v'), 'plus'), size = from(SIZES, Q.get('s'), '24'), count = from(COUNTS, Q.get('c'), 'off'), name = from(NAMES, Q.get('n'), 0);
+const strip = () => window.clearArea && document.documentElement.classList.contains('strip');
+const pic = (n, cls = '') => { const i = new Image(); i.src = IMG[n]; i.alt = ''; i.className = cls; return i; };
+function low(id) { return id === 'today' ? 0 : (HIGH[`${id}-${size}-${count}`] - 48) / 2; }
+function fill(host, id) {
+  host.setAttribute('role', 'img'); host.setAttribute('aria-label', `Deck, ${PLACES[id][0]}, ${NAMES[name]}`);
+  if (id === 'today') host.append(pic(`today-${name}`));
+  else { host.style.setProperty('--dy', low(id)); for (const part of ['card', 'keys']) { const d = document.createElement('div'); d.className = 'part ' + part; d.append(pic('today-0')); host.append(d); } host.append(pic(`${id}-${size}-${count}-${name}`, 'head')); }
+  host.append(pic('status')); return host;
+}
+function line(id) { const d = Math.round(low(id)); return PLACES[id][1] + (id === 'today' ? '' : d ? ` The card sits ${d} pt lower.` : ' The card stays where it is.'); }
+function list(host, all, now, go) { host.replaceChildren(...all.map(([id, text]) => { const b = document.createElement('button'); b.textContent = text; b.setAttribute('aria-pressed', String(id) === String(now)); b.onclick = () => { go(id); draw(); }; return b; })); }
+function draw() {
+  const view = $('view'), wide = strip(), focus = document.activeElement?.closest?.('.panel') ? document.activeElement.textContent : null; view.replaceChildren();
+  if (!wide && place === 'today') place = 'plus';
+  list($('places'), Object.entries(PLACES).filter(([id]) => wide || id !== 'today').map(([id, k]) => [id, k[0]]), place, id => place = id);
+  list($('sizes'), Object.entries(SIZES), size, id => size = id); list($('counts'), Object.entries(COUNTS), count, id => count = id);
+  list($('names'), NAMES.map((n, i) => [i, n]), name, i => name = i);
+  if (wide) {
+    const fit = clearArea.fit; clearArea.fit = n => fit.call(clearArea, n, 262, 170, .62);
+    clearArea.show(view, { ids: Object.keys(PLACES), pick: place, put: fill, name: id => PLACES[id][0], line, choose: id => { place = id; draw(); } });
+    clearArea.fit = fit;
+  } else {
+    const pair = document.createElement('div'), k = Math.min(.54, (innerWidth < 600 ? innerWidth - 36 : innerWidth - 16 - 172 - 24 - 20) / 2 / 375); pair.className = 'pair';
+    for (const id of ['today', place]) { const f = document.createElement('figure'), p = document.createElement('div'), c = document.createElement('figcaption'); p.className = 'ph'; p.style.setProperty('--k', k); c.textContent = PLACES[id][0]; f.append(fill(p, id), c); pair.append(f); }
+    const t = document.createElement('p'); t.id = 'line'; t.style.maxWidth = 750 * k + 20 + 'px'; t.textContent = line(place); view.append(pair, t);
+  }
+  if (focus) [...document.querySelectorAll('.panel button')].find(b => b.textContent === focus)?.focus({ focusVisible: false });
+}
+addEventListener('resize', () => { clearTimeout(draw.w); draw.w = setTimeout(draw, 100); }); draw();
+</script>
+</body>
+</html>

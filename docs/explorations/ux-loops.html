@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Six loops: today and proposal</title><script src="top-two-thirds.js" data-strip></script>
+<style>
+:root{color-scheme:dark;--ink:#e0e0e0;--i2:#bdbdbd;--i3:#8f8f8f;--i4:#666;--i5:#424242;--page:#0f0f0f;--card:#212121;--ctl:#2e2e2e}
+*{box-sizing:border-box}
+body{margin:0;background:#1b1b1d;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,[data-hot]:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.panel{padding:10px 10px 0}
+.panel .list{display:flex;flex-wrap:wrap;gap:2px}
+.panel .list button{padding:8px 12px;border-radius:12px;font-size:14px;font-weight:600;color:var(--i3)}
+.panel .list button[aria-pressed=true]{background:#333336;color:var(--ink)}
+.want{margin:6px 12px;font-size:15px;line-height:20px;font-weight:600;color:var(--ink);text-wrap:balance}
+details{margin:4px 12px;font-size:13px;line-height:18px;color:#a6a6a6}summary{cursor:pointer;font-weight:600;color:var(--i3);min-height:28px;display:flex;align-items:center}
+details p{margin:0 0 8px}details b{color:var(--ink)}
+main{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:6px 10px 14px;max-width:900px;margin:auto}
+.side{min-width:0;display:flex;flex-direction:column;align-items:center}
+.words{display:contents}
+.side h2{margin:0 0 2px;font-size:15px;font-weight:700;order:0}
+.cap{margin:0 0 8px;font-size:14px;line-height:19px;text-align:center;min-height:57px;max-width:300px;color:var(--i2);text-wrap:pretty;order:1}
+.wrap{position:relative;overflow:hidden;background:#000;flex:none;order:2}
+.ctl{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--i3);font-variant-numeric:tabular-nums;order:3;margin-top:10px}
+.ctl button{height:44px;padding:0 16px;border-radius:22px;background:#333336;font-weight:600;color:var(--ink)}
+.ctl button:disabled{color:var(--i5);cursor:default}
+.in body{background:none}.in .want,.in .side h2,.in .ctl button:not(:disabled),.in .panel .list button[aria-pressed=true]{color:var(--foreground,#e0e0e0)}.in .cap,.in details,.in .panel .list button,.in .ctl,.in summary{color:var(--muted-foreground,#a6a6a6)}.in .ctl button,.in .panel .list button[aria-pressed=true]{background:var(--secondary,#333336)}
+@media(min-width:600px){html:not(.strip) .side{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start}html:not(.strip) .words{display:block;padding-top:8px}html:not(.strip) .wrap{grid-column:1;grid-row:1}
+html:not(.strip) .cap{text-align:left;min-height:152px;margin:4px 0 0}html:not(.strip) .ctl{flex-wrap:wrap}html:not(.strip) .ctl span{width:100%;order:-1}html:not(.strip) .ctl button{padding:0 14px}}
+/* the two clear areas of the display */
+html.strip body{background:#0a0a0a}
+html.strip main{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;max-width:none}
+html.strip .side{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:start}
+html.strip .words{display:block;padding-top:18px}html.strip .wrap{grid-column:1;grid-row:1}
+html.strip .side h2{font-size:20px;line-height:24px;margin-bottom:10px}
+html.strip .cap{text-align:left;font-size:17px;line-height:24px;min-height:168px;margin:0}
+html.strip .ctl{flex-wrap:wrap}html.strip .ctl span{width:100%;order:-1}
+html.strip .want{font-size:17px;line-height:22px;margin-top:0}
+/* phone parts */
+.ph{position:absolute;left:0;top:0;width:393px;height:852px;transform-origin:0 0;background:var(--page);overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif}
+.ph *{position:absolute}.ph span,.ph b,.ph i,.ph svg,.ph svg *{position:static}.ph i{font-style:normal}
+.isl{left:134px;top:11px;width:125px;height:37px;border-radius:19px;background:#000;z-index:5}
+.t{left:72px;right:72px;top:62px;height:48px;display:grid;place-items:center;font-size:20px;font-weight:700;white-space:nowrap}
+.k{width:48px;height:48px;border-radius:50%;background:var(--ctl);display:grid;place-items:center}
+.k.w{background:var(--ink);color:#0f0f0f}.k.big{width:56px;height:56px}.k.s{width:44px;height:44px}
+svg{fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.c{border-radius:28px;background:var(--card);left:24px;width:345px;height:483px;top:152px}
+.c .w{left:32px;right:24px;top:30px;font-size:40px;font-weight:800;letter-spacing:-1.1px;line-height:1.05}
+.c .d{left:32px;right:28px;top:86px;font-size:30px;font-weight:600;letter-spacing:-.3px;line-height:1.18;color:#a6a6a6}
+.c .ht{right:28px;bottom:26px;color:var(--ink)}
+.pile1{left:40px;top:160px;width:313px;height:487px;border-radius:28px;background:#1a1a1a}
+.sh{left:132px;top:742px;width:128px;height:64px;border-radius:32px;background:var(--ctl);display:grid;place-items:center}
+.row{left:24px;right:24px;height:44px;display:flex;align-items:center;gap:10px;font-size:22px;font-weight:600;color:var(--i3);white-space:nowrap}
+.row.on{color:var(--ink)}.row i{font-size:15px;font-weight:500;color:var(--i4)}
+.toast{left:112px;top:330px;width:168px;min-height:168px;border-radius:28px;background:var(--ink);color:#0f0f0f;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;line-height:22px;font-weight:600;text-align:center}
+.toast i{color:#5c5c5c}.toast svg{margin-bottom:10px}.toast .u{margin-top:12px;color:#5c5c5c}
+.pill{left:16px;right:16px;margin:auto;width:max-content;top:58px;height:44px;border-radius:22px;background:var(--ink);color:#0f0f0f;padding:0 18px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;z-index:9}
+.pan{left:8px;right:8px;top:8px;height:452px;border-radius:44px 44px 32px 32px;background:#000}
+.tab{height:48px;top:52px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:19px;font-weight:600;color:var(--i5);width:140px}
+.tab.on{background:var(--ctl);color:var(--ink)}
+.box{left:16px;right:16px;top:118px;height:334px;background:var(--card);border-radius:24px}
+.q{left:26px;top:28px;font-size:30px;font-weight:700;white-space:nowrap}
+.kb{left:0;right:0;bottom:0;height:300px;background:#262628;display:grid;place-items:center;color:var(--i4);font-size:15px}
+.fog{inset:0;background:rgba(15,15,15,.88)}
+.sheet{left:8px;right:8px;bottom:8px;height:634px;border-radius:32px;background:var(--card)}
+.cap2{height:52px;border-radius:26px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;font-weight:600;background:var(--ctl)}
+.cap2.w{background:var(--ink);color:#0f0f0f}
+.chev{right:7px;top:8px;width:36px;height:36px;border-radius:50%;background:#ccc;display:grid;place-items:center}
+.mr{left:16px;right:16px;height:60px;border-radius:16px;background:var(--ctl);display:flex;align-items:center;gap:12px;padding:0 18px;font-size:17px;font-weight:600}
+.mr .o{margin-left:auto;width:22px;height:22px;border-radius:50%;border:2px solid var(--i4)}.mr .o.y{background:var(--ink);border:0;color:#0f0f0f;display:grid;place-items:center}
+.ans{left:24px;right:24px;height:64px;border-radius:22px;background:var(--card);display:flex;align-items:center;padding:0 22px;font-size:26px;font-weight:700;letter-spacing:-.4px}
+.pr{left:168px;top:98px;width:56px;height:6px;border-radius:3px;background:#2a2a2a;overflow:hidden}.pr div{left:0;top:0;bottom:0;background:var(--ink)}
+.g{height:64px;top:742px;width:107px;border-radius:32px;display:grid;place-items:center;font-size:17px;font-weight:600}
+.day{left:0;right:0;top:150px;text-align:center;font-size:52px;font-weight:700}.day2{left:0;right:0;top:216px;text-align:center;font-size:20px;color:var(--i3)}
+.app{left:158px;top:420px;width:78px;height:78px;border-radius:19px;background:linear-gradient(#a89acc,#6d5e9c);display:grid;place-items:center;color:#fff}
+.bar{left:127px;bottom:8px;width:139px;height:5px;border-radius:3px;background:var(--i3)}
+.home{left:97px;bottom:0;width:199px;height:26px;border-radius:13px}
+.pc{width:250px;height:360px;border-radius:24px;background:#262626;box-shadow:0 0 24px rgba(0,0,0,.45)}
+.pc .l{left:20px;top:20px;font-size:17px;font-weight:700;color:var(--i2)}.pc .x{left:20px;right:16px;top:54px;font-size:21px;font-weight:600;line-height:1.2;color:var(--i3)}
+.tl{height:40px;border-radius:13px;background:#333;padding:0 14px;display:flex;align-items:center;font-size:15px;font-weight:600;color:var(--i2)}
+.ask{left:0;right:0;top:0;height:420px;background:radial-gradient(120% 90% at 50% 0,rgba(134,119,180,.55),rgba(134,119,180,0) 72%)}
+.sug{left:40px;right:40px;text-align:center;font-size:18px;line-height:24px;font-weight:500;color:var(--i2);height:52px;display:grid;place-items:center;border-radius:20px}
+.peek{left:24px;right:24px;top:-30px;height:140px;border-radius:0 0 28px 28px;background:#1b1b1b;z-index:2}
+/* what to tap: one ring, the same everywhere */
+[data-hot]{cursor:pointer}
+.ph [data-hot]:after{content:"";position:absolute;inset:-5px;border:3px dashed #ffb340;border-radius:inherit;pointer-events:none}
+.ph .held[data-hot]:after{border-width:7px;inset:-12px}
+.wrap{box-shadow:0 0 0 1px #2c2c2c}
+.ph .row[data-hot]:after{border-radius:14px;inset:0 -10px}
+</style></head><body>
+<aside class="panel"><div class="list" role="group" aria-label="Loop"></div><p class="want"></p><details><summary>More</summary><div class="note"></div></details></aside>
+<main>
+<section class="side" data-s="0"><div class="wrap"><div class="ph"></div></div><div class="words"><h2>Today</h2><p class="cap" aria-live="polite"></p><div class="ctl"><button data-b>Back</button><span></span><button data-n>Next</button></div></div></section>
+<section class="side" data-s="1"><div class="wrap"><div class="ph"></div></div><div class="words"><h2>Proposal</h2><p class="cap" aria-live="polite"></p><div class="ctl"><button data-b>Back</button><span></span><button data-n>Next</button></div></div></section>
+</main>
+<script>
+const I=(p,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24">${p}</svg>`;
+const plus=I('<path d="M12 4v16M4 12h16"/>'),x=I('<path d="M5 5l14 14M19 5L5 19"/>'),back=I('<path d="M15 4l-8 8 8 8"/>'),
+gear=I('<circle cx="12" cy="12" r="6" stroke-width="5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" stroke-width="3.500"/>',24),
+cards=I('<rect x="8" y="3" width="12" height="16" rx="3" fill="currentColor"/><path d="M4 8v10a3 3 0 0 0 3 3h7"/>',24),
+quest='<svg width="28" height="28" viewBox="0 0 24 24"><g transform="rotate(8 12 12)"><rect x="5" y="2.500" width="14" height="19" rx="3.500" fill="currentColor" stroke="none"/><path d="M9.700 9.300a2.400 2.400 0 1 1 3.300 2.200c-.7.300-1 .8-1 1.700M12 16.300v.1" stroke="#2e2e2e" stroke-width="2.200"/></g></svg>',
+shuf=I('<path d="M3 7h4l9 10h5M3 17h4l9-10h5M18 4l3 3-3 3M18 14l3 3-3 3"/>',34),
+mag=I('<circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/>',18),star='<path d="M12 3c1 6 3 8 9 9-6 1-8 3-9 9-1-6-3-8-9-9 6-1 8-3 9-9z" fill="currentColor" stroke="none"/>',spark=I(star,18),
+mic=I('<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),tick=(s=16)=>I('<path d="M5 13l5 5 9-11"/>',s),pen=I('<path d="M5 19l1-4L16 5l3 3L9 18z" fill="currentColor"/>'),
+mark=I('<path d="M7 4h10v16l-5-4-5 4z" fill="currentColor"/>'),bin=I('<path d="M5 7h14M10 4h4M7 7l1 13h8l1-13z" fill="currentColor"/>'),up=I('<path d="M12 20V5M6 11l6-6 6 6"/>'),
+say=I('<path d="M4 10v4h3l5 4V6l-5 4z" fill="currentColor"/><path d="M16 9c1.500 2 1.500 4 0 6M19 7c2.500 3 2.500 7 0 10"/>',26),
+heart=s=>I('<path fill="currentColor" stroke="none" d="M12 21C5 16 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 8-10 13z"/>',s);
+const H=h=>h?' data-hot tabindex="0" role="button"':'';
+const isl='<div class="isl"></div>',kb='<div class="kb">Keyboard</div>';
+const key=(ic,css,hot,c='')=>`<div class="k ${c}" style="${css}"${H(hot)}>${ic}</div>`;
+const L='left:20px;top:62px',R='right:20px;top:62px';
+const M={Halcyon:'Calm, peaceful and happy.',Laconic:'Using very few words.',Limpid:'Clear and easy to see through.',Obdurate:'Refusing to change your mind.',Petrichor:'The smell of rain on dry earth.',Susurrus:'A soft, whispering sound.',Gossamer:'Very light and delicate.'};
+const card=(w,o={})=>`<div class="pile1"></div><div class="c"${H(o.h=='card')}><div class="w">${w}</div><div class="d">${M[w]}</div>${o.heart?`<div class="ht">${heart(34)}</div>`:''}</div>`;
+const deck=(title,w,o={})=>isl+`<div class="t">${title}</div>`+key(title=='All words'?gear:back,L,o.h=='l')+key(plus,R,o.h=='r','w')+card(w,o)
+ +key(cards,'left:24px;top:746px',o.h=='c','big')+`<div class="sh">${shuf}</div>`+key(quest,'right:24px;top:746px',o.h=='s','big')
+ +'<div class="bar"></div>'+(o.h=='home'?`<div class="home"${H(1)}></div>`:'')+(o.toast||'');
+const toast=(p,u=1)=>`<div class="toast">${tick(44)}<i>Added to</i><span>${p}</span>${u?'<span class="u">Undo</span>':''}</div>`;
+const pill=p=>`<div class="pill">${tick()}<span>Added to ${p}</span></div>`;
+const home=d=>`<div class="day">${d}</div><div class="day2">8:30</div><div class="app"${H(1)}><svg width="44" height="44" viewBox="0 0 24 24"><path d="M8 21V3l8 5-8 5 8 8"/></svg></div><div style="left:0;right:0;top:508px;text-align:center;font-size:15px;color:var(--i2)">Rune</div>`;
+const field=(txt,o,top)=>key(x,`left:24px;top:${top}px`,o.x,'big')+`<div class="cap2" style="left:92px;right:24px;top:${top}px;height:56px;border-radius:28px;justify-content:flex-start;padding-left:20px;${o.typed?'':'color:var(--i4)'}"${H(o.f)}>${mag}<span>${txt}</span></div>`;
+const all=['Obdurate','Limpid','Gossamer','Petrichor','Laconic','Halcyon'];
+const list=()=>isl+`<div class="t">All words</div>`+key(pen,L)+key(I('<path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/>'),R)+all.map((r,i)=>`<div class="row ${r=='Laconic'?'on':''}" style="top:${456+i*44}px"><span>${r}</span></div>`).join('')+field('Search 6 words',{f:1},746);
+const found=(rows,o={})=>isl+`<div class="t">All words</div>`+key(pen,L)+rows+field('calm',{typed:1,...o},480)+kb;
+const one=(q,rows,o={})=>isl+`<div class="pan"></div><div class="tab on" style="left:20px;top:60px">${mag}<span>Search</span></div><div class="tab" style="left:164px;top:60px">${spark}<span>Ask AI</span></div>`+key(x,R,o.x,'w')
+ +`<div class="box"><div class="q" ${q?'':'style="color:var(--i4)"'}>${q||'Search a word'}</div>${rows.map((r,i)=>`<div class="row" style="top:${86+i*40}px;left:26px;right:26px;height:38px;font-size:${r[1]?18:17}px;font-weight:${r[1]?600:400};color:var(--i2)"${H(o.h==i)}><span>${r[0]}</span>${r[1]?`<i style="margin-left:auto">${r[1]}</i>`:''}</div>`).join('')}`
+ +key('<span style="font-size:22px;font-weight:600">あ</span>','left:20px;bottom:20px',0,'s')+key(mic,'right:20px;bottom:20px',0,'s')+`</div>`+kb+(o.toast||'');
+const sheet=w=>one('',[])+`<div class="fog"></div><div class="sheet"><div style="left:171px;top:9px;width:36px;height:5px;border-radius:3px;background:var(--i4)"></div><div class="c" style="left:16px;top:-3px;background:#383838;transform:scale(.72)"><div class="w">${w}</div><div class="d">${M[w]}</div></div>`
+ +`<div class="cap2" style="left:16px;bottom:26px;width:167px">${spark}<span>Ask AI</span></div><div class="cap2 w" style="right:16px;bottom:26px;width:168px;padding-right:34px"${H(1)}><span>+ Add</span><div class="chev">${I('<path d="M7 9l5-5 5 5M7 15l5 5 5-5"/>',18)}</div></div></div>`;
+const fan=(ta,w='Laconic')=>deck('All words',w)+`<div class="fog"></div>`+['Flashcards','Quiz'].map((n,i)=>`<div class="row on" style="left:auto;right:24px;top:${634+i*52}px;height:52px;${ta==i?'':'color:var(--i4)'}"${H(ta==i)}><i style="font-size:17px">12</i><span>${n}</span></div>`).join('')+key(quest,'right:24px;top:746px',0,'big');
+const stud=(n,body,hx)=>isl+key(x,L,hx)+`<div class="t" style="font-size:22px;font-weight:800;height:36px;top:58px"><span>${n}<span style="color:var(--i3)">/12</span></span></div><div class="pr"><div style="width:${(n-1)*8+2}%"></div></div>`+body;
+const grades=h=>[['Forgot','#451c1a','#ff7b72'],['Almost','#42290f','#ffb04d'],['Knew it','#123a1e','#5ee08a']].map((g,i)=>`<div class="g" style="left:${24+i*119}px;background:${g[1]};color:${g[2]}"${H(h&&i==2)}>${g[0]}</div>`).join('');
+const front=(w,h)=>`<div class="c"${H(h)}><div class="w" style="top:215px;left:20px;right:20px;text-align:center">${w}</div></div>`;
+const quiz=done=>stud(1,`<div class="c" style="height:270px;top:140px"><div class="d" style="top:30px;color:var(--ink)">Calm, peaceful and happy.</div></div>`+['Laconic','Halcyon','Obdurate','Gossamer'].map((w,i)=>`<div class="ans" style="top:${426+i*74}px;${done?(i==1?'background:#1F3524;color:#5ee08a':'color:var(--i5)'):''}"${H(!done&&i==1)}>${w}</div>`).join('')+(done?key(I('<path d="M5 12h14M13 6l6 6-6 6"/>'),'right:24px;top:746px',1,'big w'):''));
+const pageTop=h=>isl+key(x,L,0,'s')+key(I(star,24),'right:124px;top:62px',h,'s')+key(mark,'right:72px;top:62px',0,'s')+key(pen,'right:20px;top:62px',0,'s')+`<div style="left:36px;top:128px;font-size:40px;font-weight:800;letter-spacing:-1.1px">Halcyon</div><div style="left:206px;top:140px;color:var(--i3)">${say}</div>`;
+const pg=b=>`<div style="inset:0;background:#191919">${b}</div>`;
+const pc=(l,t,css,r)=>`<div class="pc" style="${css};transform:rotate(${r}deg)"><div class="l">${l}</div><div class="x">${t}</div></div>`;
+const wordClosed=()=>pg(pc('Definition','Calm, peaceful<br>and happy.','left:26px;top:216px',-2)+pc('Synonyms','Serene, tranquil,<br>untroubled','left:122px;top:400px',2.5)+pc('Antonyms','Turbulent','left:22px;top:590px',-2)+pc('Origin','From Greek','left:122px;top:740px',2)+pageTop(0));
+const wordOpen=h=>pg(pc('','','left:-200px;top:260px',-2)+pc('','','left:350px;top:330px',2)+`<div class="pc" style="left:33px;top:216px;width:327px;height:470px;border-radius:28px"><div class="l" style="left:26px;top:26px;font-size:20px">Synonyms</div>`+[['Serene',26,72],['Tranquil',108,72],['Untroubled',26,122],['Golden',142,122]].map(t=>`<div class="tl" style="left:${t[1]}px;top:${t[2]}px">${t[0]}</div>`).join('')+`</div>`+pageTop(h));
+const ask=(peek,o={})=>`<div class="ask"></div>${isl}<div class="peek" ${o.page?'style="left:0;right:0;border-radius:0 0 36px 36px;background:#242424"':''}${H(o.back)}>${peek}</div>`
+ +(o.answer?`<div style="left:32px;right:32px;top:170px;font-size:22px;line-height:29px;font-weight:600;color:var(--ink)">Serene only means calm. Halcyon also looks back at a happier time.</div><div style="left:32px;right:32px;top:290px;font-size:18px;line-height:25px;color:var(--i2)">“The halcyon days of summer” sounds right. “A halcyon lake” does not.</div>`
+ :['How would I use it in conversation?','How is it different from its closest synonyms?','Give me three sentences that use it well.'].map((s,i)=>`<div class="sug" style="top:${190+i*70}px"${H(i==1)}><span>${s}</span></div>`).join(''))
+ +`<div style="left:0;right:0;top:702px;text-align:center;font-size:18px;color:var(--i4)">Ask anything…</div>`+key(mic,'left:24px;top:752px',0,'s')+key(up,'right:24px;top:752px',0,'s');
+const pagePeek='<div style="left:36px;bottom:16px;font-size:22px;font-weight:800">Halcyon</div><div style="left:178px;bottom:8px;width:36px;height:5px;border-radius:3px;background:var(--i4)"></div>';
+const mr=(top,ic,n,on,h)=>`<div class="mr" style="top:${top}px"${H(h)}>${ic}<span>${n}</span><span class="o ${on?'y':''}">${on?tick(14):''}</span></div>`;
+const dot=c=>`<span style="width:22px;height:22px;border-radius:50%;background:${c};flex:none"></span>`,pink='<span style="color:#e59ab5">'+heart(22)+'</span>';
+const pull=(on,ticked,y,sx)=>isl+`<div class="sheet" style="height:420px"><div style="left:0;right:0;top:26px;text-align:center;font-size:18px;font-weight:700">Drop on a collection</div>${[[pink,'Favorites'],[dot('#e08a3c'),'Literary'],[dot('#5aa86a'),'Nature']].map((c,i)=>mr(72+i*68,c[0],c[1],ticked==i,0).replace('class="mr" style="',`class="mr" style="${on==i?'background:#4a4a4a;':''}`)).join('')}</div>`
+ +`<div class="c held" style="left:${sx}px;top:${y}px;background:#383838;transform:scale(.4);transform-origin:0 0;box-shadow:0 0 60px rgba(0,0,0,.5)"${H(1)}><div class="w">Halcyon</div><div class="d">${M.Halcyon}</div></div>`;
+const hold=(a,ic,h)=>isl+`<div class="pile1" style="top:84px;opacity:0"></div><div class="c" style="top:76px"><div class="w">Halcyon</div><div class="d">${M.Halcyon}</div>${a=='Edit'?`<div class="ht">${heart(34)}</div>`:''}</div>`
+ +`<div class="cap2" style="left:24px;top:571px;width:168px;height:64px;border-radius:16px"${H(h)}>${ic}<span>${a}</span></div><div class="cap2" style="right:24px;top:571px;width:168px;height:64px;border-radius:16px;background:#4d1a18;color:#ff7b72">${bin}<span>Hold</span></div>`;
+
+const F=[
+{n:'Come back',want:'“Show me my words again.”',more:'<p><b>My rule:</b> a word you saved since last time comes first. If not, the word that is most due. If nothing is due, the newest, as today.</p><p><b>Cost:</b> the app no longer opens on the same card each time.</p>',
+ a:[[home('Monday'),'You have no new word to add. Open the app.'],
+ [deck('All words','Halcyon',{h:'home'}),'You see the last word you saved. Leave the app.'],
+ [home('Tuesday'),'The app starts fresh the next day.'],
+ [deck('All words','Halcyon',{h:'s'}),'The same card. It stays first until you save a newer word.'],
+ [fan(-1,'Halcyon'),'12 words are waiting, but you only find out behind this key.']],
+ b:[[home('Monday'),'You have no new word to add. Open the app.'],
+ [deck('All words','Laconic',{h:'card'}),'It opens on a word you are about to forget. Nothing to grade, you only read it. Swipe on.'],
+ [deck('All words','Petrichor',{h:'home'}),'The next card is the next one in your deck. The order did not change. Leave the app.'],
+ [home('Tuesday'),'The app starts fresh the next day.'],
+ [deck('All words','Limpid'),'A different word that needs you. Just opening the app now helps.']]},
+{n:'Practise',want:'“Test me.”',more:'<p><b>My rule:</b> a word you have practised before is a question. A new word is a card.</p><p><b>Cost:</b> people who want only cards, or only questions, lose that choice at the start.</p>',
+ a:[[deck('All words','Laconic',{h:'s'}),'Open Study.'],
+ [fan(0),'First you must choose. Both show the same 12 words. Take Flashcards.'],
+ [stud(1,front('Halcyon',1)+grades()),'You can grade before you see the meaning. Nothing says that a tap turns the card. Tap it.'],
+ [stud(1,`<div class="c"><div class="w">Halcyon</div><div class="d">${M.Halcyon}</div></div>`+grades(1)),'Now you see the meaning. Grade it.'],
+ [stud(2,front('Obdurate')+grades(),1),'You would like a question now? Close, and start again.'],
+ [fan(1),'Then choose Quiz.']],
+ b:[[deck('All words','Laconic',{h:'s'}),'Tap the same key.'],
+ [quiz(0),'It starts at once. A word you know comes as a question.'],
+ [quiz(1),'Right. The answer is the grade. Go on.'],
+ [stud(2,front('Susurrus')+`<div class="cap2 w" style="left:24px;right:24px;top:742px;height:64px;border-radius:32px"${H(1)}>Show meaning</div>`),'A new word comes as a card, with one key.'],
+ [stud(2,`<div class="c"><div class="w">Susurrus</div><div class="d">${M.Susurrus}</div></div>`+grades()),'The three grades come only after the meaning.']]},
+{n:'Find',want:'“What was that word for calm?”',more:'<p><b>My rule:</b> matches in the spelling come first, then matches in the meaning. It needs no AI.</p><p><b>Limit:</b> it finds words that are in the meaning. “Peace” finds “peaceful”, but “quiet” does not find Halcyon.</p>',
+ a:[[deck('All words','Laconic',{h:'c'}),'You saved a word for calm, but you forgot the word. Open the list.'],
+ [list(),'Search for calm.'],
+ [found('<div style="left:24px;top:424px;font-size:22px;font-weight:600;color:var(--i4)">No words</div>',{x:1}),'Nothing. The list search only looks at spelling. Close it.'],
+ [deck('All words','Laconic',{h:'r'}),'Try the plus.'],
+ [one('calm',[['calm'],['calmly'],['calmness']]),'It offers calm itself. Your word is in the app, but you cannot get to it.']],
+ b:[[deck('All words','Laconic',{h:'c'}),'You saved a word for calm, but you forgot the word. Open the list.'],
+ [list(),'Search for calm.'],
+ [found(`<div class="row on" style="top:398px;height:66px;display:block;padding-top:8px"${H(1)}><span style="display:block;line-height:26px">Halcyon</span><span style="display:block;font-size:15px;line-height:20px;font-weight:500;color:var(--i3)"><span style="color:var(--ink)">Calm</span>, peaceful and happy.</span></div>`),'The search also reads your meanings. There it is.'],
+ [deck('All words','Halcyon',{h:'r'}),'The deck goes to it. Now try the plus.'],
+ [one('calm',[['Halcyon','In your words'],['calm'],['calmly'],['calmness']]),'The plus finds it too. It does not matter which search you take.']]},
+{n:'Save',want:'“Keep this, here.”',more:'<p><b>This reopens a decision:</b> on 24 December you chose that Add always goes to All words. I would change it only when you are inside a collection.</p><p>The small arrows on Add stay, for another place.</p>',
+ a:[[deck('Nature','Petrichor',{h:'r'}),'You are in Nature. Add a word.'],
+ [one('susur',[['susurrus']],{h:0}),'Pick it.'],
+ [sheet('Susurrus'),'Add goes to All words. For Nature, you must notice the small arrows.'],
+ [one('',[],{x:1,toast:toast('All words')}),'Added to All words. Close the search.'],
+ [deck('Nature','Petrichor'),'You are in Nature, and your new word is not here.']],
+ b:[[deck('Nature','Petrichor',{h:'r'}),'You are in Nature. Add a word.'],
+ [one('susur',[['susurrus']],{h:0}),'Pick it.'],
+ [sheet('Susurrus'),'Add looks the same, but it knows where you are.'],
+ [one('',[],{x:1,toast:toast('Nature')}),'Added to Nature. Close the search.'],
+ [deck('Nature','Susurrus'),'Your new word is on top. It is in All words too.']]},
+{n:'Ask',want:'“One thing is unclear.”',more:'<p><b>Next step, not drawn:</b> Ask has at least five entrances today. When it no longer costs you your place, we can remove some. I would start with the one on the sheet of a related word.</p>',
+ a:[[wordOpen(1),'You are reading the synonyms. Something is unclear. Ask.'],
+ [ask(''),'The page closes, and Ask opens over the deck. Pick a question.'],
+ [ask('',{answer:1,back:1}),'You read the answer. Pull down to leave.'],
+ [deck('All words','Halcyon',{h:'card'}),'You are on the deck. Your page is gone. Open the word again.'],
+ [wordClosed(),'Now find the synonyms again.']],
+ b:[[wordOpen(1),'You are reading the synonyms. Something is unclear. Ask.'],
+ [ask(pagePeek,{page:1}),'Ask opens over the page. The page waits at the top. Pick a question.'],
+ [ask(pagePeek,{page:1,answer:1,back:1}),'You read the answer. Pull the page back down.'],
+ [wordOpen(0),'You are where you were, with the same card open.']]},
+{n:'Group',want:'“This belongs with these.”',more:'<p><b>Better than I said before:</b> Delete does not need a new place. Edit takes the place of Favorite.</p><p><b>Cost:</b> a favorite needs a pull and a drop, not a hold and a tap.</p>',
+ a:[[deck('All words','Halcyon',{h:'card'}),'You love this word. Hold the card.'],
+ [hold('Favorite',heart(20),1),'Favorite is here, next to Delete.'],
+ [deck('All words','Halcyon',{h:'card',heart:1}),'It has a heart. Now you want it in Nature too: pull the card down.'],
+ [pull(2,0,628,190),'Favorites is a row here as well. One thing, two ways to do it.']],
+ b:[[deck('All words','Halcyon',{h:'card'}),'You love this word. Pull the card down, as for any collection.'],
+ [pull(0,-1,492,190),'Drop it on Favorites.'],
+ [deck('All words','Halcyon',{h:'card',heart:1,toast:pill('Favorites')}),'The heart is on the card. Now hold the card.'],
+ [hold('Edit',pen,0),'A hold is now only about the word itself: edit it, or delete it.']]}
+];
+const framed=new URLSearchParams(location.search).has('framed');
+if(self!==top&&!framed)document.documentElement.classList.add('in');
+let f=0,s=[0,0];const $=q=>document.querySelector(q),nav=$('.list'),sides=[...document.querySelectorAll('.side')];
+nav.innerHTML=F.map((a,i)=>`<button data-f="${i}">${i+1}. ${a.n}</button>`).join('');
+function draw(){nav.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i==f));
+ $('.want').textContent=F[f].want;$('.note').innerHTML=F[f].more;
+ sides.forEach((el,k)=>{const fr=F[f][k?'b':'a'],i=s[k],ph=el.querySelector('.ph');ph.innerHTML=fr[i][0];
+  el.querySelector('.cap').textContent=fr[i][1];el.querySelector('.ctl span').textContent=`${i+1} of ${fr.length}`;
+  el.querySelector('[data-b]').disabled=!i;el.querySelector('[data-n]').textContent=i==fr.length-1?'Restart':'Next'})}
+function size(){const c=window.clearArea,sc=c?Math.min((c.height-16)/852,((c.width-64)/2-190)/393):innerWidth<600?Math.min((innerWidth-32)/2/393,.47):Math.min(((Math.min(innerWidth,900)-32)/2-150)/393,self!==top?.52:Math.max(.42,(innerHeight-120)/852),1);
+ document.querySelectorAll('.wrap').forEach(e=>{e.style.width=393*sc+'px';e.style.height=852*sc+'px';e.style.borderRadius=52*sc+'px';e.firstChild.style.transform=`scale(${sc})`})}
+function go(k,d){const n=F[f][k?'b':'a'].length;s[k]=d>0?(s[k]+1)%n:Math.max(0,s[k]-1);draw()}
+nav.onclick=e=>{const b=e.target.closest('button');if(b){f=+b.dataset.f;s=[0,0];draw()}};
+sides.forEach((el,k)=>{el.onclick=e=>{if(e.target.closest('[data-hot],[data-n]'))go(k,1);else if(e.target.closest('[data-b]'))go(k,-1)}});
+addEventListener('keydown',e=>{if((e.key=='Enter'||e.key==' ')&&e.target.matches('[data-hot]')){e.preventDefault();go(+e.target.closest('.side').dataset.s,1)}});
+addEventListener('resize',size);
+const m=location.hash.match(/(\d)-(\d)-(\d)/);if(m){f=+m[1];s=[+m[2],+m[3]]}
+size();draw();
+</script></body></html>
