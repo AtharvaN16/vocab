@@ -20,4 +20,6 @@ Every grey button was a solid fill, by the user's rule of 2026-11-24 (DESIGN.md,
 
 ## Consequences
 
+Since [0060](0060-cards-go-under-the-word.md) the empty grey cards of the word page pass behind these keys, faded to at most 2 of 255 grey levels, and never with text.
+
 At rest nothing changes. Today little light reaches these keys: the Generate light ends below them, the deck's keys fade early in the pull to Ask, and the glow in edit mode comes when the keys are already pills. The film matters for glows that are added later. A glow at full lilac strength would bring the contrast between icon and key down to about 1.7 to 1, so a new light behind the keys must stay under about 60 % (3 to 1).
